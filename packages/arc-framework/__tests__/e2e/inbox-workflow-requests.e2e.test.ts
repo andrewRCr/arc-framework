@@ -287,3 +287,52 @@ it("runs the drain's overlap and scratch reports in the current repository", asy
   expect(result.exitCode, result.stdout + result.stderr).toBe(1);
   expect(result.stdout + result.stderr).toContain("--yes");
 }, ERRAND_TIMEOUT_MS);
+
+it("binds the planning move and its Shapes change to the approved source version", async () => {
+  const repo = await errandRepository();
+  const method = await readFile(join(repo.root, ".arc/system/methods/route-discovered-work.md"), "utf8");
+  const planning = await readFile(join(repo.root, ".arc/system/workflows/arc/create-spec.md"), "utf8");
+  const name = "planning-home";
+  await stub(repo, method, name);
+  const original = capture("Index checks", first);
+  await repo.put(personalInbox, `## Work Unit\n\n${original}`, (await repo.read(personalInbox)).version);
+  const listed = await listCapture(repo, "personal", first);
+  const edit = (row: { id: string; version: string }) => command(method,
+    /`arc (entry edit <id> --in <list> --expected-version <version>)`/u,
+    { "<id>": row.id, "<list>": "personal", "<version>": row.version });
+  expect(resultJson(await run(repo, [...edit(listed), "--shapes", "Index identity", "--json"])))
+    .toMatchObject({ entries: [{ outcome: "edited" }] });
+  const reviewed = await listCapture(repo, "personal", first);
+  expect(reviewed).toMatchObject({ fields: { Shapes: "Index identity" } });
+  expect(resultJson(await run(repo, [...edit(reviewed), "--shapes", "Index lifetime", "--json"])))
+    .toMatchObject({ entries: [{ outcome: "edited" }] });
+  const current = await listCapture(repo, "personal", first);
+  const move = (basis: { id: string; version: string }) => command(method,
+    /`arc (route <id> --from <list> --expected-version <version> --to <destination>)`/u,
+    { "<id>": basis.id, "<list>": "personal", "<version>": basis.version, "<destination>": name });
+  expect(method).toContain("`--shapes`");
+  const stale = await run(repo, [...move(reviewed), "--shapes", "Index identity"]);
+  expect(resultJson(stale, 1)).toMatchObject({ code: "changed-entry", foundVersion: current.version });
+  expect(await listCapture(repo, "personal", first)).toMatchObject({ fields: { Shapes: "Index lifetime" } });
+  const before = await run(repo, ["inbox", name, "--json"]);
+  expect(resultJson(before)).toMatchObject({ entries: [] });
+
+  expect(resultJson(await run(repo, [...move(current), "--shapes", "Approved lifetime"]))).toMatchObject({ state: "routed" });
+  const inbound = await listCapture(repo, name, first);
+  expect(inbound).toMatchObject({ fields: { Shapes: "Approved lifetime" } });
+  const attempted = await run(repo, ["errand", "open", "duplicate-start", "--from-inbox", `personal:${first}`, "--json"]);
+  expect(resultJson(attempted, 1)).toMatchObject({ outcome: "refused", reason: "entry-gone", home: { list: expect.any(String) } });
+  const projected = join(repo.root, ".arc", "backlog", "planned", name, `draft-${name}.md`);
+  await writeFile(projected, "# Draft\n\nCapture prose for Index checks.\n");
+  const saved = await run(repo, command(planning, /`arc (save)`/u));
+  expect(saved.exitCode, saved.stdout + saved.stderr).toBe(0);
+
+  const remove = command(planning, /`arc (entry remove <id> --from <personal \| list>)`/u,
+    { "<id>": first, "<personal | list>": name });
+  for (const option of ["--expected-version", "--as", "--reason"]) expect(planning).toContain(`\`${option}\``);
+  const settle = (version: string) => run(repo, [...remove, "--expected-version", version,
+    "--as", "folded", "--reason", "The saved draft covers these checks", "--json"]);
+  expect(resultJson(await settle(reviewed.version), 1)).toMatchObject({ entries: [{ outcome: "left", code: "changed-entry" }] });
+  expect(resultJson(await settle(inbound.version))).toMatchObject({ entries: [{ outcome: "removed" }] });
+  expect(resultJson(await run(repo, ["inbox", name, "--json"]))).toMatchObject({ entries: [] });
+}, ERRAND_TIMEOUT_MS);

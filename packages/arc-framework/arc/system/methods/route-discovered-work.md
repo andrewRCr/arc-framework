@@ -138,10 +138,10 @@ records each rejection or dismissal, with its reason, in the notes companion, an
 record's `_Captures:_` category. Row coverage is in the binding.
 
 **Drain re-triage:** only backlog stubs may be groomed; only a started design unit's owner edits or removes its entries.
-At the drain's confirmation interlock, offer each routed-into backlog stub already holding entries once, with the
-`retriage` offer from `arc inbox <list> --json` using the selector in the binding below. Re-triage only targets the
-Owner picks, through that door's bounded outcomes, then confirm the revised routing plan at the same stop. Keep its
-dispositions in the routing plan, never the target's draft.
+In the drain's one ask, offer each routed-into backlog stub already holding entries once, with the `retriage` offer from
+`arc inbox <list> --json` using the selector in the binding below. Re-triage only targets the Owner picks, through that
+door's bounded outcomes, with the same stops as the triage. Keep its dispositions in the drain's report, never the
+target's draft.
 
 **Cascade:** a design-unit cascade routes only when it names the decision it shapes in the affected design unit.
 Never reopen that design unit's body mid-pass or route on shared domain alone.
@@ -164,12 +164,17 @@ A hold names one design unit, never a group of owners.
 
 | Door                              | Allowed outcomes                                                                                           | Owner stop                            |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Drain, routing a capture          | All except `reject` and `capture`; `fold` only for a trivially additive, on-topic note into a backlog stub | Routing-plan confirmation             |
-| Drain, re-triaging a backlog stub | `dismiss`, `errand`, `hold <other>`, `new-stub`, `hold <host>`                                             | Revised routing-plan confirmation     |
+| Drain, routing a capture          | All except `reject` and `capture`; `fold` only for a trivially additive, on-topic note into a backlog stub | The drain's one ask, as below         |
+| Drain, re-triaging a backlog stub | `dismiss`, `errand`, `hold <other>`, `new-stub`, `hold <host>`                                             | The same                              |
 | Fast path                         | All except `reject`; `fold` only into the session's own design unit; `capture` only without commitment     | Proposal before route-now             |
 | Errand route-to-home              | Fast-path outcomes, subject to the binding                                                                 | Errand's proposal before routing      |
 | Owner's planning pass             | All; at the pass that makes the draft ready, exclude `hold <host>`                                         | Owner's pass                          |
 | Cascade at draft close            | `hold <other>`, `new-stub`, `errand`, `capture`, `dismiss`                                                 | Captures reach the Owner at the drain |
+
+**The drain stops only for what needs a person.** An `errand` whose four record answers are clearly No goes to the
+project inbox, and a `hold` with at least one clear Yes to a design unit that clearly owns it, without asking, when the
+answers match how the entry was filed. For a started unit its window must be `open`; for one nobody has started, nothing
+may be lost by waiting. Every other outcome stops: [drain-inbox § 3][drain-ask] lists the usual ones.
 
 Each Owner stop shows the outcome, `_Shapes:_`, any pair, and the coupled target's horizon advisory before a write.
 Cascade sweeps what was not routed when raised; it has no new stop and captures its routes. Its `errand`, and the fast
@@ -206,22 +211,30 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
   `_Created:_`, and drops any ID, date, capturer, or hold its text brings. The verb also writes `_Routed from:_` into an
   inbound list, and drops fields the destination does not take.
 
-  Before moving a `hold` entry, save any confirmed `_Shapes:_` change with `arc save`. For another person's stub,
-  ask its owner to make that edit and save it. After the save, re-list the source and compare the entry's ID, section,
-  and `raw` bytes against the reviewed row with only the confirmed `_Shapes:_` edit applied. Use the relisted version
-  only on an exact match. If the row is missing or differs, take the current listing back to the Owner for a routing
-  decision before moving anything for that entry. `already-home` is a completed route. If a refusal names a newer
-  version, re-list the source and reconsider the route before retrying.
-- **Removal:** a moved entry has already left its list. Remove a dismissed, folded, or minted personal capture with
-  `arc entry remove <id> --from personal --expected-version <version> --as <kind> --reason <text>`. The kind is `declined`
-  for a dismissal and `folded` for a fold or a mint, or `duplicate` or `done` when that is why it goes. The reason says
-  why, or where the content went, in one line of at most 300 characters. When another entry covers the capture, also
-  name that one with `--kept <list>:<id> --kept-version <version>`. The outcome `removed` completes the removal, and so
-  does an `entry-gone` that names no new home. On `changed-entry`, re-list the personal capture and compare its current
-  content with any fold or mint already applied, then seek a disposition for the remaining work. Remove an entry from
-  the project inbox, or from an inbound list whose design unit you own, by deleting it from the list's file, then save
-  with `arc save`. To remove one from another person's backlog stub, move it into your personal inbox and remove it
-  there.
+  Give a `hold` its confirmed `_Shapes:_` in the move itself, with `--shapes`. `already-home` is a completed route. If a
+  refusal names a newer version, re-list the source, compare the entry with what was decided about it, and reconsider
+  the route before retrying. Several moves go in one request, with `arc route --file`.
+- **Changes in place:** `arc entry edit <id> --in <list> --expected-version <version>` changes an entry's labels, its
+  opening sentence or its whole text, and `arc entry split <id> --in <list> --expected-version <version> --file <parts>`
+  puts several entries in its place. Anyone may do so in the project inbox, each person in their own inbox, and only the
+  owner in a design unit's list.
+- **Folding:** the entry moves first, so that nobody can start it as an Errand while its text is worked in. Move it to
+  the design unit's list, where the unit's owner folds it, or the drain folds its trivially additive note. Work its text
+  into the draft, spec or task list, save, and only then remove it from that list as `folded`. A refused move means that
+  someone changed or started the entry: copy nothing from it. If the removal finds the entry gone, its text may now be
+  in two places: name both, or say that the second is not known, and ask which one keeps it. Where the save refuses
+  because the draft is another person's, leave the entry on their unit's list for them to fold, and say so. A concern in
+  the session's own design unit that was never captured has no entry to move.
+- **Removal:** a moved entry has already left its list. Remove an entry from any list with
+  `arc entry remove <id> --from <list> --expected-version <version> --as <kind> --reason <text>`. The kind is `done` for
+  what is already resolved, `declined` for what will not be done, `folded` for a fold or a mint, and `duplicate` when
+  another entry covers it. The reason says why, or where the content went, in one line of at most 300 characters. When
+  another entry covers this one, also name that one with `--kept <list>:<id> --kept-version <version>`. An entry of a
+  shared list cannot go in favor of a personal one, which its readers cannot see. The outcome `removed` completes the
+  removal, and so does an `entry-gone` that names no new home and no text you folded. On `changed-entry`, re-list the
+  entry and compare its current content with any fold or mint already applied, then seek a disposition for the remaining
+  work. Anyone removes from the project inbox and from a backlog stub's list, each person from their own personal inbox,
+  and only the owner from a started design unit's list or an Errand's description.
 - **Dispositions table:** no other record keeps an owner's-pass disposition, so give every entry a row.
 - **Drain writes:** each is a store write from any checkout, with no branch or pull request. The store's history
   records what moved where, with a routing receipt for each move into or out of an inbox, never the target's draft. A
@@ -235,6 +248,8 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
   held entry and confirm how to reconcile it with the Owner. Otherwise carry through the move form to its named home,
   with no `--section`: every such home has one section. Add `--home-version <version>`, the version that home lists the
   entry at, so that the carry replaces only the copy you compared.
+- **Mints:** create the design unit first, then move its entries into its list, and write into its draft only what
+  arrived. It stays when none of them arrives.
 - **Capture vehicles:** a deferred route is a pre-routed capture with `WU_Target` and `_Shapes:_`, and a deferred
   `errand` an Errand capture, each added with `arc route --to personal --section <"Work Unit" | Errand>`. `fold` into
   the session's own design unit and an `errand` execute directly. Every new capture gets the full gate at the drain;
@@ -255,4 +270,5 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
 [activate-design-unit]: ../workflows/arc/design-unit-lifecycle/activate-design-unit.md
 [verify-design-unit]: ../workflows/arc/design-unit-lifecycle/verify-design-unit.md
 [drain-inbox]: ../workflows/arc/supplemental/drain-inbox.md
+[drain-ask]: ../workflows/arc/supplemental/drain-inbox.md#3-ask-once
 [run-errand]: ../workflows/arc/supplemental/run-errand.md

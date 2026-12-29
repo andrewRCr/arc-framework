@@ -61,11 +61,10 @@ This queue holds deferred Errand-class concerns without a design-unit home. Read
 shows what is ready, what waits and for what, and what needs a decision or a review. Housekeep routes a deferred atomic
 entry here after confirmation. An atomic concern can also be queued for Errand execution or retained in the personal
 inbox by explicit choice. The anti-rider concern-identity test limits incorporation to work the receiving change already
-covers. When planning incorporates an entry into the design unit's spec or task list, activation's cleanup step removes
-it after the transition; entries not incorporated stay. Independent concerns can run as Errands. The Errand workflow
-moves the source entry at start under full protection, unless it is edited after the start reads it, and removes it at
-completion under partial protection if its version still matches. The store's history records deletions and moves into
-and out of the inboxes. Spec-worthy work routes to a design unit.
+covers, and such an entry moves to the design unit's list first; entries not incorporated stay. Independent concerns can
+run as Errands. The Errand workflow moves the source entry at start under full protection, unless it is edited after the
+start reads it, and removes it at completion under partial protection if its version still matches. The store's history
+records deletions and moves into and out of the inboxes. Spec-worthy work routes to a design unit.
 
 **Entry shape:** H3 with a `[ ]` checkbox and bold title, followed by italic-descriptor bullets — `_Observation:_`,
 `_Proposed action:_`, `_Scope:_`, `_Branch:_`, `_Captured during:_` (and others as the entry warrants). Entries sit
@@ -110,10 +109,10 @@ when to use each path.
 
 Planning can incorporate a concern that the design unit's own change covers. Captures that name the design unit and
 entries in its inbound list are settled by their outcomes as planning proceeds, and [activation][activate-design-unit]
-refuses while one remains. A concern taken from the project inbox or from an untargeted personal capture is folded into
-the spec or task list during planning, and activation's cleanup step removes its entry after the transition. The saved
-work and the store's history carry the evidence of incorporation and removal. The source inbox continues to hold
-independent concerns for their own disposition.
+refuses while one remains. A concern taken from either inbox moves to the design unit's list before planning takes in
+its text, and the same pass removes it from there once that text is saved. So nobody can start it as an Errand in
+between. The saved work and the store's history carry the evidence of incorporation and removal. The source inbox
+continues to hold independent concerns for their own disposition.
 
 Saved entries are available to other eligible worktrees sharing the local store as their projections refresh. Teammates
 in other clones see the shared changes after successful publication and pull of state. Concurrent changes are subject

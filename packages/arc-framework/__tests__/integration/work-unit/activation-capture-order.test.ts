@@ -15,6 +15,14 @@ function preconditions(workflow: string): string {
   return workflow.slice(workflow.indexOf("### 1)"), workflow.indexOf("### 2)"));
 }
 
+function removalCommand(workflow: string, id: string, version: string, reason: string): string[] {
+  const command = preconditions(workflow).match(/`arc (entry remove <id> --from <personal \| list>[^`]+)`/u)?.[1];
+  if (command === undefined) throw new Error("Activation does not give the versioned removal command");
+  const values: Record<string, string> = { "<id>": id, "<personal | list>": "personal", "<version>": version,
+    "<kind>": "declined", "<text>": reason };
+  return (command.match(/<[^>]+>|\S+/gu) ?? []).map(token => values[token] ?? token);
+}
+
 it("saves capture dispositions and folds before removing their sources", async () => {
   const workflow = await readFile(resolve(import.meta.dirname,
     "../../../arc/system/workflows/arc/design-unit-lifecycle/activate-design-unit.md"), "utf8");
@@ -90,7 +98,7 @@ it.each(["retained aside edit", "rendered conflict"] as const)("retains the sour
   const beforeRemove = preconditions(workflow).split("arc entry remove")[0] ?? "";
   const remove = async (): Promise<void> => {
     if (await workflowSaveBlocked(h, beforeRemove, [path])) return;
-    const result = await h.run(["entry", "remove", id, "--from", "personal", "--expected-version", version, "--as", "declined", "--reason", "The survey already covers this"]);
+    const result = await h.run(removalCommand(workflow, id, version, "The survey already covers this"));
     expect(result.exitCode, result.output).toBe(0);
   };
   await remove();
@@ -133,7 +141,7 @@ it("preserves the capture when the in-repo backend refuses removal after recordi
     await git(h.repo, ["commit", "-m", "Record capture disposition"]);
   }
   expect(await git(h.repo, ["show", `HEAD:${notes}`])).toContain(disposition);
-  const removed = await h.run(["entry", "remove", "12345678", "--from", "personal", "--expected-version", "v1:1234567890abcdef", "--as", "declined", "--reason", "The survey already covers this"]);
+  const removed = await h.run(removalCommand(workflow, "12345678", "v1:1234567890abcdef", "The survey already covers this"));
   expect(removed.exitCode, removed.output).toBe(1);
   expect(removed.stderr).toContain(entryRemoveStep());
   expect(await readFile(join(h.repo, inbox), "utf8")).toBe(capture);

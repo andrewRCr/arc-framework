@@ -49,14 +49,14 @@ as it arrives: the landing report takes its measures from them.
 
 ## Step 1 — Clean, Check the Work, and Run the Merge Quality Gate
 
-Run `arc inbox personal --target {name} --json` for every capture that still names this design unit, including held
-captures, and `arc inbox <list> --json` for its inbound list, where `<list>` is `{name}`, or the design unit's UID when
-`{name}` is `personal` or `project`; `--target` always takes `{name}`. The personal listing is empty when it reports
-`clear`, and the inbound one when it reports `listed` and `pending.count` is zero. On a failed or refused listing,
-surface the diagnostic and apply its reported remedy. If the remedy completes the listing, use its result to establish
-whether entries remain. Otherwise rerun the listing after repair. Route named captures and pending inbound entries
-through the Owner's pass below before cleanup. With a Delivery Plan, then list both again and require them empty. On a
-singleton, Step 5's launch checks that itself.
+Run `arc inbox personal --target {name} --json` for every capture that still names this design unit, and
+`arc inbox <list> --json` for its inbound list, where `<list>` is `{name}`, or the design unit's UID when `{name}` is
+`personal` or `project`; `--target` always takes `{name}`. The personal listing is empty when it reports `clear`, and
+the inbound one when it reports `listed` and `pending.count` is zero. On a failed or refused listing, surface the
+diagnostic and apply its reported remedy. If the remedy completes the listing, use its result to establish whether
+entries remain. Otherwise rerun the listing after repair. Route named captures and pending inbound entries through the
+Owner's pass below before cleanup. With a Delivery Plan, then list both again and require them empty. On a singleton,
+Step 5's launch checks that itself.
 
 **Method fire-point** · [`route-discovered-work`][route-discovered-work]:
 
@@ -67,18 +67,19 @@ route-discovered-work:
   host: this design unit
 ```
 
-On confirmation, carry out each outcome; no outcome holds the capture in this design unit. A `fold` enters
-[`amend-design`][amend-design] over the capture. When it changes the spec's scope or technical choices, rerun
-[create-spec's alignment checks][create-spec-rerun] before it is saved. Any work it adds returns to the task loop before
-verification resumes. Before removing anything, record each rejection or dismissal, with its reason, in the verification
-record's `_Captures:_` category, save it with `arc save`, and confirm the edit is stored with the `arc status --json`
-check Step 3 describes. Then remove each routed personal capture with
-`arc entry remove <id> --from personal --expected-version <version> --as <kind> --reason <text>`, taking the ID and
-version from its listed row and the kind and reason from its outcome, or rewrite it in place at its listed version when
-its outcome is itself a capture, refreshing the listing and settling the current entry if that version changed. For an
-inbound entry the pass settled in place, whether folded, rejected, or dismissed, verify that its listed ID and version
-still match, delete that row from the inbound list, and save with `arc save`; a moved entry has already left the list.
-With a Delivery Plan, list both again as above.
+On confirmation, carry out each outcome; no outcome holds the capture in this design unit. A capture that folds here
+moves into the inbound list first, with `arc route` at its listed version; if that is refused, fold nothing from it and
+list again. A `fold` enters [`amend-design`][amend-design] over the entry. When it changes the spec's scope or technical
+choices, rerun [create-spec's alignment checks][create-spec-rerun] before it is saved. Any work it adds returns to the
+task loop before verification resumes. Before removing anything, record each rejection or dismissal, with its reason, in
+the verification record's `_Captures:_` category, save it with `arc save`, and confirm the edit is stored with the
+`arc status --json` check Step 3 describes. Then remove each entry the pass settled here, whether folded, rejected, or
+dismissed, with
+`arc entry remove <id> --from <personal | list> --expected-version <version> --as <kind> --reason <text>`, taking the ID
+and version from its listed row and the kind and reason from its outcome. An entry that moved elsewhere has already left
+its list, and a capture whose home is undecided again stays, with
+`arc entry edit <id> --in personal --expected-version <version> --clear WU_Target`. A refused removal or edit means the
+entry changed or left: refresh the listing and settle what it says now. With a Delivery Plan, list both again as above.
 
 Then clean the design-unit content, before anything is sized, reviewed, or attested:
 

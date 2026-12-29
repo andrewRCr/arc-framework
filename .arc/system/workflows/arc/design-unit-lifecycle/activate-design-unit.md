@@ -36,9 +36,9 @@ Verify the activation context is well-formed:
 - `arc view design` finds the design the meta's Design field names, a single spec or a PRD and RFC pair, and every
   design the field names is present beside the meta (`arc view meta --path` gives its folder); `arc view tasks` finds
   the task list
-- `arc inbox personal --target {name} --json` reports `clear` — no capture, held or not, still names this design unit —
-  and `arc inbox <list> --json` reports no pending inbound entry, where `<list>` is `{name}`, or the design unit's UID
-  when `{name}` is `personal` or `project`
+- `arc inbox personal --target {name} --json` reports `clear` — no capture still names this design unit — and
+  `arc inbox <list> --json` reports no pending inbound entry, where `<list>` is `{name}`, or the design unit's UID when
+  `{name}` is `personal` or `project`
 
 If any check fails, surface the mismatch and halt — do not proceed to the activation.
 
@@ -54,10 +54,11 @@ route-discovered-work:
   host: this design unit
 ```
 
-On confirmation, carry out each outcome before activation. A `fold` amends the spec and carries what it changes into the
-task list and its success criteria. A `fold` that changes the spec's scope or technical choices also [reruns
-create-spec's alignment checks][create-spec-rerun] before it is saved. An outcome cannot hold a capture in this design
-unit.
+On confirmation, carry out each outcome before activation. Move each listed capture that folds here into the inbound
+list first, with `arc route` at its listed version, and copy nothing from one whose move is refused. A `fold` amends the
+spec and carries what it changes into the task list and its success criteria. A `fold` that changes the spec's scope or
+technical choices also [reruns create-spec's alignment checks][create-spec-rerun] before it is saved. An outcome cannot
+hold a capture in this design unit.
 
 Record each rejection or dismissal and its reason in the `notes-{name}.md` companion, creating it on first need. Record
 the source list, entry ID, and version with each rejection, dismissal, or fold in the notes. Run `arc check increment`
@@ -73,19 +74,14 @@ resolve-by-hand line. Then repeat the check, save, and status check before remov
 On retry, verify the saved disposition and its edits for that exact source list, ID, and version. Use the same
 acceptance checks before removing the source, and the same save steps for any missing edits.
 
-- For a personal capture, use
-  `arc entry remove <id> --from personal --expected-version <version> --as <kind> --reason <text>` with the listed
-  values and the kind and reason of its saved disposition.
-- For an inbound entry, verify its listed ID and version still match, delete that row from the owner's list, and
-  persist the edit with `arc save`.
-- A moved entry has already left its source list. When the outcome rewrites a capture in place, make that edit at
-  the listed version and save it in place.
+- For an entry the pass settled here, use
+  `arc entry remove <id> --from <personal | list> --expected-version <version> --as <kind> --reason <text>` with the
+  listed values and the kind and reason of its saved disposition.
+- A moved entry has already left its source list. A capture whose home is undecided again stays, with
+  `arc entry edit <id> --in personal --expected-version <version> --clear WU_Target`.
 
-If a removal or its save refuses, surface the condition, apply its reported remedy, and verify that removal of the
-same entry is saved before continuing.
-
-On a changed version or a save conflict, refresh the listing and settle the current entry. Re-run both listings
-and require the gate to pass before proceeding.
+If a removal refuses, surface the condition and apply its reported remedy. On a changed version, refresh the listing and
+settle the current entry. Re-run both listings and require the gate to pass before proceeding.
 
 ### 2) Supplementary alignment checks
 
@@ -188,16 +184,14 @@ give the Owner the command to retry the deletion with the lease set to the merge
 
 See [Work Organization Strategy § Branching][work-org-branching] for the work branch's lifecycle.
 
-### 5) Absorption-source cleanup · `arc-in-git` only
+### 5) Absorption-source cleanup
 
-> **Skip this step** under `pm.mode: none` or `external`.
-
-If planning already incorporated entries from your inbox or the project inbox into this design unit's spec or task list,
-finalize that absorption now. Remove only the source entries that were incorporated: yours with
-`arc entry remove <id> --from personal --expected-version <version> --as folded --reason <text>`, taking the ID and
-version from `arc inbox personal` and naming this design unit in the reason, and the project inbox's by editing its
-list, then saving it with `arc save`. Do not drain or reroute unrelated personal captures here — housekeep between
-design units remains the broad inbox drain.
+Planning moves an entry to this design unit's list before it takes in its text, so an inbox normally holds none that the
+spec or task list already covers. Where planning took one in and left it in your inbox or the project inbox, compare the
+entry as it is listed now with the plan. When the plan covers everything it says, remove it with
+`arc entry remove <id> --from <personal | project> --expected-version <version> --as folded --reason <text>`, naming
+this design unit in the reason. Otherwise ask the design unit's owner what becomes of the rest. Leave every other entry
+for housekeeping.
 
 See [DEV-RULES.ARC § Discovered Work Routing][dev-rules-discovered-routing] for the capture-routing table.
 

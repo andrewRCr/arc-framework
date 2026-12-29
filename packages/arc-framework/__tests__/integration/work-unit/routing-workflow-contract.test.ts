@@ -7,9 +7,6 @@ import { resolveQueueExecutionOffer } from "../../../src/lib/inbox/offer.js";
 import { listErrandQueue } from "../../../src/lib/inbox/queue.js";
 import { withoutEntry } from "../../../src/lib/inbox/entry-text.js";
 import { routeEntry } from "../../../src/lib/inbox/route.js";
-import { SlugSchema } from "../../../src/lib/kernel/index.js";
-import { recordReferences } from "../../../src/lib/store/identity.js";
-import { readProjectionEditRights } from "../../../src/lib/store/projection/rights.js";
 import { removeListed } from "../../helpers/entry-removal.js";
 import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
 import { personal, seedQueue, setQueue } from "../../helpers/inbox-queue.js";
@@ -48,17 +45,28 @@ const errandSkill = "system/.internal/skills/arc-errand/SKILL.md";
 const housekeepSkill = "system/.internal/skills/arc-housekeep/SKILL.md";
 
 describe("routing workflow contract", () => {
-  it("settles activation captures by their actual source and rechecks both lists", async () => {
+  it("moves activation folds before absorbing them and removes only settled entries at their listed version", async () => {
     const workflow = await shipped("system/workflows/arc/design-unit-lifecycle/activate-design-unit.md");
     const gate = section(workflow, "### 1) Pre-condition gate", "### 2)");
-    const removalInstructions = gate.split(/(?<=[.!?])\s+/u).filter(sentence => sentence.includes("`arc entry remove"));
+    expect(gate).toMatch(softWrappedProse("first, with `arc route` at its listed version, and copy nothing from one whose move is refused."));
+    const removal = "`arc entry remove <id> --from <personal | list> --expected-version <version> --as <kind> --reason <text>`";
+    expect(gate).toContain(removal);
+    const ready = gate.indexOf("`arc status --json`");
+    expect(ready).toBeGreaterThan(gate.indexOf("`arc route`"));
+    expect(gate.indexOf(removal)).toBeGreaterThan(ready);
+    expect(gate).toMatch(softWrappedProse("A moved entry has already left its source list."));
+    expect(gate).toMatch(softWrappedProse("On a changed version, refresh the listing and settle the current entry."));
+    expect(gate).toMatch(softWrappedProse("Re-run both listings and require the gate to pass before proceeding."));
+    expect(gate).not.toContain("held or not");
+  });
 
-    expect(removalInstructions).toHaveLength(1);
-    expect(removalInstructions[0], "Identify the personal source and remove its listed version")
-      .toMatch(/\bpersonal\b[^.`]*`arc entry remove <id> --from personal --expected-version <version> --as <kind> --reason <text>`/iu);
-    expect(gate).toMatch(/\binbound\b[^.]*\b(?:delete|remove)\b[^.]*\barc save\b/iu);
-    expect(gate).toMatch(/\bmov(?:e|ed)\b[^.]*\b(?:already|skip)\b/iu);
-    expect(gate).toMatch(/\bre-?run\b[^.]*\bboth\b/iu);
+  it("checks the whole current entry when cleaning up earlier absorption in every planning mode", async () => {
+    const workflow = await shipped("system/workflows/arc/design-unit-lifecycle/activate-design-unit.md");
+    const cleanup = section(workflow, "### 5) Absorption-source cleanup", "\n---");
+    expect(cleanup).not.toMatch(/arc-in-git|pm\.mode/u);
+    expect(cleanup).toMatch(softWrappedProse("compare the entry as it is listed now with the plan. When the plan covers everything it says, remove it"));
+    expect(cleanup).toContain("`arc entry remove <id> --from <personal | project> --expected-version <version> --as folded --reason <text>`");
+    expect(cleanup).toMatch(softWrappedProse("Otherwise ask the design unit's owner what becomes of the rest."));
   });
 
   it("checks a work unit's inbound entries at each planning stage's start", async () => {
@@ -81,7 +89,7 @@ describe("routing workflow contract", () => {
       expect(entryCheck).toContain("`arc inbox personal --target {name} --json`");
       expect(entryCheck).toContain("`arc inbox <list> --json`");
       expect(entryCheck).toContain("door: owner's planning pass");
-      expect(entryCheck, "every entry settles at each check").not.toMatch(/\bdefer/iu);
+      expect(entryCheck, "every entry settles at each check").not.toMatch(/\bdefer|held or not/iu);
       expect(entryCheck).toMatch(/\bcontinue\s+only\s+once\b[^.]*`clear`[^.]*\bpending\s+count\s+is\s+zero\b/iu);
       expect(entryCheck, "either source alone fires routing")
         .toMatch(/\bpending\s+count\s+is\s+nonzero\s+or\s+the\s+personal\s+listing\s+is\s+`named`/iu);
@@ -117,17 +125,27 @@ describe("routing workflow contract", () => {
     }
   });
 
-  it("clears a settled inbound entry by deleting its row and saving in spec creation and verification", async () => {
-    expect(section(await shipped("system/workflows/arc/create-spec.md"), "### Inbound entry check", "\n## "),
-      "an edit is stored before either kind of source is removed").toMatch(/\bbefore\s+removing\s+any\s+source\b/iu);
-    for (const path of ["system/workflows/arc/create-spec.md",
-      "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"]) {
-      const workflow = await shipped(path);
-      expect(workflow, path).toMatch(/\binbound\s+entry\b[^.]*\brejected\b[^.]*\bdelete\s+that\s+row\b[^.]*\barc\s+save\b/iu);
-      expect(workflow, path).toMatch(/\bmoved\s+entry\s+has\s+already\s+left\s+the\s+list\b/iu);
-      expect(workflow, `${path}: a rewrite binds to the reviewed version`)
-        .toMatch(/\brewrite\s+it\s+in\s+place\s+at\s+its\s+listed\s+version\b/iu);
-    }
+  it.each(["create-spec.md", "design-unit-lifecycle/verify-design-unit.md"])("moves folds into the unit and removes settled entries by command in %s", async (path) => {
+    const workflow = await shipped(`system/workflows/arc/${path}`);
+    const check = section(workflow, path === "create-spec.md" ? "### Inbound entry check" : "door: owner's planning pass");
+    const move = check.indexOf("`arc route`");
+    const remove = check.indexOf("`arc entry remove <id> --from <personal | list>");
+    expect(move).toBeGreaterThan(-1);
+    expect(remove).toBeGreaterThan(move);
+    expect(check).toMatch(softWrappedPattern(/with\s+`arc entry remove <id> --from <personal \| list>[^.]*listed row[^.]*outcome/u));
+    expect(check).toMatch(softWrappedProse("An entry that moved elsewhere has already left its list"));
+    expect(check).toMatch(softWrappedProse("refresh the listing and settle what it says now"));
+  });
+
+  it("takes inbox entries into planning through the unit's list and settles them in that pass", async () => {
+    const strategy = await shipped("reference/strategies/arc/strategy-planning-module.md");
+    const write = section(strategy, "## Shared-Inbox Write Discipline", "\n## ");
+    expect(write).toMatch(softWrappedProse("A concern taken from either inbox moves to the design unit's list before planning takes in its text, and the same pass removes it from there once that text is saved."));
+    const draft = await shipped("system/workflows/arc/draft-design.md");
+    expect(draft).toMatch(softWrappedProse("an entry the draft takes in moves to the design unit's list first"));
+    const tasks = await readFile(resolve(root, "packages/arc-framework/arc/system/workflows/arc/generate-tasks.template.md"), "utf8");
+    expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class")).toMatch(
+      softWrappedProse("settle each source by the steps of [create-spec's inbound entry check][create-spec-inbound]"));
   });
 
   it("carries routing outcomes out through the routing verb, with no writer line or owner adoption", async () => {
@@ -135,12 +153,13 @@ describe("routing workflow contract", () => {
 
     expect(binding).toContain("`arc route <id> --from <list> --expected-version <version> --to <destination>`");
     expect(binding).toMatch(softWrappedProse("`arc route --to <destination>`, with the entry on standard input"));
-    expect(binding).toContain("`arc entry remove <id> --from personal --expected-version <version> --as <kind> --reason <text>`");
+    expect(binding).toContain("`arc entry remove <id> --from <list> --expected-version <version> --as <kind> --reason <text>`");
     expect(binding).toMatch(softWrappedProse("a moved entry has already left its list"));
     expect(binding).toMatch(softWrappedProse("A `hold` into a started design unit is an entry like any other"));
     expect(binding).toMatch(softWrappedProse("no other record keeps an owner's-pass disposition, so give every entry a row"));
     expect(binding).toMatch(softWrappedProse("with a routing receipt for each move into or out of an inbox"));
-    expect(binding).toMatch(softWrappedProse("move it into your personal inbox and remove it there"));
+    expect(binding).toMatch(softWrappedProse("Anyone removes from the project inbox and from a backlog stub's list"));
+    expect(binding).toMatch(softWrappedProse("An entry of a shared list cannot go in favor of a personal one"));
     expect(binding).toMatch(softWrappedProse("with no `--section`: every such home has one section"));
     expect(binding).toMatch(softWrappedProse("no Errand carries it"));
     expect(binding).toContain("`survivor.home`");
@@ -162,75 +181,42 @@ describe("routing workflow contract", () => {
     }
     expect(homing).toMatch(/pending count[^.]*oldest date/iu);
     expect(retriage).toContain("`retriage` offer");
+    expect(retriage).toMatch(softWrappedProse("with the same stops as the triage"));
   });
 
-  it("gets the source owner's edit for changed Shapes and split residuals in a foreign stub", async () => {
-    const routes = section(await shipped(method), "- **Routes:**", "- **Removal:**");
+  it("moves a hold with its confirmed Shapes and uses the owner's authority for edits and splits in place", async () => {
+    const change = section(await shipped(method), "- **Routes:**", "- **Folding:**");
     const pickedStub = section(await shipped(drain), "**A backlog unit's own list**", "## Review");
-    const h = createInboxHarness();
-    const raw = entry().replace("\n\n", "\n- _Shapes:_ Source decision\n\n");
-    const source = await h.workUnit("source", "alice", "backlog", raw, "Planning");
-    const reference = recordReferences["work-item/inbound"](source.reference.owner);
-    const input = { store: h.context.store, checkout: ".", reference };
-
-    expect(await readProjectionEditRights({ ...input, identity: SlugSchema.parse(h.context.identity) }))
-      .toMatchObject({ status: "ok", result: { kind: "protected", reason: "identity", owner: "alice" } });
-    expect(await readProjectionEditRights({ ...input, identity: SlugSchema.parse("alice") }))
-      .toMatchObject({ status: "ok", result: { kind: "editable" } });
-    const from = source.reference.owner.name;
-    const to = (await h.workUnit("destination")).reference.owner.name;
-    const listed = await listInbox({ list: from }, h.context);
-    if (listed.state === "refused" || !listed.entries[0]) throw new Error("Expected one held entry");
-    const row = listed.entries[0];
-    expect(await routeEntry({ from, to, entryId: row.id, expectedVersion: row.version }, h.context))
-      .toMatchObject({ state: "routed" });
-    expect(await listInbox({ list: to }, h.context))
-      .toMatchObject({ entries: [{ id: row.id, fields: { Shapes: "Source decision" } }] });
-
-    expect.soft(routes, "A changed Shapes value needs the source owner's save before moving").toMatch(
-      /\bowner\b[^.]*\bsave\b/iu);
+    expect(change).toMatch(softWrappedProse("Give a `hold` its confirmed `_Shapes:_` in the move itself, with `--shapes`."));
+    expect(change).toMatch(softWrappedProse("re-list the source, compare the entry with what was decided about it, and reconsider the route before retrying"));
+    expect(change).toContain("`arc entry edit <id> --in <list> --expected-version <version>`");
+    expect(change).toContain("`arc entry split <id> --in <list> --expected-version <version> --file <parts>`");
+    expect(change).toMatch(softWrappedProse("only the owner in a design unit's list"));
     expect(pickedStub).toMatch(softWrappedProse("Only its owner edits or splits one there, so ask them."));
   });
 
-  it("routes at the relisted version only when the row matches the approved Shapes edit", async () => {
-    const routes = section(await shipped(method), "- **Routes:**", "- **Removal:**");
-    const h = createInboxHarness();
-    const original = await h.inbox("personal");
-    const to = (await h.workUnit()).reference.owner.name;
-    success(await h.context.store.write({ action: "put", reference: original.reference,
-      expected: original.version, content: original.content.replace("\n\nProse", "\n- _Shapes:_ Approved decision\n\nProse"),
-      provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    const approved = success(await h.context.store.read({ reference: original.reference }));
-    const observed = await listInbox({ list: "personal" }, h.context);
-    if (observed.state === "refused" || !observed.entries[0]) throw new Error("Expected the approved edit");
-    const row = observed.entries[0];
-    success(await h.context.store.write({ action: "put", reference: original.reference,
-      expected: approved.version, content: approved.content.replace("Prose", "Changed scope"),
-      provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    const relisted = await listInbox({ list: "personal" }, h.context);
-    if (relisted.state === "refused" || !relisted.entries[0]) throw new Error("Expected the racing edit");
-    expect(relisted.entries[0]).toMatchObject({ id: row.id, section: row.section, raw: expect.stringContaining("Changed scope") });
-    const move = { from: "personal", to, entryId: row.id };
-    expect(await routeEntry({ ...move, expectedVersion: row.version }, h.context))
-      .toMatchObject({ state: "refused", code: "changed-entry" });
-    expect(await routeEntry({ ...move, expectedVersion: relisted.entries[0].version }, h.context))
-      .toMatchObject({ state: "routed" });
-
-    expect.soft(routes, "Require the relisted entry to match the reviewed ID, section and bytes").toMatch(
-      /(?:compare|match)[^.]*\bID\b[^.]*\bsection\b[^.]*\braw\b/iu);
-    expect.soft(routes, "Send an edit discovered during re-listing back for a routing decision").toMatch(
-      /\b(?:difference|mismatch|differs|changed)\b[^.]*\bOwner\b[^.]*\b(?:decision|approval)\b/iu);
+  it("gives both drain doors the same stops and decides clear answers that match how the entry was filed", async () => {
+    const classify = section(await shipped("system/methods/classify-design-unit.md"), "### Boundary tests");
+    const guidance = await shipped(method);
+    expect(guidance).toMatch(softWrappedProse("answers match how the entry was filed"));
+    expect(guidance).toMatch(softWrappedProse("For a started unit its window must be `open`; for one nobody has started, nothing may be lost by waiting."));
+    expect(guidance).toMatch(/Drain, routing a capture[^\n]*The drain's one ask/u);
+    expect(guidance).toMatch(/Drain, re-triaging a backlog stub[^\n]*The same/u);
+    expect(classify).toMatch(softWrappedProse("The agent settles it when all four answers are clear and match how the entry was filed."));
+    expect(classify).toMatch(softWrappedProse("Anything else is the Owner's call, with all four answers shown"));
   });
 
-  it.each(["create-spec.md", "design-unit-lifecycle/verify-design-unit.md"])("removes a settled personal capture by its listed row and its outcome in %s", async (path) => {
-    const workflow = await shipped(`system/workflows/arc/${path}`);
-    expect(workflow).toMatch(softWrappedPattern(/remove\s+(?:a|each\s+routed)\s+personal\s+capture\s+with\s+`arc entry remove <id> --from personal[^`]*`,\s+taking\s+the\s+ID\s+and\s+[^.]*from\s+its\s+listed\s+row[^.]*reason[^.]*from\s+its\s+outcome/iu));
+  it("keeps a refused fold from copying text and reports a missing source after a saved fold", async () => {
+    const fold = section(await shipped(method), "- **Folding:**", "- **Removal:**");
+    expect(fold).toMatch(softWrappedProse("Work its text into the draft, spec or task list, save, and only then remove it from that list as `folded`."));
+    expect(fold).toMatch(softWrappedProse("A refused move means that someone changed or started the entry: copy nothing from it."));
+    expect(fold).toMatch(softWrappedProse("name both, or say that the second is not known, and ask which one keeps it."));
   });
 
   it("treats a removal that was refused as pending and checks it against the work already saved", async () => {
     const removal = section(await shipped(method), "- **Removal:**", "- **Dispositions table:**");
 
-    expect.soft(removal).toMatch(/`removed`\s+completes\s+the\s+removal[^.]*`entry-gone`/iu);
+    expect(removal).toMatch(softWrappedProse("an `entry-gone` that names no new home and no text you folded"));
     expect.soft(removal).toMatch(/`changed-entry`[^.]*\bre-?list\b[^.]*\bcompar\w+\b[^.]*\balready\b/iu);
   });
 
@@ -309,8 +295,8 @@ describe("routing workflow contract", () => {
     expect(steps, "each step is present").not.toContain(-1);
     expect(steps, "the edits are stored before an entry goes, and readiness is read last").toEqual([...steps].sort((a, b) => a - b));
     expect(pass).toMatch(softWrappedPattern(/before\s+removing\s+any\s+entry/iu));
-    expect(pass, "an entry that changed since is settled again, not removed")
-      .toMatch(softWrappedPattern(/remove\s+each\s+entry[^.]*listed\s+ID\s+and\s+version\s+still\s+match[^.]*settle\s+a\s+changed\s+one\s+again/iu));
+    expect(pass, "bind the removal to the ID and version reviewed")
+      .toMatch(softWrappedPattern(/`arc entry remove <id> --from <list> --expected-version <version> --as <kind> --reason <text>`[^.]*version\s+it\s+reviewed[^.]*settle\s+a\s+changed\s+one\s+again/u));
     expect(pass, "removal never waits for the finished draft's approval").toMatch(softWrappedPattern(/\bsave\s+approves\s+nothing\b/iu));
     expect(section(workflow, "\n## Capture the draft", "\n## Next Step"), "the check that pass borrows")
       .toMatch(softWrappedPattern(/`arc status --json`[^.]*\.[^.]*no\s+`files`\s+or\s+`copies`\s+entries[^.]*conflict\s+blocks/u));
@@ -329,7 +315,7 @@ describe("routing workflow contract", () => {
 
     expect(section(tasks, "# Workflow: Generate Task List", "\n---\n"), "every spec edit in task generation takes it").toMatch(softWrappedPattern(
       /\bscope\s+or\s+technical\s+choices\s+also\s+\[reruns[^\]]*\]\(create-spec\.md#rerun-on-amendment\)\s+before\s+saving\b/u));
-    expect(section(activation, "A `fold` amends the spec", "`arc save`"), "activation takes it before the save").toMatch(softWrappedPattern(
+    expect(section(activation, "### 1) Pre-condition gate", "`arc save`"), "activation takes it before the save").toMatch(softWrappedPattern(
       /`fold`\s+that\s+changes\s+the\s+spec's\s+scope\s+or\s+technical\s+choices\s+also\s+\[reruns[^\]]*\]\[create-spec-rerun\]\s+before\s+it\s+is\s+saved\b/u));
     expect(activation).toContain("\n[create-spec-rerun]: ../create-spec.md#rerun-on-amendment\n");
   });
