@@ -1055,6 +1055,20 @@
   assertion.
 - _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
 
+### `[ ]` **Prepare the `withdraw` store suites' shared arranged states once per file**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `48e73963`
+
+- _Observation:_ The store-suite profile (hosted run `52410693944`) puts 51% of `withdraw`'s Windows time in setup,
+  210 Git process starts a case, nearly all arranged in the case body. Before the pull that withdraws, two clones write,
+  push, pull and batch their way to the withdrawal state. `withdraw-later-siblings`' cases start 286 a case in setup
+  with its `siblingFixture`. `withdraw` takes 112.6 nightly Windows minutes.
+- _Approach:_ Where a template's expanded cases share their leading arrangement, as its layouts and scenarios often do,
+  prepare that state once per file with `preparedRefSync` and keep each case's own steps in the case. Keep fresh
+  mutable repositories, real Git and every assertion.
+- _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
