@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** After right-sizing lands, compare the plan with its final code, then activate-design-unit Step 1 — pre-condition gate
+- **Next Action:** After right-sizing lands, recheck the plan, then activate-design-unit Step 1 — pre-condition gate
 
-- **State at Handoff:** `423de3aa442dcb9c6e54d571255cb4a7a1b79a6d`
+- **State at Handoff:** `e3c998376bc4d9d327de697e48124f60ce0d51ae`
 - **Commit at Handoff:** `a072d7b51f23f0b1c1939c504eff38c0633885e9`
 
 - **PR URL:** [none]
