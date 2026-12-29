@@ -190,7 +190,7 @@ def load(folder: Path) -> Scenario:
             raise ValueError(f"A {kind} needs one version and three trials" + (" with keep" if kind == "gate" else ""))
         if kind == "comparison" and (len(versions) != 2 or trials != 10 or not gate or None in texts
                 or {mode for mode, _ in texts} != {"cut", "keep"} or len({path for _, path in texts}) != 1
-                or len({(repr(v.opening), v.state, v.arc) for v in versions.values()}) != 1):
+                or len({(repr(v.opening), v.state, v.arc, v.solo) for v in versions.values()}) != 1):
             raise ValueError("A comparison needs a gate and ten trials each of keep and cut on otherwise equal terms")
         if texts - {None} and (project := repository / "evals/project").is_dir():
             own.add(project)

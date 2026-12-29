@@ -103,7 +103,7 @@ def _digest(path: Path) -> str | None:
         return f"{path.stat().st_mode:o}:{hashlib.file_digest(stream, 'sha256').hexdigest()}"
 
 
-def _terms(spec: scenario.Scenario, ref: str, *, rehearsal: bool) -> dict:
+def _terms(spec: scenario.Scenario, ref: str, *, rehearsal: bool, time_limit: float) -> dict:
     repo = workfolder.REPOSITORY
     paths = [str(path.relative_to(repo)) for path in spec.own_files]
     lock = str(toolset.LOCK.relative_to(repo))
@@ -125,7 +125,10 @@ def _terms(spec: scenario.Scenario, ref: str, *, rehearsal: bool) -> dict:
         inputs = {str((repo / p).relative_to(spec.folder)) if (repo / p).is_relative_to(spec.folder) else p: digest
                   for p, digest in files.items() if repo / p not in skip}
         terms["gate basis"] = dict(files=inputs, scorer=_digest(spec.scorer), prepare=_digest(spec.prepare),
-                                   opening=full.opening, state=full.state, arc=full.arc,
+                                   opening=full.opening, state=full.state, arc=full.arc, solo=full.solo,
+                                   limits=asdict(replace(spec.limits, seconds=min(spec.limits.seconds, time_limit))),
+                                   stops=list(spec.allowed_stops), requests=spec.requests,
+                                   mark=_digest(spec.documents["mark"]) if spec.documents["mark"] else None,
                                    listing=str(full.text[1].relative_to(repo)))
     return terms
 
@@ -295,7 +298,8 @@ class _Batch:
 
     def terms(self, run: dict, spec: scenario.Scenario) -> bool:
         try:
-            terms = _terms(spec, self.data["commit_ref"], rehearsal=self.data["rehearsal"])
+            terms = _terms(spec, self.data["commit_ref"], rehearsal=self.data["rehearsal"],
+                           time_limit=self.data["time_limit"])
             different = [key for key, value in terms.items() if run["terms"][key] != value]
             if not different and run["terms"]["locked versions"] != _versions():
                 different.append("locked versions")
@@ -568,10 +572,14 @@ def run(selectors: Sequence[str], *, commit: str, cap: int | None, time_limit: f
         try:
             for selector in selectors:
                 label, spec, cases = _select(selector)
-                terms = _terms(spec, commit, rehearsal=rehearsal)
+                terms = _terms(spec, commit, rehearsal=rehearsal, time_limit=time_limit)
                 terms["locked versions"] = _versions()
                 versions = sorted(spec.versions, key=lambda item: not spec.versions[item].arc)
                 rule = spec.documents["rule"] or spec.folder / "rule.md"
+                if spec.kind == "comparison":
+                    _, gate = _named_gate(spec.gate, name)
+                    if gate.get("kind") == "gate" and (_different_gate_terms(gate, terms) or cases != [gate["case"]]):
+                        raise Refusal(f"{label} terms differ from its gate {spec.gate}", command)
                 for case in cases:
                     key = f"{label}/{case}" if case else label
                     selected[key] = spec
@@ -665,19 +673,27 @@ def _outcomes(plans: list[Planned], models: dict) -> tuple[dict, set, bool]:
     return outcomes, levels, mixed or len(levels) > 1
 
 
+def _named_gate(link: str, current: str) -> tuple[dict, dict]:
+    name, _, selector = link.partition(":")
+    if not scenario.name_ok(name) or name == current:
+        return {}, {}
+    saved = _read(_path(name) / "batch.json", {})
+    return saved, saved.get("runs", {}).get(selector, {})
+
+
+def _different_gate_terms(gate: dict, terms: dict) -> bool:
+    return any(gate["terms"].get(k) != terms[k]
+               for k in ("commit", "models", "lock file", "locked versions", "gate basis"))
+
+
 def _passed_gate(root: Path, data: dict, run: dict, levels: set) -> bool:
-    name, _, selector = run["gate"].partition(":")
-    if not scenario.name_ok(name) or name == root.name:
-        return False
-    previous = _path(name)
-    saved = _read(previous / "batch.json", {})
-    gate = saved.get("runs", {}).get(selector, {})
+    saved, gate = _named_gate(run["gate"], root.name)
     if (gate.get("kind") != "gate" or gate["status"] != "complete" or gate["completed"] >= run["started"]
             or gate["case"] != run["case"] or saved["rehearsal"] and not data["rehearsal"]
-            or any(gate["terms"].get(k) != run["terms"][k]
-                   for k in ("commit", "models", "lock file", "locked versions", "gate basis"))):
+            or _different_gate_terms(gate, run["terms"])):
         return False
-    plans = [p for p in _plans(previous, saved) if p.run == selector]
+    previous = _path(run["gate"].partition(":")[0])
+    plans = [p for p in _plans(previous, saved) if p.run == gate["selector"]]
     outcomes, gate_levels, mixed = _outcomes(plans, gate["terms"]["models"])
     return not mixed and gate_levels == levels and reading.gate(outcomes.get(gate["keep"], [])) == reading.PASSED
 

@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from . import arcbuild, batch, toolset
+from . import arcbuild, batch, coverage, toolset
 from .refusal import Refusal
 
 
@@ -40,13 +40,14 @@ def main() -> int:
     read = commands.add_parser("read")
     read.add_argument("batch")
     read.set_defaults(run=lambda: print(batch.read(args.batch)))
+    commands.add_parser("coverage", help="measure the shipped passage map").set_defaults(run=coverage.run)
     args = parser.parse_args()
     try:
-        args.run()
+        result = args.run()
     except Refusal as error:
         print(error, file=sys.stderr)
         return 2
-    return 0
+    return result if args.run is coverage.run else 0
 
 
 if __name__ == "__main__":

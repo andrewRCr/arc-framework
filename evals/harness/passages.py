@@ -19,6 +19,16 @@ def _anchor(text: str, words: str) -> re.Match:
     return matches[0]
 
 
+def span(text: str, first: str, last: str) -> tuple[int, int]:
+    """find the inclusive anchors of one passage"""
+    if not first.strip() or not last.strip():
+        raise ValueError("Expected two nonempty anchors")
+    a, b = _anchor(text, first.strip()), _anchor(text, last.strip())
+    if a.start(1) > b.start(1) or a.end(1) > b.end(1):
+        raise ValueError("Anchors are out of order")
+    return a.start(1), b.end(1)
+
+
 def apply(root: Path, listing: Path, *, cut: bool) -> dict:
     """locate all passages before editing and return evidence for the trial records"""
     files, spans, names, windows = {}, {}, set(), {}
@@ -39,12 +49,10 @@ def apply(root: Path, listing: Path, *, cut: bool) -> dict:
             files[path] = path.read_bytes().decode()
         text = files[path]
         try:
-            first, last = (_anchor(text, entry[key].strip()) for key in ("first", "last"))
-            if first.start(1) > last.start(1) or first.end(1) > last.end(1):
-                raise ValueError("Anchors are out of order")
+            start, stop = span(text, entry["first"], entry["last"])
         except ValueError as error:
             raise ValueError(f"{name} in {entry['file']}: {error}") from error
-        spans.setdefault(path, []).append((first.start(1), last.end(1), name))
+        spans.setdefault(path, []).append((start, stop, name))
 
     originals = files.copy()
     for path, ranges in spans.items():

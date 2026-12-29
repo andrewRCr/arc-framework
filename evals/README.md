@@ -217,6 +217,24 @@ Read the scenario's mark and rule with its kept scores. Use the attempt records 
 - A reply cannot measure what a person understood from a stop. List every departure from the rule fixed beforehand
   alongside the result so a reader can see what changed.
 
+## See what evidence each loaded passage has
+
+The [coverage map](texts/coverage.csv) has a row for each passage of ARC's text in five of the files a building session
+loads. `python3 -m evals.harness coverage` checks it against the shipped files, in `packages/arc-framework/arc/`. It
+prints the number and size of the passages in each state, and the loaded files that have no row. It exits 1 when a
+passage has moved out of its row or a size is off, so mend the map with the text.
+
+| State                   | Meaning                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `assigned`              | A scenario meets the situation the passage is for. It is no result.            |
+| `shown to fail without` | A comparison registered a loss without it, or without the pair it belongs to.  |
+| `could not register`    | A scenario ran and could not have shown a loss. Read it as untested.           |
+| `untested`              | Nothing is known, and the same holds for a file with no row.                   |
+
+Only `shown to fail without` supports keeping a passage as proven. No state says that a passage is safe to cut.
+`enforced` names the command or hook that also holds the passage's rule. `tripwire` is for a passage that was cut: the
+failure it prevented and where that would show.
+
 ## Find a kept trial
 
 Look under `batches/<batch>/trials/<selector>/<trial>/try-<number>/` in the work folder. A case selector has two

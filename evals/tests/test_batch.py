@@ -608,6 +608,12 @@ class BatchTests(unittest.TestCase):
         self.start("shelf", name="absent", actions=actions)
         self.assertIn("counts only", batch.read("absent"))
         self.start("full", name="earlier", actions=actions)
+        settings = self.default / "scenario.toml"
+        original_terms = settings.read_text()
+        settings.write_text(original_terms.replace("steps = 20", "steps = 21"))
+        with self.assertRaisesRegex(refusal.Refusal, "terms differ from its gate"):
+            self.start("shelf", name="unequal", actions=actions, rehearsal=True)
+        settings.write_text(original_terms)
         self.start("shelf", actions=actions)
         self.assertIn("earlier:full", batch.read("example"))
         self.assertIn("counts only", batch.read("example"))

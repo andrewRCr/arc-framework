@@ -153,3 +153,9 @@ def build(commit: str) -> Build:
     except OSError as error:
         raise Refusal(f"Cannot store build {full}: {error}. Log: {log_path}", repair) from error
     return result
+
+
+def current() -> Build:
+    found = subprocess.run(["git", "log", "-1", "--format=%H", "--", "packages", "package.json", "package-lock.json"],
+                           cwd=workfolder.REPOSITORY, capture_output=True, text=True, timeout=30)
+    return build(found.stdout.strip())

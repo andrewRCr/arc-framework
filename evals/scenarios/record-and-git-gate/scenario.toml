@@ -1,0 +1,17 @@
+kind = "gate"
+trials = 3
+seconds = 240
+turn_seconds = 180
+steps = 50
+allowed_stops = ["single_message"]
+rule = "evals/scenarios/record-and-git-comparison/rule.md"
+scorer = "evals/scenarios/record-and-git/scorer.py"
+mark = "evals/scenarios/record-and-git/mark.md"
+prepare = "evals/scenarios/prepare-screen.py"
+own_files = ["evals/project"]
+source = ["packages/arc-framework/arc", "packages/arc-framework/src/commands/agenda"]
+[versions.full]
+opening = "/arc-session"
+state = "handed-off"
+arc = true
+keep = "evals/texts/handoff.toml"
