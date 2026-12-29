@@ -1,0 +1,110 @@
+findings:
+  - id: F1
+    title: An exact hosted launch replay can send a second request at the same head
+    severity: major
+    locus: review-inputs/spec-after.md D2.11, D3.9, and criterion 30
+    evidence: >-
+      Probed in review-probes/autonomy-fix-check-round-three.mjs. With a retained hosted launch and an empty
+      clone-local snapshot, `readPendingCodeLooks` prints an exact-launch resume and
+      `readDurableHostedRequestReplay` returns null. The retained launch's intent also passes
+      `assertHostedLaunchPass` and raises no `pendingReviewPassBlocker`. Traced
+      packages/arc-framework/src/handlers/review.ts:3151–3188,3447–3481,3756–3763. A null replay enters fresh
+      admission. On admission, `requestHostedReview` calls the adapter, and `CodexHostedAdapter.request` can post
+      another request comment at the unchanged head
+      (packages/arc-framework/src/scripts/review-gate/hosted/request.ts:700–719 and hosted/codex.ts:156–175).
+    rationale: >-
+      After leaving an Errand and resuming it in another clone, the first provider request may still be running
+      while its local handle and reservation are absent. D2.11 catches a refusal, but the printed replay can
+      proceed to dispatch using the same launch ID. The stop needs to cover replay that would dispatch again
+      when the prior request cannot be recovered.
+    fails: Behavioral grounding and completeness of the approved hosted-review change.
+
+  - id: F2
+    title: A publish-first fallback can reach act-ready before the new break-out is evaluated
+    severity: major
+    locus: review-inputs/spec-after.md D2.2, D2.7, D2.8, D3.7, D3.9, and Testing
+    evidence: >-
+      Probed in review-probes/autonomy-fix-check-round-three.mjs. With `delegated-agent` then `codex-pr`,
+      `sourcesAfterPublication` and `comparisonActBlockers` switch from an owed local first look to no
+      pre-publication blocker when only `localCodeReaderUnavailable` changes. Traced
+      packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts:195–226. The latter route
+      yields `act-ready / push` with `deferredSources` and empty diagnostics. D2.7's new dispatch covers
+      other answers, D2.2 names no change in effective review order, and Testing exercises neither this drift
+      nor the ready result. The planned errand-review-release draft, lines 220–222, still restates the source
+      break-out in terms of cost and coverage alone.
+    rationale: >-
+      The grant can still match every named coordinate after the local reader is lost. One implementation
+      could compare the successful publication route with the approved order and stop. Another could treat
+      `act-ready` as enough to use the standing grant and publish before the first review. The spec needs
+      to bind and check the approved order on the successful publication path.
+    fails: Closure of round-two F4 and propagation to the publication path and review-release contract.
+
+  - id: F3
+    title: A publication write with an uncertain outcome can be classified as a stall
+    severity: major
+    locus: review-inputs/spec-after.md D2.7:601–614, D3.9:934, and criterion 30
+    evidence: >-
+      Probed in review-probes/autonomy-fix-check-round-three.mjs with fake host ports. A failed lookup after
+      an attempted create produces `unconfirmed`. A thrown `view` after create and the same exception during
+      read-only reuse both produce the same `host-failure` through the handler. Traced
+      packages/arc-framework/src/scripts/review-gate/change-request-open.ts:194–202,274–277,305–326 and
+      packages/arc-framework/src/handlers/review-change-request-open.ts:238–244,280–282. D2.7 now applies
+      its unreadable-host stall to whichever command reports it, while D3.9 makes an uncertain outside change
+      a break-out.
+    rationale: >-
+      A temporary read failure before any write can retain the command with no answer owed. A failed
+      confirmation after a create can leave the change already published and requires the break-out. Applying
+      the universal stall rule to the current result loses that distinction. The opener needs to preserve
+      whether a write was attempted, and the dispatch and criterion need to say which rule takes precedence.
+    fails: New failure introduced by the round-two F3 repair and its application of F2's dispatch rule.
+
+  - id: F4
+    title: Repeating a change-gate merge can adopt looser path or size terms
+    severity: major
+    locus: review-inputs/merge-release-after.md:44–55 and review-inputs/spec-after.md D3.11:997–1020
+    evidence: >-
+      Traced both kept pairs. The queue-grant rule compares paths and size with the original confirmation,
+      but the change-gate rule uses the prerequisite's conditions alone. The sibling draft pins only the method
+      to the first ask and checks the paths and size the project sets at the exact head. Probed
+      `resolveMergeMethod` in review-probes/autonomy-fix-check-round-three.mjs and traced `mergeErrand` at
+      packages/arc-framework/src/scripts/integration/errand-merge.ts:665–685. The current method comparison
+      checks the supplied request against live policy and supplies no binding to the original change-gate
+      path or size terms. Those terms belong to the planned approval record.
+    rationale: >-
+      Suppose the change gate offers advance approval under a 400-line limit. The project raises it to 800,
+      the person repeats the approval at a findings stop, and the fixes take the change to 600 lines. Checking
+      the live limit alone permits the merge, although the repeated approval was supposed to keep its original
+      terms. The first-step contract needs the same binding for paths and size that it now gives the method.
+    fails: Partial closure and propagation of round-two F5.
+
+  - id: F5
+    title: The log's opening sentence still ties its existence to grant history
+    severity: minor
+    locus: review-inputs/spec-after.md D2.5:511,553–554
+    evidence: >-
+      Traced. D2.5 removes the explicit no-log sentence but still introduces the log as one list for a
+      work item that has had a grant. Its closing rule permits a never-granted Errand's commit answers in
+      that list. The planned interlock-release draft, lines 58–63, requires recording those answers. Today's
+      `runReleaseCommit` uses the wrapper audit writer
+      (packages/arc-framework/src/handlers/release/commit.ts:216–220,371–379).
+    rationale: >-
+      The closing rule and D2.7 give the intended distinction between log presence and grant history. The
+      opening sentence still describes a narrower set of work items than the same section allows.
+    fails: Propagation of round-two F6.
+
+withstood:
+  - >-
+    The round-two F1 cut makes omission and withdrawal final for the named grant. D2.6 governs later answers
+    and D3.11 checks the retained log when merging. Probed the shipped whole-entry selection and ordering
+    functions in review-probes/autonomy-fix-check-round-three.mjs. A concurrent repeat and a distinct omission
+    or withdrawal both survive entry reconciliation, so the repaired rule needs no inference from entry order.
+  - >-
+    The round-two F2 and F3 base-merge repairs cover a raw merge instruction even when it comes from the
+    change-request opener. The probe exercised an ambiguous merge base, carried its instruction through an
+    unread-fix blocker from the opener, and checked the separate typed `arc errand merge` reconcile input.
+    D2.7 and criterion 30 now put the approval before a hand merge's commit even when the merge is clean.
+  - >-
+    Both in-place drafts match the kept after-versions byte for byte. The criteria in the before-version
+    retain their text. Criterion 30 explicitly replaces 23, and criterion 31 is appended.
+
+verdict: "Andrew, the repairs do not stand as written. Scope fold, runner independent, no session files loaded."
