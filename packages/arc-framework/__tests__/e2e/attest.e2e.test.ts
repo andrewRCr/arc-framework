@@ -15,6 +15,8 @@ import { advanceBase, movementPaths } from "../helpers/base-advance.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
+import { seedPrivateDeliveryPlan } from "../helpers/store/private-delivery-plan.js";
+import { makeGitExec } from "../helpers/integration.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { recordReferences, type RecordReference } from "../../src/lib/store/identity.js";
@@ -207,7 +209,7 @@ describe("arc attest", () => {
 
 const CLOSED_TASKS = "# Task List: Example\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verification complete**\n";
 
-describe("arc attest on the store", () => {
+describe("arc attest for a private delivery plan on the store", () => {
   let repository: string | null = null;
 
   afterEach(async () => {
@@ -215,8 +217,7 @@ describe("arc attest on the store", () => {
     repository = null;
   });
 
-  /** An Active work unit held in the store and bound in place on its branch, its implementation committed and its
-   * task list closed, ready to propose. */
+  /** seed an active unit that holds a private delivery plan and is ready to attest */
   async function storeFixture(options: { origin?: boolean; taskList?: string | null; bindTaskList?: boolean } = {}) {
     const root = await createTempRepo("arc-attest-store-");
     repository = root;
@@ -225,6 +226,7 @@ describe("arc attest on the store", () => {
     await git(root, ["add", "-A"]);
     await git(root, ["commit", "-m", "chore(test): initialize fixture"]);
     if (options.origin === true) await attachOrigin(root);
+    else await git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     await git(root, ["switch", "-c", "feat/example"]);
     const taskList = options.taskList === undefined ? CLOSED_TASKS : options.taskList;
     const { meta } = await seedWorkUnit(root, "example", { identity: "test-user", branch: "feat/example", bind: root,
@@ -237,6 +239,7 @@ describe("arc attest on the store", () => {
     await writeFile(join(root, "src", "example.ts"), "export const example = true;\n");
     await git(root, ["add", "src/example.ts"]);
     await git(root, ["commit", "-m", "implementation"]);
+    await seedPrivateDeliveryPlan(root, makeGitExec(root), "example");
     const read = (reference: RecordReference = meta.reference) => readStoreRecord(root, SlugSchema.parse("test-user"), reference);
     return { root, meta, read, candidate: recordReferences["review/candidate"](meta.reference.owner),
       boundary: recordReferences["review/integration-boundary"](meta.reference.owner) };

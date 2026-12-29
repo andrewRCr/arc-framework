@@ -58,8 +58,7 @@ function applicabilityRequest() {
     residualDigest: canonicalDigest({ residual: 1 }), selectedBy: "andrew", choice: "covered" };
 }
 
-it("refuses from a free primary a Candidate no completed generation of its slug holds, and selects the generation "
-  + "holding the named one", async () => {
+it("refuses selection for completed singletons from a free primary and retains exact Candidate generation lookup", async () => {
   const { cwd, store, invocation } = await primaryCheckout();
   const first = await generation(store, "example"), second = await generation(store, "example");
   const subject = createCandidateSubjectSnapshot([]);
@@ -73,13 +72,24 @@ it("refuses from a free primary a Candidate no completed generation of its slug 
   const held = [await hold(first, "2026-10-30T12:00:00Z"), await hold(second, "2026-10-30T13:00:00Z")];
   const request = applicabilityRequest();
   let output = "";
+  const reads: string[] = [];
+  const trapped = { ...store, read: (input: Parameters<Store["read"]>[0]) => {
+    if (input.reference.kind === "review/candidate") {
+      reads.push(input.reference.kind);
+      throw new Error("Unexpected Candidate read");
+    }
+    return store.read(input);
+  } };
   await handleCandidateApplicabilityResolve("example", "-", undefined, { readText: async () => JSON.stringify(request),
-    write: text => { output += text; }, setExitCode: () => undefined }, invocation);
+    write: text => { output += text; }, setExitCode: () => undefined }, { ...invocation, store: trapped });
   expect(JSON.parse(output)).toMatchObject({ state: "execution-unavailable", reason: "execution-failed",
-    detail: `No completed \`example\` design unit holds Candidate \`${request.candidateId}\`.`,
-    remedy: { argv: ["arc", "candidate", "applicability", "resolve", "example", "-"], stdin: request,
-      text: expect.stringContaining("Name the Candidate the design unit holds, then retry") } });
+    detail: "Design unit `example` takes no coverage choice: ARC compares its head with the last review.",
+    remedy: { argv: ["arc", "review", "pre-publication", "example"] } });
+  expect(reads).toEqual([]);
 
+  await expect(resolveCandidateMutationGeneration(store, "example", "unowned", { cwd, candidateId: request.candidateId }))
+    .rejects.toMatchObject({ condition: `No completed \`example\` design unit holds Candidate \`${request.candidateId}\`.`,
+      remedy: { text: "Name the Candidate the design unit holds, then retry." } });
   expect(await resolveCandidateMutationGeneration(store, "example", "unowned", held[0]!)).toEqual(first);
   expect(await resolveCandidateMutationGeneration(store, "example", "unowned", held[1]!)).toEqual(second);
 }, 60_000);

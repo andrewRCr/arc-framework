@@ -1,7 +1,8 @@
 /** Captured archive folders refreshed alongside a merge of their retained history ref. */
 
 import type { RefBackendContext } from "./context.js";
-import { archivedFolders, isArchiveRef, latestArchivedFolders, firstOwnedArchiveDiagnostic, type ArchivedFolder } from "./archive-read.js";
+import { archivedFolders, archiveMetadataObjects, archiveOwnerTrees, isArchiveRef, latestArchivedFolders, firstOwnedArchiveDiagnostic,
+  type ArchivedFolder } from "./archive-read.js";
 import type { ReadPlacement } from "../placement.js";
 import { readBatchObjects, readRefTrees, type RefTreeEntry } from "./batch-read.js";
 import { parseStoreCommitProvenance } from "../commit-provenance.js";
@@ -91,12 +92,14 @@ export async function readSyncHistoryQuarters(context: RefBackendContext, ref: s
   if (unreadable) return { status: "refused", refusal: refObjectFault(unreadable, "missing", {
     condition: `The tip or a tree of ${unreadable} is unavailable locally.`,
   }).refusal };
-  const objects = await readBatchObjects(context, [...new Set([...trees.values()].flatMap((entries) => entries.map(({ oid }) => oid)))]);
   const family = ref.includes("/cohort/") ? "cohort" : "work-item", live = ref.replace("refs/arc/history/", "refs/arc/");
-  const broken = firstOwnedArchiveDiagnostic(trees, [OwnerIdentitySchema.parse({ type: family, name: "unresolved", uid: live.split("/").at(-1) })], objects);
+  const owner = OwnerIdentitySchema.parse({ type: family, name: "unresolved", uid: live.split("/").at(-1) });
+  const candidates = archiveOwnerTrees(trees, [owner]);
+  const objects = await readBatchObjects(context, archiveMetadataObjects(candidates.values()));
+  const broken = firstOwnedArchiveDiagnostic(candidates, [owner], objects);
   if (broken) return { status: "refused", refusal: refDiagnosticRefusal(broken.ref, broken.diagnostic) };
   const own = [...trees].map(([quarter, entries]) => ({ ref: quarter, entries,
-    folders: archivedFolders(family, quarter, entries, objects).folders.filter((folder) => folder.liveRef === live) })).filter(({ folders }) => folders.length);
+    folders: archivedFolders(family, quarter, candidates.get(quarter) ?? [], objects).folders.filter((folder) => folder.liveRef === live) })).filter(({ folders }) => folders.length);
   const first = own[0]?.folders[0];
   if (!first) return { status: "ok", result: { quarters: [] } };
   const latest = latestArchivedFolders(own.flatMap(({ folders }) => folders))[0]?.placement;

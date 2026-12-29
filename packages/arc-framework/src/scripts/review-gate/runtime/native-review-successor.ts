@@ -29,7 +29,7 @@ export async function publishNativeReviewSuccessor(input: NativeReviewSuccessorI
   }
   const id = node.approvedDisposition.dispositionSet.dispositionSetId;
   const existing = authority.evidence.find(record => record.value.dispositionSet.dispositionSetId === id);
-  if (existing !== undefined) return replayNativeReviewApproval(existing, node, input.evidence);
+  if (existing !== undefined) return replayNativeReviewApproval(existing, node, input.evidence, input.heldPassSaved);
   const prior = authority.evidence.find(record => record.value.dispositionSet.dispositionSetId === predecessorId);
   if (prior === undefined) throw new Error("Restore the approved predecessor in the selected branch before approving its successor, then retry.");
   assertCurrentUnperformedPredecessor(prior.value);
@@ -38,7 +38,7 @@ export async function publishNativeReviewSuccessor(input: NativeReviewSuccessorI
     semanticsVersion: "review-gate/v2", state: "approved", dispositionSet: prior.value.dispositionSet, approval: prior.value.approval })) {
     throw new Error("The successor does not retain its recorded predecessor approval; restore the original approval and retry.");
   }
-  if (node.errandFixResponse !== null || node.deliveryMemberFixResponse !== null) {
+  if (node.errandFixResponse !== null || node.deliveryMemberFixResponse !== null || node.singletonFixResponse !== undefined) {
     throw new Error("Approve the successor before publishing its performed response.");
   }
   const next = { ...createNativeReviewApprovalEvidence(record, node, outcome.value, input.now()),

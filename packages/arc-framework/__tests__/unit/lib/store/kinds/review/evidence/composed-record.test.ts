@@ -20,6 +20,16 @@ const owner = OwnerIdentitySchema.parse({ type: "work-item", name: "example",
   uid: "14bc6336-193b-4d7a-9380-1b4ca79a714b" });
 
 describe("composed approved disposition records", () => {
+  it("reads a scalar restart in stored evidence and composes the approval with a restart list", async () => {
+    const h = await storedLocalApproval();
+    const prior = (await h.evidence.read(h.original.currentDispositionSetId))!;
+    const legacy = { ...prior.value, approval: { ...prior.value.approval, restartCause: "lookup" } };
+    const evidence = ReviewEvidenceSchema.parse(legacy);
+    expect(evidence.approval).toEqual({ ...prior.value.approval, restartCauses: ["lookup"] });
+    const composed = composeReviewDispositionRecord(h.outcome, [evidence], prior.reference.owner);
+    expect(composed.approvedDispositionLineage[0]?.approvedDisposition.approval).toEqual(evidence.approval);
+  });
+
   it.each(["keyed", "index"] as const)("attributes a fix target mismatch in a %s read and continues after repair", async mode => {
     const h = await storedLocalApproval(), prior = (await h.evidence.read(h.original.currentDispositionSetId))!;
     const { dispositionSetId: ignored, ...fields } = prior.value.dispositionSet;

@@ -3,10 +3,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ErrandMergeCommandResultSchema,
   formatErrandMergeResult,
   handleErrandMerge,
   type ErrandMergeHandlerDependencies,
 } from "../../../src/handlers/errand-merge.js";
+import { blockedBaseMergeResult } from "../../../src/scripts/base/merge.js";
 import { ErrandMergeRequestSchema } from "../../../src/scripts/integration/errand-merge.js";
 
 const oid = (character: string): string => character.repeat(40);
@@ -55,7 +57,8 @@ function dependencies(): {
       resolveRoot: () => "/repo",
       resolveIdentity: async () => "andrew",
       merge: async () => merged,
-      write: (text) => { output.push(text); },
+      reconcile: () => Promise.reject(new Error("unexpected base reconcile")),
+    write: (text) => { output.push(text); },
       setExitCode: (code) => { exitCodes.push(code); },
     },
   };
@@ -81,7 +84,7 @@ describe("Errand merge handler", () => {
       { ...request, approvedTarget: { ...request.approvedTarget, headRef: "chore/other" } },
       "Approved target",
     ],
-    [{ ...request, lane: "native-auto-merge" }, "Invalid option"],
+    [{ ...request, lane: "native-auto-merge" }, 'expected "reviewed"'],
   ])("returns a typed refusal for invalid exact request input", async (invalid, detail) => {
     const { value, output, exitCodes } = dependencies();
     const invalidDependencies = {
@@ -149,5 +152,43 @@ describe("Errand merge handler", () => {
       ].join("\n"),
       exitCode: 1,
     });
+  });
+
+  it("reads a base merge's stop first, with its JSON behind the flag", () => {
+    const result = blockedBaseMergeResult({ reason: "invalid-input", detail: "The expected base is not an object ID.",
+      expectedBase: null, expectedHead: oid("c") });
+
+    expect(formatErrandMergeResult(result, false)).toEqual({ stream: "stderr", text: [
+      "blocked: The expected base is not an object ID.", "Next: stop", "Remedy: Review command usage.", "Run: arc base merge --help",
+    ].join("\n"), exitCode: 1 });
+    const json = formatErrandMergeResult(result, true);
+    expect({ ...json, text: JSON.parse(json.text) as unknown }).toEqual({ stream: "stdout", text: result, exitCode: 1 });
+  });
+
+  it("prints the exact check with its dependency reinstall instruction after an Errand base merge", () => {
+    const result = { schemaVersion: 1, mode: "base-merge", state: "merged", nextAction: "run-quality-gates",
+      expectedBase: oid("b"), expectedHead: oid("c"), actualHead: oid("d"),
+      dependencyChange: { status: "changed", paths: ["package-lock.json"], detail: "Reinstall dependencies before checks." },
+    } as const;
+    const merged = { ...result, dependencyChange: { ...result.dependencyChange, paths: [...result.dependencyChange.paths] } };
+    const json = formatErrandMergeResult(merged, true);
+    expect(ErrandMergeCommandResultSchema.parse(JSON.parse(json.text)))
+      .toMatchObject({ continuation: { argv: ["arc", "check", "new-head", "--from", oid("c")] } });
+    const reading = formatErrandMergeResult(merged, false);
+    expect(reading).toMatchObject({ stream: "stdout", exitCode: 0 });
+    expect(reading.text).toContain("Reinstall dependencies");
+    expect(reading.text).toContain(`Run: arc check new-head --from ${oid("c")}`);
+  });
+
+  it("preserves the optional local reader fact on a conflict retry in JSON and the reading", () => {
+    const base = blockedBaseMergeResult({ reason: "operational-failure", detail: "Commit the approved resolution first.",
+      expectedBase: oid("b"), expectedHead: oid("c") });
+    const remedy = { invariant: "The exact conflict is in progress.", text: "Finish resolving it, then continue.",
+      argv: ["arc", "errand", "merge", "example", "-", "--json"],
+      stdin: { kind: "continue-conflict", request, expectedBase: oid("b"), conflictedPaths: ["change.ts"] },
+      supply: [{ path: ["localCodeReaderUnavailable"], detail: "An optional fact where the local reader cannot run." }] };
+    const result = { ...base, continuation: { kind: "remedy" as const, remedy } };
+    expect(JSON.parse(formatErrandMergeResult(result, true).text)).toMatchObject({ continuation: { remedy } });
+    expect(formatErrandMergeResult(result, false).text).toContain("localCodeReaderUnavailable: An optional fact");
   });
 });

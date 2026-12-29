@@ -2,7 +2,8 @@
 import type { z } from "zod";
 import { canonicalize } from "../../../../kernel/index.js";
 import type { DeliveryMemberReviewFixResponse } from "../../../../../scripts/review-gate/core/advisory-records.js";
-import { createFixAuthorization } from "../../../../../scripts/review-gate/core/fix-authorization.js";
+import { consumeFixAuthorization, createFixAuthorization } from "../../../../../scripts/review-gate/core/fix-authorization.js";
+import { validateReviewTarget } from "../../../../../scripts/review-gate/core/gate-contract-v2.js";
 import type { ReviewEvidence } from "./schema.js";
 
 /** Validate response identity and the complete fix transition carried inside one performance. */
@@ -26,12 +27,16 @@ function validateFixOwnership(value: ReviewEvidence, performance: NonNullable<Re
   const binding = value.binding;
   const response = performance.fixResponse;
   const hasFix = value.dispositionSet.findings.some(({ disposition }) => disposition === "fix");
-  const needsResponse = hasFix && (binding?.kind === "errand" || binding?.kind === "delivery-member");
-  if (needsResponse !== (response !== undefined)) fail("Only Errand and member fix performance requires its complete fix response");
+  const needsResponse = hasFix && (binding?.kind === "errand" || binding?.kind === "delivery-member" || binding?.kind === "singleton");
+  if (needsResponse !== (response !== undefined)) fail("Errand, singleton and member fix performance requires its complete fix response");
   if (response === undefined) return;
-  if (binding?.kind !== "errand" && binding?.kind !== "delivery-member") return;
+  if (binding?.kind !== "errand" && binding?.kind !== "delivery-member" && binding?.kind !== "singleton") return;
   const member = binding.kind === "delivery-member";
-  if (member !== ("hostedFixTarget" in response)) fail("fix response must match its Errand or member ownership");
+  if (member !== ("hostedFixTarget" in response)) fail("fix response must match its vehicle binding");
+  if (binding.kind === "singleton" && (response.oldTarget.headSha !== binding.singleton.headSha
+    || response.oldTarget.kind !== "change-set" || response.newTarget.kind !== "change-set")) {
+    fail("singleton performance must bind its exact original change-set head");
+  }
   validateFixAuthority(value, performance, response, fail);
   if (response.hostedTarget !== null && response.hostedTarget.headSha !== response.oldTarget.headSha) {
     fail("originating hosted target must retain the reviewed head");
@@ -49,6 +54,12 @@ function validateFixAuthority(value: ReviewEvidence, performance: NonNullable<Re
     const authorization = createFixAuthorization({ dispositionState: { schemaVersion: 2, semanticsVersion: "review-gate/v2",
       state: "approved", dispositionSet: value.dispositionSet, approval: value.approval }, oldTarget: response.oldTarget });
     const consumed = response.fixConsumption;
+    if (value.binding?.kind === "singleton") {
+      const transition = consumeFixAuthorization({ authorization, oldTarget: validateReviewTarget(response.oldTarget),
+        newTarget: validateReviewTarget(response.newTarget), priorConsumptions: [],
+        appliedBy: consumed.appliedBy, consumedAt: consumed.consumedAt, verificationRefs: consumed.verificationRefs });
+      if (canonicalize(transition) !== canonicalize(consumed)) fail("singleton fix consumption differs from its exact transition");
+    }
     if (consumed.fixAuthorizationId !== authorization.fixAuthorizationId
       || consumed.dispositionSetId !== value.dispositionSet.dispositionSetId
       || consumed.oldTargetId !== response.oldTarget.targetId || consumed.newTargetId !== response.newTarget.targetId

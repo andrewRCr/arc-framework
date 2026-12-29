@@ -42,11 +42,21 @@ export type Links = z.infer<typeof LinksSchema>;
 /** Verbs under which automatic write-back and explicit save persist hand edits. */
 export const HAND_EDIT_VERBS = ["write-back", "save"] as const;
 
+/** the exact closed pull request observed during an Errand's promotion */
+export const PromotionPullSchema = z.strictObject({
+  number: z.number().int().positive(),
+  url: z.url(),
+  baseRef: z.string().min(1),
+  headSha: CommitShaSchema,
+});
+export type PromotionPull = z.infer<typeof PromotionPullSchema>;
+
 /** Only the caller's facts: backend identity and batch fields cannot be supplied. */
 export const CallerProvenanceSchema = z.strictObject({
   verb: z.string().trim().min(1),
   lifecycleAction: z.string().trim().min(1),
   codeHead: CommitShaSchema.optional(),
+  promotionPull: PromotionPullSchema.optional(),
   /** The archive was prepared against complete lifecycle inventory. */
   archiveInventory: z.literal(true).optional(),
   /** The former slug an archive was given, which must still select the archived generation at admission. */

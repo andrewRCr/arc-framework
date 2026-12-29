@@ -9,7 +9,7 @@ import { sameOwner, sameReference, type OwnerIdentity, type RecordReference } fr
 import type { StoreRecord } from "../../lib/store/read.js";
 import { readWorkUnit, readLifecycleMetaFields, workUnitMetaPath } from "../../lib/store/lifecycle-write.js";
 import { selectWorkBranchLink, workBranchName } from "../../lib/store/lifecycle-branch.js";
-import { lifecycleArtifactFacts } from "./readiness-artifact-facts.js";
+import { readStoredLifecycleArtifactFacts } from "./readiness-completion.js";
 import { listLifecycleIndex, type LifecycleEntry } from "../../lib/store/lifecycle-index.js";
 import { storedCohortReadinessFacts } from "./readiness-store-cohort.js";
 import { describeRecordConflicts } from "../../lib/store/conflict-diagnostics.js";
@@ -55,7 +55,7 @@ export async function evaluateStoredWorkUnitReadiness(request: WorkUnitRequest, 
   const manual = request.vehicle.archiveCadence === "manual";
   const position = storedPositionFacts(record, fields.result.state, manual, path);
   if (position.length > 0) return position;
-  const facts = lifecycleArtifactFacts(record.content, path);
+  const facts = await readStoredLifecycleArtifactFacts({ cwd: request.treeRoot, store, record, path, projectId: authority.projectId });
   facts.push(...await storedLinkFacts(request, record, authority.projectId));
   if (!manual) {
     const inventory = await readStoredLifecycleInventory(store);

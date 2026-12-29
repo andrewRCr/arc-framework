@@ -409,16 +409,10 @@ checks:
     gate: merge
     mode: files
     pass_paths: false
+    # another branch can take a number at any time, so no earlier pass answers for this one
+    cache: false
     inputs:
       - .arc/reference/adr/adr-*.md
-    runtime_inputs:
-      - - node
-        - --input-type=module
-        - -e
-        - >-
-          import {readFileSync} from 'node:fs';import {createHash} from 'node:crypto';const
-          hash=createHash('sha256');for(const path of
-          ["packages/arc-framework/src/scripts/check-adr-records.ts"])hash.update(path).update(readFileSync(path));process.stdout.write(hash.digest('hex'));
   check-package-sync:
     command:
       - bash
@@ -653,7 +647,7 @@ checks:
       - '!.arc/completed/**'
       - '!.arc/system/.internal/candidates/**'
     shards:
-      count: 4
+      count: 8
       argument: --shard={index}/{count}
   # The hosted Windows/macOS job divides the tier among shards balanced by each platform's own recorded durations, or
   # by the integration durations until a full run has saved them; the Linux job runs it whole. Outside a pull request,

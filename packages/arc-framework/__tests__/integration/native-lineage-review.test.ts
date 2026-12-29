@@ -1,8 +1,12 @@
+import { handleReviewRespond } from "../../src/handlers/review.js";
+import { bindReviewSourceReferenceForInvocation } from "../../src/scripts/review-gate/runtime/source-invocation.js";
+import { withReviewReport } from "../fixtures/review-report-input.js";
 /** Native Candidate settlement and lane history read portable responses without branch-carried review records. */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
+import { seedPrivateDeliveryPlan } from "../helpers/store/private-delivery-plan.js";
 import { localOutcome, frontlineOutcome, hostedOutcome } from "../fixtures/review-outcome.js";
 import { reviewEvidenceFixture, hostedSettlementFixture } from "../fixtures/review-evidence.js";
 import { localPendingBinding } from "../fixtures/lane-pending-binding.js";
@@ -52,6 +56,7 @@ async function fixture(kind: "local" | "private-frontline" | "history" | "hosted
   await git("add", ".");
   await git("commit", "-m", "Configure Candidate fixture");
   const base = await git("rev-parse", "HEAD"), baseTree = await git("rev-parse", "HEAD^{tree}");
+  await git("update-ref", "refs/remotes/origin/main", base);
   await git("switch", "-c", "topic/example");
   await writeFile(join(cwd, "reviewed.txt"), "changed\n");
   await git("commit", "-am", "Implement reviewed change");
@@ -175,6 +180,22 @@ it("stops checkpoint composition for a Candidate's named frontline response afte
     .rejects.toBeInstanceOf(FrontlineReviewWorkError);
 }, 30_000);
 
+it("refuses a live response to the retained frontline record of a private member", async () => {
+  const f = await fixture("private-frontline");
+  const outcomeRef = await bindReviewSourceReferenceForInvocation(f.invocation, {
+    kind: "frontline", operationId: f.outcome.attemptId, durableRef: f.outcome.attemptId,
+  });
+  const node = currentApprovedDispositionNode(f.record);
+  const request = withReviewReport({ schemaVersion: 1, source: { kind: "frontline", outcomeRef },
+    dispositions: node.approvedDisposition, policyRequest: node.responsePolicyRequest });
+  let output = "";
+  const exits: number[] = [];
+  await handleReviewRespond("-", { resolveRoot: () => f.cwd, readText: async () => JSON.stringify(request),
+    write: text => { output += text; }, setExitCode: code => exits.push(code) }, undefined, f.invocation);
+  expect(exits, output).toEqual([1]);
+  expect(JSON.parse(output)).toMatchObject({ error: { code: "invalid-input", message: new FrontlineReviewWorkError().message } });
+}, 30_000);
+
 it("stops checkpoint composition before saving a plan whose approved request names a coderabbit-cli attempt", async () => {
   const f = await fixture("local", true);
   expect(currentApprovedDispositionNode(f.record).responsePolicyRequest.attempts).toMatchObject([{ sourceId: "coderabbit-cli" }]);
@@ -234,6 +255,7 @@ it("keeps imported Candidate subject identity when its old tracked projections r
 
 it("reads native lane history with a rejection, two completed looks, and one complete pass without changing facts", async () => {
   const f = await fixture("history");
+  await seedPrivateDeliveryPlan(f.cwd, f.native.exec, "example");
   const context = createReviewCompositionContext(f.invocation);
   if (context.family.mode !== "stored") throw new Error("expected native family");
   await recordLaneResponsePerformance(context.family.ports.inFlight, { lane: "standard", repositoryId: f.outcome.target.repositoryId,

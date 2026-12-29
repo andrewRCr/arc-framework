@@ -13,13 +13,14 @@ import { projectStandardReviewObligation } from "../../src/scripts/review-gate/p
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
 import { createLocalPrepareDependencies } from "../../src/scripts/review-gate/runtime/local-prepare-composition.js";
 import { prepareLocalReview, type LocalPrepareDependencies } from "../../src/scripts/review-gate/runtime/local-prepare.js";
-import { LocalPrepareEnvelopeSchema, ReduceEnvelopeSchema, RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { inProcessReview, localReviewResult } from "../helpers/in-process-review.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { responsePolicyRequest, reviewInFlight, type ResponsePolicySource } from "./review-response-policy.js";
+import { LocalPrepareCommandEnvelopeSchema, ReduceCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
+import { printedRespond } from "../helpers/printed-respond.js";
 
 /** work item name used by both fixtures */
 export const name = "example";
@@ -94,6 +95,7 @@ export async function candidate(sources: readonly string[], trackConfig = true) 
   await writeFile(join(root, "source.ts"), "export const value = 0;\n");
   await git("add", ".");
   await git("commit", "-m", "Set up project");
+  await git("push", "origin", "main");
   const branch = "feat/example";
   await git("switch", "-c", branch);
   await mkdir(join(root, ".arc/active"), { recursive: true });
@@ -119,6 +121,7 @@ export async function candidate(sources: readonly string[], trackConfig = true) 
 export async function errand(sources: readonly string[], trackConfig = true) {
   const { primary, exec, git, gitAt } = await reviewRepo();
   await git("commit", "--allow-empty", "-m", "Set up project");
+  await git("push", "origin", "main");
   const branch = "fix/example";
   const identity = TransientIdentityRecordV3Schema.parse({
     version: 3, kind: "errand", slug: name, branch, claimId: "0123456789abcdef0123456789abcdef",
@@ -165,7 +168,7 @@ export type LocalCommands = ReturnType<typeof localCommands>;
 export function ready(result: Awaited<ReturnType<LocalCommands["prepare"]>>) {
   expect(result.envelope).toMatchObject({ state: "ready", nextAction: "launch-review" });
   expect(result.exitCode).toBe(0);
-  const envelope = LocalPrepareEnvelopeSchema.parse(result.envelope);
+  const envelope = LocalPrepareCommandEnvelopeSchema.parse(result.envelope);
   if (envelope.state !== "ready") throw new Error("Expected an admitted local operation");
   return envelope;
 }
@@ -185,7 +188,7 @@ export async function verifyConfigChange(fixture: Awaited<ReturnType<typeof cand
 export async function recordLocalFinding(root: string, prepared: ReturnType<typeof ready>) {
   await inProcessReview.attest(root, localReviewResult(prepared.payload, "material-review",
     [{ findingId: "finding-1", severity: "major", locus: "source.ts:1", evidenceUrlOrId: "test://finding" }]));
-  const reduced = ReduceEnvelopeSchema.parse(await inProcessReview.reduce(root,
+  const reduced = ReduceCommandEnvelopeSchema.parse(await inProcessReview.reduce(root,
     { schemaVersion: 1, operationId: prepared.payload.operationId }));
   if (reduced.state !== "findings") throw new Error("Expected findings to respond to");
   return reduced.payload.responseSource;
@@ -193,7 +196,7 @@ export async function recordLocalFinding(root: string, prepared: ReturnType<type
 
 /** propose a fix and return the approved input for the response command */
 export async function approveLocalFix(root: string, source: ResponsePolicySource) {
-  const proposed = RespondEnvelopeSchema.parse(await inProcessReview.respond(root, { schemaVersion: 1, source, proposal: {
+  const proposed = printedRespond(await inProcessReview.respond(root, { schemaVersion: 1, source, proposal: {
     proposedVerification: "focused", severityGatingPolicy: { minorGating: "record-only" },
     findings: [{ findingId: "finding-1", sourceVerification: "verified", verificationRefs: ["source:source.ts:1"],
       verifiedSeverity: "major", disposition: "fix", title: "Incorrect value", issue: "The exported value is incorrect.",

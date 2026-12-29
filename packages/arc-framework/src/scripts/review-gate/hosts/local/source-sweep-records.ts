@@ -1,5 +1,5 @@
 /** Repository-wide execution inventory used only to classify local source pins for cleanup. */
-import type { GitCommonStatePublisher } from "../../../../lib/git-common-state.js";
+import type { GitCommonStatePublisher, GitCommonStateSnapshotEntry } from "../../../../lib/git-common-state.js";
 import type { Store } from "../../../../lib/store/contract.js";
 import type { OwnerIdentity } from "../../../../lib/store/identity.js";
 import type { LocalSourceSweepDependencies } from "../../core/local-source-sweep.js";
@@ -16,13 +16,15 @@ type RetainedOperation = { version: number; state: ReviewOperationState; ownerUi
 /** Read the pinned operations' owners from retained execution records without selecting a command's continuation owner. */
 export async function createNativeLocalSourceSweepRecords(input: {
   publisher: GitCommonStatePublisher; store: Store; projectId: () => Promise<string>; operationIds: readonly string[];
+  snapshot?: readonly GitCommonStateSnapshotEntry[];
+  isComplete?: (state: LocalReviewState) => Promise<boolean>;
 }): Promise<Required<Pick<LocalSourceSweepDependencies, "readOperation" | "isComplete">> & {
   canRelease(operationId: string, releasingOwner?: OwnerIdentity): Promise<boolean>;
 }> {
   const projectId = await input.projectId();
   const pinned = new Set(input.operationIds.map(nativeReviewInFlightOperationPart));
   const records = new Map<string, RetainedOperation[]>();
-  for (const entry of await input.publisher.snapshot({ root: "review-gate", namespace: "in-flight" })) {
+  for (const entry of input.snapshot ?? await input.publisher.snapshot({ root: "review-gate", namespace: "in-flight" })) {
     if (!entry.name.startsWith("operation-") || !pinned.has(entry.name.slice(entry.name.lastIndexOf("-") + 1))) continue;
     if (entry.kind !== "file") throw malformedNativeInFlightRecord(entry.name, "it is not a record file");
     const { record, ownerUid } = parseCleanupRecord(entry.name, entry.content, projectId);
@@ -30,12 +32,12 @@ export async function createNativeLocalSourceSweepRecords(input: {
     matches.push({ version: record.version, state: composeReviewInFlightState(record.state), ownerUid, owner: record.state.workItem });
     records.set(record.operationId, matches);
   }
-  const isComplete = async (state: LocalReviewState): Promise<boolean> => {
+  const isComplete = input.isComplete ?? (async (state: LocalReviewState): Promise<boolean> => {
     if (state.workItem?.type !== "work-item" || state.workItem.uid === undefined) {
       throw new Error(`Restore the exact retained owner of local review '${state.operationId}', then retry source cleanup.`);
     }
     return await createReviewOutcomePort(input.store, state.workItem).read(state.operationId) !== null;
-  };
+  });
   const unfinished = async (operationId: string): Promise<RetainedOperation[]> => {
     const retained: RetainedOperation[] = [];
     for (const match of records.get(operationId) ?? []) {

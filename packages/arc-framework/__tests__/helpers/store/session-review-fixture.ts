@@ -3,15 +3,14 @@ import { join } from "node:path";
 import { expect } from "vitest";
 import { writeWorktreeMarker } from "../../../src/lib/git/worktree-marker.js";
 import { recordReferences } from "../../../src/lib/store/identity.js";
-import { serializeCandidateManagedRecord, createCandidateAttestation } from "../../../src/lib/work-unit/candidate-attestation.js";
-import { collectGitCandidateSubject } from "../../../src/lib/work-unit/git-candidate-subject.js";
-import { ArchiveQuarterSchema, canonicalDigest } from "../../../src/lib/kernel/index.js";
-import { projectPublicationBoundary } from "../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { SingletonPublicationBoundarySchema } from "../../../src/lib/store/kinds/review/integration-boundary/singleton.js";
+import { ArchiveQuarterSchema } from "../../../src/lib/kernel/index.js";
 import { RepositoryGitCommonStatePublisher } from "../../../src/lib/git-common-state.js";
 import { RepositoryDeliveryPlanStore } from "../../../src/lib/delivery/local-stores.js";
 import { DeliveryPlanV1Codec } from "../../../src/lib/delivery/plan.js";
 import { deliveryStackPlanFixture } from "../../fixtures/delivery-plan.js";
 import { boundWorkUnitSubject } from "./bound-checkout.js";
+import { singletonReadinessFixture } from "./publication-fixture.js";
 import { makeMetaFixture } from "../meta-fixture.js";
 import { seed, success, update } from "./suite-tools.js";
 import { writeFile } from "node:fs/promises";
@@ -39,21 +38,18 @@ export async function prepareEndedIntegration(f: Fixture) {
   await writeFile(join(f.root, ".arc/system/arc-config.yml"), "branch.base: main\narchive.cadence: with-integration\n");
   await f.exec("git", ["commit", "-am", "Configure archival with integration"]);
   const sibling = await claimedCheckout(f, "sibling", true);
-  await writeFile(join(sibling.cwd, "example.txt"), "Candidate change\n");
+  await writeFile(join(sibling.cwd, "example.txt"), "Implemented change\n");
   await f.exec("git", ["add", "example.txt"], { cwd: sibling.cwd });
   await f.exec("git", ["commit", "-m", "Implement the change"], { cwd: sibling.cwd });
-  const collected = await collectGitCandidateSubject({ cwd: sibling.cwd, exec: f.exec, name: sibling.name, baseBranch: "main" });
-  if (collected.status !== "collected") throw new Error(collected.detail);
-  const { subject, revision } = collected.target;
-  const attestation = createCandidateAttestation({ workUnit: sibling.name, subject, baseRevision: revision,
-    attestedAt: "2026-01-01T00:00:00Z", attestedBy: "test-user", verificationEvidenceRef: "test://verified" });
-  const owner = sibling.record.reference.owner;
-  await seed(f, recordReferences["review/candidate"](owner), serializeCandidateManagedRecord({
-    schemaVersion: 1, semanticsVersion: "candidate-attestation/v1", subject, attestation, transitions: [], lineageAttestations: [],
-  }));
-  const boundary = projectPublicationBoundary({ workUnit: sibling.name, branch: `feat/${sibling.name}`,
-    candidateId: attestation.candidateId, candidateSubjectDigest: subject.subjectDigest,
-    changeRequest: null, reservation: null, readinessBinding: canonicalDigest({ ready: true }) }, 2);
+  const owner = sibling.record.reference.owner, branch = `feat/${sibling.name}`;
+  const { stdout: headSha } = await f.exec("git", ["rev-parse", "HEAD"], { cwd: sibling.cwd });
+  const readinessBinding = await singletonReadinessFixture({ ...f, cwd: sibling.cwd, owner, repositoryId: f.projectId });
+  const boundary = SingletonPublicationBoundarySchema.parse({
+    schemaVersion: 3, mode: "integration-boundary", workUnit: sibling.name, ownerUid: boundWorkUnitSubject(sibling.record).uid,
+    headSha: headSha.trim(), locus: "publication-claimed", readinessBinding, reservation: null,
+    nextAction: { kind: "continue-publication", command: `git push -u origin ${branch}`,
+      interactionText: "Continue integration on the approved head." },
+  });
   await seed(f, recordReferences["review/integration-boundary"](owner), JSON.stringify(boundary));
   // a stored plan for another unit requires the inspection to resolve current subjects through terminal lineage
   const plan = deliveryStackPlanFixture();

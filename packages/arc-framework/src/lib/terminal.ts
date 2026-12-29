@@ -5,7 +5,8 @@
  * stderr instead, so a command's machine-readable document is the only thing on its stdout. An output the caller
  * names explicitly is kept.
  */
-import type { Writable } from "node:stream";
+import { Writable } from "node:stream";
+import type { WriteStream } from "node:tty";
 
 import * as clack from "@clack/prompts";
 
@@ -66,6 +67,44 @@ export function cancel(...args: Parameters<typeof clack.cancel>): void {
   clack.cancel(...routed(args, 1));
 }
 
+function spinnerOutput(output: Writable): Writable {
+  const terminal = output as Partial<WriteStream>;
+  if (!terminal.isTTY) return output;
+
+  let pendingRedraw = "";
+  const frames = new Writable({
+    decodeStrings: false,
+    write(chunk, _encoding, done) {
+      const text = String(chunk);
+      const control = text.startsWith("\u001b[") ? text.slice(2) : "";
+      // Clack draws after moving the cursor and clearing, or shows the cursor after the final clear
+      if (control === "1G" || control === "J" || /^\d+A$/u.test(control)) {
+        pendingRedraw += text;
+      } else {
+        const frame = pendingRedraw + text;
+        pendingRedraw = "";
+        output.write(frame);
+      }
+      done();
+    },
+  });
+  Object.defineProperties(frames, {
+    isTTY: { get: () => terminal.isTTY },
+    columns: { get: () => terminal.columns },
+    rows: { get: () => terminal.rows },
+  });
+
+  // Readline subscribes on start and removes its listener on close, which bounds the resize relay
+  const resize = () => { frames.emit("resize"); };
+  frames.on("newListener", (event) => {
+    if (event === "resize" && frames.listenerCount(event) === 0) output.on(event, resize);
+  });
+  frames.on("removeListener", (event) => {
+    if (event === "resize" && frames.listenerCount(event) === 0) output.removeListener(event, resize);
+  });
+  return frames;
+}
+
 type SpinnerOptions = NonNullable<Parameters<typeof clack.spinner>[0]> & {
   /** Tell a caller it can stop at its next safe interruption point. */
   onInterrupt?: () => void;
@@ -76,13 +115,14 @@ export function spinner(options?: SpinnerOptions): ReturnType<typeof clack.spinn
   const { onInterrupt, onCancel, ...presentation } = options ?? {};
   let active = false;
   let interrupted = false;
-  const inner = clack.spinner(...routed([{
+  const [settings] = routed<[SpinnerOptions]>([{
     ...presentation,
     onCancel: () => {
       detach();
       onCancel?.();
     },
-  }], 0));
+  }], 0);
+  const inner = clack.spinner({ ...settings, output: spinnerOutput(settings.output ?? process.stdout) });
 
   function detach(): void {
     active = false;

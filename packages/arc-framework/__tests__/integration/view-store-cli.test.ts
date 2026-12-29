@@ -74,7 +74,7 @@ it("reads the explicitly named Planning unit at the pause gate from an Integrati
   expect(parseMetaRecord(result.stdout).state, `pause gate for ${name}`).toBe("Planning");
 }, 30_000);
 
-it("keeps integration's paired-design presence check sensitive to a missing declared RFC", async () => {
+it("keeps verification's paired-design presence check sensitive to a missing declared RFC", async () => {
   const f = await fixture();
   await writeFile(join(f.cwd, ".gitignore"), ".arc/user/*/\n");
   const meta = await f.seedMeta("layered", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
@@ -86,8 +86,8 @@ it("keeps integration's paired-design presence check sensitive to a missing decl
     provenance: { verb: "repoint-design", lifecycleAction: "spec-finalized" } }));
 
   const workflow = await readFile(join(import.meta.dirname,
-    "../../arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8");
-  const step = workflow.split("### 4) Spec-presence + alignment checks")[1]?.split("### 5)")[0];
+    "../../arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"), "utf8");
+  const step = workflow.split("### Alignment checks")[1]?.split("### Release notes")[0];
   expect(step).toMatch(/Design:[\s\S]*`arc view meta --for \{name\}`/u);
   expect(step).toMatch(/every declared spec file[\s\S]*both[\s\S]*-prd\.md` and `spec-\{name\}-rfc\.md`/u);
   expect(step).toMatch(/missing or unreadable[\s\S]*stop and name[\s\S]*repeat this check/u);

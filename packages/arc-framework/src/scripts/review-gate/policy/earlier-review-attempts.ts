@@ -78,6 +78,7 @@ const EarlierReviewAttemptCandidateSchema = z.strictObject({
   hosted: z.strictObject({
     handle: HostedRequestHandleSchema,
     admission: HostedAdmissionSchema,
+    completionRefused: z.literal(true).optional(),
   }).optional(),
 });
 export type EarlierReviewAttemptCandidate = z.infer<typeof EarlierReviewAttemptCandidateSchema>;
@@ -192,7 +193,8 @@ export function queryEarlierReviewAttempts(
           requirement: hosted.requirement,
           findings: hosted.sealedResult?.findings ?? [],
           ...(hosted.handle === undefined ? {} : {
-            hosted: { handle: hosted.handle, admission: hosted.admission },
+            hosted: { handle: hosted.handle, admission: hosted.admission,
+              ...(hosted.sealedResult?.completion?.kind === "refused-completion" ? { completionRefused: true } : {}) },
           }),
         }));
         continue;

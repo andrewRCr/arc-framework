@@ -8,7 +8,6 @@ import {
   checkpointAmbiguousBaseRemedy,
   checkpointRebaselineRemedy,
   checkpointRemedy,
-  checkpointUnrelatedBaseRemedy,
 } from "../../../../src/scripts/integration/checkpoint.js";
 import { createRunConvergenceVerificationAction } from
   "../../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
@@ -18,7 +17,7 @@ import {
   mergeRemedy,
 } from "../../../../src/scripts/integration/merge.js";
 import { MergeLockTransitionRequestSchema } from "../../../../src/scripts/review-gate/merge-lock.js";
-import { SpineRemedySchema, spineRemedy } from "../../../../src/scripts/integration/spine-refusal.js";
+import { checkpointUnrelatedBaseRemedy, SpineRemedySchema, spineRemedy } from "../../../../src/scripts/integration/spine-refusal.js";
 import {
   REVIEW_PRE_PUBLICATION_REFUSAL_CODES,
   ReviewCommandErrorEnvelopeSchema,
@@ -28,11 +27,14 @@ import {
 
 describe("spine refusal remedies", () => {
   it("derives its reason coverage from the refusal schemas", () => {
-    expect(CHECKPOINT_BLOCKED_REASONS).toHaveLength(14);
-    expect(MERGE_REFUSAL_REASONS).toHaveLength(16);
-    expect(REVIEW_PRE_PUBLICATION_REFUSAL_CODES).toHaveLength(11);
+    expect(CHECKPOINT_BLOCKED_REASONS).toHaveLength(15);
+    expect(MERGE_REFUSAL_REASONS).toHaveLength(19);
+    expect(REVIEW_PRE_PUBLICATION_REFUSAL_CODES).toHaveLength(12);
     expect(new Set(CHECKPOINT_BLOCKED_REASONS).size).toBe(CHECKPOINT_BLOCKED_REASONS.length);
     expect(new Set(MERGE_REFUSAL_REASONS).size).toBe(MERGE_REFUSAL_REASONS.length);
+    expect(CHECKPOINT_BLOCKED_REASONS).toContain("review-closure-open");
+    expect(MERGE_REFUSAL_REASONS).toContain("review-closure-open");
+    expect(REVIEW_PRE_PUBLICATION_REFUSAL_CODES).toContain("review-closure-open");
     expect(new Set(REVIEW_PRE_PUBLICATION_REFUSAL_CODES).size)
       .toBe(REVIEW_PRE_PUBLICATION_REFUSAL_CODES.length);
   });
@@ -93,9 +95,10 @@ describe("spine refusal remedies", () => {
             vehicle: { kind: "work-unit", slug: "example", archiveCadence: "with-integration" },
           })
           : undefined,
-        reason === "host-pending" || reason === "merge-outcome-unknown"
+        reason === "host-pending" || reason === "merge-outcome-unknown" || reason === "base-observation-changed"
           ? `checkpoint-v1:${"c".repeat(40)}:sha256:${"e".repeat(64)}`
           : undefined,
+        reason === "base-reconcile-required" ? { expectedBase: "b".repeat(40), expectedHead: "c".repeat(40) } : undefined,
       ));
 
       expect(remedy.invariant, reason).toMatch(/\.$/u);

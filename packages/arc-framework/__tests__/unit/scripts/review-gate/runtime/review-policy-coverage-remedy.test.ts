@@ -73,6 +73,19 @@ async function missingLocalSource() {
 }
 
 describe("missing local source recovery", () => {
+  it("drops a forced pull-request reviewer from a resolution that also carries its closure", async () => {
+    const { policy, facts } = await missingLocalSource();
+    const forced = ReviewPolicyCommandRequestSchema.parse({ ...policy, invocation: { mode: "force", sourceId: "codex-pr" } });
+    const configured = { ...facts, sources: ["codex-pr", "delegated-agent"] };
+    const resolution = { ...resolveReviewPolicy({ ...forced, ...configured }), closure: { blockers: [], retired: [] } };
+    let refusal: unknown;
+    try { requireReviewSourceSelection(resolution, forced); } catch (error) { refusal = error; }
+    expect(refusal).toBeInstanceOf(ReviewDriverAdmissionError);
+    const corrected = ReviewPolicyCommandRequestSchema.parse(reviewResolveRemedy(refusal, forced)?.stdin);
+    expect(corrected.invocation).toBeUndefined();
+    expect(resolveReviewPolicy({ ...corrected, ...configured })).toMatchObject({ state: "ready", nextAction: "local-prepare" });
+  });
+
   it.each(["resolve", "local request", "local policy fallback"])(
     "offers configuration repair without an unbound Owner stop through %s", async surface => {
       const { policy, facts, error, local } = await missingLocalSource();

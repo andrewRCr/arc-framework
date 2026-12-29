@@ -53,7 +53,7 @@ export async function readLiveErrandClaimId(input: ReviewInvocationInput, claimI
 /** Resolve the current branch to exactly one WU meta or Errand identity record. */
 export async function readLocalReviewLiveContext(input: ReviewInvocationInput): Promise<ResolvedLocalReviewLiveContext> {
   const exec: GitExec = (command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd });
-  const activeIdentity = await resolveIdentity({ exec });
+  const activeIdentity = await (input.reads?.identity() ?? resolveIdentity({ exec }));
   const branch = (await input.exec("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
     cwd: input.cwd,
   })).stdout.trim();

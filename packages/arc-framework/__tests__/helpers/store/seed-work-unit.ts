@@ -22,8 +22,8 @@ export interface SeedWorkUnitOptions {
   readonly meta?: MetaRenderOverrides;
   /** The meta's exact content, in place of rendered fields. */
   readonly content?: string;
-  /** Further records the work unit owns, such as its Candidate, each by kind and content. */
-  readonly records?: readonly { readonly kind: KindId; readonly content: string }[];
+  /** Further records the work unit owns, such as its Candidate, each by kind, a keyed kind's key, and content. */
+  readonly records?: readonly { readonly kind: KindId; readonly key?: string; readonly content: string }[];
   /** The task list's content, when the work unit holds one. */
   readonly taskList?: string;
   /** The meta's lifecycle placement, active by default. */
@@ -72,7 +72,8 @@ export async function seedWorkUnit(root: string, slug: string, options: SeedWork
       placement: options.placement ?? { kind: "active" }, ...(links === undefined ? {} : { links }) },
     ...(options.taskList === undefined ? [] : [{
       reference: RecordReferenceSchema.parse({ kind: "work-item/task-list", owner }), content: options.taskList }]),
-    ...(options.records ?? []).map(({ kind, content }) => ({ reference: RecordReferenceSchema.parse({ kind, owner }), content })),
+    ...(options.records ?? []).map(({ kind, key, content }) => ({
+      reference: RecordReferenceSchema.parse({ kind, owner, ...(key === undefined ? {} : { key }) }), content })),
   ]);
   if (meta === undefined) throw new Error("The work unit's meta was not seeded.");
   const taskList = options.taskList === undefined ? undefined : owned.shift();

@@ -48,14 +48,16 @@ async function resolve(submitted: unknown, fault?: (result: ReviewResult) => Rev
   const { reader, target } = fixture(provider);
   const output: string[] = [];
   const exitCodes: number[] = [];
+  const nextPassContext = { ...firstReviewNextPassContext, completePasses: 2 };
   await handleReviewResolve("-", {
     resolveRoot: () => "/trusted-repository", readText: async () => JSON.stringify(submitted),
-    resolve: parsed => resolveEvidenceBoundReviewPolicy(parsed, {
-      nextPassContext: { ...firstReviewNextPassContext, completePasses: 2 },
+    resolve: async parsed => ({ ...await resolveEvidenceBoundReviewPolicy(parsed, {
+      nextPassContext,
       sources, maxPasses,
       resultReader: { readResult: async id => { const result = await reader.readResult(id); return fault?.(result) ?? result; } },
       confirmTarget: async () => target,
       dispositionStore: { readDispositionRecord: async () => null } }),
+      passBudget: { completePasses: nextPassContext.completePasses, ceiling: maxPasses } }),
     write: text => output.push(text), setExitCode: code => exitCodes.push(code),
   });
   return { result: JSON.parse(output.join("")) as unknown, exitCodes };
@@ -90,8 +92,8 @@ describe("terminal review attempt input recovery", () => {
     expect(corrected).toMatchObject(expectedRequest);
     expect(corrected.invocation).toEqual(_invocation);
     await expect(resolve(corrected)).resolves.toMatchObject({
-      exitCodes: [], result: { state: "pass-complete", nextAction: "none",
-        payload: { completedPasses: 2, verifiedTerminalSignal: { confirmedFindingCount: 0, coverageAdequate: true } } },
+      exitCodes: [], result: { state: "pass-complete", nextAction: "none", passBudget: { completePasses: 2, ceiling: 2 },
+        payload: { verifiedTerminalSignal: { confirmedFindingCount: 0, coverageAdequate: true } } },
     });
   });
 
@@ -115,7 +117,7 @@ describe("terminal review attempt input recovery", () => {
       expect(corrected.completedPasses).toBe(request.completedPasses);
       expect(corrected.target).toEqual(request.target);
       await expect(resolve(corrected, undefined, sources)).resolves.toMatchObject({ exitCodes: [],
-        result: { state: "pass-complete", nextAction: "none", payload: { completedPasses: 2 } } });
+        result: { state: "pass-complete", nextAction: "none", passBudget: { completePasses: 2, ceiling: 2 } } });
     },
   );
 
@@ -140,11 +142,14 @@ describe("terminal review attempt input recovery", () => {
     expect(corrected.invocation).toEqual(scenario.retained ? invocation : undefined);
     expect(corrected.attempts).toEqual([...prefix, ...request.attempts]);
     await expect(resolve(corrected, undefined, undefined, 2, scenario.producer)).resolves.toMatchObject({ exitCodes: [],
-      result: { state: "pass-complete", nextAction: "none", payload: { completedPasses: 2 } } });
+      result: { state: "pass-complete", nextAction: "none", passBudget: { completePasses: 2, ceiling: 2 } } });
   });
 
-  it.each([1, 3].flatMap(count => ["ceilingOverride", "additionalPassAuthorization"].map(field =>
-    ({ count, field, boundCount: count, wrongNext: false, binding: "count" }))).concat(
+  // a ceiling grant past the caller's third pass exhausts a pass nobody recorded
+  it.each([{ count: 1, ceiling: 1 }, { count: 3, ceiling: 4 }].flatMap(({ count, ceiling }) => [
+    { count, field: "ceilingOverride", boundCount: ceiling, wrongNext: false, binding: "count" },
+    { count, field: "additionalPassAuthorization", boundCount: count, wrongNext: false, binding: "count" },
+  ]).concat(
     ["ceilingOverride", "additionalPassAuthorization"].map(field =>
       ({ count: 1, field, boundCount: 2, wrongNext: true, binding: "next pass" })),
   ))(
@@ -166,9 +171,20 @@ describe("terminal review attempt input recovery", () => {
       expect(corrected.completedPasses).toBe(2);
       expect(corrected.attempts).toEqual(request.attempts);
       await expect(resolve(corrected)).resolves.toMatchObject({ exitCodes: [],
-        result: { state: "pass-complete", nextAction: "none", payload: { completedPasses: 2 } } });
+        result: { state: "pass-complete", nextAction: "none", passBudget: { completePasses: 2, ceiling: 2 } } });
     },
   );
+
+  it.each([1, 3])("keeps a ceiling grant for the pass after the recorded one at caller pass %i", async completedPasses => {
+    const { request } = fixture();
+    const ceilingOverride = { target: request.target, lane: "standard", exhaustedPassCount: 2, nextPass: 3 };
+    const refusal = await resolve({ ...request, ceilingOverride, completedPasses });
+    const error = ReviewCommandErrorEnvelopeSchema.parse(refusal.result);
+    if (error.mode !== "review-resolve" || !("remedy" in error) || error.remedy === undefined) throw new Error("expected a corrected-input remedy");
+    const corrected = ReviewPolicyCommandRequestSchema.parse(error.remedy.stdin);
+    expect(corrected).toMatchObject({ completedPasses: 2, ceilingOverride });
+    await expect(resolve(corrected)).resolves.toMatchObject({ exitCodes: [], result: { state: "pass-complete" } });
+  });
 
   it("preserves authorizations while correcting the standard pass count", async () => {
     const { request } = fixture();

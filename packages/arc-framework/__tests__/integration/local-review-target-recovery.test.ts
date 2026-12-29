@@ -7,13 +7,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
 import { handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewLocalResume } from "../../src/handlers/review.js";
-import { LocalAttestEnvelopeSchema, LocalPrepareEnvelopeSchema, LocalResumeEnvelopeSchema } from
-  "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { attestLocalReviewCommand } from "../../src/scripts/review-gate/runtime/local-attest-command.js";
 import { prepareLocalReview } from "../../src/scripts/review-gate/runtime/local-prepare.js";
 import { resumeLocalReviewCommand } from "../../src/scripts/review-gate/runtime/local-resume-command.js";
 import { readLaneProgressOwner } from "../../src/scripts/review-gate/lane-progress.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, LocalResumeCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 // Only ambient session identity is supplied: Git, target derivation, policy, stores,
 // materialization, locks, receipt publication and handler serialization run for real.
@@ -65,6 +64,7 @@ async function repository() {
   await writeFile(join(root, "initial.txt"), "initial\n");
   await git(root, "add", ".");
   await git(root, "commit", "-m", "initial");
+  await git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
   await git(root, "switch", "-c", "feature");
   await writeFile(join(root, "foundation.ts"), "export const foundation = 1;\n");
   await git(root, "add", ".");
@@ -87,7 +87,19 @@ async function prepare(root: string, dependencies = createLocalPrepareDependenci
     setExitCode: (code) => exitCodes.push(code),
   });
   expect(exitCodes, output.join("")).toEqual([]);
-  return LocalPrepareEnvelopeSchema.parse(JSON.parse(output.join("")));
+  return LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
+}
+
+async function prepareAtCommandEntry(root: string) {
+  const output: string[] = [];
+  const exitCodes: number[] = [];
+  await handleReviewLocalPrepare("-", {
+    resolveRoot: () => root,
+    readText: async () => JSON.stringify(request),
+    write: text => output.push(text),
+    setExitCode: code => exitCodes.push(code),
+  }, undefined, { exec });
+  return { exitCodes, result: JSON.parse(output.join("")) as unknown };
 }
 
 async function attest(root: string, operationId: string) {
@@ -107,7 +119,7 @@ async function attest(root: string, operationId: string) {
     setExitCode: (code) => exitCodes.push(code),
   });
   expect(exitCodes, output.join("")).toEqual([]);
-  return LocalAttestEnvelopeSchema.parse(JSON.parse(output.join("")));
+  return LocalAttestCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
 }
 
 async function resume(root: string, operationId: string) {
@@ -121,12 +133,39 @@ async function resume(root: string, operationId: string) {
     setExitCode: (code) => exitCodes.push(code),
   });
   expect(exitCodes, output.join("")).toEqual([]);
-  return LocalResumeEnvelopeSchema.parse(JSON.parse(output.join("")));
+  return LocalResumeCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
 }
 
 describe("local review recovery through command handlers and repository stores", () => {
   // The repository's own operation and receipt stores, which the in-repo implementation keeps.
   useInRepoStoreForEach();
+
+  it.each(["loose", "packed", "environment"])("refuses %s replacement refs at command entry and replays after repair", async kind => {
+    const { root } = await repository();
+    const first = await prepare(root);
+    if (first.state !== "ready") throw new Error("initial operation was not ready");
+    const head = first.payload.target.headSha;
+    if (kind === "environment") {
+      vi.stubEnv("GIT_REPLACE_REF_BASE", "");
+    } else {
+      const replacement = await git(root, "commit-tree", "HEAD^{tree}", "-p", "HEAD^", "-m", "replacement");
+      await git(root, "replace", head, replacement);
+      if (kind === "packed") await git(root, "pack-refs", "--all");
+    }
+    try {
+      expect(await prepareAtCommandEntry(root)).toMatchObject({
+        exitCodes: [1], result: { error: { message: kind === "environment"
+          ? expect.stringContaining("Unset GIT_REPLACE_REF_BASE")
+          : expect.stringContaining(`refs/replace/${head}`) } },
+      });
+    } finally {
+      if (kind === "environment") vi.unstubAllEnvs();
+      else await git(root, "replace", "-d", head);
+    }
+    expect(await prepareAtCommandEntry(root)).toMatchObject({
+      exitCodes: [], result: { state: "ready", payload: { operationId: first.payload.operationId, target: first.payload.target } },
+    });
+  });
 
   it.each(["base", "head"] as const)("keeps and attests a pending admission after transient %s movement", async (movement) => {
     const { root, foundation } = await repository();
@@ -171,8 +210,70 @@ describe("local review recovery through command handlers and repository stores",
     expect(await prepare(root)).toMatchObject({ state: "review-complete", payload: { operationId: first.payload.operationId } });
   });
 
-  it.each(["base", "head"] as const)("replaces a pending %s target and attests only its current replacement", async (movement) => {
+  it("attests the admitted target after the remote base moves during the read", async () => {
     const { root, foundation } = await repository();
+    const first = await prepare(root);
+    if (first.state !== "ready") throw new Error("initial operation was not ready");
+    await git(root, "update-ref", "refs/remotes/origin/main", foundation);
+
+    expect(await attest(root, first.payload.operationId)).toMatchObject({
+      state: "attested-current", nextAction: "reduce", payload: { receiptRecorded: true, target: first.payload.target },
+    });
+  });
+
+  it("replays a pending admission with its original target after the remote base moves", async () => {
+    const { root, foundation } = await repository();
+    const first = await prepare(root);
+    if (first.state !== "ready") throw new Error("initial operation was not ready");
+    const dependencies = createLocalPrepareDependencies({ exec, cwd: root });
+    const admitted = await dependencies.operationStore.readOperation(first.payload.operationId);
+    await git(root, "update-ref", "refs/remotes/origin/main", foundation);
+
+    expect(await prepare(root, dependencies)).toMatchObject({
+      state: "ready", payload: { operationId: first.payload.operationId, target: first.payload.target },
+    });
+    expect(await dependencies.operationStore.readOperation(first.payload.operationId)).toEqual(admitted);
+  });
+
+  it("replays the completed admission when its remote base tip is unavailable", async () => {
+    const { root } = await repository();
+    const first = await prepare(root);
+    if (first.state !== "ready") throw new Error("initial operation was not ready");
+    const attested = await attest(root, first.payload.operationId);
+    expect(attested).toMatchObject({ state: "attested-current" });
+    await git(root, "update-ref", "-d", "refs/remotes/origin/main");
+
+    expect(await prepare(root)).toMatchObject({
+      state: "review-complete", payload: { operationId: first.payload.operationId, target: first.payload.target },
+    });
+  });
+
+  it("replays a pending admission when its remote base tip is unavailable", async () => {
+    const { root } = await repository();
+    const first = await prepare(root);
+    if (first.state !== "ready") throw new Error("initial operation was not ready");
+    await git(root, "update-ref", "-d", "refs/remotes/origin/main");
+
+    expect(await prepare(root)).toMatchObject({
+      state: "ready", payload: { operationId: first.payload.operationId, target: first.payload.target },
+    });
+  });
+
+  it("reports a fresh admission unavailable until the remote base tip can be read", async () => {
+    const { root, foundation } = await repository();
+    await git(root, "update-ref", "-d", "refs/remotes/origin/main");
+    expect(await prepare(root)).toMatchObject({
+      state: "unavailable", nextAction: "operator-repair",
+      diagnostics: [{ message: expect.stringMatching(/refs\/remotes\/origin\/main.*fetch.*retry/u) }],
+    });
+    await git(root, "update-ref", "refs/remotes/origin/main", foundation);
+    expect(await prepare(root)).toMatchObject({
+      state: "ready", payload: { target: { diffBaseSha: foundation } },
+    });
+  });
+
+  it.each(["same tree", "changed tree"])("replaces a moved HEAD with %s and attests the rerun", async tree => {
+    const { root } = await repository();
     const first = await prepare(root);
     if (first.state !== "ready") throw new Error("initial operation was not ready");
     const firstId = first.payload.operationId;
@@ -181,8 +282,8 @@ describe("local review recovery through command handlers and repository stores",
     if (original.state?.kind !== "local-review") throw new Error("initial operation was not persisted");
     const sourceStore = createLocalPrepareDependencies({ exec, cwd: root }).sourceStore;
     const originalSource = await sourceStore.readSource(original.state.sourceRef);
-    if (movement === "base") {
-      await git(root, "update-ref", "refs/heads/main", foundation);
+    if (tree === "same tree") {
+      await git(root, "commit", "--allow-empty", "-m", "advance feature");
     } else {
       await writeFile(join(root, "feature.ts"), "export const feature = 3;\n");
       await git(root, "commit", "-am", "advance feature");

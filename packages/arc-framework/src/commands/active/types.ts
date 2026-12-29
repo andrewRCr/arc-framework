@@ -6,7 +6,7 @@
  * resolution shape (path / null / candidate list) used by composed entry reads.
  */
 
-import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
+import type { StoredReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 import type { z } from "zod";
 import type { ActiveSessionInitResultSchema } from "./schema.js";
 
@@ -39,7 +39,7 @@ export interface MetaFileCandidate {
   filename: string;
   branch: string | null;
   candidateId?: string | null;
-  integrationBoundary?: ReviewIntegrationBoundary | null;
+  integrationBoundary?: StoredReviewIntegrationBoundary | null;
   /** Raw `**State:**` value verbatim — e.g. `Active`, `Integrating`, `Paused (2026-04-12)`. */
   state: string | null;
   /** Raw `**Next Task:**` value — triple-anchor format `Task X.Y — title (line ~N)`. */
@@ -77,7 +77,7 @@ export interface ActiveStatusResult {
 export type ActiveSessionInitResult = Omit<z.infer<typeof ActiveSessionInitResultSchema>,
   "candidates" | "integrationBoundary"> & {
   candidates: MetaFileCandidate[];
-  integrationBoundary: ReviewIntegrationBoundary | null;
+  integrationBoundary: StoredReviewIntegrationBoundary | null;
 };
 
 /** Internal semantic companion retained for conventional artifact projection. */

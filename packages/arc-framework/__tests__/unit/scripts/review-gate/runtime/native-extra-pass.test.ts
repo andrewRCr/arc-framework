@@ -95,6 +95,20 @@ it("records an additional pass at its exact head and reads it as spent after tha
   expect(await resolveNativeExtraPassJudgment({ ...h.input, completedPasses: 3 })).toEqual({});
 });
 
+it.each(["ceiling", "additional"] as const)("names the next %s pass when a failed request leaves a gap", async kind => {
+  const h = await fixture();
+  const input = { ...h.input, completedPasses: 1, terminalLogicalPass: 2, nextLogicalPass: 3 };
+  const judgment = (nextPass: number) => kind === "ceiling"
+    ? { ceilingOverride: { exhaustedPassCount: 1, nextPass } }
+    : { additionalPassAuthorization: { headSha: input.subject.headSha,
+      precedingProducerId: "producer-1", completedPasses: 1, nextPass } };
+  const count = kind === "ceiling" ? "exhaustedPassCount" : "completedPasses";
+  await expect(resolveNativeExtraPassJudgment({ ...input, judgment: judgment(2) }))
+    .rejects.toThrow(new RegExp(`${count} 1.*nextPass 3`, "u"));
+  expect(await resolveNativeExtraPassJudgment({ ...input, judgment: judgment(3) }))
+    .toMatchObject({ judgment: judgment(3) });
+});
+
 it("resolves the later ceiling decision within the same Candidate's reach", async () => {
   const h = await fixture(), judgment = { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } };
   const first = await resolveNativeExtraPassJudgment({ ...h.input, judgment });
@@ -173,6 +187,19 @@ it.each(["ceiling", "additional"] as const)("limits stored full %s authority to 
       .toEqual(kind === "additional" ? first : {});
     expect(await h.store.version()).toEqual(before);
   }
+});
+
+it.each(["singleton", "errand"] as const)("carries a ceiling grant given before %s publication to the pull request its head opens", async vehicleKind => {
+  const h = await fixture(), headSha = h.input.policyTarget.headSha;
+  const input = { ...h.input, policyTarget: { ...h.input.policyTarget, pullRequest: null }, subject: { ...h.input.subject,
+    lineage: { kind: "head-bound" as const, vehicleKind, vehicleIdentity: "2c2566f3-3089-429c-9443-4f2d3e5c3d19", headSha } } };
+  const first = await resolveNativeExtraPassJudgment({ ...input, ...fullGrant("ceiling", input.policyTarget) });
+  const opened = { ...input, policyTarget: h.input.policyTarget };
+  expect(await resolveNativeExtraPassJudgment(opened)).toEqual(first);
+  const moved = "b".repeat(40);
+  expect(await resolveNativeExtraPassJudgment({ ...opened, policyTarget: { ...opened.policyTarget, headSha: moved },
+    subject: { ...input.subject, headSha: moved, lineage: { ...input.subject.lineage, headSha: moved } } })).toEqual({});
+  expect(await resolveNativeExtraPassJudgment({ ...opened, policyTarget: { ...opened.policyTarget, repository: "Owner/Other" } })).toEqual({});
 });
 
 it.each(["ceiling", "additional"] as const)("relays a recorded %s grant by its exact key without replacing its author", async kind => {

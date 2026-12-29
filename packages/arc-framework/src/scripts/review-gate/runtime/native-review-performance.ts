@@ -40,7 +40,7 @@ export async function publishNativeReviewPerformanceInView(input: NativeReviewPe
   if (prior.value.policyProjectionPending === true) {
     throw new Error("Complete the approved response policy projection before recording performance, then retry.");
   }
-  const fixResponse = node.errandFixResponse ?? node.deliveryMemberFixResponse;
+  const fixResponse = node.singletonFixResponse ?? node.errandFixResponse ?? node.deliveryMemberFixResponse;
   const performance = ReviewEvidencePerformanceSchema.parse({ ...input.performance,
     ...(fixResponse === null ? {} : { fixResponse }) });
   const current = prior.value.performance;

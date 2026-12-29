@@ -1,6 +1,6 @@
 /** Production registrations: the meta codec's parse outcomes, and each projected kind's parser and entry grammar. */
 import { describe, expect, it } from "vitest";
-import { createKindRegistry, FAMILY_REGISTRY, KIND_MECHANISMS, type EntryConfig, type KindMechanism, type RegisteredKind }
+import { createKindRegistry, FAMILY_REGISTRY, KIND_MECHANISMS, UNLAID_LIST_KINDS, type EntryConfig, type KindMechanism, type RegisteredKind }
   from "../../../../src/lib/store/registry.js";
 import { familyOf, type KindId } from "../../../../src/lib/store/catalog.js";
 import { PRODUCTION_REGISTRATIONS, RECORD_LINK_KINDS } from "../../../../src/lib/store/kinds/registrations.js";
@@ -28,7 +28,7 @@ describe("production kind registrations", () => {
   it("derives exactly the projecting stored kinds and preserves one registration per kind", () => {
     const derived = (Object.keys(KIND_MECHANISMS) as KindId[]).filter(kind =>
       KIND_MECHANISMS[kind].projection !== "never" && FAMILY_REGISTRY[familyOf(kind)].ref !== null
-      && kind !== "personal/errand-queue");
+      && !UNLAID_LIST_KINDS.includes(kind));
     expect(RECORD_LINK_KINDS).toEqual(derived);
     expect([...RECORD_LINK_KINDS].sort()).toEqual([
       "work-item/meta", "work-item/task-list", "work-item/draft", "work-item/spec", "work-item/notes",
@@ -166,8 +166,10 @@ describe("projected kinds' parsers and entry grammars", () => {
   });
   it("carries every entry kind's declared grammar on its mechanism", () => {
     expect(kindsMissingEntryGrammars(KIND_MECHANISMS)).toEqual([]);
-    expect(entryKinds(KIND_MECHANISMS)).toContain("personal/errand-queue");
-    expect(RECORD_LINK_KINDS).not.toContain("personal/errand-queue");
+    for (const kind of ["personal/errand-queue", "work-item/autonomy-log"] as const) {
+      expect(entryKinds(KIND_MECHANISMS)).toContain(kind);
+      expect(RECORD_LINK_KINDS).not.toContain(kind);
+    }
   });
   it("names an entry kind whose mechanism drops its grammar", () => {
     const inbound: KindMechanism = { ...KIND_MECHANISMS["work-item/inbound"] };

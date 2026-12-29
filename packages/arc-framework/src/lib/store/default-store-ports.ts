@@ -31,6 +31,7 @@ export function layerStoreFiles(caller?: StoreFileAccess): RefStorePorts["fs"] {
  *   primary checkout once that checkout is removed.
  */
 export function createDefaultStorePorts(input: { checkoutRoot: string; exec?: GitExec; execInput?: GitExecInput; identity?: Slug;
+  readIdentity?: () => Promise<Slug | null>;
   fs?: StoreFileAccess; location?: StoreCheckoutLocation }): StorePorts & { fs: RefStorePorts["fs"]; gitDirectories: () => Promise<GitDirectories> } {
   const baseExec = input.exec ?? createExecaGitExec();
   const files = layerStoreFiles(input.fs);
@@ -39,7 +40,7 @@ export function createDefaultStorePorts(input: { checkoutRoot: string; exec?: Gi
   const exec: GitExec = async (command, args, options) => baseExec(command, args, { ...options, cwd: await cwd(options) });
   const baseInput = input.execInput ?? createExecaGitExecInput();
   const execInput: GitExecInput = async (args, content, options) => baseInput(args, content, { ...options, cwd: await cwd(options) });
-  const identity = () => input.identity === undefined ? resolveIdentity({ exec }) : Promise.resolve(input.identity);
+  const identity = input.readIdentity ?? (() => input.identity === undefined ? resolveIdentity({ exec }) : Promise.resolve(input.identity));
   return {
     checkoutRoot: input.checkoutRoot, exec, execInput, identity, remote: () => configuredStateRemote(exec),
     gitDirectories: location.gitDirectories,

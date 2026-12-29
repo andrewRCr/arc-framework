@@ -30,6 +30,7 @@ import {
   type LoadSetAuditVerdict,
 } from "../load-set/audit.js";
 import type { LoadSetManifest } from "../load-set/types.js";
+import { isSingletonBoundary, lifecycleDocument } from "../load-set/workflow-route.js";
 import type { DerivedLocusFrame } from "../locus/derived-reader.js";
 import { resolveRecoveryParentContext, type RecoveryLocusFrame } from "./locus-context.js";
 import { explainTaskCursorProgression, type TaskCursorProgression } from "./cursor-progression.js";
@@ -483,7 +484,7 @@ async function auditLoadSet(
     fresh: options.recover.loadSet.value,
   });
   const archivalRelocation = await archivedIntegrationRelocation(options, verdict);
-  const prepublicationProjection = candidatePrepublicationProjection(options, verdict);
+  const prepublicationProjection = prepublicationBoundaryProjection(options, verdict);
   if (verdict.diverged && archivalRelocation === null && prepublicationProjection === null
     && integrationCorrection.status !== "accepted") {
     stopReasons.push({
@@ -500,14 +501,14 @@ async function auditLoadSet(
   } else if (prepublicationProjection !== null) {
     explainedDrift.push({
       kind: "load-set-prepublication-projection",
-      message: "the Candidate boundary replaced the old execution recovery context with prepublication",
+      message: "the publication boundary replaced the old execution recovery context with prepublication",
       detail: prepublicationProjection,
     });
   }
   return verdict;
 }
 
-function candidatePrepublicationProjection(
+function prepublicationBoundaryProjection(
   options: AuditRecoveryStateOptions,
   verdict: LoadSetAuditVerdict,
 ): { slug: string; diff: LoadSetAuditVerdict["diff"] } | null {
@@ -534,11 +535,12 @@ function candidatePrepublicationProjection(
     || entering.row.lifecycleLocation !== "active"
     || entering.row.context === null
     || entering.row.context.integrationBoundary === null
+    || isSingletonBoundary(entering.row.context.integrationBoundary)
     || entering.row.context.taskCursor?.status !== "no-open-task") return null;
 
   const workflowRoot = resolveArcPath({ kind: "procedure-root", family: "workflows" });
-  const verifyPath = posix.join(workflowRoot, "arc/design-unit-lifecycle/verify-design-unit.md");
-  const preparePath = posix.join(workflowRoot, "arc/design-unit-lifecycle/prepare-design-unit.md");
+  const verifyPath = posix.join(workflowRoot, lifecycleDocument("verify-work-unit"));
+  const preparePath = posix.join(workflowRoot, lifecycleDocument("prepare-work-unit"));
   if (options.seed.loadSet.entries.some((entry) => entry.readMode.kind === "partial-strategic")
     || options.seed.loadSet.entries.filter((entry) => entry.path === verifyPath).length !== 1) return null;
   const projected = {

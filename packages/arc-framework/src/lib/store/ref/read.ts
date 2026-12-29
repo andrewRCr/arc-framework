@@ -217,7 +217,10 @@ async function listCapturedRecords(context: RefBackendContext, input: ListInput)
   if (tips.size === 0) return { status: "ok", result: { status: "absent", asOf } };
   const trees = await readRefTrees(context, tips);
   const projectFamily = input.family === "project-inbox" || input.family === "project-registry";
-  const objects = await readBatchObjects(context, [...new Set([...trees.values()].flatMap((entries) => entries.map((entry) => entry.oid))),
+  // an owner's listing decodes only its own archive folders, so the rest of each quarter stays unread
+  const owner = input.owner, wanted = [...trees].flatMap(([ref, entries]) => owner && isArchiveRef(ref)
+    ? archiveOwnerTrees(new Map([[ref, entries]]), [owner]).get(ref) ?? [] : entries);
+  const objects = await readBatchObjects(context, [...new Set(wanted.map(({ oid }) => oid)),
     ...(projectFamily ? projectIdentityQueries(captured) : [])]);
   const project = projectFamily ? projectListingBinding(capturedRegistry(captured, objects), objects) : undefined;
   if (project && !project.diagnostic) {

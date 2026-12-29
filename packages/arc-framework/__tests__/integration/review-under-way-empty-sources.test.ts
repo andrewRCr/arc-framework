@@ -61,8 +61,8 @@ async function expectPendingReview(fixture: Candidate, prepared: Prepared) {
   expect(await fixture.prePublication()).toMatchObject({
     exitCode: 1,
     envelope: {
-      error: { code: "review-in-progress", message: expect.stringContaining(JSON.stringify(operation(prepared))) },
-      remedy: { argv: ["arc", "review", "local", "resume", "-"] },
+      error: { code: "review-in-progress", message: expect.stringContaining(prepared.operationId) },
+      remedy: { argv: ["arc", "review", "local", "resume", "-"], stdin: operation(prepared) },
     },
   });
 }

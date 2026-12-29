@@ -62,6 +62,7 @@ export interface HostedReviewResult extends ReviewResultBase {
   hostedTarget: HostedTarget;
   requirement: ReviewRequirementV2;
   coverageEvidence?: HostedCoverageEvidence;
+  refusedCompletion?: true;
   vehicle?: DeliveryReviewMemberVehicle;
   hostSettlementFindingIds: readonly string[];
   noHostSettlementFindingIds: readonly string[];

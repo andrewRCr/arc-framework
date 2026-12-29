@@ -1,4 +1,6 @@
 /** Command orchestration for one local advisory review attestation. */
+import { finishLocalCancellation, readEndedLocalCancellationMark, readLocalCancellation } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
+import type { ReviewDecisionPort } from "../core/ports.js";
 
 import { z } from "zod";
 import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
@@ -74,13 +76,18 @@ export interface LocalAttestDependencies {
   sourceStore: LocalReviewSourceStore;
   receiptStore: ForwardReviewReceiptStore;
   outcomes?: ReviewOutcomePort;
+  decisions?: ReviewDecisionPort;
+  requireRecording?(): void;
   resolveAuthority(
     evaluatorIdentity: string,
     memberHeadObjectId?: string,
     deliveryAdmission?: DeliveryLocalReviewAdmission,
+    historical?: LocalReviewState,
   ): Promise<LocalReviewAuthority>;
+  isHistoricalErrand?(state: LocalReviewState): Promise<boolean>;
   resolveGuidanceDigest(authority: LocalReviewAuthority, state: LocalReviewState): Promise<string>;
-  confirmTarget(target: ReviewTarget): Promise<LocalTargetConfirmation>;
+  confirmTarget(target: ReviewTarget, confirmed?: ReviewTarget): Promise<LocalTargetConfirmation>;
+  recordConfirmation?(operationId: string): Promise<void>;
   inspectMaterialization(source: NonNullable<Awaited<ReturnType<LocalReviewSourceStore["readSource"]>>>): Promise<
     "materialized" | "absent"
   >;
@@ -128,6 +135,7 @@ async function appendReceiptWithRetry(
 
 async function publishAttestReceipt(dependencies: LocalAttestDependencies, state: LocalReviewState,
   receipt: ReviewReceiptV2, ledgerVersion: number): ReturnType<ForwardReviewReceiptStore["appendReceipt"]> {
+  dependencies.requireRecording?.();
   const published = await appendReceiptWithRetry(dependencies, state, receipt, ledgerVersion);
   if (dependencies.outcomes === undefined) await recordLocalReceiptConclusion(dependencies.operationStore,
     { state, receipt, now: dependencies.now() });
@@ -182,14 +190,34 @@ export async function attestLocalReviewCommand(
   return dependencies.withLocalReviewLock(() => attestLocalReviewWithinLocalReviewLock(request, dependencies));
 }
 
+/** inspect a completed local result at its real attestation boundary without publishing a receipt */
+export async function inspectLocalAttestStop(request: AttestRequest,
+  dependencies: LocalAttestDependencies): Promise<z.infer<typeof LocalAttestEnvelopeSchema>> {
+  if (request.result.status !== "complete" || request.acceptance !== undefined) {
+    throw new LocalAttestCommandError("invalid-input",
+      "Inspect the original complete result without acceptance. Recover its exact payload or rerun the prepared local read.");
+  }
+  return attestLocalReviewCommand(request, { ...dependencies, requireRecording: () => {
+    throw new LocalAttestCommandError("invalid-input",
+      "This local result can be attested or has already been recorded. Submit the exact result to arc review local attest and continue to reduce.");
+  } });
+}
+
 async function attestLocalReviewWithinLocalReviewLock(request: z.infer<typeof LocalAttestRequestSchema>,
   dependencies: LocalAttestDependencies): Promise<z.infer<typeof LocalAttestEnvelopeSchema>> {
   const persisted = await dependencies.operationStore.readOperation(request.operationId);
   if (dependencies.outcomes !== undefined) {
     const stored = await dependencies.outcomes.read(request.operationId);
-    if (stored?.value.local !== undefined) return replayEndedLocalAttestation(request, stored, persisted.version, dependencies);
+    if (stored?.value.local !== undefined) {
+      if (await readEndedLocalCancellationMark(dependencies.decisions, stored.value)) throw cancelledAttestation(request.operationId);
+      return replayEndedLocalAttestation(request, stored, persisted.version, dependencies);
+    }
   }
   return attestLocalReviewFromWorkingState(request, dependencies, persisted);
+}
+
+function cancelledAttestation(operationId: string): LocalAttestCommandError {
+  return new LocalAttestCommandError("invalid-input", finishLocalCancellation(operationId));
 }
 
 async function replayEndedLocalAttestation(request: z.infer<typeof LocalAttestRequestSchema>,
@@ -220,6 +248,7 @@ async function replayEndedLocalAttestation(request: z.infer<typeof LocalAttestRe
   if (!sameReceipt(local.receipt, composed)) {
     throw new LocalAttestCommandError("corrupt-state", "local review operation already has a terminal receipt");
   }
+  dependencies.requireRecording?.();
   if (retained !== null) await dependencies.releaseMaterialization(request.operationId);
   const current = await dependencies.confirmTarget(target);
   const receiptRef = await replay.receiptReference();
@@ -227,6 +256,7 @@ async function replayEndedLocalAttestation(request: z.infer<typeof LocalAttestRe
     mode: "review-local-attest", diagnostics: [], state: "stale-target", nextAction: "prepare-current-target",
     payload: { ...base, receiptRecorded: true, receiptRef, attemptedTarget: current.attemptedTarget,
       currentTarget: current.currentTarget } });
+  await dependencies.recordConfirmation?.(request.operationId);
   return LocalAttestEnvelopeSchema.parse({ schemaVersion: 1, mode: "review-local-attest", diagnostics: [],
     state: "attested-current", nextAction: "reduce", payload: { ...base, target, receiptRef, receiptRecorded: true,
       disclosureLine: renderRecordedDisclosureLine(local.receipt.disclosure),
@@ -250,6 +280,7 @@ async function attestLocalReviewFromWorkingState(
   }
   const state = persisted.state;
   assertLocalReviewClaimBinding(state);
+  if (await readLocalCancellation(dependencies.decisions, state)) throw cancelledAttestation(state.operationId);
   const admittedAttempt = await readAdmittedLocalLaneAttempt(dependencies.operationStore, state);
   if (admittedAttempt === null) {
     throw new LocalAttestCommandError("corrupt-state", "local review operation is not durably admitted");
@@ -376,6 +407,7 @@ async function attestLocalReviewFromWorkingState(
     const replay = await publishAttestReceipt(dependencies, state, receipt, ledger.ledgerVersion);
     await dependencies.releaseMaterialization(request.operationId);
     const current = await dependencies.confirmTarget(state.target);
+    if (current.state === "current") await dependencies.recordConfirmation?.(request.operationId);
     if (current.state === "stale-target") {
       return LocalAttestEnvelopeSchema.parse({
         schemaVersion: 1,
@@ -423,8 +455,9 @@ async function attestLocalReviewFromWorkingState(
       },
     });
   }
+  const historical = await dependencies.isHistoricalErrand?.(state) === true;
   const beforeAppend = await dependencies.confirmTarget(state.target);
-  if (beforeAppend.state === "stale-target") {
+  if (beforeAppend.state === "stale-target" && !historical) {
     return LocalAttestEnvelopeSchema.parse({
       schemaVersion: 1,
       mode: "review-local-attest",
@@ -445,13 +478,12 @@ async function attestLocalReviewFromWorkingState(
   // authenticate an ordinary work unit's control head — itself delivery-bound once the
   // terminal member's pull request is open — as a member, and fail its own comparison.
   const memberHead = state.vehicle.kind === "delivery-member" ? state.target.headSha : undefined;
-  const authority = state.deliveryAdmission === undefined
-    ? await dependencies.resolveAuthority(state.request.evaluatorIdentity, memberHead)
-    : await dependencies.resolveAuthority(
-        state.request.evaluatorIdentity,
-        memberHead,
-        state.deliveryAdmission,
-      );
+  const evaluator = state.request.evaluatorIdentity;
+  const authority = historical
+    ? await dependencies.resolveAuthority(evaluator, undefined, undefined, state)
+    : state.deliveryAdmission === undefined
+      ? await dependencies.resolveAuthority(evaluator, memberHead)
+      : await dependencies.resolveAuthority(evaluator, memberHead, state.deliveryAdmission);
   if (canonicalize(authority.vehicle) !== canonicalize(state.vehicle)
     || authority.authorIdentity !== state.request.authorIdentity
     || authority.evaluatorIdentity !== state.request.evaluatorIdentity
@@ -469,7 +501,9 @@ async function attestLocalReviewFromWorkingState(
   if (stop !== null) return stop;
   const appended = await publishAttestReceipt(dependencies, state, receipt, ledger.ledgerVersion);
   await dependencies.releaseMaterialization(request.operationId);
-  const afterAppend = await dependencies.confirmTarget(state.target);
+  const afterAppend = beforeAppend.state === "stale-target" ? beforeAppend
+    : await dependencies.confirmTarget(state.target, beforeAppend.target);
+  if (afterAppend.state === "current") await dependencies.recordConfirmation?.(request.operationId);
   if (afterAppend.state === "stale-target") {
     return LocalAttestEnvelopeSchema.parse({
       schemaVersion: 1,

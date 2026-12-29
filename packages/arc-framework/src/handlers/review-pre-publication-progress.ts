@@ -46,8 +46,9 @@ export async function prePublicationProgressUnchanged(access: PrePublicationProg
 }
 
 type AdvancedBoundary = Extract<PublishedIntegrationBoundaryLocus, { locus: "candidate-publish-ready" | "publication-pending" }>;
+type AdvancedContinuation = PrePublicationReviewEnvelope | PublishedIntegrationBoundaryLocus;
 type AdvancedReentry = { status: "compose" } | { status: "ordering-conflict" | "replay-refused"; message: string }
-  | { status: "continued"; envelope: unknown };
+  | { status: "continued"; envelope: AdvancedContinuation };
 
 /** Preserve an exact advanced boundary without replacing its saved author judgment. */
 export async function readAdvancedPrePublicationReentry(input: {
@@ -76,7 +77,7 @@ export async function readAdvancedPrePublicationReentry(input: {
   return { status: "continued", envelope: advancedContinuation(boundary) };
 }
 
-function advancedContinuation(boundary: AdvancedBoundary): unknown {
+function advancedContinuation(boundary: AdvancedBoundary): AdvancedContinuation {
   if (boundary.locus !== "candidate-publish-ready") return PublishedIntegrationBoundaryLocusSchema.parse(boundary);
   return PrePublicationReviewEnvelopeSchema.parse({ ...boundary, target: null,
     ...(boundary.schemaVersion === 2 ? { policy: null } : {}) });

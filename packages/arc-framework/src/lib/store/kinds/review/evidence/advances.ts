@@ -36,7 +36,9 @@ function isSettlementAdvance(prior: ReviewEvidence, next: ReviewEvidence): boole
 }
 
 function isPolicyProjectionAdvance(prior: ReviewEvidence, next: ReviewEvidence): boolean {
-  const projection = (value: ReviewEvidence) => ({ ...value, policyProjectionPending: null, responsePolicyRequest: null });
+  const projection = (value: ReviewEvidence) => ({
+    ...value, policyProjectionPending: null, heldPassPending: null, responsePolicyRequest: null,
+  });
   return prior.policyProjectionPending === true && next.policyProjectionPending === undefined
     && prior.performance === undefined && next.performance === undefined
     && canonicalize(projection(prior)) === canonicalize(projection(next));

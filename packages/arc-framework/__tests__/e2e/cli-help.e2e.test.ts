@@ -147,13 +147,14 @@ describe("built CLI navigation", () => {
   it("keeps deep command purposes, inherited flags, and structured-request discovery", async () => {
     const help = await runCli(["review", "local", "prepare", "--help"]);
     expect(help.exitCode).toBe(0);
-    expect(help.stdout).toContain("Derive and prepare one immutable local review as JSON");
+    expect(help.stdout).toContain("Derive and prepare one immutable local review");
     expect(help.stdout).toContain("--schema");
     expect(help.stdout).toContain("Global options:");
     expect(help.stdout).toContain("--no-input");
     expect(help.stdout).toContain("--version");
     expect(help.stdout.replace(/\s+/gu, " ")).toContain("Provide exactly one JSON request file, - for stdin, or --schema");
-    expect(help.stdout).not.toMatch(/^\s+--json\s/mu);
+    expect(help.stdout).toMatch(/^\s+--json\s/mu);
+    expect(help.stdout.replace(/\s+/gu, " ")).toContain("--json Print the one JSON result in place of the reading");
     const delivery = await runCli(["delivery", "authoring", "locate", "--help"]);
     expect(delivery.exitCode).toBe(0);
     expect(delivery.stdout).toContain("<input>");

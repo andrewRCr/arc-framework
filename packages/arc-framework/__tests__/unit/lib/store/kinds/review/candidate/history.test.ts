@@ -12,7 +12,7 @@ import { success } from "../../../../../../helpers/store/suite-tools.js";
 import { createReviewHarness } from "../../../../../../helpers/store/review-harness.js";
 import { lifecycleSuccess } from "../../../../../../helpers/store/lifecycle-harness.js";
 import { writeCandidateRecord } from "../../../../../../../src/lib/store/kinds/review/candidate/access.js";
-import { createLocalReviewCandidateReader } from "../../../../../../../src/scripts/review-gate/runtime/local-prepare-composition.js";
+import { createLocalReviewCandidateReader } from "../../../../../../../src/scripts/review-gate/runtime/local-review-candidate-reader.js";
 import { createReviewCheckout } from "../../../../../../helpers/store/review-checkout.js";
 import { createLocalReviewPreparationFixture } from "../../../../../../fixtures/local-review-preparation.js";
 import { prepareLocalReview } from "../../../../../../../src/scripts/review-gate/runtime/local-prepare.js";

@@ -53,6 +53,7 @@ export function resolveHostedAwaitTiming(
     schemaVersion: request.schemaVersion,
     handle: request.handle,
     ...(request.operationRef === undefined ? {} : { operationRef: request.operationRef }),
+    ...(request.deadline === undefined ? {} : { deadline: request.deadline }),
     timeoutMs,
     pollIntervalMs,
     ...(request.continueAfterAttention === true ? { continueAfterAttention: true as const } : {}),

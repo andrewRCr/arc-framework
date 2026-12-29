@@ -87,6 +87,13 @@ window.
 lineage attestation must bind fresh evidence at least as broad as that scope before convergence advances. The
 Candidate root attestation and its subject-digest applicability remain unchanged.
 
+**Amendment (2026-12-24):** [ADR-051] displaces the September 10 amendment for a design unit delivered as one pull
+request and for an Errand. Neither has a lineage attestation, since neither keeps a Candidate, and a disposition
+approval there authorizes no verification scope for a fix. The declared checks select what the fix's content needs, and
+the fix gets the fresh read the comparison calls for. The September 10 amendment still governs a member of an ordered
+delivery.
+
 ---
 
+[ADR-051]: adr-051-land-changes-through-one-head-bound-sequence.md
 [Integration Strategy]: ../strategies/arc/strategy-integration.md

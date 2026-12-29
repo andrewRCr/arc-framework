@@ -8,23 +8,23 @@ import { LocalResumeCommandError, LocalResumeRequestSchema } from "./local-resum
 import { LocalCancelCommandError, LocalCancelRequestSchema } from "./local-cancel-command.js";
 import { resolveReviewOperationInvocation } from "./continuation-invocation.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationContext } from "./invocation.js";
-import { readLocalReviewLiveContext, corroborateLocalReviewOwner, type ResolvedLocalReviewLiveContext } from "../hosts/local/live-context.js";
+import { readLocalReviewLiveContext, corroborateLocalReviewOwner } from "../hosts/local/live-context.js";
 import { resolveLocalReviewVehicle } from "../hosts/local/review-authority.js";
 
 /** Invocation authority with the production selection retained for the command's subsequent checks. */
 export interface LocalReviewInvocationInput extends ReviewInvocationInput {
-  localLiveContext?: Promise<ResolvedLocalReviewLiveContext>;
   rawGit?: RawGitExec;
 }
 
 /** Retain the current primary for policy reads while leaving vehicle admission with its existing consumer. */
-export async function resolveReviewPolicyInvocation(options: ReviewInvocationInput, references?: ReviewGrantReferences): Promise<ReviewInvocationInput & ReviewInvocationContext> {
+export async function resolveReviewPolicyInvocation(options: ReviewInvocationInput, references?: ReviewGrantReferences):
+  Promise<ReviewInvocationInput & ReviewInvocationContext & { hasCriteriaRead: boolean }> {
   const input = { ...options, ...resolveReviewInvocation(options, references) };
-  if (!input.store.capabilities.stateOffBranch) return input;
+  if (!input.store.capabilities.stateOffBranch) return { ...input, hasCriteriaRead: false };
   await input.projectId();
   const live = await readLocalReviewLiveContext(input);
-  if (input.workItem !== undefined && live.workItem === undefined) return input;
-  return { ...input, workItem: corroborateLocalReviewOwner(input.workItem, live) };
+  if (input.workItem !== undefined && live.workItem === undefined) return { ...input, hasCriteriaRead: false };
+  return { ...input, workItem: corroborateLocalReviewOwner(input.workItem, live), hasCriteriaRead: live.context.workUnit !== null };
 }
 
 /** Resolve the current local vehicle and corroborate any bound owner before native fact access. */
@@ -34,7 +34,7 @@ export async function resolveLocalReviewInvocation(options: LocalReviewInvocatio
   const live = await readLocalReviewLiveContext(input);
   const workItem = corroborateLocalReviewOwner(input.workItem, live);
   await resolveLocalReviewVehicle({}, { readLiveContext: () => Promise.resolve(live.context) });
-  return { ...input, workItem, localLiveContext: Promise.resolve(live) };
+  return { ...input, workItem };
 }
 
 async function requireLocalReviewOperation(input: LocalReviewInvocationInput, operationId: string,

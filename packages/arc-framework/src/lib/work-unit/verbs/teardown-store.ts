@@ -23,6 +23,7 @@ import type { TeardownContext, TeardownParams, TeardownResult } from "./teardown
 import { createStoreSelfTeardownHusk, releaseStoreTerminalHusk } from "../store-self-teardown-husk.js";
 import { unlockTerminalHusk } from "../terminal-husk-unlock.js";
 import { quoteShellArgument } from "../../release/commit-message-retry.js";
+import { runTerminalReviewCleanup } from "../../store/terminal-review-cleanup.js";
 
 type RetirementLink = StoreRetirementEvidence["branches"][number];
 type RetiringGeneration = { localHead: string | null; trackingHead: string | null; container: { ref: string; oid: string } | null };
@@ -58,6 +59,9 @@ export async function runStoreTeardown(ctx: TeardownContext, params: TeardownPar
     const { branchDeleted, remoteBranchDeleted } = await reapRetirementLinks(bound, links, retiring, generation);
     if (selected !== undefined) worktreeRemoved = await retireHolder(bound, ctx.cwd, selected);
     const branch = await reportRetirementReplay(bound, generation);
+    const reviewNotice = await runTerminalReviewCleanup(ctx.cleanReview, { store: bound.store, exec, cwd: primaryPath,
+      owner: evidence.record.reference.owner, projectId: ctx.projectId, lineageEnded: evidence.evidence.kind === "lineage" });
+    if (reviewNotice !== undefined) notices.push(reviewNotice);
     return { status: "torn-down", mode: evidence.rule === "discard" ? "abandoned" : "shipped", branch,
       branchDeleted, remoteBranchDeleted, worktreeRemoved, husk: bound.husk ?? null, pruned: true, notices, suggestion: params.suggestion ?? null };
   } catch (error) { return teardownRejection(error, cleanupStarted,

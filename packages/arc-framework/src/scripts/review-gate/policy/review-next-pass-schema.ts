@@ -1,15 +1,32 @@
 /** Next-pass context and the next look's coverage it settles, shared by evidence composition and the policy reducer. */
 import { z } from "zod";
 import { IncrementalReviewScopeSchema } from "../core/incremental-review-scope.js";
+import { GitObjectIdSchema, ReviewIdentifierSchema } from "../core/gate-contract-v2-schema.js";
+import { CodeBarSchema, ReviewLaneOfferSchema } from "../core/review-convergence.js";
+import { ReviewPassSchema } from "../core/review-pass.js";
 
 /** Internal facts derived from immutable results and approved responses, never command inputs. */
 export const ReviewNextPassContextSchema = z.strictObject({
   completePasses: z.number().int().nonnegative(),
   convergence: z.enum(["none", "converged", "pending", "unconverged"]),
   responseDue: z.boolean(),
-  incremental: z.strictObject({ basis: z.enum(["fix-check", "delta-check"]), scope: IncrementalReviewScopeSchema }).nullable(),
+  /** a stack's lane ends once its response is performed, whatever grade that response deferred or rejected */
+  endsOnResponse: z.literal(true).optional(),
+  codeBar: CodeBarSchema.optional(),
+  successorOffer: ReviewLaneOfferSchema.optional(),
+  completePassSources: z.array(ReviewIdentifierSchema).readonly().optional(),
+  laterRead: z.enum(["fix", "difference"]).optional(),
+  carriedPredecessor: z.strictObject({
+    producerId: ReviewIdentifierSchema, headSha: GitObjectIdSchema, logicalPass: ReviewPassSchema,
+  }).optional(),
+  incremental: z.strictObject({ basis: z.enum(["fix-check", "delta-check", "ordered-read"]), scope: IncrementalReviewScopeSchema }).nullable(),
 }).readonly();
 export type ReviewNextPassContext = z.infer<typeof ReviewNextPassContextSchema>;
+
+/** the context of a complete pass of its own, which no earlier look's convergence, response or offered fix check narrows */
+export function completePassContext(completePasses: number): ReviewNextPassContext {
+  return { completePasses, convergence: "none", responseDue: false, incremental: null };
+}
 
 
 /** Require next-pass facts when standard review can run. */
@@ -35,7 +52,8 @@ type NextLookRequest = {
 
 /** Whether the next standard look is an incremental one, which runs outside the complete-pass ceiling. */
 export function incrementalNextPass(request: NextLookRequest): boolean {
-  return request.nextPassContext?.incremental != null && request.chosenCoverage !== "complete";
+  return request.chosenCoverage !== "complete" && (request.nextPassContext?.incremental != null
+    || (request.chosenCoverage === "incremental" && request.nextPassContext?.laterRead !== undefined));
 }
 
 /**
@@ -59,5 +77,6 @@ export function withCeilingFixCheck<Request extends NextLookRequest & {
 export function nextLookCoverage(request: NextLookRequest): "complete" | "incremental" | null {
   if (!incrementalNextPass(request)) return "complete";
   return request.chosenCoverage === "incremental" || request.nextPassContext?.incremental?.basis === "delta-check"
+    || request.nextPassContext?.laterRead === "fix"
     ? "incremental" : null;
 }

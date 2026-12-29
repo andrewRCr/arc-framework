@@ -2,7 +2,6 @@
 import type { Store } from "../../../src/lib/store/contract.js";
 import { createNativePublishedDeliveryFixture } from "./native-delivery-refusal.js";
 import { handleReviewChangeRequestResolve, handleReviewStatus, handleReviewHostedRequest } from "../../../src/handlers/review.js";
-import { ChangeRequestResolveResultSchema } from "../../../src/scripts/review-gate/change-request.js";
 import { ReviewStatusCommandResultSchema } from "../../../src/scripts/review-gate/status.js";
 import { HostedRequestEnvelopeSchema } from "../../../src/scripts/review-gate/hosted/request.js";
 import { createReviewTarget, createReviewRequirement } from "../../../src/scripts/review-gate/core/gate-contract-v2.js";
@@ -11,6 +10,7 @@ import { recordHostedRequestAdmission } from "../../../src/scripts/review-gate/l
 import { HostedRequestOwnerIndex } from "../../../src/scripts/review-gate/hosts/local/hosted-request-owner-index.js";
 import { RepositoryGitCommonStatePublisher } from "../../../src/lib/git-common-state.js";
 import type { HostedProcessRunner } from "../../../src/scripts/review-gate/hosted/gh-process.js";
+import { ChangeRequestResolvePrintedResultSchema } from "../../../src/scripts/review-gate/change-request-continuations.js";
 
 /** Produce a member request through status, reserve its owner and persist admission before marking admitted. */
 export async function createNativeReservedHostedFixture(sourceId = "codex-pr") {
@@ -19,7 +19,7 @@ export async function createNativeReservedHostedFixture(sourceId = "codex-pr") {
   let output = "";
   await handleReviewChangeRequestResolve({ headRef: h.branches[0]!, headSha: h.heads[0]!, requireRemote: true }, undefined,
     { resolveRoot: () => h.cwd, write: text => { output += text; }, setExitCode: () => {} });
-  const resolved = ChangeRequestResolveResultSchema.parse(JSON.parse(output));
+  const resolved = ChangeRequestResolvePrintedResultSchema.parse(JSON.parse(output));
   if (resolved.state !== "open") throw new Error(JSON.stringify(resolved));
   output = "";
   await handleReviewStatus({ target: JSON.stringify(resolved.targetRef), source: sourceId, coverage: "complete" }, undefined,

@@ -34,8 +34,8 @@ export function deliveryStackPlanWithMemberTitlesFixture(titles: readonly string
 }
 
 /** Construct a valid independently-landable one-member stack plan. */
-export function deliverySingleMemberStackPlanFixture(planId = defaultPlanId): DeliveryPlanV1 {
-  return buildDeliveryPlanFixture(planId, 1);
+export function deliverySingleMemberStackPlanFixture(planId = defaultPlanId, workUnitId?: string): DeliveryPlanV1 {
+  return buildDeliveryPlanFixture(planId, 1, undefined, workUnitId);
 }
 
 /** Construct a valid independently-landable three-member stack plan. */

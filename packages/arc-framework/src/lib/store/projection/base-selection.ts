@@ -53,7 +53,7 @@ async function selectBase(
     kind: "selected", base: { kind: "stored", version: request.entry.base.version }, stamp,
   } };
   if (stamp !== null) {
-    const history = await memo.read(request.entry.reference);
+    const history = await memo.read(request.entry.reference, { blob: stamp });
     if (history.status === "refused") return history;
     const found = history.result.find(each => each.content !== null && gitBlobId(each.content, context.format) === stamp);
     if (found?.version !== null && found?.version !== undefined) return { status: "ok", result: {

@@ -1,4 +1,5 @@
 /** Candidate delta reviews after an exact applicability selection advances the same root. */
+import { verificationTaskList } from "../fixtures/verification-task.js";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -24,7 +25,6 @@ import { LocalApprovedDispositionRecordStore } from "../../src/scripts/review-ga
 import { checkpointDependencies } from "../helpers/integration-checkpoint.js";
 import { checkpointIntegration } from "../../src/scripts/integration/checkpoint.js";
 import { createIntegrationCheckpointDependencies } from "../../src/scripts/integration/checkpoint-composition.js";
-import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { createPrePublicationCompositionDependencies } from "../../src/scripts/review-gate/policy/pre-publication-composition.js";
 import { composePrePublicationReviewRequest } from "../../src/scripts/review-gate/policy/pre-publication-request.js";
 import { resolveReviewPolicy } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
@@ -49,6 +49,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 const roots: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
@@ -88,12 +89,13 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
   await writeFile(join(cwd, "source.ts"), "export const value = 0;\n");
   await git("add", "."); await git("commit", "-m", "base");
   const base = await git("rev-parse", "HEAD");
+  await git("update-ref", "refs/remotes/origin/main", base);
   await git("switch", "-c", "feat/example");
   await mkdir(join(cwd, ".arc/active"), { recursive: true });
   await writeFile(join(cwd, ".arc/active/meta-example.md"), makeMetaFixture("example", {
     owner: "andrew", branch: "feat/example", workClass: "Light", taskList: "tasks-example.md",
     lastCompleted: "verification" }));
-  await writeFile(join(cwd, ".arc/active/tasks-example.md"), "# Task List: Example\n\n### `[x]` **1.1 Verification**\n");
+  await writeFile(join(cwd, ".arc/active/tasks-example.md"), verificationTaskList("x"));
   const reviewCopy = resolveWorkUnitSpecExportPath("example");
   if (publication === true && fullFinal) {
     await mkdir(dirname(join(cwd, reviewCopy)), { recursive: true });
@@ -115,7 +117,7 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
       prepare: input => prepareLocalReview(input, createLocalPrepareDependencies({ cwd, exec })),
       write: text => output.push(text), setExitCode: code => exits.push(code) });
     expect(exits, output.join("")).toEqual([]);
-    return LocalPrepareEnvelopeSchema.parse(JSON.parse(output.join("")));
+    return LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
   };
   const first = await prepare();
   if (first.state !== "ready") throw new Error("expected first complete review");
@@ -142,6 +144,7 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
     expect(reviewed.exitCode, reviewed.stderr || reviewed.stdout).toBe(0);
     if (publication === "interrupted") await writeInterruptedPublicationClaim(cwd);
     else {
+      await commit("record publication readiness");
       const published = await runHandlerAt(cwd, () => handlePublish("example", {
         json: true, action: "Open the pull request",
       }));

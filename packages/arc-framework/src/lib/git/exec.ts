@@ -47,6 +47,8 @@ export interface GitExecOptions {
   diagnosticLocale?: "stable";
   /** Forbid Git from lazily fetching missing objects during passive inspection. */
   objectAccess?: "local-only";
+  /** Observe an exact object again when checking whether earlier evidence still holds. */
+  freshObject?: true;
   /** read commit parents as the commit objects record them, past replacement refs and the legacy grafts file */
   commitParents?: "recorded";
   /** make Git's own look for changes list untracked files, past a person's status.showUntrackedFiles */
@@ -75,6 +77,15 @@ export type GitExec = (
   args: string[],
   options?: GitExecOptions,
 ) => Promise<ExecResult>;
+
+/** locate the Git subcommand past repository and configuration options */
+export function gitSubcommandIndex(args: readonly string[]): number {
+  let index = 0;
+  while (args[index]?.startsWith("-")) {
+    index += ["-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env"].includes(args[index] ?? "") ? 2 : 1;
+  }
+  return index;
+}
 
 /** Resolve Git's common directory as an absolute path for the current worktree. */
 export async function resolveGitCommonDir(exec: GitExec, cwd: string): Promise<string> {

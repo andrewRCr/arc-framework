@@ -28,6 +28,14 @@ export function isArchiveMetadataPath(path: string): boolean {
   return boundary > 0 && isArchiveMetadataName(path.slice(boundary + 1));
 }
 
+/**
+ * the metadata objects of every folder in these trees, which are all that decoding a folder reads. loading the rest of a
+ * quarter would cost more with each item that ends in it.
+ */
+export function archiveMetadataObjects(trees: Iterable<readonly Pick<RefTreeEntry, "path" | "oid">[]>): string[] {
+  return [...new Set([...trees].flatMap(entries => entries.flatMap(({ path, oid }) => isArchiveMetadataPath(path) ? [oid] : [])))];
+}
+
 /** Identify quarter refs without admitting other namespaces under the prefix. */
 export function isArchiveRef(ref: string): boolean { return /^refs\/arc\/archive\/\d{4}-q[1-4]$/u.test(ref); }
 

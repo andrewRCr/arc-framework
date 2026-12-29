@@ -21,6 +21,10 @@ import { makeTempRoot, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { selectStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { seedPrivateDeliveryPlan } from "../helpers/store/private-delivery-plan.js";
+import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
+import { RepositoryDeliveryPlanStore } from "../../src/lib/delivery/local-stores.js";
+import { DeliveryPlanV1Codec } from "../../src/lib/delivery/plan.js";
 
 /** Place a record that carries no work-item binding in that work item's folder, as no checkpoint writes one. */
 async function placeUnbound(cwd: string, uid: string, composition: IntegrationCheckpointCompositionInput): Promise<string> {
@@ -152,8 +156,10 @@ it("retains a landed merge through missing host identity and a failed link write
 it("repairs a landed merge from primary after removing the linked worktree where it was checkpointed", async () => {
   const { host, mergeCommit, run } = await landed(false, true, "linked");
   await host(mergeCommit);
-  expect(await run()).toMatchObject({ workUnit: "example", state: "merged", nextAction: "complete",
-    payload: { providerMergeId: mergeCommit, landingLink: { state: "written" } } });
+  // the default cadence archives the landed unit next, at the request the host reported
+  expect(await run()).toMatchObject({ workUnit: "example", state: "merged", nextAction: "archive",
+    payload: { providerMergeId: mergeCommit, landingLink: { state: "written" }, closeout: { state: "closed-out" } },
+    continuation: { argv: ["arc", "archive", "example", "--pr-url", "https://github.com/owner/repo/pull/42"] } });
 }, 30_000);
 
 it("reports why exact confirmation named no merge commit for a landed merge's link, and saves it once confirmed", async () => {
@@ -180,6 +186,13 @@ it("writes the retained completed generation after its slug is reused, including
   const newer = await h.reference.seedMeta("example", { state: "Integrating", branch: null, currentWorkflow: "integrate-work-unit" },
     { kind: "active" }, links);
   expect(sameOwner(newer.reference.owner, meta.reference.owner)).toBe(false);
+  const { cwd, exec } = h.native;
+  const plan = await seedPrivateDeliveryPlan(cwd, exec, "example");
+  const plans = new RepositoryDeliveryPlanStore(new RepositoryGitCommonStatePublisher(exec, cwd), DeliveryPlanV1Codec);
+  const before = await plans.readCurrent(plan.planId);
+  const enumerate = vi.spyOn(RepositoryDeliveryPlanStore.prototype, "enumerateCurrent");
+  const remove = vi.spyOn(RepositoryDeliveryPlanStore.prototype, "removeCurrent");
+  onTestFinished(() => { enumerate.mockRestore(); remove.mockRestore(); });
   await host(mergeCommit);
   expect(await run(lackingEndedHistory(h.reference.store, meta.reference.owner), h.reference.projectId, false)).toMatchObject({
     workUnit: "example", state: "merged", nextAction: "complete",
@@ -187,6 +200,9 @@ it("writes the retained completed generation after its slug is reused, including
   expect(lifecycleSuccess(await h.reference.store.read({ reference: meta.reference })).links).toEqual({ ...links,
     landingCommit: { repository: projectId, sha: mergeCommit } });
   expect(lifecycleSuccess(await h.reference.store.read({ reference: newer.reference }))).toEqual(newer);
+  expect(await plans.readCurrent(plan.planId)).toEqual(before);
+  expect(enumerate).not.toHaveBeenCalled();
+  expect(remove).not.toHaveBeenCalled();
 }, 30_000);
 
 it("refuses an unrelated work unit's checkpoint even when its PR has landed", async () => {

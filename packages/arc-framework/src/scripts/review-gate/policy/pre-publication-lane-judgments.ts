@@ -1,4 +1,5 @@
 /** Compose stored pass judgments and the existing per-call lane invocation before pure policy runs. */
+import { projectAdditionalPassBasis } from "./review-additional-pass.js";
 import { requireNativeReviewDecisionReferences } from "./review-grant-references.js";
 import { omitSpentReviewCeilingOverride } from "./review-ceiling-override.js";
 import type { CanonicalDigest } from "../../../lib/kernel/index.js";
@@ -53,6 +54,10 @@ async function resolveLaneTerminus(
   subject: { lineage: LaneSubjectLineage; headSha: string; subjectDigest: CanonicalDigest | null },
   dependencies: PrePublicationCompositionDependencies,
 ): Promise<NativeOwnerAcceptedReviewTerminus | undefined> {
+  if (subject.lineage.kind !== "delivery-member" && dependencies.readHeadBoundStop !== undefined) {
+    const stop = await dependencies.readHeadBoundStop(subject.headSha);
+    if (stop !== undefined) return stop;
+  }
   if (dependencies.resolveNativeTerminus === undefined) return undefined;
   const own = await dependencies.resolveNativeTerminus({ subject });
   if (own !== undefined || subject.lineage.kind === "candidate") return own;
@@ -80,7 +85,7 @@ export function applyPrePublicationExtraPassJudgment<Request extends ReviewPolic
   const applied = { ...request,
     ...(ceiling === undefined ? {} : { ceilingOverride: { ...ceiling, target: policyTarget, lane } }),
     ...(additional === undefined || request.completedPasses > additional.completedPasses ? {} : {
-      additionalPassAuthorization: { precedingProducerId: additional.precedingProducerId, completedPasses: additional.completedPasses,
+      additionalPassAuthorization: { ...projectAdditionalPassBasis(additional), completedPasses: additional.completedPasses,
         nextPass: additional.nextPass, target: { ...policyTarget, headSha: additional.headSha }, lane: "standard" as const },
     }) };
   const terminal = request.attempts.at(-1);
@@ -88,12 +93,13 @@ export function applyPrePublicationExtraPassJudgment<Request extends ReviewPolic
     ? applied : omitSpentReviewCeilingOverride(applied);
 }
 
-function bindLaneExtraPassJudgment(judgment: ReviewLaneJudgment | undefined, target: ReviewPolicyTarget, lane: ReviewLane):
+/** carry the requested grants into policy so it can resolve their stored authority */
+export function bindLaneExtraPassJudgment(judgment: ReviewLaneJudgment | undefined, target: ReviewPolicyTarget, lane: ReviewLane):
   Pick<ReviewPolicyCommandRequest, "ceilingOverride" | "additionalPassAuthorization"> {
   const ceiling = judgment?.ceilingOverride, additional = judgment?.additionalPassAuthorization;
   return { ...(ceiling === undefined ? {} : { ceilingOverride: { ...ceiling, target, lane } }),
     ...(additional === undefined ? {} : { additionalPassAuthorization: { target: { ...target, headSha: additional.headSha },
-      lane: "standard" as const, precedingProducerId: additional.precedingProducerId,
+      lane: "standard" as const, ...projectAdditionalPassBasis(additional),
       completedPasses: additional.completedPasses, nextPass: additional.nextPass,
       ...(additional.decisionKey === undefined ? {} : { decisionKey: additional.decisionKey }) } }) };
 }

@@ -1,3 +1,4 @@
+import { VerificationTaskRefusal } from "../../../src/lib/work-unit/verification-task.js";
 import { evaluatorDisclosure } from "../../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../../fixtures/review-report-input.js";
 import { createDefaultStorePorts } from "../../../src/lib/store/default-ports.js";
@@ -8,7 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
-import { createHostedHandleFixture } from "../../fixtures/hosted-review.js";
+import { createHostedHandleFixture, hostedPendingWait } from "../../fixtures/hosted-review.js";
 import { candidateDecisionSelectionFixture } from "../../helpers/candidate.js";
 
 import {
@@ -277,6 +278,12 @@ describe("handleReviewChecksAwait", () => {
       checks: [{ name: "merge-ok", state: "pending" }],
       diagnosticFailures: [],
       elapsedMs: 500,
+      continuation: {
+        invariant: "The host's checks could not be read.",
+        text: "The host's checks could not be read. Wait on them again: `arc review checks await --repository owner/repo "
+          + `--pull-request 42 --head-sha ${"a".repeat(40)}\`.`,
+        argv: ["arc", "review", "checks", "await", "--repository", "owner/repo", "--pull-request", "42", "--head-sha", "a".repeat(40)],
+      },
     });
     expect(setExitCode).not.toHaveBeenCalled();
   });
@@ -803,7 +810,8 @@ describe("handleReviewStatus", () => {
       movement: "disjoint" as const, baseMovement: { coordinates: { repository: "owner/repo", changeRequest: 42,
         base: "b".repeat(40), head: statusTarget.headSha },
       overlap: { status: "available" as const, substantivePaths: [], regenerablePaths: [] } },
-      state: "review-required" as const, nextAction: "run-review" as const };
+      state: "review-required" as const, nextAction: "run-review" as const,
+      obligationLevel: "required" as const };
     const ceiling = { target: { repository: "owner/repo", pullRequest: 42, headSha: statusTarget.headSha }, lane: "standard",
       exhaustedPassCount: 1, nextPass: 2 };
     const store = inRepoStore(createDefaultStorePorts({ checkoutRoot: "/repo", exec: scriptGitExec([]).exec }));
@@ -870,6 +878,7 @@ describe("handleReviewStatus", () => {
       },
       state: "review-required" as const,
       nextAction: "run-review" as const,
+      obligationLevel: "required" as const,
     }));
 
     await handleReviewStatus({ workUnit: "example" }, undefined, {
@@ -886,6 +895,7 @@ describe("handleReviewStatus", () => {
       target: { headRef: "delivery/example/member-1" },
       state: "review-required",
       nextAction: "run-review",
+      obligationLevel: "required",
       movement: "disjoint",
       baseMovement: {
         coordinates: {
@@ -929,6 +939,7 @@ describe("handleReviewStatus", () => {
       },
       state: "review-required" as const,
       nextAction: "run-review" as const,
+      obligationLevel: "required" as const,
     }));
 
     await handleReviewStatus({
@@ -981,6 +992,7 @@ describe("handleReviewStatus", () => {
       },
       state: "review-required" as const,
       nextAction: "run-review" as const,
+      obligationLevel: "required" as const,
     }));
 
     await handleReviewStatus({
@@ -1049,6 +1061,7 @@ describe("handleReviewStatus", () => {
         },
         state: "review-required",
         nextAction: "run-review",
+        obligationLevel: "required",
       }),
       write: (text) => output.push(text),
       setExitCode: () => undefined,
@@ -1406,6 +1419,9 @@ describe("hosted review handlers", () => {
       state: "pending",
       nextAction: "await",
       elapsedMs: 120_000,
+      wait: hostedPendingWait(hostedHandle),
+      requiredChecks: "unavailable",
+      hostReview: { state: "unavailable", detail: "The host was not read." },
     }));
     const write = vi.fn();
 
@@ -1711,7 +1727,15 @@ describe("handleReviewLocalAttest", () => {
     expect(write).toHaveBeenCalledWith(
       "{\"schemaVersion\":1,\"diagnostics\":[],\"mode\":\"review-local-attest\","
       + "\"state\":\"expired\",\"nextAction\":\"rerun-review\","
-      + "\"payload\":{\"operationId\":\"local-operation\",\"persistedVersion\":1}}\n",
+      + "\"payload\":{\"operationId\":\"local-operation\",\"persistedVersion\":1},\"continuation\":"
+      + JSON.stringify({ invariant: "The local read ended as expired.", text: "The local read ended as expired. Prepare a fresh "
+        + "read at the current head with the carried stdin request, adding evaluatorIdentity, routingFacts and launch: "
+        + "`arc review local prepare -`.", argv: ["arc", "review", "local", "prepare", "-"], stdin: { schemaVersion: 1 }, supply: [
+        { path: ["evaluatorIdentity"], detail: "The identity of the evaluator the caller launches for the read." },
+        { path: ["routingFacts"], detail: "The change set's routing judgments, as the review's entry was composed from." },
+        { path: ["launch"], detail: "The read's launch: its purpose and marks, with the sizedAt binding and scope that "
+          + "`arc review changeset resolve` with forLaunch returns at this head." },
+      ] }) + "}\n",
     );
   });
 
@@ -2084,6 +2108,9 @@ describe("handleReviewPrePublication", () => {
         convergenceScope: null,
         lineageHeadShas: [target.headSha],
       }),
+      readVerificationTask: async () => {
+        throw new VerificationTaskRefusal("The task-list record is missing.", "Restore the task list.", "missing");
+      },
       readBoundary: async () => ({ boundary: null, version: null }),
       readStandardLaneOwnerVersion: vi.fn(async () => 0),
       withStandardLaneLock: async <T>(_root: string, _candidateId: string, _headSha: string,
