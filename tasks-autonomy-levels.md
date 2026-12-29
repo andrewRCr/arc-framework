@@ -142,8 +142,9 @@ answers for each state D2.3 names.
         - The coordinates are the terms D2.2 marks as suspending, and the live ceiling. The clone is the ID
           `getOrCreateMachineId` gives. This read never creates one, and a clone that has none is not the one the grant
           names.
-        - The concern is compared with the version its description had when the grant was given or the start wrote it,
-          and never with the entry's version before the start (Task 5.2).
+        - For a grant that came through a start, the concern is compared with the version of the description that the
+          start wrote, and never with the entry's own (Task 5.2). For one given on an open Errand, it is the claim's
+          intent and the description's version as they then stood.
         - The read writes nothing. The first boundary or acting command that finds a changed coordinate logs the
           suspension.
         - Build `test-first` (one behavior at a time):
@@ -224,8 +225,9 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
       passes `companionWrites: []` on a resume today, and gains this one write.
     - Moving a run that was not left is a raise asked for as a move, in the clone that takes it over. Its confirmation
       names both clones.
-    - `arc errand open` re-enters the Errand there first. The session fetches a branch the first clone pushed before
-      that, since `recoverOpenIdentityBranch` otherwise lets the open start a new one from the base.
+    - `arc errand open` re-enters the Errand there first. It looks only for a local branch, and otherwise starts a new
+      one from the base (`recoverOpenIdentityBranch`). So the printed move has three steps: bring down a branch the
+      first clone pushed, as a local branch of the same name, then the open, then the raise.
     - Build `test-first` (one behavior at a time):
         - a coordinate back as it was lets the same grant resume, with an entry that names the suspension, and one still
           changed needs a new confirmation that names the change
@@ -460,6 +462,7 @@ stops and goes on again after a review with findings, a suspension and a compact
     - Review's answer for the exact head comes from `readActReviewClosure`, and never from the session's statement, an
       outcome alone or `readErrandRoutedObligation`.
     - The request itself is the completed one that `arc review resolve` and the merge-method result supply.
+    - The stop this ask logs names the exact head and merge method, which Task 4.2 compares.
     - Build `test-first` (one behavior at a time):
         - a settled review, an accepted stop, and review switched off with no look and with a look review still credits
           (`creditedLook`), each with something riding and without
@@ -629,7 +632,7 @@ edited after its approval starts with no grant and one question.
     - The session passes the plan to `arc autonomy set`, which returns the plan, what a run hands over and one question.
       The plan's text is stored on the grant.
     - The plan alone is the named alternative. It gives no grant and stores nothing. Inside an Errand that has a grant
-      it also ends that grant, since the person keeps today's stops.
+      it also ends that grant, as `set task` does, since the person keeps today's stops.
     - Build `test-first` (one behavior at a time):
         - the plan is part of the confirmation's ID, so an edited plan returns a new text
         - a plan approved inside an open `determinate` Errand replaces its grant, and the plan alone ends it, also for a
@@ -733,7 +736,7 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
     - `[ ]` **6.2.d The tests that hold these workflows**
         - The contract tests that read `run-errand` and `code-review` follow the new text,
           `run-errand-review-request.test.ts` and `locus-methodology-contracts.test.ts` among them. One holds
-          `session-recover` to logging the stop.
+          `session-recover` to logging the stop, from a failed audit to a ready one.
 
 ### `[ ]` **6.3 Update the strategies and the reference text — D4.2**
 
