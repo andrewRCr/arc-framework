@@ -596,13 +596,8 @@ area and any wait.
         - `inbox.areas` holds the nine. The header of `INBOX.PROJECT.md` changes in the same save as its entries.
 
     - `[ ]` **6.4.b Bring every entry to the shipped form, in one save**
-        - Draft the text first: each entry's opening sentence, its earliest kept date in `Created`, `Kind` and `Area` in
-          backticks, and waits that name in backticks only what they wait for the end of. Set no `Reviewed`.
-        - The Owner reads the drafted opening sentences before they are saved.
-        - Apply the draft to a freshly refreshed copy and save at once, while nothing else changes the list. Leave out
-          any entry that has gone since the draft.
-        - Afterwards `arc inbox project` shows every entry with a sentence, a kind and an area, and no wait resolves to
-          a name it did not mean.
+        - All 178 entries now open with a sentence the Owner read first, and 107 carry the earlier date they had kept.
+        - An entry added on an older build before this lands arrives without a sentence. Those get theirs with 6.4.c.
 
     - `[ ]` **6.4.c Hand over to the shipped rules**
         - Delete the working-memory entry `a84df9d5`, on the Owner's word.
@@ -615,12 +610,9 @@ area and any wait.
 
 - _Goal:_ Nothing ARC ships still teaches the rules this replaces.
 
-    - Search the package and this repository's filled copies for the `Hold` flag, retaining an entry in the personal
-      inbox, `arc user inbox-remove`, "execute-bound", text that ties the project inbox to `arc-in-git`, and text that
-      bars adding a decided entry to it. Each hit left is state kept in checkout files or the routing method's own
-      `hold`.
-    - Check every row of the design's table of changed text against the file it names.
-    - Request `arc check segment`.
+- _Outcome:_ Every row of the design's table is in the text it names. The hits left are the marks of an inbox kept in
+  checkout files, the one question housekeeping asks about entries that still carry `Hold`, the routing method's own
+  `hold`, and the changelog. Four comments that called a queued entry "execute-bound" now say queued.
 
 ## **Phase 7:** Verification
 
