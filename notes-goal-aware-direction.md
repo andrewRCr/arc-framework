@@ -113,6 +113,9 @@ Each probe ran the build at `49137131f9` on a disposable copy of this repository
 - **Listing every ref in the store,** which each store write does: 665 refs, 449 of them histories of finished units, in
   3.5 to 5.1 ms over five runs.
 
+- **The scan behind the short list.** Grouping a listing by name in memory, as `selectStandingLifecycleEntries` does,
+  took 0.08 ms for 1,000 units and 0.6 ms for 5,000, on made-up units.
+
 ## The spec's review, while it runs
 
 Pass 1 of 2 read the whole spec from outside. It found 23 things, and all 23 held at source: 3 critical, 13 major and 7
@@ -173,9 +176,8 @@ account, the repair after a split, and an inbox entry that a direction entry cov
   may not have seen the rest. A save of the file, or a confirmation, sets it.
 
 - **Rules corrected** (F4, F5, F6, F7, F13). Neither document takes a line-by-line merge. The remedy for a covered inbox
-  entry never asks for the direction entry's name. The claim of safety covers a right, an older or no base, and says
-  what a newer one can do. A repair is returned only when the records give one answer. The later of two landings always
-  sees the earlier.
+  entry never asks for the direction entry's name. The claim of safety names the bases it covers. A repair is returned
+  only when the records give one answer. The later of two landings always sees the earlier.
 
 - **Session start, removals and tests** (F10, F12, F14, F17). The short list comes from the listing the checkout sweep
   reads, because the paused-work check stops when no unit is active. Each document's line depends on that document
@@ -188,6 +190,18 @@ account, the repair after a split, and an inbox entry that a direction entry cov
 - **Left as they are.** The fixed lists in the store that decide who owns a record (F3): the build meets them at its
   first sync. An Errand named after a shipped unit (F9). An outcome's heading turned into an entry's while another copy
   adds beneath it (F15): the document then reads as in conflict, and nothing is lost.
+
+**The check of those fixes** found 7 more things, and all 7 held at source: 1 major and 6 minor as graded there. Six
+were fixed and one was left. A third pass over the whole spec, one past the usual limit, comes next, because pass 2
+still found majors in text pass 1 had read.
+
+- **Fixed.** Both refusals of an entry named as the one that stays give the same remedy. The merge is called safe with
+  the right base only: with any other, an entry the other copy added or put back can read as removed. A repair counts
+  every unit that holds a name or ever held it. The scan in memory behind the short list is a named cost. Only
+  `arc entry removals` searches the two documents. The criterion on session start applies where a project has a
+  direction document.
+
+- **Left as it is.** Typing a date in the file confirms the order, because the whole order is in front of the person.
 
 ## For whoever grounds the spec
 
