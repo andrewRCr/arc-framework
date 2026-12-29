@@ -17,7 +17,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A14
+## The amendments, A1 to A15
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -170,6 +170,23 @@ rule and two others:
 > every look with findings that review's own record holds for this Errand is named by a stop in the log with its answer
 > (A11), so an ask the session did not log brings the merge ask.
 
+### A15. A chosen complete pass, and when the tasks are written
+
+The spec said that review stores a person's choice of another complete pass. Review does so only past the ceiling
+(`offeredCeiling`). Inside it, the reply to a findings ask has no place for the choice, and the next local read defaults
+to the fixes (`supplied ?? incremental` in `local-review-coverage-selection.ts`). A session that forgets then runs the
+smaller read. A run already logs every answer, so its answer now names the pass and the next look follows it, with no
+new record. A hosted look is always a complete one, so it needs nothing.
+
+The same row lets the task list be written before `review-orchestration-right-sizing` lands, since its branch holds the
+code the tasks rest on. The check against the landed code moves to just before the build, and covers both. It replaced:
+
+> The person's accepted stop and their choice of another complete pass are stored and survive a moved head.
+>
+> Until it lands this design is not built, and this spec is checked against that code before its tasks are written.
+>
+> What the person decided in that ask stays in its own record.
+
 ## What was cut from the first aim
 
 The aim is one durable autonomy level for each work item. These 33 things were in it, or followed from it, and are not
@@ -305,6 +322,8 @@ Work the spec's prerequisites wait for, held outside this unit:
 
 - today's overlap read: project inbox `eaf24b5e`;
 - the archive reads: project inbox `baaa3168`, `14bc02d5` and `6b9c5287`;
+- a chosen complete pass stored inside the ceiling: capture `05e567de`, for after `review-orchestration-right-sizing`
+  lands;
 - a sync that pushes a reopened unit's branch ahead of its read: capture `f25f79ad`, for after
   `review-orchestration-right-sizing` lands.
 
