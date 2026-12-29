@@ -1082,6 +1082,20 @@
   hold. Keep fresh mutable repositories, real Git and every assertion.
 - _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
 
+### `[ ]` **Prepare the projection burst suites' seeded checkouts once per file**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `202381fa`
+
+- _Observation:_ The store-suite profile (hosted run `52407374474`) finds the two projection burst suites spend 65% of
+  their Windows time in their per-case fixture, not the burst they measure. Each case adds 19 worktrees, configures and
+  seeds 20 checkouts and starts 20 writer processes, 211 Git process starts. The two suites take 33.3 nightly Windows
+  minutes.
+- _Approach:_ Prepare the seeded checkouts once per file as a worktree-bearing template and copy them per case. Start
+  the writers per case as now, so each burst still runs in independent processes. Keep fresh mutable repositories, real
+  Git and every assertion.
+- _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
