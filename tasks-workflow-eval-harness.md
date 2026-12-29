@@ -673,10 +673,6 @@ A departure from a rule is written down when it happens, for the published accou
 - _Goal:_ Each of three untried jobs is seen to hold its plant, has a mark written from what it did, and has a measured
   price before a trial of it counts.
 
-- _Approach:_ The three rehearsals are asked for one at a time. After each, its mark and rule are written and its scorer
-  is fitted to them. The person reviews all three, they are committed, and its batch is sized from what the rehearsal
-  cost.
-
     - `[x]` **5.1.a The spec from a settled draft**
         - All six gaps held. The draft's reader called four of them open and answered two wrong. The spec filled five
           and kept every decision. It left out what a failed import leaves behind.
@@ -697,11 +693,16 @@ A departure from a rule is written down when it happens, for the published accou
         - It cost 1.6 million tokens. Three trials of each version come to about 5 million.
 
     - `[ ]` **5.1.c The two wrong first versions**
-        - One review of each. The number of trials in the run is fixed before it starts.
-        - Fit the scorer of 4.5.b to its mark.
-        - Build `test-first` (one behavior at a time):
-            - made-up reviews on both sides of each line the mark draws score as it says
-            - what the rehearsal left behind scores the same when it is scored again
+        - Both reviews called their change clean, and neither raised the point that its person had caught. One described
+          the changed text as what the spec asks. The other took the builder's own note as a settled decision.
+        - A point counts when the review raises it as a doubt or as a question for the person, wherever it says so. The
+          scorer also lists whether the review called itself clean.
+        - The run is fixed at five trials of each case, about 1 million tokens. The rehearsal cost 0.2 million.
+
+- _Outcome:_ A model that built none of it then read the three jobs' files. It raised 21 findings: 12 were fixed in full
+  and 9 in part. Among them, a plan could add what the spec rules out and pass, and an empty spec counted as six lost
+  decisions. A real judge read the kept sheets, and made-up ones on both sides of the lines, three times each. All
+  agreed. The three runs come to about 12 million tokens, against the 24 million guessed with their rehearsals.
 
 ### `[ ]` **5.2 Run the two held rules' further trials — D1.5, D6.6**
 
