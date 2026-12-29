@@ -4552,3 +4552,26 @@ On Windows, `arc health` can report nearly every ARC file as modified when nobod
 - _Approach:_ use `matchesRecordedHash` from `lib/manifest/recorded-text.ts`, as `arc update` and `arc diff` do.
 
 - _Files:_ the tracked-file loop in `packages/arc-framework/src/commands/health.ts`
+
+### `[ ]` **Stop `arc update` from putting a conflict in a config installed before August 11**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `4fe047ab`
+
+- _Observation:_ on August 11 two size settings, `changeset.advisory_threshold_lines` and
+  `changeset.advisory_threshold_files`, joined `arc-config.yml`. For an older config, `arc update` adds them to its
+  record of the installed text only (`ensureChangesetAdvisoryThresholds` in `commands/update.ts`). The file then looks
+  as if the project had deleted them, so even an unedited one gets a conflict marker. The configs of July 23 and
+  August 4 each conflict once, edited or not. Nothing is lost, and a later install never reaches this step.
+
+- _Approach:_ decide whether to limit that step to configs that already have the settings, or to remove it before the
+  prerelease. Without it, both old configs update cleanly when unedited. Two tests in `update.test.ts` rely on it: the
+  one that inserts the settings after the standard sources, and the one that expects a conflict for the older setting
+  names.
+
+- _Files:_ `packages/arc-framework/src/commands/update.ts`,
+  `packages/arc-framework/__tests__/integration/update.test.ts`
+
+- _Kind:_ Decide
+
+- _Area:_ Setup and config
