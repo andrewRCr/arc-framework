@@ -87,4 +87,3 @@ Five decisions are put for the two places returned to shaping, with these leans:
 Priced against the replay: the five recorded fixes that span more than one commit are in pull requests outside the 70,
 so decisions 2 and 3 move no verdict. Decision 4's lean sends one more of the 70 to an ask (#1560, where the session
 asked a question of another kind), for 41.
-
