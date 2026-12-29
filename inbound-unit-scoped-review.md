@@ -152,3 +152,16 @@
   publication and merge included, in the same words as an Errand's.
 - _Captured during:_ `autonomy-levels`' spec amendment. Split from `3b08a78b`, which came from
   `review-orchestration-right-sizing`.
+
+### `[ ]` **Say where an `implementation` span stops when its first review follows publication**
+
+- _Shapes:_ `The implementation level`
+- _Created:_ `2026-12-28`
+- _Id:_ `a256c051`
+
+- _Observation:_ the level stops at "built, verified and read", and publication is not handed over. Where the configured
+  order puts a hosted source first, or no local reader can run, the code read comes after publication
+  (`sourcesAfterPublication`), and the criteria read may have no reader either. The level then has no read to stop on.
+- _Approach:_ name the stop in this unit's spec. The likely answer is the publication ask, which says that no read has
+  run yet.
+- _Captured during:_ the review of `autonomy-levels`' amended spec.
