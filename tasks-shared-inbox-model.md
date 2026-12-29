@@ -414,14 +414,14 @@ review.
     - `[x]` **4.4.c Say "queued"**
         - The term stays in checkout files, in the code that serves them and in result field names.
 
-### `[ ]` **4.5 Hold is retired, and the picker lists what waits — D2.1, D2.6**
+### `[x]` **4.5 Hold is retired, and the picker lists what waits — D2.1, D2.6**
 
 - _Goal:_ No entry stays out of sight in a personal inbox because someone once said "not now".
 
     - `[x]` **4.5.a `Hold` no longer hides an entry or reminds about it**
         - A stored inbox counts a held entry like any other. State kept in checkout files keeps its behavior.
 
-    - `[ ]` **4.5.b The picker lists every personal Errand entry**
+    - `[x]` **4.5.b The picker lists every personal Errand entry**
         - The pick carries the version it showed to the launch: the agenda takes `--expected-version` with a named entry.
         - An entry edited after it moved is left out while its new home is open. Where session start has not already
           found those entries, the picker reads the routing receipts itself, and only when someone opens it.
