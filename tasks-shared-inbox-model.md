@@ -539,7 +539,7 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
         - Removals: it ignored the recorded reason, and its own removal recorded none.
         - Receipts: it worked with none, and it read those it met.
 
-### `[ ]` **5.7 One entry from capture to review** — validate exit criterion at segment scope
+### `[x]` **5.7 One entry from capture to review** — validate exit criterion at segment scope
 
 - _Goal:_ The whole path works as a person meets it, in both protection modes.
 
