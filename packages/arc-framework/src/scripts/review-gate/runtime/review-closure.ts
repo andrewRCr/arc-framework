@@ -43,7 +43,7 @@ import { laterReadRemedy, REVIEW_SOURCE_CAPABILITIES, runnableReviewSources, run
 import { compareStandingReviewEvidence } from "./standing-review-comparison.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { owesCriteriaMarks } from "./landing-reads.js";
-import { criteriaStandSince, isCriteriaWalkLaunch } from "./review-launch-amendment.js";
+import { criteriaStandSince, firstCriteriaReadOrSkip, isCriteriaWalkLaunch } from "./review-launch-amendment.js";
 import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-source.js";
 import { OWED_COMPLETE_PASS_REMEDY, owedCompletePassTerms } from "./owed-complete-pass.js";
 
@@ -414,7 +414,7 @@ async function criteriaMarksBlockers(input: ClosureInput, singleton: boolean, la
       remedy: "The design or its criteria changed since the last marking. Record the current marks with arc review launch -, then retry." }];
   }
   if (last.criteria.length > 0 && closure.acceptedStop?.kind !== "holds"
-    && !launches.some(launch => isCriteriaRead(launch) || launch.skippedReads?.some(skip => skip.read === "criteria"))) {
+    && firstCriteriaReadOrSkip(launches) === -1) {
     return [{ kind: "criteria-launch-required", headSha,
       remedy: `The first independent criteria read has no launch or recorded skip. Run arc review pre-publication ${input.owner.name} `
         + "for its criteria-walk launch, then retry." }];

@@ -10,6 +10,9 @@ import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { RecordedReviewLaunchEnvelopeSchema } from "../../src/scripts/review-gate/core/review-launch-command-schema.js";
 import { ReviewAdversarialRecordEnvelopeSchema } from "../../src/scripts/review-gate/core/adversarial-record-schema.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
+import { readSingletonLandingClosure } from "../../src/scripts/review-gate/runtime/review-closure.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { makeGitExec } from "../helpers/integration.js";
 
 const identity = SlugSchema.parse("test-user");
 const criteria = "# Task List: Example\n\n## Success Criteria\n\n- [x] The report is stable.\n";
@@ -117,4 +120,82 @@ it("renews all marks owed at the amendment head and bounds the read to the chang
     launch: { criteria: [renewed, nextMark], criteriaRead: {} },
     criteriaAmendment: { affected: [expect.objectContaining({ locus: nextMark.locus })] },
   } });
+}, 60_000);
+
+function launchOperations(cwd: string, target: { kind: string; baseRef: string; diffBaseSha: string; headSha: string },
+  owner: Awaited<ReturnType<typeof checkout>>["spec"]["reference"]["owner"]) {
+  const exec = makeGitExec(cwd);
+  const { store } = createReviewCompositionContext({ cwd, exec, workItem: owner });
+  const size = async (headSha: string) => launchSizing(await invoke(cwd, ["review", "changeset", "resolve", "-"],
+    { schemaVersion: 1, forLaunch: true, target: { ...target, headSha } }));
+  const launch = async (marks: object[], options: object = {}) => {
+    const headSha = await git(cwd, ["rev-parse", "HEAD"]);
+    return RecordedReviewLaunchEnvelopeSchema.parse(await invoke(cwd, ["review", "launch", "-", "--json"],
+      { schemaVersion: 1, ...await size(headSha), purpose: "follow-up", marks, ...options })).payload;
+  };
+  const { artifacts, codeHead, ...header } = adversarialPassFixture("criteria");
+  void artifacts; void codeHead;
+  const record = (launchId: string) => invoke(cwd, ["review", "adversarial", "record", "-", "--json"],
+    { ...header, workUnit: owner.name, launchId });
+  const closure = (repositoryId: string, act: "publish" | "merge") => readSingletonLandingClosure({
+    cwd, exec, store, owner, repositoryId, workUnit: owner.name, act,
+  });
+  return { size, launch, record, closure };
+}
+
+it.each(["new criterion", "design prose"])("admits the full first read after marks and a change to %s", async change => {
+  const { root, spec, taskList, target } = await checkout("[]");
+  const { size, launch, record, closure } = launchOperations(root, target, spec.reference.owner);
+  const { sizedAt: previousSizing } = await size(target.headSha);
+  await git(root, ["commit", "--allow-empty", "-m", "Advance before reviewing"]);
+  const prior = await launch([firstMark], { purpose: "marks-only", previousSizing });
+  expect(prior).toMatchObject({ criteriaMarks: "re-marked", launch: { criteria: [firstMark] } });
+  expect(prior.launch).not.toHaveProperty("criteriaRead");
+  const added = change === "new criterion";
+  const artifact = added ? taskList : spec;
+  await seedStore(root, identity, [{ reference: artifact.reference, expected: artifact.version,
+    content: added ? criteria + "- [x] A receipt is retained.\n" : design + "\nThe report has an introduction.\n" }]);
+  const marks = added ? [firstMark, nextMark] : [firstMark];
+  const current = await launch(marks);
+  expect(current.launch).toMatchObject({ criteria: marks, criteriaRead: {} });
+  expect((await closure(current.launch.repositoryId, "publish")).blockers)
+    .toMatchObject([{ kind: "criteria-read-unfinished", launchId: current.launch.id }]);
+  const recorded = await record(current.launch.id);
+  expect(recorded).toMatchObject({ state: "recorded" });
+  expect(recorded).not.toHaveProperty("payload.criteriaReadScope");
+  expect(current).not.toHaveProperty("criteriaAmendment");
+  expect((await closure(current.launch.repositoryId, "publish")).blockers).toEqual([]);
+  if (added) {
+    await seedStore(root, identity, [{ reference: spec.reference, expected: spec.version, content: design + "\nClarify the introduction.\n" }]);
+    const later = await launch([]);
+    expect(later.criteriaAmendment?.carriedResults).toEqual([{
+      launchId: current.launch.id, pass: ReviewAdversarialRecordEnvelopeSchema.parse(recorded).payload.key.number,
+      loci: marks.map(mark => mark.locus),
+    }]);
+    expect(await record(current.launch.id)).toEqual(recorded);
+  }
+}, 60_000);
+
+it("keeps publication and merge waiting for the first read after a bounded result", async () => {
+  const { root, spec, taskList, target } = await checkout("[]");
+  const { launch, record, closure } = launchOperations(root, target, spec.reference.owner);
+  const first = await launch([firstMark]);
+  await git(root, ["commit", "--allow-empty", "-m", "Advance before editing the design"]);
+  await launch([firstMark], { purpose: "marks-only" });
+  await seedStore(root, identity, [
+    { reference: spec.reference, expected: spec.version, content: design + "\nA receipt is retained.\n" },
+    { reference: taskList.reference, expected: taskList.version, content: criteria + "- [x] A receipt is retained.\n" },
+  ]);
+  const bounded = await launch([nextMark]);
+  expect(await record(bounded.launch.id)).toMatchObject({ state: "recorded", payload: {
+    criteriaReadScope: [expect.objectContaining({ locus: nextMark.locus })],
+  } });
+  for (const act of ["publish", "merge"] as const) {
+    expect((await closure(first.launch.repositoryId, act)).blockers)
+      .toMatchObject([{ kind: "criteria-read-unfinished", launchId: first.launch.id }]);
+  }
+  expect(await record(first.launch.id)).toMatchObject({ state: "recorded" });
+  for (const act of ["publish", "merge"] as const) {
+    expect((await closure(first.launch.repositoryId, act)).blockers).toEqual([]);
+  }
 }, 60_000);
