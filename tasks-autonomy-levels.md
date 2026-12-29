@@ -381,8 +381,7 @@ rests on a session's word.
       `prepareReviewLaunch` is too late for it: a pending look found again, a launch that carries only a code read and a
       hosted request resumed with no new launch all pass without it.
     - The entry is written where review stores the launch (`publish` on the local launch port, `hostedLaunchWriter`) or
-      finds it already stored. It says that the launch was released, and review's own record says whether the look ran
-      (D2.4).
+      finds it already stored. It says that the launch was released, and not that the look ran (D2.11).
     - Each review result from `arc review resolve` on carries the generation it read, so a run's first launch has one
       although the session writes that request by hand. The results and the requests they print are strict schemas, so
       each gains one optional field of the same name, `autonomyGeneration`, which is absent where no grant stands. It
@@ -759,18 +758,21 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
           is owed and are logged with their answers.
         - The commit and the push of approved fixes follow Task 2.1's rule too.
 
-    - `[ ]` **6.2.c `drain-inbox`, `init-design-unit` and `session-recover`**
+    - `[ ]` **6.2.c `drain-inbox`, `init-design-unit`, `session-recover` and `session-handoff`**
         - The offer to approve queued entries, what a promotion's ask carries, and that a recovery stop holds under
           every grant.
         - The session that stopped logs a recovery stop as it logs any other ask: the stop before the person sees it,
-          and the answer before anything goes on, there or in a fresh session. Where it cannot write the log, it tells
+          and the answer before anything goes on, there or in a fresh session. Where it cannot write the stop, it tells
           the person so, and that a merge given ahead still stands.
+        - The finalize pass in `session-handoff` runs `arc errand close` itself, so it shows the closing text as
+          `run-errand` does.
 
     - `[ ]` **6.2.d The tests that hold these workflows**
         - The contract tests that read `run-errand` and `code-review` follow the new text,
           `run-errand-review-request.test.ts` and `locus-methodology-contracts.test.ts` among them. One holds
           `session-recover` to logging the stop before it is shown and the answer before any way on that it allows. One
-          checks that the overlap check comes before each start `run-errand` names.
+          checks that the overlap check comes before each start `run-errand` names, and one that both workflows that
+          close an Errand show the closing text.
 
 ### `[ ]` **6.3 Update the strategies and the reference text — D4.2**
 
