@@ -75,7 +75,7 @@ task.
   for a granted Errand are the second step's to settle.
 - **No new word at any other ask.** Those are a base conflict resolved by hand, a direction on a host's review, a
   ceiling choice asked alone, and a question the session asks of its own. Giving the word there is cut. What is lost is
-  that the merge is asked for after one of them, as today: six of the 70 replayed merges met such an ask after their
+  that the merge is asked for after one of them, as today: five of the 70 replayed merges met such an ask after their
   last word, four of them an ask that an Errand's review no longer makes (what it rests on, below), and none that the
   replay passes met a base conflict. No unit takes it up. It is reopened if the count of the first 30 merges shows those
   fallbacks matter (capture `41e9d70b`), which the project manager measures.
@@ -164,10 +164,10 @@ task.
 - **What it rests on.** From 2026-12-02 to 2026-12-23 this project's Errand runner asked for 72 merges over 70 pull
   requests, and every answer was yes. No run of CI on the base branch failed after them, and no later fault has been
   traced to one (counted from the runner's session log, the host and the base branch's CI runs). Replayed over those 70
-  under this rule, with the thresholds fixed first, 36 merge with no ask: the paths stop 23, size 3 more, an answer
-  other than yes 1, a correction committed with no ask 1, and an ask that gave no word 6. Four of those six asked to
+  under this rule, with the thresholds fixed first, 37 merge with no ask: the paths stop 23, size 3 more, an answer
+  other than yes 1, a correction committed with no ask 1, and an ask that gave no word 5. Four of those five asked to
   approve a further review pass or its route, which an Errand's review no longer asks (`code-review`, § Convergence), so
-  40 would merge as review runs today. The replay takes the word as given at every ask that could give it. No recorded
+  41 would merge as review runs today. The replay takes the word as given at every ask that could give it. No recorded
   merge holds a word, so the built check runs on them over words a test writes at those asks' commits. For the review
   condition it reads the clean last look recorded at the exact merged head, which stands in for review's own answer:
   those merges predate the launches a credited look needs (`readLaunchStartingPoint`), so the built review condition is
