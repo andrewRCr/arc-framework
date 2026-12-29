@@ -469,10 +469,9 @@ repository and for one that can merge.
 - **Additional Context:** `strategy-adr-methodology.md`; `notes-host-policy-evidence.md` § The reconcile gate and base
   history
 
-    - The record stands on its own, without the design unit's documents. It says how the change delivers it, as ADR-051
-      does.
-    - ADR-051 § When the head or the base moves says that a merge approval binds the host's merge policy. A dated
-      amendment there says what it binds now and points to ADR-054.
+    - `adr-054-use-the-host-merge-verdict.md` records the four decisions and the reason, with the alternatives set aside
+      and what stays unsolved. It reads `Proposed` until the change that delivers it is about to merge.
+    - ADR-051 carries a dated amendment that says what a merge approval binds now and points to ADR-054.
 
 ### `[ ]` **5.5 An Errand's landing** — validate exit criterion at segment scope
 
