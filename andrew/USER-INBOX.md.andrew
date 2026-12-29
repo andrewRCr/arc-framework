@@ -180,33 +180,6 @@
 
 - _Captured during:_ the Errand `e2e-pty-windows-path` (Owner-approved capture, 2026-11-17).
 
-### `[ ]` **Keep Errand allocation retryable after checkout creation fails**
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `b1170039`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
-- _Observation:_ opening the isolated `windows-session-init-wrappers` Errand at `ceadea1dae` failed during
-  `git worktree add`: the sandbox refused checkout creation with `Read-only file system`, but Git had already
-  created `chore/windows-session-init-wrappers`. No checkout or Errand identity remained. The exact retry with
-  filesystem access then refused `a branch named 'chore/windows-session-init-wrappers' already exists`.
-  Both ARC results said to inspect retained identity or locus evidence, without a typed repair for this branch.
-
-- _Recovery observed:_ `arc locus` proved the primary free and no matching Errand. The leftover branch equaled
-  `main`, had no unique commits, no registered checkout and no remote branch. After explicit approval,
-  `git branch -d` removed only that branch; the same ARC open command then succeeded. The Windows test-wrapper
-  repair subsequently shipped as #1380; the allocation gap remains.
-
-- _Approach:_ make a failure during checkout creation leave a safe retry or name a bounded native continuation.
-  Prove the failure and successful repaired retry, preserving existing branches, unique commits and foreign claims.
-  Check the worktree-add failure boundary as well as the existing post-create setup rollback; no storage-record
-  change is presumed.
-
-- _Captured during:_ `windows-session-init-wrappers`, 2026-11-19; approved separately for later triage, outside the
-  current batch's repairs.
-
 ### `[ ]` **Decide whether a companion saved by mistake needs a verb that removes it**
 
 - _Observation:_ on a flipped rehearsal copy, a file added to a planned stub's projected folder and saved became a
