@@ -526,7 +526,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "a875a43f8cfd34a7e249aecbff339c61f7ac129be9a0fbfb87534490564641bd"
+      "pristine_hash": "7655810b200e55eb7a26dec6e77ebcf0cf0e31e7bf638fa266f9dd31b77c7a64"
     },
     "system/workflows/arc/design-unit-lifecycle/park-design-unit.md": {
       "classification": "Framework",
@@ -554,7 +554,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/verify-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "5d3351377273b719d5973d4931f5776375e595f86c5d65b250c517e8f70c2d82"
+      "pristine_hash": "d2f26d132bb990e928fd629eadf08e6d01a6d97b17cc6474a6642db6f3796b9d"
     },
     "system/workflows/arc/draft-design.md": {
       "classification": "Framework",
