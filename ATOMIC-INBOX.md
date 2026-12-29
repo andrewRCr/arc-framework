@@ -4205,3 +4205,19 @@
 
 - _Files:_ `gitMergeFile` in `packages/arc-framework/src/lib/git/exec.ts`. `update-recorded-base.test.ts` strips the
   labels before it compares, and can stop doing so.
+
+### `[ ]` **Name the operation in full when `arc review respond` prints its reduce step**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `1ee08595`
+
+- _Observation:_ When a local read's findings are all declined, `arc review respond -` returns `settled / reduce` and prints
+  the `arc review reduce -` request to run next. That request holds only `operationId`. In a repository that keeps its
+  state in refs, `reduce` refuses it with "native continuation requires operationRef", so the printed step can't be run as
+  printed. Seen twice in a row on an Errand's fix check. Nothing is lost: sending the request again with the
+  `operationRef` that `arc review local prepare` returned settles the read.
+- _Approach:_ Pass the operation's reference to `reduceContinuation` where respond builds this step
+  (`review-respond-continuations.ts`); `operationRequest` already includes it when given one. Check the other steps that
+  build a request from an operation the same way. The test runs the printed request as printed in a repository with native
+  storage.
+- _Captured during:_ publishing the `adr-number-clash` and `state-remote-naming` Errands
