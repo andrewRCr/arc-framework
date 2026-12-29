@@ -8,6 +8,7 @@ import { ReadPlacementSchema } from "../../../../src/lib/store/placement.js";
 const uid = "12345678-1234-4234-8234-123456789abc";
 const paths: Partial<Record<KindId, string>> = {
   "work-item/cut-map": `cut-map-${uid}.json`,
+  "work-item/autonomy-grant": `autonomy-grant-${uid}.json`, "work-item/autonomy-log": `autonomy-log-${uid}.md`,
   "work-item/meta": "meta-alpha.md", "work-item/task-list": "tasks-alpha.md",
   "work-item/record": `errand-${uid}.json`, "work-item/draft": "draft-alpha.md",
   "work-item/spec": "spec-alpha.md", "work-item/notes": "notes-alpha.md",
@@ -24,6 +25,7 @@ const paths: Partial<Record<KindId, string>> = {
   "lineage/transition": `lineage/${uid}.json`, "personal/inbox": "andrew/USER-INBOX.md.andrew",
   "personal/working-memory": "andrew/WORKING-MEMORY.md.andrew", "personal/document": "andrew/extra.andrew",
   "personal/errand-queue": "andrew/errand-queue-andrew.md.andrew",
+  "personal/autonomy-grant": "andrew/autonomy-grants/event.json",
   "personal/session-context": "andrew/extra/SESSION-NOTES.md.andrew", "claims/groom": "groom-extra-andrew.json",
   "claims/housekeep": "housekeep-extra-andrew.json", "work-item/conflict-record": "conflicts/event.json",
   "cohort/conflict-record": "conflicts/event.json", "project-inbox/conflict-record": "conflicts/event.json",

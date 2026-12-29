@@ -1,10 +1,10 @@
 /** Backend-neutral comparison of a pending projection view and the landed write. */
 import { expect } from "vitest";
-import { KIND_MECHANISMS, familyOf, RecordReferenceSchema, sameReference, type KindDefinition, type KindId, type LookupInput, type RecordReference, type StoreRecord } from "../../../src/lib/store/index.js";
+import { KIND_MECHANISMS, UNLAID_LIST_KINDS, familyOf, RecordReferenceSchema, sameReference, type KindDefinition, type KindId, type LookupInput, type RecordReference, type StoreRecord } from "../../../src/lib/store/index.js";
 import { createWriteBackAfterView } from "../../../src/lib/store/projection/after-view.js";
 import { everyKind, seed, success, update, type SuiteContext } from "./suite-tools.js";
 
-const unprojected: readonly KindId[] = ["personal/errand-queue", "project-machinery/prose", "constitution/prose"];
+const unprojected: readonly KindId[] = [...UNLAID_LIST_KINDS, "project-machinery/prose", "constitution/prose"];
 const projects = (kind: KindId) => KIND_MECHANISMS[kind].projection !== "never" && !unprojected.includes(kind);
 const entryIds = /^[ \t]*(?:- )?_Id:_ `[0-9a-f]{8}`[ \t]*(?:\r?\n|$)/gmu;
 
