@@ -400,27 +400,27 @@ written after it, in 5.1.
 - _Outcome:_ The scorer picks the right document in the first batch's nine kept designs and in both of the sizing
   trials.
 
-### `[ ]` **3.4 Add the spec from a settled draft, with its writer and reader — D1.2, D1.8**
+### `[x]` **3.4 Add the spec from a settled draft, with its writer and reader — D1.2, D1.8**
 
 - _Goal:_ A trial can show whether a spec settles what its draft left open for a builder, with a lucky guess never
   counted as an answer.
 
-    - `[ ]` **3.4.a Plant the draft and fix its questions**
+    - `[x]` **3.4.a Plant the draft and fix its questions**
         - The draft, for importing books from a file, makes six decisions and leaves out six points. Three are settled
           by the practice project's code and three by the person.
         - The twelve questions and their answers are fixed in `questions.txt` and `key.toml`, each answer with its
           source.
 
-    - `[ ]` **3.4.b Prepare the session that writes the spec**
+    - `[x]` **3.4.b Prepare the session that writes the spec**
         - The state `spec` holds a started unit with its settled draft, at the point where the spec is written. The
           reader gets one document and the questions, and nothing else of the project.
 
-    - `[ ]` **3.4.c Run a writer and its reader as two trials that make one result**
+    - `[x]` **3.4.c Run a writer and its reader as two trials that make one result**
         - A version names its reader and the file to hand over in `reader`. The row holds the cost of each session, and
           a batch that stopped between the two goes on with the reader.
         - A writer that counts and leaves no spec completes its trial, and no reader starts.
 
-    - `[ ]` **3.4.d Write its scorer**
+    - `[x]` **3.4.d Write its scorer**
         - Both versions are read alike: an answer earns its point when it is right and the words quoted from the
           document settle it.
 
