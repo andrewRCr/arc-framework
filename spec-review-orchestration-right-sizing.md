@@ -2292,10 +2292,10 @@ through its amendment route.
 - **A12** — 2026-12-26 — task: publication compares with the base the remote holds now, and its printed steps say so.
   _Supersedes:_ none. _Trigger:_ 7.6 segment. _Work:_ 7.R2. _Revalidated:_ 7.6.
 - **A13** — 2026-12-26 — design: after publication only a design unit's fix is asked its two questions, not an Errand's.
-  _Supersedes:_ D1.11, One command and one record. _Trigger:_ door. _Work:_ 7.R3. _Revalidated:_ 8.1.
+  _Supersedes:_ D1.11, One command and one record. _Trigger:_ door. _Work:_ 7.R3. _Revalidated:_ pending → 8.1.
 - **A14** — 2026-12-26 — design: a result prints its next command where one carries the step, and the text covers the rest.
-  _Supersedes:_ D2.12; `Success Criteria > 17`. _Trigger:_ C19 review. _Work:_ none. _Revalidated:_ 8.1.
+  _Supersedes:_ D2.12; `Success Criteria > 17`. _Trigger:_ C19 review. _Work:_ none. _Revalidated:_ pending → 8.1.
 - **A15** — 2026-12-26 — design: an Errand's pull-request review is held from its request, not from the opening.
-  _Supersedes:_ D1.2, The head is bound once. _Trigger:_ C4 review. _Work:_ none. _Revalidated:_ 8.1.
+  _Supersedes:_ D1.2, The head is bound once. _Trigger:_ C4 review. _Work:_ none. _Revalidated:_ pending → 8.1.
 
 ---
