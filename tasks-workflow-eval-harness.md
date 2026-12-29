@@ -620,17 +620,17 @@ and each of the five measures has its file.
 - _Outcome:_ An independent reader tried the five on stored examples before they were settled. Their shared rules are in
   `evals/measures/README.md`.
 
-### `[ ]` **4.7 Review the harness before a trial counts**
+### `[x]` **4.7 Review the harness before a trial counts**
 
 - _Goal:_ A fault in how a trial is contained, judged valid or scored is found before runs are paid for, and not in the
   final review after them.
 
-    - `[ ]` **4.7.a Review it in chunks**
+    - `[x]` **4.7.a Review it in chunks**
         - It was read in parts by a model that had built none of it, with a pass over what crosses them. They raised 98
           findings.
         - The three jobs rehearsed in 5.1 get their scorers later. Each of those is reviewed with its mark there.
 
-    - `[ ]` **4.7.b Settle what it finds**
+    - `[x]` **4.7.b Settle what it finds**
         - Each finding was checked against the code. 78 were fixed, 19 were left with a reason, and one waits for the
           merge of `main`: the coverage map lacks one skill and two source files.
         - A second look at the fixes alone raised 46 more. 37 were fixed, 11 of them in part, and 9 were left.
