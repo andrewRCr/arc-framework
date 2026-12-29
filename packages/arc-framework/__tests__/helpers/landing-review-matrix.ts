@@ -12,6 +12,8 @@ import { timeLimit } from "./time-limit.js";
 const limit = 12;
 // the longest case takes about 130 s on a hosted Linux runner and 180 s on a slow one; Windows runs these files 3 to 8 times slower
 const caseTimeout = process.platform === "win32" ? timeLimit("interim1200s") : timeLimit("interim360s");
+// the setup builds the work every case reads, so it takes a limit of its own at the same values
+const setupTimeout = process.platform === "win32" ? timeLimit("interim1200s") : timeLimit("interim360s");
 
 /**
  * a review before publication needs a local reader, a design unit whose only reader is local is read before it is
@@ -413,7 +415,7 @@ export function reviewLandingMatrix(work: Work, place: Place, group: DecisionGro
   beforeAll(async () => {
     fixture = await matrixWork(work, cleanup => { cleanups.push(cleanup); });
     base = await snapshot(fixture.cwd);
-  }, caseTimeout);
+  }, setupTimeout);
   afterAll(async () => {
     await base?.remove();
     for (const { saved, approvedFix } of histories.values()) {

@@ -26,6 +26,9 @@ import { readReviewStatusPassFailure } from "../../src/scripts/review-gate/statu
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
+const COMPETING_ADMISSION_CASE_TIMEOUT = timeLimit("interim30s");
+const COMPETING_ADMISSION_WINDOW = timeLimit("interim300ms");
+
 const project = "123e4567-e89b-42d3-a456-426614174099";
 const target = createHostedHandleFixture({ repositoryId: project }).admission.reviewTarget;
 
@@ -197,9 +200,9 @@ it("serializes two prepared hosted admissions across Candidate lineages of one o
   const second = recordHostedRequestAdmission(inFlight, { ...prepared,
     lineage: { kind: "candidate", candidateId: canonicalDigest({ candidate: "two" }) } });
   const results = Promise.allSettled([first, second]);
-  await Promise.race([second.then(() => undefined, () => undefined), waitForCompetingAdmission(timeLimit("interim300ms"))]);
+  await Promise.race([second.then(() => undefined, () => undefined), waitForCompetingAdmission(COMPETING_ADMISSION_WINDOW)]);
   releaseFirst();
   expect((await results).map(result => result.status).sort()).toEqual(["fulfilled", "rejected"]);
   const claims = await inFlight.readReviewPassClaims();
   expect(claims).toEqual([expect.objectContaining({ logicalPass: 1, pendingOperationId: expect.any(String) })]);
-}, timeLimit("interim30s"));
+}, COMPETING_ADMISSION_CASE_TIMEOUT);
