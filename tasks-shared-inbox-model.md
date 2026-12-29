@@ -543,23 +543,10 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
 
 - _Goal:_ The whole path works as a person meets it, in both protection modes.
 
-    - Carry one entry through capture, triage, the queue, a start, an abandon, a review and a removal, in both modes,
-      and check its dates, its capturer and its labels at each step.
-    - Carry a second entry through a backlog unit's list and on to the project inbox. Its labels go there, and its dates
-      and its capturer stay.
-    - Triage two entries older than the review period, one moved on the person's answer and one without asking. Only the
-      first has that day in `Reviewed`, and the review that follows asks only about the second.
-    - Run a triage of a mixed batch: entries that go ahead, one of each stop, one that carries `Hold`, one in flight and
-      one that changes midway. It stops once and moves only what the design lets go ahead.
-    - In a triage, let another session send a fold's entry on before its removal, once to an inbox and once to another
-      unit, and start the other entry of a merge before its removal. The report names both places each time, or says
-      that the second is not known.
-    - Run a review with more due entries than one batch, leaving the first unanswered, and one past half the cap where
-      every entry is kept.
-    - In two clones, keep an entry at a review in one and start it in the other. After a sync it is marked while that
-      Errand is open, and a later start names the ended Errand.
-    - Walk through a triage and a review for one person and for the design's three.
-    - Request `arc check segment`.
+- _Outcome:_ Every scenario holds in both protection modes. The tests take their commands from the workflows' text, so they
+  also hold the text to what the commands do. Two triages and reviews were then walked through by hand, for one person and
+  for three. They found no fault in the commands and two gaps in the text, both closed: how to record a decision about an
+  entry that stays, and how an entry on a backlog unit's list counts as filed.
 
 ## **Phase 6:** Shipped text, records and this repository's inbox
 
