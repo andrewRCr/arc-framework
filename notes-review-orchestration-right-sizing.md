@@ -176,11 +176,15 @@ is published. Repairing cases one at a time kept turning up rarer ones, so the p
 with one test for all of them. The mark fix removes a special case. The Owner restarted the first two causes for the
 four fixes that carry them.
 
-The Owner then ended review with an accepted stop at `fa261a4aa7`. The last 20 fixes have no formal read, and the 34
-criteria marks are unconfirmed for them. Each code fix has a test that fails without it. A second model looked at those
-fixes four times before they were committed. It found a failed lookup that could hold a ready merge, a refused reviewer
-repeated in a corrected command, and two routes that still dropped the Owner's choice of another review, all corrected.
-Two edits came after its last look, one line with its own test and one sentence.
+The Owner then ended review with an accepted stop. The last 20 fixes have no formal read, and the 34 criteria marks are
+unconfirmed for them. Each code fix has a test that fails without it. A second model looked at those fixes four times
+before they were committed. It found a failed lookup that could hold a ready merge, a refused reviewer repeated in a
+corrected command, and two routes that still dropped the Owner's choice of another review, all corrected. Two edits
+came after its last look, one line with its own test and one sentence.
+
+One of those fixes then failed the merge gate. A type-only import in `status.ts` had brought 71 more modules into the
+reach of `test:retirement-release`, one of which it can't trace. `d2e0e539cf` removes the import and changes nothing
+the program does. The new content ended the stop, and the Owner gave it again at that commit on the same terms.
 
 ## Execution and command behavior
 
