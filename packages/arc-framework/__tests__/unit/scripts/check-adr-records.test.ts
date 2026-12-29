@@ -210,22 +210,23 @@ describe("ADR number collisions", () => {
   });
 });
 
-describe("ADR numbers another branch took first", () => {
+describe("ADR numbers another branch keeps", () => {
   const onBranch = (name: string, ...refs: string[]): BranchAdr => ({ ...entry(name), refs });
-  const times = (seconds: Record<string, number>) => ({ addedAt: (_refs: readonly string[], name: string) => seconds[name] });
+  const history = (held: Record<string, string[]> = {}) => ({ hasHeld: (ref: string, name: string) => held[ref]?.includes(name) ?? false });
   const ours = entry("041-ours");
-  const theirs = onBranch("041-theirs", "refs/remotes/origin/topic");
+  const theirs = onBranch("041-another", "refs/remotes/origin/topic");
 
-  it("settles two ADRs added in the same second by path, so only one side renumbers", () => {
-    const same = times({ [ours.path]: 5, [theirs.path]: 5 });
-    expect(findBranchClashes([ours], [], [theirs], same)).toEqual([]);
-    expect(findBranchClashes([theirs], [], [{ ...ours, refs: ["refs/heads/topic"] }], same)).toHaveLength(1);
+  it("has the path that sorts later give the number up, seen from either branch", () => {
+    expect(findBranchClashes([ours], [], [theirs], history())).toEqual([{ ours, theirs }]);
+    expect(findBranchClashes([theirs], [], [{ ...ours, refs: ["refs/heads/topic"] }], history())).toEqual([]);
   });
-  it("orders its own ADR by every branch that holds it, as the other branch does", () => {
-    const asked: string[][] = [];
-    const held = onBranch("041-ours", "refs/remotes/origin/ours");
-    findBranchClashes([ours], [], [held, theirs], { addedAt: refs => { asked.push([...refs]); return 1; } });
-    expect(asked).toEqual([["HEAD", "refs/remotes/origin/ours"], theirs.refs]);
+  it("takes a path either side's history has held as the same ADR", () => {
+    expect(findBranchClashes([ours], [], [theirs], history({ HEAD: [theirs.path] }))).toEqual([]);
+    expect(findBranchClashes([ours], [], [theirs], history({ "refs/remotes/origin/topic": [ours.path] }))).toEqual([]);
+  });
+  it("still sees a clash when only some branches with the other ADR have held this one", () => {
+    const shared = onBranch("041-another", "refs/heads/both", "refs/heads/topic");
+    expect(findBranchClashes([ours], [], [shared], history({ "refs/heads/both": [ours.path] }))).toHaveLength(1);
   });
   it("names renumbering targets above every branch's numbers, giving each only once", () => {
     const tree = [entry("001-original"), entry("001-added"), ours];
@@ -237,7 +238,7 @@ describe("ADR numbers another branch took first", () => {
 });
 
 const environment = { ARC_CHECK_TREE: "tree", ARC_CHECK_BASE: "abcdef1234" };
-const noBranches: Pick<AdrReader, "branches" | "files" | "addedAt"> = { branches: () => [], files: () => [], addedAt: () => undefined };
+const noBranches: Pick<AdrReader, "branches" | "files" | "hasHeld"> = { branches: () => [], files: () => [], hasHeld: () => false };
 const fakeReader = (base: AdrRecord[], tree: AdrRecord[]): AdrReader => ({
   ...noBranches,
   list: revision => revision === environment.ARC_CHECK_TREE ? tree : base,

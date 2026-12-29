@@ -127,7 +127,8 @@ describe("ADR Git-tree checks", () => {
 
 describe("ADR numbers on other branches", () => {
   const ours = ".arc/reference/adr/adr-041-ours.md";
-  const theirs = ".arc/reference/adr/adr-041-theirs.md";
+  // sorts before ours, so ours is the one to renumber
+  const theirs = ".arc/reference/adr/adr-041-another.md";
   const at = (minute: number): string => `2026-11-05T10:${String(minute).padStart(2, "0")}:00Z`;
 
   async function commitAt(minute: number): Promise<string> {
@@ -143,24 +144,25 @@ describe("ADR numbers on other branches", () => {
     return commitAt(minute);
   }
 
-  it("refuses the ADR committed later, passes the earlier one, and admits the renumber", async () => {
-    const first = await branchAdding("first", theirs, 1);
-    expect(await check("numbers", [], first, base)).toEqual({ exitCode: 0, output: "" });
-    const second = await branchAdding("second", ours, 2);
+  it("refuses only the ADR whose path sorts later, whichever was committed first, and admits the renumber", async () => {
+    const mine = await branchAdding("mine", ours, 1);
+    const first = await branchAdding("first", theirs, 2);
     await git(["branch", "third", first]);
+    expect(await check("numbers", [], first, base)).toEqual({ exitCode: 0, output: "" });
 
-    const later = await check("numbers", [], second, base);
-    expect(later.exitCode, later.output).toBe(1);
-    expect(later.output).toContain("ADR-041 is already used on another branch:");
-    expect(later.output).toContain(`  ${theirs} on first, third`);
-    expect(later.output).toContain(`Renumber ${ours} to ADR-042.`);
+    await git(["checkout", "--quiet", "mine"]);
+    const refused = await check("numbers", [], mine, base);
+    expect(refused.exitCode, refused.output).toBe(1);
+    expect(refused.output).toContain("ADR-041 is already used on another branch:");
+    expect(refused.output).toContain(`  ${theirs} on first, third`);
+    expect(refused.output).toContain(`Renumber ${ours} to ADR-042.`);
 
     await rename(join(root, ours), join(root, ".arc/reference/adr/adr-042-ours.md"));
     expect(await check("numbers", [], await commitAt(3), base)).toEqual({ exitCode: 0, output: "" });
     await git(["checkout", "--quiet", "first"]);
     expect(await check("numbers", [], first, base)).toEqual({ exitCode: 0, output: "" });
   });
-  it("counts a branch known only from its remote, and an uncommitted ADR as the later one", async () => {
+  it("compares an uncommitted ADR with a branch known only from its remote", async () => {
     const pushed = await branchAdding("theirs", theirs, 1);
     await git(["update-ref", "refs/remotes/origin/theirs", pushed]);
     await git(["checkout", "--quiet", "-b", "ours", base]);
@@ -189,20 +191,25 @@ describe("ADR numbers on other branches", () => {
     await rename(join(root, theirs), join(root, ours));
     expect(await check("numbers", [], await commitAt(3), base)).toEqual({ exitCode: 0, output: "" });
   });
-  it("orders an ADR a merge itself adds by that merge", async () => {
+  it("takes a later name of its own ADR, on a branch that built on this one, as no clash", async () => {
+    const mine = await branchAdding("mine", ours, 1);
+    await git(["checkout", "--quiet", "-b", "stacked"]);
+    await rename(join(root, ours), join(root, theirs));
+    await commitAt(2);
+    await git(["checkout", "--quiet", "mine"]);
+    expect(await check("numbers", [], mine, base)).toEqual({ exitCode: 0, output: "" });
+  });
+  it("takes an earlier name that a merge itself added as no clash", async () => {
     await git(["checkout", "--quiet", "-b", "side", base]);
     await writeFile(join(root, "side.txt"), "side\n");
     await commitAt(1);
     await git(["checkout", "--quiet", "-b", "merged", base]);
     await git(["merge", "--quiet", "--no-ff", "--no-commit", "side"]);
     await write(theirs, "Accepted.");
-    const merged = await commitAt(2);
-    const later = await branchAdding("later", ours, 3);
-    const refused = await check("numbers", [], later, base);
-    expect(refused.exitCode, refused.output).toBe(1);
-    expect(refused.output).toContain(`Renumber ${ours} to ADR-042.`);
-    await git(["checkout", "--quiet", "merged"]);
-    expect(await check("numbers", [], merged, base)).toEqual({ exitCode: 0, output: "" });
+    await commitAt(2);
+    await git(["branch", "stacked"]);
+    await rename(join(root, theirs), join(root, ours));
+    expect(await check("numbers", [], await commitAt(3), base)).toEqual({ exitCode: 0, output: "" });
   });
   it("counts a number still held by a branch this one contains and has since dropped", async () => {
     await branchAdding("ours", theirs, 1);
@@ -227,7 +234,7 @@ describe("ADR numbers on other branches", () => {
     expect(await next()).toMatchObject({ exitCode: 1 });
     expect(await check("numbers", [], base, base)).toMatchObject({ exitCode: 1 });
   });
-  it("names every ADR to renumber when two of its own share a number another branch took first", async () => {
+  it("names every ADR to renumber when two of its own share a number another branch keeps", async () => {
     const second = ".arc/reference/adr/adr-041-second.md";
     await branchAdding("theirs", theirs, 1);
     await git(["checkout", "--quiet", "-b", "ours", base]);
@@ -240,7 +247,7 @@ describe("ADR numbers on other branches", () => {
     await rename(join(root, second), join(root, ".arc/reference/adr/adr-043-second.md"));
     expect(await check("numbers", [], await commitAt(3), base)).toEqual({ exitCode: 0, output: "" });
   });
-  it("takes no date from a merge that only edits an ADR one side had deleted", async () => {
+  it("takes a base ADR's new name as no clash with a branch that still edits the old one", async () => {
     await git(["checkout", "--quiet", "-b", "shared", base]);
     await write(theirs, "Accepted.");
     const shared = await commitAt(1);
@@ -257,13 +264,14 @@ describe("ADR numbers on other branches", () => {
     await rename(join(root, theirs), join(root, ours));
     expect(await check("numbers", [], await commitAt(5), shared)).toEqual({ exitCode: 0, output: "" });
   });
-  it("also settles the ADRs that keep a number when only a later one has to give it up", async () => {
+  it("also settles the ADRs that keep a number when only one of them has to give it up", async () => {
+    const between = ".arc/reference/adr/adr-041-seventh.md";
     const [first, second, third] = ["first", "second", "third"].map(name => `.arc/reference/adr/adr-041-${name}.md`) as [string, string, string];
     await git(["checkout", "--quiet", "-b", "ours", base]);
     await write(first, "Accepted.");
     await write(second, "Accepted.");
     await commitAt(1);
-    await branchAdding("theirs", theirs, 2);
+    await branchAdding("theirs", between, 2);
     await git(["checkout", "--quiet", "ours"]);
     await write(third, "Accepted.");
     const result = await check("numbers", [], await commitAt(3), base);
@@ -276,17 +284,17 @@ describe("ADR numbers on other branches", () => {
   });
   it.each(["LITERAL", "GLOB", "NOGLOB", "ICASE"])("matches an ADR's exact name when Git is told to use %s pathspecs", async (setting) => {
     const plain = ".arc/reference/adr/adr-041-a.md", bracketed = ".arc/reference/adr/adr-041-[a].md";
-    await branchAdding("theirs", theirs, 2);
+    await branchAdding("theirs", bracketed, 2);
     await git(["checkout", "--quiet", "-b", "ours", base]);
     await write(plain, "Accepted.");
     await commitAt(1);
     await git(["rm", "--quiet", plain]);
-    await write(bracketed, "Accepted.");
+    await write(ours, "Accepted.");
     const later = await commitAt(3);
     for (const env of [{}, { [`GIT_${setting}_PATHSPECS`]: "1" }]) {
       const result = await run(["numbers"], { ...environmentForGitCwd(root), ...env, ARC_CHECK_TREE: later, ARC_CHECK_BASE: base });
       expect(result.exitCode, result.output).toBe(1);
-      expect(result.output).toContain(`Renumber ${bracketed} to ADR-042.`);
+      expect(result.output).toContain(`Renumber ${ours} to ADR-042.`);
     }
   });
   it("judges only the ADRs a change adds", async () => {

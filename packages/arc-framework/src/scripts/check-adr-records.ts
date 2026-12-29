@@ -208,7 +208,7 @@ export interface BranchAdr extends AdrEntry {
   refs: string[];
 }
 
-/** an ADR this change adds, and the different one another branch gave the same number first */
+/** an ADR this change adds, and the different one on another branch that keeps the number they share */
 export interface BranchClash {
   ours: AdrEntry;
   theirs: BranchAdr;
@@ -217,24 +217,18 @@ export interface BranchClash {
 const adrLabel = (number: number): string => `ADR-${String(number).padStart(3, "0")}`;
 const nextFree = (records: readonly AdrEntry[]): number => Math.max(0, ...records.map(record => record.number ?? 0)) + 1;
 
-/** Find each ADR this change adds whose number another branch gave a different ADR first. */
+/** Find each ADR this change adds that has to give its number up to a different ADR on another branch. */
 export function findBranchClashes(
-  tree: readonly AdrEntry[], base: readonly AdrEntry[], branches: readonly BranchAdr[], reader: Pick<AdrReader, "addedAt">,
+  tree: readonly AdrEntry[], base: readonly AdrEntry[], branches: readonly BranchAdr[], reader: Pick<AdrReader, "hasHeld">,
 ): BranchClash[] {
   const paths = new Set(tree.map(record => record.path));
   const basePaths = new Set(base.map(record => record.path));
   return tree.filter(record => record.number !== null && !basePaths.has(record.path)).flatMap(ours => {
-    const rivals = branches.filter(record => record.number === ours.number && !paths.has(record.path));
-    if (rivals.length === 0) return [];
-    // the same refs count from either branch, so both reach the same order. an uncommitted ADR has no time and comes last.
-    const held = branches.find(record => record.path === ours.path)?.refs ?? [];
-    const added = reader.addedAt(["HEAD", ...held], ours.path) ?? Infinity;
-    const theirs = rivals.find(record => {
-      // a path HEAD's own history added is taken as an earlier name of this change's ADR. a number that history freed and
-      // reused can therefore pass here, and shows once the branches merge.
-      const rival = reader.addedAt(record.refs, record.path, "HEAD");
-      return rival !== undefined && (rival < added || (rival === added && record.path < ours.path));
-    });
+    // the path that sorts first keeps the number, so both branches name the same one to renumber without comparing dates.
+    // a path the other side's history has held is taken as the same ADR under an earlier or later name. a number that
+    // shared history freed and reused can therefore pass here, and shows once the branches merge.
+    const theirs = branches.find(record => record.number === ours.number && record.path < ours.path && !paths.has(record.path)
+      && !reader.hasHeld("HEAD", record.path) && record.refs.some(ref => !reader.hasHeld(ref, ours.path)));
     return theirs === undefined ? [] : [{ ours, theirs }];
   });
 }
@@ -277,8 +271,8 @@ export interface AdrReader {
   branches(): BranchAdr[];
   /** the ADR files in the working tree, tracked or not */
   files(): AdrEntry[];
-  /** seconds at which the path was first added on these refs, leaving out commits `except` contains */
-  addedAt(refs: readonly string[], path: string, except?: string): number | undefined;
+  /** whether any commit in the ref's history changed the path */
+  hasHeld(ref: string, path: string): boolean;
 }
 
 /** One script invocation's exit status and diagnostics. */
@@ -325,13 +319,7 @@ const gitReader: AdrReader = {
     const output = gitOutput(["ls-files", "-z", "--full-name", "--cached", "--others", "--exclude-standard", "--", ".arc/reference/adr/"]);
     return output.split("\0").filter(path => ADR_FILE.test(path)).map(path => ({ path, objectId: "", number: adrNumber(path) }));
   },
-  addedAt(refs, path, except) {
-    // -c leaves out what a merge inherits and keeps what the merge itself adds. a merge that only edits the path is still
-    // listed, but without the path under it.
-    const times = gitOutput(["log", "-c", "--name-only", "--no-renames", "--diff-filter=A", "--format=%x00%ct", ...refs, ...(except === undefined ? [] : [`^${except}`]), "--", path])
-      .split("\0").flatMap(commit => { const [time, name] = commit.split(/\n+/u); return name ? [Number(time)] : []; });
-    return times.length === 0 ? undefined : Math.min(...times);
-  },
+  hasHeld: (ref, path) => gitOutput(["rev-list", "--max-count=1", "--full-history", ref, "--", path]) !== "",
 };
 
 function readStatusInputs(reader: AdrReader, coordinates: { tree: string; base: string }, paths: readonly string[]): { tree: AdrRecord[]; base: AdrRecord[] } {
