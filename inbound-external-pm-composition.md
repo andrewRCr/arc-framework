@@ -100,9 +100,9 @@
 
 - _Observation:_ `goal-aware-direction` keeps a project's direction in `DIRECTION.PROJECT`: outcomes in order, each with
   an optional date and done test, and the work toward each in order, every entry with the reason for its place and the
-  design units or cohorts that deliver it. It has no bands and no owner on an entry. A project whose tracker already
-  holds its goals (initiatives, milestones) should read them from there, with no second mutable copy. That unit builds
-  no such reading and leaves the mapping here.
+  design units that deliver it. It has no bands and no owner on an entry. A project whose tracker already holds its
+  goals (initiatives, milestones) should read them from there, with no second mutable copy. That unit builds no such
+  reading and leaves the mapping here.
 
 - _Approach:_ add direction goals to the authority map beside milestones, as an outcome with its order, date, done test
   and delivering work, and decide how a tracker's goal items map onto them. This unit decides the mapping and builds no
