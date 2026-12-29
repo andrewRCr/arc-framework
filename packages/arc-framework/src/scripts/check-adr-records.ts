@@ -203,35 +203,111 @@ function renumberRemedy(records: readonly AdrEntry[], base: ReadonlySet<string> 
   return added.map((record, index) => `Renumber ${record.path} to ${targets[index]}.`).join("\n");
 }
 
-/** Report number collisions and consecutive renumbering remedies. */
-export function checkNumbers(tree: readonly AdrEntry[], base?: readonly AdrEntry[]): string[] {
-  let next = Math.max(0, ...[...tree, ...(base ?? [])].map(record => record.number ?? 0)) + 1;
-  const allocate = (count: number): string[] => Array.from({ length: count }, () => `ADR-${String(next++).padStart(3, "0")}`);
-  const basePaths = base === undefined ? undefined : new Set(base.map(record => record.path));
-  return collidingNumbers(tree).map(([number, records]) => [
-    `ADR-${String(number).padStart(3, "0")} is shared by:`,
-    ...records.map(record => `  ${record.path}`),
-    renumberRemedy(records, basePaths, allocate),
+/** an ADR on branches HEAD doesn't contain, with every such ref that holds its path */
+export interface BranchAdr extends AdrEntry {
+  refs: string[];
+}
+
+/** an ADR this change adds, and the different one another branch gave the same number first */
+export interface BranchClash {
+  ours: AdrEntry;
+  theirs: BranchAdr;
+}
+
+const adrLabel = (number: number): string => `ADR-${String(number).padStart(3, "0")}`;
+const nextFree = (records: readonly AdrEntry[]): number => Math.max(0, ...records.map(record => record.number ?? 0)) + 1;
+
+/** Find each ADR this change adds whose number another branch gave a different ADR first. */
+export function findBranchClashes(
+  tree: readonly AdrEntry[], base: readonly AdrEntry[], branches: readonly BranchAdr[], reader: Pick<AdrReader, "addedAt">,
+): BranchClash[] {
+  const paths = new Set(tree.map(record => record.path));
+  const basePaths = new Set(base.map(record => record.path));
+  return tree.filter(record => record.number !== null && !basePaths.has(record.path)).flatMap(ours => {
+    const rivals = branches.filter(record => record.number === ours.number && !paths.has(record.path));
+    if (rivals.length === 0) return [];
+    // the same refs count from either branch, so both reach the same order. an uncommitted ADR has no time and comes last.
+    const held = branches.find(record => record.path === ours.path)?.refs ?? [];
+    const added = reader.addedAt(["HEAD", ...held], ours.path) ?? Infinity;
+    const theirs = rivals.find(record => {
+      // HEAD's own history adding the path makes it an earlier name of this change's ADR, or one it has dropped
+      const rival = reader.addedAt(record.refs, record.path, "HEAD");
+      return rival !== undefined && (rival < added || (rival === added && record.path < ours.path));
+    });
+    return theirs === undefined ? [] : [{ ours, theirs }];
+  });
+}
+
+function describeClash({ ours, theirs }: BranchClash, target: string | undefined): string {
+  return [
+    `${adrLabel(theirs.number ?? 0)} is already used on another branch:`,
+    `  ${theirs.path} on ${theirs.refs.map(ref => ref.replace(/^refs\/(?:heads|remotes)\//u, "")).join(", ")}`,
+    `Renumber ${ours.path} to ${target}. If that work is abandoned, delete its branch instead: a branch holds its numbers until it is gone.`,
     "Also update the records that cite the renumbered ADR by number.",
-  ].join("\n"));
+  ].join("\n");
+}
+
+/** Report number collisions in the tree and with other branches, with consecutive renumbering remedies. */
+export function checkNumbers(
+  tree: readonly AdrEntry[], base?: readonly AdrEntry[], branches: readonly BranchAdr[] = [], clashes: readonly BranchClash[] = [],
+): string[] {
+  let next = nextFree([...tree, ...(base ?? []), ...branches]);
+  const allocate = (count: number): string[] => Array.from({ length: count }, () => adrLabel(next++));
+  const basePaths = base === undefined ? undefined : new Set(base.map(record => record.path));
+  const collisions = collidingNumbers(tree);
+  const shared = new Set(collisions.map(([number]) => number));
+  return [
+    ...collisions.map(([number, records]) => [
+      `${adrLabel(number)} is shared by:`,
+      ...records.map(record => `  ${record.path}`),
+      renumberRemedy(records, basePaths, allocate),
+      "Also update the records that cite the renumbered ADR by number.",
+    ].join("\n")),
+    ...clashes.filter(({ ours }) => !shared.has(ours.number ?? 0)).map(clash => describeClash(clash, allocate(1)[0])),
+  ];
 }
 
 /** Git object reads needed by the ADR checks. */
 export interface AdrReader {
   list(revision: string): AdrEntry[];
   read(revision: string, path: string): string;
+  /** the ADRs on every local and remote-tracking branch HEAD doesn't contain */
+  branches(): BranchAdr[];
+  /** the ADR files in the working tree, tracked or not */
+  files(): AdrEntry[];
+  /** seconds at which the path was first added on these refs, leaving out commits `except` contains */
+  addedAt(refs: readonly string[], path: string, except?: string): number | undefined;
 }
 
 /** One script invocation's exit status and diagnostics. */
 export interface AdrCheckResult {
   exitCode: number;
   diagnostics: string[];
+  /** what a request for a value, rather than a verdict, prints */
+  output?: string;
 }
 
 export { localCalendarDate };
 
-function gitOutput(args: string[]): string {
-  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+const ADR_FILE = /^\.arc\/reference\/adr\/adr-[^/]*\.md$/u;
+
+function gitOutput(args: string[], input?: string): string {
+  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, ...(input === undefined ? {} : { input }) });
+}
+
+/** one ref for each distinct ADR folder, with every ref whose folder is that one */
+function refsByAdrFolder(): string[][] {
+  const refs = gitOutput(["for-each-ref", "--no-merged", "HEAD", "--format=%(refname) %(symref)", "refs/heads", "refs/remotes"])
+    .split("\n").flatMap(line => { const [ref, target] = line.split(" "); return ref && !target ? [ref] : []; });
+  if (refs.length === 0) return [];
+  const folders = gitOutput(["cat-file", "--batch-check=%(objectname)"], refs.map(ref => `${ref}:.arc/reference/adr\n`).join("")).split("\n");
+  const groups = new Map<string, string[]>();
+  for (const [index, ref] of refs.entries()) {
+    const folder = folders[index] ?? "";
+    // a branch without the folder answers with its own name and "missing"
+    if (!folder.includes(" ")) groups.set(folder, [...(groups.get(folder) ?? []), ref]);
+  }
+  return [...groups.values()];
 }
 
 const gitReader: AdrReader = {
@@ -242,11 +318,29 @@ const gitReader: AdrReader = {
       const [, kind, objectId] = row.slice(0, tab).split(" ");
       const path = row.slice(tab + 1);
       if (tab < 0 || objectId === undefined) throw new Error("Malformed git ls-tree output");
-      if (kind !== "blob" || !/^\.arc\/reference\/adr\/adr-[^/]*\.md$/u.test(path)) return [];
+      if (kind !== "blob" || !ADR_FILE.test(path)) return [];
       return [{ path, objectId, number: adrNumber(path) }];
     });
   },
   read: (revision, path) => gitOutput(["show", `${revision}:${path}`]),
+  branches() {
+    const found = new Map<string, BranchAdr>();
+    for (const refs of refsByAdrFolder()) {
+      for (const entry of gitReader.list(refs[0] ?? "")) {
+        found.set(entry.path, { ...entry, refs: [...(found.get(entry.path)?.refs ?? []), ...refs] });
+      }
+    }
+    return [...found.values()];
+  },
+  files() {
+    const output = gitOutput(["ls-files", "-z", "--full-name", "--cached", "--others", "--exclude-standard", "--", ":/.arc/reference/adr/"]);
+    return output.split("\0").filter(path => ADR_FILE.test(path)).map(path => ({ path, objectId: "", number: adrNumber(path) }));
+  },
+  addedAt(refs, path, except) {
+    const times = gitOutput(["log", "--no-renames", "--diff-filter=A", "--format=%ct", ...refs, ...(except === undefined ? [] : [`^${except}`]), "--", `:/${path}`])
+      .split("\n").filter(Boolean).map(Number);
+    return times.length === 0 ? undefined : Math.min(...times);
+  },
 };
 
 function readStatusInputs(reader: AdrReader, coordinates: { tree: string; base: string }, paths: readonly string[]): { tree: AdrRecord[]; base: AdrRecord[] } {
@@ -268,6 +362,23 @@ function result(diagnostics: string[]): AdrCheckResult {
   return { exitCode: diagnostics.length === 0 ? 0 : 1, diagnostics };
 }
 
+function numberFailures(reader: AdrReader, tree: string, base: string | undefined): string[] {
+  const records = reader.list(tree);
+  const branches = reader.branches();
+  // without a base nothing says which ADRs this change adds, so only collisions in the tree are judged
+  if (base === undefined) return checkNumbers(records, undefined, branches);
+  const original = reader.list(base);
+  return checkNumbers(records, original, branches, findBranchClashes(records, original, branches, reader));
+}
+
+function printNext(reader: AdrReader): AdrCheckResult {
+  try {
+    return { ...result([]), output: adrLabel(nextFree([...reader.list("HEAD"), ...reader.files(), ...reader.branches()])) };
+  } catch (error) {
+    return result([error instanceof Error ? error.message : String(error)]);
+  }
+}
+
 /** Run one rule against supplied content coordinates and a Git reader. */
 export function runAdrCheck(
   args: readonly string[],
@@ -276,13 +387,14 @@ export function runAdrCheck(
   today = localCalendarDate(new Date()),
 ): AdrCheckResult {
   const rule = args[0];
-  if (rule !== "status" && rule !== "numbers") return result(["Usage: lint:adr status <paths...> | lint:adr numbers"]);
+  if (rule === "next") return printNext(reader);
+  if (rule !== "status" && rule !== "numbers") return result(["Usage: lint:adr status <paths...> | lint:adr numbers | lint:adr next"]);
   const tree = environment.ARC_CHECK_TREE;
   const base = environment.ARC_CHECK_BASE;
   if (!tree) return result([`ARC_CHECK_TREE is required. Run arc check run lint:adr:${rule}.`]);
   if (rule === "status" && !base) return result([NO_STATUS_BASE]);
   try {
-    if (rule === "numbers") return result(checkNumbers(reader.list(tree), base ? reader.list(base) : undefined));
+    if (rule === "numbers") return result(numberFailures(reader, tree, base || undefined));
     const coordinates = { tree, base: base ?? "" };
     return result(checkStatuses({ ...readStatusInputs(reader, coordinates, args.slice(1)), paths: args.slice(1), today, baseLabel: coordinates.base.slice(0, 7) }));
   } catch (error) {
@@ -292,6 +404,7 @@ export function runAdrCheck(
 
 if (await isMainModule(import.meta, process.argv[1])) {
   const outcome = runAdrCheck(process.argv.slice(2), process.env);
+  if (outcome.output !== undefined) process.stdout.write(`${outcome.output}\n`);
   for (const diagnostic of outcome.diagnostics) process.stderr.write(`${diagnostic}\n`);
   process.exitCode = outcome.exitCode;
 }

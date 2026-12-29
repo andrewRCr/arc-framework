@@ -37,10 +37,14 @@ async function check(rule: "status" | "numbers", paths: string[], tree: string, 
   delete env.FORCE_COLOR;
   env.ARC_CHECK_TREE = tree;
   if (comparison !== undefined) env.ARC_CHECK_BASE = comparison;
-  const result = await execa(process.execPath, ["--import", loader, script, rule, ...paths], {
-    cwd: root, env, extendEnv: false, reject: false,
-  });
+  return run([rule, ...paths], env);
+}
+async function run(args: string[], env: NodeJS.ProcessEnv) {
+  const result = await execa(process.execPath, ["--import", loader, script, ...args], { cwd: root, env, extendEnv: false, reject: false });
   return { exitCode: result.exitCode, output: result.stdout + result.stderr };
+}
+async function next() {
+  return run(["next"], { ...environmentForGitCwd(root) });
 }
 
 beforeEach(async () => {
@@ -118,5 +122,84 @@ describe("ADR Git-tree checks", () => {
     expect(result.output).toContain(collision);
     expect(result.output).toContain("first-parent history");
     expect(result.output).toContain("Make the base branch resolvable and rerun");
+  });
+});
+
+describe("ADR numbers on other branches", () => {
+  const ours = ".arc/reference/adr/adr-041-ours.md";
+  const theirs = ".arc/reference/adr/adr-041-theirs.md";
+  const at = (minute: number): string => `2026-11-05T10:${String(minute).padStart(2, "0")}:00Z`;
+
+  async function commitAt(minute: number): Promise<string> {
+    await git(["add", "-A"]);
+    await execa("git", ["commit", "--quiet", "-m", "fixture content"], {
+      cwd: root, env: { ...environmentForGitCwd(root), GIT_COMMITTER_DATE: at(minute), GIT_AUTHOR_DATE: at(minute) }, extendEnv: false,
+    });
+    return git(["rev-parse", "HEAD"]);
+  }
+  async function branchAdding(branch: string, path: string, minute: number): Promise<string> {
+    await git(["checkout", "--quiet", "-b", branch, base]);
+    await write(path, "Accepted.");
+    return commitAt(minute);
+  }
+
+  it("refuses the ADR committed later, passes the earlier one, and admits the renumber", async () => {
+    const first = await branchAdding("first", theirs, 1);
+    expect(await check("numbers", [], first, base)).toEqual({ exitCode: 0, output: "" });
+    const second = await branchAdding("second", ours, 2);
+    await git(["branch", "third", first]);
+
+    const later = await check("numbers", [], second, base);
+    expect(later.exitCode, later.output).toBe(1);
+    expect(later.output).toContain("ADR-041 is already used on another branch:");
+    expect(later.output).toContain(`  ${theirs} on first, third`);
+    expect(later.output).toContain(`Renumber ${ours} to ADR-042.`);
+
+    await rename(join(root, ours), join(root, ".arc/reference/adr/adr-042-ours.md"));
+    expect(await check("numbers", [], await commitAt(3), base)).toEqual({ exitCode: 0, output: "" });
+    await git(["checkout", "--quiet", "first"]);
+    expect(await check("numbers", [], first, base)).toEqual({ exitCode: 0, output: "" });
+  });
+  it("counts a branch known only from its remote, and an uncommitted ADR as the later one", async () => {
+    const pushed = await branchAdding("theirs", theirs, 1);
+    await git(["update-ref", "refs/remotes/origin/theirs", pushed]);
+    await git(["checkout", "--quiet", "-b", "ours", base]);
+    await git(["branch", "--quiet", "-D", "theirs"]);
+    await write(ours, "Accepted.");
+    const snapshot = await createWorktreeSnapshot(gitExec, root);
+    try {
+      const result = await check("numbers", [], snapshot.tree, base);
+      expect(result.exitCode, result.output).toBe(1);
+      expect(result.output).toContain(`  ${theirs} on origin/theirs`);
+    } finally { await snapshot.remove(); }
+  });
+  it("takes one path on two branches as the same ADR, whatever each says", async () => {
+    await branchAdding("theirs", ours, 1);
+    await git(["checkout", "--quiet", "-b", "ours", base]);
+    await write(ours, "Accepted, worded differently.");
+    expect(await check("numbers", [], await commitAt(2), base)).toEqual({ exitCode: 0, output: "" });
+  });
+  it("takes its own earlier name, still on the pushed copy and a branch built on it, as no clash", async () => {
+    const pushed = await branchAdding("ours", theirs, 1);
+    await git(["update-ref", "refs/remotes/origin/ours", pushed]);
+    await git(["checkout", "--quiet", "-b", "stacked"]);
+    await writeFile(join(root, "stacked.txt"), "more\n");
+    await commitAt(2);
+    await git(["checkout", "--quiet", "ours"]);
+    await rename(join(root, theirs), join(root, ours));
+    expect(await check("numbers", [], await commitAt(3), base)).toEqual({ exitCode: 0, output: "" });
+  });
+  it("judges only the ADRs a change adds", async () => {
+    await branchAdding("theirs", ".arc/reference/adr/adr-020-theirs.md", 1);
+    await git(["checkout", "--quiet", "-b", "ours", base]);
+    await write(proposed, "Proposed, with an edit.");
+    expect(await check("numbers", [], await commitAt(2), base)).toEqual({ exitCode: 0, output: "" });
+  });
+  it("prints the next number free on every branch and among uncommitted files", async () => {
+    await branchAdding("theirs", theirs, 1);
+    await git(["checkout", "--quiet", "-b", "ours", base]);
+    expect(await next()).toEqual({ exitCode: 0, output: "ADR-042" });
+    await write(".arc/reference/adr/adr-044-draft.md", "Proposed.");
+    expect(await next()).toEqual({ exitCode: 0, output: "ADR-045" });
   });
 });
