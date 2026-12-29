@@ -136,8 +136,9 @@ GitHub shows for them.
       does the one that `handlers/review.ts` builds when the method cannot be read.
     - The helpers that script GitHub's answers for whole landings (`review-closure-e2e.ts`, `hosted-checkpoint-e2e.ts`)
       and the end-to-end tests that script their own answer the new reads from here on: the branch's rules, and the
-      merge state that later tasks read. Their default is a host that allows the merge. No existing assertion changes in
-      this task.
+      merge state that later tasks read. Their default is a host that allows the merge. No existing result changes in
+      this task, but a case that counts the host's reads, as one in `integrate-base-movement.e2e.test.ts` does, counts
+      the new ones.
     - The `merge-queue` stop says to add the pull request to the queue on GitHub, marked ready first where it is a
       draft, and what ARC closes afterwards.
     - Build `test-first` (one behavior at a time):
