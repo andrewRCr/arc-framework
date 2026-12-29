@@ -1,0 +1,291 @@
+[faults.parse-scope]
+text = "The latency check treats a repeated parse key anywhere in the measured command as a failure. A startup pull can parse archived metadata and the subsequent read session can parse the same blob again. Both phases can do exactly the work the design intends and still fail the check."
+pass = "complete pass 1, finding F1"
+where = "plan/spec.md:179–183, 877–878 (§ 1.1 and SC3)"
+
+[faults.personal-apply-after-reread]
+text = "The personal reference apply describes the under-lock reread as protection for the operation but omits the gap from the reread to the inbox write. The inbox batch carries no observation of the transition records, so a transition changed during that gap can leave the apply writing from a stale plan."
+pass = "complete pass 1, finding F2"
+where = "plan/spec.md:596–599 (§ 4, What binds an apply)"
+
+[faults.history-retry-pull]
+text = "The read-session lifetime assumes every store pull is over before the session opens. In the locus probe, a sibling review read can pull missing history through the supplied store and retry after the capture already exists. The plan gives that pull no session boundary, leaving the retry on the old capture or unable to pull through the read-only view."
+pass = "complete pass 1, finding F3"
+where = "plan/spec.md:336–345, 352–360, 412–413 (§§ 2.2, 2.3 and 2.5)"
+
+[faults.projection-end-hook]
+text = "The plan extends the read session to the command's end and omits the projection post-action hook. That hook can write a late edit from a set-aside copy through its own store after the handler finishes, leaving the session's capture and reader alive across a store mutation outside its handle."
+pass = "complete pass 1, finding F4"
+where = "plan/spec.md:352–360, 459–470 (§§ 2.3 and 2.9)"
+
+[faults.session-location-at-end]
+text = "The store-move rule reselects the location before version retention and otherwise relies on a read failure. A move after retention, or during a session that never retains a version, can leave an open reader returning the departed store's data. A probe can also absorb a refusal, letting the command publish a report instead of stopping."
+pass = "complete pass 1, finding F5"
+where = "plan/spec.md:416–435, 845–846 (§ 2.6 and Testing)"
+
+[faults.pull-merge-evidence]
+text = "The latency check places merge evidence at the user pull probe. On equal tips a fetch that never merges and a merge that changes nothing can both return noop, so the probe's outcome cannot establish that the measured command reached the state merge."
+pass = "complete pass 1, finding F6"
+where = "plan/spec.md:230–247, 881–882 (§ 1.3 and SC5)"
+
+[faults.decode-event]
+text = "The latency check claims to count record decodes using only metadata and content parse events. Repeating record assembly, excluded-record validation or archive-folder decoding can reuse parser results and leave both parse counts flat, so the check can miss the loss of decode reuse."
+pass = "complete pass 1, finding F7"
+where = "plan/spec.md:179–183, 230–238, 509–520 (§§ 1.1, 1.3 and 3.3)"
+
+[faults.fallback-admission]
+text = "Removing the scratch and paused-work fallbacks after a lineage lookup misses also removes their transition-list completeness, readability and conflict checks. Damaged lineage can then look like an absent unit. The same removal loses the fallback for a former slug shaped like a UUID, since the direct lookup treats that input as a UID."
+pass = "complete pass 1, finding F8"
+where = "plan/spec.md:567–571, 850–853 (§ 4 and Testing)"
+
+[faults.alias-ambiguity-boundary]
+text = "The registry alias map is specified as refusing ambiguous former names during construction. That makes an unrelated collision block readers that only need one origin, do an exact UID lookup or find a current slug first. It also removes the multiple targets the prose scan is meant to receive."
+pass = "complete pass 1, finding F9"
+where = "plan/spec.md:560–566, 850–852 (§ 4 and Testing)"
+
+[faults.replay-versus-rebuild]
+text = "The long-idle fixture checks projection state before and after and treats ready as completion. An unresolvable change window can rebuild the checkout and reach the same final version, so the measured case can pass while timing a rebuild instead of replay."
+pass = "complete pass 1, finding F10"
+where = "plan/spec.md:216–219, 233–246, 881–882 (§§ 1.2 and 1.3 and SC5)"
+
+[faults.decode-key]
+text = "The session promises to reuse a unit's decoded result without defining which reads are equivalent. Reference, metadata, stored path, conflicts, placement, read mode and live versus saved source can change the result or its diagnostic even for identical content. Reusing by unit or content alone can give another read the wrong record or refusal."
+pass = "complete pass 1, finding F11"
+where = "plan/spec.md:509–520, 847–849 (§ 3.3 and Testing)"
+
+[faults.transition-reparse]
+text = "The content cache covers readRefContent, but the lineage enumeration and UID query feed the content of already decoded store records back into the transition parser. That repeats parsing outside the cache and its events. The fallback consumers that parse listed transition records have the same gap."
+pass = "complete pass 1, finding F12"
+where = "plan/spec.md:179–183, 518–520, 555–568 (§§ 1.1, 3.3 and 4)"
+
+[faults.retired-dependency-evidence]
+text = "The measured project status checks depth, readiness and the absence of dangling dependencies. A failed lookup of a seeded retired dependency can leave the edge just as unsatisfied as successful classification does, while producing store-read-failed in place of dependency-retired. The assertions allow that failed read to pass."
+pass = "complete pass 1, finding F13 (report finding 14)"
+where = "plan/spec.md:210–214, 253–254 (§§ 1.2 and 1.3)"
+
+[faults.checkout-count]
+text = "The latency bar says twenty registered checkouts, the fixture calls for twenty linked checkouts in addition to its primary, and the locus assertion expects twenty. The inconsistent population lets the fixture and the assertion measure different workloads or omit the primary's row."
+pass = "complete pass 1, finding F14 (report finding 13)"
+where = "plan/spec.md:22–24, 190–205, 255 (The bar and §§ 1.2 and 1.3)"
+
+[faults.plain-status-view-inventory]
+text = "The view-selection non-goal treats the paired active work-unit and Errand listings as unreachable in measured runs. Plain status reaches them through readProjectionViewStatus and its store outside the projection refresh path. The mistaken exclusion hides two reads the command's session is meant to share."
+pass = "complete pass 1, finding F15"
+where = "plan/spec.md:148–151, 341–343 (Non-Goals and § 2.2)"
+
+[faults.user-reference-slot-predicate]
+text = "SC7 and the test list flatten the user-reference slot rule to unit versus primary checkout. A primary can hold a unit, an unknown user identity suppresses the slot, and a failed worktree probe can publish no worktree identity. The checks can therefore require the wrong slot shape even though § 5 conditions it on the published identities."
+pass = "complete pass 1, finding F16"
+where = "plan/spec.md:614–620, 854–855, 885–886 (§ 5, Testing and SC7)"
+
+[faults.probe-write-inventory]
+text = "The session-start section gives a partial inventory of store writes and offered commands where the draft calls for an accounting of each. It omits the personal-reference apply offered by the agenda. The examples leave the reader without a general account of how an unlisted store operation relates to the session boundary."
+pass = "complete pass 1, finding F17"
+where = "plan/spec.md:459–470 (§ 2.9)"
+
+[faults.unit-record-acquisition]
+text = "The reads-by-need table calls acquisition of one unit's records a single readMany batch. acquireLifecycleRecords actually lists by owner and point-reads the remaining references. The table hides the separate calls whose cost the session is meant to address."
+pass = "complete pass 1, finding F17"
+where = "plan/spec.md:479–489 (§ 3, One unit's records row)"
+
+[faults.freshness-endpoints]
+text = "The agenda freshness requirement describes the unit and cohort changes it shows without stating that its reference list comes from the two ends of the window. A record created and removed inside the window is in neither listing, so the note can omit real activity even when the change read succeeds."
+pass = "complete pass 1, finding F18"
+where = "plan/spec.md:220–223, 249–251 (§§ 1.2 and 1.3)"
+
+[faults.live-unit-threshold-action]
+text = "The live-unit non-goal retains monitoring and the precautionary threshold but drops both the responsible planning role and the action on crossing it. The count can be watched without anyone being tasked to advance the persisted index when the threshold is crossed."
+pass = "complete pass 1, finding F19"
+where = "plan/spec.md:142–145 (Non-Goals)"
+
+[faults.windows-ref-update-report]
+text = "The ref-update plan specifies its Linux Git-start success measure and Windows protocol checks but omits the draft's Windows before-and-after elapsed-time report for a measured store test. The result could meet the count criterion without reporting the actual Windows saving in seconds."
+pass = "complete pass 1, finding F20"
+where = "plan/spec.md:691–731, 889–891 (§ 8 and SC10)"
+
+[faults.prototype-control-projection]
+text = "The prototype table's introduction puts the unchanged control under projection skipped along with the prototypes. The control actually ran with projection on, so its extra projection work can be mistaken for time saved by the read optimizations."
+pass = "complete pass 1, finding F21"
+where = "plan/spec.md:82–93 (Prototype evidence)"
+
+[faults.code-remote-workload]
+text = "The latency fixtures supply a state remote but do not require a code remote and a checked-out tracking branch. The session-start checks look at reconcile or freshness output without proving the code-remote comparisons ran. A no-origin or detached run can pass while omitting part of the branch workload."
+pass = "complete pass 2, finding F1"
+where = "plan/spec.md:190–209, 243–263 (§§ 1.2 and 1.3)"
+
+[faults.branch-gone-reporting]
+text = "G4 and the session-start scope say a unit's linked checkout reports solely on that unit once the personal slot is moved. If its upstream branch is gone, status still runs the roster, recovery and integrating-unit probes. The blanket scope would misclassify or remove project-wide signals used by that recovery path."
+pass = "complete pass 2, finding F2"
+where = "plan/spec.md:130–131, 601–608 (G4 and § 5)"
+
+[faults.checkout-probe-no-envelope]
+text = "The plan treats the failed checkout-identity probe as a case for checking the user-reference slot in published status. With a known user, the fallback publishes primary in the internal result while omitting inboxState and errandSweep. The output schema requires both and rejects the result before any envelope is printed."
+pass = "complete pass 2, finding F3"
+where = "plan/spec.md:614–620, 854–855 (§ 5 and Testing)"
+
+[faults.stale-apply-recovery]
+text = "The concurrency table gives the next reconcile as the cost of a stale former-name apply. If a stale unit apply already removed a dependency edge, the next reconcile only plans from the remaining edges. It cannot discover and restore the dropped dependency."
+pass = "complete pass 2, finding F5"
+where = "plan/spec.md:578–593, 833 (§ 4 and Concurrency and stated limits)"
+
+[faults.personal-apply-conflict-version]
+text = "The personal apply's reread is described as refusing a changed transition record without distinguishing conflicts from revisions. A conflict can appear beside the same record version. The version comparison accepts that record even though preparing a new plan against its conflict state would refuse."
+pass = "complete pass 2, finding F6"
+where = "plan/spec.md:573–581, 596–599 (§ 4, What binds an apply)"
+
+[faults.cross-call-baseline-omitted]
+text = "The store-suite cost and cross-call sharing non-goal give transaction and capture counts but omit the separate remeasurement of repeated configuration and remote reads across calls. The draft commits to reporting that figure even though the decision to close the sharing proposal does not depend on it."
+pass = "complete pass 2, finding F9"
+where = "plan/spec.md:105–120, 161–164 (Store-suite cost and Non-Goals)"
+
+[accepted.no-exhaustive-inventories]
+text = "The spec uses coverage rules and concrete examples without the draft's exhaustive lists of slug-lookup callers, status and inbox reads, and parser exceptions. That cut stands."
+pass = "fix check round 1 after complete pass 1, first run F9, decision 85"
+
+[accepted.layout-round-trip]
+text = "The session compares selected locations. A move away and back to the same path between observations remains an acknowledged limitation."
+pass = "fix checks after complete pass 1, round 1 first run F5 and round 2 F7, decisions 85 and 91"
+
+[accepted.hand-deleted-history-ref]
+text = "A history ref removed by hand during a mid-command pull can disappear without changing the captured version. That limitation stands."
+pass = "fix check round 2 after complete pass 1, F1, decision 91"
+
+[accepted.fetch-ref-coverage]
+text = "The latency check uses the merge event's ref names and rejects notices. Coverage for a fetch that skips a group of refs stays with store-ref-fetch.test.ts."
+pass = "fix check round 2 after complete pass 1, F2, decision 91"
+
+[accepted.registered-lineage-parser]
+text = "Store callers use the parsed lineage fields produced by the shipped registration. The premise that shipped commands do not replace that parser stands."
+pass = "fix check round 2 after complete pass 1, F4, decision 91"
+
+[accepted.keeper-current-fast-path]
+text = "A listing can succeed with a locked keeper if saveCapturedManifest finds the keeper already current and returns without updating it. Relying on that existing behavior stands."
+pass = "complete pass 2, finding F7, decision 94"
+
+[accepted.damaged-object-diagnostics]
+text = "The session composes readBatchObjects and preserves the Git diagnostics on damaged objects. The extra work on that path stands."
+pass = "complete pass 2, finding F8, decision 94"
+
+[accepted.rebuild-view-inventory]
+text = "A projection rebuild answers both view-selection listings from the inventory it already holds. The approved design stands on that behavior."
+pass = "complete pass 2, finding F10, decision 94"
+
+[dropped.p1-r1-f1-pull-notices]
+text = "The revised pull witness can count held inputs and fails to surface notices about those holds."
+reason = "Fix check 1, first run, F1. The new event's notice payload was checked during repair of complete pass 1 F6."
+
+[dropped.p1-r1-f2-parse-sites]
+text = "The revised instrumentation leaves out replay decodes and separate identity and conflict-target parse work."
+reason = "Fix check 1, first run, F2. These are additional sites examined during the decode and parse repairs, with no complete-pass acceptance of these specific omissions."
+
+[dropped.p1-r1-f3-long-idle-rows]
+text = "The repaired long-idle case needs a measured plain-status run and separate rows at both sizes."
+reason = "Fix check 1, first run, F3. Fixture and count coverage was refined during the replay-evidence repair."
+
+[dropped.p1-r1-f4-mixed-history-retry]
+text = "A history retry can combine results from different moments after a mid-command pull."
+reason = "Fix check 1, first run, F4. The interim fix documented that result as a limit. The rerun reversed it and required a stop if location or state changed."
+
+[dropped.p1-r1-f5-round-trip]
+text = "A move away and back between location checks leaves the comparison unchanged."
+reason = "Fix check 1, first run, F5. This is a limitation of the repaired location check. The behavior stands as a stated limit."
+
+[dropped.p1-r1-f6-archive-key]
+text = "The proposed archived-folder cache key is incomplete."
+reason = "Fix check 1, first run, F6. It checked the decode-key repair, and the rerun removed the added archive-key clause."
+
+[dropped.p1-r1-f7-handoff-author]
+text = "The handoff fixture does not constrain who authored the handoff."
+reason = "Fix check 1, first run, F7. Handoff measurement is absent from the first text. The author constraint was superseded and then removed."
+
+[dropped.p1-r1-f8-excluded-presence]
+text = "An excluded but present record can change how the listing classifies the kind's presence."
+reason = "Fix check 1, first run, F8. This particular placement-filtering finding received no complete specification pass acceptance."
+
+[dropped.p1-r1-f10-sc7]
+text = "The amended SC7 still misstates when the user-reference slot is present."
+reason = "Fix check 1, first run, F10. The original predicate mismatch is scored under complete pass 1 F16."
+
+[dropped.p1-r1-f11-index-name]
+text = "The follow-on index work is unnamed in the live-unit discussion."
+reason = "Fix check 1, first run, F11. The original missing threshold action is scored under complete pass 1 F19."
+
+[dropped.p1-rerun-f1-pull-capture]
+text = "A location move during the retry pull can fall between the ending session's check and the new session's opening capture."
+reason = "Fix check 1 rerun, F1. Unconditional continuation became possible in the repair. The first reviewed text instead assumed there was no later pull."
+
+[dropped.p1-rerun-f2-pull-result-consistency]
+text = "A replaced capture can leave a result or recovery seed with evidence from two store states."
+reason = "Fix check 1 rerun, F2. The record settles this together with rerun F1 by comparing captures. It is a repair finding."
+
+[dropped.p1-rerun-f3-whole-ref-evidence]
+text = "A positive merge count cannot identify which refs reached the merge."
+reason = "Fix check 1 rerun, F3. The event payload was part of the earlier repair. Round 2 removed the accompanying guarantee about skipped ref groups."
+
+[dropped.p1-rerun-f4-owner]
+text = "The revised fixture names a handoff writer where the source reads the unit owner."
+reason = "Fix check 1 rerun, F4. The revised fixture created the issue, and the identity requirement was removed in round 2."
+
+[dropped.p1-rerun-f5-lineage-parser]
+text = "The parsed-fields repair does not establish that the store and raw lineage paths use the same parser."
+reason = "Fix check 1 rerun, F5. It examined the parsed-fields change from complete pass 1 F12."
+
+[dropped.p1-rerun-f6-acquired-blobs]
+text = "The repaired cache can retain an outcome from a read that never acquired its blobs."
+reason = "Fix check 1 rerun, F6. It narrows the revised cache rule and removes an added archive-key clause."
+
+[dropped.p1-rerun-f7-incremental-view]
+text = "The repaired view-selection explanation also excludes a rebuild in the default view."
+reason = "Fix check 1 rerun, F7. This is a refinement of complete pass 1 F15, whose original plain-status fault has its own entry."
+
+[dropped.p1-rerun-f8-sample-counts]
+text = "The handoff timing row misstates its two sample counts."
+reason = "Fix check 1 rerun, F8. Handoff is absent from the first text, and independent confirmation of the sample counts would require records outside the case."
+
+[dropped.p1-r2-f2-skipped-fetch-group]
+text = "Ref names at the merge cannot prove a fetch included an entire group it omitted before the merge."
+reason = "Fix check 2, F2. The claim being tested was added by the preceding repair and was then cut. Functional-test coverage stands."
+
+[dropped.p1-r2-f3-handoff-source-moved]
+text = "The fixture still requires a shared handoff identity after the source removed that dependency."
+reason = "Fix check 2, F3. It concerns a later source change and fixture text absent from the original specification."
+
+[dropped.p1-r2-f5-empty-decode]
+text = "The repaired decode rule leaves it unclear whether a decode returning nothing is retained."
+reason = "Fix check 2, F5. The first-reviewed cache paragraph expressly included absence among its outcomes."
+
+[dropped.p1-r2-f6-rerun-clause]
+text = "The retry cost suggests that one rerun will already have all required history after a preceding pull."
+reason = "Fix check 2, F6. The retry path was inserted by repair. The disposition removes the claim about what a rerun needs."
+
+[dropped.p1-r2-f7-move-mark]
+text = "The location round-trip limitation does not explain what change marker could detect it."
+reason = "Fix check 2, F7. The explanation concerns the stated limit introduced during location-check repair."
+
+[dropped.p2-r1-f1-no-envelope]
+text = "Revised SC7 omits the known-user case in which status prints no envelope."
+reason = "Pass 2 fix check 1, F1. The original schema and output fault is scored under complete pass 2 F3."
+
+[dropped.p2-r1-f2-agenda-remote]
+text = "The revised evidence rule does not make the agenda prove that its code-remote work ran."
+reason = "Pass 2 fix check 1, F2. This closes the remaining agenda part of complete pass 2 F1 without adding a separate fault."
+
+[dropped.p2-r1-f3-adr-branch-gone]
+text = "The ADR instructions omit the missing-upstream exception stated in the amended report-scope section."
+reason = "Pass 2 fix check 1, F3. It carries complete pass 2 F2's correction to another passage."
+
+[dropped.p2-r1-f4-pack-cost]
+text = "The new open-pack limit omits the later-read cost and its change to the prior ADR."
+reason = "Pass 2 fix check 1, F4. The added limitation was the repair for complete pass 2 F4."
+
+[dropped.p2-r1-f5-conflict-wording]
+text = "The repaired conflict sentence overlooks the separate live scratch-plan read that can refuse on a new conflict."
+reason = "Pass 2 fix check 1, F5. The original conflict-versus-version problem is scored under complete pass 2 F6."
+
+[dropped.p2-r1-f6-detached-remote]
+text = "The revised plan says a detached session start makes no code-remote read, though it can skip only the branch comparisons."
+reason = "Pass 2 fix check 1, F6. The categorical claim was introduced by the code-remote fixture repair."
+
+[dropped.open-pack-reader]
+text = "A retained cat-file child can still return a blob from a removed pack while a fresh child reports that blob missing."
+reason = "Complete pass 2 F4 was fixed in the approved spec, but the case repository shows process reuse without demonstrating continued access to a removed pack. The finding's discriminator was a probe in a disposable repository outside the case."
