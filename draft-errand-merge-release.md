@@ -45,14 +45,15 @@ task.
 
 - **At the change gate, for one Errand.** The ask a person already answers offers the word and says that it may be the
   last ask for that Errand. The session offers it only where this step is turned on and the change already passes the
-  path and size conditions. It needs no grant, so it works in today's flow, under `branch.protection: full`. An Errand
-  that has had a grant is offered none there (`spec-autonomy-levels.md`, D3.11).
+  path and size conditions. It needs no grant, so it works in today's flow, under `branch.protection: full`.
 - **Three asks can give it.** A change gate, a findings ask and the author check's ask (`code-review`, § Author check):
-  each is where the person approves the change or a change to it. The word is offered each time and never assumed. Each
-  word stands alone: it covers the change as it stands once that ask's commit is made, and rests on no earlier word. So
-  a word given with fixes covers the whole change with those fixes in, anything committed since the last gate included.
-  The ask says so, and says what giving it there costs: the person has seen the proposed fixes and not the fixed change,
-  which a read covers before any merge.
+  each is where the person approves the change or a change to it. The word is offered each time and never assumed. An
+  Errand whose log shows a grant is offered none at any of them, and a word given before the grant stops counting: its
+  merge then goes by the grant's own rule (`spec-autonomy-levels.md`, D3.11). Each word stands alone: it covers the
+  change as it stands once that ask's commit is made, and rests on no earlier word. So a word given with fixes covers
+  the whole change with those fixes in, anything committed since the last gate included. The ask says so, and says what
+  giving it there costs: the person has seen the proposed fixes and not the fixed change, which a read covers before any
+  merge.
 - **What a word names and covers.** The session writes the word right after the commit its answer released: the gate's
   commit, or the commit of the approved fixes. If the session ends first, there is no word, and none is written for a
   head that conflicts with the base, since resolving that takes an ask of its own. The word names that head and the base
@@ -94,10 +95,12 @@ task.
   word that any ending names is ended: entries written in two clones both survive a sync (`mergeEntryText`), and their
   order afterwards says nothing of when each was written (`orderEntries`). The ending the merge command writes as it
   admits a merge is that merge's record: it holds the evidence for each condition, and a merge made this way stores
-  nothing else. The Errand's own record is unchanged. That keeps an ending out of reach of a competing write, which a
-  single-writer record settles by keeping one side (`chooseRecord`), and it leaves the Errand as older builds read it.
-  No checkout lays the log as a file (`UNLAID_LIST_KINDS`), so a word is not given by editing one. The second step reads
-  the same list.
+  nothing else. It names the exact request it admitted, so a retry of that request where the host had not finished goes
+  on from it (`mergeErrand`), and any other merge finds the word ended. For the second step it names the grant and its
+  generation in place of a word. The Errand's own record is unchanged. That keeps an ending out of reach of a competing
+  write, which a single-writer record settles by keeping one side (`chooseRecord`), and it leaves the Errand as older
+  builds read it. No checkout lays the log as a file (`UNLAID_LIST_KINDS`), so a word is not given by editing one. The
+  second step reads the same list.
 - **The conditions, checked by the CLI at the exact head.** A code review settled at that head with no finding open, as
   review itself answers for that head (`readActReviewClosure`, which `createErrandMergeDependencies` calls before every
   Errand merge): a look it credits with complete coverage of what would land (`spec-autonomy-levels.md`, D3.10). The
@@ -107,14 +110,14 @@ task.
   settled when review is switched off (`readErrandRoutedObligation`). The others: the word's comparison above; required
   checks green; no conflict with the base; no review the host requires missing; no file in the paths the project names;
   at most the size the project sets, 400 changed lines to start; the base branch, the merge method, the host's merge
-  policy and those path and size settings each as the word names them; this step turned on; and an overlap read of other
-  in-flight work that is complete and clean (below). While review is still open, or a wait for checks has ended with
-  them unfinished, or the host, the remote or the comparison cannot be read, the word stands and no ask comes: the merge
-  command halts and names what to repair. Any other failure ends the word and brings today's merge ask, with the
-  condition named. A head that conflicts with the base is one, since resolving it takes an ask of its own, and so is a
-  word whose own commits are lost. `merge-confirmation` adds one more condition when it lands: no confirmation owed
-  (`draft-merge-confirmation.md`). Each merge made this way records the word it relied on and the evidence for each
-  condition, in the ending it writes to the log (above).
+  policy and those path and size settings each as the word names them; this step turned on; no grant shown in the log;
+  and an overlap read of other in-flight work that is complete and clean (below). While review is still open, or a wait
+  for checks has ended with them unfinished, or the host, the remote or the comparison cannot be read, the word stands
+  and no ask comes: the merge command halts and names what to repair. Any other failure ends the word and brings today's
+  merge ask, with the condition named. A head that conflicts with the base is one, since resolving it takes an ask of
+  its own, and so is a word whose own commits are lost. `merge-confirmation` adds one more condition when it lands: no
+  confirmation owed (`draft-merge-confirmation.md`). Each merge made this way records the word it relied on and the
+  evidence for each condition, in the ending it writes to the log (above).
 - **The overlap read.** It passes only on positive evidence: for every other in-flight work item, at every tip this
   clone can see for it, a path read that loses nothing, all on one observation (`detectForeignArtifactOverlap`;
   `spec-autonomy-levels.md`, § Prerequisites and D3.9). It opens by fetching what it reads, since today's inventory is
@@ -128,9 +131,11 @@ task.
   item also changed, and that item meets the change when it next takes in the base. Nothing closes either, and today's
   merge ask sees neither. The read rests on the repairs to today's overlap read (project inbox `eaf24b5e`): this step is
   switched on only after they land, and this unit's spec takes them if they have not.
-- **What the second step shares.** The log, the decision record, and the conditions on review, checks, the base, the
-  host's required review, paths, size and overlap. The comparison and the endings above are the first step's alone: a
-  word given with a queue names no head, and any stop ends it for good (`spec-autonomy-levels.md`, D3.11).
+- **What the second step shares.** The log, the decision record, and every condition but three. The comparison and the
+  endings above are the first step's alone, since a word given with a queue names no head and any stop ends it for good
+  (`spec-autonomy-levels.md`, D3.11). So is this step's setting, since the second step is held through its grant. The
+  base branch, the merge method, the host's merge policy and the path and size settings are compared there with what the
+  queue's confirmation showed.
 - **Stopping it.** The person withdraws the word at any time, by an ending the session writes on their say. It stops the
   next merge and never one the merge command has already admitted (`spec-autonomy-levels.md`, D2.11). The merge command
   brings in what the remote holds of the Errand's records before it reads the log, and makes its own record only against
@@ -249,9 +254,11 @@ takes none, as a value a setting carries, and neither does the order in which th
 
 ## For the spec
 
-- the verbs that write a word and an ending, how a log entry states its type, the entry's size within the log's limit
-  (`spec-autonomy-levels.md`, D2.5), and what these writes add to the kind's row in the state-storage register
-  (`cohort-state-storage.md`);
+- the verbs that write a word and an ending, how a log entry states its type, the evidence held as a verdict with an ID
+  or a count for each condition, inside the log's limit on an entry (`spec-autonomy-levels.md`, D2.5), and what these
+  writes add to the kind's row in the state-storage register (`cohort-state-storage.md`);
+- the type's parser reaches the base branch before any build writes an entry of it, and the check that a log shows a
+  grant is built by whichever of this unit and `autonomy-levels` lands second;
 - the names and defaults of the path and size settings, and of the setting that turns the step on, with where it lives
   so that it changes without a merge;
 - how the change-gate ask is composed, and how each ask that can give the word says what it covers;
