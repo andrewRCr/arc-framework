@@ -2139,11 +2139,69 @@ in the lifted run are left out: 1 in `store-ref-adoption-existing.test.ts` and 5
 
 Within the top families, a few files hold most of the time. In `follow`, `follow-restart` takes 15.8 minutes,
 `follow-transport-failures` 12.7 and `follow-copy-layout` 11.0. In `withdraw`, `withdraw-entry-inverse` takes 28.1 and
-`withdraw-later-siblings` 22.6. `projection`'s 67.9 includes 33.3 from the two burst suites, whose time is the workload
-they measure, and 15.5 from `projection-checkouts-fixture`'s 3 cases. `separate` and `conformance` run one suite body
+`withdraw-later-siblings` 22.6. `projection`'s 67.9 includes 33.3 from the two burst suites, two thirds of it their
+per-case fixture rather than the burst they measure (below), and 15.5 from `projection-checkouts-fixture`'s 3 cases. `separate` and `conformance` run one suite body
 against the separate and default stores, 102.1 minutes together, in many short cases, under 3 s each on average. A top
 family's files take at most 7.0 minutes more than its cases (`withdraw`, 119.6 against 112.6), so its suite hooks add
 little beyond its cases.
 
 **The cut**, settled at 7.1's review: the top seven families, `follow` to `conformance`, which hold 49.6% of the time.
 `separate` and `conformance` run one suite body, so 7.2 profiles that body once, against both stores.
+
+**The profile** (7.2). A throwaway branch that never merges, `throwaway/store-suite-profile`, timed each case's setup
+apart from the behavior under test and counted the Git processes each part started, from Git's own trace, into each
+case's report metadata. Its first commit, `57449dcf2d`, counts as setup the suite hooks and the fixture builders a case
+calls. Its second, `f84ef590c0`, also counts what a case arranges in its own body before the act it tests, in the files
+holding most of that: the heaviest of `withdraw`, `remote` and `follow`, and the conformance suite body. It also lifts
+every limit tenfold, to at most 10 minutes, so no case stops early. Four named-file dispatches ran on it:
+
+- `52396629797`: `follow`, `withdraw` and `remote` at the first commit. Tracing pushed 129 Windows cases past their
+  limits, so its Windows rows stop early; the fourth run replaces it.
+- `52402687372`: `projection` without its burst and timing suites, the conformance suite body and `cohort`, at the
+  first commit.
+- `52407374474`: the two projection burst suites, at the first commit.
+- `52410693944`: `follow`, `withdraw`, `remote` and the conformance suite body at the second commit, every case passing.
+
+Tracing adds 37 to 55% to each family's Windows time against 7.1's nightlies, so the profile rests on its shares, not
+its minutes. A family's Git starts per case match on Windows and macOS to within 1%, the same work on both, and case
+time follows them: 57 to 98 ms a start on Windows and 11 to 20 on macOS. `cohort`'s and the non-burst `projection`
+files' setup leaves out what their cases arrange in their bodies, so their setup shares are lower bounds. The first
+run's 45% higher Windows cost per Git start for the separate store's conformance cases did not recur in the fourth, 74
+against 67 ms, so it is runner variance.
+
+| Family                     | Run           | Cases | Windows setup share | Setup Git starts a case | Behavior Git starts a case |
+| -------------------------- | ------------- | ----: | ------------------: | ----------------------: | -------------------------: |
+| `follow`                   | `52410693944` |   250 |                 62% |                     351 |                        209 |
+| `withdraw`                 | `52410693944` |   314 |                 51% |                     210 |                        207 |
+| `projection`, no bursts    | `52402687372` |   258 |                 63% |                     104 |                         53 |
+| `projection`, burst suites | `52407374474` |    26 |                 65% |                     211 |                        819 |
+| conformance suite body     | `52410693944` | 2,320 |                 66% |                      33 |                         18 |
+| `remote`                   | `52410693944` |   178 |                 39% |                     132 |                        214 |
+| `cohort`                   | `52402687372` |   325 |                 43% |                      48 |                         90 |
+
+Setup holds most of the top families' cost. Weighting each share by 7.1's minutes, about 280 of their 499 nightly
+Windows minutes go to setup, which seven of the eight captures below would share across cases. Each still gives every
+case its own copy, so fresh mutable repositories, real Git and every assertion stay.
+
+- **`follow`**: most cases copy a prepared source, then rerun the move from it (`followFixture`'s
+  `invokeStoreMigrate`, the follower's pull and its backing pointer). `follow-restart`'s and `follow-copy-layout`'s
+  builders start 512 and 396 setup Git processes a case. Capture `a6342e3c`: prepare each file's moved state once per
+  source, as `prepareLateFollowFixture` does.
+- **`withdraw`**: nearly all its setup is arranged in the case body, two clones writing, pushing, pulling and batching
+  to the withdrawal state before the pull that withdraws. Capture `48e73963`: prepare a template's shared leading
+  state once per file with `preparedRefSync`.
+- **`projection`**: `projection-checkouts-fixture`'s 3 cases each build both projection-timing templates, 6,323 Git
+  starts a case and 20.0 of the family's 49.9 profiled Windows minutes outside the bursts. The workload, lifecycle and
+  Windows fixture tests start 457, 333 and 733 a case. Capture `b045f914`: build each file's templates once. Each
+  burst-suite case adds 19 worktrees, configures and seeds 20 checkouts and starts 20 writer processes before its
+  burst. Capture `202381fa`: prepare the seeded checkouts once per file and start the writers per case as now.
+- **Conformance suite body**, against both stores alike: the prepared copy a case starts from costs under one Git start,
+  and the records it seeds cost 33 a case, 114 in the sync cases; the read cases spend 80% arranging. Capture
+  `1b0d3e04`: prepare the commonly seeded states as templates beside each layout's.
+- **`remote`**: its setup is mostly arranged in the case body, with `remote-copy`'s `copyFixture` building its own
+  destination. Capture `6e01dc4d`, as for `withdraw`. Its acts, moves and migrations, start 214 Git processes a case
+  and 476 in `remote-ended`, and `follow`'s acts 209. That is the store's own Git use, with `store-cross-call-sharing`'s
+  retained process already in place. Capture `238b8663`: count a move's and a follow pull's starts by command and cut
+  the repeated ones.
+- **`cohort`**: `cohort-rename-cli`'s, `cohort-lifecycle-cli`'s and `cohort-missing-cli`'s `fixture` start 72, 70
+  and 168 Git processes a case. Capture `5fb4bad7`: build each file's fixture once.
