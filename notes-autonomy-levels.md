@@ -449,7 +449,9 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   and F3, a push printed before that change.
 - **Paused here.** The fix checks are done. Pass 3, a complete one and the last under the limit, is agreed and runs
   before activation, once the spec's prerequisites have landed and `errand-merge-release`'s design has settled D3.11 and
-  Task 5.5. It then reads the text that will be built.
+  Task 5.5. It then reads the text that will be built. Until it is done the unit stays in `generate-tasks` and `arc
+  finalize generate-tasks` waits, since that marks the unit ready to activate. Changes that arrive before then go
+  straight into the spec and the list, and the list is approved once more after the pass.
 - **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
   `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
   `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
