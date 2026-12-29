@@ -44,3 +44,20 @@
   `autonomy-levels` states the same limit for its own step: do not run the Errand on an older build while a merge given
   ahead stands.
 - _Related:_ `spec-autonomy-levels.md`, D3.11 and § Rollout and compatibility.
+
+### `[ ]` **Settle what a merge given ahead does while an ask waits for its reply**
+
+- _Shapes:_ `The merge given ahead, at the change gate`
+- _Created:_ `2026-12-28`
+- _Id:_ `c7e99aaa`
+
+- _Observation:_ any later ask is meant to end the word unless the person repeats it there, but nothing is written when
+  the ask is made. If the session stops before the reply, the merge command finds the word still standing. The clearest
+  case is a review run that was never recorded: its findings go to the person in a report of their own, with no response
+  command (`code-review`, on a run that was not recorded), while a clean replacement review settles the head. Graded
+  major in the review of `autonomy-levels`' amended spec.
+- _Approach:_ settle in this unit's spec what is written before an ask is shown, or which asks the merge command can see
+  for itself. Tying a repeated word to the look is too coarse, since one look's proposal can be replaced by another
+  (`requireCurrentReviewAsk`). `autonomy-levels` cut repeating for its own step: any stop ends the merge for good, so
+  nothing has to match an answer to its ask. Weigh the same rule here first.
+- _Captured during:_ the review of `autonomy-levels`' amended spec.
