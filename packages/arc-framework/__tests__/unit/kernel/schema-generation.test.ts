@@ -50,7 +50,8 @@ describe("kernel schema projection", () => {
       .toEqual({ $ref: "urn:arc:schema:review-method-activity" });
     const localPreparePayload = resolveSchemaReference(firstBundle,
       firstBundle.schemas["review-local-prepare-envelope"]?.anyOf
-        ?.find((variant) => resolveSchemaReference(firstBundle, variant.properties?.state).const === "ready")?.properties?.payload);
+        ?.map((variant) => resolveSchemaReference(firstBundle, variant))
+        .find((variant) => resolveSchemaReference(firstBundle, variant.properties?.state).const === "ready")?.properties?.payload);
     expect(localPreparePayload.properties?.request).toEqual({ $ref: "urn:arc:schema:review-request" });
     const reviewerPayload = resolveSchemaReference(firstBundle, localPreparePayload.properties?.reviewerPayload);
     expect(reviewerPayload.type).toBe("object");

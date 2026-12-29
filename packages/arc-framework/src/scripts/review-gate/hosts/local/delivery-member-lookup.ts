@@ -118,15 +118,16 @@ DeliveryDischargeTargetLookup, DeliveryReservationRecordLookup, DeliveryTerminal
     readonly transitionSource?: DeliveryRenameTransitionSource;
     readonly store?: Store;
     readonly readOnly?: boolean;
+    readonly reads?: import("../../runtime/command-reads.js").ReviewCheckoutReads;
   }) {
-    const publisher = new RepositoryGitCommonStatePublisher(input.exec, input.cwd);
+    const publisher = input.reads?.publisher ?? new RepositoryGitCommonStatePublisher(input.exec, input.cwd);
     this.readOnly = input.readOnly === true;
     this.plans = new RepositoryDeliveryPlanStore(publisher, DeliveryPlanV1Codec);
     this.store = new RepositoryDeliveryStateStore(publisher);
     this.transitionSource = input.transitionSource
       ?? (input.store === undefined
         ? createCheckoutDeliveryRenameTransitionSource(input.cwd)
-        : createDeliveryRenameTransitionSource(createRawGitExec(input.cwd), input.store));
+        : createDeliveryRenameTransitionSource(input.reads?.rawExec() ?? createRawGitExec(input.cwd), input.store));
   }
 
   /**

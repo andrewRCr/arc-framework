@@ -3,7 +3,7 @@ import { consistentReviewDecisionReference as referenceKey } from "../policy/rev
 import type { CanonicalDigest } from "../../../lib/kernel/index.js";
 import type { ReviewDecision } from "../../../lib/store/kinds/review/decision/schema.js";
 import { ReviewLaneJudgmentSchema } from "../policy/review-policy-driver.js";
-import { ReviewCeilingOverrideSchema } from "../policy/review-ceiling-override.js";
+import { ReviewCeilingOverrideSchema, projectedCeilingPass } from "../policy/review-ceiling-override.js";
 import { ReviewAdditionalPassAuthorizationSchema } from "../policy/review-additional-pass.js";
 import type { NativeExtraPassInput } from "./native-extra-pass.js";
 
@@ -13,6 +13,13 @@ export interface RequestedExtraPass { choice: ExtraPassChoice; decisionKey?: Can
 /** Refuse invalid authority with a repair route rather than replacing it with a fresh judgment. */
 export function refuseExtraPass(reason: string): never {
   throw Object.assign(new Error(`${reason} Supply a matching live decision reference or repair the grant and retry.`), { code: "invalid-input" });
+}
+
+/** name the lane's current head binding and pass position for an additional grant */
+export function refuseAdditionalPassBinding({ completedPasses, nextLogicalPass }:
+  Pick<NativeExtraPassInput, "completedPasses" | "nextLogicalPass">): never {
+  refuseExtraPass(`Bind the additional judgment to the current standard-lane head with completedPasses ${completedPasses} `
+    + `and nextPass ${nextLogicalPass ?? completedPasses + 1}.`);
 }
 
 function binding(full: { target: NativeExtraPassInput["policyTarget"] } | undefined):
@@ -45,7 +52,10 @@ function ceilingRequest(input: NativeExtraPassInput): RequestedExtraPass | undef
     return;
   }
   if ((value.exhaustedPassCount !== input.completedPasses && value.exhaustedPassCount + 1 !== input.completedPasses)
-    || value.nextPass !== value.exhaustedPassCount + 1) refuseExtraPass("Bind the ceiling judgment to the current completed logical count and its next pass.");
+    || value.nextPass !== projectedCeilingPass(input, value.exhaustedPassCount)) {
+    refuseExtraPass(`Bind a new ceiling judgment to the current completed count with exhaustedPassCount ${input.completedPasses} `
+      + `and nextPass ${projectedCeilingPass(input, input.completedPasses)}.`);
+  }
   return { choice: { kind: "extra-pass", passCount: value.exhaustedPassCount,
     precondition: { kind: "ceiling", targetBinding: binding(full) } }, ...(key === undefined ? {} : { decisionKey: key }) };
 }
@@ -60,17 +70,26 @@ function additionalRequest(input: NativeExtraPassInput): RequestedExtraPass | un
   const key = referenceKey(full, targetless), value = full ?? targetless;
   if (value === undefined) return;
   const headSha = full?.target.headSha ?? targetless?.headSha;
-  if (input.lane !== "standard" || value.nextPass !== value.completedPasses + 1) {
-    refuseExtraPass("Bind the additional judgment to the current standard-lane head, logical count and next pass.");
+  if (value.basis !== undefined) refuseExtraPass("Use a held-pass basis from the linked singleton or full Errand checkout.");
+  if (value.precedingProducerId === undefined) refuseExtraPass("Supply the additional pass producer.");
+  // an already consumed judgment names the old pass even when allocation has moved ahead
+  if (key === undefined && alreadyConsumedAdditionalPass(input, value, headSha)) return;
+  if (input.lane !== "standard" || value.nextPass !== (input.nextLogicalPass ?? value.completedPasses + 1)
+    || headSha !== input.subject.headSha || value.completedPasses !== input.completedPasses) {
+    refuseAdditionalPassBinding(input);
   }
-  // A replayed call cannot renew an additional pass that recorded progress has already consumed.
-  if (key === undefined && value.completedPasses < input.completedPasses) return;
-  if (headSha !== input.subject.headSha || value.completedPasses !== input.completedPasses) {
-    refuseExtraPass("Bind the additional judgment to the current standard-lane head, logical count and next pass.");
-  }
-  return { choice: { kind: "extra-pass", passCount: value.completedPasses,
+  const refusedAfter = key !== undefined && input.refusedAfter?.producerId === value.precedingProducerId
+    ? input.refusedAfter : undefined;
+  return { choice: { kind: "extra-pass", passCount: refusedAfter?.completedPasses ?? value.completedPasses,
     precondition: { kind: "additional", precedingProducerId: value.precedingProducerId, targetBinding: binding(full) } },
     ...(key === undefined ? {} : { decisionKey: key }) };
+}
+
+function alreadyConsumedAdditionalPass(input: NativeExtraPassInput, value: { completedPasses: number; nextPass: number },
+  headSha: string | undefined): boolean {
+  if (input.lane !== "standard" || value.completedPasses >= input.completedPasses) return false;
+  return input.terminalLogicalPass === undefined ? value.nextPass === (input.nextLogicalPass ?? value.completedPasses + 1)
+    : headSha === input.subject.headSha && value.nextPass <= input.terminalLogicalPass;
 }
 
 /** Normalize full and targetless forms together, retaining the original full binding for new grants. */

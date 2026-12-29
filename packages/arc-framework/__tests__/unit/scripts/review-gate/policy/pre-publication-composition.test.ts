@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { scriptGitExec } from "../../../../helpers/git-exec-fake.js";
 
 import type { GitExec } from "../../../../../src/lib/git/exec.js";
 import { createRawGitExec } from "../../../../../src/lib/io-context.js";
@@ -35,18 +36,24 @@ const firstBase = "b".repeat(40);
 const secondBase = "c".repeat(40);
 
 describe("pre-publication diff base", () => {
+  const baseTipSha = "d".repeat(40);
+  function mergeBaseExec(stdout: string): GitExec {
+    return scriptGitExec([
+      { match: ["rev-parse", "--is-shallow-repository"], responses: [{ stdout: "false" }] },
+      { match: ["cat-file", "--batch-check"], responses: [{ stdout: `${baseTipSha} commit 100\n${headSha} commit 100` }] },
+      { match: ["merge-base", "--all", baseTipSha, headSha], responses: [{ stdout }] },
+    ]).exec;
+  }
+
   it("accepts the sole best ancestor for both exact target paths", async () => {
-    const exec: GitExec = vi.fn(async () => ({ stdout: `${firstBase}\n` }));
-    await expect(resolvePrePublicationDiffBase({ exec, cwd: "/repo", baseRef, headSha }))
+    const exec = mergeBaseExec(firstBase);
+    await expect(resolvePrePublicationDiffBase({ exec, cwd: "/repo", baseTipSha, headSha }))
       .resolves.toBe(firstBase);
-    expect(exec).toHaveBeenCalledWith(
-      "git", ["merge-base", "--all", "refs/heads/main", headSha], { cwd: "/repo" },
-    );
   });
 
   it("refuses a criss-cross history with two best ancestors", async () => {
-    const exec: GitExec = vi.fn(async () => ({ stdout: `${firstBase}\n${secondBase}\n` }));
-    await expect(resolvePrePublicationDiffBase({ exec, cwd: "/repo", baseRef, headSha }))
+    const exec = mergeBaseExec(`${firstBase}\n${secondBase}`);
+    await expect(resolvePrePublicationDiffBase({ exec, cwd: "/repo", baseTipSha, headSha }))
       .rejects.toMatchObject({
         name: LocalTargetDerivationError.name,
         code: "invalid-input",

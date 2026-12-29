@@ -22,6 +22,7 @@ import {
 import { renderLocalEvaluatorInstructions } from "../policy/local-evaluator-instructions.js";
 import type { LocalReviewGuidance } from "../policy/local-review-guidance.js";
 import type { FixedFindingPointer } from "./fixed-finding-pointers.js";
+import { orderedReviewDifference, type OrderedReviewInput } from "../../../lib/git/review-read-input.js";
 
 export interface LocalReviewPreparation {
   persistedVersion: number;
@@ -29,6 +30,22 @@ export interface LocalReviewPreparation {
   sourceRef: string;
   sourceDigest: string;
   reviewRoot: string;
+}
+
+/** describe the exact source scope supplied with a comparison-ordered read */
+export function describeOrderedLocalReview(input: OrderedReviewInput | undefined, instructions: string): string {
+  if (input === undefined) return instructions;
+  const difference = orderedReviewDifference(input);
+  const [from, to] = difference.trees;
+  const [startingHead, head] = difference.commits;
+  const whole = "wholeChange" in input
+    ? `Review the whole change with git diff ${input.wholeChange.join(" ")} --, and review the tree difference below.\n`
+    : "";
+  const conflicts = difference.conflictedPaths.map(path => `- ${JSON.stringify(path)}`);
+  return [instructions, whole + "Review the entire tree difference with "
+    + `git diff --no-renames --no-relative --no-ext-diff --ignore-submodules=none ${from} ${to} --. `
+    + `The commits ${startingHead}..${head} are context. Use the detached checkout for the full source.`,
+    ...(conflicts.length === 0 ? [] : ["Review each conflicted path, including paths without a difference hunk:", ...conflicts])].join("\n\n");
 }
 
 /** Project only immutable source coordinates into the evaluator payload. */
@@ -51,11 +68,12 @@ export function createLocalReviewSourcePayload(
 function localReviewerInstructions(
   guidance: LocalReviewGuidance,
   source: LocalReviewSource,
-  incrementalBasis?: "fix-check" | "delta-check",
+  incrementalBasis?: "fix-check" | "delta-check" | "ordered-read",
   fixedFindingPointers: readonly FixedFindingPointer[] = [],
+  boundedFixRead = false,
 ): string {
   return [
-    localReviewScopeInstructions(guidance, source, incrementalBasis, fixedFindingPointers),
+    localReviewScopeInstructions(guidance, source, incrementalBasis, fixedFindingPointers, boundedFixRead),
     renderLocalEvaluatorInstructions(source.materializationRef),
   ].join("\n\n");
 }
@@ -63,8 +81,9 @@ function localReviewerInstructions(
 function localReviewScopeInstructions(
   guidance: LocalReviewGuidance,
   source: LocalReviewSource,
-  incrementalBasis: "fix-check" | "delta-check" | undefined,
+  incrementalBasis: "fix-check" | "delta-check" | "ordered-read" | undefined,
   fixedFindingPointers: readonly FixedFindingPointer[],
+  boundedFixRead: boolean,
 ): string {
   const instructions = `${guidance.reviewerInstructions}\n\n`
     + "For each finding in your report, include a Fails: line naming the supplied rubric item it fails, in the rubric's "
@@ -77,6 +96,9 @@ function localReviewScopeInstructions(
         + "locations.",
       ...fixedFindingPointers.map(({ locus }) => `- ${locus}`),
     ].join("\n\n");
+  if (incrementalBasis === "ordered-read" || boundedFixRead) {
+    return instructions + "\n\n" + boundedReviewInstructions(scope, incrementalBasis === "ordered-read");
+  }
   const findings = scope.requiredFindings.length === 0
     ? "No earlier material finding requires re-examination."
     : "Re-examine the earlier material findings "
@@ -85,19 +107,29 @@ function localReviewScopeInstructions(
         .join(", ")
       + " at their original loci, including loci outside the changed lines. For propagation and completeness, check whether the defect each"
       + " describes recurs elsewhere in the complete change set, beyond this pass's range.";
-  return `${instructions}\n\n`
-    + `Incremental correction pass. The requested change set for this pass is `
+  const coverage = `Incremental correction pass. The requested change set for this pass is `
     + `${scope.predecessorHeadSha}..${scope.headSha}: review that range completely, and apply the coverage and `
     + `clean rules to it. The changes from ${source.diffBaseSha} to ${scope.predecessorHeadSha} were covered by the `
     + `earlier passes in this review's recorded coverage chain; do not re-review them. `
     + (scope.basisHeadSha === scope.predecessorHeadSha ? ""
-      : `Earlier incremental passes covered the changes from ${scope.basisHeadSha} to ${scope.predecessorHeadSha}. `)
+      : `Earlier incremental passes covered the changes from ${scope.basisHeadSha} to ${scope.predecessorHeadSha}. `);
+  return `${instructions}\n\n${coverage}`
     + `${findings} `
     + (incrementalBasis === "delta-check" ? "Apply three inspection axes to the reviewed range. "
       : "Apply four fix-check axes to every repair. Closure: establish that the reported defect is resolved. ")
     + "Behavioral grounding: verify the repaired behavior with source and executable evidence, rather than edit shape alone. "
     + "Propagation and completeness: perform a sibling sweep for the same defect across the complete change set "
     + "and check every affected path. New failure: inspect the repair for introduced regressions and failure paths.";
+}
+
+function boundedReviewInstructions(scope: NonNullable<LocalReviewSource["correctionScope"]>, ordered: boolean): string {
+  const input = ordered ? "the supplied comparison" : `the range ${scope.predecessorHeadSha}..${scope.headSha}`;
+  const instructions = `Report findings only for ${input}. Use the full source as context. `
+    + "If a repair did not hold, report a new finding and cite the original producer and finding ID.";
+  if (scope.requiredFindings.length === 0) return instructions;
+  return [instructions, "Approved repairs covered by this read:",
+    ...scope.requiredFindings.map(({ producerId, findingId, locus }) => `- ${producerId} / ${findingId} at ${locus}`),
+  ].join("\n\n");
 }
 
 /**
@@ -118,7 +150,8 @@ export async function publishLocalReviewPreparation(
     now(): string;
     cleanupTtlMs: number;
     guidance: LocalReviewGuidance;
-    incrementalBasis?: "fix-check" | "delta-check";
+    incrementalBasis?: "fix-check" | "delta-check" | "ordered-read";
+    boundedFixRead?: boolean;
     fixedFindingPointers?: readonly FixedFindingPointer[];
   },
 ): Promise<LocalReviewPreparation> {
@@ -161,7 +194,8 @@ export async function publishLocalReviewPreparation(
     sourceDigest: source.sourceDigest,
     guidance: dependencies.guidance.projection,
     guidanceDigest: dependencies.guidance.guidanceDigest,
-    reviewerInstructions: localReviewerInstructions(dependencies.guidance, source, dependencies.incrementalBasis, dependencies.fixedFindingPointers),
+    reviewerInstructions: localReviewerInstructions(dependencies.guidance, source, dependencies.incrementalBasis,
+      dependencies.fixedFindingPointers, dependencies.boundedFixRead),
     target: admission.target,
     requirement: admission.requirement,
     request: admission.carrier.request,

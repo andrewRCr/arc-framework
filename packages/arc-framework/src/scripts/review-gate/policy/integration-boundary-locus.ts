@@ -883,3 +883,16 @@ export function createStandardReviewReservation(input: StandardReviewReservation
     }),
   });
 }
+
+
+/** reserve the first hosted read at a singleton's exact publication head */
+export function createSingletonStandardReviewReservation(input: {
+  ownerUid: string; repository: string; headSha: string; sourceId: string; sources: readonly string[];
+  obligation: z.input<typeof StandardReviewObligationProjectionSchema>;
+}): StandardReviewReservationV1 {
+  const fields = { schemaVersion: 1, semanticsVersion: "standard-review-reservation/v1", sources: input.sources,
+    target: { kind: "pinned-head", repository: input.repository, headSha: input.headSha }, obligation: input.obligation };
+  return StandardReviewReservationV1Schema.parse({ ...fields, reservationId: canonicalDigest({
+    domain: "arc.standard-review.singleton-reservation/v1", ownerUid: input.ownerUid, source: input.sourceId, ...fields,
+  }) });
+}

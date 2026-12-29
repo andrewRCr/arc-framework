@@ -4,6 +4,7 @@ import { reviewEvidenceFixture, privateMemberEvidenceFixture } from "../../../..
 
 import { frontlineOutcome, localOutcome } from "../../../../../../fixtures/review-outcome.js";
 import { ApprovedDispositionRecordSchema } from "../../../../../../../src/scripts/review-gate/core/advisory-records.js";
+import { createDispositionSet } from "../../../../../../../src/scripts/review-gate/core/dispositions.js";
 import { bindReviewSourceReference } from "../../../../../../../src/scripts/review-gate/core/review-source-reference.js";
 import { ReviewOutcomeSchema } from "../../../../../../../src/lib/store/kinds/review/outcome/schema.js";
 
@@ -13,6 +14,14 @@ const member = { kind: "delivery-member", planId: "123e4567-e89b-42d3-a456-42661
 
 
 describe("review evidence envelopes", () => {
+  it("reads a singleton response bound to an exact unit generation and head", () => {
+    const binding = { kind: "singleton", singleton: {
+      workUnit: "example", uid: "14bc6336-193b-4d7a-9380-1b4ca79a714b", headSha: "c".repeat(40),
+    } };
+    const value = { ...reviewEvidenceFixture(), binding };
+    expect(parseReviewEvidence(JSON.stringify(value))?.binding).toEqual(binding);
+  });
+
   it.each([null, { kind: "candidate", candidate },
     { kind: "errand", errand: { key: "example", claimId: "claim-1", branch: "fix/example" } },
     { kind: "delivery-member", deliveryMember: member },
@@ -23,6 +32,18 @@ describe("review evidence envelopes", () => {
   it("parses the Candidate-owned private-member binding with a production frontline context", () => {
     const { value } = privateMemberEvidenceFixture();
     expect(parseReviewEvidence(JSON.stringify(value))).toEqual(JSON.parse(JSON.stringify(value)));
+  });
+  it.each(["candidate-member", "delivery-member"] as const)("requires verification scope on a %s approval", kind => {
+    const { value: privateMember } = privateMemberEvidenceFixture();
+    const value = kind === "candidate-member" ? privateMember
+      : { ...reviewEvidenceFixture(), binding: { kind, deliveryMember: member } };
+    const { dispositionSetId, proposedVerification, ...fields } = value.dispositionSet;
+    expect(proposedVerification).toBeDefined();
+    const dispositionSet = createDispositionSet(fields);
+    const approval = { ...value.approval, dispositionSetId: dispositionSet.dispositionSetId };
+    expect(dispositionSet.dispositionSetId).not.toBe(dispositionSetId);
+    expect(parseReviewEvidence(JSON.stringify({ ...value, dispositionSet, approval }))).toBeNull();
+    expect(parseReviewEvidence(JSON.stringify(value))?.dispositionSet.proposedVerification).toBe(proposedVerification);
   });
   it.each(["approver", "approval-set", "set-id", "result-digest", "pending-successor"] as const)(
     "refuses an inconsistent %s", (field) => {

@@ -31,6 +31,28 @@ function withdrawal(value: ReviewDecision, decidedBy: string | null = value.deci
     choice: { kind: "withdrawal", decisionKey: reviewDecisionKey(value) }, basis: null });
 }
 
+function heldPass(own = owner, basis: Extract<ReviewDecision["choice"], { kind: "held-additional-pass" }>["basis"]
+  = { kind: "producer", producerId: "producer-1" }, completedPasses = 1): ReviewDecision {
+  const headSha = "a".repeat(40);
+  return ReviewDecisionSchema.parse({ ...terminusDecision(), basis: null,
+    subject: { headSha, subjectDigest: null, lineage: { kind: "head-bound", vehicleKind: "singleton",
+      vehicleIdentity: own.type === "work-item" ? own.uid : undefined, headSha } },
+    choice: { kind: "held-additional-pass", owner: own, repositoryId: "project", vehicle: "singleton",
+      generation: 1, completedPasses, basis },
+  });
+}
+
+function zeroPassStop(): ReviewDecision {
+  const headSha = "a".repeat(40);
+  const baseTipSha = "b".repeat(40);
+  const pair = { headSha, diffBaseSha: baseTipSha };
+  return ReviewDecisionSchema.parse({ ...heldPass(), basis: { passCount: 0 },
+    choice: { kind: "accepted-stop", offer: { owner, repositoryId: "project", vehicle: "singleton", branch: "review-work",
+      baseRef: "main", baseTipSha, pair, passCount: 0, fixes: [], withdrawals: [] },
+      pair, covers: "The remaining risk.", reason: "Accept it." },
+  });
+}
+
 describe("decision write check", () => {
   it.each(["decision", "outcome"] as const)("requires conflict resolution before using related %s history", async (kind) => {
     const producer = ReviewOutcomeSchema.parse(localOutcome());
@@ -51,6 +73,23 @@ describe("decision write check", () => {
     expect(await check(value, [], `sha256:${"f".repeat(64)}`)).toEqual(expect.arrayContaining([
       expect.objectContaining({ rule: "review.decision.key" }),
     ]));
+  });
+  it("refuses a held additional pass written under a different work-item generation", async () => {
+    const value = heldPass(otherOwner);
+    expect(await check(value)).toEqual([expect.objectContaining({ rule: "review.decision.hold-owner" })]);
+  });
+  it("requires the exact recorded basis of a new held pass", async () => {
+    const stop = zeroPassStop();
+    const value = heldPass(owner, { kind: "accepted-stop", decisionKey: reviewDecisionKey(stop) }, 0);
+    expect(await check(value)).toMatchObject([{ rule: "review.decision.hold-basis" }]);
+    expect(await check(value, [decisionRecord(stop)])).toEqual([]);
+    const unlaunched = ReviewOutcomeSchema.parse(localOutcome());
+    expect(await check(heldPass(owner, { kind: "producer", producerId: unlaunched.attemptId }), [outcomeRecord(unlaunched)]))
+      .toMatchObject([{ rule: "review.decision.hold-basis" }]);
+  });
+  it("excludes a held pass from generic withdrawal", async () => {
+    const value = heldPass();
+    expect(await check(withdrawal(value), [decisionRecord(value)])).toMatchObject([{ rule: "review.decision.hold-withdrawal" }]);
   });
   it("requires a withdrawal to name a non-withdrawal decision on the same work item", async () => {
     const target = terminusDecision();
@@ -83,18 +122,28 @@ describe("decision write check", () => {
     ]));
     expect(await check(value, [outcomeRecord(producer)])).toEqual([]);
   });
-  it.each(["repository", "lane", "lineage", "pass", "head", "producer-key"] as const)(
+  it("binds a findings redo at logical pass two after one completed pass", async () => {
+    const failed = ReviewOutcomeSchema.parse(localOutcome({ outcome: "terminal-failure" }));
+    const producer = ReviewOutcomeSchema.parse(localOutcome({ logicalPass: 2, outcome: "findings", findings: [{
+      findingId: "finding-1", severity: "major", locus: "src/main.ts:1", evidenceUrlOrId: "finding:1", sourceOrdinal: 1,
+    }] }));
+    const proposed = approvedFixDecision(producer);
+    if (proposed.choice.kind !== "extra-pass" || proposed.choice.precondition.kind !== "approved-fix") throw new Error("expected approved fix");
+    const decision = ReviewDecisionSchema.parse({ ...proposed, choice: { ...proposed.choice, passCount: 1,
+      precondition: { ...proposed.choice.precondition, exhaustedPassCount: 1 } } });
+    expect(await check(decision, [outcomeRecord(failed), outcomeRecord(producer)])).toEqual([]);
+  });
+  it.each(["repository", "lane", "lineage", "head", "producer-key"] as const)(
     "refuses an approved-fix grant with a mismatched %s", async (changed) => {
       const producer = ReviewOutcomeSchema.parse(hostedOutcome());
       const base = approvedFixDecision(producer);
       if (base.choice.kind !== "extra-pass" || base.choice.precondition.kind !== "approved-fix") throw new Error("expected approved fix");
       const origin = changed === "head" ? "e".repeat(40) : producer.target.headSha;
-      const count = changed === "pass" ? 2 : 1;
       const value = ReviewDecisionSchema.parse({ ...base, lane: changed === "lane" ? "frontline" : base.lane,
         subject: { ...base.subject, headSha: origin, lineage: changed === "lineage"
           ? { kind: "candidate", candidateId: `sha256:${"e".repeat(64)}` } : base.subject.lineage },
-        choice: { ...base.choice, passCount: count, precondition: { ...base.choice.precondition,
-          exhaustedPassCount: count, originatingHeadSha: origin,
+        choice: { ...base.choice, precondition: { ...base.choice.precondition,
+          originatingHeadSha: origin,
           repositoryId: changed === "repository" ? "another-project" : producer.target.repositoryId,
           producerId: changed === "producer-key" ? reviewOutcomeKey(producer) : producer.attemptId } } });
       expect(await check(value, [outcomeRecord(producer)])).toEqual(expect.arrayContaining([

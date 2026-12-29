@@ -3,10 +3,32 @@
 import { describe, expect, it } from "vitest";
 
 import { handleReviewChecksAwait, type ReviewChecksAwaitOptions } from "../../../src/handlers/review.js";
+import { createProductionSchemaRegistry } from "../../../src/production-schema-registry.js";
 
 const configuredTiming = async () => ({
   "review.checks_await_timeout_seconds": "900",
   "review.checks_await_initial_poll_interval_seconds": "5",
+});
+
+it.each([
+  { state: "pending", nextAction: "await" },
+  { state: "unavailable", nextAction: "retry", cause: "provider", detail: "The host is unavailable." },
+] as const)("validates the printed $state check wait against its registered schema", async observation => {
+  const output: string[] = [];
+  const headSha = "a".repeat(40);
+  await handleReviewChecksAwait({ repository: "owner/repo", pullRequest: "42", headSha }, {
+    readTimingSettings: configuredTiming,
+    awaitChecks: async () => ({
+      schemaVersion: 1, mode: "review-checks-await", repository: "owner/repo", pullRequest: 42, headSha,
+      ...observation, checks: [{ name: "merge-ok", state: "pending" }], diagnosticFailures: [], elapsedMs: 500,
+    }),
+    write: text => output.push(text),
+    setExitCode: code => { throw new Error(`Unexpected exit code ${code}`); },
+  });
+
+  const printed: unknown = JSON.parse(output.join(""));
+  expect(printed).toMatchObject({ state: observation.state, continuation: { argv: expect.any(Array) } });
+  expect(createProductionSchemaRegistry().get("review-checks-await-result")?.parse(printed)).toEqual(printed);
 });
 
 describe("handleReviewChecksAwait exact-target log stops", () => {

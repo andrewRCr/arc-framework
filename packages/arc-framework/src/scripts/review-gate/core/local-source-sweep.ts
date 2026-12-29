@@ -17,6 +17,7 @@ export interface LocalSourceSweepDependencies {
   readReceipts(targetId: string): Promise<ForwardReceiptLedger>;
   /** Selected native completion authority; repository cleanup retains receipt-ledger checks. */
   isComplete?(state: LocalReviewState): Promise<boolean>;
+  keepExpired?(state: LocalReviewState): Promise<boolean>;
   release(operationId: string): Promise<void>;
   now(): string;
 }
@@ -54,6 +55,7 @@ export async function sweepLocalReviewSources(
     }
     const updatedAt = Date.parse(state.updatedAt);
     if (!Number.isFinite(updatedAt) || now < updatedAt + state.cleanupTtlMs) continue;
+    if (await dependencies.keepExpired?.(state) === true) continue;
     await dependencies.release(operationId);
     reaped.push({ operationId, reason: "terminally-expired" });
   }

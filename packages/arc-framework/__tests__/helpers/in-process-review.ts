@@ -4,6 +4,7 @@ import type { EvaluatorDisclosure } from "../../src/scripts/review-gate/core/eva
 import { withReviewReport } from "../fixtures/review-report-input.js";
 
 import {
+  handleReviewChunkingResolve,
   handleReviewLocalAttest,
   handleReviewLocalPrepare,
   handleReviewReduce,
@@ -15,8 +16,6 @@ import { prepareLocalReview } from "../../src/scripts/review-gate/runtime/local-
 import { createLocalPrepareDependencies } from "../../src/scripts/review-gate/runtime/local-prepare-composition.js";
 import { reduceReviewCommand } from "../../src/scripts/review-gate/runtime/reduce-command.js";
 import { createReduceDependencies } from "../../src/scripts/review-gate/runtime/reduce-composition.js";
-import { respondToReviewCommand } from "../../src/scripts/review-gate/runtime/respond-command.js";
-import { createRespondDependencies } from "../../src/scripts/review-gate/runtime/respond-composition.js";
 import { makeGitExec } from "./integration.js";
 import type { ReviewInvocationOptions } from "../../src/scripts/review-gate/runtime/invocation.js";
 
@@ -57,6 +56,8 @@ async function invoke(
  * the built CLI's process start, the dominant cost of a review command, is skipped.
  */
 export const inProcessReview = {
+  size: (root: string, request: unknown, invocation: ReviewInvocationOptions = {}): Promise<InProcessReviewEnvelope> => invoke(root, request,
+    (boundary) => handleReviewChunkingResolve("-", boundary, undefined, invocation)),
   prepare: (root: string, request: unknown, invocation: ReviewInvocationOptions = {}): Promise<InProcessReviewEnvelope> => invoke(root, request, (boundary) =>
     handleReviewLocalPrepare("-", { ...boundary, prepare: (input) =>
       prepareLocalReview(input, createLocalPrepareDependencies({ ...invocation, cwd: root, exec: makeGitExec(root) })) })),
@@ -66,9 +67,9 @@ export const inProcessReview = {
   reduce: (root: string, request: unknown, invocation: ReviewInvocationOptions = {}): Promise<InProcessReviewEnvelope> => invoke(root, request, (boundary) =>
     handleReviewReduce("-", { ...boundary, reduce: (input) =>
       reduceReviewCommand(input, createReduceDependencies({ ...invocation, cwd: root, exec: makeGitExec(root) })) })),
+  // the handler's own respond, which names a recorded fix's next look from the lane at the fix head
   respond: (root: string, request: unknown, invocation: ReviewInvocationOptions = {}): Promise<InProcessReviewEnvelope> => invoke(root, withReviewReport(request), (boundary) =>
-    handleReviewRespond("-", { ...boundary, respond: (input) =>
-      respondToReviewCommand(input, createRespondDependencies({ ...invocation, cwd: root, exec: makeGitExec(root) })) })),
+    handleReviewRespond("-", boundary, undefined, { ...invocation, exec: makeGitExec(root) })),
 };
 
 /** The fields of a prepared local review that its result must bind. */

@@ -396,7 +396,9 @@ describe("Errand review status", () => {
     const pending = await readRoutedObligation(root, exec, target, 42);
     expect(pending).toEqual({
       state: "review-required",
-      detail: "The exact Errand standard-review lane is not settled.",
+      scope: "errand",
+      detail: "Await the codex-pr review already requested on this pull request.",
+      awaitAction: { schemaVersion: 1, handle },
     });
 
     await recordHostedAwaitAttempt(store, {
@@ -529,7 +531,7 @@ describe("Errand review status", () => {
     await git(root, ["switch", branch]);
     await expect(readRoutedObligation(root, exec, target, 42)).resolves.toMatchObject({
       state: "review-required",
-      detail: "No standard review is recorded for this Errand head.",
+      detail: "Request the first standard review from codex-pr on the pull request.",
     });
 
     await mkdir(join(root, ".arc", "system"), { recursive: true });
@@ -957,6 +959,7 @@ describe("Errand review status", () => {
       [errand.slug]: serializeTransientIdentityRecord(errand),
       [routing.slug]: serializeTransientIdentityRecord(routing),
     });
+    await git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     const openCheckout = async (kind: "errand" | "housekeep", slug: string, claimId: string): Promise<string> => {
       const checkout = `${root}-${slug}`;
       await git(root, ["worktree", "add", "-b", `chore/${slug}`, checkout, "HEAD"]);
@@ -1014,7 +1017,7 @@ describe("Errand review status", () => {
     await expect(resolveStandard(errandRoot, [], null)).resolves.toMatchObject({
       state: "awaiting-change-request", nextAction: "open-change-request",
       diagnostics: expect.arrayContaining([{ code: "source-awaits-change-request",
-        message: expect.stringMatching(/first.*arc review resolve -.*Errand's own checkout.*ready \/ hosted-request.*action unchanged.*arc review status --target <targetRef>.*review-hosted-request.*action unchanged/u) }]),
+        message: expect.stringMatching(/Open it with `arc review change-request open --head-ref <branch> --head-sha [0-9a-f]{40} --title-file <title-file> --body-file <body-file> --source codex-pr`; an Errand adds `-` and gives it this review request on stdin\. Follow the result's continuation to the first hosted request\.$/u) }]),
     });
     await expect(resolveStandard(errandRoot)).resolves.toMatchObject({
       state: "ready", nextAction: "hosted-request",

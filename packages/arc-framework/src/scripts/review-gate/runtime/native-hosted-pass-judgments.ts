@@ -6,6 +6,7 @@ import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import type { LaneProgressState } from "../core/operation-state-schema.js";
 import type { ReviewOperationStateStore } from "../core/ports.js";
+import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
 import { readCandidateInheritedLaneProgress } from "../lane-progress.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { resolveNativeInvocationExtraPassJudgment } from "./native-extra-pass.js";
@@ -14,6 +15,9 @@ import type { ReviewPolicyCommandRequest } from "../policy/review-policy-driver.
 
 type StandardGrantRequest = Pick<ReviewPolicyCommandRequest, "target" | "ceilingOverride" | "additionalPassAuthorization">
   & { coverage?: "complete" | "incremental" };
+
+type HostedLaunchCapacity = Pick<LaunchedReviewPassProgress, "completedPasses" | "next">
+  & Partial<Pick<LaunchedReviewPassProgress, "terminal" | "refusedAfter">>;
 
 interface HostedPassJudgmentContext extends ReviewInvocationInput {
   operationStore: ReviewOperationStateStore;
@@ -32,8 +36,9 @@ export async function createHostedPassJudgmentContext(input: HostedPassJudgmentC
     ancestors: supersessionAncestors,
   });
   return { supersessionAncestors, inheritedProgress,
-    resolveGrants: <Request extends StandardGrantRequest>(request: Request, progress: LaneProgressState | null) => composeHostedGrants(input,
-      request, (progress?.completedPasses ?? 0) + inheritedProgress.inheritedCompletedPasses) };
+    resolveGrants: <Request extends StandardGrantRequest>(request: Request, progress: LaneProgressState | null,
+      launched?: HostedLaunchCapacity) => composeHostedGrants(input, request,
+      launched?.completedPasses ?? (progress?.completedPasses ?? 0) + inheritedProgress.inheritedCompletedPasses, launched) };
 }
 
 async function readHostedSupersessionAncestors(input: HostedPassJudgmentContext): Promise<readonly CandidateSupersessionAncestor[]> {
@@ -46,18 +51,20 @@ async function readHostedSupersessionAncestors(input: HostedPassJudgmentContext)
 }
 
 async function composeHostedGrants<Request extends StandardGrantRequest>(input: HostedPassJudgmentContext, request: Request,
-  completedPasses: number): Promise<Request> {
+  completedPasses: number, launched?: HostedLaunchCapacity): Promise<Request> {
   if (input.operationStore.stateOffBranch !== true) return request;
   const facts = input.operationStore.nativeFacts;
   if (facts === undefined) throw new Error("Restore the selected native review facts and retry the hosted request.");
   const listing = await facts.decisions.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
   if (request.ceilingOverride === undefined && request.additionalPassAuthorization === undefined
-    && !listing.records.some(({ value }) => value.lane === "standard" && value.choice.kind === "extra-pass"
-      && value.choice.precondition.kind !== "approved-fix")) return request;
+    && !listing.records.some(({ value }) => value.lane === "standard" && (value.choice.kind === "held-additional-pass"
+      || (value.choice.kind === "extra-pass" && value.choice.precondition.kind !== "approved-fix")))) return request;
   const resolved = await resolveNativeInvocationExtraPassJudgment(input, facts, { repositoryId: input.repositoryId,
     subject: { lineage: input.lineage, headSha: input.reviewTarget.headSha, subjectDigest: input.decisionSubjectDigest },
-    lane: "standard", completedPasses, policyTarget: request.target,
+    lane: "standard", completedPasses, nextLogicalPass: launched?.next, terminalLogicalPass: launched?.terminal,
+    refusedAfter: launched?.refusedAfter,
+    policyTarget: request.target,
     ceilingOverride: request.ceilingOverride, additionalPassAuthorization: request.additionalPassAuthorization });
   const { lane, ...projected } = projectNativePolicyGrants({ target: request.target, lane: "standard" as const,
     ceilingOverride: request.ceilingOverride, additionalPassAuthorization: request.additionalPassAuthorization }, resolved,

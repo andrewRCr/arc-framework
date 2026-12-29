@@ -18,10 +18,16 @@ function reaches(value: ReviewDecision, input: NativeExtraPassInput): boolean {
   if (binding.kind === "policy-target") {
     const matchesRepository = precondition.kind === "ceiling" ? binding.repository === input.policyTarget.repository
       : binding.repository.toLowerCase() === input.policyTarget.repository.toLowerCase();
-    if (!matchesRepository || binding.pullRequest !== input.policyTarget.pullRequest) return false;
+    // a limit approval given before the change had a pull request holds for the one its head opens
+    const beforePullRequest = binding.pullRequest === null && precondition.kind === "ceiling" && value.subject.lineage.kind === "head-bound";
+    if (!matchesRepository || (binding.pullRequest !== input.policyTarget.pullRequest && !beforePullRequest)) return false;
   }
-  if (precondition.kind === "additional") return choice.passCount === input.completedPasses
-    && value.subject.headSha !== null && value.subject.headSha === input.subject.headSha;
+  if (precondition.kind === "additional") {
+    const beforeRefusal = input.refusedAfter?.producerId === precondition.precedingProducerId
+      && input.refusedAfter.completedPasses === choice.passCount;
+    return (choice.passCount === input.completedPasses || beforeRefusal)
+      && value.subject.headSha !== null && value.subject.headSha === input.subject.headSha;
+  }
   if (input.completedPasses !== choice.passCount && input.completedPasses !== choice.passCount + 1) return false;
   return value.lane === "standard" && value.subject.lineage.kind === "candidate"
     || value.subject.headSha === input.subject.headSha;

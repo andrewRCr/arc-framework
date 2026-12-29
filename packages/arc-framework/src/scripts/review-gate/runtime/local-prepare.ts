@@ -4,30 +4,30 @@ import { countCompleteLogicalPasses } from "../lane-progress.js";
 import { assertReservedLocalObligation, confirmReservedLocalReplay } from "./local-reserved-obligation.js";
 import type { ConfirmResponseHeadContinuation } from "../core/response-head-continuation.js";
 import type { FixedFindingPointer } from "../core/fixed-finding-pointers.js";
+import type { OrderedLocalRead } from "../../../lib/git/review-read-input.js";
 import { z } from "zod";
 import { requireNativeReviewDecisionReferences } from "../policy/review-grant-references.js";
 
 import { canonicalize } from "../../../lib/kernel/index.js";
 
-import type { LocalTargetConfirmation } from "../hosts/local/repository-target.js";
+import { LocalTargetDerivationError, type LocalTargetConfirmation } from "../hosts/local/repository-target.js";
+import { bindLocalPrepareObservation } from "./local-prepare-observation.js";
 import type { LocalReviewPolicyBindingResolution } from "../policy/local-review-policy.js";
+import type { NextPassFacts } from "../policy/next-pass-facts-schema.js";
 import type { LocalReviewGuidance } from "../policy/local-review-guidance.js";
 import type { ReviewMethodActivity, ReviewAssuranceInput } from "../policy/assurance-schema.js";
 import { resolveReviewRouting } from "../policy/routing.js";
-import { LocalReviewRoutingInputSchema } from "../policy/routing-schema.js";
 import { projectStandardReviewObligation } from "../policy/standard-review-projection.js";
 import type { StandardReviewObligationProjection } from
   "../policy/standard-review-projection-schema.js";
 import {
   projectReviewPolicyAttempt,
-  ReviewLaneJudgmentSchema,
   type ReviewLaneJudgment,
   type ReviewPolicyCommandRequest,
+  type ReviewPolicyRequest,
 } from "../policy/review-policy-driver.js";
 import { createReviewRequirement } from "../core/gate-contract-v2.js";
 import {
-  GitObjectIdSchema,
-  ReviewIdentifierSchema,
   type ReviewTarget,
 } from "../core/gate-contract-v2-schema.js";
 import {
@@ -38,6 +38,7 @@ import {
 } from "../core/local-operation.js";
 import {
   createLocalReviewSourcePayload,
+  describeOrderedLocalReview,
   publishLocalReviewPreparation,
   type LocalReviewPreparation,
 } from "../core/local-prepare.js";
@@ -69,13 +70,9 @@ import {
   recordLocalPendingAttempt,
   readCandidateInheritedLaneProgress,
 } from "../lane-progress.js";
-import {
-  StandardDeliveryLocalReviewAdmissionSchema,
-  type DeliveryLocalReviewAdmission,
-} from "../policy/delivery-local-review-admission.js";
+import type { DeliveryLocalReviewAdmission } from "../policy/delivery-local-review-admission.js";
 import type { ReviewScopeMode } from "../core/review-primitives.js";
 import {
-  LocalReviewCoverageAdmissionSchema,
   type LocalReviewCoverageSelectionAction,
   type LocalReviewCoverageAdmission,
 } from "../core/local-review-coverage.js";
@@ -86,63 +83,19 @@ import {
   sharedLogicalPassCoverageMatches,
 } from "../policy/local-review-coverage-selection.js";
 import { cleanupExpired, retryLaneOwnerConflicts } from "./local-prepare-retry.js";
-import { LocalPrepareCommandError } from "./local-prepare-error.js";
-import { completedReplayAttemptMatches, localReplayAdmissionMatches, localRequestScope, replayAttemptCoverage, resolveStablePendingLocalReplay,
+import { LocalPrepareCommandError, localPrepareDiagnostics as diagnostics, unavailableLocalPreparation } from "./local-prepare-error.js";
+import { ReviewDriverAdmissionError } from "../policy/review-execution-admission.js";
+import { completedReplayAttemptMatches, localReplayAdmissionMatches, localRequestScope, matchesLocalLaunchReplay, replayAttemptCoverage, resolveStableLocalReplay,
   type StablePendingReplayContext } from "./local-pending-replay.js";
-import { replayCompletedNativeLocalAdmission } from "./local-completed-replay.js";
+import { replayCompletedNativeLocalAdmission, replayEndedLocalLaunch } from "./local-completed-replay.js";
+import { LocalPrepareRequestSchema, type LocalPrepareRequest } from "./local-prepare-request.js";
+import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
+import { bindLocalLaunchReplay, localLaunchProgress, readLocalAttemptLaunch, readLocalReviewerDesign, type LocalLaunchAdmissionPort } from "./local-launch-admission.js";
+import { bindOrderedLocalRead, confirmLocalComparisonSelection, type LocalComparisonOrder } from "./local-ordered-read.js";
+export { LocalPrepareRequestSchema, type LocalPrepareRequest } from "./local-prepare-request.js";
 export { LocalPrepareCommandError } from "./local-prepare-error.js";
 
 const DEFAULT_LOCAL_REVIEW_FRESHNESS_MS = 24 * 60 * 60 * 1_000;
-
-export const LocalPrepareRequestSchema = z.strictObject({
-  schemaVersion: z.literal(1),
-  evaluatorIdentity: ReviewIdentifierSchema,
-  routingFacts: LocalReviewRoutingInputSchema,
-  freshnessMs: z.number().int().positive().optional(),
-  /** Exact head of the delivery member to review; absent reviews the work-unit branch. */
-  memberHeadObjectId: GitObjectIdSchema.optional(),
-  /** Exact standard-lane admission returned by delivery-member status. */
-  deliveryAdmission: StandardDeliveryLocalReviewAdmissionSchema.optional(),
-  /** Caller-held bounded judgment for a non-delivery standard-lane admission. */
-  policyJudgment: ReviewLaneJudgmentSchema.optional(),
-  /** Exact source-neutral coverage selected for a non-delivery local operation. */
-  coverageAdmission: LocalReviewCoverageAdmissionSchema.optional(),
-}).superRefine((request, context) => {
-  if (request.memberHeadObjectId !== undefined && request.deliveryAdmission === undefined) {
-    context.addIssue({
-      code: "custom",
-      path: ["memberHeadObjectId"],
-      message: "a member selector requires the exact delivery admission",
-    });
-  }
-  if (request.memberHeadObjectId !== undefined
-    && request.deliveryAdmission !== undefined
-    && request.memberHeadObjectId !== request.deliveryAdmission.vehicle.head) {
-    context.addIssue({
-      code: "custom",
-      path: ["memberHeadObjectId"],
-      message: "member selector must match the exact delivery admission",
-    });
-  }
-  if (request.deliveryAdmission !== undefined && request.policyJudgment !== undefined) {
-    context.addIssue({
-      code: "custom",
-      path: ["policyJudgment"],
-      message: "delivery admission already carries the exact standard-lane judgment",
-    });
-  }
-  if (request.deliveryAdmission !== undefined && request.coverageAdmission !== undefined) {
-    context.addIssue({
-      code: "custom",
-      path: ["coverageAdmission"],
-      message: "delivery admission already carries the exact local review coverage",
-    });
-  }
-});
-/** Pending preparation can replay the delivery admission read from operation state. */
-export type LocalPrepareRequest = Omit<z.infer<typeof LocalPrepareRequestSchema>, "deliveryAdmission"> & {
-  deliveryAdmission?: DeliveryLocalReviewAdmission;
-};
 
 type AssuranceComposition =
   | {
@@ -155,7 +108,8 @@ type AssuranceComposition =
   | { status: "refused"; diagnostics: readonly string[] };
 
 export interface LocalPrepareDependencies {
-  resolvePassJudgments?: (request: LocalPrepareRequest) => Promise<LocalPrepareRequest>;
+  launches?: LocalLaunchAdmissionPort;
+  resolvePassJudgments?: (request: LocalPrepareRequest, deriveTarget?: LocalPrepareDependencies["deriveTarget"]) => Promise<LocalPrepareRequest>;
   sweep(): Promise<void>;
   withLocalReviewLock<T>(action: () => Promise<T>): Promise<T>;
   withLaneOperationLock<T>(input: {
@@ -168,11 +122,15 @@ export interface LocalPrepareDependencies {
   readCurrentHeadSha(): Promise<string>;
   /** Configured review-policy source represented by this local carrier. */
   laneSourceId: string;
+  readBaseTip?: (baseRef: string) => Promise<string>;
+  readComparisonOrder?: (target: ReviewTarget, readBaseTip?: () => Promise<string>) => Promise<LocalComparisonOrder | undefined>;
+  ensureOrderedObjects?(target: ReviewTarget, baseTipSha: string, read: OrderedLocalRead): Promise<void>;
   deriveTarget(
     repositoryId: string,
     member?: LocalReviewMemberCoordinates,
+    readObservedBaseTip?: (baseRef: string) => Promise<string>,
   ): Promise<ReviewTarget>;
-  confirmTarget(target: ReviewTarget): Promise<LocalTargetConfirmation>;
+  confirmTarget(target: ReviewTarget, confirmed?: ReviewTarget): Promise<LocalTargetConfirmation>;
   resolveAuthority(
     evaluatorIdentity: string,
     memberHeadObjectId?: string,
@@ -205,23 +163,30 @@ export interface LocalPrepareDependencies {
   validatePolicyAdmission(input: {
     repositoryId: string;
     target: ReviewTarget;
+    readObservedBaseTip?: () => Promise<string>;
     lineage: LaneSubjectLineage;
     workUnitId?: string;
     hasStoredReservation?: boolean;
     standardReview: StandardReviewObligationProjection;
     completedPasses: number;
     completePasses: number;
+    passNumbers?: ReviewPolicyRequest["passNumbers"];
     attempts: ReviewPolicyCommandRequest["attempts"];
     terminalResponsePerformed: boolean;
     predecessorOperationId?: string;
+    predecessorLogicalPass?: number;
+    launchedLooks?: LaunchedReviewPassProgress["looks"];
     coverageAdmission?: LocalReviewCoverageAdmission;
     judgment?: ReviewLaneJudgment;
+    order?: LocalComparisonOrder;
+    localCodeReaderUnavailable?: true;
   }): Promise<
     | { readonly state: "ready"; readonly pass: number; readonly coverageAdmission: LocalReviewCoverageAdmission;
-        readonly incrementalBasis?: "fix-check" | "delta-check" }
+        readonly incrementalBasis?: "fix-check" | "delta-check" | "ordered-read"; readonly boundedFixRead?: boolean }
     | {
         readonly state: "coverage-required";
         readonly action: LocalReviewCoverageSelectionAction;
+        readonly nextPassFacts?: NextPassFacts;
       }
   >;
   readReservedWorkUnitObligation(
@@ -252,21 +217,6 @@ export interface LocalPrepareDependencies {
   now(): string;
 }
 
-function diagnostics(messages: readonly string[]) {
-  return messages.map((message) => ({ code: "local-prepare", message }));
-}
-
-function unavailableLocalPreparation(messages: readonly string[]) {
-  return LocalPrepareEnvelopeSchema.parse({
-    schemaVersion: 1,
-    mode: "review-local-prepare",
-    diagnostics: diagnostics(messages),
-    state: "unavailable",
-    nextAction: "operator-repair",
-    payload: {},
-  });
-}
-
 type PendingLocalReplayInput = StablePendingReplayContext & {
   dependencies: LocalPrepareDependencies;
 };
@@ -287,7 +237,8 @@ async function selectLocalReplayAttempt(input: PendingLocalReplayInput) {
   const owner = await readLaneProgressOwner(input.dependencies.operationStore, {
     lane: "standard", repositoryId: input.repositoryId, headSha: input.target.headSha, lineage: input.lineage,
   });
-  const attempts = owner?.attempts.filter(attempt => attempt.local?.target.targetId === input.target.targetId) ?? [];
+  const attempts = owner?.attempts.filter(attempt => attempt.local?.target.targetId === input.target.targetId
+    && matchesLocalLaunchReplay(input.request, attempt)) ?? [];
   const pendingCoverage = replayAttemptCoverage(input, attempts.find(attempt => attempt.outcome === "pending"));
   const pending = selectPendingLocalReplayAttempt(attempts, input.scopeMode, pendingCoverage);
   if (pending.error !== null) throw new LocalPrepareCommandError(pending.error);
@@ -296,6 +247,8 @@ async function selectLocalReplayAttempt(input: PendingLocalReplayInput) {
     .sort((left, right) => right.logicalPass - left.logicalPass);
   const attempt = pending.attempt ?? completed[0];
   if (attempt === undefined) return null;
+  if (pending.attempt === null && input.request.launchReplay === undefined
+    && await input.dependencies.readComparisonOrder?.(input.target) !== undefined) return null;
   const coverageAdmission = replayAttemptCoverage(input, attempt);
   requireSharedLogicalPassCoverage(owner?.attempts ?? [], input.target.headSha, attempt.logicalPass, coverageAdmission);
   return { attempt, coverageAdmission };
@@ -322,6 +275,7 @@ async function replayPendingLocalAdmission(supplied: PendingLocalReplayInput): P
   }
   await confirmReservedLocalReplay({ request: input.request, state, lineage: input.lineage,
     dependencies: input.dependencies });
+  const codeRead = await readLocalAttemptLaunch(input, attempt);
   const receipts = (await input.dependencies.readReceipts(state.targetId)).receipts
     .filter((receipt) => receipt.requestId === state.requestId);
   if (receipts.length > 1) {
@@ -334,7 +288,7 @@ async function replayPendingLocalAdmission(supplied: PendingLocalReplayInput): P
       receipt,
       now: input.dependencies.now(),
     });
-    if (receipt.result === "clean" && state.requirement.retrigger === "full-final"
+    if (codeRead?.orderedRead == null && receipt.result === "clean" && state.requirement.retrigger === "full-final"
       && state.coverageAdmission.requestedCoverage === "incremental"
       && input.request.coverageAdmission === undefined && input.request.deliveryAdmission === undefined) return null;
     return LocalPrepareEnvelopeSchema.parse({
@@ -347,10 +301,11 @@ async function replayPendingLocalAdmission(supplied: PendingLocalReplayInput): P
         operationId: state.operationId,
         persistedVersion: persisted.version,
         target: state.target,
+        ...(codeRead?.orderedRead == null ? {} : { readInput: codeRead.orderedRead.input }),
       },
     });
   }
-  return replayReadyLocalAdmission(input, state, persisted.version);
+  return replayReadyLocalAdmission(input, state, persisted.version, codeRead);
 }
 
 function replayAuthorityMatches(
@@ -369,6 +324,7 @@ async function replayReadyLocalAdmission(
   input: PendingLocalReplayInput,
   state: LocalReviewState,
   persistedVersion: number,
+  codeRead: Awaited<ReturnType<typeof readLocalAttemptLaunch>>,
 ): Promise<z.infer<typeof LocalPrepareEnvelopeSchema>> {
   const source = await input.dependencies.sourceStore.readSource(state.sourceRef);
   if (source === null
@@ -421,6 +377,10 @@ async function replayReadyLocalAdmission(
     )).version;
   }
   const materialized = await input.dependencies.materialize(source);
+  const readInput = codeRead?.orderedRead?.input;
+  if (codeRead?.orderedRead != null) {
+    await input.dependencies.ensureOrderedObjects?.(state.target, codeRead.baseTipSha, codeRead.orderedRead);
+  }
   return LocalPrepareEnvelopeSchema.parse({
     schemaVersion: 1,
     mode: "review-local-prepare",
@@ -444,7 +404,8 @@ async function replayReadyLocalAdmission(
           : { correctionScope: replayState.coverageAdmission.correctionScope }),
         guidance: replayState.guidance,
         guidanceDigest: replayState.guidanceDigest,
-        reviewerInstructions: replayState.reviewerInstructions,
+        reviewerInstructions: describeOrderedLocalReview(readInput, replayState.reviewerInstructions),
+        ...(readInput === undefined ? {} : { readInput }), ...await readLocalReviewerDesign(input.dependencies.launches, replayState),
       },
       sourceRef: replayState.sourceRef,
       sourceDigest: replayState.sourceDigest,
@@ -453,7 +414,8 @@ async function replayReadyLocalAdmission(
 }
 
 interface LocalAdmissionSettlementInput {
-  incrementalBasis?: "fix-check" | "delta-check";
+  incrementalBasis?: "fix-check" | "delta-check" | "ordered-read";
+  boundedFixRead?: boolean;
   request: LocalPrepareRequest;
   dependencies: LocalPrepareDependencies;
   repositoryId: string;
@@ -487,35 +449,31 @@ function retryingLocalAttemptFor(
     : undefined;
 }
 
+function localPassAttempts(current: LocalLaneAttempt[], retrying: LocalLaneAttempt | undefined, sourceId: string) {
+  const eligible = current.filter(attempt => retrying === undefined || attempt.outcome !== "terminal-failure"
+    || attempt.local === undefined || attempt.sourceId !== sourceId || attempt.logicalPass !== retrying.logicalPass);
+  // fallback order belongs to one logical pass while counts retain all history
+  const pass = eligible.at(-1)?.logicalPass;
+  return eligible.filter(attempt => attempt.logicalPass === pass).map(projectReviewPolicyAttempt);
+}
+
 async function resolveSettlementPolicyAdmission(
   input: LocalAdmissionSettlementInput,
-  owner: LocalLaneOwner | null,
-  currentAttempts: LocalLaneAttempt[],
-  retryingLocalAttempt: LocalLaneAttempt | undefined,
-  hasStoredReservation: boolean,
-) {
+  facts: { owner: LocalLaneOwner | null; currentAttempts: LocalLaneAttempt[]; retryingLocalAttempt?: LocalLaneAttempt;
+    hasStoredReservation: boolean; allocatedPass?: number; launchedCounts?: LaunchedReviewPassProgress; order?: LocalComparisonOrder },
+): ReturnType<LocalPrepareDependencies["validatePolicyAdmission"]> {
+  const { owner, currentAttempts, retryingLocalAttempt, hasStoredReservation, allocatedPass, launchedCounts, order } = facts;
   const { request, dependencies, repositoryId, target, lineage, projection } = input;
   if (request.deliveryAdmission !== undefined) {
     return { state: "ready" as const, pass: request.deliveryAdmission.pass,
       coverageAdmission: input.coverageAdmission, incrementalBasis: undefined };
   }
-  const eligibleAttempts = currentAttempts.filter((attempt) => (
-    retryingLocalAttempt === undefined
-    || attempt.outcome !== "terminal-failure"
-    || attempt.local === undefined
-    || attempt.sourceId !== dependencies.laneSourceId
-    || attempt.logicalPass !== retryingLocalAttempt.logicalPass
-  ));
-  // Fallback order belongs to one logical pass; the owner retains all history for counts and coverage.
-  const currentPass = eligibleAttempts.at(-1)?.logicalPass;
-  const policyAttempts = eligibleAttempts.filter(attempt => attempt.logicalPass === currentPass)
-    .map(projectReviewPolicyAttempt);
-  requireSettledErrandPredecessor(lineage, selectErrandCorrectionPredecessor(owner?.attempts ?? [], target.headSha));
-  const predecessorOperationId = [...(owner?.attempts ?? [])].reverse().find((attempt) => (
+  if (order === undefined) requireSettledErrandPredecessor(lineage, selectErrandCorrectionPredecessor(owner?.attempts ?? [], target.headSha));
+  const predecessor = [...(owner?.attempts ?? [])].reverse().find((attempt) => (
     attempt.terminalProducer
     && (attempt.outcome === "clean" || attempt.outcome === "settled-findings")
     && attempt.headSha !== target.headSha
-  ))?.attemptId;
+  ));
   const ancestors = lineage.kind === "candidate" && input.authority.vehicle.kind === "work-unit"
     ? await dependencies.resolveSupersessionAncestors(
       input.authority.vehicle.identity,
@@ -528,6 +486,7 @@ async function resolveSettlementPolicyAdmission(
     headSha: target.headSha,
     ancestors,
   });
+  const terminal = order === undefined ? currentAttempts.at(-1) : undefined;
   return dependencies.validatePolicyAdmission({
     repositoryId,
     target,
@@ -537,13 +496,21 @@ async function resolveSettlementPolicyAdmission(
       : {}),
     hasStoredReservation,
     standardReview: projection,
-    completePasses: inherited.inheritedCompletePasses + countCompleteLogicalPasses(owner?.attempts ?? []),
-    completedPasses: inherited.inheritedCompletedPasses + (owner?.completedPasses ?? 0),
-    attempts: policyAttempts,
+    launchedLooks: launchedCounts?.looks,
+    completePasses: launchedCounts?.completePasses ?? (allocatedPass === undefined ? inherited.inheritedCompletePasses : 0)
+      + countCompleteLogicalPasses(owner?.attempts ?? []),
+    completedPasses: launchedCounts?.completedPasses ?? (allocatedPass === undefined ? inherited.inheritedCompletedPasses : 0) + (owner?.completedPasses ?? 0),
+    ...(allocatedPass === undefined ? {} : { passNumbers: { next: allocatedPass,
+      ...(terminal?.terminalProducer === true ? { terminal: terminal.logicalPass } : {}) } }),
+    attempts: order === undefined ? localPassAttempts(currentAttempts, retryingLocalAttempt, dependencies.laneSourceId) : [],
     terminalResponsePerformed: currentAttempts.at(-1)?.outcome === "settled-findings",
-    ...(predecessorOperationId === undefined ? {} : { predecessorOperationId }),
-    ...(request.coverageAdmission === undefined ? {} : { coverageAdmission: request.coverageAdmission }),
-    ...(request.policyJudgment === undefined ? {} : { judgment: request.policyJudgment }),
+    predecessorOperationId: predecessor?.attemptId,
+    predecessorLogicalPass: allocatedPass === undefined ? undefined
+      : terminal?.terminalProducer === true ? terminal.logicalPass : predecessor?.logicalPass,
+    coverageAdmission: request.coverageAdmission,
+    judgment: request.policyJudgment,
+    order,
+    localCodeReaderUnavailable: request.localCodeReaderUnavailable ?? request.launch?.localCodeReaderUnavailable,
   });
 }
 
@@ -693,7 +660,7 @@ async function admitLocalPreparation(
             materialize: (candidate) => dependencies.materialize(candidate),
             now: () => dependencies.now(),
             cleanupTtlMs,
-            guidance: assurance.guidance, incrementalBasis: input.incrementalBasis,
+            guidance: assurance.guidance, incrementalBasis: input.incrementalBasis, boundedFixRead: input.boundedFixRead,
             fixedFindingPointers: await readLocalPreparationPointers(input),
           },
         );
@@ -742,12 +709,28 @@ function currentLocalPolicyAttempts(owner: LocalLaneOwner | null, target: Review
     && !(attempt.outcome === "stale-target" && attempt.local !== undefined && !attempt.terminalProducer)) ?? [];
 }
 
+async function confirmSettlementObligation(input: LocalAdmissionSettlementInput): Promise<boolean> {
+  const { request, dependencies, authority, lineage, admittedProjection, projection } = input;
+  const currentProjection = request.deliveryAdmission === undefined
+    ? await dependencies.readReservedWorkUnitObligation(authority.vehicle, lineage)
+    : await dependencies.validateDeliveryAdmission(request.deliveryAdmission);
+  if ((admittedProjection !== undefined && currentProjection === undefined)
+    || (currentProjection !== undefined && canonicalize(currentProjection) !== canonicalize(projection))) {
+    throw new LocalPrepareCommandError(request.deliveryAdmission === undefined
+      ? "reserved design-unit review policy changed before preparation"
+        : "local delivery review policy changed before preparation");
+  }
+  return currentProjection !== undefined;
+}
+
 async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
   const {
     request, dependencies, repositoryId, target, lineage, scopeMode,
-    cleanupTtlMs, admittedProjection, projection, requirement, policy, authority,
+    cleanupTtlMs, requirement, policy, authority,
   } = input;
-    const concurrentReplay = await replayPendingLocalAdmission({
+    const ended = await replayEndedLocalLaunch(request, dependencies);
+    if (ended !== null) return { state: "replayed" as const, envelope: ended };
+    const concurrentReplay = request.launch === undefined ? await replayPendingLocalAdmission({
       request,
       dependencies,
       repositoryId,
@@ -756,7 +739,7 @@ async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
       scopeMode,
       coverageAdmission: input.coverageAdmission,
       cleanupTtlMs,
-    });
+    }) : null;
     if (concurrentReplay !== null) {
       return { state: "replayed" as const, envelope: concurrentReplay };
     }
@@ -769,32 +752,30 @@ async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
         lineage,
       },
     );
-    const currentProjection = request.deliveryAdmission === undefined
-      ? await dependencies.readReservedWorkUnitObligation(authority.vehicle, lineage)
-      : await dependencies.validateDeliveryAdmission(request.deliveryAdmission);
-    if ((admittedProjection !== undefined && currentProjection === undefined)
-      || (currentProjection !== undefined && canonicalize(currentProjection) !== canonicalize(projection))) {
-      throw new LocalPrepareCommandError(request.deliveryAdmission === undefined
-        ? "reserved design-unit review policy changed before preparation"
-          : "local delivery review policy changed before preparation");
-    }
-    const currentAttempts = currentLocalPolicyAttempts(owner, target);
-    const retryingLocalAttempt = retryingLocalAttemptFor(owner?.attempts ?? [], input);
-    const policyAdmission = await resolveSettlementPolicyAdmission(
-      input, owner, currentAttempts, retryingLocalAttempt, currentProjection !== undefined,
-    );
-    if (policyAdmission.state === "coverage-required") {
-      return { state: "coverage-required" as const, action: policyAdmission.action };
-    }
+    const hasStoredReservation = await confirmSettlementObligation(input);
+    const order = request.deliveryAdmission === undefined ? await dependencies.readComparisonOrder?.(target) : undefined;
+    confirmLocalComparisonSelection(request, order);
+    const launch = await localLaunchProgress(input, owner, order !== undefined);
+    const currentAttempts = currentLocalPolicyAttempts(launch.owner, target)
+      .filter(attempt => launch.retry !== undefined ? attempt.logicalPass === launch.retry.logicalPass
+        : launch.allocation === undefined || attempt.outcome !== "terminal-failure");
+    const retryingLocalAttempt = launch.allocation === undefined ? retryingLocalAttemptFor(owner?.attempts ?? [], input) : launch.retry;
+    const policyAdmission = await resolveSettlementPolicyAdmission(input, {
+      owner: launch.owner, currentAttempts, retryingLocalAttempt, hasStoredReservation,
+      allocatedPass: launch.allocation?.logicalPass, launchedCounts: launch.counts, order,
+    });
+    if (policyAdmission.state === "coverage-required") return policyAdmission;
     const coverageAdmission = policyAdmission.coverageAdmission;
-    const selectedInput = { ...input, coverageAdmission, incrementalBasis: policyAdmission.incrementalBasis };
+    const orderedRead = order === undefined ? undefined : bindOrderedLocalRead(target, order, coverageAdmission);
+    const selectedInput = { ...input, coverageAdmission, incrementalBasis: policyAdmission.incrementalBasis,
+      boundedFixRead: policyAdmission.boundedFixRead };
     const logicalPass = policyAdmission.pass;
     requireSharedLogicalPassCoverage(owner?.attempts ?? [], target.headSha, logicalPass, coverageAdmission);
     if (retryingLocalAttempt !== undefined
       && logicalPass !== retryingLocalAttempt.logicalPass) {
       throw new LocalPrepareCommandError("local review retry changed its admitted logical pass");
     }
-    const retryGeneration = nextLocalRetryGeneration(owner, logicalPass, selectedInput);
+    const retryGeneration = launch.allocation?.retryGeneration ?? nextLocalRetryGeneration(owner, logicalPass, selectedInput);
     const admissionInput = {
       target,
       requirement,
@@ -811,17 +792,21 @@ async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
         ? {}
         : { deliveryAdmission: request.deliveryAdmission }),
     };
+    if (orderedRead !== undefined && dependencies.readBaseTip !== undefined) {
+      await dependencies.ensureOrderedObjects?.(target, await dependencies.readBaseTip(target.baseRef), orderedRead);
+    }
+    await launch.publish?.(admissionInput, orderedRead);
     const admitted = await admitLocalPreparation(selectedInput, admissionInput);
     await recordPreparedLocalAdmission(selectedInput, admitted, ownerVersion);
-    return admitted;
+    return admitted === null ? null : { ...admitted, readInput: orderedRead?.input };
 }
 
-function presentLocalPreparationResult(input: {
+async function presentLocalPreparationResult(input: {
   settled: Awaited<ReturnType<typeof settleLocalPreparation>> | null;
   allDiagnostics: readonly string[];
   target: ReviewTarget;
-  guidance: LocalReviewGuidance;
-}): z.infer<typeof LocalPrepareEnvelopeSchema> {
+  guidance: LocalReviewGuidance; launches: LocalPrepareDependencies["launches"];
+}): Promise<z.infer<typeof LocalPrepareEnvelopeSchema>> {
   const { settled } = input;
   if (settled === null) throw new Error("local review preparation exceeded version-conflict retry attempts");
   if (settled.state === "replayed") return settled.envelope;
@@ -832,7 +817,8 @@ function presentLocalPreparationResult(input: {
       diagnostics: diagnostics(input.allDiagnostics),
       state: "coverage-required",
       nextAction: "select-coverage",
-      payload: { coverageSelectionAction: settled.action },
+      payload: { coverageSelectionAction: settled.action,
+        ...(settled.nextPassFacts === undefined ? {} : { nextPassFacts: settled.nextPassFacts }) },
     });
   }
   if (settled.state === "completed") {
@@ -846,10 +832,11 @@ function presentLocalPreparationResult(input: {
         operationId: settled.operationId,
         persistedVersion: settled.persistedVersion,
         target: input.target,
+        ...(settled.readInput === undefined ? {} : { readInput: settled.readInput }),
       },
     });
   }
-  const { resolution, preparation } = settled;
+  const { resolution, preparation, readInput } = settled;
   const sourcePayload = createLocalReviewSourcePayload(resolution, preparation);
   return LocalPrepareEnvelopeSchema.parse({
     schemaVersion: 1,
@@ -867,7 +854,8 @@ function presentLocalPreparationResult(input: {
         ...sourcePayload,
         guidance: input.guidance.projection,
         guidanceDigest: input.guidance.guidanceDigest,
-        reviewerInstructions: preparation.state.reviewerInstructions,
+        reviewerInstructions: describeOrderedLocalReview(readInput, preparation.state.reviewerInstructions),
+        ...(readInput === undefined ? {} : { readInput }), ...await readLocalReviewerDesign(input.launches, preparation.state),
       },
       sourceRef: preparation.sourceRef,
       sourceDigest: preparation.sourceDigest,
@@ -913,13 +901,16 @@ async function replayFreshPendingAdmission(
 ) {
   const { repositoryId, target, lineage } = context;
   const laneLock = { lane: "standard" as const, repositoryId, headSha: target.headSha, lineage };
+  const ownerLock = request.launch === undefined && request.launchId === undefined && dependencies.readComparisonOrder === undefined
+    ? undefined : dependencies.operationStore.withReviewAdmissionLock;
   const withAdmissionLocks = <T>(action: () => Promise<T>): Promise<T> =>
-    dependencies.withLaneOperationLock(laneLock, () => dependencies.withLocalReviewLock(action));
-  const pendingReplay = await withAdmissionLocks(() => replayPendingLocalAdmission({
-    request,
+    dependencies.withLaneOperationLock(laneLock, () => ownerLock === undefined
+      ? dependencies.withLocalReviewLock(action) : ownerLock(() => dependencies.withLocalReviewLock(action)));
+  const pendingReplay = request.launch === undefined ? await withAdmissionLocks(async () => replayPendingLocalAdmission({
+    request: await bindLocalLaunchReplay(request, dependencies.launches),
     dependencies,
     ...context,
-  }));
+  })) : null;
   return { pendingReplay, withAdmissionLocks };
 }
 
@@ -928,12 +919,33 @@ export async function prepareLocalReview(
   requestInput: unknown,
   dependencies: LocalPrepareDependencies,
 ): Promise<z.infer<typeof LocalPrepareEnvelopeSchema>> {
-  let request: LocalPrepareRequest = LocalPrepareRequestSchema.parse(requestInput);
+  const request = LocalPrepareRequestSchema.parse(requestInput);
   requireNativeReviewDecisionReferences(() => dependencies.operationStore.stateOffBranch === true, request.policyJudgment, request.deliveryAdmission);
+  try {
+    const observed = bindLocalPrepareObservation(dependencies);
+    const ended = request.launchId === undefined ? null : await observed.withLocalReviewLock(async () =>
+      replayEndedLocalLaunch(await bindLocalLaunchReplay(request, observed.launches), observed));
+    return ended ?? await prepareLocalReviewRequest(request, observed);
+  } catch (error) {
+    if (error instanceof ReviewDriverAdmissionError && error.laterRead !== undefined && error.laterRead.kind !== "local") {
+      return unavailableLocalPreparation(error.diagnostics.map(({ message }) => message), error.laterRead);
+    }
+    if (error instanceof LocalTargetDerivationError
+      && (error.reason === "unavailable-base-tip" || error.reason === "merge-base-unavailable")) {
+      return unavailableLocalPreparation([error.message]);
+    }
+    throw error;
+  }
+}
+
+async function prepareLocalReviewRequest(
+  request: LocalPrepareRequest,
+  dependencies: LocalPrepareDependencies,
+): Promise<z.infer<typeof LocalPrepareEnvelopeSchema>> {
   request = await dependencies.resolvePassJudgments?.(request) ?? request;
-  const stableReplay = await retryLaneOwnerConflicts(() => resolveStablePendingLocalReplay(
-    request, dependencies, (context) => replayPendingLocalAdmission({ ...context, dependencies }),
-  ));
+  const stableReplay = request.launch === undefined || request.launchId !== undefined ? await retryLaneOwnerConflicts(() => resolveStableLocalReplay(
+    request, dependencies, DEFAULT_LOCAL_REVIEW_FRESHNESS_MS, (context) => replayPendingLocalAdmission({ ...context, dependencies }),
+  )) : null;
   if (stableReplay !== null) return stableReplay;
   const { repositoryId, authority, target, cleanupTtlMs, lineage, scopeMode, coverageAdmission } =
     await resolveLocalPreparationContext(request, dependencies);
@@ -1004,8 +1016,8 @@ export async function prepareLocalReview(
       throw new LocalPrepareCommandError("local review target does not match its delivery admission");
     }
   }
-  const settled = await retryLaneOwnerConflicts(() => withAdmissionLocks(() => settleLocalPreparation({
-    request,
+  const settled = await retryLaneOwnerConflicts(() => withAdmissionLocks(async () => settleLocalPreparation({
+    request: await bindLocalLaunchReplay(request, dependencies.launches),
     dependencies,
     repositoryId,
     target,
@@ -1020,5 +1032,5 @@ export async function prepareLocalReview(
     authority,
     assurance,
   })));
-  return presentLocalPreparationResult({ settled, allDiagnostics, target, guidance: assurance.guidance });
+  return presentLocalPreparationResult({ settled, allDiagnostics, target, guidance: assurance.guidance, launches: dependencies.launches });
 }

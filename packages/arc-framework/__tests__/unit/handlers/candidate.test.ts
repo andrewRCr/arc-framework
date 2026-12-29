@@ -116,6 +116,7 @@ describe("handleCandidateApplicabilityResolve", () => {
 
     await handleCandidateApplicabilityResolve("example", "-", undefined, {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => ({ status: "unowned" }),
       resolveCompletedWorkUnits: async () => ["example"],
       readText: async () => JSON.stringify(request),
@@ -151,6 +152,7 @@ describe("handleCandidateApplicabilityResolve", () => {
 
     await handleCandidateApplicabilityResolve("example", "-", undefined, {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => ({ status: "unowned" }),
       resolveCompletedWorkUnits: async () => ["example"],
       readText: async () => JSON.stringify(request),
@@ -185,6 +187,7 @@ describe("handleCandidateApplicabilityResolve", () => {
 
     await handleCandidateApplicabilityResolve("example", "-", undefined, {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => ({ status: "unowned" }),
       resolveCompletedWorkUnits: async () => ["example"],
       readText: async () => JSON.stringify(request),
@@ -218,6 +221,7 @@ describe("handleCandidateApplicabilityResolve", () => {
 
     await handleCandidateApplicabilityResolve("completed-example", "-", undefined, {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => ({ status: "owned", workUnit: "active-owner" }),
       readText: async () => JSON.stringify(makeRequest()),
       execute: async () => ({
@@ -248,6 +252,7 @@ describe("handleCandidateApplicabilityResolve", () => {
 
     await handleCandidateApplicabilityResolve("incomplete-example", "-", undefined, {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => ({ status: "unowned" }),
       resolveCompletedWorkUnits: async () => [],
       readText: async () => JSON.stringify(makeRequest()),
@@ -284,6 +289,7 @@ describe("handleCandidateApplicabilityResolve", () => {
     let repaired = false;
     const dependencies = {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => {
         if (!repaired) throw new StoreRefusalError(refusal, true);
         return { status: "owned" as const, workUnit: "example" };
@@ -315,6 +321,7 @@ describe("handleCandidateApplicabilityResolve", () => {
     let repaired = false;
     const dependencies = {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => ({ status: "owned" as const, workUnit: "example" }),
       readText: async () => JSON.stringify(request),
       execute: async () => { if (!repaired) throw identity; return resolved; },
@@ -341,6 +348,7 @@ describe("handleCandidateApplicabilityResolve", () => {
 
     await handleCandidateApplicabilityResolve("example", "-", undefined, {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => {
         ownerResolution += 1;
         return ownerResolution === 1
@@ -381,6 +389,7 @@ describe("handleCandidateApplicabilityResolve", () => {
 
     await handleCandidateApplicabilityResolve("example", "-", undefined, {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => ({ status: "unowned" }),
       resolveCompletedWorkUnits: async () => ["example"],
       readText: async () => JSON.stringify(makeRequest()),
@@ -427,6 +436,7 @@ describe("handleCandidateApplicabilityResolve", () => {
 
     await handleCandidateApplicabilityResolve("example", "-", undefined, {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => ({ status: "unowned" }),
       resolveCompletedWorkUnits: async () => ["example"],
       readText: async () => JSON.stringify(request),
@@ -460,6 +470,7 @@ describe("handleCandidateApplicabilityResolve", () => {
       let repaired = false;
       const dependencies = {
         resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
         resolveMutationOwner: async () => ({ status: "unowned" as const }),
         resolveCompletedWorkUnits: async () => {
           if (repaired) return ["example"];
@@ -490,6 +501,7 @@ describe("handleCandidateApplicabilityResolve", () => {
 
     await handleCandidateApplicabilityResolve("example", "-", undefined, {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => ({ status: "unowned" }),
       resolveCompletedWorkUnits: async () => ["example"],
       readText: async () => JSON.stringify(makeRequest()),
@@ -510,6 +522,7 @@ describe("handleCandidateApplicabilityResolve", () => {
 
     await handleCandidateApplicabilityResolve("example", "-", undefined, {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => ({ status: "unowned" }),
       resolveCompletedWorkUnits: async () => ["example"],
       readText: async () => JSON.stringify(makeRequest()),
@@ -555,6 +568,7 @@ describe("handleCandidateApplicabilityResolve", () => {
 
     await handleCandidateApplicabilityResolve("example", "-", undefined, {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => ({ status: "unowned" }),
       readText: async () => "not json",
       write: (text) => output.push(text),
@@ -576,6 +590,7 @@ describe("handleCandidateApplicabilityResolve", () => {
 
     await handleCandidateApplicabilityResolve("example", "-", undefined, {
       resolveRoot: () => "/repo",
+      checkVehicle: async () => null,
       resolveMutationOwner: async () => ({ status: "unowned" }),
       resolveCompletedWorkUnits: async () => ["example"],
       readText: async () => JSON.stringify(makeRequest()),

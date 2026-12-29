@@ -6,16 +6,19 @@ import { ReviewFindingIdentitySchema } from "./core/finding-records.js";
 import { DispositionTitleSchema } from "./core/disposition-records.js";
 import { NextPassFactsSchema } from "./policy/next-pass-facts-schema.js";
 import { SpineRemedySchema } from "../integration/spine-refusal.js";
+import { LaterReviewSourceSchema } from "./policy/review-source-eligibility.js";
 
 export const ReviewLaneReadRequestSchema = z.strictObject({
-  schemaVersion: z.literal(1), memberHeadObjectId: GitObjectIdSchema.optional(),
+  schemaVersion: z.literal(1), memberHeadObjectId: GitObjectIdSchema.optional(), localCodeReaderUnavailable: z.literal(true).optional(),
 });
 export type ReviewLaneReadRequest = z.infer<typeof ReviewLaneReadRequestSchema>;
-const RejectionSchema = z.strictObject({
+/** one finding a lineage's approved response rejected */
+export const ReviewLaneRejectionSchema = z.strictObject({
   lane: z.literal("standard"), findingId: ReviewFindingIdentitySchema,
   locus: z.string().min(1), title: DispositionTitleSchema.optional(), reason: z.string().min(1),
   sourceVerification: z.enum(["verified", "not-supported"]),
 });
+export type ReviewLaneRejection = z.infer<typeof ReviewLaneRejectionSchema>;
 const LastLookSchema = z.strictObject({ producerId: z.string().min(1),
   coverage: z.enum(["complete", "incremental"]), outcome: z.string().min(1) });
 /**
@@ -26,13 +29,14 @@ const LastLookSchema = z.strictObject({ producerId: z.string().min(1),
 const NextLooksSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("disabled") }),
   z.strictObject({ state: z.literal("enabled"), incremental: z.enum(["fix-check", "delta-check"]).nullable(),
+    laterRead: LaterReviewSourceSchema.optional(),
     completePass: z.enum(["admitted", "ceiling-decision"]), responseDue: z.boolean(),
     refusal: z.strictObject({ code: z.string().min(1), message: z.string().min(1) }).nullable() }),
 ]);
 const Header = { schemaVersion: z.literal(1), mode: z.literal("review-lane-read"), diagnostics: z.array(z.string()) };
 export const ReviewLaneReadEnvelopeSchema = z.discriminatedUnion("state", [
   z.strictObject({ ...Header, state: z.literal("ready"), nextAction: z.literal("none"), payload: z.strictObject({
-    lineage: LaneSubjectLineageSchema, rejections: z.array(RejectionSchema), facts: NextPassFactsSchema,
+    lineage: LaneSubjectLineageSchema, rejections: z.array(ReviewLaneRejectionSchema), facts: NextPassFactsSchema,
     lastLook: LastLookSchema.nullable(), nextLooks: NextLooksSchema,
   }) }),
   z.strictObject({ ...Header, state: z.literal("refused"), nextAction: z.literal("stop"), payload: z.strictObject({

@@ -135,8 +135,8 @@ describe("runCli", () => {
       expect(help.split("\n").every((line) => line.length <= 80)).toBe(true);
       expect(help).toMatch(/exactly one request source or --schema/u);
       expect(help).toMatch(/actual review target and review state/u);
-      expect(help).toMatch(/result is JSON\. --json is unsupported/u);
-      expect(help).not.toMatch(/^\s+--json\s/mu);
+      expect(help.replace(/\s+/gu, " ")).toContain("--json prints the review-policy result as JSON");
+      expect(help).toMatch(/^\s+--json\s/mu);
       expect(help).toContain("arc review --help");
       const schema = await runCli(["review", "resolve", "--schema"], { cwd });
       expect(schema.exitCode).toBe(0);
@@ -180,7 +180,7 @@ describe("runCli", () => {
     }
   });
 
-  it("emits typed missing-project refusals for integration mutators and rejects `--json`", async () => {
+  it("reads integration mutators' missing-project refusals first and prints them as JSON with `--json`", async () => {
     const cwd = await mkdtemp(join(tmpdir(), "arc-integration-cli-outside-"));
     const oid = "a".repeat(40);
     const checkpoint = `checkpoint-v1:${oid}:sha256:${"b".repeat(64)}`;
@@ -190,20 +190,13 @@ describe("runCli", () => {
         ["integrate", "merge", "example", "--checkpoint", checkpoint],
         ["base", "merge", "--expected-base", oid, "--expected-head", oid],
       ]) {
-        const result = await runCli(args, { cwd });
+        const reading = await runCli(args, { cwd });
+        expect(reading.exitCode).toBe(1);
+        expect(reading.stdout).toBe("");
+        expect(reading.stderr).toMatch(/^blocked: [^\n]+\nNext: stop\n/u);
+        const result = await runCli([...args, "--json"], { cwd });
         expect(result.exitCode).toBe(1);
         expect(JSON.parse(result.stdout)).toMatchObject({ state: "blocked", nextAction: "stop" });
-      }
-
-      // These verbs always emit their typed result, so the retired flag is no longer accepted.
-      for (const args of [
-        ["integrate", "checkpoint", "example", "--json"],
-        ["integrate", "merge", "example", "--checkpoint", checkpoint, "--json"],
-        ["base", "merge", "--expected-base", oid, "--expected-head", oid, "--json"],
-      ]) {
-        const result = await runCli(args, { cwd });
-        expect(result.exitCode).not.toBe(0);
-        expect(result.stderr).toContain("unknown option '--json'");
       }
     } finally {
       await rm(cwd, { recursive: true, force: true });

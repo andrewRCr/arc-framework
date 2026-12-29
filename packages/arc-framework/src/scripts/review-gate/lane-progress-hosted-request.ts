@@ -1,4 +1,5 @@
 /** Durable hosted request admission and await transitions. */
+import { readLocalCancellation } from "../../lib/store/kinds/review/decision/local-cancellation.js";
 
 import type { ConfirmResponseHeadContinuation } from "./core/response-head-continuation.js";
 import { canonicalize } from "../../lib/kernel/index.js";
@@ -6,6 +7,8 @@ import { createHostedSealedResult, LaneProgressStateSchema, type LaneProgressSta
 import { isReviewVersionConflict, REVIEW_VERSION_RETRY_ATTEMPTS } from "./core/version-conflict.js";
 import { laneSubjectOwnerMatches, type LaneSubjectLineage } from "./core/lane-admission.js";
 import type { ReviewOperationStateStore } from "./core/ports.js";
+import { HostedPendingLocalReviewError } from "./core/hosted-request-refusal.js";
+import { allocateFreshReviewPass, pendingReviewPassBlocker, pendingReviewPassRemedy, type ReviewPassClaim } from "./core/review-pass-allocation.js";
 import { HostedAwaitResultSchema, type HostedAwaitResult } from "./hosted/await.js";
 import { createHostedAdmission, hostedAdmissionMatchesRequest, hostedAwaitAction, hostedLaneAttemptId, HostedRequestEnvelopeSchema, type HostedAdmission, type HostedProgressVehicle, type HostedRequestEnvelope, type HostedRequestHandle, type HostedRequestAdmissionResolution } from "./hosted/request.js";
 import { hostedAwaitLaneOutcome, laneProgressOperationId, recordLaneAttempt } from "./lane-progress.js";
@@ -336,6 +339,11 @@ export async function recordHostedRequestAdmission(
     reviewTarget: NonNullable<LaneAttempt["hosted"]>["reviewTarget"];
     requirement: NonNullable<LaneAttempt["hosted"]>["requirement"];
     actorIdentity: string;
+    /** exact owner's occupied passes for a fresh launched look, read under the admission lock */
+    readPassClaims?: () => Promise<readonly ReviewPassClaim[]>;
+    launchLogicalPass?: number;
+    confirmObservation?: () => Promise<void>;
+    publishLaunch?: (admission: HostedAdmission) => Promise<void>;
     authorizeCapacity(input: {
       ownerVersion: number;
       progress: LaneProgressState | null;
@@ -349,12 +357,45 @@ export async function recordHostedRequestAdmission(
     now: string;
   },
 ): Promise<HostedRequestAdmissionDecision> {
+  const prepare = () => recordHostedRequestUnderAdmissionLock(store, input);
+  const lock = input.lineage.kind === "delivery-member" || (input.readPassClaims === undefined && input.confirmObservation === undefined)
+    ? undefined : store.withReviewAdmissionLock;
+  return lock === undefined ? prepare() : lock(prepare);
+}
+
+async function assertHostedLaneAvailable(store: ReviewOperationStateStore, existing: LaneProgressState | null,
+  input: HostedRequestAdmissionInput, claims: readonly ReviewPassClaim[] | undefined): Promise<void> {
+  if (input.lineage.kind === "delivery-member") return;
+  const local = existing?.attempts.find(attempt => attempt.outcome === "pending" && attempt.local !== undefined)?.local;
+  if (local !== undefined) {
+    const claim = claims?.find(value => value.pendingOperationId === local.operationId);
+    throw new HostedPendingLocalReviewError(local.operationId, local.requestId, claim?.pendingOperationRef,
+      await pendingLocalCancellation(store, local.operationId));
+  }
+  const blocked = pendingReviewPassBlocker(claims ?? []);
+  if (blocked === undefined) return;
+  if (blocked.pendingLocalRequestId !== undefined) {
+    throw new HostedPendingLocalReviewError(blocked.pendingOperationId, blocked.pendingLocalRequestId, blocked.pendingOperationRef,
+      await pendingLocalCancellation(store, blocked.pendingOperationId));
+  }
+  throw new Error(pendingReviewPassRemedy(blocked));
+}
+
+async function pendingLocalCancellation(store: ReviewOperationStateStore, operationId: string): Promise<boolean> {
+  if (store.nativeFacts === undefined) return false;
+  const { state } = await store.readOperation(operationId);
+  return state?.kind === "local-review" && await readLocalCancellation(store.nativeFacts.decisions, state);
+}
+
+async function recordHostedRequestUnderAdmissionLock(store: ReviewOperationStateStore, input: HostedRequestAdmissionInput):
+Promise<HostedRequestAdmissionDecision> {
   const operationId = laneProgressOperationId({
     lane: "standard",
     repositoryId: input.repositoryId,
     headSha: input.request.target.headSha,
     lineage: input.lineage,
   });
+  let launchLogicalPass = input.launchLogicalPass;
   for (let writeAttempt = 0; writeAttempt < REVIEW_VERSION_RETRY_ATTEMPTS; writeAttempt += 1) {
     const { version, state } = await store.readOperation(operationId);
     const existing = state !== null && state.kind === "lane-progress"
@@ -365,7 +406,11 @@ export async function recordHostedRequestAdmission(
       headSha: input.request.target.headSha,
       supersessionAncestors: input.supersessionAncestors,
     });
-    const logicalPass = inheritedCompletedPasses + (existing?.completedPasses ?? 0) + 1;
+    const claims = input.lineage.kind === "delivery-member" ? undefined : await input.readPassClaims?.();
+    await assertHostedLaneAvailable(store, existing, input, claims);
+    await input.confirmObservation?.();
+    const logicalPass = claims === undefined ? inheritedCompletedPasses + (existing?.completedPasses ?? 0) + 1
+      : (launchLogicalPass ??= allocateFreshReviewPass(claims).logicalPass);
     const admittedReplay = admittedHostedReplay(existing, input, logicalPass);
     if (admittedReplay !== undefined) {
       const result = replayHostedRequestResult(input.request, admittedReplay);
@@ -389,6 +434,7 @@ export async function recordHostedRequestAdmission(
       progress: existing,
       logicalPass,
     });
+    if (claims !== undefined) await input.publishLaunch?.(admission);
     if (await publishHostedPendingAdmission(store, input, operationId, existing, admission, version)) {
       return { state: "admitted", admission };
     }
@@ -464,7 +510,8 @@ export class HostedAwaitEndedError extends Error {
   constructor(outcome: LaneAttempt["outcome"]) {
     const continuation = outcome === "rate-limited" || outcome === "transient-unavailable"
       ? "feed that outcome to the lane's review resolve call, which may select the next configured source"
-      : "stop, as the await that recorded it did";
+      : outcome === "stale-target" ? "resolve review for the current head and launch its read if still owed"
+        : "stop, as the await that recorded it did";
     super(`hosted request already ended as ${outcome}, so awaiting it again cannot change it; ${continuation}`);
     this.name = "HostedAwaitEndedError";
     this.outcome = outcome;
@@ -518,14 +565,16 @@ export async function readHostedAwaitReplay(
   const recorded = await readHostedRequestProgress(store, handle);
   const sealedResult = recorded.attempt.hosted?.sealedResult;
   if (sealedResult === undefined) return null;
+  const completion = sealedResult.completion === undefined ? {} : { completion: sealedResult.completion };
   const result = sealedResult.outcome === "clean"
     ? {
         schemaVersion: 1 as const,
         mode: "review-hosted-await" as const,
         handle,
         state: "clean" as const,
-        nextAction: "complete" as const,
+        nextAction: sealedResult.completion?.kind === "refused-completion" ? "review-again" as const : "complete" as const,
         reviewUrl: sealedResult.reviewUrl,
+        ...completion,
         ...(sealedResult.coverageEvidence === undefined
           ? {}
           : { coverageEvidence: sealedResult.coverageEvidence }),
@@ -538,6 +587,7 @@ export async function readHostedAwaitReplay(
         nextAction: "triage" as const,
         reviewUrl: sealedResult.reviewUrl,
         findings: sealedResult.findings,
+        ...completion,
         ...(sealedResult.coverageEvidence === undefined
           ? {}
           : { coverageEvidence: sealedResult.coverageEvidence }),
@@ -556,6 +606,7 @@ export async function resolveHostedAwaitResult(
     repositoryId: string;
     handle: HostedRequestHandle;
     observe(): Promise<HostedAwaitResult>;
+    complete?: (result: HostedAwaitResult) => Promise<HostedAwaitResult>;
     now(): string;
   },
 ): Promise<{
@@ -570,6 +621,21 @@ export async function resolveHostedAwaitResult(
   if (replay !== null) return replay;
   await readHostedAcknowledgedRequest(store, input.handle);
   const result = await input.observe();
+  const record = (observed: HostedAwaitResult) => persistHostedAwaitResult(store, input, observed);
+  if (input.complete === undefined) return record(result);
+  const complete = input.complete;
+  const settle = async () => {
+    // a concurrent await may have sealed the same receipt while this call polled the provider
+    const sealed = await readHostedAwaitReplay(store, input.handle);
+    if (sealed !== null) return sealed;
+    await readHostedAcknowledgedRequest(store, input.handle);
+    return record(result.state === "clean" || result.state === "findings" ? await complete(result) : result);
+  };
+  return store.withReviewAdmissionLock === undefined ? settle() : store.withReviewAdmissionLock(settle);
+}
+
+async function persistHostedAwaitResult(store: ReviewOperationStateStore,
+  input: { repositoryId: string; handle: HostedRequestHandle; now(): string }, result: HostedAwaitResult) {
   const progress = await recordHostedAwaitAttempt(store, {
     repositoryId: input.repositoryId,
     result,
@@ -617,6 +683,7 @@ function hostedAwaitBinding(
               outcome: result.state,
               reviewUrl: result.reviewUrl,
               findings: result.state === "findings" ? result.findings : [],
+              ...(result.completion === undefined ? {} : { completion: result.completion }),
               ...(result.coverageEvidence === undefined
                 ? {}
                 : { coverageEvidence: result.coverageEvidence }),
@@ -667,7 +734,8 @@ export async function recordHostedAwaitAttempt(
     }
     return recorded.progress;
   }
-  const effectiveCoverage = result.state === "clean" || result.state === "findings"
+  const effectiveCoverage = (result.state === "clean" || result.state === "findings")
+    && result.completion?.kind !== "refused-completion"
     ? handle.provider === "coderabbit-pr" && handle.requestedCoverage === "incremental"
       ? result.coverageEvidence?.status === "established" ? "incremental" : null
       : handle.effectiveCoverage

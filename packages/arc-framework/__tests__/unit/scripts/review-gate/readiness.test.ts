@@ -338,7 +338,9 @@ An uncategorized note is not a complete public release entry.
     });
   });
 
-  it("accepts ordered Release Notes categories with wrapped entries and an optional breaking callout", async () => {
+  it.each([
+    ["the end of the file", ""], ["the file's closing rule", "\n---\n"], ["a rule before the next section", "\n---\n\n## Closeout\n\nDone.\n"],
+  ])("accepts ordered Release Notes categories with wrapped entries before %s", async (_case, ending) => {
     const content = `${manualMeta()}
 ## Release Notes Entry
 
@@ -352,6 +354,24 @@ The release exposes one new integration control.
 ### Security
 
 - Exact-head identity checks.
+${ending}`;
+    const result = await evaluateReviewReadiness(
+      readinessRequest({ kind: "work-unit", slug: "demo", archiveCadence: "manual" }),
+      { fs: buildFs({ [`${ROOT}/.arc/active/meta-demo.md`]: content }) },
+    );
+
+    expect(result.state).toBe("ready");
+  });
+
+  it("accepts an optional breaking callout after the Release Notes categories", async () => {
+    const content = `${manualMeta()}
+## Release Notes Entry
+
+The release exposes one new integration control.
+
+### Added
+
+- A guarded readiness command.
 
 ### Breaking Changes
 

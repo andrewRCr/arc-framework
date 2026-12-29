@@ -217,6 +217,8 @@ describe("hosted review await", () => {
       nextAction: "inspect-or-extend",
       ageMs: ATTENTION_AFTER_MS,
       attentionAfterMs: ATTENTION_AFTER_MS,
+      wait: { owner: handle.admission.lineage, ...handle.target, deadline: handle.artifact.createdAt,
+        progress: { ageMs: ATTENTION_AFTER_MS, remainingMs: 0 }, rerun: "checks-once", extension: "continueAfterAttention" },
     });
   });
 
@@ -535,26 +537,56 @@ describe("hosted review await", () => {
     expect(observe).toHaveBeenCalledTimes(2);
   });
 
-  it("allows one explicitly extended bounded call without resetting request identity", async () => {
+  it("moves the deadline only by an explicit extension, which the returned action carries", async () => {
     const observe = vi.fn(() => Promise.resolve({ kind: "pending" as const }));
-    const result = await awaitHostedReview({
-      schemaVersion: 1,
-      handle,
-      timeoutMs: 2_000,
-      pollIntervalMs: 500,
-      continueAfterAttention: true,
-    }, {
-      clock: clock(CREATED_AT_MS + ATTENTION_AFTER_MS),
-      attentionAfterMs: ATTENTION_AFTER_MS,
-      observers: [observer(observe)],
-    });
-
-    expect(result).toMatchObject({
-      state: "pending",
-      nextAction: "inspect-or-extend",
-      handle,
-      ageMs: ATTENTION_AFTER_MS + 2_000,
-    });
+    const extendedAt = CREATED_AT_MS + ATTENTION_AFTER_MS + 60_000;
+    const time = clock(extendedAt);
+    const extended = await awaitHostedReview({ schemaVersion: 1, handle, timeoutMs: 2_000, pollIntervalMs: 500,
+      continueAfterAttention: true }, { clock: time, attentionAfterMs: ATTENTION_AFTER_MS, observers: [observer(observe)] });
+    const deadline = new Date(extendedAt + 2_000).toISOString();
+    expect(extended).toMatchObject({ state: "pending", nextAction: "inspect-or-extend", handle, action: { handle, deadline },
+      ageMs: ATTENTION_AFTER_MS + 62_000, wait: { deadline, rerun: "checks-once" } });
     expect(observe).toHaveBeenCalledTimes(4);
+    if (extended.state !== "pending") throw new Error(JSON.stringify(extended));
+    const rerun = await awaitHostedReview({ ...extended.action, timeoutMs: 2_000, pollIntervalMs: 500 },
+      { clock: time, attentionAfterMs: ATTENTION_AFTER_MS, observers: [observer(observe)] });
+    expect(rerun).toMatchObject({ nextAction: "inspect-or-extend", action: { deadline }, wait: { deadline } });
+    expect(observe).toHaveBeenCalledTimes(5);
+  });
+
+  it("states the owner, pull request, head, absolute deadline and progress of a wait that ends first", async () => {
+    const result = await awaitHostedReview({ schemaVersion: 1, handle, timeoutMs: 2_000, pollIntervalMs: 500 }, {
+      clock: clock(), attentionAfterMs: ATTENTION_AFTER_MS, observers: [observer(() => Promise.resolve({ kind: "pending" }))],
+    });
+    const deadline = new Date(CREATED_AT_MS + ATTENTION_AFTER_MS).toISOString();
+    expect(result).toMatchObject({ state: "pending", nextAction: "await", action: { handle, deadline }, wait: {
+      owner: handle.admission.lineage, repository: "owner/repo", pullRequest: 42, headSha: HEAD, deadline,
+      progress: { ageMs: 2_000, remainingMs: ATTENTION_AFTER_MS - 2_000 }, rerun: "resumes",
+      extension: "continueAfterAttention" } });
+  });
+
+  it("resumes a rerun against the deadline its action carries and does not restart the clock", async () => {
+    const pending = () => Promise.resolve({ kind: "pending" as const });
+    const later = CREATED_AT_MS + ATTENTION_AFTER_MS + 120_000;
+    const carried = new Date(later + 60_000).toISOString();
+    const resumed = await awaitHostedReview({ schemaVersion: 1, handle, deadline: carried, timeoutMs: 120_000, pollIntervalMs: 500 },
+      { clock: clock(later), attentionAfterMs: ATTENTION_AFTER_MS, observers: [observer(pending)] });
+    expect(resumed).toMatchObject({ state: "pending", nextAction: "inspect-or-extend", action: { deadline: carried },
+      wait: { deadline: carried, progress: { remainingMs: 0 }, rerun: "checks-once" } });
+    const restarted = await awaitHostedReview({ schemaVersion: 1, handle, timeoutMs: 2_000, pollIntervalMs: 500 },
+      { clock: clock(CREATED_AT_MS + ATTENTION_AFTER_MS - 500), attentionAfterMs: ATTENTION_AFTER_MS, observers: [observer(pending)] });
+    expect(restarted).toMatchObject({ nextAction: "inspect-or-extend",
+      wait: { deadline: new Date(CREATED_AT_MS + ATTENTION_AFTER_MS).toISOString() } });
+  });
+
+  it("ends after the deadline with its retry rule, checking once without moving it", async () => {
+    const observe = vi.fn(() => Promise.resolve({ kind: "pending" as const }));
+    const deadline = new Date(CREATED_AT_MS + ATTENTION_AFTER_MS).toISOString();
+    const result = await awaitHostedReview({ schemaVersion: 1, handle, deadline, timeoutMs: 2_000, pollIntervalMs: 500 }, {
+      clock: clock(CREATED_AT_MS + ATTENTION_AFTER_MS + 300_000), attentionAfterMs: ATTENTION_AFTER_MS, observers: [observer(observe)],
+    });
+    expect(result).toMatchObject({ state: "pending", nextAction: "inspect-or-extend", action: { deadline },
+      wait: { deadline, progress: { remainingMs: 0 }, rerun: "checks-once", extension: "continueAfterAttention" } });
+    expect(observe).toHaveBeenCalledOnce();
   });
 });

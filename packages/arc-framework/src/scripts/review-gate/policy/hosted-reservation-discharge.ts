@@ -1,14 +1,20 @@
 /** Discharge evidence for a hosted-review reservation carried across publication. */
+import { latestCompletedLaneAttempt } from "./review-next-pass.js";
+import type { NativeReviewFactPorts } from "../core/ports.js";
 import { createHostedTerminalDischargeProjection } from "./hosted-terminal-discharge.js";
 import { resolveHostedTerminalPolicy, type HostedTerminalProducer } from "../runtime/hosted-terminal-policy.js";
 import { bindNativeReviewOperationReference } from "../core/review-operation-reference.js";
 import { createReviewCompositionContext } from "../runtime/composition-context.js";
 import type { ReviewInvocationInput } from "../runtime/invocation.js";
 import { composeHostedCorrectionProof, confirmHostedCurrentCorrection } from "./hosted-correction-proof.js";
+import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { createHostedApplicabilityContext } from "./hosted-applicability-context.js";
+import { compareSingletonReviewProducer } from "../runtime/standing-review-comparison.js";
 import { deriveHostedReviewTarget } from "./hosted-review-target.js";
 import { deriveHostedNextPassContext } from "./hosted-next-pass-context.js";
 import { groundHostedCoverageOffer } from "./hosted-next-pass-facts.js";
+import { hasAcceptedReservationStop, readReservationCodeBar, readReservationLaunchView, type LaunchOwnerSelection,
+  type ReservationLaunchView } from "./hosted-reservation-launched.js";
 
 import type { DeliveryReviewMemberVehicle } from "../../../lib/delivery/review-vehicle.js";
 import { canonicalize } from "../../../lib/kernel/canonical/canonical-json.js";
@@ -47,8 +53,10 @@ import {
 } from "./incremental-coverage-basis.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import { readStandardPassCounts } from "../runtime/lane-pass-counts.js";
-import { projectHostedConvergedComplete, projectHostedCorrectionCoverageSelection, projectHostedCorrectionDefault, projectHostedDeltaCheck } from "./hosted-coverage-selection.js";
+import { projectHostedConvergedComplete, projectHostedCorrectionCoverageSelection, projectHostedCorrectionDefault, projectHostedDeltaCheck, projectHostedLaterRead } from "./hosted-coverage-selection.js";
 import type { ReviewNextPassContext } from "./review-next-pass-schema.js";
+import { hasHeadBoundLaterReads } from "./review-source-eligibility.js";
+import { resolveConfiguredLanePolicy } from "./lane-policy-config.js";
 
 import {
   ProjectedLaneAttempt,
@@ -136,7 +144,12 @@ function currentFindingReferences(input: ReviewInvocationInput, repositoryId: st
  */
 export async function projectHostedReservationDischarge(input: {
   reservation: StandardReviewReservationV1 | null;
+  onlyLaunched?: boolean;
+  singleton?: boolean;
+  ownerAccepted?: boolean;
   nextPassContext?: ReviewNextPassContext;
+  laterSources?: readonly string[];
+  localCodeReaderUnavailable?: true;
   invocation?: HostedRequestEnvelope["invocation"];
   span: readonly string[];
   target: {
@@ -146,6 +159,8 @@ export async function projectHostedReservationDischarge(input: {
     baseRevision?: string;
     vehicle?: DeliveryReviewMemberVehicle;
   } | null;
+  readLaunchedPassProgress?: NativeReviewFactPorts["readLaunchedPassProgress"];
+  readStandingCodeBar?: () => Promise<boolean>;
   readLaneProgress: (headSha: string) => Promise<LaneProgressProjection>;
   readEarlierAttemptApplicability?: (
     sourceId: string,
@@ -171,6 +186,7 @@ export async function projectHostedReservationDischarge(input: {
     ? reservation.sources
     : configuredSourceSuffix(reservation.sources, input.invocation.sourceId);
   if (input.target === null) {
+    if (input.ownerAccepted === true) return acceptedReservationDischarge();
     return {
       discharged: false,
       detail: "The reserved hosted review has no exact open change-request target.",
@@ -178,6 +194,7 @@ export async function projectHostedReservationDischarge(input: {
     };
   }
   const target = input.target;
+  const spanDescription = input.singleton === true ? "reviewed range" : "Candidate span";
   const attemptsByHead = new Map<string, ProjectedLaneAttempt[]>();
   const completedPassesByHead = new Map<string, number>();
   for (const headSha of input.span) {
@@ -185,14 +202,20 @@ export async function projectHostedReservationDischarge(input: {
     if (progress.status !== "recorded") continue;
     completedPassesByHead.set(headSha, progress.completedPasses);
     attemptsByHead.set(headSha, progress.attempts.filter((attempt) => (
-      attemptMatchesTarget(attempt, headSha, target)
+      attemptMatchesTarget(attempt, headSha, attempt.hosted?.sealedResult?.completion?.kind === "refused-completion"
+        ? { ...target, baseRevision: undefined } : target)
     )));
   }
   const allAttempts = [...attemptsByHead.values()].flat();
+  const evidenceSources = input.onlyLaunched === true && input.singleton === true
+    ? [...new Set([...reservation.sources, ...allAttempts.map(attempt => attempt.sourceId)])] : reservation.sources;
   const currentAttemptHistory = attemptsByHead.get(target.headSha) ?? [];
   const currentAttempts = currentAttemptHistory;
-  const completedPasses = Math.max(0, ...completedPassesByHead.values());
-  const activeLogicalPass = completedPasses + 1;
+  const producer = latestCompletedLaneAttempt(allAttempts);
+  const launched = producer === undefined || target.vehicle !== undefined ? undefined
+    : await input.readLaunchedPassProgress?.(producer.attemptId);
+  const completedPasses = launched?.completedPasses ?? Math.max(0, ...completedPassesByHead.values());
+  const activeLogicalPass = launched?.next ?? completedPasses + 1;
   const activeCurrentAttempts = currentAttemptHistory.filter((attempt) => (
     attempt.logicalPass === activeLogicalPass
   ));
@@ -208,19 +231,22 @@ export async function projectHostedReservationDischarge(input: {
   const requestAttempts: HostedReservationRequestAttempt[] = [];
   let retainedTerminalLogicalPass = 0;
   const requestContext = () => ({
-    requestAttempts, completedPasses: Math.max(completedPasses, retainedTerminalLogicalPass),
+    requestAttempts, completedPasses: launched?.completedPasses ?? Math.max(completedPasses, retainedTerminalLogicalPass),
+    ...(launched === undefined ? {} : { passNumbers: { next: launched.next, terminal: launched.terminal } }),
     ...(requestInvocation === undefined ? {} : { invocation: requestInvocation }),
     ...(requestCoverage === null ? {} : { requestCoverage }),
   });
-  const currentFindingRoutes = reservation.sources.flatMap((sourceId) => (
+  const currentFindingRoutes = evidenceSources.flatMap((sourceId) => (
     currentAttempts
       .filter((attempt) => attempt.sourceId === sourceId && attempt.outcome === "findings")
       .map(attempt => currentFindingRoute(attempt, sourceId, input))
   ));
   const currentFindings = projectPendingFindings(currentFindingRoutes, "current");
   if (currentFindings !== null) return currentFindings;
-  const pending = pendingHostedReservationReview(currentAttempts, reservation, "current", input.bindCurrentOperationRef);
+  const pending = pendingHostedReservationReview(currentAttempts, { ...reservation, sources: evidenceSources },
+    "current", input.bindCurrentOperationRef);
   if (pending !== null) return pending;
+  if (input.ownerAccepted === true) return acceptedReservationDischarge();
   const earlierReader = input.readEarlierAttemptApplicability;
   const activeEarlierBySource = earlierReader === undefined ? null : new Map(await Promise.all(
     reservation.sources.map(async (sourceId) => [sourceId, await earlierReader(sourceId)] as const),
@@ -302,8 +328,7 @@ export async function projectHostedReservationDischarge(input: {
             : { localResumeAction: attempt.localResumeAction }),
         })));
     }
-    return projectPendingFindings(routes, "retained")
-      ?? pendingHostedReservationReview(retainedAttempts, reservation, "retained", input.bindCurrentOperationRef);
+    return projectPendingFindings(routes, "retained") ?? retainedPendingReview(input, retainedAttempts, reservation);
   };
   const terminalDischarge = createHostedTerminalDischargeProjection({
     nativePassGrants: input.nativePassGrants, sources: reservation.sources, nextPassContext: input.nextPassContext,
@@ -311,6 +336,21 @@ export async function projectHostedReservationDischarge(input: {
   });
   const dischargeAfterRetained = async (detail: string): Promise<HostedReservationDischarge> =>
     await retainedFindingsBeforeRequest() ?? { discharged: true, detail, nextSource: null };
+  if (producer?.local?.effectiveCoverage === "incremental" && await input.readStandingCodeBar?.() === true) {
+    return { discharged: true, nextSource: null, detail: "The complete pass and its concluded code reads meet the review bar." };
+  }
+  const later = input.laterSources === undefined || activeCurrentAttempts.some(attempt =>
+    attempt.outcome === "terminal-failure" || attempt.outcome === "ambiguous-delivery") ? null
+    : projectHostedLaterRead({ sources: input.laterSources, target, nextPassContext: input.nextPassContext,
+      invocation: input.invocation, localCodeReaderUnavailable: input.localCodeReaderUnavailable });
+  if (later !== null) return await retainedFindingsBeforeRequest() ?? { ...requestContext(), ...later };
+  const completion = producer?.hosted?.sealedResult?.completion;
+  if (completion?.kind === "refused-completion") {
+    return await retainedFindingsBeforeRequest() ?? {
+      ...requestContext(), discharged: false, detail: completion.detail,
+      nextSource: requestSources[0] ?? null, requestCoverage: "complete",
+    };
+  }
   const currentTerminalIsLatest = latestTerminal !== undefined && earlierHistoryReady
     && latestTerminal.logicalPass >= retainedTerminalLogicalPass;
   const selectedClean = latestTerminal && selectedOwnerCleanAttempt([latestTerminal], reservation);
@@ -324,7 +364,7 @@ export async function projectHostedReservationDischarge(input: {
       && (attempt.local.deliveryAdmission !== undefined
         || (target.vehicle === undefined && attempt.local.vehicle.kind === "work-unit"))
     ));
-    for (const sourceId of selectedClean === undefined ? reservation.sources : [selectedClean.sourceId]) {
+    for (const sourceId of selectedClean === undefined ? evidenceSources : [selectedClean.sourceId]) {
       const sourceAttempts = currentAttemptHistory.filter((attempt) => (
         attempt.sourceId === sourceId && attempt.logicalPass === latestTerminal.logicalPass
       ));
@@ -388,7 +428,8 @@ export async function projectHostedReservationDischarge(input: {
         const earlier = activeEarlierBySource?.get(sourceId);
         return earlier?.status === "complete"
           ? earlier.attempts.filter((attempt) => (
-              (attempt.outcome === "clean" || attempt.outcome === "settled-findings")
+              attempt.hosted?.completionRefused !== true
+              && (attempt.outcome === "clean" || attempt.outcome === "settled-findings")
               && (attempt.applicability === "request-review"
                 || attempt.applicability === "retain-prior-attempt")
             ))
@@ -457,7 +498,7 @@ export async function projectHostedReservationDischarge(input: {
         return {
           discharged: false,
           detail: `The reserved standard-review source order beginning at \`${requestSources[0]}\` has not produced `
-            + "a settled review across the Candidate span.",
+            + `a settled review across the ${spanDescription}.`,
           nextSource: sourceId,
           ...requestContext(),
           ...await correctionContext(),
@@ -525,8 +566,8 @@ export async function projectHostedReservationDischarge(input: {
           ...await correctionContext(),
         };
       }
-      const applicable = standardAttempts.filter(({ applicability, logicalPass }) =>
-        applicability === "retain-prior-attempt" && logicalPass === orderedLogicalPass);
+      const applicable = retainedTerminalEvidence(input.onlyLaunched, standardAttempts.filter(({ applicability, logicalPass }) =>
+        applicability === "retain-prior-attempt" && logicalPass === orderedLogicalPass));
       const cleanApplicable = applicable.find(({ outcome }) => outcome === "clean");
       if (cleanApplicable !== undefined) {
         const policy = await input.resolveEarlierTerminalPolicy(cleanApplicable);
@@ -579,7 +620,7 @@ export async function projectHostedReservationDischarge(input: {
     return {
       discharged: false,
       detail: `The reserved standard-review source order beginning at \`${requestSources[0]}\` has not produced `
-        + "a settled review across the Candidate span.",
+        + `a settled review across the ${spanDescription}.`,
       nextSource: sourceId,
       ...requestContext(),
       ...await correctionContext(),
@@ -588,9 +629,13 @@ export async function projectHostedReservationDischarge(input: {
   return {
     discharged: false,
     detail: `The reserved standard-review source order beginning at \`${requestSources[0]}\` has not produced `
-      + "a settled review across the Candidate span.",
+      + `a settled review across the ${spanDescription}.`,
     nextSource: null,
   };
+}
+
+function acceptedReservationDischarge(): HostedReservationDischarge {
+  return { discharged: true, detail: "The Owner's accepted review risk still holds.", nextSource: null };
 }
 
 /**
@@ -601,10 +646,14 @@ export async function projectHostedReservationDischarge(input: {
  */
 export function createHostedReservationDischargeReader(options: ReviewInvocationInput & {
   rawExec?: RawGitExec;
+  observedDeliveryTargets?: readonly ReviewResult["target"][];
   /** Selected remote for singleton base freshness; defaults to origin. */
   remote?: string;
+  observedBaseTipSha?: string;
+  localCodeReaderUnavailable?: true;
   delivery?: DeliveryDischargeTargetLookup;
   host?: Pick<DeliveryHostPort, "readRequest">;
+  selectLaunchOwner?: LaunchOwnerSelection;
 }): HostedReservationDischargeReader {
   const context = createReviewCompositionContext(options);
   const input = { ...options, ...context };
@@ -625,14 +674,28 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     return repositoryIdPromise;
   };
   const rawExec = input.rawExec ?? createRawGitExec(input.cwd);
+  const readObservedBaseTip = async () => input.observedBaseTipSha
+    ?? readLocalReviewBaseTip({ ...input, baseRef: (await readConfigSettings(input.cwd)).settings["branch.base"] });
 
-  const createApplicabilityContext = (args: Omit<HostedReservationDischargeReaderArgs, "workUnitId" | "reservation">) =>
-    createHostedApplicabilityContext({ ...input, store, dispositions, repositoryId, rawExec, args,
-      nativeWorkItem: context.family.mode === "stored" ? input.workItem : undefined });
+  const createApplicabilityContext = (args: Omit<HostedReservationDischargeReaderArgs, "workUnitId" | "reservation">,
+    launches?: ReservationLaunchView) => {
+    const owner = context.family.mode === "stored" ? input.workItem : undefined;
+    const family = context.family;
+    return createHostedApplicabilityContext({ ...input, store, dispositions, repositoryId, rawExec, args, nativeWorkItem: owner,
+      // an older record keeps today's review, where the Candidate's own applicability decides what carries
+      compareEarlierReview: owner === undefined || family.mode !== "stored" || args.vehicle !== undefined ? undefined
+        : async (repositoryId, currentHeadSha) => args.candidate !== undefined
+          && (launches ?? await readReservationLaunchView(input, repositoryId, args)).keepsTodaysReview
+          ? undefined : compareSingletonReviewProducer({
+            ...input, store: context.store, owner, repositoryId, currentHeadSha, outcomes: family.ports.outcomes,
+            readBaseTip: readObservedBaseTip,
+          }),
+    });
+  };
 
   const correctionProof = (args: Pick<HostedReservationDischargeReaderArgs,
     "candidate" | "approvedHead" | "baseRevision" | "vehicle">, target: ReviewResult["target"]) =>
-    composeHostedCorrectionProof({ ...input, dispositionStore: dispositions,
+    composeHostedCorrectionProof({ ...input, dispositionStore: dispositions, readObservedBaseTip,
       readResponsePerformance: result => readLaneResponsePerformance(store, result) }, args, target);
 
   const readTarget = async ({
@@ -643,6 +706,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     changeRequest,
     vehicle,
     candidate,
+    singletonOwnerUid,
   }: Omit<HostedReservationDischargeReaderArgs, "workUnitId">): Promise<HostedReservationDischarge> => {
     if (reservation === null) {
       const unreachableTerminalPolicy = (): Promise<ReviewResolveEnvelope> => Promise.reject(
@@ -671,6 +735,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
       };
     }
     const span = [baseRevision, ...stdout.trim().split("\n").filter((line) => line !== "")];
+    const launches = vehicle === undefined ? await readReservationLaunchView(input, await repositoryId(), { candidate }) : undefined;
     const { currentRepositoryId, lineage, readEarlierAttemptApplicability } =
       await createApplicabilityContext({
         baseRevision,
@@ -678,7 +743,9 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
         changeRequest,
         vehicle,
         candidate,
-      });
+        singletonOwnerUid,
+      }, launches);
+    const launchNamed = context.family.mode === "stored" && launches?.keepsTodaysReview === false;
     const confirmIncrementalApplicability = async (
       predecessor: ReviewResult,
       current: ReviewResult,
@@ -690,16 +757,20 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     });
     const observeCurrentTarget = () => deriveHostedReviewTarget({ ...input, currentRepositoryId,
       approvedHeadSha: approvedHead, baseRevision, vehicle });
-    const currentTarget = await observeCurrentTarget();
+    const currentTarget = (vehicle === undefined ? undefined : input.observedDeliveryTargets?.find(target =>
+      target.headSha === approvedHead && target.diffBaseSha === baseRevision)) ?? await observeCurrentTarget();
     const readResponsePerformance = (predecessor: ReviewResult) => readLaneResponsePerformance(store, predecessor);
     const resolveTerminalPolicy = (terminal: HostedTerminalProducer) => resolveHostedTerminalPolicy({
       terminal, operationStore: store, repositoryId: currentRepositoryId, lineage, currentTarget, changeRequest,
+      launchedOnly: launchNamed,
       sources: reservation.sources, standardReview: reservation.obligation, maxPasses,
-      nextPassContext: () => deriveHostedNextPassContext({ ...nextPassInputs,
-        predecessorId: terminal.attemptId, completedPasses: terminal.logicalPass, target: terminal.producerTarget }),
+      nextPassContext: launched => deriveHostedNextPassContext({ ...nextPassInputs,
+        predecessorId: terminal.attemptId, completedPasses: launched?.completedPasses ?? terminal.logicalPass,
+        target: terminal.producerTarget }),
       evidence: { resultReader, dispositionStore: dispositions, readResponsePerformance,
         confirmIncrementalApplicability },
     });
+    const headBoundLaterReads = hasHeadBoundLaterReads(lineage, context.family.mode === "stored", false);
     const resolveIncrementalCorrectionScope = async (
       attempt: IncrementalCorrectionScopeCandidate,
       currentHeadSha: string,
@@ -718,10 +789,12 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
         currentHeadSha,
       }, {
         resultReader,
+        boundedFindings: headBoundLaterReads,
         readResponseEvidence: (candidate) => readIncrementalPredecessorResponseEvidence(
           candidate,
           dispositions,
           (result) => readLaneResponsePerformance(store, result),
+          headBoundLaterReads,
         ),
         confirmApplicability: confirmIncrementalApplicability,
         confirmCurrentApplicability: (predecessor, currentHeadSha) => confirmHostedCurrentCorrection({
@@ -731,14 +804,18 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
         }),
       });
     };
+    const selectOwner = launches?.selectOwner;
     const nextPassInputs = {
-      readPassCounts: (currentLineage: LaneSubjectLineage) => readStandardPassCounts({ ...input, store,
-        reviewRecordStore: input.store, workItem: input.workItem,
-        repositoryId: currentRepositoryId, headSha: approvedHead, lineage: currentLineage, candidate }),
+      headBoundLaterReads,
+      readLaunchedPassProgress: store.nativeFacts?.readLaunchedPassProgress,
+      readPassCounts: async (currentLineage: LaneSubjectLineage) => selectOwner !== undefined
+        ? await store.nativeFacts?.readLaunchedPassProgress?.() ?? { completePasses: 0, completedPasses: 0 }
+        : readStandardPassCounts({ ...input, store, reviewRecordStore: input.store, workItem: input.workItem,
+          repositoryId: currentRepositoryId, headSha: approvedHead, lineage: currentLineage, candidate }),
       target: currentTarget, lineage, standardReview: reservation.obligation,
       configuredSources: reservation.sources,
       evidence: { resultReader, dispositionStore: dispositions, readResponsePerformance, confirmIncrementalApplicability },
-      candidate, cwd: input.cwd, exec: input.exec, observeTarget: observeCurrentTarget,
+      candidate, cwd: input.cwd, exec: input.exec, observeTarget: observeCurrentTarget, readObservedBaseTip,
       confirmCurrentApplicability: (predecessor: ReviewResult, target: ReviewResult["target"]) => confirmHostedCurrentCorrection({
         predecessor, currentHeadSha: target.headSha, approvedHeadSha: approvedHead, baseRevision,
         currentRepositoryId, currentLineage: lineage, vehicle, ...input, readEarlierAttemptApplicability,
@@ -748,14 +825,26 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     const readProgress = (headSha: string) => {
       let progress = progressByHead.get(headSha);
       progress ??= readLaneProgressAcrossLineage(store, { lane: "standard", repositoryId: currentRepositoryId,
-        headSha, lineageHeadShas: [], ...(lineage === undefined ? {} : { lineage }) });
+        headSha, lineageHeadShas: [], ...(lineage === undefined ? {} : {
+          lineage: lineage.kind === "head-bound" ? { ...lineage, headSha } : lineage,
+        }),
+        selectOwner });
       progressByHead.set(headSha, progress);
       return progress;
     };
     const nextPassContext = await deriveHostedNextPassContext({ ...nextPassInputs,
       progress: await Promise.all(span.map(readProgress)) });
     const discharge = await projectHostedReservationDischarge({
+      readStandingCodeBar: () => readReservationCodeBar({ ...input, repositoryId: currentRepositoryId, approvedHead, singletonOwnerUid, vehicle }),
       reservation, nextPassContext,
+      ...(nextPassContext.laterRead === undefined ? {} : {
+        laterSources: resolveConfiguredLanePolicy({ lane: "standard", settings: (await readConfigSettings(input.cwd)).settings }).sources,
+        localCodeReaderUnavailable: input.localCodeReaderUnavailable,
+      }),
+      singleton: singletonOwnerUid !== undefined,
+      onlyLaunched: launchNamed,
+      ownerAccepted: vehicle === undefined && await hasAcceptedReservationStop({ ...input, repositoryId: currentRepositoryId,
+        headSha: approvedHead, readObservedBaseTip }),
       ...(store.stateOffBranch === true ? { nativePassGrants: true as const } : {}),
       ...(invocation === undefined ? {} : { invocation }),
       span,
@@ -766,6 +855,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
             ...(vehicle === undefined ? {} : { vehicle }),
           },
       readLaneProgress: readProgress,
+      readLaunchedPassProgress: store.nativeFacts?.readLaunchedPassProgress,
       ...currentFindingReferences(input, currentRepositoryId, approvedHead, lineage),
       resolveTerminalPolicy: (attempt) => {
         const producerTarget = attempt.local?.target ?? attempt.hosted?.reviewTarget;
@@ -803,13 +893,12 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
         });
       },
       resolveIncrementalCorrectionScope,
-      ...(readEarlierAttemptApplicability === undefined
-        || changeRequest === null
+      ...(readEarlierAttemptApplicability === undefined ? {} : { readEarlierAttemptApplicability }),
+      ...(changeRequest === null
         || candidate === undefined
         || lineage === undefined
         ? {}
         : {
-            readEarlierAttemptApplicability,
             requireEarlierApplicabilityEvidence: (sourceId: string) => (
               candidateExpectsEarlierReviewAttempt(candidate, {
                 schemaVersion: 1,
@@ -928,4 +1017,15 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
       });
     },
   });
+}
+
+function retainedTerminalEvidence(onlyLaunched: boolean | undefined, attempts: EarlierApplicableAttempt[]): EarlierApplicableAttempt[] {
+  return onlyLaunched === true ? [] : attempts;
+}
+
+function retainedPendingReview(input: Pick<Parameters<typeof projectHostedReservationDischarge>[0],
+  "onlyLaunched" | "bindCurrentOperationRef">, attempts: readonly EarlierApplicableAttempt[],
+  reservation: StandardReviewReservationV1): HostedReservationDischarge | null {
+  return input.onlyLaunched === true ? null
+    : pendingHostedReservationReview(attempts, reservation, "retained", input.bindCurrentOperationRef);
 }

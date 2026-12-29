@@ -942,7 +942,7 @@ describe("local attest command", () => {
     expect(appendReceipt).toHaveBeenCalledOnce();
   });
 
-  it("replays a receipt recorded without a disclosure from its exact retry, with the materialization reaped", async () => {
+  it.each(["current", "moved"] as const)("replays a working receipt after materialization expires with the head %s", async current => {
     const records = fixture();
     records.laneProgress.attempts[0]!.outcome = "clean";
     records.laneProgress.attempts[0]!.terminalProducer = true;
@@ -967,6 +967,11 @@ describe("local attest command", () => {
       ledgerVersion: 1,
       durableEvidenceRef: "receipt.json#1",
     }));
+    const inspected = records.operation.target;
+    const { targetId: _, ...coordinates } = inspected;
+    void _;
+    const advanced = createReviewTarget({ ...coordinates, headSha: objectId("e") });
+    const confirmations: string[] = [];
     const inspectMaterialization = vi.fn();
     const releaseMaterialization = vi.fn();
 
@@ -990,18 +995,18 @@ describe("local attest command", () => {
       },
       resolveAuthority: async () => records.admission.authority,
       resolveGuidanceDigest: async () => records.operation.guidanceDigest,
-      confirmTarget: async () => ({ state: "current", target: records.operation.target }),
+      confirmTarget: async () => current === "current" ? { state: "current", target: inspected }
+        : { state: "stale-target", attemptedTarget: inspected, currentTarget: advanced },
+      recordConfirmation: async id => { confirmations.push(id); },
       inspectMaterialization,
       releaseMaterialization,
       now: () => "2026-07-23T21:00:00Z",
     })).resolves.toMatchObject({
-      state: "attested-current",
-      payload: {
-        receiptRef: receiptRef(records.operation.operationId, "receipt.json#1"),
-        receiptRecorded: true,
-        disclosureLine: "disclosure not recorded",
-      },
+      state: current === "current" ? "attested-current" : "stale-target",
+      payload: { receiptRef: receiptRef(records.operation.operationId, "receipt.json#1"), receiptRecorded: true,
+        ...(current === "current" ? { disclosureLine: "disclosure not recorded" } : { currentTarget: advanced }) },
     });
+    expect(confirmations).toEqual(current === "current" ? [records.operation.operationId] : []);
     expect(appendReceipt).toHaveBeenCalledWith(receipt, 1);
     expect(releaseMaterialization).toHaveBeenCalledWith(records.operation.operationId);
     expect(inspectMaterialization).not.toHaveBeenCalled();

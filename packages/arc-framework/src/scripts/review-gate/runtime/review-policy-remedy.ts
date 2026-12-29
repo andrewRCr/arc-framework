@@ -235,6 +235,15 @@ export function staleLaneAttemptsRemedy(error: unknown, request: unknown): Spine
   );
 }
 
+/** drop a forced pull-request reviewer, which the read that must run locally would refuse again */
+function withoutHostedForce(request: unknown): unknown {
+  const parsed = StandardReviewPolicyCommandRequestSchema.safeParse(request);
+  if (!parsed.success || parsed.data.invocation?.mode !== "force" || parsed.data.invocation.sourceId === "delegated-agent") return request;
+  const corrected = { ...parsed.data };
+  delete corrected.invocation;
+  return corrected;
+}
+
 /** Return a corrected terminal input replay, or the existing stale-attempt recovery route. */
 export function reviewResolveRemedy(error: unknown, request: unknown): SpineRemedy | undefined {
   if (error instanceof ReviewSourceSelectionInputError) return spineRemedy(error.message, error.correction, RESOLVE_ARGV, request);
@@ -242,7 +251,7 @@ export function reviewResolveRemedy(error: unknown, request: unknown): SpineReme
   if (error instanceof ReviewPolicyContextError) return spineRemedy(error.message, error.correction, RESOLVE_ARGV, request);
   if (error instanceof ReviewDriverAdmissionError && incrementalOverride(error)) return incrementalOverrideRemedy(request, RESOLVE_ARGV);
   if (error instanceof ReviewDriverAdmissionError && localSourceCorrection(error, false) !== null) {
-    return spineRemedy(ADMISSION_INVARIANT, admissionCorrection(error, RESOLVE_ROUTE), RESOLVE_ARGV, request);
+    return spineRemedy(ADMISSION_INVARIANT, admissionCorrection(error, RESOLVE_ROUTE), RESOLVE_ARGV, withoutHostedForce(request));
   }
   if (!(error instanceof ReviewTerminalAttemptInputError)) return staleLaneAttemptsRemedy(error, request);
   return spineRemedy(
@@ -258,7 +267,11 @@ export function requireReviewSourceSelection(
   resolution: unknown,
   request: ReviewPolicyCommandRequest,
 ): unknown {
-  const parsed = ReviewResolveEnvelopeSchema.safeParse(resolution);
+  const policy = typeof resolution === "object" && resolution !== null ? { ...resolution } : null;
+  if (policy !== null && "passBudget" in policy) delete policy.passBudget;
+  if (policy !== null && "reviewTerms" in policy) delete policy.reviewTerms;
+  if (policy !== null && "closure" in policy) delete policy.closure;
+  const parsed = ReviewResolveEnvelopeSchema.safeParse(policy ?? resolution);
   if (!parsed.success) return resolution;
   const error = new ReviewDriverAdmissionError(parsed.data.state === "invalid-override"
     ? "The chosen coverage cannot use this ceiling override." : "The next review pass requires a local source.", parsed.data, request);

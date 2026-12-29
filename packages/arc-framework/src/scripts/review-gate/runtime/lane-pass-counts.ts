@@ -6,7 +6,7 @@ import type { CandidateManagedRecordV1 } from "../../../lib/work-unit/candidate-
 import type { ReviewOperationStateStore } from "../core/ports.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import { countCompleteLogicalPasses, readCandidateInheritedLaneProgress, readLaneProgressOwner } from "../lane-progress.js";
-import { createLocalReviewCandidateReader } from "./local-prepare-composition.js";
+import { createLocalReviewCandidateReader } from "./local-review-candidate-reader.js";
 
 /** Count the exact lane owner and its validated supersession ancestors without importing their attempts. */
 export async function readStandardPassCounts(input: {

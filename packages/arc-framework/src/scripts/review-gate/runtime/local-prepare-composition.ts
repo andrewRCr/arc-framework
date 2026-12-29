@@ -2,6 +2,7 @@
 import { validateLocalDeliveryAdmission } from "./local-prepare-delivery-admission.js";
 import { LocalPrepareInputError } from "./local-prepare-error.js";
 import { createNativeLocalPassJudgmentResolver } from "./native-local-pass-judgments.js";
+import { createLocalLaunchAdmissionPort } from "./local-launch-admission.js";
 import { bindJudgment } from "../policy/review-execution-admission.js";
 import { requireNativeReviewDecisionReferences } from "../policy/review-grant-references.js";
 import { readLocalReviewReceipts } from "./local-outcome-receipts.js";
@@ -13,15 +14,18 @@ import { readReviewLaneHistory } from "./lane-history.js";
 import { projectFixedFindingPointers } from "../core/fixed-finding-pointers.js";
 import { deriveNextPassFacts } from "../policy/next-pass-facts.js";
 import { createRawGitExec } from "../../../lib/io-context.js";
-import { createLocalReviewSubjectResolver, type LocalReviewCandidateReader } from "./local-review-subject.js";
+import { buildReviewDifferenceInput } from "../../../lib/git/review-read-input.js";
+import { createLocalReviewSubjectResolver } from "./local-review-subject.js";
 import { readLocalDeltaAdmissionSurface, readReservedWorkUnitObligation } from "./local-reserved-obligation.js";
-import { deriveReviewNextPassContextFromAttempts } from "../policy/review-next-pass.js";
+import { deriveReviewNextPassContext, deriveReviewNextPassContextFromAttempts, type ReviewNextPassInput } from "../policy/review-next-pass.js";
+import { readCarriedErrandPredecessor } from "./standing-review-comparison.js";
+import { localComparisonTreatment, orderedLocalNextPass, readLocalComparisonOrder } from "./local-ordered-read.js";
 
 import { createCandidateResponseHeadContinuationReader } from "./candidate-response-head-continuation.js";
 
 import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { createReviewCompositionContext } from "./composition-context.js";
-import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
+import { createLocalReviewCandidateReader } from "./local-review-candidate-reader.js";
 import { getFrameworkVersion } from "../../../lib/version.js";
 import {
   resolveRepositoryIdentity,
@@ -32,11 +36,13 @@ import { RepositoryLocalReviewSourceStore } from "../hosts/local/source-store.js
 import {
   createLocalReviewSourceDescriptor,
   ensureLocalReviewSourceMaterialized,
+  ensureOrderedLocalReadObjects,
 } from "../hosts/local/review-materialization.js";
 import {
   composeDeliveryMemberTarget,
   deriveLocalReviewTarget,
   confirmLocalReviewTarget,
+  readLocalReviewBaseTip,
 } from "../hosts/local/repository-target.js";
 import {
   RepositoryDeliveryMemberLookup,
@@ -73,11 +79,11 @@ import { createRepositoryReviewResultReader } from
   "../hosts/local/review-result-reader-composition.js";
 import type { LocalPrepareDependencies } from "./local-prepare.js";
 import { readCandidateRecord } from "../../../lib/store/kinds/review/candidate/access.js";
-import { readRepositoryCandidateSupersessionChain } from "../../../lib/store/kinds/review/candidate/history.js";
 
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import {
   assertEvidenceBoundReviewExecutionAdmission,
+  readIncrementalPredecessorResponseEvidence,
   resolveEvidenceBoundReviewPolicyContinuation,
 } from "../policy/review-policy-evidence.js";
 import {
@@ -90,6 +96,7 @@ import {
 } from "../lane-progress.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewResult } from "../core/review-result.js";
+import { hasHeadBoundLaterReads } from "../policy/review-source-eligibility.js";
 
 const LOCAL_STANDARD_SOURCE = {
   sourceKind: "agent",
@@ -120,36 +127,60 @@ function createLocalPolicyRequest(
           : { scopeSelection: { mode: judgment.scopeMode, target: policyTarget } }),
         ...(invocation === undefined ? {} : { invocation }),
         ...(ceilingOverride === undefined ? {} : { ceilingOverride }),
-        ...(additionalPassAuthorization === undefined ? {} : { additionalPassAuthorization }),
+        ...(additionalPassAuthorization === undefined
+          || (additionalPassAuthorization.basis !== undefined && request.coverageAdmission?.requestedCoverage === "incremental")
+          ? {} : { additionalPassAuthorization }),
         ...(judgment?.terminus === undefined ? {} : { terminus: judgment.terminus }),
       };
   return policyRequest;
 }
 
+type LocalPolicyAdmission = Parameters<LocalPrepareDependencies["validatePolicyAdmission"]>[0];
+
+interface LocalPolicyAdmissionContext {
+  input: LocalReviewInvocationInput;
+  resultReader: ReturnType<typeof createRepositoryReviewResultReader>;
+  dispositionStore: ApprovedDispositionRecordReader;
+  operationStore: ReviewOperationStateStore;
+}
+
+async function localReviewOfferFacts(request: LocalPolicyAdmission, context: LocalPolicyAdmissionContext,
+  nextPassContext: Parameters<typeof deriveNextPassFacts>[0]["nextPassContext"], ceiling: number) {
+  const { repositoryId, target, lineage, workUnitId, order } = request;
+  const { input, operationStore, dispositionStore } = context;
+  const history = await readReviewLaneHistory({ store: operationStore, dispositionStore,
+    repositoryId, headSha: target.headSha, lineage, workUnitId,
+    resolveSupersessionAncestors: createLocalReviewCandidateReader(input).readSupersessionAncestors });
+  return deriveNextPassFacts({ ...history, nextPassContext, target, ceiling,
+    launchedLooks: request.passNumbers === undefined ? undefined : request.launchedLooks ?? [],
+    exec: input.reads?.rawExec(input.rawGit) ?? input.rawGit ?? createRawGitExec(input.cwd),
+    ...(order === undefined ? {} : { reviewDifference: buildReviewDifferenceInput(order.comparison) }) });
+}
+
+function reviewAdmissionSources(sources: readonly string[], hasStoredReservation?: boolean): readonly string[] {
+  if (sources.length > 0) return sources;
+  if (hasStoredReservation === true) return ["delegated-agent"];
+  throw new LocalPrepareInputError("Standard review is off. Add delegated-agent to review.standard_sources "
+    + "to turn local review on. Run the review step again after making your choice.");
+}
+
 async function validateLocalPolicyAdmission(
-  request: Parameters<LocalPrepareDependencies["validatePolicyAdmission"]>[0],
-  context: {
-    input: LocalReviewInvocationInput;
-    resultReader: ReturnType<typeof createRepositoryReviewResultReader>;
-    dispositionStore: ApprovedDispositionRecordReader;
-    operationStore: ReviewOperationStateStore;
-  },
+  request: LocalPolicyAdmission,
+  context: LocalPolicyAdmissionContext,
 ): ReturnType<LocalPrepareDependencies["validatePolicyAdmission"]> {
   const {
     repositoryId, target, lineage, standardReview, workUnitId,
-    terminalResponsePerformed, predecessorOperationId, coverageAdmission,
+    terminalResponsePerformed, predecessorOperationId, coverageAdmission, order,
   } = request;
 
       const settings = (await readConfigSettings(context.input.cwd)).settings;
+      const baseRef = settings["branch.base"];
+      const readObservedBaseTip = request.readObservedBaseTip ?? (() => readLocalReviewBaseTip({ ...context.input, baseRef }));
       const policy = resolveConfiguredLanePolicy({
         lane: "standard",
         settings,
       });
-      if (policy.sources.length === 0 && request.hasStoredReservation !== true) {
-        throw new LocalPrepareInputError("Standard review is off. Add delegated-agent to review.standard_sources "
-          + "to turn local review on. Run the review step again after making your choice.");
-      }
-      const sources = policy.sources.length === 0 ? ["delegated-agent"] : policy.sources;
+      const sources = reviewAdmissionSources(policy.sources, request.hasStoredReservation);
       const policyTarget = await resolveLocalPolicyTarget(
         context.input, repositoryId, target, settings["branch.base"],
       );
@@ -158,11 +189,13 @@ async function validateLocalPolicyAdmission(
         ? await readCandidateRecord(context.input.cwd, workUnitId, { store: context.input.store, exec: context.input.exec, owner: context.input.workItem })
         : null;
       const confirmContribution = createLocalContributionConfirmation({
-        context, repositoryId, baseRef: settings["branch.base"], policyTarget, candidate,
+        context, repositoryId, baseRef, policyTarget, candidate, readObservedBaseTip,
       });
       const evidenceDependencies = {
         sources,
         maxPasses: policy.maxPasses,
+        passNumbers: request.passNumbers,
+        completedTerminalPasses: request.passNumbers?.terminal === undefined ? undefined : request.completedPasses,
         resultReader: context.resultReader,
         dispositionStore: context.dispositionStore,
         readResponsePerformance: (predecessor: ReviewResult) => readLaneResponsePerformance(
@@ -173,8 +206,9 @@ async function validateLocalPolicyAdmission(
           confirmContribution(predecessor, current.target, current.admission.lineage, current),
         confirmTarget: (attemptedTarget: ReviewTarget) => Promise.resolve(attemptedTarget),
       };
-      const nextPassContext = await deriveReviewNextPassContextFromAttempts({
-        attempts: policyRequest.attempts, predecessorOperationId, completedPasses: request.completedPasses, completePasses: request.completePasses,
+      const nextPassInput: Omit<ReviewNextPassInput, "predecessor"> = {
+        headBoundLaterReads: hasHeadBoundLaterReads(lineage, context.operationStore.stateOffBranch === true, settings["branch.protection"] === "full"),
+        predecessorLogicalPass: request.predecessorLogicalPass, completedPasses: request.completedPasses, completePasses: request.completePasses,
         currentTarget: target, currentLineage: lineage, standardReview, rangeProof: context.input,
         deltaAdmission: { sources: evidenceDependencies.sources,
           surface: await readLocalDeltaAdmissionSurface({ ...context.input, lineage, workUnitId,
@@ -183,25 +217,34 @@ async function validateLocalPolicyAdmission(
         readResponsePerformance: evidenceDependencies.readResponsePerformance,
         confirmApplicability: evidenceDependencies.confirmIncrementalApplicability,
         confirmCurrentApplicability: predecessor => confirmContribution(predecessor, target, lineage),
-        candidateProof: { candidate, cwd: context.input.cwd, baseRef: settings["branch.base"], exec: context.input.exec,
-          observeTarget: () => deriveLocalReviewTarget({ ...context.input, repositoryId, baseRef: settings["branch.base"] }) },
+        candidateProof: { candidate, cwd: context.input.cwd, baseRef, exec: context.input.exec, readObservedBaseTip,
+          observeTarget: observedBaseTipSha =>
+            deriveLocalReviewTarget({ ...context.input, repositoryId, baseRef, observedBaseTipSha }) },
+      };
+      const nextPassContext = await resolveLocalNextPass({
+        order, nextPassInput, context, policyTarget, readObservedBaseTip, attempts: policyRequest.attempts,
+        predecessorOperationId,
       });
-      const policyDependencies = { ...evidenceDependencies, selectionSources: evidenceDependencies.sources, nextPassContext,
-        chosenCoverage: coverageAdmission?.requestedCoverage };
+      const held = context.operationStore.stateOffBranch === true && policyRequest.additionalPassAuthorization?.basis !== undefined
+        && coverageAdmission?.requestedCoverage !== "incremental";
+      const selectedCoverage = held ? { requestedCoverage: "complete" as const } : coverageAdmission;
+      const coverageContext = held ? { ...nextPassContext, incremental: null } : nextPassContext;
+      const policyDependencies = { ...evidenceDependencies, selectionSources: evidenceDependencies.sources,
+        localCodeReaderUnavailable: request.localCodeReaderUnavailable,
+        configuredSources: nextPassContext.laterRead === undefined ? undefined : policy.sources,
+        nextPassContext: coverageContext, chosenCoverage: selectedCoverage?.requestedCoverage,
+        ...(held ? { heldAdditionalPass: true as const } : {}) };
       const unresolved = await resolveEvidenceBoundReviewPolicyContinuation(policyRequest, {
         terminalResponsePerformed,
       }, policyDependencies);
-      const history = await readReviewLaneHistory({ store: context.operationStore,
-        dispositionStore: context.dispositionStore, repositoryId, headSha: target.headSha, lineage, workUnitId,
-        resolveSupersessionAncestors: createLocalReviewCandidateReader(context.input).readSupersessionAncestors });
-      const facts = await deriveNextPassFacts({ ...history, nextPassContext, target, ceiling: policy.maxPasses,
-        exec: context.input.rawGit ?? createRawGitExec(context.input.cwd) });
+      const facts = await localReviewOfferFacts(request, context, nextPassContext, policy.maxPasses);
       const coverage = resolveLocalReviewCoverageSelection({
-        policy: unresolved, target, sourceId: "delegated-agent", standardReview, nextPassContext, facts,
-        ...(predecessorOperationId === undefined ? {} : { predecessorOperationId }),
-        ...(coverageAdmission === undefined ? {} : { coverageAdmission }),
+        policy: unresolved, target, sourceId: "delegated-agent", standardReview, nextPassContext: coverageContext, facts,
+        completedPasses: request.completedPasses,
+        predecessorOperationId: order?.predecessor?.attemptId ?? predecessorOperationId,
+        ...(selectedCoverage === undefined ? {} : { coverageAdmission: selectedCoverage }),
       });
-      if (coverage.state === "coverage-required") return coverage;
+      if (coverage.state === "coverage-required") return order === undefined ? coverage : { ...coverage, nextPassFacts: facts };
       const resolution = await assertEvidenceBoundReviewExecutionAdmission(policyRequest, {
         terminalResponsePerformed,
         ...(coverage.coverageSelected ? { coverageSelected: true } : {}),
@@ -210,23 +253,40 @@ async function validateLocalPolicyAdmission(
         nextAction: "local-prepare",
       }, { ...policyDependencies, chosenCoverage: coverage.coverageAdmission.requestedCoverage });
       return { state: "ready", pass: resolution.payload.pass, coverageAdmission: coverage.coverageAdmission,
-        incrementalBasis: nextPassContext.incremental?.basis };
+        incrementalBasis: nextPassContext.incremental?.basis, boundedFixRead: nextPassContext.laterRead === "fix" };
 }
 
-/** Bind Candidate reads to the invocation's selected store. */
-export function createLocalReviewCandidateReader(options: ReviewInvocationInput): LocalReviewCandidateReader {
-  const input = { ...options, ...resolveReviewInvocation(options) };
-  const reviewRecordStore = input.store;
-  return {
-    read: workUnitId => readCandidateRecord(input.cwd, workUnitId, { store: reviewRecordStore, owner: input.workItem }),
-    readSupersessionAncestors: async (workUnitId, candidateId) => {
-      const record = await readCandidateRecord(input.cwd, workUnitId, { store: reviewRecordStore, owner: input.workItem });
-      if (record === null || record.attestation.candidateId !== candidateId) {
-        throw new Error("Candidate supersession authority is unavailable for local review");
-      }
-      return readRepositoryCandidateSupersessionChain({ ...input, workUnit: workUnitId, record });
-    },
-  };
+async function resolveLocalNextPass({ order, nextPassInput, context, policyTarget, readObservedBaseTip, attempts,
+  predecessorOperationId }: {
+  order: Parameters<LocalPrepareDependencies["validatePolicyAdmission"]>[0]["order"];
+  nextPassInput: Omit<ReviewNextPassInput, "predecessor">;
+  context: Parameters<typeof validateLocalPolicyAdmission>[1];
+  policyTarget: Awaited<ReturnType<typeof resolveLocalPolicyTarget>>;
+  readObservedBaseTip: () => Promise<string>;
+  attempts: Parameters<typeof deriveReviewNextPassContextFromAttempts>[0]["attempts"];
+  predecessorOperationId?: string;
+}) {
+  if (order !== undefined) {
+    const { predecessor } = order;
+    const bounded = nextPassInput.headBoundLaterReads === true;
+    const response = predecessor === undefined || predecessor.outcome === "clean"
+      || (bounded && predecessor.target.headSha !== order.startingPoint.headSha) ? undefined
+      : await readIncrementalPredecessorResponseEvidence(await context.resultReader.readResult(predecessor.attemptId),
+        context.dispositionStore, nextPassInput.readResponsePerformance, bounded);
+    const next = orderedLocalNextPass(order, nextPassInput.completePasses,
+      bounded && response?.status !== "performed" ? [] : response?.requiredFindings ?? [], bounded);
+    if (!bounded) return next;
+    const laterRead = response?.hasFix && response.status === "performed" ? "fix" as const : "difference" as const;
+    return { ...next, laterRead };
+  }
+  const { currentTarget: target, currentLineage: lineage } = nextPassInput;
+  const carried = attempts.length !== 0 || target === null ? null : await readCarriedErrandPredecessor({
+    ...context.input, target, lineage, policyTarget, resultReader: context.resultReader, readBaseTip: readObservedBaseTip,
+  });
+  return carried === null
+    ? deriveReviewNextPassContextFromAttempts({ ...nextPassInput, attempts, predecessorOperationId })
+    : deriveReviewNextPassContext({ ...nextPassInput, predecessor: carried, predecessorCarries: true,
+      predecessorLogicalPass: carried.admission.logicalPass });
 }
 
 function localHistoryDependencies(context: Parameters<typeof validateLocalPolicyAdmission>[1]):
@@ -257,16 +317,13 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       .then((repositoryId) => new LocalForwardReviewReceiptStore(publisher, repositoryId));
     return receiptStore;
   };
-  let liveContext: Promise<ResolvedLocalReviewLiveContext> | null = input.localLiveContext ?? null;
-  const readLive = () => {
-    liveContext ??= readLocalReviewLiveContext(input);
-    return liveContext;
-  };
+  const readLive = () => readLocalReviewLiveContext(input);
   const memberLookup = new RepositoryDeliveryMemberLookup(input);
   const methodFiles = createLocalReviewMethodFilePort({ cwd: input.cwd });
   const rubricPort = createLocalReviewRubricBindingPort({ cwd: input.cwd });
   const subjects = createLocalReviewSubjectResolver({ ...input, readLive, candidateReader: createLocalReviewCandidateReader(input) });
-  const deriveTarget: LocalPrepareDependencies["deriveTarget"] = async (repositoryId, member) => {
+  const readBaseTip = (baseRef: string) => readLocalReviewBaseTip({ ...input, baseRef });
+  const deriveTarget: LocalPrepareDependencies["deriveTarget"] = async (repositoryId, member, readObservedBaseTip = readBaseTip) => {
     const config = await readConfigSettings(input.cwd);
     const boundary = {
       exec: input.exec,
@@ -275,16 +332,20 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       repositoryId,
     };
     return member === undefined
-      ? deriveLocalReviewTarget(boundary)
+      ? deriveLocalReviewTarget({ ...boundary, readObservedBaseTip: () => readObservedBaseTip(boundary.baseRef.trim()) })
       : composeDeliveryMemberTarget({ ...boundary, member });
   };
   const validateDeliveryAdmission: LocalPrepareDependencies["validateDeliveryAdmission"] =
     admission => validateLocalDeliveryAdmission(input, admission);
+  const compareOrderDependencies = localComparisonDependencies(input, readLive, readBaseTip);
 
   return {
     laneSourceId: "delegated-agent",
     operationStore,
     ...(family.mode === "stored" ? { outcomes: family.ports.outcomes } : {}),
+    ...(family.mode !== "stored" || input.workItem === undefined ? {} : {
+      launches: createLocalLaunchAdmissionPort({ ...input, workItem: input.workItem }, () => family.ports.inFlight.readReviewPassClaims()),
+    }),
     sourceStore,
     now: () => new Date().toISOString(),
     withLaneOperationLock: (coordinates, action) => withRepositoryReviewOperationLock(
@@ -292,7 +353,7 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       input.cwd,
       laneContinuationOperationId(coordinates),
       10_000,
-      action,
+      action, input.reads,
     ),
     confirmResponseHeadContinuation: createCandidateResponseHeadContinuationReader({ ...input, dispositionStore, operationStore }),
     confirmDispositionSetCurrent: (producerId, dispositionSetId) => confirmCurrentDispositionSet(
@@ -300,7 +361,7 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       producerId,
       dispositionSetId,
     ),
-    withLocalReviewLock: (action) => withRepositoryLocalReviewLock(input.exec, input.cwd, action),
+    withLocalReviewLock: (action) => withRepositoryLocalReviewLock(input.exec, input.cwd, action, input.reads),
     sweep: () => sweepLocalReviewMaterializations(input, { publisher, operationStore,
       readReceipts: async targetId => (await receipts()).readReceipts(targetId), now: () => new Date().toISOString() }),
     readReceipts: async (targetId) => readLocalReviewReceipts({ receiptStore: await receipts(),
@@ -310,10 +371,12 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       cwd: input.cwd,
     })).stdout.trim(),
     deriveTarget,
-    confirmTarget: (target) => confirmLocalReviewTarget({
+    readBaseTip,
+    ...compareOrderDependencies,
+    confirmTarget: (target, confirmed) => confirmLocalReviewTarget({
       exec: input.exec,
       cwd: input.cwd,
-      attemptedTarget: target,
+      attemptedTarget: target, confirmed,
     }),
     resolveAuthority: (evaluatorIdentity, memberHeadObjectId, deliveryAdmission) => resolveLocalReviewAuthority(
       {
@@ -376,11 +439,28 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       exec: input.exec,
       cwd: input.cwd,
       operationId,
-      target,
+      target, reads: input.reads,
       ...(coverageAdmission.correctionScope === undefined
         ? {}
         : { correctionScope: coverageAdmission.correctionScope }),
     }),
     materialize: (source) => ensureLocalReviewSourceMaterialized({ exec: input.exec, source }),
+  };
+}
+
+function localComparisonDependencies(input: LocalReviewInvocationInput & ReturnType<typeof createReviewCompositionContext>,
+  readLive: () => Promise<ResolvedLocalReviewLiveContext>, readBaseTip: (baseRef: string) => Promise<string>):
+  Pick<LocalPrepareDependencies, "readComparisonOrder" | "ensureOrderedObjects"> {
+  const { workItem: owner, family, cwd, exec } = input;
+  const rawGit = input.reads?.rawExec(input.rawGit) ?? input.rawGit;
+  if (owner === undefined || family.mode !== "stored") return {};
+  const treatment = async () => localComparisonTreatment(owner, (await readLive()).meta !== null);
+  return {
+    readComparisonOrder: async (target, observeTip = () => readBaseTip(target.baseRef)) => readLocalComparisonOrder({
+      cwd, exec, rawExec: rawGit, store: input.store, owner, readBaseTip: observeTip, treatmentContext: await treatment(),
+    }, target, family.ports.outcomes),
+    ensureOrderedObjects: async (target, baseTipSha, read) => ensureOrderedLocalReadObjects({
+      cwd, exec, rawExec: rawGit, baseTipSha, currentHeadSha: target.headSha, read, treatmentContext: await treatment(),
+    }),
   };
 }

@@ -1,10 +1,12 @@
 /** Production boundaries for the exact-checkpoint integration merge. */
 
 import { nativeCheckpointOwner, writeWorkUnitLandingCommit } from "./landing-link.js";
+import { readSingletonLandingClosure } from "../review-gate/runtime/review-closure.js";
 import { readStoredLifecycleSummary } from "./lifecycle-record.js";
 import { z } from "zod";
 
 import { resolveNamedReviewWorkUnitInvocation } from "../review-gate/runtime/review-work-unit.js";
+import { requireCurrentReviewPublication } from "../review-gate/runtime/singleton-publication.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "../review-gate/runtime/invocation.js";
 import { createStoreLifecycleStorage } from "../../lib/store/lifecycle-storage.js";
 import { currentNamedWorkItem } from "../../lib/store/kinds/review/access-shared.js";
@@ -31,14 +33,13 @@ import {
   type ChangeRequestMergeObservation,
   type ChangeRequestResolutionPort,
 } from "../review-gate/change-request.js";
-import { observeRequiredChecks } from "../review-gate/checks-await.js";
+import { observeGhVehicleChecks } from "../review-gate/hosts/github/published-check-observation.js";
 import { evaluateReviewReadiness } from "../review-gate/readiness.js";
 import { createGhChangeRequestResolutionPort } from "../review-gate/hosts/github/change-request.js";
 import { createGhChangeRequestMergeObservationPort } from
   "../review-gate/hosts/github/merge-observation.js";
 import { resolveAcceptableDeliveryBaseRefs } from
   "../review-gate/core/delivery-member-lookup.js";
-import { createGhRequiredChecksPort } from "../review-gate/hosts/github/checks-await.js";
 import { readGhRequiredStatusPolicy } from "../review-gate/hosts/github/checks-await.js";
 import { GhMergeLockPort } from "../review-gate/hosts/github/merge-lock.js";
 import { createGhMergeMethodPolicyPort } from "../review-gate/hosts/github/merge-method.js";
@@ -70,6 +71,13 @@ import {
   type IntegrationMergeTarget,
 } from "./merge.js";
 import { executeSettlementPlan } from "./settlement-execution.js";
+import { closeoutCompletedDelivery } from "../../lib/delivery/closeout.js";
+import { composeDeliveryCloseoutDependencies } from "../delivery/closeout-composition.js";
+import { RepositoryGitCommonStatePublisher } from "../../lib/git-common-state.js";
+import { readWorkUnit } from "../../lib/store/lifecycle-write.js";
+import { sameOwner } from "../../lib/store/identity.js";
+import { StoreRefusalError } from "../../lib/store/refusal-error.js";
+import { WorkUnitReadPlacementSchema } from "../../lib/store/placement.js";
 import type { SettlementAction } from "./settlement-plan.js";
 import {
   readLifecycleSummary,
@@ -162,7 +170,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
   lifecycleStorage?: IntegrationLifecycleStoragePort;
   changeRequestPort?: ChangeRequestResolutionPort;
   hostedRunner?: HostedProcessRunner;
-  /** Whether a native merge confirms the merge commit its landing link records; false for a merge that records none. */
+  /** Whether to confirm the landing commit on replay, defaulting to the native store's landing-link requirement. */
   confirmMergeIdentity?: boolean;
 }): IntegrationMergeDependencies {
   const input = { ...options, ...resolveReviewInvocation(options) };
@@ -173,14 +181,14 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
   };
   const runner = input.hostedRunner ?? hostedGhRunner;
   const hostedPort = new GhHostedReviewPort(runner);
-  const rawExec = createRawGitExec(input.cwd);
+  const rawExec = input.reads?.rawExec() ?? createRawGitExec(input.cwd);
   const changeRequestPort = input.changeRequestPort
     ?? createGhChangeRequestResolutionPort(input.exec, input.cwd);
   const mergeObservationPort = createGhChangeRequestMergeObservationPort(runner);
   // Settlement alone binds the review family, so a merge that settles no response needs no bound work item.
   let respondDependencies: ReturnType<typeof createRespondDependencies> | undefined;
   const respond = () => respondDependencies ??= createRespondDependencies(input);
-  const deliveryMemberLookup = new RepositoryDeliveryMemberLookup({ exec: input.exec, cwd: input.cwd });
+  const deliveryMemberLookup = new RepositoryDeliveryMemberLookup(input);
   const rootExec: GitExec = (command, args, options) => input.exec(command, args, {
     ...options,
     cwd: input.cwd,
@@ -210,6 +218,8 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
     checkoutRoot: input.cwd,
   });
 
+  // each request's address as the host already reported it, so naming the archive asks the host nothing more
+  const requestUrls = new Map<number, string>();
   const currentTarget = async (): Promise<IntegrationMergeTarget> => {
     const branch = await getCurrentBranch(input.exec);
     if (branch === null) throw new Error("The integration merge requires an attached branch.");
@@ -241,6 +251,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
     if (candidate === undefined || candidate.state !== "OPEN") {
       throw new IntegrationBindingChangedError("target", "The checkpointed change request is no longer open.");
     }
+    requestUrls.set(candidate.number, candidate.url);
     return {
       repository,
       pullRequest: candidate.number,
@@ -298,6 +309,12 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
   });
 
   return {
+    stateOffBranch: input.store.capabilities.stateOffBranch,
+    readClosure: async (workUnit, baseTipSha, expectedHeadSha) => {
+      if (!input.store.capabilities.stateOffBranch || input.workItem === undefined) return undefined;
+      return readSingletonLandingClosure({ ...input, owner: input.workItem, repositoryId: await input.projectId(),
+        workUnit, baseTipSha, expectedHeadSha, act: "merge" });
+    },
     ...(input.store.capabilities.stateOffBranch ? {
       validateCheckpointOwnership: async (checkpoint, landed) => {
         const owner = await nativeCheckpointOwner(checkpoint, input.projectId);
@@ -306,6 +323,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         } else {
           const selected = (await resolveNamedReviewWorkUnitInvocation(input, input.workUnit)).workItem;
           if (selected?.type === "work-item" && owner.type === "work-item" && selected.uid === owner.uid) {
+            await requireCurrentReviewPublication({ ...input, workItem: selected });
             input.workItem = selected;
             return;
           }
@@ -314,9 +332,35 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
       },
       writeLandingCommit: async (workUnit, sha, checkpoint) => writeWorkUnitLandingCommit({ store: input.store,
         projectId: input.projectId, workUnit, owner: await nativeCheckpointOwner(checkpoint, input.projectId), sha }),
+      readArchiveContinuation: async (target, checkpoint) => {
+        const prUrl = requestUrls.get(target.pullRequest);
+        if (await archiveCadence() === "manual" || prUrl === undefined) return null;
+        // only a unit read as archived is spared the archive; one this read cannot place is the archive's own to refuse
+        const archived = await nativeCheckpointOwner(checkpoint, input.projectId)
+          .then(owner => readWorkUnit(input.reads?.live ?? input.store, input.workUnit, owner))
+          .then(read => read.status === "ok" && WorkUnitReadPlacementSchema.safeParse(read.result.placement).data?.kind === "completed",
+            () => false);
+        return archived ? null : { prUrl };
+      },
     } : {}),
+    closeoutDelivery: async (target, checkpoint) => {
+      if (input.store.capabilities.stateOffBranch) {
+        const owner = await nativeCheckpointOwner(checkpoint, input.projectId);
+        const named = await (input.reads?.live ?? input.store).lookup({ kind: "slug", slug: SlugSchema.parse(input.workUnit) });
+        if (named.status === "refused") {
+          if (named.refusal.code === "not-found") return undefined;
+          throw new StoreRefusalError(named.refusal, true);
+        }
+        if (!sameOwner(named.result.reference.owner, owner)) return undefined;
+      }
+      return closeoutCompletedDelivery(
+        { workUnitId: input.workUnit, repository: target.repository, remote: "origin" },
+        await composeDeliveryCloseoutDependencies({ cwd: input.cwd, exec: rootExec, rawExec, store: input.store,
+          publisher: input.reads?.publisher ?? new RepositoryGitCommonStatePublisher(rootExec, input.cwd),
+          baseBranch: (await settings()).settings["branch.base"].trim(), remote: "origin" }));
+    },
     readCheckpoint: async (workUnit, handle) => {
-      const identity = await resolveIdentity({ exec: input.exec });
+      const identity = await (input.reads?.identity() ?? resolveIdentity({ exec: input.exec }));
       if (identity === null) throw new Error("An ARC identity is required to read the integration checkpoint.");
       return readIntegrationCheckpointComposition(
         await integrationCheckpointLocation({ cwd: input.cwd, identity, workUnit, store: input.store, exec: input.exec }),
@@ -344,8 +388,8 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
       ]);
       const snapshot = await lifecycleStorage.readSnapshot();
       if (input.store.capabilities.stateOffBranch) {
-        const observed = await readStoredLifecycleSummary({ cwd: input.cwd, store: input.store, workUnit, owner: input.workItem,
-          archiveCadence: cadence, storageVersion: snapshot.version });
+        const observed = await readStoredLifecycleSummary({ cwd: input.cwd, store: input.reads?.live ?? input.store, workUnit, owner: input.workItem,
+          projectId: input.projectId, archiveCadence: cadence, storageVersion: snapshot.version });
         return { actualHead, lifecycleComplete: observed.summary.complete, lifecycleVersion: observed.recordVersion, target };
       }
       const lifecycle = await readLifecycleSummary(
@@ -380,7 +424,8 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         || resolved.candidate.number !== target.pullRequest
         // the resolver also accepts the branch below a stacked change request, and merging there lands nothing on the base
         || resolved.candidate.baseRefName !== (await settings()).settings["branch.base"]) return { merged: false, providerMergeId: null };
-      if (!input.store.capabilities.stateOffBranch || input.confirmMergeIdentity === false) return { merged: true, providerMergeId: null };
+      requestUrls.set(resolved.candidate.number, resolved.candidate.url);
+      if (!(input.confirmMergeIdentity ?? input.store.capabilities.stateOffBranch)) return { merged: true, providerMergeId: null };
       const confirmed = await confirmPinned(target);
       if (confirmed.state === "merged") return { merged: true, providerMergeId: confirmed.providerMergeId };
       // The landing-link fact reports why no merge commit was confirmed, not that the host reported none.
@@ -404,13 +449,9 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
     releaseLock: async (target) => releaseMergeLock(await lockRequest(target), lockPort),
     holdLock: async (target) => holdMergeLock(await lockRequest(target ?? await currentTarget()), lockPort),
     createLockRequest: async (target) => lockRequest(target ?? await currentTarget()),
-    observeChecks: async (target) => observeRequiredChecks({
-      repository: target.repository,
-      pullRequest: target.pullRequest,
-      headSha: target.headSha,
-    }, {
-      port: createGhRequiredChecksPort(runner),
-      signal: AbortSignal.timeout(60_000),
+    observeChecks: async (target, delivery = true) => observeGhVehicleChecks({
+      target: { repository: target.repository, pullRequest: target.pullRequest, headSha: target.headSha },
+      runner, readSettings: async () => (await settings()).settings, delivery,
     }),
     resolveMergeMethod: async (repository, stackPosition) => resolveMergeMethod(
       MergeMethodSchema.parse((await settings()).settings["merge.strategy"]),

@@ -15,6 +15,8 @@ function resolution(configured = true) {
   return resolveReviewPolicy({ ...request, sources: configured ? ["codex-pr", "delegated-agent"] : ["codex-pr"], maxPasses: 4,
     nextPassContext: { completePasses: 1, convergence: "unconverged", responseDue: false, incremental: null } });
 }
+// the read has to run locally, so the corrected request no longer forces the pull-request reviewer that was refused
+const withoutForce: unknown = JSON.parse(JSON.stringify({ ...request, invocation: undefined }));
 const localRequest = { schemaVersion: 1, evaluatorIdentity: "reviewer", routingFacts: {} };
 
 describe("material-fix source remedies", () => {
@@ -23,8 +25,9 @@ describe("material-fix source remedies", () => {
     await handleReviewResolve("-", { resolveRoot: () => "/project", readText: async () => JSON.stringify(request),
       resolve: async () => resolution(configured), write: text => output.push(text), setExitCode: code => exitCodes.push(code) });
     expect(JSON.parse(output.join(""))).toMatchObject({ diagnostics: resolution(configured).diagnostics, error: { code: "invalid-input" },
-      remedy: { argv: ["arc", "review", "resolve", "-"], stdin: request,
+      remedy: { argv: ["arc", "review", "resolve", "-"], stdin: withoutForce,
         text: configured ? expect.stringContaining("delegated-agent") : expect.stringContaining("review.standard_sources") } });
+    expect(JSON.parse(output.join("")).remedy.stdin).not.toHaveProperty("invocation");
     if (!configured) expect(JSON.parse(output.join("")).remedy.text).not.toContain("Owner's stop");
     expect(exitCodes).toEqual([1]);
   });
