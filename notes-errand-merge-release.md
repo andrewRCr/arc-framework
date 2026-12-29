@@ -46,30 +46,43 @@ This heading holds the draft review's state while it runs, and is cut back to it
 ### Draft review, loop 1, pass 1 of 2 (2026-12-29)
 
 - **Reviewer:** independent, a fresh headless run on a disposable clone at `ad585f1856`, with no session files loaded.
-  It could not read the live inbound list from that clone; the author's own read shows it empty.
 - **Kept files,** under `.arc/user/andrew/scratch/work-unit/errand-merge-release/adversarial-review/`: the prompt,
   `8bf37f4f84fc5392948c02f8d44d47b7e69aa342fb2e63077459a54335766373.md`, and the report,
   `f4fd2fb056cf8e0932b46c0a0b41fea3bee8c72688a8fb047437360fe8e329ee.md`.
-- **Result:** 13 findings, all verified at source, none refuted. Verified grades: 2 critical, 9 major, 2 minor (the
-  reviewer graded 6, 6 and 1).
-- **Status:** the disposition set is approved and the pass is recorded. The loop ended as `re-entered`, with no fix
-  check. Shaping settled the two places returned to it, and the draft was rewritten whole. A fresh loop is offered next,
-  and its first pass takes these findings as context, not as its search frontier.
+- **Result:** 13 findings, all verified at source, none refuted: 2 critical, 9 major and 2 minor as verified. Every
+  disposition was a fix.
+- **Status:** recorded, and ended as `re-entered` with no fix check. The fresh loop's first pass took its report as
+  context. What settled each finding is under "How the word is recorded, and why" and in the draft.
 
-Approved dispositions, every one a fix:
+### Draft review, loop 2, pass 1 of 2 (2026-12-29)
 
-| Finding | Grade    | Cause            | What it found                                                                      | Settled by                                            |
-| ------- | -------- | ---------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| F1      | major    | `word-witness`   | the gate's answer precedes the commit, so nothing binds it to content              | the word names the committed head; the gap is a limit |
-| F2      | major    | `word-witness`   | a fix record's two heads can span a commit nobody approved                         | no interval is trusted; two heads are compared        |
-| F3      | critical | `word-witness`   | a stop that moves no head leaves no trace, so an ended word can still merge        | an ending is written before the ask                   |
-| F4      | major    | `word-ending`    | no rule for a findings ask that carries a ceiling choice, or for a release stop    | both cases named                                      |
-| F5      | major    | `word-witness`   | the word names no base branch and no host merge policy                             | the word names both                                   |
-| F6      | major    | `word-placement` | a competing write to the Errand's record can displace a withdrawal                 | the autonomy log                                      |
-| F7      | critical | none             | no launch exists for the 70 replayed merges, so the built review check passes none | the Success Signal's third line, reworded             |
-| F8      | major    | `word-ending`    | whether a word outlasts a hold was left to the spec                                | a hold is a failed condition                          |
-| F9      | major    | `word-placement` | a field on the Errand's record archives into what a full rebuild reads             | the cost statement and the switch-on condition        |
-| F10     | major    | `word-placement` | older builds parse the Errand's record strictly and would reject the whole record  | the Errand's record is unchanged                      |
-| F11     | major    | none             | the amended-rules list misses `code-review`, ADR-051 and two strategy passages     | one rule decides the list; ADR-051 is annotated       |
-| F12     | minor    | none             | the two overlap limits are described too narrowly                                  | both descriptions corrected                           |
-| F13     | minor    | none             | 28 reproduces; the total is 221, not 224                                           | the total is cut                                      |
+- **Reviewer:** independent, a fresh headless run on a disposable clone at `dc14860f0f`, the base branch's tip, with no
+  session files loaded. It was given the draft, its upstream chain, the project inbox and loop 1's report as that
+  loop's context. It could not read the live inbound list from that clone; the author's own read shows it empty.
+- **Kept files,** in the same folder: the prompt,
+  `a647f0e765a56bf4cc95af74fe23c04366f2e62120dfde4ed39f320f94263cad.md`, and the report,
+  `fef76ce222e0c006b78e69841941a6b40c53aef00c637fef647fef6044e98268.md`.
+- **Reviewed versions,** kept until the loop ends: the draft,
+  `a838c7b5a498756e5312de99e0d649ac4cf6977aa6af8122aa49b4adab50d914`, and these notes,
+  `3bf93c5a5d654a9d530eb907f26998acdfed5f3f0bb91f2ffcf4620e628ac3fa`.
+- **Result:** 12 findings, all verified at source, none refuted. Verified grades: 9 major and 3 minor (the reviewer
+  graded 2 critical, 9 major and 1 minor).
+- **Status:** dispositions proposed, every one a fix tagged as a local correction, and not yet approved. Nothing is
+  folded.
+
+Proposed dispositions:
+
+| Finding | Grade | Cause          | What it found                                                                       | Proposed fix                                                |
+| ------- | ----- | -------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| F1      | major | `word-ending`  | a withdrawal published after the merge command's fetch is not seen                  | narrow the claim to the fetch; name the window as a limit   |
+| F2      | minor | `word-witness` | the word names no pull request                                                      | say it names the branch and the base branch, and no request |
+| F3      | major | `word-ending`  | the scope says a fix with no ask ends the word, and the comparison reads net effect | restate both sentences on net effect                        |
+| F4      | major | `word-ending`  | a retry may go on from a record that a later ending should bar                      | an attempt's record ends nothing; every run checks afresh   |
+| F5      | major | `word-witness` | a findings answer with no fix releases no commit to name                            | the word names the head the ask was about                   |
+| F6      | major | none           | the upstream spec still takes a merge ahead only from the change gate               | name D2.7, D3.11 and § Prerequisites in the amendment       |
+| F7      | major | none           | the Success Signal asks the replay for an overlap verdict it cannot give            | reword the third line, as charter text                      |
+| F8      | major | none           | sync scans every archived entry once for each folder                                | state the cost rule; the build's test decides the list      |
+| F9      | minor | none           | size has two measures in the code                                                   | one line under For the spec                                 |
+| F10     | major | none           | no rule for a head whose checks never report                                        | every condition passes only on positive evidence            |
+| F11     | major | none           | the overlap read cannot name parked work                                            | cut the promise                                             |
+| F12     | minor | none           | no reason given for a `none` disposition                                            | add the reason                                              |
