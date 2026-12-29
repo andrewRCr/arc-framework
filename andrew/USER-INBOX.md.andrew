@@ -1097,6 +1097,15 @@
   it the same way.
 - _Captured during:_ the review of the `landing-review-tests-by-reach` Errand
 
+### `[ ]` **Check a merged list's size at sync, as a save does**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `42e354e6`
+
+- _Observation:_ ARC reads no projected record over 1 MiB (`PROJECTED_RECORD_MAX_BYTES`). A save checks the size after merging (`write-merge.ts`), and a sync writes the merged text without checking (`mergeTextRecord` in `sync-records.ts`). Two copies of a list that each fit can therefore sync into one ARC can't read. Every entry list allows this today, the project inbox included. It needs a list near the limit, and a write warns once a list is over 80% full.
+- _Approach:_ Check the merged size before the sync stores it, keep both copies, and say how to make room and sync again. Test two copies that cross the limit at a save and at a sync.
+- _Captured during:_ the spec review of `goal-aware-direction`, which leaves this out of its scope
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
