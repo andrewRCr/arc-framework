@@ -7,18 +7,19 @@
   its place, in a document ARC shows at `arc status --project` and at session start beside where each entry's work
   stands; and the same shape for one person's own order. ARC suggests no next work from it: that is
   `next-work-recommender`'s.
-- **State:** Draft. Readiness: **maturing**: the answers to the last check of its review are applied, and the readiness
-  read is ahead (§ Continuity).
+- **State:** Draft. Readiness: **formalization-ready** by the author's read. Its review ended as accepted and not as
+  converged (§ Continuity).
 
 ---
 
 ## Continuity
 
-- **Readiness:** maturing. The direction is settled with the Owner, this unit's inbound entries are settled (§ Inbound
-  dispositions), and the recommender has left for `next-work-recommender`. Two reviews have read this draft. The first
-  ended with a return to shaping on when ARC changes a document by itself. The second, with one check of its answers,
-  ended as accepted and not as converged: no independent look has read the last answers, and one major finding stands as
-  a stated limit (§ Where the documents are stored, a checkout that goes back to an older build).
+- **Readiness:** formalization-ready by the author's read. The direction is settled with the Owner, this unit's inbound
+  entries are settled (§ Inbound dispositions), and the recommender has left for `next-work-recommender`. Two reviews
+  have read this draft. The first ended with a return to shaping on when ARC changes a document by itself. The second,
+  with one check of its answers, ended as accepted and not as converged: no independent look has read the last answers,
+  and one major finding stands as a stated limit (§ Where the documents are stored, a checkout that goes back to an
+  older build).
 - **Scope in work:** the goals half of what this unit was created for, which is the two documents and the places ARC
   shows them. The recommender is `next-work-recommender`'s (§ Scope boundary).
 - **Resolved:**
@@ -47,7 +48,7 @@
       cost rule (§ What ARC shows, Cost).
 - **Open:** nothing that would change a decision here. What the spec settles is under § For the spec, and its review
   reads the storage and cost claims again, with the reports of this draft's four looks.
-- **Next:** the readiness read, then `create-spec`.
+- **Next:** `create-spec`.
 
 ---
 
@@ -345,7 +346,8 @@ no entry. Adding the names at the split still matters, because it is what shows 
   Until that work starts it is one of the ready units that no entry names, and once it starts the block lists it as work
   running that no entry names. The split's result says what it did not update, when the build that made the split knows
   the documents, and the history reader shows the entry that left. For a personal document, a split someone else makes
-  is always such a miss.
+  is always such a miss. How often this happens is not known. Closing it would take the withdrawn check and a lasting
+  mark on each entry it holds back.
 - **An act that sync later withdraws.** ARC's change to a document is a write of its own, made after the act, so it is
   not undone when sync withdraws a landing or a split because another clone ended the unit differently
   (`withdrawUnpublishedRefEnds`). After a withdrawn landing the entry is gone and nothing flags it; the history reader
@@ -431,8 +433,8 @@ The project inbox's rule applies: anyone who can push ARC's state can change the
   person's records as absent (`otherIdentityRef`), so no one else's act can do this.
 - **ARC's own changes write nothing about a personal entry anywhere shared.** Its title, and the reason it left, stay in
   the person's own records. A person's own removal cannot put one there either: `shared-inbox-model` refuses a removal
-  from a shared list that names a personal entry as the one that stays (`spec-shared-inbox-model.md` § D1.7), and a
-  personal direction entry falls under that rule.
+  from any list but a personal inbox that names a personal entry as the one that stays (`spec-shared-inbox-model.md` §
+  D1.7), and a personal direction entry falls under that rule.
 - **In a session on a unit,** the personal document's entry for that unit gets a line of its own at session start.
 - **A commitment others rely on** belongs in the project document.
 - **It does not restate the Errand queue,** which stays the one ordered list of a person's Errands.
@@ -460,11 +462,11 @@ Both are placed where a build without this unit does not read them. Each checkou
   does not fetch the personal one. So a clone on an older build neither publishes nor fetches the personal document.
   This unit adds these rows to the storage-coupling register.
 - **A limit: a checkout that goes back to an older build.** Its projection index still names the direction file, with a
-  kind that build lacks. The older build works until that file changes. Then every command fails with an error that
-  names nothing, and putting the file back does not clear it. Returning to the newer build does. So does removing the
-  checkout's projection index, which the next command rebuilds; the file stays on disk, owned by no record. Project
-  inbox entry `ec80aa05` would have a build refuse such an entry and not fail, in every build from that fix on, and this
-  unit does not wait for it.
+  kind that build lacks. The older build works until that file changes. Then `arc status`, `arc save`, `arc sync` and
+  `arc inbox` each fail with an error that names nothing, and putting the file back does not clear it. Removing the
+  checkout's projection index does: the next command rebuilds it, and the file stays on disk, owned by no record.
+  Returning to the newer build is the other way back. Project inbox entry `ec80aa05` would have a build refuse such an
+  entry and not fail, in every build from that fix on, and this unit does not wait for it.
 - **A limit: a state remote moved by a clone on an older build.** The move copies the refs its build knows and leaves
   both documents on the old remote (`readGatheringRefs`). A clone on a current build that holds a document publishes it
   to the new remote at its next sync, and for the personal document that is its owner's clone.
@@ -475,11 +477,11 @@ Three probes of the build at `49137131f9`, each on a disposable copy of this rep
 keeps them as tests. In the first, both refs were present, each holding a document, a conflict record naming a kind that
 build lacks, and a removal record it cannot decode, and a remote held a different version of each. `arc status`, the
 project view, session start, `arc inbox personal`, `arc save` and two syncs ran as they did without the refs, and
-neither ref moved on either side. The second gave that build one index entry of a kind it lacks: every command ran while
-the entry's file was as projected, and each failed once the file changed, where the store looks up the kind
-(`readRefRecord`). In the third, a ref was deleted on a remote the clone had synced with, and the next sync published it
-again. Not probed, and owed by those tests: a newer build saving beside an older checkout, and `shared-inbox-model`'s
-build beside the refs.
+neither ref moved on either side. The second gave that build one index entry of a kind it lacks: `arc status`, `arc
+save` and `arc sync` ran while the entry's file was as projected, and each failed once the file changed, where the store
+looks up the kind (`checkRefKey`, reached from `readRefRecord`). In the third, a ref was deleted on a remote the clone
+had synced with, and the next sync published it again. Not probed, and owed by those tests: a newer build saving beside
+an older checkout, a checkout's return to the newer build, and `shared-inbox-model`'s build beside the refs.
 
 **Set aside: the personal document inside the personal ref,** at a path older builds already admit as a personal
 document. It would need no line for publishing or fetching. But an older build would merge two changed copies of it by
@@ -608,8 +610,9 @@ What `next-work-recommender` takes on is in its draft, § What this unit takes o
 - **`none`, as first settings expected to change** (a temporary or experimental choice): the by-outcome rule for the
   labels, the 30 days, how much of the order the block prints, which entries session start lists between units, and what
   the last list is called.
-- **`none`, as tactical choices:** using `shared-inbox-model`'s entry commands in place of a command family, and where
-  on the document the confirmation date is kept.
+- **`none`, as tactical choices:** using `shared-inbox-model`'s entry commands in place of a command family, where on
+  the document the confirmation date is kept, and a session making a checkable repair at housekeeping, which applies the
+  project's rule on who settles a stop.
 - **`none`, meeting none of the criteria:** the personal document is published by the rule a person's other records
   follow, which adds none; the cost statement is an analysis, and the exception it accepts covers limits of today's
   store that this unit names and does not decide.
