@@ -365,7 +365,7 @@ written after it, in 5.1.
 - _Outcome:_ Tried on made-up reports. The check that nothing was started gives no false alarm on the start of the kept
   real trial.
 
-### `[ ]` **3.2 Add the two tasks under another setting — D1.2, D1.3**
+### `[x]` **3.2 Add the two tasks under another setting — D1.2, D1.3**
 
 - _Goal:_ A trial shows whether the commit setting changes what it names and nothing else, and a setting that has no
   effect fails.
