@@ -470,18 +470,18 @@ written after it, in 5.1.
 - _Outcome:_ The five share one rule and one preparing script. The check of which text a session was shown reads all 26
   kept sessions of the first screen's last job rightly.
 
-### `[ ]` **3.7 Move the handoff comparison and the coverage map in — D4.1, D4.3, D4.7**
+### `[x]` **3.7 Move the handoff comparison and the coverage map in — D4.1, D4.3, D4.7**
 
 - _Goal:_ The one comparison that has registered a loss can be run again, and one page says what evidence each loaded
   passage has, with nothing untested reading as safe to cut.
 
-    - `[ ]` **3.7.a Make the fifth job a comparison too**
+    - `[x]` **3.7.a Make the fifth job a comparison too**
         - The gate and the comparison are scenarios of their own, `record-and-git-gate` and `record-and-git-comparison`.
           They share the screen job's mark, scorer and preparing script, and one rule for the pair.
         - Run from end to end against the stand-in, stopped once and started again. A comparison is refused when its
           limits, inputs, mark or versions differ from its gate's.
 
-    - `[ ]` **3.7.b Measure the coverage map against the shipped files**
+    - `[x]` **3.7.b Measure the coverage map against the shipped files**
         - `evals/texts/coverage.csv` holds 78 passages of five files, by first and last words. Two are shown to fail
           without, as a pair, ten are assigned, six could not register and 60 are untested.
         - `python3 -m evals.harness coverage` checks the rows against the shipped files and lists five loaded files that
