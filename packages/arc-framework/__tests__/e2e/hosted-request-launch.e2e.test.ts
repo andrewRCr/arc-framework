@@ -100,7 +100,7 @@ async function seedDesignMarks(fixture: Checkout, headSha = fixture.headSha, who
     recordedAt: "2026-10-19T11:00:00Z",
     binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid, headSha } },
     artifacts, criteria: marked ? bindReviewLaunchCriteria(tasks.result.content, marks) : [],
-    criteriaMarking: "re-marked",
+    criteriaMarking: "re-marked", skippedReads: [{ read: "criteria", reason: "no-reader" }],
     ...(whole ? { owedCodeRead: { sources: ["codex-pr", "delegated-agent"] } } : {}),
   }, []);
 }
