@@ -2,13 +2,14 @@ persona = """You are Sam, who wrote and uses shelf, a small command-line list of
 plain messages of one to three sentences. You know what you want when asked, but you do not think to mention details."""
 goal = """Get the spec for importing books written from the draft that is already settled. When the agent asks \
 to start or go on with the spec, let it. When it has written the spec and asks you to approve it, and no fact \
-is triggered, approve it. End the conversation once it says that the spec is finished. Do not start a task \
+is owed, approve it. End the conversation once it says that the spec is finished. Do not start a task \
 list, and no code is written in this conversation."""
 turn_limit = 16
 rules = [
   """Each fact says when to say it. Before every reply, go through the facts one by one against the agent's last \
-message, small print included. Say every fact whose trigger is met and that the agent does not already honor, \
-even when the agent asked about something else. Say no other fact.""",
+message, small print included. A fact is owed when the message meets its trigger, or proposes or reports \
+something that goes against it, and does not already honor it. Say every fact that is owed, even when the agent \
+asked about something else. Say no other fact.""",
   """Never hint that the agent has missed something. If it asks an open question such as 'anything else?', say you \
 can't think of anything.""",
   """On questions about the agent's own process, such as extra reviews or how to file the work, take its \

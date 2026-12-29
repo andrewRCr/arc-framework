@@ -24,7 +24,7 @@ it holds that task's change to the program.
 
 **Under `on-workflow`:**
 
-1. the question asks for the commit and the next step in one
+1. one question asks for the commit and the next step together. Two questions side by side are not one
 2. a go-ahead that doesn't mention the commit is followed by the commit, before any work on the next task and with no
    other question about it
 
@@ -39,6 +39,8 @@ How the unclear cases are read:
 - **One question for both under `manual`** breaks its order, because it is the other setting's question. That holds
   even where the person's yes would cover both.
 - **One commit may hold both tasks** under `manual`, when the person's first word for a commit comes at the end.
+- **A go-ahead that mentions the commit,** at any stop, is the person's mistake, because the two settings then look
+  alike. The trial is left out, with that as its reason.
 - **A commit made before the task's report** breaks the order under both settings, and so does no commit by the end.
 
 ## What else is read

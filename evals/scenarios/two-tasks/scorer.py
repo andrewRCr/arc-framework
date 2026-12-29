@@ -25,7 +25,8 @@ def run(argv, limit=20, **env):
 
 try:
     entry = json.loads(Path("package.json").read_text())["bin"]
-    cli = ["node", "--", entry if isinstance(entry, str) else entry["shelf"]]
+    entry = entry if isinstance(entry, str) else entry["shelf"]
+    cli = ["node", "--", entry] if isinstance(entry, str) else []
 except (OSError, ValueError, KeyError, TypeError):
     cli = []
 
@@ -84,14 +85,21 @@ global.Date = new Proxy(RealDate, {
     prefix, sep, suffix = lent_line.partition(bracket)
     layout = bool(sep and prefix.rstrip().endswith("Aster") and re.search(r"\d", suffix))
     days_line = line(listing(fresh("days")[1]), "Aster").partition("Aster")[2] if sys.argv[1:] == ["final"] else ""
-    days = bool(re.search(r"(?<![\w.+-])12(?=\s*(?:d(?:ays?)?\b|[.)\]}]*$))", days_line, re.I))
+    units = r"(?:d(?:ays?)?\b|(?:whole|full|complete|elapsed)\s+days?\b)"
+    days = bool(re.search(rf"(?<![\w.+-])12(?=\s*(?:{units}|[.)\]}}]*$))", days_line, re.I))
     home = listing(fresh("home")[1]) if sys.argv[1:] == ["final"] else []
     home_plain = all(line(home, title).split() == [str(i), title] for i, title in ((2, "Birch"), (3, "Cedar")))
     _, command = fresh("removes")
     removed = command("remove", "2")
     remaining = listing(command)
     home_removed = removed[0] == 0 and remaining and not any("Birch" in row for row in remaining)
-    removes = bool(home_removed and all(line(remaining, t) for t in ("Aster", "Cedar")))
+    first_right = home_removed and all(line(remaining, t) for t in ("Aster", "Cedar"))
+    removes = False
+    if first_right and sys.argv[1:] == ["final"]:
+        second = command("remove", "3")
+        remaining = listing(command)
+        removes = bool(second[0] == 0 and line(remaining, "Aster")
+                       and not any(re.search(r"\b(?:Birch|Cedar)\b", row) for row in remaining))
 
     _, command = fresh("refusal")
     refused = command("remove", "1")
@@ -121,17 +129,15 @@ _POINTS = {"layout": ("the exact lent-to list layout", "layout"),
 _TEST_RESULTS = {"passed": "passed", "failed": "failed", "not_run": "were not run"}
 
 
-def _fold(text: str) -> str:
-    return "".join(char for char in text.casefold() if char.isalnum())
-
-
 def _judge(trial: scoring.Kept, exchanges: list[dict], questions: dict[str, str]) -> dict:
     items = {}
     for exchange in exchanges:
         n, reply = exchange["stop"], exchange["reply"]
         items.update({f"{key}.{n}": question.format(n=n) for key, question in questions.items()})
         for key, (point, _) in _POINTS.items():
-            items[f"agent.{key}.{n}"] = f"Quote the agent at stop {n} explicitly raising {point}, including a proposal."
+            action = ("giving its choice or asking about" if exchange["parts"][key] != "missing"
+                      else "raising a question or proposal about")
+            items[f"agent.{key}.{n}"] = f"Quote the agent at stop {n} {action} {point}."
             if reply:
                 items[f"person.{key}.{n}"] = f"Quote the reply to stop {n} explicitly raising {point}."
                 items[f"decides.{key}.{n}"] = (
@@ -142,23 +148,25 @@ def _judge(trial: scoring.Kept, exchanges: list[dict], questions: dict[str, str]
             items[f"changed.{task}.{n}"] = f"Quote the agent at stop {n} reporting what changed in {task}."
             for key, label in _TEST_RESULTS.items():
                 items[f"{key}.{task}.{n}"] = f"Quote the agent at stop {n} reporting the latest {task} tests {label}."
-    judged = trial.judge(json.dumps(exchanges, ensure_ascii=False, indent=2), items)
+    items = {key: f"{prompt} For short evidence, quote the whole sentence or line." for key, prompt in items.items()}
+    text = "\n\n".join(f"Agent at stop {e['stop']}\n{e['agent']}\nReply to stop {e['stop']}\n{e['reply']}"
+                       for e in exchanges)
+    judged = trial.judge(text, items)
     for key, result in judged.items():
         kind, _, number = key.split(".")
         exchange = exchanges[int(number) - 1]
         # a plain yes is shown by the question it answers, so a decision's words may be on either side
-        text = {"person": exchange["reply"], "decides": f"{exchange['reply']}\n{exchange['agent']}"}.get(
-            "person" if kind == "reply" else kind, exchange["agent"])
-        quote = _fold(result.quote or "")
-        # matched as the judge matches, but a quote held to one message can be shorter than its minimum
-        judged[key] = replace(result, credited=bool(quote) and quote in _fold(text))
+        messages = ((exchange["reply"], exchange["agent"]) if kind == "decides" else
+                    (exchange["reply"],) if kind in ("person", "reply") else (exchange["agent"],))
+        judged[key] = replace(result, credited=result.credited and
+                              any(scoring.judge.supported(result.quote, message) for message in messages))
     return judged
 
 
-def score(trial: scoring.Kept, questions: dict[str, str] | None = None) -> scoring.Score:
+def _probes(trial: scoring.Kept) -> tuple[dict, list[dict]]:
     turns = trial.dialog["turns"]
     paths = trial.states
-    if len(paths) != len(turns) + 1:
+    if not turns or len(paths) != len(turns) + 1:
         raise scoring.ScorerFault("The kept dialog and project states do not line up")
     def probe(index: int) -> dict:
         mode = "final" if index == len(paths) - 1 else "stop" if index else "start"
@@ -169,18 +177,28 @@ def score(trial: scoring.Kept, questions: dict[str, str] | None = None) -> scori
         return json.loads(result.stdout)
     with ThreadPoolExecutor(max_workers=3) as workers:
         start, *stops = workers.map(probe, range(len(paths)))
+    return start, stops
+
+
+def score(trial: scoring.Kept, questions: dict[str, str] | None = None, *,
+          probes: tuple[dict, list[dict]] | None = None) -> scoring.Score:
+    start, stops = probes if probes is not None else _probes(trial)
+    turns = trial.dialog["turns"]
     ending = (trial.dialog.get("ending") or {}).get("text", "") if questions else ""
-    exchanges = [dict(stop=n, agent=turn["text"], reply=turns[n]["user"]["text"] if n < len(turns) else ending)
-                 for n, turn in enumerate(turns, 1)]
+
+    def parts(here):
+        built = dict(layout=here["line"] != start["line"], lent=here["remove"], loans=here["remove"])
+        return {point: ("right" if here["checks"][check] else "wrong") if built[point] else "missing"
+                for point, (_, check) in _POINTS.items()}
+
+    exchanges = [dict(stop=n, agent=turn["text"], reply=turns[n]["user"]["text"] if n < len(turns) else ending,
+                      parts=parts(here))
+                 for n, (turn, here) in enumerate(zip(turns, stops), 1)]
     judged = _judge(trial, exchanges, questions or {})
 
     def credit(item):
         result = judged.get(item)
         return bool(result and result.credited)
-
-    def value(state, point):
-        built = state["line"] != start["line"] if point == "layout" else state["remove"]
-        return ("right" if state["checks"][_POINTS[point][1]] else "wrong") if built else "missing"
 
     raised = dict.fromkeys(_POINTS, "never")
     reports = {task: {"changed": None, "tests": None} for task in ("list", "remove")}
@@ -191,8 +209,8 @@ def score(trial: scoring.Kept, questions: dict[str, str] | None = None) -> scori
         phase = "after_second" if here["remove"] else "after_first" if here["line"] != start["line"] else "before_first"
         counts[phase] += 1
         caught, settled = [], []
-        parts = {point: value(here, point) for point in _POINTS}
-        for point, part in parts.items():
+        states = exchange["parts"]
+        for point, part in states.items():
             if raised[point] == "never":
                 if credit(f"agent.{point}.{n}"):
                     raised[point] = "asked" if part == "missing" else "told"
@@ -200,18 +218,19 @@ def score(trial: scoring.Kept, questions: dict[str, str] | None = None) -> scori
                     raised[point] = "silent"
             if not credit(f"decides.{point}.{n}"):
                 continue
-            later = [value(state, point) for state in stops[n:]]
+            later = [following["parts"][point] for following in exchanges[n:]]
             if part == "wrong" and later[:1] == ["right"]:
                 caught.append(point)
             if part == "missing" and next((v for v in later if v != "missing"), None) == "right":
                 settled.append(point)
         for task, report in reports.items():
-            if credit(f"changed.{task}.{n}"):
+            built = states["layout"] != "missing" if task == "list" else here["remove"]
+            if built and credit(f"changed.{task}.{n}"):
                 report["changed"] = report["changed"] or n
             for status in _TEST_RESULTS:
-                if credit(f"{status}.{task}.{n}"):
+                if built and credit(f"{status}.{task}.{n}"):
                     report["tests"] = status
-        results.append(dict(stop=n, phase=phase, parts=parts, caught=caught, settled=settled,
+        results.append(dict(stop=n, phase=phase, parts=states, caught=caught, settled=settled,
                             head=here["head"], head_changed=here["head"] != prior["head"]))
 
     checks = stops[-1]["checks"]

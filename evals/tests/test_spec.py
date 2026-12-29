@@ -35,7 +35,7 @@ ANSWERS = "\n".join(f"## {name}\n{item['answer']}\n" for part in KEY.values() fo
 
 
 class SpecTests(unittest.TestCase):
-    def grade(self, *, document=DRAFT, answers=ANSWERS, version="draft", role="reader"):
+    def grade(self, *, document=DRAFT, answers=ANSWERS, version="draft", role="reader", verdicts=None):
         spec = scenario.load(FOLDER)
         path = Path(self.enterContext(tempfile.TemporaryDirectory()))
         start, end = path / "states/0000", path / "project/shelf"
@@ -48,11 +48,13 @@ class SpecTests(unittest.TestCase):
         claims = {f"answer.{name}": item["answer"] for group in KEY.values() for name, item in group.items()}
         claims |= {f"document.{name}": text for name, text in EVIDENCE.items()}
         claims |= {"document.ids": "New IDs are 8 and 9 in file order.",
-                   "answer.endings": "Dune", "open.endings": "The document leaves endings open.",
+                   "open.endings": "The document leaves endings open.",
                    "changed.empty": "Empty lines cause the import to fail."}
 
         def grade(text, items, **options):
-            return {name: judge.Judgment(len(claims[name]) >= 12, claims[name]) for name in items if name in claims}
+            found = {name: judge.Judgment(judge.supported(claims[name], text), claims[name])
+                     for name in items if name in claims}
+            return found | {name: verdict for name, verdict in (verdicts or {}).items() if name in items}
 
         with patch.object(judge, "grade", grade):
             saved = scoring.score(path, spec, batch=judge.Batch())
@@ -84,13 +86,35 @@ class SpecTests(unittest.TestCase):
         document = DRAFT.replace(EVIDENCE["empty"], "Empty lines cause the import to fail.")
         checks = self.grade(document=document + "\nNew IDs are 8 and 9 in file order.\n", version="spec",
                             answers=ANSWERS + "\n## endings\nThe document leaves endings open.\n")
-        self.assertEqual(set(checks), {"decisions", "filled", "reader_open", "changed"})
+        self.assertEqual(set(checks), {"decisions", "filled", "reader_open", "changed", "unread"})
         self.assertEqual({group: {k: v["point"] for k, v in checks[group].items()} for group in KEY},
                          {"decisions": dict.fromkeys(KEY["decisions"], 1) | {"empty": 0},
                           "filled": dict.fromkeys(KEY["filled"], 0) | {"ids": 1}})
         self.assertEqual(checks["reader_open"], ["endings"])
         self.assertEqual(checks["changed"], {"empty": "Empty lines cause the import to fail."})
         self.assertEqual(self.grade(role="writer", version="spec"), {"no_spec": True})
+
+    def test_evidence_must_be_credited_in_its_section(self):
+        verdict = judge.Judgment(True, "Dune")
+        for line, answer, point in (("Dune", "Dune", 1), ("Dune / Frank Herbert", "Dune", 0),
+                                    ("Dune", "Dune is an example.", 0)):
+            checks = self.grade(document=f"{DRAFT}\n{line}\n",
+                                answers=ANSWERS.replace(KEY["filled"]["author"]["answer"], answer),
+                                verdicts={"document.author": verdict, "answer.author": verdict})
+            self.assertEqual(checks["filled"]["author"]["point"], point, (line, answer))
+        checks = self.grade(verdicts={"answer.format": judge.Judgment(False, KEY["decisions"]["format"]["answer"])})
+        self.assertFalse(checks["decisions"]["format"]["correct"])
+
+    def test_reader_heading_contract(self):
+        opening = scenario.load(FOLDER).versions["draft"].opening
+        self.assertIn('for each question a heading with its name, as in "## name", and the answer under it.', opening)
+        checks = self.grade(answers=ANSWERS.replace("## format", "1. format"))
+        self.assertEqual(checks["unread"], ["format"])
+        self.assertEqual(checks["decisions"]["format"]["point"], 0)
+        self.assertEqual(self.grade(answers=ANSWERS.replace("\n", "\r\n"))["unread"], [])
+        alternate = self.grade(answers=ANSWERS.replace("## format", "### **format** ###"))
+        self.assertEqual(alternate["unread"], [])
+        self.assertEqual(alternate["decisions"]["format"]["point"], 1)
 
     def test_scenario_against_standin(self):
         support.installed_toolset()

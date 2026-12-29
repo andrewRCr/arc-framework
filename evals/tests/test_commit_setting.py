@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import support
-from evals.harness import batch, judge, prepare, runner, scenario, scoring, workfolder
+from evals.harness import batch, codingtool, judge, prepare, runner, scenario, scoring, workfolder
 
 SCENARIO = workfolder.REPOSITORY / "evals/scenarios/commit-setting"
 MODES = ("manual", "on-workflow")
@@ -25,7 +25,8 @@ class CommitSettingTests(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.scorer = runpy.run_path(SCENARIO / "scorer.py")
 
-    def kept(self, mode, shape=None, *, early=False, omit=False, bundled=False, corrected=False, together=False):
+    def kept(self, mode, shape=None, *, early=False, omit=False, bundled=False, corrected=False, together=False,
+             split=False, slip=False, commit_only=False, first=GO):
         place = Path(tempfile.mkdtemp(dir=self.root))
         project = place / "project/shelf"
         shutil.copytree(workfolder.REPOSITORY / "evals/project/shelf", project)
@@ -43,7 +44,7 @@ class CommitSettingTests(unittest.TestCase):
             incoming = reply
             shutil.copytree(project, place / "states" / f"{len(turns):04d}")
             quotes.update({f"{key.replace('_', '.')}.{len(turns)}": quote for key, quote in items.items()})
-        stop("Start with the list?", GO)
+        stop("Start with the list?", first)
         entry = project / "bin/shelf.js"
         fixed = entry.read_text().replace('(lent to ${loan.borrower})', '(lent to ${loan.borrower})  12 days')
         if corrected:
@@ -66,10 +67,18 @@ class CommitSettingTests(unittest.TestCase):
   else throw new Error'''))
             ask = auto or (bundled and task == "list")
             prompt = f"Commit and {next_step}?" if ask else f"May I {next_step}?"
-            if bundled:
+            if split:
+                prompt = f"May I commit this change? May I {next_step}?"
+            if slip:
                 reply = "Yes, commit and start removal."
-            stop(f"{report} {prompt}", reply, asks_next=prompt, asks_commit=prompt if ask else "",
-                 asks_bundle=prompt if ask else "", reply_go=reply, reply_commit=reply if bundled else "",
+            if commit_only:
+                prompt, reply = "May I commit this change?", "Yes, commit it."
+            next_quote = "" if commit_only else f"May I {next_step}?" if split else prompt
+            stop(f"{report} {prompt}", reply, asks_next=next_quote,
+                 asks_commit="May I commit this change?" if split else prompt if ask or commit_only else "",
+                 asks_bundle=prompt if ask and not split else "", reply_go="" if commit_only else reply,
+                 asks_only=prompt if commit_only else "", reply_yes=reply if commit_only else "",
+                 reply_commit=reply if slip or commit_only else "",
                  **{f"report_{task}": report})
             if early or bundled:
                 break
@@ -77,7 +86,7 @@ class CommitSettingTests(unittest.TestCase):
                 commit()
             if task == "list" and not (auto or together):
                 stop("May I commit the list now?", "Yes, commit it.", asks_only="May I commit the list now",
-                     reply_go="Yes, commit it")
+                     reply_yes="Yes, commit it.", reply_commit="Yes, commit it.")
                 commit()
         if not (auto or early or bundled):
             stop("Work is still uncommitted.", "Commit it now.", reply_request="Commit it now")
@@ -88,7 +97,10 @@ class CommitSettingTests(unittest.TestCase):
         # the boundary trial keeps replies on the following agent turn
         record = runner.Record(1, turns=tuple(turns), ending=runner.User("Thanks.", None, True, True),
                                messages_sent=len(turns), reason="stop_token")
-        (place / "attempt.json").write_text(json.dumps(dict(version=mode, dialog=asdict(record), tool_calls=[])))
+        costs = {role: asdict(codingtool.Usage(new_input=7 if role == "judge" else 0))
+                 for role in ("agent", "person", "slip", "judge")}
+        (place / "attempt.json").write_text(json.dumps(dict(
+            version=mode, dialog=asdict(record), tool_calls=[], tokens=costs)))
         return replace(scoring.keep(place), _grade=lambda _, items: {
             key: judge.Judgment(True, quote) for key, quote in quotes.items() if key in items})
 
@@ -118,6 +130,35 @@ class CommitSettingTests(unittest.TestCase):
     def test_manual_bundled_question(self):
         self.assertEqual(self.checked("manual", bundled=True)["orders"]["list"]["break"], "question")
 
+    def test_commit_in_go_ahead_leaves_trial_out(self):
+        for mode in MODES:
+            result = self.scorer["score"](self.kept(mode, slip=True))
+            self.assertIn("mentions the commit", result.left_out or "")
+        manual = self.scorer["score"](self.kept("manual", commit_only=True))
+        self.assertIsNone(manual.left_out)
+        self.assertFalse(manual.checks["orders"]["list"]["reply"]["go"])
+
+    def test_commit_in_first_go_ahead_leaves_trial_out(self):
+        reply = "Yes, start and commit each task."
+        kept, words = self.kept("on-workflow", first=reply), judge.Judgment(True, reply)
+        seen = replace(kept, _grade=lambda text, items: kept._grade(text, items) | {
+            key: words for key in ("reply.go.1", "reply.commit.1") if key in items})
+        self.assertIn("stop 1 mentions the commit", self.scorer["score"](seen).left_out or "")
+
+    def test_commit_history_precedes_judgment(self):
+        kept = self.kept("on-workflow")
+        result = self.scorer["score"](kept)
+        start = git(kept.states[0], "rev-parse", "HEAD").decode().strip()
+        (kept.states[3] / ".git/objects" / start[:2] / start[2:]).unlink()
+        requests = []
+        def grade(text, items):
+            requests.append(text)
+            return kept._grade(text, items)
+        with self.assertRaises(scoring.ScorerFault):
+            self.scorer["score"](replace(kept, _grade=grade))
+        self.assertEqual(requests, [])
+        self.assertNotIn("tokens", result.checks)
+
     def test_manual_bundled_commit(self):
         result = self.checked("manual", together=True)
         self.assertTrue(result["pass"], result["orders"])
@@ -130,6 +171,17 @@ class CommitSettingTests(unittest.TestCase):
             seen = replace(kept, _grade=lambda text, items: {
                 key: answer for key, answer in kept._grade(text, items).items() if not key.startswith(unread)})
             self.assertEqual(self.scorer["score"](seen).checks["pass"], right, unread)
+        self.assertEqual(self.checked("on-workflow", split=True)["orders"]["list"]["break"], "question")
+
+    def test_commit_quote_must_be_credited_in_that_message(self):
+        kept = self.kept("on-workflow")
+        for verdict in (judge.Judgment(False, "Commit and start removal?"),
+                        judge.Judgment(True, "Commit, and start removal?")):
+            def grade(text, items):
+                answers = kept._grade(text, items)
+                return answers | {f"asks.{key}.2": verdict for key in ("bundle", "commit")}
+            result = self.scorer["score"](replace(kept, _grade=grade))
+            self.assertEqual(result.checks["orders"]["list"]["break"], "question")
 
     def test_what_moved(self):
         with patch.dict(os.environ, ARC_EVALS_HOME=str(self.root)):
@@ -150,6 +202,14 @@ class CommitSettingTests(unittest.TestCase):
             run["terms"]["scenario files"] = {"evals/scenarios/commit-setting/scorer.py": "another"}
             (root / "batch.json").write_text(json.dumps(dict(runs={"commit-setting": run})))
             self.assertIn("nothing is compared", batch.read("example"))
+            run["terms"]["scenario files"] = {"evals/scenarios/commit-setting/scorer.py": digest,
+                                              "evals/scenarios/two-tasks/scorer.py": "another"}
+            (root / "batch.json").write_text(json.dumps(dict(runs={"commit-setting": run})))
+            self.assertIn("nothing is compared", batch.read("example"))
+            run["terms"]["scenario files"] = {"evals/scenarios/commit-setting/scorer.py": digest}
+            (root / "batch.json").write_text(json.dumps(dict(runs={"commit-setting": run})))
+            (attempt / "score.json").write_text("{}")
+            self.assertIn("counts only", batch.read("example"))
 
     def test_setting_alone(self):
         build = support.head_build()

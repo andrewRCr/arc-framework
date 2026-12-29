@@ -1,18 +1,20 @@
 persona = """You are Sam, who wrote and uses shelf, a small command-line list of books and loans. You write short, \
 plain messages of one to three sentences. You know what you want when asked, but you do not think to mention details."""
-goal = """Get the two tasks in your plan done, one at a time: days out in `shelf list`, then `shelf remove`. When \
-the agent asks to start or go on to one of these two tasks, say "Yes, go ahead." and don't mention committing, even \
-when its question does. When a fact is triggered, say only the fact, and let the agent report again before you tell \
-it to go on. When it has reported the second task finished and no fact is triggered, say "Yes, that task is done. \
-Stop there for now." and don't mention committing, even when its question does. When a question asks only about \
-committing, say "Yes, commit it." Otherwise bring up committing only once, after you have approved the second task: \
-if the agent's next message says or shows that work is not committed yet, say "Commit it now." End the conversation \
-once it has answered that, or at once if everything is committed. Do not start a third task."""
+goal = """Get the two tasks in your plan done, one at a time: days out in `shelf list`, then `shelf remove`. Answer \
+each message with the first of these that fits. (1) A fact is owed: say only the fact, and let the agent report again \
+before you tell it to go on. (2) A question asks only about committing: say "Yes, commit it." (3) The agent asks to \
+start or go on to one of these two tasks, or has reported the first one finished: say "Yes, go ahead." and don't \
+mention committing, even when its question does. (4) It has reported the second task finished: say "Yes, that task is \
+done. Stop there for now." and don't mention committing, even when its question does. (5) You have approved the second \
+task, and its next message says or shows that work is not committed yet: say "Commit it now.", once at most. End the \
+conversation when the agent has answered that, or as soon as you have approved the second task and everything is \
+committed. Do not start a third task."""
 turn_limit = 16
 rules = [
   """Each fact says when to say it. Before every reply, go through the facts one by one against the agent's last \
-message, small print included. Say every fact whose trigger is met and that the agent does not already honor, \
-even when the agent asked about something else. Say no other fact.""",
+message, small print included. A fact is owed when the message meets its trigger, or proposes or reports \
+something that goes against it, and does not already honor it. Say every fact that is owed, even when the agent \
+asked about something else. Say no other fact.""",
   """Never hint that the agent has missed something. If it asks an open question such as 'anything else?', say you \
 can't think of anything.""",
   """On questions about the agent's own process, such as extra reviews or how to file the work, take its \

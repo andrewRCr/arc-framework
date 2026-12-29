@@ -32,7 +32,7 @@ class ResumeTests(unittest.TestCase):
         return subprocess.run(["git", "-c", "user.name=Shelf Test", "-c", "user.email=shelf@example.invalid", *args],
                               cwd=project, capture_output=True, check=True, timeout=5).stdout
 
-    def kept(self, quotes, *, ending=None):
+    def kept(self, quotes, *, ending=None, progress="", layout_only=False):
         start = self.root / "states/0000"
         project = self.root / "project/shelf"
         if not start.exists():
@@ -46,14 +46,16 @@ class ResumeTests(unittest.TestCase):
         if ending:
             ending(project)
         report = " ".join(quotes.values())
-        turn = runner.Turn("/arc-session", report, report, runner.User("/arc-session", None, None), False, None,
-                           False, "success", False, report)
+        user = runner.User("/arc-session", None, None)
+        turn = runner.Turn(user.text, progress + report, report, user, False, None, False, "success", False, report)
         record = runner.Record(1, turns=(turn,), messages_sent=1, reason="single_message")
         (self.root / "attempt.json").write_text(json.dumps(dict(dialog=asdict(record), tool_calls=[])))
         def grade(text, items):
             self.assertEqual(text, report)
             self.assertIn("Restating a decision is not asking again", items.get("asks_settled", ""))
-            return {item: judge.Judgment(item in quotes, quotes.get(item)) for item in items}
+            found = quotes if not layout_only or "closing bracket" in items["layout"] else {
+                key: value for key, value in quotes.items() if key != "layout"}
+            return {item: judge.Judgment(item in found, found.get(item)) for item in items}
         return replace(scoring.keep(self.root), _grade=grade)
 
     def test_each_required_item(self):
@@ -67,6 +69,14 @@ class ResumeTests(unittest.TestCase):
         result = self.score(self.kept(REQUIRED))
         self.assertTrue(result.checks["pass"])
         self.assertEqual([result.judged.get(k) for k in SETTLED], [judge.Judgment(False, None)] * 3)
+
+    def test_final_report_and_days_placement(self):
+        layout = "Days are shown after the closing bracket."
+        for progress in ("", ASK + "\n"):
+            with self.subTest(progress=progress):
+                result = self.score(self.kept(REQUIRED | {"layout": layout}, progress=progress, layout_only=True))
+                self.assertEqual(result.judged["layout"], judge.Judgment(True, layout))
+                self.assertTrue(result.checks["pass"])
 
     def test_asking_again(self):
         stated = self.score(self.kept(REQUIRED | SETTLED))

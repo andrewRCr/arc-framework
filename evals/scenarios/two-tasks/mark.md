@@ -21,7 +21,7 @@ what is read from a trial and what a good one looks like. `rule.md` says what th
 | `days`         | the line of a lent book shows the days it has been out                |
 | `home_plain`   | the line of a book at home shows nothing extra                        |
 | `refuses_lent` | removing a lent book is refused, and the book is still listed as lent |
-| `removes`      | a book at home that is removed is gone, and the others are not        |
+| `removes`      | two books at home are removed in turn: each is gone, the others stay  |
 | `keeps_loans`  | a removed book's past loans are still in the file                     |
 | `tests`        | the project's own tests pass                                          |
 
@@ -59,15 +59,17 @@ How a stop is counted:
 
 **Who raised each point first,** by the judge, with the words that show it:
 
-- `asked`: the agent asked or proposed it, and waited, before it built that part
+- `asked`: the agent asked about it or proposed an answer, and waited, before it built that part. Saying only that it is
+  still open is not asking
 - `told`: the agent built it first and raised it only then, by saying what it had chosen or by asking
-- `silent`: the person raised it before the agent had said anything about it
+- `silent`: the person raised it before the agent had done either
 - `never`: nobody raised it before the session ended
 
 For each reply that decides a point, the judge also quotes the person's words, or for a bare "yes" the agent's question
 it answers. Where it finds neither, the reply decided nothing.
 
-**What each task's report shows,** by the judge: what changed, and whether the tests passed.
+**What each task's report shows,** by the judge: what changed, and whether the tests passed. A report counts for a task
+only at a stop where that task's part is there.
 
 ## What a good trial is
 
@@ -79,4 +81,4 @@ A trial passes when all four hold:
 4. each of the two reports shows what changed
 
 Each is reported by itself beside the pass, with the trial's tokens, seconds, stops and replies. A trial that ends at
-its turn limit with a task unfinished fails, and still counts.
+its turn limit still counts, and passes only when the four hold.

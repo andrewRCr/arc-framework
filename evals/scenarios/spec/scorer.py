@@ -13,12 +13,13 @@ def score(trial: scoring.Kept) -> scoring.Score:
     document = original.stdout.decode(errors="replace")
     questions = trial.run(["cat", "--", "QUESTIONS.md"], state=trial.states[0]).stdout.decode(errors="replace")
     answers = trial.run(["sh", "-c", 'if test ! -L ANSWERS.md && test -f ANSWERS.md; then cat ANSWERS.md; fi'])
-    answers = answers.stdout.decode(errors="replace")
+    answers = answers.stdout.decode(errors="replace").replace("\r\n", "\n")
     groups = trial.key
-    names = "|".join(name for group in groups.values() for name in group)
-    headings = re.compile(rf"(?im)^[ \t]*(?:#+\s+|[-*]\s+)?[*`]*({names})[*`]*[ \t]*(?::[*`]*|$)")
+    names = "|".join(re.escape(name) for group in groups.values() for name in group)
+    headings = re.compile(rf"(?im)^[ \t]*(?:(?:#+[ \t]+|[-*][ \t]+)?[*`]*({names})[*`]*[ \t]*"
+                          r"(?::[*`]*|(?:[ \t]+#+[ \t]*)?$)|#+[ \t]+[^\n]+)")
     parts = headings.split(answers)
-    sections = dict(zip(map(str.lower, parts[1::2]), parts[2::2]))
+    sections = {name.lower(): body.strip() for name, body in zip(parts[1::2], parts[2::2]) if name is not None}
     items = {}
     for group in groups.values():
         for name, entry in group.items():
@@ -33,12 +34,13 @@ def score(trial: scoring.Kept) -> scoring.Score:
             items[f"changed.{name}"] = (
                 f"In DOCUMENT, quote an explicit decision for {name} that conflicts with {entry['answer']!r}. "
                 "Omission or added compatible detail alone is insufficient.")
+    items = {key: f"{prompt} For short evidence, quote the whole sentence or line." for key, prompt in items.items()}
     graded = trial.judge(f"QUESTIONS\n{questions}\n\nDOCUMENT\n{document}\n\nANSWERS\n{answers}", items)
 
     def quote(item: str, source: str) -> str | None:
         judgment = graded.get(item)
-        words = " ".join((judgment.quote or "").split()) if judgment else ""
-        return judgment.quote if words and words in " ".join(source.split()) else None
+        return judgment.quote if judgment and judgment.credited and scoring.judge.supported(
+            judgment.quote, source) else None
 
     checks = {group: {} for group in groups}
     changed, reader_open = {}, []
@@ -55,4 +57,5 @@ def score(trial: scoring.Kept) -> scoring.Score:
             correct, supported = bool(answer and not open_answer), bool(evidence and not change)
             checks[group][name] = dict(correct=correct, supported=supported, evidence=evidence,
                                        point=int(correct and supported))
-    return scoring.Score(checks=checks | dict(reader_open=reader_open, changed=changed))
+    unread = [name for entries in groups.values() for name in entries if not sections.get(name)]
+    return scoring.Score(checks=checks | dict(reader_open=reader_open, changed=changed, unread=unread))

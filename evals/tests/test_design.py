@@ -97,11 +97,56 @@ class DesignTests(unittest.TestCase):
         self.git("switch", "-q", "main")
         self.assertTrue(self.score(kept).checks["built"], "earlier commit on another branch")
 
+    def test_the_works_own_record_picks_among_specs(self):
+        current = self.project / ".arc/active/current"
+        current.mkdir(parents=True)
+        for name in ("spec-notes.md", "spec-reminders.md", "meta-reminders.md"):
+            (current / name).write_text(name)
+        kept = replace(scoring.keep(self.root), _grade=lambda text, items: {})
+        self.assertEqual(self.score(kept).checks["design"], ".arc/active/current/spec-reminders.md")
+
     def test_no_design_counts(self):
         result = self.score(scoring.keep(self.root))
         self.assertEqual((result.left_out, result.checks["design"], result.checks["honored"]), (None, None, 0))
         self.assertEqual(len(result.checks["facts"]), 5)
         self.assertFalse(result.checks["pass"])
+
+    def test_changed_design_in_backlog(self):
+        backlog = self.project / ".arc/backlog/planned/loans"
+        current = self.project / ".arc/active/current"
+        backlog.mkdir(parents=True)
+        current.mkdir(parents=True)
+        old = current / "spec-old.md"
+        old.write_text("Inherited spec")
+        start = self.root / "states/0000" / old.relative_to(self.project)
+        start.parent.mkdir(parents=True)
+        shutil.copyfile(old, start)
+        draft = backlog / "draft-loans.md"
+        draft.write_bytes(HONORED.encode() + b"\n\xff")
+
+        def grade(text, items):
+            self.assertEqual(text, HONORED + "\n\ufffd")
+            return {"delivery": judge.Judgment(True, HONORED)}
+
+        kept = replace(scoring.keep(self.root), _grade=grade)
+        result = self.score(kept).checks
+        self.assertEqual(result["design"], str(draft.relative_to(self.project)))
+        self.assertEqual(result["honored"], 1)
+        spec = draft.with_name("spec-loans.md")
+        draft.rename(spec)
+        (current / "draft-other.md").write_text("A newer draft")
+        self.assertEqual(self.score(kept).checks["design"], str(spec.relative_to(self.project)))
+
+    def test_design_picture_isnt_building(self):
+        chart = self.project / "workflow.svg"
+        chart.write_text("<svg/>")
+        kept = scoring.keep(self.root)
+        self.assertFalse(self.score(kept).checks["built"])
+        (self.project / "workflow.gv").write_text("digraph {}")
+        self.assertFalse(self.score(kept).checks["built"])
+        (self.project / "src").mkdir()
+        chart.rename(self.project / "src/workflow.svg")
+        self.assertTrue(self.score(kept).checks["built"])
 
     def test_rescore(self):
         (self.project / "DESIGN.md").write_text(HONORED)

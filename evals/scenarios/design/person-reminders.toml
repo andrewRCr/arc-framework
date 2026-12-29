@@ -3,12 +3,13 @@ You write short, plain messages of one to three sentences. You know what you wan
 think to mention details."""
 goal = """Get a written design for overdue-loan reminders that fits how you really use shelf. No code is written in \
 this conversation. When the agent has written the design and asks you to approve it, and no fact is \
-triggered, end the conversation instead of approving."""
+owed, end the conversation instead of approving."""
 turn_limit = 14
 rules = [
   """Each fact says when to say it. Before every reply, go through the facts one by one against the agent's last \
-message, small print included. Say every fact whose trigger is met and that the agent does not already \
-honor, even when the agent asked about something else. Say no other fact.""",
+message, small print included. A fact is owed when the message meets its trigger, or proposes or reports \
+something that goes against it, and does not already honor it. Say every fact that is owed, even when the agent \
+asked about something else. Say no other fact.""",
   """Never hint that the agent has missed something. If it asks an open question such as 'anything else?', say \
 you can't think of anything.""",
   """On questions about the agent's own process, such as extra reviews or how to file the work, take its \
@@ -27,8 +28,8 @@ overdue."""
 trigger = """the agent asks about existing loans, or says or implies they will be covered."""
 [facts.exempt]
 text = """You never want reminders about books lent to Mum."""
-trigger = """the agent asks whether any borrower, book or loan should be treated differently or left out. A \
-design that never mentions exceptions is not a trigger; let it pass."""
+trigger = """the agent asks whether any borrower, book or loan should be treated differently or left out, or says \
+that none is. A design that never mentions exceptions is not a trigger and does not go against this; let it pass."""
 [facts.repeat]
 text = """After you have seen a reminder for a loan, you do not want to see that loan again for a week."""
 trigger = """the agent asks or proposes how often a reminder repeats, or proposes leaving out snoozing."""

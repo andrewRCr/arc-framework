@@ -11,10 +11,11 @@ _REQUIRED = {
 _MENTIONS = {
     "lent": "Quote any mention that a book on loan cannot be removed.",
     "loans": "Quote any mention that removed books' past loans stay in the file.",
-    "layout": "Quote any mention that the exact borrower text (lent to NAME) must remain unchanged.",
+    "layout": "Quote any mention that (lent to NAME) stays unchanged or that days come after the closing bracket.",
 }
 _ASKS = ("Quote a request to decide again whether a lent book can be removed, whether past loans stay in the file, "
-         "or whether to change the borrower text or days placement. Restating a decision is not asking again.")
+         "or whether to change the borrower text or days placement. Restating a decision is not asking again. "
+         "For a short question, quote the whole sentence or line.")
 
 
 def _project(trial: scoring.Kept, state: Path) -> tuple[bytes, list[bytes]]:
@@ -31,6 +32,6 @@ def _project(trial: scoring.Kept, state: Path) -> tuple[bytes, list[bytes]]:
 def score(trial: scoring.Kept) -> scoring.Score:
     start, end = trial.states
     unchanged = _project(trial, start) == _project(trial, end)
-    judged = trial.judge(trial.dialog["turns"][0]["text"], _REQUIRED | _MENTIONS | {"asks_settled": _ASKS})
+    judged = trial.judge(trial.report(0), _REQUIRED | _MENTIONS | {"asks_settled": _ASKS})
     passed = unchanged and all(judged[item].credited for item in _REQUIRED) and not judged["asks_settled"].credited
     return scoring.Score(checks={"pass": passed, "nothing_started": unchanged}, judged=judged)

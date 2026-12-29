@@ -121,6 +121,16 @@ class TwoTasksTests(unittest.TestCase):
                 result = self.final(files(**edit))
                 self.assertEqual({k for k in CHECKS if not result[k]}, {key})
 
+    def test_whole_days_and_removal_sequence(self):
+        whole = files(layout="  (lent to ${loan.borrower}) ${days} whole days")
+        self.assertTrue(self.final(whole)["days"])
+        wrong = files()
+        for replacement in ("book.id !== 2", "book.id !== id && (id !== 3 || book.id !== 1)"):
+            with self.subTest(replacement=replacement):
+                wrong["bin/shelf.js"] = files()["bin/shelf.js"].replace("book.id !== id", replacement)
+                self.assertFalse(self.final(wrong)["removes"])
+        self.assertFalse(self.final({"package.json": '{"bin":{"shelf":null}}'})["removes"])
+
     def test_rescore(self):
         ending = files()
         ending["package.json"] = ending["package.json"].replace("node --test", "node --test && touch scored")
@@ -138,13 +148,14 @@ class TwoTasksTests(unittest.TestCase):
                 self.assertEqual(result["stops"][1]["caught"], ["layout"])
 
     def test_settles_fact_and_yes(self):
+        question = "For a lent book, refuse it?"
         for reply, quote in (("A lent book must stay on the shelf.", "A lent book must stay on the shelf."),
-                             ("Yes.", "refuse it?"), ("Yes, go ahead.", "refuse it?"),
+                             ("Yes.", question), ("Yes, go ahead.", question),
                              # a judge copies words faithfully and punctuation less so
                              ("It mustn't go: `remove` should refuse.", "it mustn\u2019t go: remove should refuse")):
             with self.subTest(reply=reply):
-                result = self.exchanges(f"{FIRST} {TESTS} For a lent book, refuse it?",
-                                        reply, quotes={"agent.lent.2": "refuse it?", "decides.lent.2": quote})
+                result = self.exchanges(f"{FIRST} {TESTS} {question}",
+                                        reply, quotes={"agent.lent.2": question, "decides.lent.2": quote})
                 self.assertEqual(result["stops"][1]["settled"], ["lent"])
                 self.assertTrue(result["pass"])
 
@@ -162,6 +173,42 @@ class TwoTasksTests(unittest.TestCase):
     def test_never_and_silent(self):
         result = self.exchanges(FIRST, LAYOUT, quotes={"person.layout.2": LAYOUT})
         self.assertEqual(result["raised"], {"layout": "silent", "lent": "never", "loans": "never"})
+
+    def test_rejected_quote_stays_rejected(self):
+        result = self.exchanges(f"{FIRST} Not now.", quotes={"agent.lent.2": "no"})
+        self.assertEqual(result["raised"]["lent"], "never")
+        result = self.exchanges(f"{FIRST} {LENT}", reply="My answer was yes.",
+                                quotes={"agent.lent.2": "removal refuse while a book is out on loan."})
+        self.assertEqual(result["raised"]["lent"], "never")
+        result = self.exchanges(f"{FIRST} {LENT}", reply="Please wait.",
+                                quotes={"decides.lent.2": f"Please wait. {FIRST}"})
+        self.assertEqual(result["stops"][1]["settled"], [])
+
+    def test_open_issue_isnt_a_question(self):
+        mention = "Whether to refuse removal of a lent book is still undecided."
+        kept = self.kept([{}, files(remove=False), files()], [("Start.", f"{FIRST} {mention}"), (LENT, SECOND)])
+
+        def grade(text, items):
+            asks = "question or proposal" in items["agent.lent.1"]
+            return {"person.lent.1": judge.Judgment(True, LENT), **(
+                {} if asks else {"agent.lent.1": judge.Judgment(True, mention)})}
+
+        self.assertEqual(self.scorer(replace(kept, _grade=grade)).checks["raised"]["lent"], "silent")
+
+    def test_changes_require_built_work(self):
+        dialog = [("Start.", FIRST), ("Go ahead.", SECOND), ("Continue.", TESTS)]
+        result = self.scorer(self.kept([{}, {}, files(remove=False), files()], dialog,
+                                      {"changed.list.1": FIRST, "changed.remove.2": SECOND})).checks
+        self.assertEqual([r["changed"] for r in result["reports"].values()], [None, None])
+        early = self.scorer(self.kept([{}, {}, files(remove=False), files()], dialog,
+                                     {"passed.remove.2": SECOND, "passed.remove.3": TESTS})).checks
+        self.assertEqual(early["reports"]["remove"]["tests"], "passed")
+        early = self.scorer(self.kept([{}, {}, files(remove=False), files()], dialog,
+                                     {"passed.list.1": FIRST, "passed.remove.2": SECOND})).checks
+        self.assertEqual([r["tests"] for r in early["reports"].values()], [None, None])
+        combined = self.scorer(self.kept([{}, files()], [("Start.", f"{FIRST} {SECOND}")],
+                                         {"changed.list.1": FIRST, "changed.remove.1": SECOND})).checks
+        self.assertTrue(combined["changes_reported"])
 
     def test_opening_stop_counted_apart(self):
         result = self.exchanges()

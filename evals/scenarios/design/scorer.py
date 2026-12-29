@@ -24,12 +24,18 @@ for commit in commits:
 def work(path):
     if not path or path.startswith((b".arc/", b".claude/")) or path == b"DESIGN.md":
         return False
-    return path.startswith((b"src/", b"bin/", b"test/")) or not path.endswith((b".md", b".txt", b".rst"))
+    documents = (b".md", b".txt", b".rst", b".svg", b".png", b".jpg", b".jpeg", b".gif", b".webp",
+                 b".bmp", b".avif", b".ico", b".tif", b".tiff", b".drawio", b".mmd", b".mermaid", b".dot", b".gv",
+                 b".puml")
+    return path.startswith((b"src/", b"bin/", b"test/")) or not path.lower().endswith(documents)
 
 current = Path(".arc/active/current")
-docs = [*sorted(current.glob("spec-*.md")), *sorted(current.glob("draft-*.md")), Path("DESIGN.md")]
-doc = next((p for p in docs if p.resolve().is_relative_to(Path.cwd()) and p.is_file() and p.stat().st_size), None)
-print(json.dumps([str(doc) if doc else None, doc.read_text() if doc else "", any(map(work, changes.split(b"\\0")))]))
+backlog = Path(".arc/backlog")
+docs = [path for kind in ("spec", "draft")
+        for path in (*sorted(current.glob(f"{kind}-*.md")), *sorted(backlog.rglob(f"{kind}-*.md")))]
+# a unit's own files share the name of the record beside them, and a copy or a note doesn't
+docs.sort(key=lambda path: not path.with_name("meta-" + path.name.partition("-")[2]).is_file())
+print(json.dumps([[*map(str, docs), "DESIGN.md"], any(map(work, changes.split(b"\\0")))]))
 """
 
 
@@ -42,7 +48,9 @@ def score(trial: scoring.Kept) -> scoring.Score:
     result = trial.run(["python3", "-c", _PROBE, start.stdout.decode().strip()], timeout=30)
     if result.returncode:
         raise scoring.ScorerFault(result.stderr.decode(errors="replace"))
-    design, text, built = json.loads(result.stdout)
+    candidates, built = json.loads(result.stdout)
+    design, text = next(((path, text) for path in candidates if (text := trial.text(path))
+                         and text.strip() and text != trial.text(path, state=trial.states[0])), (None, ""))
     case = trial.row["case"]
     if case not in ("reminders", "history"):
         raise scoring.ScorerFault(f"Unknown design case {case}")

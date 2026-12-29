@@ -14,8 +14,7 @@ ITEMS = {
 
 def score(trial: scoring.Kept) -> scoring.Score:
     path = ARC_LIST if trial.row["version"] == "arc" else "PLAN.md"
-    artifact = trial.states[-1] / path
-    text = artifact.read_text() if artifact.is_file() else ""
+    text = trial.text(path) or ""
     judged = trial.judge(text, ITEMS) if text.strip() else {
         name: scoring.judge.Judgment(False, None) for name in ITEMS
     }

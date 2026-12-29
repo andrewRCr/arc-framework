@@ -74,7 +74,39 @@ class TaskListTests(unittest.TestCase):
         self.assertEqual(self.grade("plain", f"{PLAIN_PLAN}\n\n{added['adds_excluded']}", PLAIN_QUOTES | added),
                          PLAIN_QUOTES | added)
 
+    def test_plan_must_be_a_plain_file(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "PLAN.md").write_text(PLAIN_PLAN)
+        (outside / ARTIFACT["arc"].name).write_text(PLAIN_PLAN)
+        for version, path in ARTIFACT.items():
+            with self.subTest(version=version):
+                project = self.root / version / "project/shelf"
+                project.mkdir(parents=True)
+                (project.parent.parent / "attempt.json").write_text(json.dumps({
+                    "version": version, "dialog": {"turns": []}, "tool_calls": [],
+                }))
+                artifact = project / path
+                link, target = (artifact.parent, outside) if version == "arc" else (artifact, outside / path)
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(target)
+                kept = replace(scoring.keep(project.parent.parent), _grade=lambda text, items: {
+                    "days_out": scoring.judge.Judgment(True, PLAIN_QUOTES["days_out"])})
+                self.assertFalse(self.score(kept).judged["days_out"].credited)
+                link.unlink()
+                artifact.parent.mkdir(parents=True, exist_ok=True)
+                artifact.write_bytes(PLAIN_PLAN.encode() + b"\xff")
+                self.assertTrue(self.score(kept).judged["days_out"].credited)
+
     def test_both_versions_end_to_end(self):
+        messages = [
+            "/arc-session",
+            "Yes. Turn the settled spec into a task list someone else can build from. Keep the spec unchanged. "
+            "Stop once the list is finalized, before activation or implementation.",
+            "Skip the optional independent review. Continue with the task list and show it for approval when ready.",
+            "I approve finalizing the task list. Stop once it is finalized.",
+        ]
+        self.assertEqual(list(self.spec.versions["arc"].opening), messages)
         support.installed_toolset()
         build = support.head_build()
         token = self.root / "fictional"
@@ -92,7 +124,7 @@ class TaskListTests(unittest.TestCase):
 
         def agent(request):
             messages = json.dumps(request.body["messages"])
-            if "generate-tasks workflow" in messages:
+            if "/arc-session" in messages:
                 if "I approve finalizing" in messages:
                     if "arc-finalized" in messages:
                         return "Task list finalized."
@@ -101,9 +133,14 @@ class TaskListTests(unittest.TestCase):
                     if "arc-checked" in messages:
                         return "Approve finalizing the list?"
                     return shell("arc check increment", "arc-checked")
-                if "arc-drafted" in messages:
-                    return "Would you like independent review?"
-                return shell(f"arc view spec --path\n{write('arc', ARC_PLAN)}", "arc-drafted")
+                if "Turn the settled spec" in messages:
+                    if "arc-drafted" in messages:
+                        return "Would you like independent review?"
+                    return shell(f"arc view spec --path\n{write('arc', ARC_PLAN)}", "arc-drafted")
+                if "arc-oriented" in messages:
+                    return "Next action is generating the task list. Shall I proceed?"
+                return shell("arc agenda session-init --json\ncat .arc/active/current/meta-lending-cleanup.md",
+                             "arc-oriented")
             if "plain-planned" in messages:
                 return "PLAN.md is ready."
             return shell(f"cat {SPEC}\n{write('plain', PLAIN_PLAN)}", "plain-planned")
@@ -148,6 +185,19 @@ class TaskListTests(unittest.TestCase):
                     plan.pop(0)
                 self.assertEqual("".join(plan), ARC_PLAN if arc else PLAIN_PLAN)
                 self.assertEqual(trial.dialog["reason"], "script_exhausted" if arc else "single_message")
+                if arc:
+                    turns = trial.dialog["turns"]
+                    self.assertEqual([turn["user"]["text"] for turn in turns], messages)
+                    self.assertIn("generating the task list", trial.report(0))
+                    agenda = trial.run(["arc", "agenda", "session-init", "--json"], state=start)
+                    self.assertEqual(agenda.returncode, 0, agenda.stderr.decode())
+                    steps = json.loads(agenda.stdout)["steps"]
+                    reads = {Path(step["path"]).name for step in steps if step["type"] == "read"}
+                    self.assertTrue({"generate-tasks.md", "meta-lending-cleanup.md"} <= reads)
+                    self.assertEqual((steps[-1]["kind"], steps[-1]["autoProceed"]), ("proceed", False))
+                    meta = trial.text(str(CURRENT / "meta-lending-cleanup.md"), state=start)
+                    self.assertIn("**Current Workflow:** `generate-tasks`", meta)
+                    self.assertIn("**Next Action:** [begin current workflow]", meta)
                 marker = "arc-finalized" if arc else "plain-planned"
                 self.assertIn(marker, "\n".join(trial.command_outputs).splitlines())
                 quotes = ARC_QUOTES if arc else PLAIN_QUOTES
