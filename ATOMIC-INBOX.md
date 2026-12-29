@@ -4125,3 +4125,32 @@
   such an entry out of the take-in, so the rest of the checkout keeps working. Add a test with an index entry of an
   unknown kind and a changed file.
 - _Captured during:_ `goal-aware-direction`'s draft review.
+
+### `[ ]` **Keep a person's own edits to skill copies and ignored ARC files when ARC sets up or updates**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `ef4f0bdd`
+
+- _Kind:_ Fix
+- _Area:_ Setup and config
+
+- _Skill copies:_ edited ones are overwritten without a warning by init, join and both reconfigures, and Git ignores
+  them, so nothing restores them. The warning that does exist fires on untouched copies.
+
+- _Skill copies a switch deletes:_ `arc join --reconfigure` clears the folder of a tool this clone recorded by name,
+  edited copies included, without saying so. ARC keeps no record of what join last wrote, so it can't tell an edit from
+  a copy another version installed. It also clears a folder the tool gained after joining, such as a `.codex/skills`
+  someone made by hand, where ARC never wrote anything. Reproduced on 2026-12-28.
+
+- _Ignored files:_ edits to an installed ARC file that Git ignores pass the update's check for uncommitted changes
+  (`findUncommittedPaths` runs without `--ignored`) and are replaced or merged in place.
+
+- _Tools:_ an update writes skills for the manifest's tools rather than the clone's, and rewrites the tracked ignore
+  block for them, so another person's copies go stale and show as untracked until a plain `arc join`. No command
+  changes the manifest's tools.
+
+- _Approach:_ compare a skill copy with what ARC last wrote before replacing it; include ignored files in the check.
+
+- _Captured during:_ a read-through of installation and updates, first recorded on 2026-12-23 as `ddafba2c`. That
+  entry's other part, keeping the comments in hook files, is being fixed on its own. Except for the switch, these were
+  read in the code and not reproduced: reproduce each before fixing.
