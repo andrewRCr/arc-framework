@@ -4220,3 +4220,19 @@
   way.
 
 - _Timing:_ best before the prerelease, since it reaches ordinary Windows projects at their first real update.
+
+### `[ ]` **Say whose text each side of an update's conflict is**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `055f248c`
+
+- _Kind:_ Improve
+- _Area:_ Setup and config
+
+- _Observation:_ when `arc update` conflicts in a customizable file, the markers name the temporary files that were
+  merged, by their paths in the system's temporary folder, so the reader can't tell which side is the project's.
+
+- _Approach:_ give `git merge-file` a label for each side with `-L`, such as "your version" and "ARC's new version".
+
+- _Files:_ `gitMergeFile` in `packages/arc-framework/src/lib/git/exec.ts`. `update-recorded-base.test.ts` strips the
+  labels before it compares, and can stop doing so.
