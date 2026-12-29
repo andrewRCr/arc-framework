@@ -668,7 +668,7 @@ full before the rest start. When that trial shows a fault in the scenario's file
 and a new one starts from the mended files. Counting trials run from a clean commit and are built from that same commit.
 A departure from a rule is written down when it happens, for the published account.
 
-### `[ ]` **5.1 Rehearse the three jobs with no measured cost, then fix their marks — D1.3, D1.8, D1.9, D6.6**
+### `[x]` **5.1 Rehearse the three jobs with no measured cost, then fix their marks — D1.3, D1.8, D1.9, D6.6**
 
 - _Goal:_ Each of three untried jobs is seen to hold its plant, has a mark written from what it did, and has a measured
   price before a trial of it counts.
@@ -692,7 +692,7 @@ A departure from a rule is written down when it happens, for the published accou
         - The most the rule can call for is a shorter way to write a list for small work.
         - It cost 1.6 million tokens. Three trials of each version come to about 5 million.
 
-    - `[ ]` **5.1.c The two wrong first versions**
+    - `[x]` **5.1.c The two wrong first versions**
         - Both reviews called their change clean, and neither raised the point that its person had caught. One described
           the changed text as what the spec asks. The other took the builder's own note as a settled decision.
         - A point counts when the review raises it as a doubt or as a question for the person, wherever it says so. The
