@@ -92,10 +92,11 @@ class Kept:
         with self.session(state) as run:
             return run(argv, env=env, stdin=stdin, timeout=timeout)
 
-    def judge(self, text: str, items: Mapping[str, str]) -> dict[str, judge.Judgment]:
+    def judge(self, text: str, items: Mapping[str, str], *,
+              other: str | None = None) -> dict[str, judge.Judgment] | judge.WithOther:
         if self._grade is None:
             raise ScorerFault("Judging requires a scoring pass")
-        return self._grade(text, items)
+        return self._grade(text, items) if other is None else self._grade(text, items, other=other)
 
 
 def keep(attempt: Path, *, install: Path | None = None) -> Kept:
@@ -139,12 +140,13 @@ def score(attempt: Path, scenario: _Scenario, *, batch: judge.Batch, rescore: bo
     kept = keep(attempt, install=install)
     asked = False
 
-    def once(text: str, items: Mapping[str, str]) -> dict[str, judge.Judgment]:
+    def once(text: str, items: Mapping[str, str], *,
+             other: str | None = None) -> dict[str, judge.Judgment] | judge.WithOther:
         nonlocal asked
         if asked:
             raise ScorerFault("A scorer may request the judge only once")
         asked = True
-        return judge.grade(text, items, folder=attempt, batch=batch, endpoint=endpoint, stop=stop)
+        return judge.grade(text, items, folder=attempt, batch=batch, endpoint=endpoint, stop=stop, other=other)
 
     source = scenario.scorer
     module = ModuleType("scorer")

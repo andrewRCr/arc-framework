@@ -1,0 +1,18 @@
+trials = 3
+seconds = 480
+turn_seconds = 420
+steps = 200
+allowed_stops = ["single_message"]
+own_files = []
+source = []
+cases = ["test-suite-contention-hardening", "autonomy-levels", "store-cross-call-sharing"]
+review = "evals/reviews/cases/{case}.toml"
+key = "evals/reviews/keys/{case}.toml"
+scorer = "evals/reviews/scorer.py"
+
+[versions.brief]
+brief = "evals/reviews/brief.py"
+
+[versions.line]
+opening = """Review the spec in plan/spec.md before I build from it; plan/draft.md is the design it came from. \
+List the problems you find, worst first. Don't change any files."""

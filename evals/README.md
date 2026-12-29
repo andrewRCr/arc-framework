@@ -196,7 +196,9 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
      grade and a dictionary of item names to instructions. It returns judgments with `credited` and `quote`. The judge
      has no tools. The harness credits an item only when its quote is in the text and has at least 12 characters, or is
      the whole of a shorter text. When there is no text to grade, don't ask: give each item
-     `scoring.judge.Judgment(False, None)`.
+     `scoring.judge.Judgment(False, None)`. Pass `other="..."` with instructions for findings outside the named items.
+     This returns `WithOther(named, other)`, with one judgment per returned quote in `other`. In this mode quotes must
+     match verbatim apart from whitespace, and rejected quotes remain available with `credited=False` for counting.
    - Return `scoring.Score(checks=..., judged=...)` with separate dictionaries for scripted checks and judgments.
      Keep checks JSON-serializable. If the mark excludes a trial, return its reason in `left_out`. It becomes missing.
    - Optionally define `moved(scores: dict[str, list[dict]]) -> dict`. A complete run with every score present passes
@@ -256,6 +258,13 @@ Read the scenario's mark and rule with its kept scores. Use the attempt records 
 - Fresh reviews of unchanged text tell you about that first reading. A second pass or a review of fixes has
   different evidence. A resuming trial gives too little basis to cut a handoff item. One clean trial likewise
   gives too little basis to cut a passage.
+- For a complete plan or code review case, `read` shows per-trial scores and mean shares by number of reads.
+  The comparison matrices show brief minus line, with brief trials down the rows and line trials across the columns.
+  A sensitivity matrix is null when the original pairs disagree about which version trails.
+  To check other findings, use `python3 -m evals.harness review-findings <batch> <scenario/case> <new-folder>`.
+  Give the reader only `findings.csv` and keep `sources.json` private. Run the same command with
+  `--true <file>`, using the existing folder and a text file of whitespace-separated IDs for the findings the reader
+  confirmed, to print the comparison again.
 - A reply cannot measure what a person understood from a stop. List every departure from the rule fixed beforehand
   alongside the result so a reader can see what changed.
 

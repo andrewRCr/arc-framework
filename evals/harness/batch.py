@@ -729,6 +729,34 @@ def _linked_read(run: dict, plans: list[Planned]) -> Iterator[str]:
             yield "    " + json.dumps(score.get("checks", {}), ensure_ascii=False)
 
 
+def _kept_scores(plans: list[Planned]) -> dict:
+    scores = {}
+    for plan in plans:
+        saved = _read(plan.last() / "score.json") if plan.standing() == "counted" else None
+        scores.setdefault(plan.version, []).append(saved)
+    return scores if scores and all(all(series) for series in scores.values()) else {}
+
+
+def review_findings(name: str, selector: str, folder: Path, accepted: Path | None = None) -> str:
+    """export a blind finding list or compare again with reader-confirmed findings"""
+    root = _path(name)
+    data = _load(root)
+    run = data["runs"].get(selector, {})
+    repair = f"{_COMMAND} read {shlex.quote(name)}"
+    if run.get("status") != "complete":
+        raise Refusal(f"No complete run for {selector}", repair)
+    scorer = _select(selector)[1].scorer
+    plans = [plan for plan in _plans(root, data) if plan.run == selector]
+    if (run["terms"]["scenario files"].get(str(scorer.relative_to(workfolder.REPOSITORY))) != _digest(scorer)
+            or not (scores := _kept_scores(plans)) or _outcomes(plans, run["terms"]["models"])[2]
+            or not (findings := runpy.run_path(scorer).get("findings"))):
+        raise Refusal(f"No comparable review scores for {selector}", repair)
+    try:
+        return json.dumps(findings(scores, folder, accepted))
+    except (OSError, ValueError) as error:
+        raise Refusal(str(error), f"{_COMMAND} review-findings --help") from error
+
+
 def read(name: str) -> str:
     """read completed runs from their kept outcomes and recorded terms"""
     root = _path(name)
@@ -737,25 +765,32 @@ def read(name: str) -> str:
     lines = []
     for key, run in data["runs"].items():
         kind = run.get("kind")
+        summary = None
         folder = workfolder.REPOSITORY / "evals/scenarios" / run["scenario"]
         if run["status"] == "complete" and (folder / "scenario.toml").is_file():
             scorer = scenario.load(folder).scorer
-            compare = runpy.run_path(scorer).get("moved")
+            hooks = runpy.run_path(scorer)
+            summary = hooks.get("summary")
+            compare = summary or hooks.get("moved")
             if compare and run["terms"]["scenario files"].get(
                     str(scorer.relative_to(workfolder.REPOSITORY))) != _digest(scorer):
                 lines.append(f"{key}: {scorer.name} has changed since this run, so nothing is compared")
             elif compare:
-                scores = {}
-                for plan in (p for p in plans if p.run == key):
-                    saved = _read(plan.last() / "score.json") if plan.standing() == "counted" else None
-                    scores.setdefault(plan.version, []).append(saved)
-                if scores and all(all(series) for series in scores.values()):
+                own = [p for p in plans if p.run == key]
+                scores = _kept_scores(own)
+                if summary:
+                    if scores and not _outcomes(own, run["terms"]["models"])[2]:
+                        lines.append(f"{key} ({_spent(own)} tokens), comparison shows brief minus line")
+                        lines.extend(f"  {label} {json.dumps(row)}" for label, row in summary(scores).items())
+                    else:
+                        lines.append(f"{key}: counts only")
+                elif scores:
                     lines.append(f"{key} changes in every repeat: {json.dumps(compare(scores))}")
         if run.get("readers"):
             lines.extend(_linked_read(run, [p for p in plans if p.run == key]))
         elif not kind:
             rule = run.get("rule", f"evals/scenarios/{run['scenario']}/rule.md")
-            lines.append(f"{key} has no table reading. See {rule}")
+            lines.append(f"{key}: See {rule}" if summary else f"{key} has no table reading. See {rule}")
         elif run["status"] == "complete":
             own = [p for p in plans if p.run == key]
             models = run["terms"]["models"]

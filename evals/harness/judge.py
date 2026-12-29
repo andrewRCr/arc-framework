@@ -20,6 +20,12 @@ class Judgment:
     quote: str | None
 
 
+@dataclass(frozen=True)
+class WithOther:
+    named: dict[str, Judgment]
+    other: tuple[Judgment, ...]
+
+
 class Unscored(Exception):
     """the judge did not complete the score"""
 
@@ -35,16 +41,18 @@ class Batch:
         with self._lock:
             return self._stopped
 
-    def _returned(self, answer: codingtool.Answer) -> dict | None:
+    def _returned(self, answer: codingtool.Answer, *, other: bool = False) -> dict | None:
         with self._lock:
             if answer.usage_limit:
                 self._stopped = runner.USAGE_LIMIT
             if answer.usage_limit or answer.stopped:
                 return None
-            found = (answer.value or {}).get("found")
-            if isinstance(found, dict) and all(isinstance(quote, str) for quote in found.values()):
+            value = answer.value or {}
+            found, rest = value.get("found"), value.get("other")
+            if (isinstance(found, dict) and all(isinstance(q, str) for q in found.values())
+                    and (not other or isinstance(rest, list) and all(isinstance(q, str) for q in rest))):
                 self._misses = 0
-                return found
+                return value
             self._misses += 1
             if self._misses >= 3 and self._stopped is None:
                 self._stopped = "judge_no_answer"
@@ -83,27 +91,37 @@ def _fold(text: str) -> str:
 
 def grade(text: str, items: Mapping[str, str], *, folder: Path, batch: Batch,
           endpoint: codingtool.Endpoint = codingtool.DEFAULT_ENDPOINT,
-          stop: Callable[[], str | None] | None = None) -> dict[str, Judgment]:
+          stop: Callable[[], str | None] | None = None,
+          other: str | None = None) -> dict[str, Judgment] | WithOther:
     """judge one text, retrying once if there is no usable answer"""
     def stopped() -> str | None:
         return batch.stopped or (stop() if stop else None)
 
-    prompt = json.dumps({"text": text, "items": dict(items)}, ensure_ascii=False)
+    task = {"text": text, "items": dict(items)}
+    system = _SYSTEM
+    if other is not None:
+        task["other"] = other
+        system += ' Also follow the supplied "other" instruction and include "other": ["verbatim quote", ...].'
+    prompt = json.dumps(task, ensure_ascii=False)
     for _ in range(2):
         if reason := stopped():
             raise Unscored(reason)
-        answer = codingtool.ask(prompt, system=_SYSTEM, role="judge", folder=_reserve(folder),
+        answer = codingtool.ask(prompt, system=system, role="judge", folder=_reserve(folder),
                                 endpoint=endpoint, stop=stopped)
-        found = batch._returned(answer)
-        if found is not None:
+        value = batch._returned(answer, other=other is not None)
+        if value is not None:
             folded = _fold(text)
-            judged = {}
-            for item in items:
-                quote = found.get(item)
+            report = " ".join(text.split())
+
+            def judgment(quote: str | None) -> Judgment:
                 words = _fold(quote or "")
                 credited = bool(words) and len(words) >= min(12, len(folded)) and words in folded
-                judged[item] = Judgment(credited, quote)
-            return judged
+                if other is not None and credited:
+                    credited = " ".join(quote.split()) in report
+                return Judgment(credited, quote)
+
+            judged = {item: judgment(value["found"].get(item)) for item in items}
+            return judged if other is None else WithOther(judged, tuple(map(judgment, value["other"])))
         if answer.stopped:
             raise Unscored(answer.stopped)
     raise Unscored(batch.stopped or "Judge returned no answer")

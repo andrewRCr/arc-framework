@@ -1,5 +1,6 @@
 import argparse
 import sys
+from pathlib import Path
 
 from . import arcbuild, batch, coverage, toolset
 from .refusal import Refusal
@@ -40,6 +41,12 @@ def main() -> int:
     read = commands.add_parser("read")
     read.add_argument("batch")
     read.set_defaults(run=lambda: print(batch.read(args.batch)))
+    findings = commands.add_parser("review-findings")
+    findings.add_argument("batch")
+    findings.add_argument("selector")
+    findings.add_argument("folder", type=Path)
+    findings.add_argument("--true", type=Path)
+    findings.set_defaults(run=lambda: print(batch.review_findings(args.batch, args.selector, args.folder, args.true)))
     commands.add_parser("coverage", help="measure the shipped passage map").set_defaults(run=coverage.run)
     args = parser.parse_args()
     try:
