@@ -1,0 +1,36 @@
+findings:
+
+  - title: F1. Task 3.1.a can report a retry and count a new approval for the same failed check
+    severity: major
+    locus: `review-inputs/tasks-host-policy-evidence.md:246–258,312–319`
+    evidence: Task 3.1.a introduces `blocked / retry` with reason `checks-failed`, while Task 3.2.e still owns the count change. `packages/arc-framework/src/scripts/integration/merge.ts:761–768` attaches the count to the result. An isolated probe of `integrationApprovalAskedAgain` in `merge-approval-measure.ts:119–145` returned `value: 1, changed: ["head"]` for both `invalidated` and `blocked` with that reason. The specification’s D7 requires zero for a retry that keeps the approval.
+    rationale: Following the task order lets the same-handle end-to-end test pass while the CLI reports that a new approval is needed. The failed-check retry and its zero count belong in the same increment. The delivery invalidation still counts one.
+    fails: Closure, propagation and completeness, and new failure through task ordering.
+    trigger: Normal use. During verification of Task 3.1.a, a pull request’s own run fails after approval on a branch with no required check. The existing singleton fixture supplies this case.
+
+  - title: F2. The verdict-only last read misses an optional run that is already visible
+    severity: major
+    locus: Tasks 3.1.b and 5.1.a, and specification D2 and D5
+    evidence: Task 3.1.b says to reread only the verdict on a branch with no required checks, and Task 5.1.a adopts that last-read rule. `packages/arc-framework/src/scripts/review-gate/merge-lock.ts:343–370` confirms release with a pull-request read. The separate check path in `hosts/github/checks-await.ts:352–361` falls back to the pull request’s own runs, and `hosts/github/published-head-runs.ts:65–90` reports a visible unfinished run as pending. `review-inputs/spec-host-policy-evidence.md:140–149,285–287,461–464` requires those runs to count and describes the race before a new run appears.
+    rationale: The task permits the merge using the earlier green reading even when ARC could already observe the pending run. The approved verdict-only rule needs to be reconciled with the specification’s check rule and stated race boundary for both merge commands.
+    fails: Propagation and completeness, and new failure.
+    trigger: Unusual. Lifting the lock starts a new run on the same head, the run becomes visible before the final merge decision, and the verdict remains `allowed`. This timing was not reproduced on GitHub.
+
+  - title: F3. Correction — a failed delivery check invalidates its checkpoint
+    severity: minor
+    locus: Task 3.1.a, the `IntegrationMergeResultSchema` instruction
+    evidence: `packages/arc-framework/src/scripts/integration/merge.ts:128–152,840–905` produces `invalidated / checkpoint` for delivery `checks-failed`. The current `blocked` schema does not admit that reason. The `top` fixture in `__tests__/unit/scripts/integration/merge.test.ts:75–103,1115–1143` pins the invalidation and its count.
+    rationale: As applied to `checks-failed`, the schema note describes the delivery result as a second action under `blocked`. The compatibility requirement is to preserve the existing delivery invalidation while admitting the singleton’s blocked retry. The source and existing test make the intended implementation clear.
+    fails: Behavioral grounding only.
+    trigger: Normal use. A required check fails during a stacked delivery merge. The existing unit fixture covers it.
+
+withstood:
+
+  - The four named end-to-end assertion changes now sit in the tasks that first change their expected failed-check result. The Errand case can use the `--for-merge` wait introduced in Task 2.2 and then reuse its approved request.
+  - Task 3.3’s “leads to a base merge” covers both commands emitted by `integrationReconcileRequired`. The clean path prints the pinned `arc base merge` command. The regenerable-conflict path prints a checkpoint command that returns hand-merge instructions.
+
+unchecked:
+
+  - I did not independently verify GitHub’s live bypass behavior, protection and queue visibility, or merge-state and draft-trigger timing. I traced the checkout and probed the approval counter in isolation. Dependencies were absent and no suites ran.
+
+verdict: Andrew, the changes do not fully resolve the approved findings. The approval count and last-read rule remain material gaps. Source-grounding scope `fold`, runner `independent`, no session files loaded.
