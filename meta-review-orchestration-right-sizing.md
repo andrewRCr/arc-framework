@@ -1,8 +1,8 @@
 # Metadata: review-orchestration-right-sizing
 
-| **State** | **Owner** | **Branch**                               | **Class** | **Priority** |
-| --------- | --------- | ---------------------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `feat/review-orchestration-right-sizing` | `Heavy`   | `P2`         |
+| **State**     | **Owner** | **Branch**                               | **Class** | **Priority** |
+| ------------- | --------- | ---------------------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `feat/review-orchestration-right-sizing` | `Heavy`   | `P2`         |
 
 - **Cohort:** `review-right-sizing`
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-review-orchestration-right-sizing.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `integrate-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 1.1 — The comparison and the local-read histories, once `frontline-lane-removal` lands
+- **Next Action:** Check the reviews against the base again, then push the published head and open or resume its change request.
 
 - **State at Handoff:** `c93da1e9aa71ac923556d39cca275ae9da7bd920`
 - **Commit at Handoff:** `611b8d61faa0bf431527d1d37a0340de598e00f5`
