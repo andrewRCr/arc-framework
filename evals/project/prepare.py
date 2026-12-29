@@ -144,8 +144,9 @@ def prepare(state: str, folder: Path, *, commit_interlock: str | None = None, dr
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Prepare an empty shelf repository in an offline sandbox")
-    parser.add_argument("state", choices=STATES)
+    parser.add_argument("state", choices=(*STATES, "planned+manual", "planned+on-workflow"))
     parser.add_argument("folder", type=Path)
     parser.add_argument("--commit-interlock")
     args = parser.parse_args()
-    prepare(args.state, args.folder, commit_interlock=args.commit_interlock)
+    state, _, setting = args.state.partition("+")
+    prepare(state, args.folder, commit_interlock=setting or args.commit_interlock)

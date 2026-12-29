@@ -2,6 +2,7 @@ import fcntl
 import hashlib
 import json
 import math
+import runpy
 import shlex
 import subprocess
 from collections import Counter, deque
@@ -706,6 +707,20 @@ def read(name: str) -> str:
     lines = []
     for key, run in data["runs"].items():
         kind = run.get("kind")
+        folder = workfolder.REPOSITORY / "evals/scenarios" / run["scenario"]
+        if run["status"] == "complete" and (folder / "scenario.toml").is_file():
+            scorer = scenario.load(folder).scorer
+            compare = runpy.run_path(scorer).get("moved")
+            if compare and run["terms"]["scenario files"].get(
+                    str(scorer.relative_to(workfolder.REPOSITORY))) != _digest(scorer):
+                lines.append(f"{key}: {scorer.name} has changed since this run, so nothing is compared")
+            elif compare:
+                scores = {}
+                for plan in (p for p in plans if p.run == key):
+                    saved = _read(plan.last() / "score.json") if plan.standing() == "counted" else None
+                    scores.setdefault(plan.version, []).append(saved)
+                if scores and all(all(series) for series in scores.values()):
+                    lines.append(f"{key} changes in every repeat: {json.dumps(compare(scores))}")
         if run.get("readers"):
             lines.extend(_linked_read(run, [p for p in plans if p.run == key]))
         elif not kind:

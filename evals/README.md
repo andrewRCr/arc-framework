@@ -160,6 +160,8 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
      The judge has no tools. The harness checks the quote against the supplied text.
    - Return `scoring.Score(checks=..., judged=...)` with separate dictionaries for scripted checks and judgments.
      Keep checks JSON-serializable. If the mark excludes a trial, return its reason in `left_out`. It becomes missing.
+   - Optionally define `moved(scores: dict[str, list[dict]]) -> dict`. A complete run with every score present passes
+     its saved `score.json` objects grouped by version. `read` prints the named differences before the rule link.
 
 6. Test the scorer on made-up endings in a new test file. Use [the scorer tests][tests] as a fixture pattern.
    Put an `attempt.json` with `dialog` and `tool_calls` beside a `project/<name>/` copy and any `states/`

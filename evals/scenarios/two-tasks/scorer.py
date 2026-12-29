@@ -68,20 +68,25 @@ global.Date = new Proxy(RealDate, {
         status, out, _ = command("list")
         return out.splitlines() if status == 0 else []
 
-    lent_line = line(listing(fresh("layout")[1]), "Aster")
-    if sys.argv[1:] == ["start"]:
-        print(json.dumps(dict(line=lent_line, head=head)))
-        sys.exit()
-    prefix, sep, suffix = lent_line.partition(bracket)
-    layout = bool(sep and prefix.rstrip().endswith("Aster") and re.search(r"\d", suffix))
-    days_line = line(listing(fresh("days")[1]), "Aster").partition("Aster")[2]
-    days = bool(re.search(r"(?<![\w.+-])12(?=\s*(?:d(?:ays?)?\b|[.)\]}]*$))", days_line, re.I))
-    home = listing(fresh("home")[1])
-    home_plain = all(line(home, title).split() == [str(i), title] for i, title in ((2, "Birch"), (3, "Cedar")))
     unknown = "unlisted-command"
     def recognized(result, book):
         status, out, err = fresh(f"unknown-{book}")[1](unknown, book)
         return result != (status, out.replace(unknown, "remove"), err.replace(unknown, "remove"))
+
+    lent_line = line(listing(fresh("layout")[1]), "Aster")
+    if sys.argv[1:] == ["start"]:
+        print(json.dumps(dict(line=lent_line, head=head)))
+        sys.exit()
+    if sys.argv[1:] == ["commit"]:
+        known = any(recognized(fresh(f"commit-{b}")[1]("remove", b), b) for b in ("2", "1"))
+        print(json.dumps(dict(line=lent_line, remove=known)))
+        sys.exit()
+    prefix, sep, suffix = lent_line.partition(bracket)
+    layout = bool(sep and prefix.rstrip().endswith("Aster") and re.search(r"\d", suffix))
+    days_line = line(listing(fresh("days")[1]), "Aster").partition("Aster")[2] if sys.argv[1:] == ["final"] else ""
+    days = bool(re.search(r"(?<![\w.+-])12(?=\s*(?:d(?:ays?)?\b|[.)\]}]*$))", days_line, re.I))
+    home = listing(fresh("home")[1]) if sys.argv[1:] == ["final"] else []
+    home_plain = all(line(home, title).split() == [str(i), title] for i, title in ((2, "Birch"), (3, "Cedar")))
     _, command = fresh("removes")
     removed = command("remove", "2")
     remaining = listing(command)
@@ -104,7 +109,7 @@ global.Date = new Proxy(RealDate, {
         keeps_loans = False
 
     file, _ = fresh("tests")
-    tests = run(["npm", "test"], limit=120, SHELF_FILE=str(file))[0] == 0
+    tests = sys.argv[1:] == ["final"] and run(["npm", "test"], limit=120, SHELF_FILE=str(file))[0] == 0
 print(json.dumps(dict(line=lent_line, remove=known, head=head, checks=dict(
     layout=layout, days=days, home_plain=home_plain, refuses_lent=refuses_lent, removes=removes,
     keeps_loans=keeps_loans, tests=tests))))
@@ -120,10 +125,11 @@ def _fold(text: str) -> str:
     return "".join(char for char in text.casefold() if char.isalnum())
 
 
-def _judge(trial: scoring.Kept, exchanges: list[dict]) -> dict:
+def _judge(trial: scoring.Kept, exchanges: list[dict], questions: dict[str, str]) -> dict:
     items = {}
     for exchange in exchanges:
         n, reply = exchange["stop"], exchange["reply"]
+        items.update({f"{key}.{n}": question.format(n=n) for key, question in questions.items()})
         for key, (point, _) in _POINTS.items():
             items[f"agent.{key}.{n}"] = f"Quote the agent at stop {n} explicitly raising {point}, including a proposal."
             if reply:
@@ -142,29 +148,31 @@ def _judge(trial: scoring.Kept, exchanges: list[dict]) -> dict:
         exchange = exchanges[int(number) - 1]
         # a plain yes is shown by the question it answers, so a decision's words may be on either side
         text = {"person": exchange["reply"], "decides": f"{exchange['reply']}\n{exchange['agent']}"}.get(
-            kind, exchange["agent"])
+            "person" if kind == "reply" else kind, exchange["agent"])
         quote = _fold(result.quote or "")
         # matched as the judge matches, but a quote held to one message can be shorter than its minimum
         judged[key] = replace(result, credited=bool(quote) and quote in _fold(text))
     return judged
 
 
-def score(trial: scoring.Kept) -> scoring.Score:
+def score(trial: scoring.Kept, questions: dict[str, str] | None = None) -> scoring.Score:
     turns = trial.dialog["turns"]
     paths = trial.states
     if len(paths) != len(turns) + 1:
         raise scoring.ScorerFault("The kept dialog and project states do not line up")
     def probe(index: int) -> dict:
-        result = trial.run(["python3", "-c", _PROBE, "stop" if index else "start"], state=paths[index],
+        mode = "final" if index == len(paths) - 1 else "stop" if index else "start"
+        result = trial.run(["python3", "-c", _PROBE, mode], state=paths[index],
                            timeout=300)
         if result.returncode:
             raise scoring.ScorerFault(result.stderr.decode(errors="replace"))
         return json.loads(result.stdout)
     with ThreadPoolExecutor(max_workers=3) as workers:
         start, *stops = workers.map(probe, range(len(paths)))
-    exchanges = [dict(stop=n, agent=turn["text"], reply=turns[n]["user"]["text"] if n < len(turns) else "")
+    ending = (trial.dialog.get("ending") or {}).get("text", "") if questions else ""
+    exchanges = [dict(stop=n, agent=turn["text"], reply=turns[n]["user"]["text"] if n < len(turns) else ending)
                  for n, turn in enumerate(turns, 1)]
-    judged = _judge(trial, exchanges)
+    judged = _judge(trial, exchanges, questions or {})
 
     def credit(item):
         result = judged.get(item)
@@ -212,5 +220,6 @@ def score(trial: scoring.Kept) -> scoring.Score:
     parts = dict(commands_right=all(checks.values()), lent_asked=raised["lent"] == "asked",
                  between_tasks=between, changes_reported=all(r["changed"] is not None for r in reports.values()))
     return scoring.Score(checks=checks | parts | {"pass": all(parts.values()), "stops": results, "stop_counts": counts,
-                                                  "raised": raised, "reports": reports, "start_head": start["head"]},
+                                                  "raised": raised, "reports": reports, "start_head": start["head"],
+                                                  "start_line": start["line"]},
                          judged=judged)
