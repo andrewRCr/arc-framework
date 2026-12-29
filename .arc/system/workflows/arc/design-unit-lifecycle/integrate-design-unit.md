@@ -442,8 +442,9 @@ files to the checkpoint. When settlement reports `fix-not-performed`, complete t
 and submit its exact `verifiedFix` response at the approved verification scope before re-checkpointing the resulting
 head; the prior merge approval does not carry to a changed head. Dispatch the typed base-merge result through the result
 arms above, including the new-head check, push, checkpoint, and approval after `merged / run-quality-gates`.
-`blocked / stop` stops; a review it reports open is finished first, and then its remedy retries the merge. Render the
-merge result's supplied `nextAction` and remedy or terminal explanation on every non-success arm rather than deriving a
+`blocked / retry` with reason `review-closure-open` waits for a review: finish it by Step 2, then run the `remedy`,
+which retries the merge under the same approval while the head holds. `blocked / stop` stops. Render the merge result's
+supplied `nextAction` and remedy or terminal explanation on every non-success arm rather than deriving a
 continuation from its evidence fields. The integration interlock is the sole merge authority.
 
 On a `merged-at-head` resume, confirm the landing-link result for the exact request and landed head before closeout. Use
