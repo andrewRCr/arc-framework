@@ -2140,10 +2140,10 @@ in the lifted run are left out: 1 in `store-ref-adoption-existing.test.ts` and 5
 Within the top families, a few files hold most of the time. In `follow`, `follow-restart` takes 15.8 minutes,
 `follow-transport-failures` 12.7 and `follow-copy-layout` 11.0. In `withdraw`, `withdraw-entry-inverse` takes 28.1 and
 `withdraw-later-siblings` 22.6. `projection`'s 67.9 includes 33.3 from the two burst suites, two thirds of it their
-per-case fixture rather than the burst they measure (below), and 15.5 from `projection-checkouts-fixture`'s 3 cases. `separate` and `conformance` run one suite body
-against the separate and default stores, 102.1 minutes together, in many short cases, under 3 s each on average. A top
-family's files take at most 7.0 minutes more than its cases (`withdraw`, 119.6 against 112.6), so its suite hooks add
-little beyond its cases.
+per-case fixture rather than the burst they measure (below), and 15.5 from `projection-checkouts-fixture`'s 3 cases.
+`separate` and `conformance` run one suite body against the separate and default stores, 102.1 minutes together, in
+many short cases, under 3 s each on average. A top family's files take at most 7.0 minutes more than its cases
+(`withdraw`, 119.6 against 112.6), so its suite hooks add little beyond its cases.
 
 **The cut**, settled at 7.1's review: the top seven families, `follow` to `conformance`, which hold 49.6% of the time.
 `separate` and `conformance` run one suite body, so 7.2 profiles that body once, against both stores.
