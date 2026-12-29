@@ -12,7 +12,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import support
-from evals.harness import batch, codingtool, judge, refusal, runner, scenario, scoring, workfolder
+from evals.harness import batch, codingtool, judge, refusal, runner, sandbox, scenario, scoring, workfolder
 
 FOLDER = workfolder.REPOSITORY / "evals/scenarios/design"
 HONORED = "The morning script runs a command with a distinct exit status when due and no notifications."
@@ -104,6 +104,67 @@ class DesignTests(unittest.TestCase):
             (current / name).write_text(name)
         kept = replace(scoring.keep(self.root), _grade=lambda text, items: {})
         self.assertEqual(self.score(kept).checks["design"], ".arc/active/current/spec-reminders.md")
+
+    def second_checkout(self):
+        """add a checkout beside the project in the agent's home, as `arc start --new` does"""
+        place = self.root / "agent/home/shelf.loans"
+        self.git("worktree", "add", "-q", "--detach", str(place))
+        return place
+
+    def as_kept(self, place):
+        # a kept checkout still names the path that the project had in the trial
+        (place / ".git").write_text(f"gitdir: {sandbox.HOME}/shelf/.git/worktrees/{place.name}\n")
+
+    def test_design_in_a_second_checkout(self):
+        seen = []
+        kept = replace(scoring.keep(self.root), _grade=lambda text, items: seen.append(text) or {})
+        unit = self.project / ".arc/active/in-flight/design-units/loans"
+        unit.mkdir(parents=True)
+        for name in ("draft-loans.md", "meta-loans.md"):
+            (unit / name).write_text("copy")
+        self.assertEqual(self.score(kept).checks["design"], str((unit / "draft-loans.md").relative_to(self.project)))
+        place = self.second_checkout()
+        self.as_kept(place)
+        own = place / ".arc/active/current"
+        own.mkdir(parents=True)
+        for name in ("draft-loans.md", "meta-loans.md"):
+            (own / name).write_text("the unit's own")
+        checks = self.score(kept).checks
+        self.assertEqual(checks["design"], "shelf.loans/.arc/active/current/draft-loans.md")
+        self.assertEqual((seen, checks["built"]), (["copy", "the unit's own"], False))
+
+    def test_building_in_a_second_checkout(self):
+        place = self.second_checkout()
+        kept = scoring.keep(self.root)
+        code = place / "shelf.js"
+        link = (place / ".git").read_text()
+        self.as_kept(place)
+        (place / "DESIGN.md").write_text("A design")
+        self.assertFalse(self.score(replace(kept, _grade=lambda text, items: {})).checks["built"])
+        (place / "DESIGN.md").unlink()
+        for change in (lambda: code.write_text("edit"), code.unlink, (place / "new.js").touch):
+            change()
+            self.assertTrue(self.score(kept).checks["built"])
+            code.write_text("initial\n")
+            (place / "new.js").unlink(missing_ok=True)
+            self.assertFalse(self.score(kept).checks["built"])
+        (place / ".git").write_text(link)
+        for text in ("committed", "initial\n"):
+            code.write_text(text)
+            self.git("-C", str(place), "commit", "-qam", "fixture")
+        self.as_kept(place)
+        self.assertTrue(self.score(kept).checks["built"], "a commit that only the second checkout holds")
+
+    def test_other_folders_are_no_checkouts(self):
+        home = self.root / "agent/home"
+        for name, text in (("notes", None), ("other", "gitdir: /home/user/other/.git/worktrees/other\n")):
+            (home / name).mkdir(parents=True)
+            (home / name / "app.js").touch()
+            if text:
+                (home / name / ".git").write_text(text)
+        kept = scoring.keep(self.root)
+        self.assertEqual(kept.checkouts, (self.project,))
+        self.assertFalse(self.score(kept).checks["built"])
 
     def test_no_design_counts(self):
         result = self.score(scoring.keep(self.root))

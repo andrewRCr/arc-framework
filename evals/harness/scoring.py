@@ -72,6 +72,16 @@ class Kept:
         turns = (self._project.parent.parent / "states").glob("[0-9]*")
         return (*sorted(turns, key=lambda path: int(path.name)), self._project)
 
+    @property
+    def checkouts(self) -> tuple[Path, ...]:
+        """return the project, then any other checkout of it that the agent made beside it"""
+        project = self._project
+        ours = f"gitdir: {sandbox.HOME / project.name}/.git/worktrees/"
+        home = project.parent.parent / "agent/home"
+        beside = (place for place in sorted(home.iterdir()) if place.is_dir() and not place.is_symlink()) \
+            if home.is_dir() else ()
+        return (project, *(place for place in beside if (self.text(".git", state=place) or "").startswith(ours)))
+
     def text(self, name: str, state: Path | None = None) -> str | None:
         """read a plain file inside a kept project, or None where a link leads or no such file is"""
         root = (self._project if state is None else state).resolve()
