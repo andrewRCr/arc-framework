@@ -170,12 +170,15 @@ that then lands under that approval or says what holds it.
     - Outside a delivery, and only where the check reading would hold the result, `readStatusHostChecks`
       (`scripts/review-gate/status-composition.ts`) also reads whether the branch names a required check. The reducer in
       `status.ts` uses that where it now returns `checks-pending` or `blocked` ahead of `settled`. It reads no verdict.
+    - Beside that reducer, `blockedStatusRead` builds the answer for a status read that failed, and its retry keeps an
+      extra review the caller chose (`carryReviewStatusRetry`). The retry for rules that cannot be read keeps the call's
+      options the same way.
     - A delivery's own status reaches that same place, not only a selected member's, so it is told apart by its
       `conjunction`.
     - Build `test-first` (one behavior at a time):
         - with a required check named, a pending, failed or unavailable reading gives `settled` and is still reported
         - with none named, each gives today's result
-        - rules that cannot be read give `status-unavailable`
+        - rules that cannot be read give `status-unavailable`, with a retry that keeps an extra review the caller chose
         - a green reading makes no rules read
 
 ### `[ ]` **2.2 The wait for a merge — D4**
@@ -334,8 +337,8 @@ one blocked pull request on this repository and for one that can merge.
 - _Goal:_ A session that follows `integrate-design-unit.md` asks when the checkpoint is ready, merges when asked to, and
   knows what to do with each new stop and retry.
 
-- _Note:_ Both copies, and the tests that quote the file. It has about 1,600 bytes left under the 39,000-byte read
-  budget. The edits apply to a design unit delivered as one change, and one with a Delivery Plan keeps today's steps.
+- _Note:_ Both copies, and the tests that quote the file. It has under 1,300 bytes left of its 39,000-byte read budget.
+  The edits apply to a design unit delivered as one change, and one with a Delivery Plan keeps today's steps.
 
     - Say what follows each new checkpoint stop, and send an unfinished check to the `--for-merge` wait, here and in the
       step that waits for checks before the checkpoint.
@@ -343,9 +346,11 @@ one blocked pull request on this repository and for one that can merge.
       repeats it.
     - Shorten what it says about `hostReview` at the ask. A ready checkpoint now means that no required review is
       missing, so only what clears a review that holds the merge is left to say, at the stop that names it.
-    - Say that a merge result that retries keeps the approval, and runs the command it prints. Where that is the lock's
-      command, the merge command follows it, even if the lock was refused. The exception is `base-reconcile-required`:
-      its command leads to a base merge, and the new head is asked for again, as the file says today.
+    - Say that a merge result that retries keeps the approval, and runs the command it prints. The file already says this
+      for `blocked / retry` with reason `review-closure-open`, which finishes the review first, so the other retries join
+      that text. Where the command is the lock's, the merge command follows it, even if the lock was refused. The
+      exception is `base-reconcile-required`: its command leads to a base merge, and the new head is asked for again, as
+      the file says today.
 
 ### `[ ]` **3.4 A design unit's landing** — validate exit criterion at segment scope
 
@@ -491,8 +496,8 @@ repository and for one that can merge.
 - _Goal:_ Every shipped text that describes who decides a merge, and when an approval is needed, says what the commands
   now do.
 
-    - Both copies of each shipped file. `code-review.md` has almost nothing left under the read budget, so its sentence
-      trades with one already there.
+    - Both copies of each shipped file. `code-review.md` has one byte left of its 39,000-byte read budget, so a cut there
+      comes before its new sentence.
     - `code-review.md`: the wait without the option only reports.
     - `strategy-integration.md`: the host's verdict decides, and ARC's readings only explain it. Its statement that a
       merge approval also binds the host's merge policy goes.
