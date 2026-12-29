@@ -420,7 +420,8 @@ it.each([
   }
 });
 
-it.each(["persist", "release"] as const)("leaves a correction sync's restoration refused unsettled, so the removal check passes and %s lands it", async slot => {
+it.each([["persist", "at once"], ["release", "at once"], ["persist", "after another command"], ["release", "after another command"]] as const)(
+  "leaves a correction sync's restoration refused unsettled, so the removal check passes and %s lands it %s", async (slot, when) => {
   const h = await createEngineFixture(directories, { kind: "work-item/notes",
     path: ".arc/completed/2026-q4/01_work-item-one/notes-work-item-one.md",
     placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } });
@@ -446,6 +447,14 @@ it.each(["persist", "release"] as const)("leaves a correction sync's restoration
   const refused = (await h.disk()).entries[h.path];
   expect(refused).toMatchObject({ pending: true });
   expect(refused).not.toHaveProperty("opened");
+  if (when === "after another command") {
+    expect(await startProjection(h)).toMatchObject({ kind: "ready" });
+    await endProjection(h);
+    expect(projectionProcessState().diagnostics.map(each => each.mark.remedy.text)).toContainEqual(expect.stringContaining(`arc edit ${h.path}`));
+    expect(success(await h.store.read({ reference: h.record.reference }))).toMatchObject({ version: h.record.version });
+    expect(await readFile(file, "utf8")).toBe(bytes);
+    expect((await h.disk()).entries[h.path]).toEqual(refused);
+  }
   // A refused take-in leaves the entry unsettled, which the steps that finish unsettled entries land under the rights check.
   const context = { store: h.store, identity: SlugSchema.parse("andrew") };
   expect(await checkProjectionRemoval(h.checkout, context, slot === "release" ? "release" : "remove")).toMatchObject({ kind: "passes" });

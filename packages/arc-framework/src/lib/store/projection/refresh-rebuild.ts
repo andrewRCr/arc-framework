@@ -10,10 +10,10 @@ import { isArchivedPath } from "./paths.js";
 import type { ProjectionRefreshPlan, ProjectionRefreshPlanInput } from "./refresh-plan.js";
 
 /**
- * Visit every persisted partition and remove an old path only under complete current listing evidence. An archived file
+ * visit every persisted partition and remove an old path only under complete current listing evidence. An archived file
  * `arc edit` has not opened is visited only once its own record or open conflicts changed since it was laid, or an earlier
- * command left it pending: any visit can take in an edit made without `arc edit`, then or at a later retry. `arc sync`
- * restores such a file when it is missing.
+ * command left it pending; the rest have nothing to lay, so an edit made without `arc edit` stays there unread and
+ * unreported. `arc sync` reports one, and restores such a file when it is missing.
  */
 export async function planProjectionRebuild(input: Omit<ProjectionRefreshPlanInput, "changes">): Promise<ProjectionRefreshPlan> {
   const { root, index } = input;
@@ -38,7 +38,12 @@ export async function planProjectionRebuild(input: Omit<ProjectionRefreshPlanInp
 
 /** Whether an unopened entry holds this version of its record and these open conflicts, with nothing left to retry. */
 function isCurrent(entry: ProjectionIndex["entries"][string] | undefined, record: StoreRecord): boolean {
-  return entry?.kind === "record" && entry.opened !== true && !entry.pending && sameReference(entry.reference, record.reference)
+  return entry?.kind === "record" && !entry.pending && holdsCurrentRecord(entry, record);
+}
+
+/** whether an unopened entry was laid from this version of its record and these open conflicts, pending or not */
+export function holdsCurrentRecord(entry: RecordEntry, record: StoreRecord): boolean {
+  return entry.opened !== true && sameReference(entry.reference, record.reference)
     && entry.base.version === record.version && holdsOpenConflicts(entry, record);
 }
 
