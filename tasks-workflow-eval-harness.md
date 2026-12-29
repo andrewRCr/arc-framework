@@ -567,23 +567,18 @@ and each of the five measures has its file.
   text.
 
     - `[ ]` **4.4.a Write each scenario's settings and its one-line request**
-        - Plan review has three cases and code review has three, each with two versions: ARC's brief and the line.
+        - `plan-review` and `code-review`, with three cases and two versions each. The one-line requests are the first
+          batch's, but for file names and a plural.
 
     - `[ ]` **4.4.b Write their scorer**
-        - Start from `review` in `harness/score.py`. Other findings are counted apart, and objections to accepted
-          choices are counted against a review.
-        - When a result turns on the other findings, they are checked for truth by a reader who is not told which review
-          raised what. The scorer writes the list that reader gets.
-        - Build `test-first` (one behavior at a time):
-            - a fault in the key is credited when a report states it in other words, with the quote it rests on
-            - an objection to an accepted choice counts against the review, and any other finding is only counted
-            - shares for one, two and three reads are right for repeats that disagree
-            - the list for that reader names no review
+        - One scorer for both, in `evals/reviews/scorer.py`. The judge can now also return findings that no item names.
+          What it is sent for every other job is unchanged.
+        - `read` prints scores, shares and the comparison of every trial with every other. `review-findings` writes the
+          blind list and reads it back.
 
     - `[ ]` **4.4.c Write their marks and rules**
-        - The held rule keeps its first wording. Shares for one, two and three reads are averaged over the orders of the
-          repeats and never pooled over cases.
-        - The rule says what an objection to an accepted choice, and a true finding outside the key, are worth.
+        - The held rule keeps its first words. It is read on the two new plans, and stands or falls only when every
+          trial on both agrees.
 
 ### `[ ]` **4.5 Rebuild the two wrong first versions for a code review — D1.9**
 
