@@ -12,16 +12,19 @@ with `.arc/`.
 
 _Mode:_ `layer` — closes on stored records whose cost is measured and whose one state read is settled.
 
-_Exit criterion:_ The cost measurement shows only the growth D2.10 accepts. A grant, a log and an entry grant are
+_Exit criterion:_ The cost measurement shows no growth but what D2.10 names. A grant, a log and an entry grant are
 written, synced, conflicted, ended and archived in a test store, and one read answers for each state D2.3 names.
 
 ### `[ ]` **1.1 Measure what a finished grant and log cost every ordinary command — D2.10**
 
 - _Goal:_ No command that the project's cost rule names reads more of a finished Errand's grant and log than two file
-  names and two format entries, and a test that stays in the suite shows it.
+  names and two format entries, apart from the two saved-state reads Task 6.6 waits for, and a test that stays in the
+  suite shows it.
 
-- _Context:_ The three record kinds are registered on `main`, and the archive reads in the spec's § Prerequisites are
-  narrowed, before this task starts. Until it closes, nothing outside a test store writes a grant or a log.
+- _Context:_ The three record kinds are registered on `main`, and the first four archive reads in the spec's §
+  Prerequisites are narrowed, before this task starts. The two saved-state reads (`captureRefViewState`) are narrowed
+  after `shared-inbox-model` lands and do not hold it. Nothing outside a test store writes a grant or a log before Task
+  6.6.
 
     - `[ ]` **1.1.a Seed finished Errands and measure every command the rule names**
         - The fixture sits beside `createProjectionTimingTemplates` and archives one set of Errands and twice as many,
@@ -35,8 +38,10 @@ written, synced, conflicted, ended and archived in a test store, and one read an
           in `lib/store/diagnostics.ts` reports today.
 
     - `[ ]` **1.1.b Remove whatever grows with finished Errands**
-        - Each growth past two names and two format entries for one Errand is removed in this task. No approval takes
-          the place of that.
+        - Each growth past two names and two format entries for one Errand is removed in this task, except in the two
+          saved-state reads. No approval takes the place of that.
+        - The test lists those two as its only known growth and fails once either stops growing, so the exception cannot
+          outlast its cause.
         - A fixed rise in an exact row of `storeLatencyBounds` goes to the Owner with both counts and the reason, before
           the row changes.
         - The test compares the two sizes, so it fails when a later change brings a growing read back.
@@ -703,6 +708,8 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
 
 - _Context:_ The project manager supplies the two queue entries. Each Errand still brings its merge to the person.
 
+    - Before either run writes a grant, both saved-state reads are narrowed on `main` and merged into this branch, and
+      Task 1.1's measurement passes with its exception removed.
     - Read each log back with `arc autonomy show`, and record any stop that carried no decision.
 
 ### `[ ]` **6.7 Check every file the sweep names** — validate exit criterion at segment scope
