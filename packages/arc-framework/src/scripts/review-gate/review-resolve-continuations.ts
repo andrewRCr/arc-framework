@@ -29,6 +29,7 @@ export const RESOLVE_KEPT_STATES = ["findings"] as const;
 
 type Request = z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
 type Result = z.infer<typeof ReviewResolveCommandEnvelopeSchema>;
+type AdditionalPassJudgment = ReturnType<typeof projectReviewAdditionalPassJudgment>;
 
 /** resolve the lane, or the act it names, again */
 export function resolveAgain(invariant: string, correction: string, request: unknown): ReviewContinuation {
@@ -47,9 +48,10 @@ export function localReadInvocation(invocation: Request["invocation"]): Request[
 }
 
 /** the lane judgments a resolve request carries into the local read's preparation */
-function laneJudgment(request: Request) {
+function laneJudgment(request: Request, held?: AdditionalPassJudgment) {
   const { scopeSelection, ceilingOverride, additionalPassAuthorization } = request;
   const invocation = localReadInvocation(request.invocation);
+  const additional = held ?? (additionalPassAuthorization && projectReviewAdditionalPassJudgment(additionalPassAuthorization));
   const judgment = {
     ...(scopeSelection === undefined ? {} : { scopeMode: scopeSelection.mode }),
     ...(invocation === undefined ? {} : { invocation }),
@@ -58,15 +60,15 @@ function laneJudgment(request: Request) {
       ...(ceilingOverride.decisionKey === undefined ? {} : { decisionKey: ceilingOverride.decisionKey }),
       ...(ceilingOverride.conditionalPassAuthorizationId === undefined ? {}
         : { conditionalPassAuthorizationId: ceilingOverride.conditionalPassAuthorizationId }) } }),
-    ...(additionalPassAuthorization === undefined ? {}
-      : { additionalPassAuthorization: projectReviewAdditionalPassJudgment(additionalPassAuthorization) }),
+    ...(additional === undefined ? {} : { additionalPassAuthorization: additional }),
   };
   return Object.keys(judgment).length === 0 ? {} : { policyJudgment: judgment };
 }
 
-function prepareRead(invariant: string, request: Request, extra: { path: string[]; detail: string }[] = [], members: object = {}) {
+function prepareRead(invariant: string, request: Request, extra: { path: string[]; detail: string }[] = [], members: object = {},
+  held?: AdditionalPassJudgment) {
   return reviewContinuation({ invariant, correction: "Prepare the local read", argv: LOCAL_PREPARE_ARGV,
-    stdin: { schemaVersion: 1, ...laneJudgment(request), ...members }, supply: [...PREPARE_SUPPLY, LAUNCH_SUPPLY, ...extra] });
+    stdin: { schemaVersion: 1, ...laneJudgment(request, held), ...members }, supply: [...PREPARE_SUPPLY, LAUNCH_SUPPLY, ...extra] });
 }
 
 /** what the lane can bind about the vehicle and the choices the next launch carries */
@@ -136,7 +138,7 @@ export function closureStep(closure: ReviewClosure, request: Request,
   if (held === undefined || closure.blockers[0]?.kind !== "additional-pass-owed") return undefined;
   const { remedy, laterRead } = held;
   if (laterRead.kind === "local") {
-    return prepareRead(remedy, request, [], { coverageAdmission: { requestedCoverage: "complete" } });
+    return prepareRead(remedy, request, [], { coverageAdmission: { requestedCoverage: "complete" } }, held.localAuthorization);
   }
   if (laterRead.kind !== "hosted" || request.target.pullRequest === null) return undefined;
   const hosted = (lane.reservation?.sources ?? lane.sources).flatMap(source => laterRead.sources.filter(reader => reader === source));

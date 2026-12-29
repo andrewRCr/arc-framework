@@ -4,6 +4,7 @@ import { GitObjectIdSchema, ReviewCanonicalDigestSchema } from "./core/gate-cont
 import { AcceptedReviewRiskSchema, type AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import { CodeBarSchema } from "./core/review-convergence.js";
 import { LaterReviewSourceSchema } from "./policy/review-source-eligibility.js";
+import { ReviewAdditionalPassJudgmentSchema } from "./policy/review-additional-pass.js";
 
 const ReviewDifferenceShape = {
   trees: z.tuple([GitObjectIdSchema, GitObjectIdSchema]).readonly(),
@@ -89,6 +90,7 @@ const AdditionalPassBlockerSchema = CodeFindingBlockerSchema.extend({
   launchId: ClosureLookShape.launchId.optional(),
   decisionKey: ReviewCanonicalDigestSchema,
   producerId: CodeFindingBlockerSchema.shape.producerId.optional(),
+  localAuthorization: ReviewAdditionalPassJudgmentSchema.optional(),
   /** the reader that can run a held pass whole; a pass approved before the hold existed names none */
   laterRead: LaterReviewSourceSchema.optional(),
 });

@@ -94,11 +94,12 @@ function launchMembers(judgment: ReviewPrePublicationJudgment, launches: UnitLau
  * @param call - The call's judgments, and the unit's launches.
  * @param complete - Whether the read is the whole pass the Owner holds, whose coverage is already chosen.
  */
-export function localReadStep(invariant: string, call: { judgment: ReviewPrePublicationJudgment; launches: UnitLaunches },
+export function localReadStep(invariant: string, call: { judgment: ReviewPrePublicationJudgment; launches: UnitLaunches; closure?: ReviewClosure },
   complete: boolean): ReviewContinuation {
   const facts = routingFacts(call.judgment.changeSet);
   const { invocation, ...judgments } = laneJudgments(call.judgment);
-  const policyJudgment = { ...judgments, invocation: localReadInvocation(invocation) };
+  const held = complete ? call.closure?.blockers.find(blocker => blocker.kind === "additional-pass-owed") : undefined;
+  const policyJudgment = { ...judgments, invocation: localReadInvocation(invocation), additionalPassAuthorization: held?.localAuthorization };
   return reviewContinuation({ invariant, correction: "Prepare the local read", argv: LOCAL_PREPARE_ARGV,
     stdin: { schemaVersion: 1, launch: launchMembers(call.judgment, call.launches), ...(facts === undefined ? {} : { routingFacts: facts }),
       ...(Object.values(policyJudgment).every(value => value === undefined) ? {} : { policyJudgment }),

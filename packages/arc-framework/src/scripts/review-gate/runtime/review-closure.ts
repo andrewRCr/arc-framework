@@ -13,7 +13,7 @@ import { orderedReviewDifference } from "../../../lib/git/review-read-input.js";
 import { workUnitPathTreatmentContext } from "../../../lib/base-drift/current-adapters.js";
 import { readAncestry } from "../../../lib/work-unit/git-decomposition-object-readers.js";
 import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
-import type { ReviewOutcomePort } from "../core/ports.js";
+import type { NativeReviewFactPorts, ReviewOutcomePort } from "../core/ports.js";
 import { createReviewResponsePort } from "../../../lib/store/kinds/review/evidence-root-selection/responses.js";
 import type { ReviewEvidence } from "../../../lib/store/kinds/review/evidence/schema.js";
 import { countVerifiedMaterialFindings } from "../core/review-convergence.js";
@@ -192,9 +192,9 @@ function readCodeEnding(closure: CodeClosure, launch: ReviewLaunch, outcome: Rev
 }
 
 async function readAdditionalPassClosure(input: ClosureInput, code: CodeClosure, routes: Omit<ReviewClosure, "retired">,
-  headSha: string): Promise<Omit<ReviewClosure, "retired">> {
+  headSha: string, readProgress: NativeReviewFactPorts["readLaunchedPassProgress"]): Promise<Omit<ReviewClosure, "retired">> {
   const held = await readHeldAdditionalPass(input);
-  if (held !== undefined) return heldPassClosure(input, held.value, launchedSources(routes, headSha), headSha);
+  if (held !== undefined) return heldPassClosure(input, held.value, launchedSources(routes, headSha), headSha, readProgress);
   return { blockers: await readLegacyAdditionalPassClosure(input, code, headSha) };
 }
 
@@ -206,7 +206,7 @@ function launchedSources(routes: Omit<ReviewClosure, "retired">, headSha: string
 }
 
 async function heldPassClosure(input: ClosureInput, value: NonNullable<Awaited<ReturnType<typeof readHeldAdditionalPass>>>["value"],
-  launched: string[] | undefined, headSha: string): Promise<Omit<ReviewClosure, "retired">> {
+  launched: string[] | undefined, headSha: string, readProgress: NativeReviewFactPorts["readLaunchedPassProgress"]): Promise<Omit<ReviewClosure, "retired">> {
   const { settings } = await readConfigSettings(input.cwd);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
   const runnable = launched ?? runnableReviewSources(sources, input.localCodeReaderUnavailable);
@@ -216,9 +216,13 @@ async function heldPassClosure(input: ClosureInput, value: NonNullable<Awaited<R
   const run = hostedOnly ? "Run the additional complete pass on the pull request with arc review hosted request."
     : runnable.length === 0 ? "Restore a routed reviewer and run the additional complete pass."
     : "Run the additional complete pass with arc review local prepare.";
-  return { blockers: [{ kind: "additional-pass-owed", headSha, decisionKey,
+  const laterRead = selectLaterReviewSource({ sources: runnable, hasPullRequest: true });
+  const progress = laterRead.kind === "local" ? await readProgress?.() : undefined;
+  const completedPasses = progress?.completedPasses ?? value.choice.completedPasses;
+  return { blockers: [{ kind: "additional-pass-owed", headSha, decisionKey, laterRead,
     ...(value.choice.basis.kind === "producer" ? { producerId: value.choice.basis.producerId } : {}),
-    laterRead: selectLaterReviewSource({ sources: runnable, hasPullRequest: true }),
+    ...(laterRead.kind !== "local" ? {} : { localAuthorization: { headSha, decisionKey, basis: value.choice.basis,
+      completedPasses, nextPass: progress?.next ?? completedPasses + 1 } }),
     remedy: `${run} Alternatively, obtain an Owner-accepted stop naming this held pass, then retry.` }] };
 }
 
@@ -379,7 +383,7 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   ]);
   const routes = input.ownerAccepted === true ? { blockers: [] }
     : await readRoutedClosure(input, launches, context.family.ports.outcomes, input.act);
-  const additional = await readAdditionalPassClosure(input, code, routes, headSha);
+  const additional = await readAdditionalPassClosure(input, code, routes, headSha, context.family.ports.inFlight.nativeFacts?.readLaunchedPassProgress);
   const routed = { ...routes, ...additional, blockers: [...routes.blockers, ...additional.blockers] };
   const singleton = await readLiveReviewVehicle(input.store, input.owner) === "singleton";
   const fixes = await readPerformedFixClosure(input, code, routed, context.family.ports.outcomes, headSha, singleton);

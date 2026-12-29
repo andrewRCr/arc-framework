@@ -17,7 +17,7 @@ import { runArcAnchored } from "./helpers.js";
 import { printedRespond } from "../helpers/printed-respond.js";
 import { launchSizing } from "../helpers/review-protocol.js";
 import { scenarioTimeout, reviewedPath, reviewRequest, errand, type Fixture, records, approval, checkAsks, checkMergeBlocked, checkReady,
-  finishMerge } from "../helpers/errand-review-closure-e2e.js";
+  finishMerge, standardReview } from "../helpers/errand-review-closure-e2e.js";
 
 const fixedPath = "retained.ts";
 
@@ -632,7 +632,23 @@ it("keeps the Errand's complete pass held after a fix and releases it once at th
   await checkAsks(f, fixedHead, closure, "held");
   await checkMergeBlocked(f, approved, closure);
   expect(await records(f)).toEqual(before);
-  const complete = await prepareRead(f.review, reviewRequest, "complete");
+  const target = { repository, pullRequest, headSha: f.head };
+  const stale = readResult(await f.review(["resolve"], { schemaVersion: 1, errandAct: "merge", lane: "standard", target,
+    standardReview, completedPasses: 1, attempts: [], additionalPassAuthorization: {
+      target, lane: "standard", precedingProducerId: f.prior.attemptId, completedPasses: 1, nextPass: 2, decisionKey: key,
+    },
+  }), 0);
+  expect(stale).toMatchObject({ state: "stale-target", continuation: { argv: ["arc", "review", "resolve", "-"] } });
+  const current = readResult(await f.review(stale.continuation.argv.slice(2, -1), stale.continuation.stdin), 0);
+  expect(current).toMatchObject({ state: "closure-open", continuation: { argv: ["arc", "review", "local", "prepare", "-"] } });
+  const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha: fixedHead } }), 0);
+  const complete = await prepareRead(f.review, { ...reviewRequest, ...current.continuation.stdin,
+    launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] },
+  }, "complete");
+  expect(current.continuation.stdin).toMatchObject({ policyJudgment: { additionalPassAuthorization: {
+    headSha: fixedHead, decisionKey: key, basis: { kind: "producer", producerId: f.prior.attemptId },
+  } } });
   expect(complete.target.headSha).toBe(fixedHead);
   expect((await f.launches()).at(-1)?.value.codeRead).toMatchObject({ heldPass: key });
   await attestRead(f.review, complete, "errand-held-pass");
