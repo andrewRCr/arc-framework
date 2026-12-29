@@ -1,0 +1,90 @@
+findings:
+  - id: F1
+    title: Replaying the same held-commit stop can still release changed work
+    severity: critical
+    locus: "review-inputs/spec-after.md D2.5–D2.7 and D3.6"
+    evidence: >-
+      Traced. D2.5 returns the same unanswered stop and records the reply against its ID. D2.6 checks the offered
+      answer, and D3.6 releases the commit after recording it. These passages require no comparison between the
+      staged content shown at the stop and the staged content about to be committed. The shipped
+      `resolveReleaseRouting` selects raw Git for a held interim commit
+      (packages/arc-framework/src/lib/release/routing.ts:57–63). The probe in review-probes/fix-check-round-two.mjs
+      also confirmed that the current `runReleaseCommit` passes identical arguments to Git against two simulated
+      index states. It snapshots message bytes rather than staged content
+      (packages/arc-framework/src/handlers/release/commit.ts:287–326).
+    rationale: >-
+      If the staged contents of a file change while the stop is pending, replaying the original report preserves
+      what the person saw but does not preserve what their reply releases. The same stop ID and answer can still
+      admit a commit containing the later edits. The release needs to check that the pending approval still covers
+      the work it is about to commit.
+    fails: "Closure of round-one F1."
+
+  - id: F2
+    title: The advance-merge refusal can route to a fresh merge ask before a reversal is carried out
+    severity: major
+    locus: "review-inputs/spec-after.md D2.5, D3.10–D3.11, Refusals line 1272 and Testing"
+    evidence: >-
+      Traced. The earlier refusal directed a reversed decision to correction before the merge ask
+      (review-inputs/spec-before.md:1272). The replacement directs every D3.11 refusal straight to the merge ask.
+      D2.5 says nothing is owed after a reversal is recorded, and D3.10 allows the merge report to say that the
+      correction has yet to happen. The shipped `resolveErrandActClosure` returns `act-ready` when the current
+      head's review closure has no blockers (packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts:197–219).
+      That result carries no evidence that a provisional reversal was performed.
+    rationale: >-
+      A session can resume after recording a reversal but before changing the reviewed head. Advance approval
+      correctly fails, yet the new continuation can ask for an exact-head merge of the choice the person just
+      reversed. The recovery route needs to keep the correction ahead of the fresh merge ask in this case.
+    fails: "Propagation and new failure in round-one F2's repair."
+
+  - id: F3
+    title: Criterion 34 still treats a failed post-write host observation as a stall
+    severity: major
+    locus: "review-inputs/spec-after.md D2.7, D3.9, D3.11, Testing and criterion 34"
+    evidence: >-
+      Traced. D3.9 now requires a break-out when a host write cannot be confirmed. D2.7 and criterion 34 still
+      say that inability to read the host leaves a retained command and no answer owed. In
+      review-probes/fix-check-round-two.mjs, the same view error escaped `openChangeRequest` both on a read-only
+      lookup and after a successful create. `settledByLookup` and `confirmOpened` both call `view` directly
+      (packages/arc-framework/src/scripts/review-gate/change-request-open.ts:194–202,305–315), and
+      `handleReviewChangeRequestOpen` projects either thrown error through the same `host-failure` result
+      (packages/arc-framework/src/handlers/review-change-request-open.ts:238–245,278–283).
+    rationale: >-
+      The restored distinction changes merge authority. A stall preserves advance approval, while a break-out
+      ends it. The active criterion still prescribes the stall for both cases, and the current publication
+      result can omit the fact that distinguishes them. The dispatch contract and verification need to cover a
+      failed observation after a write separately from a failed read before any write.
+    fails: "Closure, behavioral grounding and propagation of round-one F4's repair."
+
+  - id: F4
+    title: Resuming after a publication break-out can accept a pull request with its required draft lock missing
+    severity: major
+    locus: "review-inputs/spec-after.md D2.4, D2.6, D3.2 and D3.9"
+    evidence: >-
+      Probed in review-probes/fix-check-round-two.mjs. With the draft lock configured, reopen succeeded,
+      draft conversion failed, and the post-write lookup failed. `openChangeRequest` returned
+      `blocked / unconfirmed`. The same request then returned `open / reused` with `draft: false` and did
+      not read the lock again. Traced `openAfterClosure`, `reopenRequest`, `confirmOpened` and `settledByLookup`
+      in packages/arc-framework/src/scripts/review-gate/change-request-open.ts:194–202,232–243,280–315.
+      D3.2 includes the lock in publication, and D2.6 lets the person resume under the same grant.
+    rationale: >-
+      Asking before retrying resolves who decides to continue. It does not establish that the required lock
+      was applied. After the person chooses to continue, the existing retry can hand off to review with the
+      pull request already ready. Publication recovery needs to establish the configured lock before treating
+      that retry as complete.
+    fails: "Closure and behavioral grounding of round-one F4's repair."
+
+withstood:
+  - >-
+    Traced round-one F2's removal of renewal through a granted run's stop answer. A superseding findings
+    proposal can no longer inherit advance approval through an earlier answer. The outcome port probe confirmed
+    that `createReviewOutcomePort` lists by exact owner without a head or launch filter and distinguishes an
+    unreadable listing from an empty one. `mapReviewAttempt` preserves a settled findings result as `findings`
+    in the immutable outcome.
+  - >-
+    Traced round-one F5. The repaired span text drops the requirement to put a future commit on an immutable
+    pre-commit answer and retains criterion 18's requirement to report the committed range.
+  - >-
+    Probed all three kept pairs. Each after copy matches its in-place artifact, each projection stamp matches
+    its document body, and criterion 35 was appended with all earlier criteria preserved byte for byte.
+
+verdict: "Andrew, the repairs do not all hold. Source-grounding scope fold, runner independent, no session files loaded. The deferred inbound entries were outside the supplied artifacts."
