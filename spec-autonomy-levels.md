@@ -68,8 +68,8 @@ holds until it ships.
   gate, the merge command checks the conditions at the exact head, and a decision record covers the merge given ahead in
   both its steps. The conditions are: a code review settled at that head with no finding open, required checks green, no
   conflict with the base, no review the host requires missing, no file in the paths the project names, at most the size
-  the project sets, and an overlap read that is complete and clean. Until it lands, D3.11 is not built here and moves to
-  that change as its last step.
+  the project sets, the merge method the person was shown (A8), and an overlap read that is complete and clean. Until it
+  lands, D3.11 is not built here and moves to that change as its last step.
 - **An Errand's merge ask after its base merge and its checks** (`host-policy-evidence`; A5). Asked about a merge, `arc
   review resolve` makes the merge command's own decision. A base merge that the change needs, and its checks, then come
   before the ask, and the result carries the base merge's command. Until it lands, the ask comes first, as today: a base
@@ -458,9 +458,9 @@ A run moves in one of two ways:
   confirmation, which names both clones, since what the first clone has not synced cannot be known. A merge given ahead
   does not carry over. Log entries that arrive later are kept, and a stop among them is owed like any other (D2.5).
 
-**An end in the log ends the grant it names,** whichever version of the grant a sync keeps. A merge given ahead that the
-log takes back is gone in the same way (A8). A new raise logs the end of the grant it replaces. So nothing brings an
-ended or a replaced grant back.
+**An end in the log ends the grant it names,** whichever version of the grant a sync keeps. A merge given ahead and then
+taken back is checked against the log too (D3.11; A8). A new raise logs the end of the grant it replaces. So nothing
+brings an ended or a replaced grant back.
 
 **A sync that finds two versions of a grant** keeps the published one and stores the other beside it
 (`reconcileSyncRecords`). A move of the second kind can cause that, and so can two clones that both resumed one left
@@ -598,11 +598,12 @@ Its `state` is one of three:
 request from those two results. Neither reads the host itself. The one exception is an Errand that still owes its change
 gate, where `publish` gives that ask whenever it is called (below).
 
-**What a granted run does with any other answer,** from that command or from the merge command:
+**What a granted run does with any other answer,** from that command or from the merge command. It follows the remedy
+that the result carries, whatever the result is called. These cases say when it stops:
 
 - **Review is still open** (`closure-open`). The run does what the result names, a read or a response not yet finished,
-  and asks again. Findings take their own ask (D3.7). A base merge that it names (`base-reconcile-owed`) is always a
-  conflict, so it is made by hand, before publication too. Where no reader can run, or what was reviewed cannot be
+  and asks again. Findings take their own ask (D3.7). Where the remedy is a base merge, the branch conflicts with its
+  base, so that merge is made by hand, before publication too. Where no reader can run, or what was reviewed cannot be
   compared, D3.9 applies.
 - **The base has to come in, and merges cleanly** (`reconcile-base`). The run makes that merge with no stop (D3.6). The
   new head is checked, published and given any read it owes, and the run asks again.
@@ -619,7 +620,7 @@ ask's, or one given ahead at the change gate that still stands. Without one the 
 act.
 
 - **An Errand that never had a grant** meets today's stops and no others. At `publish` its change gate has already come,
-  so the boundary adds no stop. Its read finds nothing beside the Errand's record and writes nothing.
+  so the boundary adds no stop. Its read finds no grant and no sign of one (D2.5), and writes nothing.
 - **An Errand whose grant ended partway takes its missed change gate at the next act that no look's answer covers,** the
   merge apart, since that has its own ask. The gate shows the change as it stands and what the run did since the person
   last approved it. Its answer covers what the change gate covers today: the commit, the review and the publication,
@@ -662,10 +663,11 @@ verb returns the new text.
 - where it publishes and who reviews it: the repository, the base branch, the change request once one is open, and the
   review sources. The review policy shows as its sources and its ceiling, and the confirmation's ID covers its version.
   Where the project has review switched off, the text says in words that nobody will review the change (A1);
-- publication, and the review the policy owes, each as something that cannot be undone. The review shows as the terms
-  the change gate shows: the sources, the ceiling on complete passes, and a fresh read of each approved fix. A read of
-  what a moved base changed joins them. The ceiling counts neither read, unless only a hosted source can make it, which
-  takes a complete pass (A2);
+- publication, and the review the policy owes, each as something that cannot be undone. The review shows as every term
+  the change gate shows in `run-errand`: the sources, what makes review required, whether it comes before publication or
+  after it, a fresh read of each approved fix, and the ceiling on complete passes. A read of what a moved base changed
+  joins them. The ceiling counts neither read, unless only a hosted source can make it, which takes a complete pass
+  (A2);
 - the merge, where the person is giving it ahead, with its conditions and its merge method (A8);
 - that review findings, and any reply on the host, still come to the person;
 - that commits and pushes of the Errand's branch are part of the run; whether the settings on this machine hold them
@@ -994,10 +996,10 @@ already open takes its merge at the merge ask, or ahead at its change gate where
 **The merge command checks the shipped conditions at the exact head,** and three more:
 
 - nothing is owed (D2.5), so no provisional decision still waits for an answer;
-- the log holds no reversal (D2.5), no stop that was not in it when the merge was given, and nothing that takes that
-  merge back (A8);
-- the paths and the size limit the project sets, and its merge method, are the ones the confirmation showed (A8). A
-  later change to any of them, looser or stricter, brings the merge ask.
+- the log holds no reversal (D2.5), and neither a stop nor the taking back of a merge that was not in it when this merge
+  was given (A8);
+- the paths and the size limit the project sets are the ones the confirmation showed. A later change to either, looser
+  or stricter, brings the merge ask.
 
 An accepted stop is not a settled review, so a head that has only that brings the merge ask.
 
@@ -1292,11 +1294,12 @@ pays for finding none. Session start and status on any other checkout do nothing
 - **The merge ask:** each review answer in D3.10, and review switched off after a look that still counts, with and
   without something riding.
 - **Every answer that is not `act-ready` (A3):** a clean base merge, one that leaves a read owed, and one made by hand,
-  before publication and after it; review still open; a wait that ends and a host that cannot be read; and a failed
-  check. Each is run with a merge given ahead and without one.
+  before publication, after it, and with an approved fix still unread; review still open; a wait that ends and a host
+  that cannot be read; and a failed check. Each is run with a merge given ahead and without one.
 - **A merge given ahead:** each condition failed in turn; a path, the size limit or the merge method changed after the
-  confirmation; one given at a change gate, with no log and with the log of an ended grant; and one given again after a
-  reversal, at the next stop and at a change gate, before the correction and after it, each refused.
+  confirmation; one taken back in another clone, before it is given again and after; one given at a change gate, with no
+  log and with the log of an ended grant; and one given again after a reversal, at the next stop and at a change gate,
+  before the correction and after it, each refused.
 - **Whole runs,** end to end against a test host: a `determinate` Errand from an approved entry, a `judgment` Errand
   from its plan, and one that changed nothing.
 - **No grant:** an overlap at launch, a clean publication and a `judgment` Errand, each at today's stops; and a grant
@@ -1390,8 +1393,10 @@ term.
     entry starts as it does after a close. A merge command run again after its landing only closes.
 25. (A5) Where `host-policy-evidence` has shipped, a base merge that a granted Errand needs comes before the merge ask,
     and the person is asked once. If it has not, this criterion is that unit's.
-26. (A6) Where review was switched off after a look that review still credits at this head, the merge ask names that
-    look and does not say that nobody reviewed the change.
+26. (A6, in place of 21) The merge ask of a granted Errand states what review itself answers for the exact head. Where
+    the project has review switched off, the confirmation says in words that nobody will review the change. The ask says
+    that review is off, and either that nobody has reviewed the change or which look review still credits at this head.
+    No merge given ahead goes through. An Errand the session calls exempt is read, with no stop for it.
 27. (A6, in place of 25) Where `host-policy-evidence` has shipped, a base merge that is known to be needed before the
     merge ask comes before it, and the person is asked once. One needed only after the ask makes a new head and asks
     again, unless the merge was given ahead and its conditions hold there. If that unit has not shipped, this criterion
@@ -1425,7 +1430,7 @@ None blocks the build. Each is implementation detail this design leaves open.
 - **A5** — 2026-12-28 — spec-depth: the ask follows the base merge once `host-policy-evidence` lands. _Supersedes:_
   none. _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 - **A6** — 2026-12-28 — design: the merge ask covers a look that still counts and a late base. _Supersedes:_ D3.10;
-  criterion 25. _Trigger:_ F10, F13 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+  criteria 21, 25. _Trigger:_ F10, F13 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 - **A7** — 2026-12-28 — design: each half of the interim ends when its own command is always on. _Supersedes:_ D3.6.
   _Trigger:_ F15 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 - **A8** — 2026-12-28 — design: a merge given ahead ends if taken back or its method changes. _Supersedes:_ D2.3; D3.11.
