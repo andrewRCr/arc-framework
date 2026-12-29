@@ -44,8 +44,11 @@
       documents are stored);
     - the store paths that read a record's versions are accepted as a stated exception to the cost rule (§ What ARC
       shows, Cost).
-- **Open:** nothing that would change a decision here. What the spec settles is under § For the spec.
-- **Next:** an independent check of the second review's fixes, then `create-spec`.
+- **Open:** the answers to the 13 findings of the check of the second review's fixes, proposed and not yet decided (the
+  unit's notes list them). Three bear on decisions above: whether ARC checks for split-off work before it removes a
+  delivered entry, what is promised to a checkout that goes back to an older build, and how the cost exception is
+  stated.
+- **Next:** settle those answers, then `create-spec`.
 
 ---
 
