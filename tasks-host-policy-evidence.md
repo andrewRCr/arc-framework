@@ -158,32 +158,22 @@ that then lands under that approval or says what holds it.
   the merge and which command goes on.
 
     - `[ ]` **2.3.a The host's place in the order**
-        - Outside a delivery, `evaluateReadyCheckpoint` (`scripts/integration/checkpoint.ts`) loses its check gate and
-          calls `readHostMerge` directly before `createHandle`. It passes the check reading that `composeReady` took,
-          which already follows the closure read. The new code goes in a module of its own.
-        - Build `test-first` (one behavior at a time):
-            - each decision gives the result in D4's row for `checkpointIntegration`, and `createHandle` is reached only
-              on proceed
-            - an open review, an open verification task and an unusable merge method are each reported while a check
-              runs
-            - on a branch that names no required check, the check reading gives today's results
-            - `behind` gives the reconcile that a plan gives when the branch must contain its base, with the
-              observation's admission as `base-currentness-required`, since `runIntegrationCheckpoint` plans again from
-              that observation
+        - Outside a delivery the check gate is gone, and `evaluateReadyCheckpoint` asks the host directly before
+          `createHandle`, through `scripts/integration/checkpoint-host-merge.ts`, with the check reading that
+          `composeReady` took. A stop ARC can name itself is therefore never hidden by a running check.
+        - `behind` gives the reconcile a plan gives where the branch must contain its base, for a design unit with or
+          without a Candidate. A pull request that moved gives the stop a stale composition gives.
+        - Where the branch requires no check, the pull request's own runs give the results they gave before.
 
     - `[ ]` **2.3.b What each stop says**
-        - Every stop carries its findings and the command that continues. A missing required review says who can still
-          merge on GitHub and what ARC closes afterwards, and under the draft lock that the pull request must be marked
-          ready first.
-        - `merge-method-blocked` shows the resolver's own remedy, so a merge queue's instructions reach the reader.
-        - Build `test-first` (one behavior at a time):
-            - each finding, and each of D2's own reasons, reaches the text with its command
-            - an unfinished check gives the checkpoint to run again
+        - `host-rules-unmet`, `host-state-unrecognized`, `pull-request-draft` and `rebase-unavailable` are new blocked
+          reasons, and `host-pending` also covers a host that has no answer yet. Each carries the verdict, the findings,
+          what could not be read and the branch's other rules, and its text says what clears each one.
+        - `merge-method-blocked` shows the resolver's own remedy outside a delivery.
 
     - `[ ]` **2.3.c The ready evidence**
-        - The check line in `renderReadyCheckpoint` shows the host's verdict, with ARC's reading as a note where it
-          differs or is `unreported`. A line with no note stays in the count of clean checks, as every other clean line
-          does.
+        - The check line says that the host allows the merge, with ARC's own reading as a note where it differs or is
+          `unreported`. Only a line without a note counts as clean. A delivery's line is unchanged.
 
 ## **Phase 3:** A design unit's merge and its approval
 
