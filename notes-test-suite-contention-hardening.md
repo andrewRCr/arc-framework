@@ -2109,6 +2109,60 @@ of built behavior, were checked by a reread rather than a further review.
 
 ---
 
+## Task 5.5's audit, 2026-12-29
+
+Full depth on 5.5.a to 5.5.c, against the base merge `add563b3c9` (`main` at `c8cdf18f03`, the merge that brings
+`review-orchestration-right-sizing`), by a fresh headless Codex reviewer with the records copied in and no session
+files loaded. It found 14 findings, 10 to fix before starting and 4 to carry, with the fit arithmetic and run
+selection holding up. The session reran its probes at the same tree and checked each finding at source. None reaches
+the spec: the rows it shows uncredited are the ones § 8.5 lists for the session, and A6 routes a too-slow
+declaration's stops as 1.7 states. The fixes are 5.R5 and lines in 5.5.a to 5.5.c, each marked with its finding's ID.
+
+- **5.R5** (O1, D1): the merge brings helpers and pairs 5.R3 never saw. In `helpers/hosted-admission-e2e.ts`,
+  `cliTimeout` is a platform switch whose binding resolves to two sites, so a reviewed reference to it would stop the
+  derivation. In `helpers/landing-review-matrix.ts`, one `caseTimeout` binding sets both the eight landing files'
+  `beforeAll` and their 107 cases.
+- **5.5.a** (O2): a pair names the readiness case by full name, so a locating run that lacks its row stops the whole
+  plan, and a source change after the dispatch withholds that file's rows.
+- **5.5.b** (U1, I1, M1, A1): `readReports` accepted 12 of the 13 lifted archives in a probe. A listed row credits no
+  declaration, so a session edit sizes it or it keeps today's class. In probes with simulated unlocated rows,
+  `delivery-position-suite.ts`'s 240 s call came out at 247,857 ms beside a lifted pass of 377,658 ms. A limit chosen
+  by platform reaches both arms and is listed, so its arms are sized by hand. With a class ratio of 2, a run was ready
+  with a pair out of order and `interim8s` left in use.
+- **5.5.c** (S1, M2): stops from nights before the merge still flag cases in the file `main` deleted,
+  `e2e/candidate-lineage-settlement.e2e.test.ts`. A sibling of a too-slow declaration whose own passes fit goes under
+  that declaration's capture, never flagged.
+- **Cut:** G1, which § 8.5 already states, and G2, a misdescribed figure in a 5.5 note that changes no derivation.
+
+**Context for 5.5:**
+
+- **§ 15's count** (U2). `classifyRecord` marks `followedCut` only on a case right after a cut one, so a cut followed
+  by a skipped row hides its successor. Count from attempt 1's Windows and macOS shard records, and mark a platform
+  uncounted unless every shard shows execution. Walk each file's test occurrences in order, skipping those that did not
+  run. Take a case's timer from its first error with `timeLimitTimer` (`src/lib/portability-check/rule.ts`), counting
+  case and per-case hook cuts only, and record each successor with the kind of its errors. A cut with no successor still
+  counts as a cut. The count stands before any remedy and is compared with the window's nights and 5.6's first
+  dispatch. Nights `51553991889`, `51761829993` and `51927156129` had 185, 149 and 128 Windows cuts, with 2, 1 and 0
+  successors with ordinary errors.
+- **The whole hook bound** (A2) is 900,000 effective ms on Windows: lifted job 4 finished the 90 s teardown in
+  `helpers/removal-sweep.ts` at 10 times its value, with no parent or run error. `finishedSetupBound` reads only setups,
+  whose largest finished budget was 600,000 ms. The bound goes on each of `INTEGRATION_HOOK_TIMEOUT`,
+  `UNIT_HOOK_TIMEOUT` and `E2E_HOOK_TIMEOUT`.
+- **What moves with the interim form** (T1), beside the mocks 5.5.b names:
+  - `unit/helpers/time-limit.test.ts`, which pins the interim table;
+  - `unit/helpers/call-limit.test.ts`, which imports `nestedRunLimit`;
+  - `integration/time-limit-source-index.test.ts`, which expects interim bindings and nested registrations;
+  - `unit/lib/time-limit-derivation/source-index.test.ts`, with its location fixtures;
+  - the `limit-sources`, `limit-uses`, `source-edits` and `row-mapping` unit tests, which read the live nested helper.
+
+  The 2,000 ms mock in `integration/helpers/execa-time-limits.test.ts` must still reach `runCiProducer` once
+  `helpers/ci-build-fixture.ts`'s nested call is replaced.
+- **What the settings must admit** (A1). The ladder starts at 100 ms, and the long-idle case in
+  `e2e/store-cli-counts.e2e.test.ts` needs 3,000,000 ms. The first rung B at or above that needs B times the largest
+  factor within 9,000,000 ms times the ceiling share, so a factor above 3 cannot hold it. The Linux preparation poll in
+  `gate-qualification.test.ts` needs a rung from 8,000 to 9,999 ms under its fixed 10,000 ms controller deadline; a
+  ratio of 2 gives 6,400 then 12,800.
+
 ## Store-suite profile
 
 **The ranking** (7.1). Summed from the Windows shard reports of the seven scheduled nightlies `50606616566` to
