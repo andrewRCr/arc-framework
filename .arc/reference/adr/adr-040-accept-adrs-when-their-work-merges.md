@@ -165,10 +165,11 @@ rewrite of unchanged historical bodies.
   while review must assess whether the decision record actually explains its subject.
 
 **Amendment (2026-12-29):** `lint:adr:numbers` also compares the records a change adds with those on every local and
-remote-tracking branch that HEAD does not contain. Where a branch gives the same number to a record at another path, the
-check refuses the change if its record was committed later, and passes it if earlier, so exactly one side renumbers. An
-uncommitted record counts as the later one, and two committed in the same second are ordered by path. The same path on
-two branches is one record. A path that HEAD's own history added is an earlier name of the change's record, not a clash.
+remote-tracking branch. Where a branch gives the same number to a record at another path, the check refuses the change if
+its record was committed later, and passes it if earlier, so one side renumbers. An uncommitted record counts as the later
+one, and two committed in the same second are ordered by path. The same path on two branches is one record. A path that
+HEAD's own history added is taken as an earlier name of the change's record, not a clash; a number freed in shared history
+and then reused can therefore pass on both branches until they merge.
 Without a base the comparison is left out, because nothing then says which records the change adds. Renumbering targets,
 and the next free number that `npm run -s lint:adr -- next` prints, lie above the numbers on every branch.
 

@@ -234,11 +234,6 @@ describe("ADR numbers another branch took first", () => {
     expect(result[0]).toContain(`Renumber ${path("001-added")} to ADR-061.`);
     expect(result[1]).toContain(`Renumber ${ours.path} to ADR-062.`);
   });
-  it("gives an ADR that also collides in its own tree one remedy", () => {
-    const result = checkNumbers([ours, entry("041-second")], [], [theirs], [{ ours, theirs }]);
-    expect(result).toHaveLength(1);
-    expect(result[0]).toContain("is shared by:");
-  });
 });
 
 const environment = { ARC_CHECK_TREE: "tree", ARC_CHECK_BASE: "abcdef1234" };

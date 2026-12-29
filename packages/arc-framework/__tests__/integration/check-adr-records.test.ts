@@ -1,5 +1,5 @@
 /** ADR checks read immutable Git objects, including snapshots of uncommitted files. */
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execa } from "execa";
@@ -187,6 +187,57 @@ describe("ADR numbers on other branches", () => {
     await commitAt(2);
     await git(["checkout", "--quiet", "ours"]);
     await rename(join(root, theirs), join(root, ours));
+    expect(await check("numbers", [], await commitAt(3), base)).toEqual({ exitCode: 0, output: "" });
+  });
+  it("orders an ADR a merge itself adds by that merge", async () => {
+    await git(["checkout", "--quiet", "-b", "side", base]);
+    await writeFile(join(root, "side.txt"), "side\n");
+    await commitAt(1);
+    await git(["checkout", "--quiet", "-b", "merged", base]);
+    await git(["merge", "--quiet", "--no-ff", "--no-commit", "side"]);
+    await write(theirs, "Accepted.");
+    const merged = await commitAt(2);
+    const later = await branchAdding("later", ours, 3);
+    const refused = await check("numbers", [], later, base);
+    expect(refused.exitCode, refused.output).toBe(1);
+    expect(refused.output).toContain(`Renumber ${ours} to ADR-042.`);
+    await git(["checkout", "--quiet", "merged"]);
+    expect(await check("numbers", [], merged, base)).toEqual({ exitCode: 0, output: "" });
+  });
+  it("counts a number still held by a branch this one contains and has since dropped", async () => {
+    await branchAdding("ours", theirs, 1);
+    await git(["branch", "dropped"]);
+    await git(["rm", "--quiet", theirs]);
+    await commitAt(2);
+    expect(await next()).toEqual({ exitCode: 0, output: "ADR-042" });
+  });
+  it("reads the same files whatever pathspec settings it inherits", async () => {
+    await branchAdding("theirs", theirs, 1);
+    const later = await branchAdding("ours", ours, 2);
+    await write(".arc/reference/adr/adr-044-draft.md", "Proposed.");
+    const literal = { ...environmentForGitCwd(root), GIT_LITERAL_PATHSPECS: "1" };
+    expect(await run(["next"], literal)).toEqual({ exitCode: 0, output: "ADR-045" });
+    expect(await run(["numbers"], { ...literal, ARC_CHECK_TREE: later, ARC_CHECK_BASE: base })).toMatchObject({ exitCode: 1 });
+  });
+  it("fails when it cannot read a branch's ADR folder", async () => {
+    const pushed = await branchAdding("theirs", theirs, 1);
+    const folder = await git(["rev-parse", `${pushed}:.arc/reference`]);
+    await git(["checkout", "--quiet", "-b", "ours", base]);
+    await rm(join(root, ".git", "objects", folder.slice(0, 2), folder.slice(2)));
+    expect(await next()).toMatchObject({ exitCode: 1 });
+    expect(await check("numbers", [], base, base)).toMatchObject({ exitCode: 1 });
+  });
+  it("names every ADR to renumber when two of its own share a number another branch took first", async () => {
+    const second = ".arc/reference/adr/adr-041-second.md";
+    await branchAdding("theirs", theirs, 1);
+    await git(["checkout", "--quiet", "-b", "ours", base]);
+    await write(ours, "Accepted.");
+    await write(second, "Accepted.");
+    const result = await check("numbers", [], await commitAt(2), base);
+    expect(result.output).toContain(`Renumber ${ours} to ADR-042.`);
+    expect(result.output).toContain(`Renumber ${second} to ADR-043.`);
+    await rename(join(root, ours), join(root, ".arc/reference/adr/adr-042-ours.md"));
+    await rename(join(root, second), join(root, ".arc/reference/adr/adr-043-second.md"));
     expect(await check("numbers", [], await commitAt(3), base)).toEqual({ exitCode: 0, output: "" });
   });
   it("judges only the ADRs a change adds", async () => {

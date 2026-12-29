@@ -203,7 +203,7 @@ function renumberRemedy(records: readonly AdrEntry[], base: ReadonlySet<string> 
   return added.map((record, index) => `Renumber ${record.path} to ${targets[index]}.`).join("\n");
 }
 
-/** an ADR on branches HEAD doesn't contain, with every such ref that holds its path */
+/** an ADR on a local or remote-tracking branch, with every such ref that holds its path */
 export interface BranchAdr extends AdrEntry {
   refs: string[];
 }
@@ -230,7 +230,8 @@ export function findBranchClashes(
     const held = branches.find(record => record.path === ours.path)?.refs ?? [];
     const added = reader.addedAt(["HEAD", ...held], ours.path) ?? Infinity;
     const theirs = rivals.find(record => {
-      // HEAD's own history adding the path makes it an earlier name of this change's ADR, or one it has dropped
+      // a path HEAD's own history added is taken as an earlier name of this change's ADR. a number that history freed and
+      // reused can therefore pass here, and shows once the branches merge.
       const rival = reader.addedAt(record.refs, record.path, "HEAD");
       return rival !== undefined && (rival < added || (rival === added && record.path < ours.path));
     });
@@ -254,8 +255,9 @@ export function checkNumbers(
   let next = nextFree([...tree, ...(base ?? []), ...branches]);
   const allocate = (count: number): string[] => Array.from({ length: count }, () => adrLabel(next++));
   const basePaths = base === undefined ? undefined : new Set(base.map(record => record.path));
-  const collisions = collidingNumbers(tree);
-  const shared = new Set(collisions.map(([number]) => number));
+  // renumbering every ADR that came after another branch's also settles a number they share here
+  const contested = new Set(clashes.map(({ ours }) => ours.number));
+  const collisions = collidingNumbers(tree).filter(([number]) => !contested.has(number));
   return [
     ...collisions.map(([number, records]) => [
       `${adrLabel(number)} is shared by:`,
@@ -263,7 +265,7 @@ export function checkNumbers(
       renumberRemedy(records, basePaths, allocate),
       "Also update the records that cite the renumbered ADR by number.",
     ].join("\n")),
-    ...clashes.filter(({ ours }) => !shared.has(ours.number ?? 0)).map(clash => describeClash(clash, allocate(1)[0])),
+    ...clashes.map(clash => describeClash(clash, allocate(1)[0])),
   ];
 }
 
@@ -271,7 +273,7 @@ export function checkNumbers(
 export interface AdrReader {
   list(revision: string): AdrEntry[];
   read(revision: string, path: string): string;
-  /** the ADRs on every local and remote-tracking branch HEAD doesn't contain */
+  /** the ADRs on every local and remote-tracking branch */
   branches(): BranchAdr[];
   /** the ADR files in the working tree, tracked or not */
   files(): AdrEntry[];
@@ -291,23 +293,8 @@ export { localCalendarDate };
 
 const ADR_FILE = /^\.arc\/reference\/adr\/adr-[^/]*\.md$/u;
 
-function gitOutput(args: string[], input?: string): string {
-  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, ...(input === undefined ? {} : { input }) });
-}
-
-/** one ref for each distinct ADR folder, with every ref whose folder is that one */
-function refsByAdrFolder(): string[][] {
-  const refs = gitOutput(["for-each-ref", "--no-merged", "HEAD", "--format=%(refname) %(symref)", "refs/heads", "refs/remotes"])
-    .split("\n").flatMap(line => { const [ref, target] = line.split(" "); return ref && !target ? [ref] : []; });
-  if (refs.length === 0) return [];
-  const folders = gitOutput(["cat-file", "--batch-check=%(objectname)"], refs.map(ref => `${ref}:.arc/reference/adr\n`).join("")).split("\n");
-  const groups = new Map<string, string[]>();
-  for (const [index, ref] of refs.entries()) {
-    const folder = folders[index] ?? "";
-    // a branch without the folder answers with its own name and "missing"
-    if (!folder.includes(" ")) groups.set(folder, [...(groups.get(folder) ?? []), ref]);
-  }
-  return [...groups.values()];
+function gitOutput(args: string[]): string {
+  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 }
 
 const gitReader: AdrReader = {
@@ -325,20 +312,21 @@ const gitReader: AdrReader = {
   read: (revision, path) => gitOutput(["show", `${revision}:${path}`]),
   branches() {
     const found = new Map<string, BranchAdr>();
-    for (const refs of refsByAdrFolder()) {
-      for (const entry of gitReader.list(refs[0] ?? "")) {
-        found.set(entry.path, { ...entry, refs: [...(found.get(entry.path)?.refs ?? []), ...refs] });
-      }
+    for (const line of gitOutput(["for-each-ref", "--format=%(refname) %(symref)", "refs/heads", "refs/remotes"]).split("\n")) {
+      const [ref, target] = line.split(" ");
+      if (!ref || target) continue;
+      for (const entry of gitReader.list(ref)) found.set(entry.path, { ...entry, refs: [...(found.get(entry.path)?.refs ?? []), ref] });
     }
     return [...found.values()];
   },
   files() {
-    const output = gitOutput(["ls-files", "-z", "--full-name", "--cached", "--others", "--exclude-standard", "--", ":/.arc/reference/adr/"]);
+    const output = gitOutput(["ls-files", "-z", "--full-name", "--cached", "--others", "--exclude-standard", "--", ".arc/reference/adr/"]);
     return output.split("\0").filter(path => ADR_FILE.test(path)).map(path => ({ path, objectId: "", number: adrNumber(path) }));
   },
   addedAt(refs, path, except) {
-    const times = gitOutput(["log", "--no-renames", "--diff-filter=A", "--format=%ct", ...refs, ...(except === undefined ? [] : [`^${except}`]), "--", `:/${path}`])
-      .split("\n").filter(Boolean).map(Number);
+    // -c leaves out what a merge inherits and keeps what the merge itself adds
+    const times = gitOutput(["log", "-c", "--name-only", "--no-renames", "--diff-filter=A", "--format=%ct", ...refs, ...(except === undefined ? [] : [`^${except}`]), "--", path])
+      .split("\n").filter(line => /^\d+$/u.test(line)).map(Number);
     return times.length === 0 ? undefined : Math.min(...times);
   },
 };
