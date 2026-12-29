@@ -1179,8 +1179,9 @@ span gives up.
 
 **It stays one design unit.** The grant has no use without a level, and the Errand level exercises the whole path on two
 or three stops. Approval through the queue stays with it, since a grant taken once an Errand is open saves no ask on a
-clean run. The spec is under the size at which a cut is considered. The change with its tests and the vocabulary sweep
-may come near 10,000 lines, which calls for review in chunks and not for a split.
+clean run. The spec and the task list are at the size where a cut is weighed, and it stays whole for those two reasons.
+The change with its tests and the vocabulary sweep may come near 10,000 lines, which calls for review in chunks and not
+for a split.
 
 **Two things land outside it:** the prerequisites as § Prerequisites states them, and the registration of the three
 kinds, before anything writes one. Each kind takes a row in the state-storage register that says what an older build
