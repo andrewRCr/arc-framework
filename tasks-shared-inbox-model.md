@@ -503,25 +503,15 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
 - _Goal:_ Nobody can start an entry as an Errand while a plan is taking in its text.
 
     - `[ ]` **5.4.a The routing method**
-        - In `route-discovered-work.md`, bring the two drain doors' stops in line with the triage. Name the commands for
-          a removal, a `_Shapes:_` change and a split, in place of saving the file.
-        - Give the order for a fold at the planning doors and the drain's: move the entry to the unit's list, work its
-          text in, then remove it as `folded`.
+        - Removing, changing `_Shapes:_` and splitting each name their command and who may run it. A fold gives its order
+          once, and both drain doors use the triage's stops.
 
     - `[ ]` **5.4.b Planning and activation**
-        - In `strategy-planning-module.md` § Shared-Inbox Write Discipline and the planning workflows that take in
-          entries (`draft-design.md`, `create-spec.md` and the `generate-tasks` template), an entry from either inbox
-          joins the unit's list first and is settled there in the same pass.
-        - `activate-design-unit.md` § 5 runs in every mode. It removes an entry a plan took in earlier only when the
-          plan covers everything the entry says now, and otherwise asks the unit's owner.
-        - `create-spec.md`, `activate-design-unit.md` and `verify-design-unit.md` remove from a unit's list with
-          `arc entry remove`, never by deleting the row.
-        - Take "held or not" out of the three workflows that list captures naming a unit: `create-spec.md`, the
-          `generate-tasks` template and `activate-design-unit.md`.
+        - The `generate-tasks` template points to the steps in `create-spec.md`. A capture whose home is undecided again
+          at verification keeps its place and loses its `WU_Target`.
 
     - `[ ]` **5.4.c An Errand or a design unit**
-        - In `classify-design-unit.md` § Boundary tests, the agent settles it when the four answers are clear and match
-          how the entry was filed. Anything else stays the Owner's.
+        - The agent settles four clear answers that match how the entry was filed.
 
 ### `[ ]` **5.5 The Errand workflow checks an entry before it opens — D1.4, D2.7**
 
