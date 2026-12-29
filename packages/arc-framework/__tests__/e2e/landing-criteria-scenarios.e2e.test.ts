@@ -3,6 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
+import { criteriaFinding } from "../fixtures/review-report-input.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { cleanCriteriaValues } from "../helpers/landing-driver.js";
 import { changedPath, landFrom, marks, mergeAtCheckpoint, openThrough, publicationAsk, publish, readPending, readsAt, recordFreshMarks, singleton } from "../helpers/landing-singleton.js";
@@ -25,7 +26,7 @@ async function approvedFixWithReviewOff() {
   // the criteria read's response goes to the Owner, who approves the fix
   const ask = await d.take(unfinished.findingsRemedy as Continuation, {
     "source.record": { ...cleanCriteriaValues(), report: "Major C1: the empty case is not landed." },
-    "source.dispositions": [{ findingId: "coverage:F1", action: "fix", account: "Land the empty case." }],
+    "source.findings": [criteriaFinding("coverage:F1", "Land the empty case.")],
     groups: [{ groupId: "coverage", read: "criteria", title: "Coverage", findingIds: ["coverage:F1"] }],
     localCodeReaderUnavailable: undefined }) ?? {};
   expect(ask, JSON.stringify(ask)).toMatchObject({ state: "awaiting-approval", nextAction: "obtain-approval" });

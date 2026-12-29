@@ -12,6 +12,8 @@ import type { LaneProgressState } from "../../../../../src/scripts/review-gate/c
 import { deriveNextPassFacts } from "../../../../../src/scripts/review-gate/policy/next-pass-facts.js";
 import { continueAfterRespond } from "../../../../../src/scripts/review-gate/review-respond-continuations.js";
 
+import { criteriaFinding } from "../../../../fixtures/review-report-input.js";
+import { criteriaPassDispositions, CriteriaResponseProposalSchema } from "../../../../../src/scripts/review-gate/core/adversarial-record-schema.js";
 import { reviewReportIdentity } from "../../../../helpers/review-result-reading.js";
 
 function proposalRequest(records: ReturnType<typeof fixture>) {
@@ -49,15 +51,29 @@ it("shows one report with separate criteria and code dispositions", async () => 
   const criteria = {
     launchId: "6e8f3410-6b70-43a3-8470-aaf48c31ae0d",
     record: criteriaRecord,
-    dispositions: [{ findingId: records.finding.findingId, action: "fix", account: "Cover the missing criterion." }],
-  } as const;
+    findings: [criteriaFinding(records.finding.findingId, "Cover the missing criterion.")],
+  };
   deps.readProposalCriteriaLaunch = async () => criteria.launchId;
   const response = await respondToReviewCommand({ ...proposalRequest(records), criteria }, deps);
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
   expect(response.payload).toMatchObject({ criteria });
   expect(response.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
-  expect(response.payload.dispositionReportText).toContain("**Criteria read** · 1 finding\n\n");
-  expect(response.payload.dispositionReportText).toContain("Cover the missing criterion.");
+  expect(response.payload.dispositionReportText).toContain(`**Criteria read** · 1 finding
+
+### ${records.finding.findingId} — The criterion has an uncovered case
+
+🟠 major · triggered in normal use · FIX · fails Success criterion 1
+
+**Finding:** Nothing exercises this case.
+
+**Action:** Cover the missing criterion.
+
+**Detail:** No test reaches the case.
+
+---
+
+**Standard code review`);
+  expect(response.payload.dispositionEvidenceText).toContain(`- ${records.finding.findingId} · success criterion 1 · verified at source:src/index.ts:7`);
   expect(response.payload.dispositionReportText).toContain("🟠 1 major");
   expect(response.payload.dispositionReportText.match(/^Approve:/gmu)).toHaveLength(1);
 });
@@ -95,7 +111,7 @@ it.each([
   const records = fixture(undefined, undefined, { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: "example", headSha: objectId("c") });
   const deps: RespondCommandDependencies = dependencies(records);
   const criteria = { launchId: "6e8f3410-6b70-43a3-8470-aaf48c31ae0d", record: criteriaRecord,
-    dispositions: [{ findingId: "coverage:F1", action: "fix", account: "Cover the missing criterion." }] } as const;
+    findings: [criteriaFinding("coverage:F1", "Cover the missing criterion.")] };
   const readFacts = deps.readProvisionalPassFacts;
   Object.assign(deps, { usesLaunchedAuthority: async () => true, readProposalCriteriaLaunch: async () => criteria.launchId,
     readConfiguredLanePolicy: async () => ({ maxPasses: 1, sources: ["codex-pr"] }),
@@ -286,7 +302,7 @@ it("shows when the standing local review was given an earlier design", async () 
   Object.assign(deps, { readProposalCriteriaLaunch: async () => codeLaunchId,
     readProposalAmendment: async () => earlierCodePasses });
   const response = await respondToReviewCommand({ ...proposalRequest(records),
-    criteria: { launchId, record: criteriaRecord, dispositions: [] } }, deps);
+    criteria: { launchId, record: criteriaRecord, findings: [] } }, deps);
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
   expect(response.payload).toMatchObject({ earlierCodePasses: [{ ...earlierCodePasses[0],
     comparison: { diffBaseSha: records.target.diffBaseSha, headSha: records.target.headSha },
@@ -343,7 +359,7 @@ it("renders each group with its producer and resolves identical finding identiti
   const findingId = records.finding.findingId;
   deps.readProposalCriteriaLaunch = async () => launchId;
   const request = proposalRequest(records);
-  const criteria = { launchId, record: criteriaRecord, dispositions: [{ findingId, action: "fix", account: "Check the behavior." }] };
+  const criteria = { launchId, record: criteriaRecord, findings: [criteriaFinding(findingId, "Check the behavior.")] };
   const groups = [
     { groupId: "boundary", title: "Boundary repair", read: "code", findingIds: [findingId] },
     { groupId: "walk", title: "Criteria coverage", read: "criteria", findingIds: [findingId] },
@@ -359,6 +375,113 @@ it("renders each group with its producer and resolves identical finding identiti
     { groupId: "boundary", read: "code", readId: records.operation.operationId, findings: [{ findingId, label: "F1" }] },
     { groupId: "walk", read: "criteria", readId: launchId, findings: [{ findingId, label: findingId }] },
   ] } });
+});
+
+it("counts both reads against the write-up limit and prints the named write-ups word for word", async () => {
+  const records = fixture();
+  const deps: RespondCommandDependencies = dependencies(records);
+  const launchId = "6e8f3410-6b70-43a3-8470-aaf48c31ae0d";
+  deps.readProposalCriteriaLaunch = async () => launchId;
+  const propose = async (criteriaCount: number, over: object = {}) => {
+    const ids = Array.from({ length: criteriaCount }, (_, index) => `C${index + 1}`);
+    const base = proposalRequest(records);
+    return respondToReviewCommand({ ...base, criteria: { launchId, record: criteriaRecord,
+      findings: ids.map(id => criteriaFinding(id, `Cover case ${id}.`)) },
+    report: { ...base.report, groups: [{ groupId: "gaps", read: "criteria", title: "Uncovered cases", findingIds: ids },
+      { groupId: "branch", read: "code", title: "The branch", findingIds: [records.finding.findingId] }] }, ...over }, deps);
+  };
+  const short = await propose(24);
+  if (short.state !== "awaiting-approval") throw new Error("expected one proposed report");
+  const written = short.payload.dispositionReportText;
+  expect(written.match(/^### /gmu)).toHaveLength(25);
+  expect(written).not.toContain("write-ups are left out");
+
+  const long = await propose(25);
+  if (long.state !== "awaiting-approval") throw new Error("expected one proposed report");
+  const report = long.payload.dispositionReportText;
+  expect(report).not.toMatch(/^### |\*\*Finding:\*\*/mu);
+  expect(report.match(/^\| (?:C\d+|F\d+) \| /gmu)).toHaveLength(26);
+  expect(report).toContain("## Group branch — The branch\n\n| # | Grade | Trigger | Finding | Action |\n|---|---|---|---|---|\n| F1 |");
+  expect(report).toContain("\n\n---\n\nThis look has 26 findings, so their write-ups are left out. "
+    + "Ask for any of them by number, a whole group, or all of them.\n\n**Decisions**\n\n**Recommended: ");
+  expect(long.payload.ask?.groups.flatMap(({ findings }) => findings)).toHaveLength(26);
+
+  const ask = async (writeUps: string[], count = 25) => {
+    const answer = await propose(count, { writeUps });
+    expect(answer).toMatchObject({ state: "write-ups-rendered", nextAction: "none", payload: { writeUpText: expect.any(String) } });
+    return "writeUpText" in answer.payload ? answer.payload.writeUpText : "";
+  };
+  const section = (heading: string) => written.slice(written.indexOf(heading)).split("\n\n---\n\n")[0];
+  const [c2, f1] = [section("### C2 — "), section("### F1 — ")];
+  expect(await ask(["C2"])).toBe(c2?.split("\n\n**Standard code review")[0]);
+  expect(await ask(["F1"])).toBe(f1);
+  expect(await ask(["branch", "C2"])).toBe(`${c2}\n\n---\n\n${f1}`);
+  expect((await ask(["gaps"])).match(/^### C/gmu)).toHaveLength(25);
+  expect((await ask(["all"])).match(/^### /gmu)).toHaveLength(26);
+  await expect(propose(25, { writeUps: ["F9", "C2"] })).rejects.toThrow(/no finding or group named F9\..*writeUps.*retry/su);
+  const { reference = "", revision = "" } = long.payload.ask ?? {};
+  await expect(propose(25, { writeUps: ["all"], reply: { action: "revise", reference, revision,
+    change: { read: "criteria", findingId: "C1", disposition: "reject" } } })).rejects.toThrow(/records no answer\. Remove writeUps/u);
+});
+
+it("leaves out the write-up of a decline the lane records, and refuses one it does not", async () => {
+  const records = fixture();
+  const deps: RespondCommandDependencies = dependencies(records);
+  const resultReader = deps.resultReader;
+  const current = await resultReader.readResult(records.operation.operationId);
+  const earlier = { ...current, producerId: "earlier-look", findings: [{ ...records.finding, findingId: "pass-1-F4" }] };
+  deps.resultReader = { readResult: id => id === earlier.producerId ? Promise.resolve(earlier) : resultReader.readResult(id) };
+  const base = proposalRequest(records);
+  const request = { ...base, proposal: { ...base.proposal, findings: base.proposal.findings.map(finding => ({ ...finding,
+    disposition: "reject", recommendation: "Won't fix: the reason given before still holds.", openQuestions: [] })) },
+  report: { ...base.report, tags: [], earlierFindings: [{ findingId: records.finding.findingId, producerId: earlier.producerId,
+    earlierFindingId: "pass-1-F4", declineHolds: true }] } };
+  await expect(respondToReviewCommand(request, deps)).rejects.toThrow(/records no decline of pass-1-F4.*Remove that citation's declineHolds.*retry/su);
+
+  const readFacts = deps.readProvisionalPassFacts;
+  deps.readProvisionalPassFacts = async input => ({ ...await readFacts(input), earlierRejections: [{ lane: "standard",
+    findingId: "pass-1-F4", locus: "src/index.ts:7", reason: "Nothing reaches the branch.", sourceVerification: "verified" }] });
+  const response = await respondToReviewCommand(request, deps);
+  if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
+  const report = response.payload.dispositionReportText;
+  expect(report).toContain("| F1 | 🟠 major | unusual | Repair the branch (repeats F4 from complete pass 1) | REJECT |");
+  expect(report).not.toMatch(/^### /mu);
+  expect(report).toMatch(/Approve: 1 reject.*\?$/u);
+  const asked = await respondToReviewCommand({ ...request, writeUps: ["F1"] }, deps);
+  expect(asked).toMatchObject({ payload: { writeUpText: expect.stringContaining("**Action:** Won't fix: the reason given before still holds.") } });
+});
+
+it("changes one criteria finding's answer, keeps the rest of it, and holds an unsupported one to its rejection", async () => {
+  const records = fixture();
+  const deps: RespondCommandDependencies = dependencies(records);
+  const launchId = "6e8f3410-6b70-43a3-8470-aaf48c31ae0d";
+  deps.readProposalCriteriaLaunch = async () => launchId;
+  const gap = { ...criteriaFinding("C1", "Cover the case."), tag: "local-correction" };
+  const { verifiedSeverity, trigger, ...refuted } = criteriaFinding("C2", "Leave it.", { sourceVerification: "not-supported", disposition: "reject" });
+  void verifiedSeverity; void trigger;
+  const request = { ...proposalRequest(records), criteria: { launchId, record: criteriaRecord, findings: [gap, refuted] } };
+  const edited = async (change: object) => {
+    const response = await respondToReviewCommand({ ...request, edits: [{ read: "criteria", ...change }] }, deps);
+    if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
+    return response.payload;
+  };
+  const { tag, ...untagged } = gap;
+  void tag;
+  expect((await edited({ findingId: "C1", disposition: "reject", recommendation: "Won't fix: nothing reaches it." })).criteria?.findings[0])
+    .toEqual({ ...untagged, disposition: "reject", recommendation: "Won't fix: nothing reaches it." });
+  const kept = await edited({ findingId: "C1", disposition: "fix" });
+  expect(kept.criteria?.findings[0]).toEqual(gap);
+  expect(kept.dispositionReportText).toContain("| C2 | — | — | The criterion has an uncovered case | REJECT |");
+  expect((await edited({ findingId: "C2", disposition: "reject", recommendation: "Leave it as it is." })).criteria?.findings[1])
+    .toMatchObject({ recommendation: "Leave it as it is." });
+  await expect(edited({ findingId: "C2", disposition: "fix" })).rejects.toThrow(/does not support finding C2/u);
+  await expect(edited({ findingId: "C9", disposition: "fix" })).rejects.toThrow(/no finding C9/u);
+});
+
+it("keeps a criteria finding's fault, answer and evidence in the account its pass record holds", () => {
+  expect(criteriaPassDispositions(CriteriaResponseProposalSchema.parse({ launchId: "6e8f3410-6b70-43a3-8470-aaf48c31ae0d", record: criteriaRecord,
+    findings: [criteriaFinding("C1", "Cover the case.")] }))).toEqual([{ findingId: "C1", action: "fix",
+    account: "The criterion has an uncovered case\n\nNothing exercises this case.\n\nCover the case.\n\nNo test reaches the case." }]);
 });
 
 it("changes one disposition, recomputes its consequence and rejects a reply to the earlier revision", async () => {
@@ -520,7 +643,7 @@ it("requires a complete group reply and recovers both approval writes before rel
   const findingId = records.finding.findingId;
   deps.readProposalCriteriaLaunch = async () => launchId;
   const request = { ...proposalRequest(records), criteria: { launchId, record: criteriaRecord,
-    dispositions: [{ findingId, action: "fix", account: "Cover the missing criterion." }] } };
+    findings: [criteriaFinding(findingId, "Cover the missing criterion.")] } };
   const criteriaEvidence = { key: { activity: "criteria" as const, number: 1 }, version: RecordVersionSchema.parse("criteria-1") };
   let savedCriteria: object | undefined;
   let interrupt: "criteria" | "code" | undefined;
@@ -684,7 +807,7 @@ it.each([
   if (response.state !== "awaiting-approval") throw new Error("expected a proposed report");
   const text = response.payload.dispositionReportText;
   expect(text.endsWith(`\n\n${closer}`)).toBe(true);
-  expect(text).toContain("**Decisions**\n- After the fix: ");
+  expect(text).toContain("**Decisions**\n\n**Recommended: Check the repair before considering another complete pass.**\n\n- After the fix: ");
   expect(text).not.toContain("Approve the complete disposition set");
 });
 

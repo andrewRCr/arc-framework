@@ -1,10 +1,13 @@
 /** deterministic report text for one verified finding set, whichever review produced it */
 
-import type { ReviewFindingGroup, ReviewFixTags, ReviewTriggers } from "./review-report-inputs.js";
+import { ReviewReportInputError, type ReviewFindingGroup, type ReviewFixTags, type ReviewTriggers } from "./review-report-inputs.js";
 import type { FindingDisposition, ReviewSeverity } from "./review-primitives.js";
 
 type FixTag = ReviewFixTags[number]["tag"];
 type TriggerClass = ReviewTriggers[number]["class"];
+
+/** the most findings a look writes up; past it the tables still list every one, and a write-up prints on request */
+export const WRITE_UP_LIMIT = 25;
 
 interface ReportItemFields {
   locus: string;
@@ -45,6 +48,8 @@ export interface ReportEntry {
   tag?: FixTag;
   trigger?: TriggerClass;
   earlierFindingNote?: string;
+  /** the finding repeats a decline that still holds, so its row stands without a write-up */
+  declineHolds?: true;
 }
 
 /** how one caller's reports treat their text and name a finding's first grade */
@@ -74,6 +79,10 @@ export interface FindingsReportInput {
   groups?: readonly ReviewFindingGroup[];
   header?: ReportHeader;
   trend?: ReportTrend;
+  /** every finding the look has, where another read's stand beside these */
+  findingCount?: number;
+  /** what the session recommends next. its first sentence is the action, shown in bold; the rest gives the reasons */
+  recommendation?: string;
   decisions?: readonly string[];
   /** false leaves out the Decisions block, open questions included */
   includeDecisions?: boolean;
@@ -189,9 +198,13 @@ function renderAction(item: ReportItem, tag?: FixTag): string {
 }
 
 /** the finding's labelled grade, trigger class where the report takes one, title, and action */
-function renderRow({ label, item, tag, trigger }: ReportEntry, withTrigger: boolean, style: ReportStyle): string {
+function renderRow({ label, item, tag, trigger, earlierFindingNote }: ReportEntry, { withTrigger, writtenUp }: {
+  withTrigger: boolean; writtenUp: boolean;
+}, style: ReportStyle): string {
+  // a write-up gives the repeat itself
+  const repeat = writtenUp || earlierFindingNote === undefined ? "" : ` (${style.text(earlierFindingNote)})`;
   // an unescaped `|` would open another cell
-  const title = item.title === undefined ? "—" : style.text(item.title).replaceAll("|", "\\|");
+  const title = `${item.title === undefined ? "—" : style.text(item.title)}${repeat}`.replaceAll("|", "\\|");
   const cells = [label, renderGrade(item), ...(withTrigger ? [trigger?.replaceAll("-", " ") ?? "—"] : []), title,
     renderAction(item, tag)];
   return `| ${cells.join(" | ")} |`;
@@ -202,11 +215,23 @@ function bullet(value: string): string {
   return `- ${value.replace(/\n(?=[^\n])/gu, "\n  ")}`;
 }
 
-/** gather caller-owned decisions and every labelled finding question in one block, or none when nothing remains */
-function renderDecisions(entries: readonly ReportEntry[], decisions: readonly string[], style: ReportStyle): string[] {
+/** the recommended action in bold on a line of its own, so a reader finds it at a glance, then its reasons */
+function renderRecommendation(value: string, style: ReportStyle): string {
+  const [{ segment: lead } = { segment: value }] = new Intl.Segmenter("en", { granularity: "sentence" }).segment(value.trim());
+  const reasons = value.trim().slice(lead.length).trim();
+  // bold inside the bold line would end it early, and a code span holds none
+  const action = style.text(lead.trim()).replace(/(`+)[\s\S]*?\1|\*\*/gu, match => match === "**" ? "" : match);
+  return `**Recommended: ${action}**${reasons === "" ? "" : ` ${style.text(reasons)}`}`;
+}
+
+/** the recommendation, then each other choice and open question as a bullet, or nothing when no decision remains */
+export function renderDecisions({ recommendation, decisions = [], entries = [], style }: Pick<FindingsReportInput, "recommendation" | "decisions" | "style"> & {
+  entries?: readonly ReportEntry[];
+}): string[] {
   const lines = [...decisions.map(line => bullet(style.text(line))),
     ...entries.flatMap(({ label, item }) => item.openQuestions.map(question => bullet(`${label}: ${style.text(question)}`)))];
-  return lines.length === 0 ? [] : [["**Decisions**", ...lines].join("\n")];
+  if (recommendation === undefined) return lines.length === 0 ? [] : [["**Decisions**", ...lines].join("\n")];
+  return ["**Decisions**", renderRecommendation(recommendation, style), ...(lines.length === 0 ? [] : [lines.join("\n")])];
 }
 
 /** the bolded subject, then each detail beside it on one line */
@@ -250,37 +275,88 @@ function renderSection({ label, item, fails, tag, trigger, earlierFindingNote }:
   return paragraphs.join("\n\n");
 }
 
+/** why a long look's report holds no write-ups, and what the approver can ask for where the set is still theirs to answer */
+export function renderWriteUpNote(count: number, { groups, closer }: Pick<FindingsReportInput, "groups" | "closer">): string {
+  const omitted = `This look has ${count} findings, so their write-ups are left out.`;
+  if (closer === undefined) return omitted;
+  return `${omitted} Ask for any of them by number${groups === undefined ? "" : ", a whole group"}, or all of them.`;
+}
+
 /**
  * render one finding set: header, a table when there is more than one finding, the finding sections, then, set off
- * from them, the trend and decisions that bear on what comes next, and the approval question last
+ * from them, the trend and decisions that bear on what comes next, and the approval question last. a look with more
+ * findings than are written up keeps every table and leaves the sections out.
  *
  * @returns one standalone Markdown report, without the evidence block
  */
 export function renderFindingsReport(input: FindingsReportInput): string {
-  const { entries, style } = input;
-  const withTrigger = entries.some(({ trigger }) => trigger !== undefined);
+  const { entries, style, findingCount = entries.length } = input;
   const tail = [
+    ...(findingCount > WRITE_UP_LIMIT ? [renderWriteUpNote(findingCount, input)] : []),
     ...(input.trend === undefined ? [] : [renderTrend(input.trend, style)]),
-    ...(input.includeDecisions === false ? [] : renderDecisions(entries, input.decisions ?? [], style)),
+    ...(input.includeDecisions === false ? [] : renderDecisions(input)),
     ...(input.closer === undefined ? [] : [style.text(input.closer)]),
   ];
   return [
     ...(input.header === undefined ? [] : [renderHeader(input.header, style)]),
-    ...(input.groups === undefined ? renderFindingRows(entries, withTrigger, style)
-      : input.groups.flatMap(group => [
-        `## Group ${group.groupId} — ${style.text(group.title)}`,
-        ...renderFindingRows(entries.filter(entry => entry.findingId !== undefined && group.findingIds.includes(entry.findingId)), withTrigger, style),
-      ])),
+    ...renderFindingBlocks(input),
     ...(tail.length === 0 ? [] : ["---", ...tail]),
   ].join("\n\n");
 }
 
-function renderFindingRows(entries: readonly ReportEntry[], withTrigger: boolean, style: ReportStyle): string[] {
+/** the tables and write-ups of one read's findings, group by group where the author grouped them */
+export function renderFindingBlocks({ entries, groups, style, findingCount = entries.length }: Pick<FindingsReportInput,
+  "entries" | "groups" | "style" | "findingCount">): string[] {
+  const withTrigger = entries.some(({ trigger }) => trigger !== undefined);
+  const render = (members: readonly ReportEntry[]): string[] => renderFindingRows(members, { withTrigger, findingCount }, style);
+  return groups === undefined ? render(entries) : groups.flatMap(group =>
+    [`## Group ${group.groupId} — ${style.text(group.title)}`, ...render(groupMembers(entries, group))]);
+}
+
+function groupMembers(entries: readonly ReportEntry[], group: ReviewFindingGroup): ReportEntry[] {
+  return entries.filter(({ findingId }) => findingId !== undefined && group.findingIds.includes(findingId));
+}
+
+/** a repeat is written up again when it was seen, ordinary use reaches it, or it is no longer declined */
+function isWrittenUp({ declineHolds, trigger, item }: ReportEntry, findingCount: number): boolean {
+  if (findingCount > WRITE_UP_LIMIT) return false;
+  return declineHolds !== true || item.disposition !== "reject" || trigger === "seen" || trigger === "normal-use";
+}
+
+function renderFindingRows(entries: readonly ReportEntry[], { withTrigger, findingCount }: { withTrigger: boolean; findingCount: number },
+  style: ReportStyle): string[] {
+  const writtenUp = entries.filter(entry => isWrittenUp(entry, findingCount));
   return [
-    ...(entries.length < 2 ? [] : [[...(withTrigger ? TRIGGER_TABLE_HEAD : TABLE_HEAD),
-      ...entries.map(entry => renderRow(entry, withTrigger, style))].join("\n")]),
-    entries.map(entry => renderSection(entry, style)).join("\n\n---\n\n"),
+    // one finding's write-up says all its row would
+    ...(entries.length < 2 && writtenUp.length === entries.length ? [] : [[...(withTrigger ? TRIGGER_TABLE_HEAD : TABLE_HEAD),
+      ...entries.map(entry => renderRow(entry, { withTrigger, writtenUp: writtenUp.includes(entry) }, style))].join("\n")]),
+    ...(writtenUp.length === 0 ? [] : [renderSections(writtenUp, style)]),
   ];
+}
+
+function renderSections(entries: readonly ReportEntry[], style: ReportStyle): string {
+  return entries.map(entry => renderSection(entry, style)).join("\n\n---\n\n");
+}
+
+/**
+ * print the write-ups a session asks for, word for word as a shorter report would show them
+ *
+ * @param reads - each read's findings in the order its report shows them, with its groups
+ * @param names - finding labels or IDs, group IDs, or `all`
+ */
+export function renderWriteUps(reads: readonly Pick<FindingsReportInput, "entries" | "groups" | "style">[], names: readonly string[]): string {
+  const known = new Set(["all", ...reads.flatMap(({ entries, groups = [] }) =>
+    [...entries.flatMap(({ label, findingId }) => [label, findingId]), ...groups.map(({ groupId }) => groupId)])]);
+  const unknown = names.filter(name => !known.has(name));
+  if (unknown.length > 0) {
+    throw new ReviewReportInputError(`This look has no finding or group named ${unknown.join(", ")}. In writeUps, give a finding by the `
+      + "label its report shows, a group by its ID, or all, then retry.");
+  }
+  return reads.flatMap(({ entries, groups = [], style }) => {
+    const asked = entries.filter(entry => names.some(name => name === "all" || name === entry.label || name === entry.findingId
+      || groups.some(group => group.groupId === name && groupMembers([entry], group).length > 0)));
+    return asked.length === 0 ? [] : [renderSections(asked, style)];
+  }).join("\n\n---\n\n");
 }
 
 /**

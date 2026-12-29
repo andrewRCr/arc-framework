@@ -82,7 +82,9 @@ The command's `payload.dispositionReportText` is exactly these bytes:
 ---
 
 **Decisions**
-- Recommended: Do not request another standard pass from this unsupported finding; request a named next pass only if it identifies a new expected signal worth the reviewer cost.
+
+**Recommended: Do not request another standard pass from this unsupported finding.** Request a named next pass only if it identifies a new expected signal worth the reviewer cost.
+
 - F1: Should the reviewer clarify the cited execution path?
 
 Approve: 1 reject?

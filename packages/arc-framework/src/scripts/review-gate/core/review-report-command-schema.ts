@@ -5,7 +5,7 @@ import { ReviewFindingIdentitySchema } from "./finding-records.js";
 import { startsWithBlock } from "./findings-report.js";
 import { reviewCommandEnvelopeVariant } from "./review-command-envelope-base.js";
 import { FindingDispositionSchema, ReviewSeveritySchema } from "./review-primitives.js";
-import { ReviewFixTagSchema, ReviewTriggerClassSchema, RubricAnchorSchema, TrendReadingSchema } from "./review-report-inputs.js";
+import { ReviewFixTagSchema, ReviewTriggerClassSchema, ReviewWriteUpsSchema, RubricAnchorSchema, TrendReadingSchema } from "./review-report-inputs.js";
 
 /** whether text leaves the report's own structure alone */
 function keepsReportShape(value: string): boolean {
@@ -25,7 +25,7 @@ const ONE_LINE = "keep this to one line";
 const LOOP_NUMBER = { error: "give a whole number from 1 to 99", abort: true };
 
 /** Markdown the report shows as written */
-const ReportTextSchema = z.string().trim().min(1)
+export const ReportTextSchema = z.string().trim().min(1)
   .refine(keepsReportShape, "leave out headings and divider lines, which would read as the report's own structure")
   .refine(opensNoHidingBlock, "leave out fenced code blocks, and lines that start an HTML comment or a pre, script, style or textarea "
     + "block, which can hide what follows; use a code span, or name the file and line");
@@ -50,7 +50,8 @@ const ReportedFindingShape = {
   fails: RubricAnchorSchema.refine(oneLine, ONE_LINE),
 };
 
-const ReportedFindingSchema = z.discriminatedUnion("sourceVerification", [
+/** one finding with the session's judgments, whichever command reports it */
+export const ReportedFindingSchema = z.discriminatedUnion("sourceVerification", [
   z.strictObject({
     ...ReportedFindingShape,
     sourceVerification: z.literal("verified"),
@@ -101,6 +102,7 @@ const ReviewReportFieldsSchema = z.strictObject({
   recommendation: ReportSentenceSchema.optional(),
   decisions: z.array(ReportTextSchema).optional(),
   releases: z.array(ReportLineSchema).optional(),
+  writeUps: ReviewWriteUpsSchema.optional(),
 });
 export type ReviewReportRequest = z.infer<typeof ReviewReportFieldsSchema>;
 
@@ -119,7 +121,13 @@ function checkJudgments(finding: Extract<ReportedFinding, { sourceVerification: 
   if (fix && planning && finding.tag === undefined) refuse("tag", "a planning fix needs its tag: `local-correction` or `new-design`");
 }
 
-function checkFindings({ review, findings }: ReviewReportRequest, refuse: Refuse): void {
+/** hold a criteria read's findings to the rules its own report applies */
+export function refineCriteriaFindings(findings: readonly ReportedFinding[], refuse: Refuse): void {
+  checkFindings({ review: { kind: "criteria" }, findings }, refuse);
+}
+
+function checkFindings({ review, findings }: { review: Pick<ReviewReportRequest["review"], "kind">; findings: readonly ReportedFinding[] },
+  refuse: Refuse): void {
   const planning = review.kind !== "code" && review.kind !== "criteria";
   const seen = new Set<string>();
   for (const [index, finding] of findings.entries()) {
@@ -180,9 +188,15 @@ export const ReviewReportRequestSchema = ReviewReportFieldsSchema.superRefine((r
   checkRecommendation(request, refuse);
 });
 
-export const ReviewReportEnvelopeSchema = reviewCommandEnvelopeVariant("review-report", "rendered", "show-report", z.strictObject({
-  showReportWhole: z.string().trim().min(1),
-  dispositionReportText: z.string().trim().min(1),
-  dispositionEvidenceText: z.string().trim().min(1),
-}));
+/** the write-ups a request named, in place of a report or an ask */
+export const ReviewWriteUpsPayloadSchema = z.strictObject({ writeUpText: z.string().trim().min(1) });
+
+export const ReviewReportEnvelopeSchema = z.union([
+  reviewCommandEnvelopeVariant("review-report", "rendered", "show-report", z.strictObject({
+    showReportWhole: z.string().trim().min(1),
+    dispositionReportText: z.string().trim().min(1),
+    dispositionEvidenceText: z.string().trim().min(1),
+  })),
+  reviewCommandEnvelopeVariant("review-report", "write-ups-rendered", "none", ReviewWriteUpsPayloadSchema),
+]);
 export type ReviewReportEnvelope = z.infer<typeof ReviewReportEnvelopeSchema>;

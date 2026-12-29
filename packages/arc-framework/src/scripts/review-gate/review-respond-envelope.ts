@@ -3,6 +3,7 @@ import { z } from "zod";
 import { LocalAttestStopEnvelopeSchemas } from "./core/local-attest-stop-envelope.js";
 import { LocalAttestEnvelopeSchema, RespondEnvelopeSchema } from "./core/review-command-envelope.js";
 import { reviewCommandEnvelopeVariant } from "./core/review-command-envelope-base.js";
+import { ReviewWriteUpsPayloadSchema } from "./core/review-report-command-schema.js";
 import { ReviewAskIdentityShape } from "./core/review-response-ask.js";
 import { LocalPrepareRequestSchema } from "./runtime/local-prepare-request.js";
 
@@ -63,12 +64,17 @@ export const RespondCriteriaEnvelopeSchema = z.union([
     postPublicationFixQuestions: z.array(ReviewFixQuestionSchema).min(1).optional(),
     showReportWhole: z.string().min(1),
     dispositionReportText: z.string().min(1),
+    dispositionEvidenceText: z.string().min(1),
   })),
   reviewCommandEnvelopeVariant("review-respond", "ready-to-fix", "apply-fix",
     CriteriaReleaseSchema.required({ criteriaFixFindingIds: true }).extend({ codeSource: z.literal("delegated-agent").optional() })),
   reviewCommandEnvelopeVariant("review-respond", "settled", "none", CriteriaReleaseSchema.omit({ criteriaFixFindingIds: true })),
 ]);
 export type RespondCriteriaEnvelope = z.infer<typeof RespondCriteriaEnvelopeSchema>;
+/** the write-ups a proposal's request named, with no ask to answer */
+export const RespondWriteUpsEnvelopeSchema = reviewCommandEnvelopeVariant("review-respond", "write-ups-rendered", "none", ReviewWriteUpsPayloadSchema);
+export type RespondWriteUpsEnvelope = z.infer<typeof RespondWriteUpsEnvelopeSchema>;
+
 export const ReviewRespondCommandEnvelopeSchema = z.union([
-  RespondEnvelopeSchema, RespondSeparationEnvelopeSchema, RespondCriteriaEnvelopeSchema,
+  RespondEnvelopeSchema, RespondSeparationEnvelopeSchema, RespondCriteriaEnvelopeSchema, RespondWriteUpsEnvelopeSchema,
 ]);

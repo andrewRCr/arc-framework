@@ -15,9 +15,10 @@ override-active: false
 > - **Rendered by:** `arc review respond -` for a recorded code review, and `arc review report -` for every other set.
 >
 > - **Contract:** Present the complete verified set as one report the approver decides from: a header, a table when
->   there is more than one finding, one section per finding, the trend and decisions that bear on what comes next,
->   and one closing approval question. Hold each finding's evidence out of the report and give it when the approver
->   asks. Never fabricate a field the finding's source does not supply.
+>   there is more than one finding, one section per finding unless the look is long, the trend and decisions that bear
+>   on what comes next, and one closing approval question. Every finding is in it. Hold each finding's evidence, and a
+>   long look's sections, out of the report and give them when the approver asks. Never fabricate a field the finding's
+>   source does not supply.
 
 ## disposition-report.override
 
@@ -44,10 +45,11 @@ findings:          # in the reviewer's order, each with:
                    #   a nit, reported or verified, only for kind: code
 trend:             # from the second look on: reading, rationale, and earlierLooks, one { pass, counts } per pass, its
                    #   count and then each fix check's, with null for a count no note holds
-recommendation:    # the next look you recommend, or none, and why; required when a planning or criteria set carries a
-                   #   fix
+recommendation:    # what to do next, as a first sentence of its own, then why; required when a planning or criteria
+                   #   set carries a fix
 decisions:         # anything else left to decide, each with its recommendation
 releases:          # the steps approval releases, in order; never the next round or pass
+writeUps:          # only to print sections the approver asks for: finding labels or IDs, group IDs, or all
 ```
 
 `arc review report --schema` prints the exact fields, and a refusal names each one to correct. The command counts this
@@ -67,9 +69,9 @@ optional element names its condition in brackets and is left out when the condit
 
 | # | Grade | Trigger | Finding | Action |                [two or more findings]
 |---|---|---|---|---|
-| F{number} | <verified grade, or —> | <trigger class, or —> | <title> | <FIX, DEFER, or REJECT, with a fix tag when supplied> |
+| F{number} | <verified grade, or —> | <trigger class, or —> | <title, and a repeat note where it has no section> | <FIX, DEFER, or REJECT, with a fix tag when supplied> |
 
-### F{number} — <title>
+### F{number} — <title>                                     [a look of 25 findings or fewer]
 
 <verified grade, or —> · <trigger class in words> · <action> · fails <rubric anchor><optional repeat note>
 
@@ -81,6 +83,8 @@ optional element names its condition in brackets and is left out when the condit
 
 ---                                                         [something follows the sections]
 
+This look has <number> findings, so their write-ups are left out. <how to ask for them>   [more than 25 findings]
+
 **Trend:** <reading> — <where the review stands>            [two or more looks]
 
 Critical and major findings, those sharing a cause key counted once, each full pass then its fix checks:   [one found]
@@ -88,8 +92,10 @@ Critical and major findings, those sharing a cause key counted once, each full p
 No critical or major findings at any look.                  [none found]
 
 **Decisions**                                               [something left to decide]
-- After the fix: <the looks the lane admits>. Recommended: <the choice and why>   [a fix]
-- Recommended: <the choice and why>                         [no fix]
+
+**Recommended: <the action>.** <why>                        [when supplied]
+
+- After the fix: <the looks the lane admits>.               [a fix]
 - <one line per other available choice>
 - F{number}: <open question>
 
@@ -117,11 +123,12 @@ and evidence for one set, and replaces no producer-native identity. Display bloc
 grade with unsupported findings last, then in canonical source order, and keep a nit after other minor findings. Where
 tags are supplied, display new-design fixes first within their grade. The display order never changes a label.
 
-**Table.** Render it only when the set has two or more findings; one finding's status line carries the same facts.
-Grade is `🔴 critical`, `🟠 major`, or `🟡 minor`, with `nit` when supplied; an unsupported finding shows `—`. Trigger is
-the class the triage gave a verified finding — `seen`, `normal use`, `unusual`, or `contrived` — and `—` for an
-unsupported one. Leave out the column, and the words in the status line, where the triage classes no triggers. A fix's
-action is `FIX (new design)` or `FIX (local correction)` where tags are supplied; other actions take no tag.
+**Table.** Render it only when the set has two or more findings, or a finding with no section; a lone finding's status
+line carries the same facts. Grade is `🔴 critical`, `🟠 major`, or `🟡 minor`, with `nit` when supplied; an unsupported
+finding shows `—`. Trigger is the class the triage gave a verified finding — `seen`, `normal use`, `unusual`, or
+`contrived` — and `—` for an unsupported one. Leave out the column, and the words in the status line, where the triage
+classes no triggers. A fix's action is `FIX (new design)` or `FIX (local correction)` where tags are supplied; other
+actions take no tag.
 
 **Finding sections.** The status line mirrors the row — grade, trigger, and action — and adds only what departs from a
 finding confirmed at its reviewer's grade. It gives the trigger class in words, as `trigger already seen`, `triggered in
@@ -135,6 +142,16 @@ normal use`, `unusual trigger`, or `contrived trigger`, and says nothing for an 
 - after the anchor, name the cited finding by its report label and complete pass or fix-check round. When the look
   has no known position, say `repeats an earlier finding` and give its finding ID. The citation is in
   `payload.earlierFindings`.
+
+**Long looks.** A look with more than 25 findings, both of its reads counted together, prints every table, one group
+after another, and no sections. When the approver asks for some, send the same request again, its `edits` included, with
+`writeUps` naming them, and show the returned `writeUpText` word for word. That call records nothing and answers no ask,
+so leave out `reply`.
+
+**Repeats.** A finding cited in `report.earlierFindings` with `declineHolds: true` gets a row that names the earlier
+finding and look, as `<title> (repeats F4 from complete pass 1)`, and no section. In a look of 25 findings or fewer it
+keeps its section when it was seen, when ordinary use reaches it, or when it is no longer rejected. The command refuses
+the mark where the lane records no decline of the cited finding.
 
 Never add `Confirmed`, the finding's gating, or a note that a tag is advisory. Separate the fields with a blank line:
 Finding states what is wrong and why it matters, Action gives the response and its boundaries, and Detail says how the
@@ -152,10 +169,11 @@ each bullet, since a line may be quoted alone, and mark the current look: `Stand
 limit, and the origins, tags, and change signals behind the reading.
 
 **Decisions.** Render the block only when something is left to decide: the decision a fix creates about the next
-pass, an offer, or a finding's open question. The first line names what follows the fixes, then gives the recommendation
-under `Recommended:`. Give one line to each other available choice in plain words. Say when another complete review
-goes past the limit and when clean local fix reads can close the lane. For a stop, say what it would leave unread, how
-many success criteria it would leave unconfirmed, and any extra review it would end.
+pass, an offer, or a finding's open question. The recommendation leads on a line of its own, and its first sentence is
+in bold, because the approver looks for it first. Make that sentence the action, and give the reasons after it. Then one
+line names what follows the fixes, and one line gives each other available choice in plain words. Say when another
+complete review goes past the limit and when clean local fix reads can close the lane. For a stop, say what it would
+leave unread, how many success criteria it would leave unconfirmed, and any extra review it would end.
 The stop also gives the base branch and short comparison commit, says when it relies on the session's record of what
 the fixes changed, and excludes later pull-request findings. A recurring cause names the
 findings by their report labels and counts the looks in which it appeared. Where only one route is open, state that
@@ -164,10 +182,10 @@ route.
 **A look on a design unit without a delivery plan, or on an Errand,** ends in one report for both of its reads, and the
 approver answers it once using the reference and revision from the printed reply step or `payload.ask`. The report shows:
 
-- the criteria read first, under its own count, as `**Criteria read** · 2 findings`, each finding with its action and
-  account, and then the code read under its header. The counts never mix: a criteria finding is no part of the code
-  lane's. With no code findings the code read says `0 findings` or `skipped`, and the question covers the criteria
-  dispositions alone;
+- the criteria read first, under its own count, as `**Criteria read** · 2 findings`, and then the code read under its
+  header. Both take the same table and sections, with a criteria finding shown under its own ID. The counts never mix: a
+  criteria finding is no part of the code lane's. With no code findings the code read says `0 findings` or `skipped`,
+  and the question covers the criteria dispositions alone;
 - any group headings the author supplied, by chunk or fix area;
 - the reviewer's disclosure line, whether an earlier local review was given an earlier version of the design,
   whether a hosted reviewer's pull request held the design copy, and whether a finished pull-request review was
@@ -229,8 +247,10 @@ extend a status or evidence line with fields its source supplies.
 ---
 
 **Decisions**
-- After the fix: fix check, round 1, where its chain is proven. Recommended: another complete pass once the fix is read,
-  because this one found a major defect.
+
+**Recommended: Run another complete pass once the fix is read.** This one found a major defect.
+
+- After the fix: fix check, round 1, where its chain is proven.
 - Run another complete review.
 - Or stop here: accept the change with its fixes unread. The stop is measured from main at 29e0f0b2, relies on the
   session's record of what the fixes changed, and excludes later pull-request findings.
@@ -280,7 +300,10 @@ Critical and major findings, those sharing a cause key counted once, each full p
 - Standard pass 2: 1 (this look)
 
 **Decisions**
-- After the fix: fix check, round 1, where its chain is proven. Recommended: the repair is local, and a fix check costs little.
+
+**Recommended: Run the fix check.** The repair is local, and a fix check costs little.
+
+- After the fix: fix check, round 1, where its chain is proven.
 - F2: Should the remedy also name the configuration key?
 
 Approve: 2 fixes → focused verification → commit → push → settle 2 threads?

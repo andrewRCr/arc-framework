@@ -2,13 +2,13 @@
 import type { ApprovedDispositionRecord } from "../core/advisory-records.js";
 import type { CriteriaResponseProposal, EarlierCodePass } from "../core/adversarial-record-schema.js";
 import type { ApprovedDispositionSet, ProposedDispositionSet } from "../core/disposition-records.js";
-import { renderDispositionEvidence, renderDispositionReport } from "../core/disposition-report.js";
+import { dispositionReportRead, renderDispositionEvidence, renderDispositionReport } from "../core/disposition-report.js";
 import type { NormalizedReviewFinding } from "../core/finding-records.js";
 import { ReviewReportInputError, validateReviewFixTags, validateReviewReportInput,
   type ReviewEarlierFinding, type ReviewFindingGroup, type ReviewFixQuestion,
   type ReviewFixTags, type ReviewReportInput } from "../core/review-report-inputs.js";
-import { escapeReviewFindingDisplayText } from "../core/finding-records.js";
-import { approvalQuestion, findingLabels, gradeCounts, plural } from "../core/findings-report.js";
+import { approvalQuestion, findingLabels, gradeCounts, plural, renderFindingBlocks, renderFindingsEvidence, renderWriteUps } from "../core/findings-report.js";
+import { criteriaReportRead } from "../core/reported-findings.js";
 import { ReviewAskReplyError } from "../core/review-response-ask.js";
 import { criticalMajorSeries, trendLooks } from "../policy/next-pass-offer-text.js";
 import type { LaterReviewSource } from "../policy/review-source-eligibility.js";
@@ -83,8 +83,7 @@ export function criteriaFixCodeRead(reader: LaterReviewSource | null, atCeiling:
 /** the looks after the fix and the choices open to the approver */
 function reportDecisions(input: ProposedResponseReportInput, labels: ReadonlyMap<string, string>): string[] {
   const { nextActivityText, fixReader, capPosition, laneOffer, recurrenceStops } = input.assessment;
-  const recommendation = input.report.successorRecommendation;
-  const criteriaRead = input.criteria?.dispositions.some(finding => finding.action === "fix") === true
+  const criteriaRead = input.criteria?.findings.some(finding => finding.disposition === "fix") === true
     ? "a bounded criteria read" : null;
   // a code fix's consequence names its own read, so only a criteria fix alone still needs one named here
   const next = nextActivityText ?? (criteriaRead === null || fixReader === undefined ? null
@@ -98,7 +97,7 @@ function reportDecisions(input: ProposedResponseReportInput, labels: ReadonlyMap
     return `Recurring cause ${cause}${cited} appeared in ${looks.length} looks. Decide whether to restart it.`;
   });
   return [
-    `${activity === "" ? "" : `After the fix: ${activity}. `}Recommended: ${recommendation}`,
+    ...(activity === "" ? [] : [`After the fix: ${activity}.`]),
     ...renderResponseChoices(laneOffer, input),
     ...recurrences,
   ];
@@ -197,13 +196,13 @@ function completePassStage(result: ReviewResult | undefined, published: boolean 
 function postPublicationFixQuestions(input: ProposedResponseReportInput): ReviewFixQuestion[] {
   const lineage = input.result?.admission.lineage;
   if (input.standardFacts?.published !== true || (lineage?.kind === "head-bound" && lineage.vehicleKind === "errand")) return [];
-  const criteriaFixes = input.criteria?.dispositions.filter(finding => finding.action === "fix") ?? [];
+  const criteriaFixes = input.criteria?.findings.filter(finding => finding.disposition === "fix") ?? [];
   const codeFixes = input.proposal.dispositionSet.findings.filter(finding => finding.disposition === "fix");
   const codeIds = new Set(codeFixes.map(({ findingId }) => findingId));
   const shared = criteriaFixes.find(({ findingId }) => codeIds.has(findingId));
   if (shared !== undefined) {
     throw new ReviewAskReplyError(`The code and criteria fixes share finding ID ${shared.findingId}. `
-      + "Give the criteria finding its own ID in criteria.dispositions and propose again.");
+      + "Give the criteria finding its own ID in criteria.findings and propose again.");
   }
   return [
     ...criteriaFixes.map(({ findingId }) => ({ read: "criteria" as const, findingId })),
@@ -215,17 +214,15 @@ function verificationDetails(set: ProposedDispositionSet["dispositionSet"]): str
   return set.proposedVerification === undefined ? [] : [`${set.proposedVerification} verification`];
 }
 
-/** render the criteria count and its dispositions grouped by the ask */
-export function renderCriteriaDispositions(criteria: CriteriaResponseProposal, groups: readonly ReviewFindingGroup[] | undefined): string {
-  const rows = criteria.dispositions.map(({ action, account, findingId }) => ({
-    findingId, text: `- ${escapeReviewFindingDisplayText(findingId)} · ${action.toUpperCase()} · ${escapeReviewFindingDisplayText(account)}`,
-  }));
-  const count = plural(criteria.dispositions.length, "finding");
-  const blocks = groups === undefined ? [rows.map(row => row.text).join("\n")] : groups.flatMap(group => [
-    `## Group ${group.groupId} — ${escapeReviewFindingDisplayText(group.title)}`,
-    rows.filter(row => group.findingIds.includes(row.findingId)).map(({ text }) => text).join("\n"),
-  ]);
-  return [`**Criteria read** · ${count}`, ...blocks].join("\n\n");
+/**
+ * render the criteria read's count, tables and write-ups under its own heading
+ *
+ * @param findingCount - every finding the look has, the code read's included, which decides whether write-ups are shown
+ */
+export function renderCriteriaRead(criteria: CriteriaResponseProposal, groups: readonly ReviewFindingGroup[] | undefined,
+  findingCount = criteria.findings.length): string {
+  return [`**Criteria read** · ${plural(criteria.findings.length, "finding")}`,
+    ...renderFindingBlocks({ ...criteriaReportRead(criteria, groups), findingCount })].join("\n\n");
 }
 
 /** bind criteria dispositions to the code producer's launch or a verified same-head amendment */
@@ -247,8 +244,8 @@ export async function readProposalCriteria(
       pass.kind === "local" && pass.attemptId === result.producerId ? { ...pass, comparison: { diffBaseSha, headSha } } : pass) };
   }
   const replacement = expected === undefined ? "Remove criteria for this code-only look"
-    : `Supply the criteria dispositions from launch ${expected}`;
-  throw new ReviewReportInputError(`The criteria dispositions name launch ${criteria.launchId}. ${replacement}, then retry the proposal.`);
+    : `Supply the criteria findings from launch ${expected}`;
+  throw new ReviewReportInputError(`The criteria findings name launch ${criteria.launchId}. ${replacement}, then retry the proposal.`);
 }
 
 /** do not approve a code-only response while the launch's companion criteria result awaits its dispositions */
@@ -296,12 +293,12 @@ function reportCloser(input: ProposedResponseReportInput): string {
   const set = input.proposal.dispositionSet;
   const { commit, push, threads } = input.release;
   const codeFix = set.findings.some(finding => finding.disposition === "fix");
-  const hasFix = codeFix || input.criteria?.dispositions.some(finding => finding.action === "fix") === true;
+  const hasFix = codeFix || input.criteria?.findings.some(finding => finding.disposition === "fix") === true;
   const fixSteps = hasFix
     ? [...(codeFix ? verificationDetails(set) : []), ...(commit ? ["commit"] : []), ...(commit && push ? ["push"] : [])] : [];
   const settled = threads === null ? 0 : threads.beforeFix + (commit && push ? threads.afterFix : 0);
   const settleSteps = settled === 0 ? [] : [`settle ${plural(settled, "thread")}`];
-  return approvalQuestion(set.findings, [...fixSteps, ...settleSteps], input.criteria?.dispositions.length);
+  return approvalQuestion(set.findings, [...fixSteps, ...settleSteps], input.criteria?.findings.length);
 }
 
 /** The agent's reading of a lane with two or more looks, over the series of its critical and major counts. */
@@ -330,7 +327,7 @@ export function renderEarlierCodeInput({ earlierCodePasses }: ResponseCriteriaFa
   });
 }
 
-function earlierFindingNotes({ report, earlierProducers, standardFacts }: ProposedResponseReportInput): ReadonlyMap<string, string> | undefined {
+function earlierFindingNotes({ report, earlierProducers, standardFacts }: ReviewedFindingsInput): ReadonlyMap<string, string> | undefined {
   if (report.earlierFindings === undefined) return undefined;
   const looks = standardFacts === undefined ? [] : trendLooks(standardFacts.facts);
   return new Map(report.earlierFindings.map(({ findingId, producerId, earlierFindingId }) => {
@@ -344,6 +341,35 @@ function earlierFindingNotes({ report, earlierProducers, standardFacts }: Propos
   }));
 }
 
+type ReviewedFindingsInput = Pick<ProposedResponseReportInput, "proposal" | "producerFindings" | "report" | "earlierProducers" | "standardFacts">;
+
+/** the code read's findings with the judgments its report shows beside them */
+function codeReportInput(input: ReviewedFindingsInput) {
+  const { proposal, producerFindings, report } = input;
+  return { dispositionSet: proposal.dispositionSet, producerFindings, tags: report.tags, fails: report.fails, triggers: report.triggers,
+    groups: report.groups?.filter(group => group.read === "code"), earlierFindingNotes: earlierFindingNotes(input),
+    heldDeclines: heldDeclines(input) };
+}
+
+/** the repeats of a recorded decline, which the report need not write up again */
+function heldDeclines({ report, standardFacts }: ReviewedFindingsInput): ReadonlySet<string> {
+  const held = report.earlierFindings?.filter(({ declineHolds }) => declineHolds === true) ?? [];
+  const declined = new Set(standardFacts?.earlierRejections?.map(({ findingId }) => findingId));
+  const unknown = held.find(({ earlierFindingId }) => !declined.has(earlierFindingId));
+  if (unknown !== undefined) {
+    throw new ReviewReportInputError(`This lane records no decline of ${unknown.earlierFindingId}, which ${unknown.findingId} cites. `
+      + "Remove that citation's declineHolds, so the report writes the finding up, and retry.");
+  }
+  return new Set(held.map(({ findingId }) => findingId));
+}
+
+/** print the write-ups the request names from the same judgments its report is composed from */
+export function readResponseWriteUps(input: ReviewedFindingsInput & Pick<ProposedResponseReportInput, "criteria">, names: readonly string[]): string {
+  validateReviewReportInput(input.proposal.dispositionSet.findings, input.report);
+  return renderWriteUps([...(input.criteria === undefined ? [] : [criteriaReportRead(input.criteria, input.report.groups)]),
+    dispositionReportRead(codeReportInput(input))], names);
+}
+
 /** Render unstored report judgments beside the canonical proposal and computed lane trend. */
 export function readProposedResponseReport(input: ProposedResponseReportInput): {
   showReportWhole: string; dispositionReportText: string; dispositionEvidenceText: string;
@@ -354,19 +380,17 @@ export function readProposedResponseReport(input: ProposedResponseReportInput): 
   const trend = reportTrend(input);
   const questions = postPublicationFixQuestions(input);
   const labels = findingLabels(input.producerFindings);
-  const decisions = [...reportDecisions(input, labels), ...questions.map(({ read, findingId }) => {
+  const criteriaRead = input.criteria === undefined ? undefined : criteriaReportRead(input.criteria, input.report.groups);
+  const criteriaQuestions = criteriaRead?.entries.flatMap(({ label, item }) => item.openQuestions.map(question => `${label}: ${question}`)) ?? [];
+  const findingCount = input.producerFindings.length + (input.criteria?.findings.length ?? 0);
+  const decisions = [...reportDecisions(input, labels), ...criteriaQuestions, ...questions.map(({ read, findingId }) => {
     const subject = read === "criteria" ? `Criteria ${findingId}` : `Code ${labels.get(findingId)}`;
     return `${subject}: Does this fix change a shipped outcome or add a deferral? Give both answers.`;
   })];
-  const reportInput = { dispositionSet: input.proposal.dispositionSet, producerFindings: input.producerFindings,
-    header: reportHeader(input), decisions, closer: reportCloser(input), tags: input.report.tags,
-    groups: input.report.groups?.filter(group => group.read === "code"),
-    fails: input.report.fails, earlierFindingNotes: earlierFindingNotes(input),
-    triggers: input.report.triggers, ...(trend === undefined ? {} : { trend }) };
+  const reportInput = { ...codeReportInput(input), findingCount, header: reportHeader(input), closer: reportCloser(input),
+    recommendation: input.report.successorRecommendation, decisions, ...(trend === undefined ? {} : { trend }) };
   const code = renderDispositionReport(reportInput);
-  const criteria = input.criteria === undefined ? [] : [
-    renderCriteriaDispositions(input.criteria, input.report.groups?.filter(group => group.read === "criteria")), "---",
-  ];
+  const criteria = input.criteria === undefined ? [] : [renderCriteriaRead(input.criteria, input.report.groups, findingCount), "---"];
   const disclosure = input.disclosure == null ? [] : [input.disclosure];
   const hosted = input.reviewCopyInDiff === undefined ? [] : [
     `The hosted reviewer was given the pull request. ${HOSTED_COMPARISON_TEXT[input.reviewCopyInDiff]}`,
@@ -376,7 +400,8 @@ export function readProposedResponseReport(input: ProposedResponseReportInput): 
   return { showReportWhole: SHOW_REPORT_WHOLE, dispositionReportText,
     ...(input.report.earlierFindings === undefined ? {} : { earlierFindings: input.report.earlierFindings }),
     ...(questions.length === 0 ? {} : { postPublicationFixQuestions: questions }),
-    dispositionEvidenceText: renderDispositionEvidence(reportInput) };
+    dispositionEvidenceText: [...(criteriaRead === undefined || criteriaRead.entries.length === 0 ? [] : [renderFindingsEvidence(criteriaRead)]),
+      renderDispositionEvidence(reportInput)].join("\n\n") };
 }
 
 /** Read the same lane facts used by both the provisional assessment and its report. */
