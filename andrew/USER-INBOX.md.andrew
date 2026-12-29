@@ -1134,6 +1134,20 @@
   mutable repositories, real Git and every assertion.
 - _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
 
+### `[ ]` **Find which Git processes a store move and a follow's pull start, and cut the repeated ones**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `238b8663`
+
+- _Observation:_ In the store-suite profile (hosted run `52410693944`), the behavior under test in the `remote` and
+  `follow` store suites is mostly Git process starts. A move or migration starts 214 a case in `remote`, 476 in
+  `remote-ended`, and `follow`'s acts, a follower's pull after a move among them, start 209. Each start costs 57 to
+  98 ms of case time on hosted Windows. The retained `update-ref --stdin` process from `store-cross-call-sharing` was
+  already in the measured code.
+- _Approach:_ Trace one move and one follow pull with `GIT_TRACE2_EVENT` and count the starts by command. Then batch or
+  reuse the repeated ones in the store, changing what an operation costs, not what it does.
+- _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
