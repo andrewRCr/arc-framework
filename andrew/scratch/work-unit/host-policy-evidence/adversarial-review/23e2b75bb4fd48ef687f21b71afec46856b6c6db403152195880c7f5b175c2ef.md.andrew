@@ -1,0 +1,44 @@
+findings:
+  - title: F1. The failed-check assertions still change after the first tasks that require their new results
+    severity: major
+    locus: Tasks 3.1.a, 3.2.a, 5.1.a and 5.1.b
+    evidence: Tasks 3.1.a and 5.1.a require each decision to give D4's result. `review-inputs/spec-host-policy-evidence.md:140–149,208–218,324` requires retry for a failed pull-request run on a branch with no required check. `packages/arc-framework/__tests__/helpers/review-closure-e2e.ts:58–83,96–97` scripts precisely that case. `__tests__/e2e/singleton-review-closure.e2e.test.ts:278–291` and `errand-review-closure.e2e.test.ts:79–92` expect invalidation and obtain fresh approvals. `src/scripts/integration/merge.ts:128–152,443–459` also excludes `checks-failed` from blocked retries. Tasks 3.2.a and 5.1.b defer the assertion changes. `.arc/system/rules/DEV-RULES.PROJECT.md:69–71` requires affected E2E verification at increment boundaries, and `packages/arc-framework/arc/system/rules/DEV-RULES.ARC.md:253–263` reserves widening the increment for the Owner.
+    rationale: Moving the scripted host work to Task 1.6 fixes the first dependency. The first D4 consumers still require behavior that fails existing E2E assertions scheduled for later increments. Move the affected result, schema and assertion changes together, or explicitly defer that part of D4 compliance in the earlier tasks.
+    fails: Closure, propagation and completeness, and new failure through task ordering.
+    trigger: Seen in the existing test sources. Normal use during implementation and verification of the individual leaf tasks.
+
+  - title: F2. A failed attempt to restore the lock can conceal a change that already ended approval
+    severity: major
+    locus: Tasks 3.1.b, 3.2.d–e, 3.3, 5.1.a–b and 5.2
+    evidence: `packages/arc-framework/src/scripts/integration/merge.ts:640–695,1202–1207` returns the lock failure in place of a head-movement invalidation, preserving the earlier reason in `payload.invalidationReason`. `merge-approval-measure.ts:134–145` deliberately reads that earlier reason. `__tests__/unit/scripts/integration/merge.test.ts:1021–1051` exercises the same combination with a changed lifecycle. `src/scripts/integration/errand-merge.ts:345–369,466–490,880–894` similarly replaces a moved-target invalidation when re-holding fails, losing its approval count. The revised tasks require a lock retry, while Task 3.3 identifies only `base-reconcile-required` as an exception to keeping approval. Task 5.2 likewise keeps approval on every retry.
+    rationale: D5 and D7 end approval on a proven binding change. A builder following the lock-recovery and workflow instructions can retain approval and report zero asks despite that change. Another can preserve the invalidation through recovery. Distinguish permission to retry the lock operation from permission to reuse the merge approval, and cover the combined failure in both commands and their approval counts.
+    fails: Propagation and completeness, and new failure. The revised retry instructions contradict the changed-target rule when recovery itself fails.
+    trigger: Seen in the design-unit lifecycle fixture. Unusual in use when the target changes during release or merge and the host subsequently refuses the lock operation.
+
+  - title: F3. The restarted-check fix leaves the last allowed verdict using potentially stale evidence on branches without required checks
+    severity: major
+    locus: Tasks 1.5.a, 3.1.b and 5.1.a
+    evidence: Task 1.5.a permits the caller's earlier reading on `allowed` and requires a fresh reading only when explaining a hold. Task 3.1.a obtains that reading before release. Tasks 3.1.b and 5.1.a require another verdict and a restarted-check test. `packages/arc-framework/src/scripts/review-gate/merge-lock.ts:343–370` confirms the transition through a pull-request read without observing runs. `hosts/github/checks-await.ts:352–361` and `published-head-runs.ts:85–91` obtain the pull request's own current runs through a separate read. `review-inputs/spec-host-policy-evidence.md:140–149,285–287,461–464` makes those runs decisive where the branch requires none and identifies the residual race before a new run appears.
+    rationale: A restarted run can already be visible to the checks reader while the host verdict remains `allowed` because the branch requires no check. Reusing the earlier green reading permits the merge. Refreshing it produces the prescribed wait and draft-lock guidance. Both implementations can pass a restart test that supplies `held`. Specify the freshness rule for this `allowed` case and exercise the two branch policies with the same restarted run.
+    fails: Closure and propagation and completeness. The fresh hold explanation addresses required checks but leaves the other D2 branch unresolved at the new last-read boundary.
+    trigger: Unusual. A pull-request workflow restarts on marking ready, the branch names no required check, and the new run is visible before the last merge decision. This timing was not independently observed on GitHub.
+
+  - title: F4. Correction — base-reconcile-required can print a checkpoint command instead of a base merge
+    severity: minor
+    locus: Task 3.3, lines 334–336
+    evidence: `packages/arc-framework/src/scripts/integration/merge.ts:1017–1022,1276–1292` emits `base-reconcile-required` for both reconcile actions. For `reconcile-regenerable`, `integrationReconcileRequired` prints `arc integrate checkpoint`, which reaches the hand-merge route in `checkpoint.ts:1367–1371`. `__tests__/unit/scripts/integration/merge.test.ts:645–664` verifies that command. `arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md:438–443` already distinguishes the two remedies.
+    rationale: The approval exception is correct. The description of what its command does is too narrow. Preserve both existing remedies when describing the exception. The intended changed-head approval rule remains the same.
+    fails: Behavioral grounding only. This is a correction to the account of today's behavior.
+    trigger: Seen in the existing roadmap-conflict fixture. Unusual in use when a conflict confined to regenerable paths arises after approval.
+
+withstood:
+  - The revised treatment of an inner `unsafe-reconcile` is supported by `composeCheckpointMovementPlan` in `packages/arc-framework/src/scripts/integration/checkpoint.ts:203–264` and both final-plan compositions. Unavailable feasibility reaches that arm even when the outer plan is available. Substantive conflicts, unrelated histories and ambiguous merge bases have distinct planner outcomes.
+  - Resolving the method first in Errand Step 5 is viable without new resolver code. `runtime/errand-act-closure.ts:127–137` leaves the method for the caller, and `errand-base-reconcile.ts:25–41` embeds the merge request in the reconcile input. The revised order reaches a queue refusal before the merge act can obscure it.
+  - Tasks 1.6 and 2.2 now cover the separate handler-generated remedies in `src/handlers/review.ts:799–815,1361–1383`. The conditional fingerprint requirement in Task 1.1 also agrees with the status and delivery-policy result shapes.
+  - Task 2.3.c explicitly preserves the existing treatment of clean signals. `interlock-surface.ts:85–109` counts them on an entirely clean surface and suppresses them when displaying other exceptions. I read the approved change as allowing that same treatment for a verdict with no note.
+
+unchecked:
+  - I could not independently reproduce GitHub's live bypass behavior, classic protection visibility, queue detection, merge-state timing or draft-triggered workflow timing. The restarted-run finding concerns the combination of inputs permitted by the specification.
+  - I traced the source at `ccbbeab67c`. Dependencies are absent, the proposed implementation does not yet exist, and no test suites ran.
+
+verdict: Andrew, the task-list changes do not fully resolve the approved findings. Increment ordering, approval recovery and restarted-check handling remain material gaps. Source-grounding scope `fold`, runner `independent`, no session files loaded.
