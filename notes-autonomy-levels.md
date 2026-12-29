@@ -5,19 +5,14 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 
 ## Conditions still in force
 
-- **The task list is written ahead of `review-orchestration-right-sizing`'s landing,** and was checked against its
-  branch at `d2e0e539cf`. The spec and the task list are both checked against the landed code before the build starts.
-- **The build waits** for `review-orchestration-right-sizing` to land. The amendments are worked from that unit's branch
-  at `c347b88f4a`, which holds `main`. A later change on that branch to anything they rely on is checked before the
-  build starts.
+- **The spec and the task list were checked against `review-orchestration-right-sizing`'s code,** which has landed
+  (`c8cdf18f03`). The build starts once the prerequisites listed at the end of these notes allow it.
 - **The person is asked before the record that supersedes ADR-016 is written.**
 - **The always-on commit command lands before the first public release.** Part 1 may land ahead of it on that condition
   only.
 - **The limits' signs are read at each inbox drain** once part 1 has landed (`cohort-approval-flow-refinement.md`, §
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
-- **The rewrite of `docs/` gets an inbox capture** when the retired term goes (D4.1), since `docs/` keeps the term until
-  then. No task holds it.
 
 ## The amendments, A1 to A15
 
