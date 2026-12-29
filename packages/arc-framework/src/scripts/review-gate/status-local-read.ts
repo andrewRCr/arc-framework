@@ -194,7 +194,8 @@ async function readUnstartedLocalObligation(input: LocalStatusInput, owner: Loca
   const { settings } = await readConfigSettings(input.cwd);
   const sources = owedSources ?? owner.reservedSources ?? resolveConfiguredLanePolicy({ lane: "standard", settings }).sources;
   if (sources.length === 0) return reviewOff;
-  const firstHosted = owedSources === undefined ? sourceAwaitingPullRequest({
+  // with the pull request open, a head ahead of it is read before its push wherever a local reader can run
+  const firstHosted = owedSources === undefined && input.advance.candidate === null ? sourceAwaitingPullRequest({
     sources: runnableReviewSources(sources, input.localCodeReaderUnavailable), lane: "standard", scope: "whole-target", pullRequest: null,
   }) : undefined;
   const reader = selectLaterReviewSource({ sources: firstHosted === undefined ? sources : [firstHosted], hasPullRequest: true,
