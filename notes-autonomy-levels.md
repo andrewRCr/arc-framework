@@ -5,10 +5,8 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 
 ## Conditions still in force
 
-- **Task generation waits** for a complete review pass over the amended spec, since the spec's own review ended without
-  a clean complete pass. Until then, faults outside the text its last checks read are an accepted risk. The reviewer is
-  told which text no independent reader has read: amendments A1 to A5, and six short additions made as the spec was
-  finalized, in D1.6, D2.7, D3.3, D3.9 (two) and D4.4.
+- **Task generation waits** for the review of the amended spec to end. Its complete pass has run, and the check of that
+  pass's fixes has not. Until it ends, a fault in the fixes is an accepted risk.
 - **The build waits** for `review-orchestration-right-sizing` to land. The amendments are worked from that unit's branch
   at `c347b88f4a`, which holds `main`. A later change on that branch to anything they rely on is checked before the
   build starts.
@@ -19,7 +17,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A5
+## The amendments, A1 to A8
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -90,6 +88,38 @@ at the cost of a second ask after a base merge.
   Review-Increment Invariant to an Errand, and D1.6 renames that section. Whichever lands second keeps the other's text.
 - **Not landed yet:** the overlap read's repairs (`eaf24b5e`), whose three faults are all still in the code, and the
   archive reads, of which `baaa3168` is being worked as an Errand.
+
+### A6 to A8. What the review of the amended spec changed
+
+**A6.** A1's text had the merge ask say that nobody reviewed a change wherever review is switched off. Review still
+credits a look made before the switch (`creditedClosureLook`), so the ask names that look. A5's criterion 25 promised
+one ask for any base merge, which a base that moves after the answer breaks: a new head always asks again. What they
+replaced:
+
+> opens by saying, in plain words, that nobody has reviewed the change, and why
+>
+> Where `host-policy-evidence` has shipped, a base merge that a granted Errand needs comes before the merge ask, and the
+> person is asked once.
+
+**A7.** The interim ended for commits and pushes together, and `interlock-release-refinement` leaves open whether its
+commit command ships before its push command. This rule had drawn two earlier findings, so the repair says when each
+half ends and adds no case. It replaced "Whichever of the two changes lands second applies the rule in place of the
+interim."
+
+**A8.** An end in the log ended a grant whichever copy a sync kept, and nothing said the same of a merge taken back
+alone. The merge method joins the terms because a merge approval covers it, and the queue's text named none. It replaced
+"the paths and the size limit the project sets are the ones the confirmation showed."
+
+
+## The review of the amended spec, in progress
+
+Loop 3, pass 1 of 3, against `c347b88f4a`: 16 findings, graded after verification 1 critical, 4 major and 11 minor. Ten
+are fixed (F3, F7 to F15), each a local correction. F1, F2, F4, F5 and F6 are declined, and each is under § Risks
+accepted or § What was tried and did not work. F16, the archive readers' rescan of a quarter for each folder, is outside
+this unit: the project manager is asked where it goes. A check of the fixes is agreed and has not run.
+
+- **One cause behind F8 to F11:** this design described review's behavior in its own words, and the words drifted from
+  the code. The repairs point to what review itself returns or shows.
 
 ## What was cut from the first aim
 
@@ -171,6 +201,8 @@ The spec states four limits of its own (D2.11) and one for older builds. These a
   its own branch, with or without a grant. Setting protection back lets it finish.
 - **A promotion after an interruption.** A later session could promote without asking again after a reversal, if it
   skips the workflow's stop. No command has ever checked that stop.
+- **A push address that differs from the fetch address.** A branch push goes where the person's own Git settings send
+  it, as today, and the confirmation does not name it. The run then stops, since the host lacks the head.
 - **A fork with the same branch name and head.** The review step refuses it (`errandHeadRepositoryFacts`).
 
 ## What the sibling units still need
