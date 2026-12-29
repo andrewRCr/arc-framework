@@ -592,7 +592,7 @@ area and any wait.
 
 - _Goal:_ This repository's own pool works with the shipped view, review and queue.
 
-    - `[ ]` **6.4.a Set this repository's areas**
+    - `[x]` **6.4.a Set this repository's areas**
         - `inbox.areas` holds the nine. The header of `INBOX.PROJECT.md` changes in the same save as its entries.
 
     - `[ ]` **6.4.b Bring every entry to the shipped form, in one save**
