@@ -1,7 +1,7 @@
 /** Validate incoming ref store content and stamp entry IDs before a write. */
 import { checkProjectIdentity } from "./project-identity.js";
 import type { RecordReference, RecordVersion } from "../identity.js";
-import type { KindDefinition, EntryConfig } from "../registry.js";
+import { UNLAID_LIST_KINDS, type KindDefinition, type EntryConfig } from "../registry.js";
 import type { KindId } from "../catalog.js";
 import type { StoreResult, StoreRefusal } from "../refusal.js";
 import { createHash } from "node:crypto";
@@ -19,7 +19,7 @@ export function prepareRefPut(reference: RecordReference, expected: RecordVersio
   if (parsed?.success === false) return { status: "refused", refusal: { code: "record-malformed", class: "recoverable",
     reference, rule: parsed.error, condition: parsed.error, remedy: { text: parsed.readable === undefined
       ? "Correct the parser's content error, then retry."
-      : MALFORMED_ENTRY_REMEDY } } };
+      : UNLAID_LIST_KINDS.includes(reference.kind) ? "Correct each named entry, then retry." : MALFORMED_ENTRY_REMEDY } } };
   if (kind.merge === "entry" && !kind.entry) return { status: "refused", refusal: {
     code: "unsupported", class: "terminal", case: "unhomed-kind", condition: `No entry grammar is declared for ${reference.kind}`,
     remedy: { text: "Declare this kind's entry grammar in the constructed registry, then retry." },

@@ -49,6 +49,13 @@ describe("stored autonomy records", () => {
     expect(filed[0]?.remedy.text).toMatch(/arc store conflict \S+ work-item\/conflict-record \S+ --discard/u);
     expect(filed[0]?.remedy.text).not.toMatch(/its file|arc save/u);
   });
+  it("refuses a malformed log entry without naming a file, and takes the corrected log", async () => {
+    const { h, reference } = await sharedLog(log(logEntry("11111111", "Opened."))), { version } = success(await h.a.store.read({ reference }));
+    const write = (id: string) => h.a.store.write({ action: "put", reference, expected: version, content: log(logEntry(id, "Opened.")), provenance });
+    expect(await write("xyz")).toMatchObject({ status: "refused", refusal: { code: "record-malformed", class: "recoverable",
+      remedy: { text: "Correct each named entry, then retry." } } });
+    success(await write("22222222"));
+  });
   it("reads each grant back as its own kind and takes no text that isn't JSON", async () => {
     const { h, owner } = await sharedLog(log(logEntry("11111111", "Opened.")));
     const grants: RecordReference[] = [RecordReferenceSchema.parse({ kind: "work-item/autonomy-grant", owner }),
