@@ -418,7 +418,7 @@ review.
 
 - _Goal:_ No entry stays out of sight in a personal inbox because someone once said "not now".
 
-    - `[ ]` **4.5.a `Hold` no longer hides an entry or reminds about it**
+    - `[x]` **4.5.a `Hold` no longer hides an entry or reminds about it**
         - A stored inbox counts a held entry like any other. State kept in checkout files keeps its behavior.
 
     - `[ ]` **4.5.b The picker lists every personal Errand entry**
