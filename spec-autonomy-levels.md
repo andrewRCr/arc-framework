@@ -68,8 +68,9 @@ holds until it ships.
   gate, the merge command checks the conditions at the exact head, and a decision record covers the merge given ahead in
   both its steps. The conditions are: a code review settled at that head with no finding open, required checks green, no
   conflict with the base, no review the host requires missing, no file in the paths the project names, at most the size
-  the project sets, the merge method the person was shown when they first gave it (A8), and an overlap read that is
-  complete and clean. Until it lands, D3.11 is not built here and moves to that change as its last step.
+  the project sets, those paths, that size and the merge method each as the person was shown it when they first gave the
+  merge (A8), and an overlap read that is complete and clean. Until it lands, D3.11 is not built here and moves to that
+  change as its last step.
 - **An Errand's merge ask after its base merge and its checks** (`host-policy-evidence`; A5). Asked about a merge, `arc
   review resolve` makes the merge command's own decision. A base merge that the change needs, and its checks, then come
   before the ask, and the result carries the base merge's command. Until it lands, the ask comes first, as today: a base
@@ -507,9 +508,8 @@ cannot settle breaks out (D3.9; A3). A break-out leaves the grant in force and h
 
 #### D2.5 — The autonomy log
 
-One list for a work item that has had a grant. Each entry has its own ID, as an inbox entry has (`drawEntryId`), and is
-never edited. Its time is for reading, and no rule goes by it. A change to the grant and its entry are written in one
-batch.
+One list for a work item. Each entry has its own ID, as an inbox entry has (`drawEntryId`), and is never edited. Its
+time is for reading, and no rule goes by it. A change to the grant and its entry are written in one batch.
 
 | Entry       | Written when                                                                                                                                                                     |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1288,7 +1288,8 @@ pays for finding none. Session start and status on any other checkout do nothing
 - **Stop reports:** a span with uncommitted work, one with a base merge inside, and one with both.
 - **Commits and pushes:** absent, chosen and unreadable values of each setting, with the wrapper opt-in and without it,
   with only the commit command always on, one grant carried from one set of values to another, publication under a held
-  push with the branch already on the remote, and a base reconcile under held commits.
+  push with the branch already on the remote, publication once the local reader is lost and the first review would
+  follow it, which stops (D3.9), and a base reconcile under held commits.
 - **Entry grants:** a matching start, an edited entry, a session intent that differs from the entry, a changed base
   branch or review source, a dropped member, another identity, a start repeated, a start rolled back, an approval
   withdrawn between the start's read and its claim, an approval that gains a conflict there, and a queue reordered or an
