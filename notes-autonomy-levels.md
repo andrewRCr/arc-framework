@@ -248,8 +248,8 @@ others.
   clause, were both set aside.
 - **Moving the merge given with a queue's approval to `errand-merge-release`.** It rests on this design's grant and log.
 - **A return to drafting for the grant's rules,** offered twice. Each time the replacement removed more than it added.
-- **Moving the merge given with a queue's approval to `errand-review-release`,** which would have let no Errand merge
-  without an ask until that unit lands. Ending it at any stop closed the same gaps and keeps it for a run that never
+- **Moving the merge given with a queue's approval to `errand-review-release`,** which would have let no granted
+  Errand merge without an ask until that unit lands. Ending it at any stop closed the same gaps and keeps it for a run that never
   stops.
 - **A third complete look at the amended spec.** See § Risks accepted.
 
@@ -293,7 +293,7 @@ Repairs to sibling drafts that no independent reader has read. Each unit's own r
 | `merge-ready-and-design-delegation` | Entry `c970aa62`                                                                                                                                                                                |
 | `errand-queue-lists`                | How several approvals combine (`1a28da93`)                                                                                                                                                      |
 
-Faults this unit's review found in other work, none of which it waits for:
+Faults this unit's review found in other work, each fixed where it is held:
 
 - a retried publication can leave the pull request without its draft lock: project inbox `5b2f45db`, to be fixed before
   this unit is built;
