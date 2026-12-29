@@ -23,3 +23,18 @@
 - _Order:_ after `review-orchestration-right-sizing` and `shared-inbox-model`, which both change `handlers/shared.ts`,
   and before `docs-content-sweep` re-records its terminal demos.
 - _Captured during:_ a look at how the CLI presents itself, before launch
+
+### `[ ]` **Trim what `arc start` says to what the person needs next**
+
+- _Shapes:_ `which facts a command's result shows`
+- _Created:_ `2026-12-29`
+- _Id:_ `73b30592`
+
+- _Observation:_ starting a planned unit prints `Previous Owner` and `Owner` even when they are the same person, says
+  "Worktree ready." and "Started in Planning" as two results, and ends with "Done." after the box. It doesn't say what
+  to do next, such as opening a session in the new checkout.
+
+- _Approach:_ take `arc start` as one of the sweep's examples: show an owner only when it changed, and end with the next
+  step.
+
+- _Captured during:_ starting `errand-merge-release`.
