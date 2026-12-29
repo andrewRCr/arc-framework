@@ -95,10 +95,8 @@ export function formatCommitCheckOutcome(outcome: CommitCheckOutcome): string {
     lines.push(`Commit validation PASSED with ${errors} error(s) and ${warnings} warning(s)`);
   } else {
     lines.push(`Commit validation FAILED with ${errors} error(s) and ${warnings} warning(s)`, "");
-    if (outcome.example !== undefined) {
-      const example = outcome.example.split("\n").map((line) => (line === "" ? line : `  ${line}`));
-      lines.push("A message that would pass:", "", ...example, "");
-    }
+    // unindented, since a copied message with leading spaces is refused
+    if (outcome.example !== undefined) lines.push("A message that would pass:", "", outcome.example, "");
     lines.push(...RULE_SOURCES);
   }
   return lines.join("\n");

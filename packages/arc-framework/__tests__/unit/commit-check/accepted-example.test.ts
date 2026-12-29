@@ -34,6 +34,8 @@ describe("accepted example for a refused commit message", () => {
     ["a recommended footer", { "commit.context_footer": "recommended" }, undefined,
       "docs: add setup instructions\n\nContext: standalone (documentation)"],
     ["no footer", { "commit.context_footer": "disabled" }, undefined, "docs: add setup instructions"],
+    ["a subject limit too short for a description", { "hooks.subject_max_length": "10" }, undefined,
+      "docs: typo\n\nContext: standalone (documentation)"],
     ["any subject", { "commit.format": "any" }, undefined,
       "Add setup instructions\n\nContext: standalone (documentation)"],
     ["a pattern of its own that an example matches",
@@ -51,7 +53,7 @@ describe("accepted example for a refused commit message", () => {
   it.each([
     ["the project's subject pattern", { "commit.format": "custom", "commit.custom_pattern": "^[A-Z]+-[0-9]+ .+$" }],
     ["the project's footer pattern", { "commit.context_footer": "custom", "commit.context_pattern": "^Refs: #[0-9]+$" }],
-    ["a short subject limit", { "hooks.subject_max_length": "20" }],
+    ["a line limit shorter than any footer", { "hooks.body_max_line_length": "20" }],
   ] as const)("shows none when %s refuses every built-in one", async (_name, settings) => {
     expect(await exampleFor(REFUSED, contextFor(settings))).toBeUndefined();
   });
@@ -75,13 +77,22 @@ describe("accepted example for a refused commit message", () => {
       "",
       "A message that would pass:",
       "",
-      "  docs: add setup instructions",
+      "docs: add setup instructions",
       "",
-      "  Context: standalone (documentation)",
+      "Context: standalone (documentation)",
       "",
       "The rules are in .arc/system/methods/commit-format.md and .arc/system/methods/commit-footer.md.",
       "This project's settings for them are in .arc/system/arc-config.yml.",
     ].join("\n"));
+  });
+
+  it.each([undefined, "contributor"])("prints the example so that a copy of it passes (role: %s)", async role => {
+    const context = contextFor({}, role);
+    const rendered = formatCommitCheckOutcome(await validateCommitMessage("Add ARC", context));
+
+    const copied = rendered.split("A message that would pass:\n\n")[1]?.split("\n\nThe rules are in")[0] ?? "";
+
+    expect(await validateCommitMessage(copied, context)).toEqual({ kind: "validated", verdict: "pass", findings: [] });
   });
 
   it("still says where the rules are when no example passes or a setting is invalid", async () => {

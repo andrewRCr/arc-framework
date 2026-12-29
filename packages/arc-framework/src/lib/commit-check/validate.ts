@@ -11,8 +11,9 @@ import type {
   CommitCheckRepositoryState,
 } from "./types.js";
 
-// the plainest comes first in each list, so a project that asks for less is shown less
-const EXAMPLE_SUBJECTS = ["Add setup instructions", "docs: add setup instructions"];
+// the plainest comes first in each list, so a project that asks for less is shown less. the last subject is for a
+// limit too short for the others.
+const EXAMPLE_SUBJECTS = ["Add setup instructions", "docs: add setup instructions", "docs: typo"];
 const EXAMPLE_FOOTERS = ["", "\n\nContext: standalone (documentation)", "\n\nContext: contribution (setup instructions)"];
 
 async function findingsFor(
