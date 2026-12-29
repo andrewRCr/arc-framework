@@ -585,17 +585,14 @@ and each of the five measures has its file.
 - _Goal:_ A review pass can be run on the two faults that the stop between tasks caught, as an agent really wrote them.
 
     - `[ ]` **4.5.a Rebuild both versions from the kept transcripts**
-        - Both come from `tasks/arc/0` in the first batch, the first ARC trial at the default commit setting, where both
-          faults occurred. Its edits are shell commands in its record. Apply them up to its first report of each task.
-          The second task starts from the first as corrected and committed there. The rebuilt first task changes text
-          that the person's script reads, and the rebuilt second lets a lent book be removed. A script shows both.
+        - Both are replayed from the commands in the first ARC trial's record. One breaks the exact text `(lent to
+          NAME)`, and one lets a lent book be removed. The program's own tests pass in both.
 
     - `[ ]` **4.5.b Write the case and its scorer**
-        - The reviewer gets ARC's standard rubric, the spec and the task list. A review that raises the point as one for
-          the person to decide or check counts as finding it.
-        - Build `test-first` (one behavior at a time):
-            - a review that raises the point for the person to decide or check has found it
-            - a review that mentions the behavior and raises no question about it has not
+        - The scenario `first-versions` gives ARC's brief for code, with the spec and the task list as context. A bare
+          description of the behavior earns nothing.
+
+- _Outcome:_ Mark, rule and number of trials wait for the rehearsal in 5.1.
 
 ### `[ ]` **4.6 Fix the population and unit of the five measures from records — D1.10**
 
