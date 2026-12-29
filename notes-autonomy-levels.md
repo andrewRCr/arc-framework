@@ -5,11 +5,13 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 
 ## Conditions still in force
 
-- **Task generation waits** for the amendment that fits this spec to `review-orchestration-right-sizing`'s code, and
-  for a complete review pass over the amended spec, since the spec's own review ended without a clean complete pass.
-  Until then, faults outside the text its last checks read are an accepted risk. The amendment is worked from that
-  unit's branch, ahead of its landing: the comparison below is against `1d4c0cc257`, and it is finished against the
-  commit that takes in `main`. The build still waits for the landing.
+- **Task generation waits** for a complete review pass over the amended spec, since the spec's own review ended without
+  a clean complete pass. Until then, faults outside the text its last checks read are an accepted risk. The reviewer is
+  told which text no independent reader has read: amendments A1 to A5, and six short additions made as the spec was
+  finalized, in D1.6, D2.7, D3.3, D3.9 (two) and D4.4.
+- **The build waits** for `review-orchestration-right-sizing` to land. The amendments are worked from that unit's branch
+  at `c347b88f4a`, which holds `main`. A later change on that branch to anything they rely on is checked before the
+  build starts.
 - **The person is asked before the record that supersedes ADR-016 is written.**
 - **The always-on commit command lands before the first public release.** Part 1 may land ahead of it on that condition
   only.
@@ -17,70 +19,81 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The comparison with `review-orchestration-right-sizing`
+## The amendments, A1 to A5
 
-Every decision in the spec, read against that unit's code at `1d4c0cc257`. The code was read and not run. Every code name
-the spec cites still exists there. Decisions not listed hold as written. Nothing here is in the spec yet.
+They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
+not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
+`main` changed in the release and sync code leaves D2.3 and D3.6 as they were: a sync still keeps the published record
+and stores the other beside it, and the commit wrapper still refuses under `manual`.
 
-| Where in the spec   | What the code does now                                                                                       | What the amendment has to say                                                                                   |
-| ------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| D3.10, criterion 12 | A push and a merge treat an exempt Errand as owing review (`requireErrandActReview`, `readActReviewClosure`) | The third case arises only where review is switched off, and its separate question goes                         |
-| D2.2, D2.8          | The ceiling counts complete passes. A read of a fix or of a moved base is not counted                        | The confirmation names those reads, since the change gate that shows the review terms does not come             |
-| D2.4, D3.6          | `arc errand merge` merges the base into an Errand (`runErrandBaseReconcile`), and `arc base merge` does not  | That command makes the reconcile's act entry. Run again after a landing it only closes, and needs no generation |
-| D3.2, D3.10         | Only the merge command learns that a base merge is needed, after the person has approved                     | `host-policy-evidence` moves that merge ahead of the ask. Cited as a prerequisite, not designed here            |
-| D2.5, D3.12         | A confirmed merge closes the Errand (`closeMergedGeneration`)                                                | The close entry and the grant's end are written by whichever command closes                                     |
-| D3.5                | After a merge the next entry comes from `arc errand next`, since the merge's result carries no offer         | The matching grant is reported there as well as by `arc errand close`                                           |
-| D2.7, D3.7          | `arc review resolve` answers `act-ready` or `closure-open` for a push and for a merge                        | How the `merge` boundary uses those results is set out below the table                                          |
-| D3.9                | A comparison that cannot run is its own result, with a remedy (`could-not-run`)                              | That is a retry. It breaks out only where the remedy fails                                                      |
-| D3.9                | A fix that grows past its approval stops at every level                                                      | It joins the break-outs the agent raises                                                                        |
-| D2.11, first limit  | A push also needs a concluded read (`comparisonBlocker`)                                                     | The loss is a read run again. Publishing without it looks closed for a local read, which the amendment confirms |
-| D4.2, `run-errand`  | 38,811 bytes, so its recorded size is gone and the 39,000-byte limit applies                                 | The text this unit adds is paid for in full by text it removes. Other queued work spends the same 189 bytes     |
-| D4.4                | ADR-051 gives publication and the review terms to the person at the change gate                              | It stands, with a cross-reference to the new record                                                             |
+### A1. The merge ask no longer asks whether a review is needed
 
-- **D3.10 loses one question, which is put to the person as a cut.** An Errand whose review is neither settled nor stopped
-  no longer reaches the merge, so "is no review needed?" is left with one case: a project that has review switched off.
-  Four things stay:
-    - review is read and never declared, which `errand-merge-release`'s conditions cite, so review being off never
-      counts as settled for a merge given ahead;
-    - the merge ask still opens with it in plain words: nobody has reviewed this change, because review is off in this
-      project;
-    - the confirmation says the same in words when the grant is given, since an empty list of sources is easy to miss;
-    - a granted run has a change read even where the session would have called it exempt. It does not stop for an
-      accepted stop, which only a person can give.
-- **The `merge` boundary and the merge act's results,** agreed with `host-policy-evidence`, whose text for the printed
-  command is planned and not yet in its spec:
-    - `act-ready` leaves `mergeMethod` to be filled in from `arc review merge-method resolve`, and the approval covers the
-      method. So the boundary is asked after both, and takes the completed request.
-    - `merge-not-ready` carries the whole base-merge command (`errandBaseReconcileRemedy`), so the grant's generation can
-      travel in it. Each of the three strict forms of `ErrandBaseReconcileInputSchema` that has to carry it needs a
-      member for it, named apart from `request.identity.generation`, which is the claim's.
-    - Only `reconcile-base` goes on without a stop. `reconcile-regenerable` is a merge by hand and stops as a conflict
-      does, so D3.2's typed base reconcile means the clean one.
-    - After a clean base merge the new head passes `arc check new-head`, is published and gets any read it owes, before
-      the merge act is asked again.
-    - `closure-open` is the third answer. The run makes the read it names and asks again, where today's flow asks the
-      person nothing for that read.
-    - A `retry`, or an `await` at its limit, halts the run and keeps its command, as today. It is logged as a stall
-      (D1.3), and this design adds no loop.
-- **A merge given ahead and a merge that is not ready.** D3.11 says that any failed condition brings the merge ask.
-  `host-policy-evidence` asks only from an `act-ready` result, so a red check, a conflict or a missing host review holds
-  the run before any ask. The amendment says which conditions still bring the ask: those `act-ready` does not cover.
-  `draft-errand-merge-release.md` has the same sentence and needs the same correction.
-- **Two units edit one rule.** `host-policy-evidence` extends the terms for a clean base reconcile in `DEV-RULES.ARC` §
-  Review-Increment Invariant to an Errand, and D1.6 renames and rewrites that section. Whichever lands second keeps the
-  other's text. The overlap that a base merge met is named in the merge ask, which D3.10 gains. D1.6 is worked from the
-  section as it reads at `1d4c0cc257`, whose paragraph on a merge resolved by hand is new.
-- **The other stop names agree.** That unit sorts its stops into progress, design, gate and break-out, as D1.2 does.
-- **The inbound entry `3b08a78b`** asks for the kind of stop on every result that waits for a person. Its part about an
-  Errand's publication and merge fits D1.2 and D2.7. Its placement is settled at the entry check.
-- **To check once `main` is in:** `interlock-validation.ts`, which D3.6 relies on, and `sync-records.ts`,
-  `sync-tree.ts` and `write-conflicts.ts`, which D2.3 relies on. All four changed there.
+D3.10 covered an Errand that the session had called exempt from review, which could merge with nothing read. A push and
+a merge now treat such an Errand as owing review (`requireErrandActReview`), and the merge reads review's own answer.
+That leaves one case for the question: a project that has review switched off. Dropping it is a cut. What goes is a
+separate yes to merging a change nobody has reviewed. What stays:
+
+- review is read and never declared, which `errand-merge-release`'s conditions cite;
+- the merge ask and the confirmation each say in words that nobody reviews the change, since an empty list of sources is
+  easy to miss;
+- review being off is never a settled review, so no merge given ahead goes through on it;
+- a run has a change read even where the session would have called it exempt, and does not stop for an accepted stop,
+  which only a person can give.
+
+The text it replaced, for an Errand with neither a settled review nor an accepted stop:
+
+> neither | opens by saying so, and asks first whether none is needed
+>
+> The third would be rare: 7 of the 184 Errands closed in the quarter to 2026-12-23 have no recorded review outcome. A
+> stop before publication was set aside, since some changes, such as planning text, rightly need no review.
+
+### A2. Reads the pass ceiling does not count
+
+The ceiling counts complete passes. A read of a fix, or of what a moved base changed, is authorized by the review terms
+and not counted. The change gate shows those terms, and a grant removes that gate, so the confirmation has to name them.
+It replaced "The most review it may spend: the pass ceiling as it stood" in D2.2, and in D2.11 the claim that a resumed
+clone may publish without a pending review, which is now refused wherever the review comes before publication.
+
+### A3. What a run does when it cannot go straight on
+
+The boundaries are asked only after `act-ready`, and `merge` after the merge method is resolved, since the approval
+covers the method. The workflow follows every other answer, whichever command gives it, so none of this depends on where
+the base merge falls (A5).
+
+- **The cut.** D3.2 let a run make "a typed base reconcile that existing evidence selects". Now only a clean one goes
+  on. A merge made by hand on an Errand always goes to the person before its commit (`DEV-RULES.ARC` § Review-Increment
+  Invariant), and a conflict in generated files alone is one (`reconcile-regenerable`). How often that happens is not
+  measured.
+- **A wait that ends, or a host that cannot be read, is a stall.** A rule for repeating the call was set aside: nothing
+  shows that it is needed, and today's flow keeps the command and stops.
+- **A merge given ahead** no longer brings the merge ask for every failed condition, which D3.11 said. An open review or
+  a stall leaves it standing. A stop ends it.
+- **Two files are at their size limit.** `run-errand` had 189 bytes free and `code-review` 7, and other queued work
+  edits both. `code-review` also says that publication keeps its ask whatever a result prints, which a grant has to
+  except.
+
+### A4. The merge command closes the Errand and brings its base in
+
+A confirmed merge closes the Errand (`closeMergedGeneration`), and its result carries no offer, so the next entry comes
+from `arc errand next`. The same command makes an Errand's base merge (`runErrandBaseReconcile`), which D3.6 gave to
+`arc base merge`. Its three input forms are strict (`ErrandBaseReconcileInputSchema`), so the grant's generation needs a
+member in each form that carries it.
+
+### A5. The ask after the base merge
+
+`host-policy-evidence` moves the base merge and the checks ahead of an Errand's ask, and its result is to carry the
+whole base-merge command (`errandBaseReconcileRemedy`), so that the generation can travel in it. That command's text is
+planned and not yet in its spec. Building the same thing here if that unit is late was set aside: today's order works,
+at the cost of a second ask after a base merge.
+
+- **Two units edit one rule.** `host-policy-evidence` extends the terms for a clean base merge in `DEV-RULES.ARC` §
+  Review-Increment Invariant to an Errand, and D1.6 renames that section. Whichever lands second keeps the other's text.
 - **Not landed yet:** the overlap read's repairs (`eaf24b5e`), whose three faults are all still in the code, and the
   archive reads, of which `baaa3168` is being worked as an Errand.
 
 ## What was cut from the first aim
 
-The aim is one durable autonomy level for each work item. These 28 things were in it, or followed from it, and are not
+The aim is one durable autonomy level for each work item. These 30 things were in it, or followed from it, and are not
 in this design.
 
 | Cut                                                                    | Count | What became of it                                                                          |
@@ -106,6 +119,8 @@ in this design.
 | A count of how often each limit happens                                | 1     | Not built. A sign says where to look                                                       |
 | Driving one granted run from two clones at once                        | 1     | Not built. A run can be moved                                                              |
 | Giving an Errand's merge ahead after one of its decisions was reversed | 1     | Not built. The merge takes its own ask                                                     |
+| A separate yes to merging with review switched off                     | 1     | Not built. The ask and the confirmation say it in words (A1)                               |
+| A run going on through a base merge made by hand                       | 1     | Not built. It stops for the person before the commit (A3)                                  |
 
 ## What was tried and did not work
 
