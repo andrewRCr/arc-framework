@@ -134,3 +134,28 @@
   of the same promise, has no scenario, and it needs a real compaction summary to start from.
 - _Approach:_ build it with the retest in real context, which starts from the same kind of state.
 - _Captured during:_ `workflow-eval-harness`'s draft close, splitting its inbound entry `993152a0`.
+
+### `[ ]` **Try giving a complete reviewer the findings already declined, against today's rule of withholding them**
+
+- _Shapes:_ `the trials of whether fewer review passes or fix checks are enough: what a later complete reviewer is told`
+- _Created:_ `2026-12-29`
+- _Id:_ `7d27cb5f`
+
+- _Observation:_ a complete reviewer after the first gets the places of earlier fixes and never the declines or their
+  reasons, because models lean on verdicts they are given. The evidence behind that rule is mostly preprints on older
+  models, and its sources held no test of showing a fresh reviewer an earlier reviewer's findings. The rule has a
+  cost: in one large change's last complete pass, 37 of 75 real findings repeated an earlier decline.
+
+- _Approach:_ review one change with known defects both ways, several times each: with the declined findings listed by
+  place and title, and without. Compare the new real defects found, siblings of a declined finding above all, the
+  repeats returned, and the cost. Include a few wrong declines, and count how often each arm questions them. Keep the
+  reasons for declining out of both arms.
+
+- _What it decides:_ whether complete reviewers keep getting pointers and no verdicts (`review-model` and
+  `review-triage` carry the rule), or get the declined list too. A list that costs new findings or hides a wrong
+  decline ends the question.
+
+- _Related:_ `project:4ddd7500` and the entry on repeated declines beside it make repeats cheaper after the review.
+  Measure what is left once they land.
+
+- _Captured during:_ reading a large change's last findings report before its approval.
