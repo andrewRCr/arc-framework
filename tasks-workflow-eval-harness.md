@@ -549,16 +549,16 @@ and each of the five measures has its file.
 
 - _Outcome:_ Trials scored with the old keys keep the reading they had.
 
-### `[ ]` **4.3 Choose two more plans, and write and freeze their keys — D1.7**
+### `[x]` **4.3 Choose two more plans, and write and freeze their keys — D1.7**
 
 - _Goal:_ The held rule on the plan reviewer's brief can be read on two new plans, each with a key that was fixed before
   any review of it here.
 
-    - `[ ]` **4.3.a Choose the two plans**
+    - `[x]` **4.3.a Choose the two plans**
         - `autonomy-levels` and `store-cross-call-sharing`. Both have a first-reviewed text that is found by its hash,
           and a known commit it was read against.
 
-    - `[ ]` **4.3.b Write each key by the rule**
+    - `[x]` **4.3.b Write each key by the rule**
         - Forty-one and twenty-eight faults, with sixteen and eight accepted choices.
 
 ### `[ ]` **4.4 Write the plan review and code review files — D1.2, D1.3, D1.5**
