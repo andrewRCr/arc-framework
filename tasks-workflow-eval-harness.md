@@ -476,21 +476,18 @@ written after it, in 5.1.
   passage has, with nothing untested reading as safe to cut.
 
     - `[ ]` **3.7.a Make the fifth job a comparison too**
-        - The full text joins the version with `session-init.md` § State authority and mismatches and
-          `process-task-loop.md` § Crash Recovery cut. The pair stays unsplit.
-        - Run it from end to end against the stand-in, with no model call: a gate that passes, then a comparison that
-          names it, stopped once and started again. The record of the comparison still names its gate.
-        - The second two-task job and the versions of the first trials' other runs are not moved.
+        - The gate and the comparison are scenarios of their own, `record-and-git-gate` and `record-and-git-comparison`.
+          They share the screen job's mark, scorer and preparing script, and one rule for the pair.
+        - Run from end to end against the stand-in, stopped once and started again. A comparison is refused when its
+          limits, inputs, mark or versions differ from its gate's.
 
     - `[ ]` **3.7.b Measure the coverage map against the shipped files**
-        - Start from `context/coverage-map.tsv`, which covers five files by line number. The map is a `.csv` in
-          `evals/texts/`. Each row gets the spec's fields and one of its four states.
-        - The rows for the stop between tasks read could not register. The two sections of 3.7.a read shown to fail
-          without, as a pair.
-        - Build `test-first` (one behavior at a time):
-            - a row whose passage is not in the shipped file fails, and so does a size that is off
-            - a state outside the four fails
-            - every file a session loads that has no row is listed
+        - `evals/texts/coverage.csv` holds 78 passages of five files, by first and last words. Two are shown to fail
+          without, as a pair, ten are assigned, six could not register and 60 are untested.
+        - `python3 -m evals.harness coverage` checks the rows against the shipped files and lists five loaded files that
+          have no row, taken from the agenda that a build prints.
+
+- _Outcome:_ No trial of the pair has run in this harness. Its shown state rests on the first trials' comparison.
 
 ### `[ ]` **3.8 Add the task list from a settled spec, by the README's steps alone — D1.2, D1.8, D3.1**
 
