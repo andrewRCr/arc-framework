@@ -72,7 +72,7 @@ task.
   a base conflict resolved by hand. For a word given at a findings ask the CLI also reads review's own records: the set
   was approved (`DispositionApprovalSchema`), and its recorded fix produced the head the word names
   (`ErrandReviewFixResponseSchema`) or, where the set held no fix, its performance left that head as it was
-  (`producedHeadSha`).
+  (`ReviewEvidencePerformanceSchema`).
 - **What ends it.** An ending in the log: for a difference in what would land, a failed condition, a withdrawal, or any
   other ask about the Errand. The merge command writes the ending itself when the comparison or a condition fails. The
   session writes one before it shows any ask about the Errand, so an ask left unanswered never leaves a word standing,
@@ -110,25 +110,26 @@ task.
   unchanged. That keeps an ending out of reach of a competing write, which a single-writer record settles by keeping one
   side (`chooseRecord`), and it leaves the Errand as older builds read it. No checkout lays the log as a file
   (`UNLAID_LIST_KINDS`), so a word is not given by editing one. The second step reads the same list.
-- **The conditions, checked by the CLI at the exact head.** Each passes only on what the CLI read at that head: a result
-  that is absent, unreported or not required is no pass. A code review settled at that head with no finding open, as
-  review itself answers for that head (`readActReviewClosure`, which `createErrandMergeDependencies` calls before every
-  Errand merge): a look it credits with complete coverage of what would land (`spec-autonomy-levels.md`, D3.10). The
-  merge's own refusal is not that answer: it does not come where review is switched off, where an accepted stop holds,
-  or where the store keeps no state off the branch, and none of those is a settled review, so each brings the merge ask.
-  The condition never takes the session's statement, a recorded outcome alone, or the obligation's state, which reads
+- **The conditions, checked by the CLI at the exact head.** Each passes only on a result the CLI read at that head, and
+  where it has none the condition does not pass. A code review settled at that head with no finding open, as review
+  itself answers for that head (`readActReviewClosure`, which `createErrandMergeDependencies` calls before every Errand
+  merge): a look it credits with complete coverage of what would land (`spec-autonomy-levels.md`, D3.10). The merge's
+  own refusal is not that answer: it does not come where review is switched off, where an accepted stop holds, or where
+  the store keeps no state off the branch, and none of those is a settled review, so each brings the merge ask. The
+  condition never takes the session's statement, a recorded outcome alone, or the obligation's state, which reads
   settled when review is switched off (`readErrandRoutedObligation`). The others: the word's comparison above; required
-  checks green, so a head whose checks never report, or a repository that requires none, takes today's ask with its
-  disclosure (`noteUnreportedHead`); no conflict with the base; no review the host requires missing; no file in the
-  paths the project names; at most the size the project sets, 400 changed lines to start; the base branch, the merge
-  method, the host's merge policy and those path and size settings each as the word names them; this step turned on; no
-  grant shown in the log; and an overlap read of other in-flight work that is complete and clean (below). While review
-  is still open, or a wait for checks has ended with them unfinished, or the host, the remote or the comparison cannot
-  be read, the word stands and no ask comes: the merge command halts and names what to repair. Any other failure ends
-  the word and brings today's merge ask, with the condition named. A head that conflicts with the base is one, since
-  resolving it takes an ask of its own, and so is a word whose own commits are lost. `merge-confirmation` adds one more
-  condition when it lands: no confirmation owed (`draft-merge-confirmation.md`). Each merge made this way records the
-  word it relied on and the evidence for each condition, in its attempt's entry (above).
+  checks green: a head whose checks never report takes today's ask with its disclosure (`noteUnreportedHead`), and a
+  repository that requires no checks does not use this step, so every merge there takes its ask; no conflict with the
+  base; no review the host requires missing; no file in the paths the project names; at most the size the project sets,
+  400 changed lines to start; the base branch, the merge method, the host's merge policy and those path and size
+  settings each as the word names them; this step turned on; no grant shown in the log; and an overlap read of other
+  in-flight work that is complete and clean (below). While review is still open, or a wait for checks has ended with
+  them unfinished, or the host, the remote or the comparison cannot be read, the word stands and no ask comes: the merge
+  command halts and names what to repair. Any other failure ends the word and brings today's merge ask, with the
+  condition named. A head that conflicts with the base is one, since resolving it takes an ask of its own, and so is a
+  word whose own commits are lost. `merge-confirmation` adds one more condition when it lands: no confirmation owed
+  (`draft-merge-confirmation.md`). Each merge made this way records the word it relied on and the evidence for each
+  condition, in its attempt's entry (above).
 - **The overlap read.** It passes only on positive evidence: for every other in-flight work item, at every tip this
   clone can see for it, a path read that loses nothing, all on one observation (`detectForeignArtifactOverlap`;
   `spec-autonomy-levels.md`, § Prerequisites and D3.9). It opens by fetching what it reads, since today's inventory is
