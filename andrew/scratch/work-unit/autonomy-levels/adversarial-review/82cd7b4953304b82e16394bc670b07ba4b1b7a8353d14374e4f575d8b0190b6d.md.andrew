@@ -1,0 +1,137 @@
+You are performing one fresh adversarial-review pass. This one is a fix check: an independent review of the repairs
+made to a task list and its specification after the first fix check since the task list's second complete pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. It names none. Do the work yourself; do not delegate. Advisor: none.
+
+You are at the root of a disposable clone, detached at commit 4384a20025 of `main`. The specification and the task list
+are written against its code. All paths are relative to the clone. The planning files and everything under
+`review-inputs/` are copied in and belong to no commit.
+
+Goal:
+Attack the repairs. Answer the gate question: does each repair resolve its finding without breaking something else, so
+that a competent session could build the changed tasks from the list, in its order, without guessing at a decision or
+meeting a claim about the code that is false?
+
+Rubric, four axes:
+- closure — does each fix resolve its finding?
+- behavioral grounding — `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed;
+- propagation and completeness — that method's sweep;
+- new failure — did a fix introduce a defect?
+Severity levels are those of `.arc/system/methods/adversarial-review.md` § Severity model.
+
+Artifacts (read them directly before forming any finding):
+- The task list before and after the repairs: `review-inputs/tasks-before.md` and `review-inputs/tasks-after.md`. The
+  second is also in place at `.arc/active/current/tasks-autonomy-levels.md`.
+- Its specification before and after: `review-inputs/spec-before.md` and `review-inputs/spec-after.md`. The second is
+  also in place at `.arc/active/current/spec-autonomy-levels.md`. Its own upstream draft is retired.
+- Contracts the specification expects from work that has not shipped. They describe planned behavior and are not evidence
+  of what the code at this commit does:
+  - `.arc/active/in-flight/design-units/host-policy-evidence/spec-host-policy-evidence.md`
+  - `.arc/active/in-flight/design-units/errand-merge-release/draft-errand-merge-release.md`, a draft still changing
+  - `.arc/backlog/planned/approval-flow-refinement/interlock-release-refinement/draft-interlock-release-refinement.md`
+  - `.arc/backlog/planned/approval-flow-refinement/cohort-approval-flow-refinement.md`
+- `.arc/completed/2026-q4/52_review-orchestration-right-sizing/spec-review-orchestration-right-sizing.md`, whose
+  work has shipped in this checkout: where the two differ, the code is the evidence.
+- Governing project text: `.arc/system/rules/DEV-RULES.ARC.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`,
+  `.arc/reference/strategies/arc/strategy-task-list-formatting.md` and
+  `.arc/system/workflows/arc/supplemental/run-errand.md`.
+- Source and tests: `packages/arc-framework/src/` and `packages/arc-framework/__tests__/`. Shipped text:
+  `packages/arc-framework/arc/` and `packages/arc-framework/templates/`.
+
+Orientation (read before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The findings the previous fix check reported are in `review-inputs/round-1-findings.yaml`. Each was approved with this
+action:
+
+- F1 · fix · spec D2.7; tasks 2.5.d: Cut the exception. Each later span starts at the head recorded at the last answered
+  stop. A commit approved there shows once more in the next report. D2.7 and Task 2.5.d change.
+- F2 · fix · tasks 6.2.c: Task 6.2.c: the push is asked for only where the branch has something to push.
+- F3 · reject · spec D3.12; tasks 4.4: nothing changed.
+- F4 · fix · spec D3.5, § Testing; tasks 1.2, 5.2.b: Task 1.2's list says for each term what a change to it does, as
+  D2.2 does. D3.5, Task 5.2.b and the specification's test list say the configured sources.
+- F5 · fix · tasks 1.1.a: Task 1.1.a uses a finished Errand's history that both clones changed, which a plain sync does
+  fetch.
+- F6 · fix · spec D3.11; tasks 5.5.b: D3.11 and Task 5.5.b say that an answer short of ready is no failed condition: the
+  run waits or halts, and the merge given ahead stands. After a real failure, the ask comes only once the change is
+  ready again.
+- F7 · fix · spec D3.6; tasks 2.1, 3.4: State one rule in D3.6 for every commit and push of a run: it goes ahead where
+  the person's answer covers it, as it would with no grant, or where the grant releases it. Otherwise it is held and
+  asked for. Tasks 2.1 and 3.4 follow it.
+- F8 · fix · tasks 6.2.b: The same rule settles it. Task 6.2.b drops the test of what the report named, and the commit
+  and push of an approved fix go as they do with no grant.
+- F9 · fix · tasks 6.2.c, 6.2.d: Task 6.2.c gives the handoff's report the level too, and Task 6.2.d tests both.
+
+The author's corrections while landing these:
+- F1: Task 2.5.d's test expects the approved fix and the approved commit in the second report.
+- F4: the entry on a changed term under the specification's rejected alternatives says configured source. A17 names D3.5
+  as well.
+- F6: the specification's § Testing and Task 5.5.b test a check that starts again just before the merge.
+- F7: the two commits that D3.6 already exempts stay exempt. The push at a handoff the person invoked counts as one that
+  their answer covers. D2.4 and D3.7 point to D3.6's rule where they had named the push setting. Tasks 2.1 and the
+  specification's § Testing test both kinds.
+- F8: Task 2.5.b says that a commit that goes ahead on another ask's answer asks no boundary.
+- F9: D4.2's line on `session-handoff` names the report.
+
+Other changes approved since that version:
+None.
+
+A success criterion of the specification is never edited once it is settled: a new one is appended.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope and checks:
+Write only under `review-probes/` and your report. Write that report early to `review-probes/report.md` and keep it
+current, so that a stopped run still leaves its findings. Your final message is the complete report.
+Change no file under review and no source. Run focused, non-mutating probes where a claim about behavior can be cheaply executed; otherwise trace the named code. Run no test suite, no
+`arc check`, and nothing that writes to a store, a ref, a remote or shared state. Keep each probe you ran under
+`review-probes/`, and say for each claim whether it was probed or traced.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if the artifact holds up, say that
+plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the artifact is correct, complete,
+or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state,
+continuation, or authorization.
+
+Return exactly this report shape, as YAML, giving each finding a stable ID (F1, F2, ...):
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # the axis it fails, and which earlier finding's repair it concerns; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner by source-grounding's rule and any session
+                #   files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on
+it.
