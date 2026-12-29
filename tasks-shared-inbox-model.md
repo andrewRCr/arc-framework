@@ -481,53 +481,22 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
 - _Goal:_ A person is asked once in a triage, only about what needs a person, and everything else is carried out and
   reported.
 
-- **Additional Context:** `spec-shared-inbox-model.md` § D2.8 and § D3.2, for the stops, the order of a fold and a
-  merge, and the table of recommendations.
-
-- _Note:_ `routing-workflow-contract.test.ts` pins much of the text this task and 5.4 rewrite. Change each expectation
-  with the rule it checks.
-
     - `[ ]` **5.3.a Plan a triage from the one read**
-        - Load `strategy-workflow-authoring.md` first. Rewrite `drain-inbox.md` §§ 1 and 2 around
-          `arc inbox personal --triage`.
-        - Check each entry against the code before placing it. These lookups only read, so they can run side by side.
-          Count the answers against the entries, because a lookup can come back short.
-        - Settle the four record questions for every entry, including one filed as an Errand.
-        - Before a move to the project inbox, compare the entry with entries and open Errands in the same area.
-        - Keep the overlap advisory (`arc errand check`) for work proposed to run now.
+        - A queue that cannot be read hides which entries are queued, so its repair comes before any move.
 
     - `[ ]` **5.3.b Ask once, then carry it out**
-        - Replace § 3 with the two lists: what goes ahead, and what stops. All stops go in one ask, grouped by unit or
-          by cause.
-        - A proposed design unit names its commitment level, priority, cohort and, when it is planned, its `Class`,
-          which `arc stub` requires. A message worth sending to a live unit's session joins the same ask. Without one,
-          the entry waits in that unit's list.
-        - Read a started unit's scope window with `arc status <slug> --json` just before each move to it.
-        - Write moves, edits and removals as sets, by command. A fold moves its entry first, and a merge edits the entry
-          that stays first. The removal that ends a merge names that entry at the version the edit gave it. A queued
-          entry comes off the queue before a late edit of it is carried.
-        - Mark with `--decided` every move and edit the person answered about, and none that was made without asking.
-        - An entry the person says to leave stays undecided. Entries that carry `Hold` are asked about once, as a group.
-        - The report names each move made without asking, with the four answers behind it and, for an unstarted unit,
-          why nothing is lost by waiting. It also names whose list each entry joined, and what was left and why. When a
-          fold's or a merge's removal refuses, it names both places that now hold the text, or says that the second is
-          not known, and asks which stays. When a merge's removal refuses because the entry that stays has changed or
-          gone, it says so, and the other keeps its place.
-        - Keep the rule for an outside tracker (§ 4), the offer to go through a unit's own list again, the closing step
-          that lists ended design units' scratch folders, and the hand-off of chosen work to `run-errand`.
+        - A late edit that only adds text is carried without asking. The design names a stop only for one that could drop
+          work already routed.
+        - A fold is always in the ask, a note that adds one line included.
 
     - `[ ]` **5.3.c Review the project inbox, ten at a time**
-        - Add the second step: ten entries in one ask, each checked against the code and given a recommendation from the
-          table, with how many remain.
-        - Nothing leaves without the person's answer. Each entry is asked about at most once in a run, and an unanswered
-          batch does not hide the next one.
-        - Keeping an entry runs `arc entry edit --decided`, and adds an opening sentence where there is none.
-        - Past half the cap, go on with entries not yet due until the list is back under half, the person stops, or all
-          have been asked about. If it is still over half then, say so and name the largest entries.
-        - Give the four reports at the end, and offer `choose-errands.md`.
+        - The four reports come from the review read itself.
 
     - `[ ]` **5.3.d Say so in the `arc-housekeep` skill**
-        - The skill says that housekeeping triages the personal inbox and then reviews the project inbox.
+        - The skill names both steps and leaves the rest to the workflow.
+
+- _Outcome:_ `inbox-workflow-requests.e2e.test.ts` takes the commands and requests from the workflow's text and runs them
+  against a real store, so a change to either that breaks the other fails there.
 
 ### `[ ]` **5.4 Routing and planning move an entry before taking its text — D2.8**
 
