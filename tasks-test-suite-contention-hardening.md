@@ -884,7 +884,11 @@ behavior under test and their Git process starts counted, and each fix found is 
 - _Goal:_ Every top family has a recorded profile, setup apart from behavior with Git starts counted, and every fix it
   found has its capture.
 
-    - Request `arc check segment`.
+- _Outcome:_ Each of the seven top families has a profile row in `notes-test-suite-contention-hardening.md`
+  § Store-suite profile, with `separate` and `conformance` read as their one suite body. Each row times setup apart
+  from behavior and counts both parts' Git starts, and the eight fixes found are the personal Errand captures it names.
+  `cohort`'s and the non-burst `projection` files' setup shares are lower bounds, since what their cases arrange in
+  their bodies was not timed.
 
 ## **Phase 8:** Verification
 
