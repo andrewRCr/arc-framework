@@ -2149,11 +2149,12 @@ declaration's stops as 1.7 states. The fixes are 5.R5 and lines in 5.5.a to 5.5.
   whose largest finished budget was 600,000 ms. The bound goes on each of `INTEGRATION_HOOK_TIMEOUT`,
   `UNIT_HOOK_TIMEOUT` and `E2E_HOOK_TIMEOUT`.
 - **What moves with the interim form** (T1), beside the mocks 5.5.b names:
-  - `unit/helpers/time-limit.test.ts`, which pins the interim table;
-  - `unit/helpers/call-limit.test.ts`, which imports `nestedRunLimit`;
-  - `integration/time-limit-source-index.test.ts`, which expects interim bindings and nested registrations;
-  - `unit/lib/time-limit-derivation/source-index.test.ts`, with its location fixtures;
-  - the `limit-sources`, `limit-uses`, `source-edits` and `row-mapping` unit tests, which read the live nested helper.
+    - `unit/helpers/time-limit.test.ts`, which pins the interim table;
+    - `unit/helpers/call-limit.test.ts`, which imports `nestedRunLimit`;
+    - `integration/time-limit-source-index.test.ts`, which expects interim bindings and nested registrations;
+    - `unit/lib/time-limit-derivation/source-index.test.ts`, with its location fixtures;
+    - the `limit-sources`, `limit-uses`, `source-edits` and `row-mapping` unit tests, which read the live nested
+      helper.
 
   The 2,000 ms mock in `integration/helpers/execa-time-limits.test.ts` must still reach `runCiProducer` once
   `helpers/ci-build-fixture.ts`'s nested call is replaced.
