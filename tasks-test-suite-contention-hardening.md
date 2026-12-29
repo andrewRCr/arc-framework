@@ -671,15 +671,21 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29
 
     - `[ ]` **5.R5.a List what the merged code needs named**
-        - 5.R3's search over what the merge brought: ordered pairs, the limits their sides need named (a limit chosen
-          by platform that a reference would name takes one name per arm), default polls and bare deadlines. The list
-          goes into the notes' § Task 5.5's audit (O1).
+        - Listed at `add563b3c9` in the notes' § Task 5.5's audit, "5.R5's list": one ordered pair, the landing
+          matrix's setup, and no helper, hook, poll or deadline that needs a name. Fixed deadlines inside the limits
+          that wait through them, ordinary nesting and the held-pass case's product-side lock wait are left out by
+          rule (O1).
 
     - `[ ]` **5.R5.b Name them and record the pairs in one commit**
-        - Each listed limit takes a binding at today's class, each pair goes into the table with its revision, and
-          `landing-review-matrix.ts`'s `beforeAll` takes a binding apart from `caseTimeout` at the same value (D1). Every
-          effective value stays the same on Linux, Windows and macOS, and every reviewed reference resolves to one
-          declaration.
+        - The competing-admission case limit and window take names, and `landing-review-matrix.ts`'s `beforeAll`
+          takes `setupTimeout` at `caseTimeout`'s values (D1), each at its class today. The pair goes into the table in
+          a second commit, recorded against the first, so both sides resolve at its revision. The source-index test
+          pins the pair.
+
+- _Outcome:_ 5.R5 is narrower than the audit's O1. A table entry needs names only for what it names, since the
+  derivation writes every other helper and hook limit at its own call site. A pair is recorded only where a class or
+  move could reverse it, which leaves out ordinary nesting and fixed deadlines that a scaled limit waits through. Five
+  pairs a first build recorded on that pattern were dropped, as was its split of `hosted-admission-e2e.ts`'s CLI limit.
 
 ### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
