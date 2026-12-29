@@ -429,14 +429,14 @@ review.
 - _Outcome:_ The notice about a queue change that a pull set aside names the IDs a queue set needs, and following it
   settles the conflict.
 
-### `[ ]` **4.6 The short-list workflow — D2.6**
+### `[x]` **4.6 The short-list workflow — D2.6**
 
 - _Goal:_ A person picks a session's Errands from five to ten candidates that have just been checked against the code.
 
-    - `[ ]` **4.6.a Write `choose-errands.md`**
+    - `[x]` **4.6.a Write `choose-errands.md`**
         - It stops once, before any write, for the picks and for any removal it recommends.
 
-    - `[ ]` **4.6.b Reach it from the Errand picker**
+    - `[x]` **4.6.b Reach it from the Errand picker**
         - The choice compiles `arc agenda session-init --errand --project-inbox`, whose last step opens the workflow. It
           carries `isolate`, so a pick started from there still gets its own checkout.
 
