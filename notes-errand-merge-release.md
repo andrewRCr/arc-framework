@@ -70,8 +70,9 @@ This heading holds the draft review's state while it runs, and is cut back to it
 - **Result:** 12 findings, all verified at source, none refuted. Verified grades: 9 major and 3 minor (the reviewer
   graded 2 critical, 9 major and 1 minor).
 - **Status:** the dispositions are approved, every one a fix tagged as a local correction, with the Success Signal's
-  third line reworded and a repository that requires no checks kept out of the merge given ahead. The fixes are folded,
-  and round 1 of their fix check is approved and not yet back.
+  third line reworded and a repository that requires no checks kept out of the merge given ahead. The fixes are folded.
+Grounding them brought seven corrections that carry the approved fixes out, the main one being that "not required is no
+pass" holds for the checks condition alone, since this repository's host requires no approving review.
 
 Approved dispositions:
 
@@ -89,3 +90,35 @@ Approved dispositions:
 | F10     | major | none           | no rule for a head whose checks never report                                        | every condition passes only on positive evidence            |
 | F11     | major | none           | the overlap read cannot name parked work                                            | cut the promise                                             |
 | F12     | minor | none           | no reason given for a `none` disposition                                            | add the reason                                              |
+
+### Fix check, round 1 since loop 2's pass 1 (2026-12-29)
+
+- **Reviewer:** independent, a fresh headless run on a disposable clone at `dc14860f0f`, given both versions of the
+  draft and the account of the change, with no session files loaded. The notes were outside it, as they were outside
+  the pass.
+- **Kept files,** in the same folder: the prompt, `6fe6122eb913a1c212dae8ef4d45c78f7459100ff57deeb325eab0ac8ed25bfc.md`,
+  and the report, `62a9db6ab746c97c855b3e5fd22274bd4f53369785bb2aa4e16c14d81b725f9d.md`.
+- **Checked versions,** kept until the loop ends: the draft,
+  `1948d89516840d389e73cc65c31b9d521fe892dceb68565b418c83b2ac3e0a2f`, and these notes,
+  `12b76cedd960ddc34f1b6d3b8d3850440813463cd34f8714f6a5ecf3c1bcbd09`.
+- **Result:** 8 findings, all verified at source, none refuted: 7 major and 1 minor, at the reviewer's grades. Each
+  major is a gap in one of the pass's repairs or a place a repaired rule did not reach.
+- **Status:** dispositions proposed, every one a fix, and not yet approved. Nothing is folded.
+
+Proposed dispositions:
+
+| Finding | Grade | Of pass finding | What it found                                                                                            | Proposed fix                                                                                |
+| ------- | ----- | --------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| F1      | major | F5              | a hosted findings answer with no fix writes no performance record                                        | state the rule; which record shows it on each path goes under For the spec                  |
+| F2      | major | F10             | green can come from optional runs where no check is required; a required check with no report is pending | two reads: the host requires a check, and every required check passed                       |
+| F3      | major | F2              | the cited resolver stops on an open and a closed request; a change gate can follow publication           | cut the claim; finding the request stays as today                                           |
+| F4      | major | F4              | after a retry or a merge on the host, nothing says which admission entry landed                          | the record is upstream's act entry and close; this unit's type covers a word and its ending |
+| F5      | major | none            | the second step inherits the condition that the log shows no grant                                       | name the rule: conditions that read a word are the first step's                             |
+| F6      | major | F8              | the cost text names one caller of the archive folder read                                                | name the function; cut the count of known cases                                             |
+| F7      | major | F9              | the size measure names no base endpoint, and it decides eligibility                                      | one sentence in the conditions: against the merge base, renames detected                    |
+| F8      | minor | F1              | admitting through the shared store would shorten the window, not close it                                | cut the sentence                                                                            |
+
+Measured for these: the base branch requires one check, `ci-ok`, and it passed on all 37 merges the replay passes.
+Counted against the merge base with renames detected, size gives the replay's verdict at 400 lines on all 70 merges;
+counted against the base branch's tip it differs on 12. The replay's 37 stands with a word written at the head an
+answer left: the five merges an ask sends back are #1451, #1472, #1516, #1528 and #1560.
