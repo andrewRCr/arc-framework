@@ -409,15 +409,20 @@ versions that exist only on the machine.
 
 A move of the store deletes the store it leaves, which can hold the only copy of a lost save. So before it copies
 anything, `findUnsettledSaves` in the same file makes that comparison for every checkout of the clone, from the state
-each last recorded, and the move stops until every loss is settled. Until the move ends, no checkout can notice or
-settle another: the check waits for the lock that ARC's writes wait for, then looks at the store the move left.
+each last recorded, and the move stops until every loss is settled. It leaves out a checkout whose record can't be read.
+A command's own check waits for a running move, as ARC's writes do, then looks at the store the move left.
+
+The move checks once. Git commands a person types while it runs aren't covered: a forced fetch can still drop a save,
+and a printed command that restores a save or sets one aside can be undone, because the old store goes when the move
+ends. A move also carries over only the newest recorded state, so a checkout that hasn't run a command since can't
+report a later rollback.
 
 Five rollbacks go unreported: one in a closed item's retained history, one whose older state the checkout has already
 recorded, one that goes further back than a version a person accepted, one whose earlier state no checkout recorded or
-Git has since collected, and one made by hand in the instant between a move's check and its copy. The log has entries
-for the first three, and in the third the version set aside still holds the saves. Git's automatic maintenance leaves
-these logs alone, so `maintainRefStore` in `lib/store/ref/maintain.ts` trims them at each handoff, a closed item's
-excepted, to Git's configured age, by default 90 days, and 30 for an entry whose saves were lost.
+Git has since collected, and one made by hand while a move runs. The log has entries for the first three, and in the
+third the version set aside still holds the saves. Git's automatic maintenance leaves these logs alone, so
+`maintainRefStore` in `lib/store/ref/maintain.ts` trims them at each handoff, a closed item's excepted, to Git's
+configured age, by default 90 days, and 30 for an entry whose saves were lost.
 
 Comparing two states in full refuses when a record went back, since ARC rebuilds files from that comparison. Comparing
 only named records doesn't, and reports no change: the check at each command's start is what names a rollback.
