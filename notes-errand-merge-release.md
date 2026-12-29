@@ -69,7 +69,9 @@ This heading holds the draft review's state while it runs, and is cut back to it
   `3bf93c5a5d654a9d530eb907f26998acdfed5f3f0bb91f2ffcf4620e628ac3fa`.
 - **Result:** 12 findings, all verified at source, none refuted. Verified grades: 9 major and 3 minor (the reviewer
   graded 2 critical, 9 major and 1 minor).
-- **Status:** the dispositions are approved, every one a fix tagged as a local correction, with the Success Signal's third line reworded and a repository that requires no checks kept out of the merge given ahead. The fixes are folded, and round 1 of their fix check is approved and not yet back.
+- **Status:** the dispositions are approved, every one a fix tagged as a local correction, with the Success Signal's
+  third line reworded and a repository that requires no checks kept out of the merge given ahead. The fixes are folded,
+  and round 1 of their fix check is approved and not yet back.
 
 Approved dispositions:
 
