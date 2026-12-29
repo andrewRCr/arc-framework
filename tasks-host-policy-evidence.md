@@ -242,12 +242,19 @@ one blocked pull request on this repository and for one that can merge.
         - Outside a delivery, `runIntegrationMerge` (`scripts/integration/merge.ts`) reads the final plan, then review
           closure, then `readHostMerge` with a fresh check reading, all before the lock is lifted. The new steps go in a
           module of their own, and a delivery keeps its order.
+        - A failed check gives `blocked / retry` from here on: `host-rules-unmet` where it is required and
+          `checks-failed` otherwise.
+        - `IntegrationMergeResultSchema` ties each `blocked` reason to one next action. The reasons that now retry still
+          stop on a delivery, so that rule has to allow both.
         - Build `test-first` (one behavior at a time):
             - each decision gives the result in D4's row for `mergeIntegration`
             - on `held`, a `mergePinned` that would succeed is never called
             - a pending or failed reading of a check the host counts as met does not stop the merge
             - an open review is reported while a check runs
             - a check reading that finds another head or repository still gives `head-mismatch`
+            - the end-to-end cases that expect a failed check to end the approval, in
+              `singleton-review-closure.e2e.test.ts` and `integrate-base-movement.e2e.test.ts`, now expect the retry,
+              and the first one merges on the same handle
 
     - `[ ]` **3.1.b The last read**
         - Build `test-first` (one behavior at a time):
@@ -255,8 +262,8 @@ one blocked pull request on this repository and for one that can merge.
             - anything but `allowed` puts the lock back and gives D4's result, and a pull request still shown as a draft
               gives a retry
             - another head or target branch puts the lock back and ends the approval
-            - a check that was green before the lock was lifted, and that lifting it restarted, is named as unfinished
-              with the way out
+            - a required check that was green before the lock was lifted, and that lifting it restarted, is named as
+              unfinished with the way out; where the branch requires none, only the verdict is read again
 
     - `[ ]` **3.1.c After a refusal**
         - Build `test-first` (one behavior at a time):
@@ -272,18 +279,12 @@ one blocked pull request on this repository and for one that can merge.
 
     - `[ ]` **3.2.a The rows that keep it**
         - Each row of D7's table that a design unit can meet gives `blocked / retry` or `awaiting-checks / retry` and
-          prints the same handle. A failed check is `host-rules-unmet` where it is required and `checks-failed`
-          otherwise. A final plan that cannot be read no longer reports `drift-reconcile`. That covers one that is
-          `unavailable` and one that is blocked as `unsafe-reconcile`, which `composeCheckpointMovementPlan` gives only
-          where a read failed or two reads disagree.
-        - `IntegrationMergeResultSchema` ties each `blocked` reason to one next action. The reasons that now retry still
-          stop on a delivery, so that rule has to allow both.
+          prints the same handle. A final plan that cannot be read no longer reports `drift-reconcile`. That covers one
+          that is `unavailable` and one that is blocked as `unsafe-reconcile`, which `composeCheckpointMovementPlan`
+          gives only where a read failed or two reads disagree.
         - A lock that cannot be lifted ends the approval only where the refusal shows a change that does.
         - Build `test-first` (one behavior at a time):
             - one case for each row, which then clears its cause and merges on the same handle without a second approval
-            - the end-to-end cases that expect a failed check to end the approval, in
-              `singleton-review-closure.e2e.test.ts` and `integrate-base-movement.e2e.test.ts`, now expect the retry,
-              and the first one merges on the same handle
 
     - `[ ]` **3.2.b The merge method**
         - Outside a delivery the `policyFingerprint` comparison goes. The repository, target branch, stack position and
@@ -331,8 +332,8 @@ one blocked pull request on this repository and for one that can merge.
     - Shorten what it says about `hostReview` at the ask. A ready checkpoint now means that no required review is
       missing, so only what clears a review that holds the merge is left to say, at the stop that names it.
     - Say that a merge result that retries keeps the approval, and runs the command it prints. The exception is
-      `base-reconcile-required`: its command merges the base, and the new head is asked for again, as the file says
-      today.
+      `base-reconcile-required`: its command leads to a base merge, and the new head is asked for again, as the file
+      says today.
 
 ### `[ ]` **3.4 A design unit's landing** — validate exit criterion at segment scope
 
@@ -428,9 +429,12 @@ repository and for one that can merge.
           `stop`.
         - Build `test-first` (one behavior at a time):
             - each decision gives the result in D4's row for `mergeErrand`
+            - the end-to-end cases that expect a failed check to end the approval, in
+              `errand-review-closure.e2e.test.ts` and `errand-review-comparison.e2e.test.ts`, now expect the retry; in
+              the first, the `--for-merge` wait fails after the approval too, and the same request then merges
             - on `held`, a `mergePinned` that would succeed is never called, before or after the lock is lifted
             - the last read gives what Task 3.1.b lists: for no lock lifted, a pull request still shown as a draft,
-              another head or target branch, and a check that restarted
+              another head or target branch, and a required check that restarted
             - after a refusal with nothing moved, the verdict is read once and `mergePinned` is not called again
 
     - `[ ]` **5.1.b The approval**
@@ -440,9 +444,6 @@ repository and for one that can merge.
         - Build `test-first` (one behavior at a time):
             - one case for each row of D7's table that an Errand can meet, which then clears its cause and merges on the
               same request without a second approval
-            - the end-to-end cases that expect a failed check to end the approval, in
-              `errand-review-closure.e2e.test.ts` and `errand-review-comparison.e2e.test.ts`, now expect the retry; in
-              the first, the `--for-merge` wait fails after the approval too, and the same request then merges
             - a lock that cannot be put back gives a retry with the command that locks the pull request
             - an approval refused because something it covers changed goes through once that change is undone
             - no row counts an approval asked again, and a method now forbidden counts one
