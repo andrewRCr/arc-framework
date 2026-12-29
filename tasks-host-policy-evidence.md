@@ -316,6 +316,8 @@ one blocked pull request on this repository and for one that can merge.
       step that waits for checks before the checkpoint.
     - Remove the instruction not to merge until the checks shown at the ask are green, and the interlock's sentence that
       repeats it.
+    - Shorten what it says about `hostReview` at the ask. A ready checkpoint now means that no required review is missing,
+      so only what clears a review that holds the merge is left to say, at the stop that names it.
     - Say that a merge result that retries keeps the approval, and runs the command it prints.
 
 ### `[ ]` **3.4 A design unit's landing** — validate exit criterion at segment scope
@@ -449,8 +451,8 @@ repository and for one that can merge.
 - _Goal:_ Every shipped text that describes who decides a merge, and when an approval is needed, says what the commands
   now do.
 
-    - Both copies of each shipped file. `code-review.md` has 7 bytes left under the read budget, so its sentence trades
-      with one already there.
+    - Both copies of each shipped file. `code-review.md` has almost nothing left under the read budget, so its sentence
+      trades with one already there.
     - `code-review.md`: the wait without the option only reports.
     - `strategy-integration.md`: the host's verdict decides, and ARC's readings only explain it. Its statement that a
       merge approval also binds the host's merge policy goes.
