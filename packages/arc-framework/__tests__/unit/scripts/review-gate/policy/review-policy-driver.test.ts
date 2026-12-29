@@ -28,6 +28,29 @@ const standardReview = {
 };
 
 describe("resolveReviewPolicy", () => {
+  it.each([
+    [["delegated-agent", "coderabbit-pr", "codex-pr"], undefined, "coderabbit-pr"],
+    [["coderabbit-pr", "delegated-agent", "codex-pr"], undefined, "coderabbit-pr"],
+    [["delegated-agent", "coderabbit-pr", "codex-pr"], "codex-pr", "codex-pr"],
+  ] as const)("keeps first-pass order for %j with selection %s and no local reader", (sources, sourceId, expected) => {
+    const request = withReviewNextPassContext({
+      schemaVersion: 1, target: { ...target, pullRequest: null }, lane: "standard", standardReview,
+      sources, attempts: [], completedPasses: 0, maxPasses: 2, localCodeReaderUnavailable: true,
+      ...(sourceId === undefined ? {} : { invocation: { mode: "force", sourceId } }),
+    });
+    expect(resolveReviewPolicy(request)).toMatchObject({ state: "awaiting-change-request", nextAction: "open-change-request",
+      payload: { waitingSources: [expected] } });
+    expect(resolveReviewPolicy({ ...request, target })).toMatchObject({ state: "ready", nextAction: "hosted-request",
+      payload: { sourceId: expected, coverage: "complete" } });
+  });
+
+  it("offers the accepted stop when the first pass has only an unavailable local reader", () => {
+    expect(resolveReviewPolicy(withReviewNextPassContext({
+      schemaVersion: 1, target: { ...target, pullRequest: null }, lane: "standard", standardReview,
+      sources: ["delegated-agent"], attempts: [], completedPasses: 0, maxPasses: 2, localCodeReaderUnavailable: true,
+    }))).toMatchObject({ state: "unavailable", nextAction: "stop", laterRead: { kind: "accepted-stop" } });
+  });
+
   it.each(["first", "held", "later"] as const)("routes a %s pass away from an unavailable local reader", pass => {
     const request = {
       schemaVersion: 1, target, lane: "standard", standardReview, attempts: [], completedPasses: 0, maxPasses: 2,
