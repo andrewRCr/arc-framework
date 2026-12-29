@@ -150,7 +150,7 @@ export interface ErrandNextOptions {
 /** Validated input for resolving the next queued Errand. */
 export const ErrandNextInputSchema = z.object({ json: z.boolean().optional() }).strict();
 
-/** Resolve the stable first execute-bound capture without opening or mutating it. */
+/** resolve the first queued Errand that is ready, without opening or changing it */
 export async function handleErrandNext(
   opts: ErrandNextOptions,
   context?: InteractionContext,
