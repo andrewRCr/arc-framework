@@ -1017,6 +1017,15 @@
 - _Files:_ `packages/arc-framework/src/lib/store/ref/push-exclusion.ts`, `packages/arc-framework/src/lib/store/ref/sync-lifecycle.ts`
 - _Captured during:_ the fix check of the `state-ref-undo-log` Errand
 
+### `[ ]` **Delete the old store after a move only if it still matches what was copied**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `1e658384`
+
+- _Observation:_ `arc store migrate` checks once for lost saves, copies the store, then deletes the old one without comparing it with what it copied. Git commands typed by hand while it runs, a forced fetch or a printed restore or keep command, can be undone when the old store goes, and their saves with it. ADR-035 records this limit.
+- _Approach:_ Take one reading of the old store's refs for the check, require the copy to match it, and compare again before the deletion: a conditional delete in the code repository, or a comparison after the separate directory is renamed aside. Settle first how a stopped move is finished; carrying the late changes across was tried and left gaps.
+- _Captured during:_ the state ref undo log Errand's third fix check
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
