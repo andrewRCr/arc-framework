@@ -662,6 +662,25 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           to no declaration, case or file. Both planners add the list to every output that carries the stop reading's
           lists, so the recorded output, its digest and the replay carry it; Linux ones are left out (G2).
 
+### `[ ]` **5.R5 Name what the base merge brought before the locating dispatch — § 1.6, § 8.6**
+
+- _Goal:_ Before the locating dispatch, one commit that changes no limit's value names every limit a reviewed input
+  needs in the code the base merge `add563b3c9` brought, records its ordered pairs, and gives the landing-review
+  matrix's setup hook a limit of its own.
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29
+
+    - `[ ]` **5.R5.a List what the merged code needs named**
+        - 5.R3's search over what the merge brought: ordered pairs, the limits their sides need named (a limit chosen
+          by platform that a reference would name takes one name per arm), default polls and bare deadlines. The list
+          goes into the notes' § Task 5.5's audit (O1).
+
+    - `[ ]` **5.R5.b Name them and record the pairs in one commit**
+        - Each listed limit takes a binding at today's class, each pair goes into the table with its revision, and
+          `landing-review-matrix.ts`'s `beforeAll` takes a binding apart from `caseTimeout` at the same value (D1). Every
+          effective value stays the same on Linux, Windows and macOS, and every reviewed reference resolves to one
+          declaration.
+
 ### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
 - _Goal:_ One reviewed diff sets the derived classes, factors, named settings, hook class, helper classes and project
@@ -682,6 +701,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Note:_ 5.5.a starts once 6.3 has landed, since the revision the first derivation records must hold the lists its
   replay reproduces.
 
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29
+
     - `[ ]` **5.5.a Locate every case at the head**
         - After the branch's last base merge, a whole-suite `full-portability.yml` dispatch at the head gives each row
           its location; its run ID goes into `notes-test-suite-contention-hardening.md`.
@@ -689,6 +710,10 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           handled as 5.6 sets out.
         - This dispatch is the first derivation's locating run (§ 8.5, A8): a row it leaves unlocated is listed, not
           located.
+        - Before 5.5.b, every reviewed reference in the table resolves to one declaration on this dispatch's rows and
+          at its head. The settings commit before 5.5.b changes no test source, and a § 15 remedy that changes one
+          takes a fresh locating dispatch (O2).
+        - § 15's count follows the procedure in the notes' § Task 5.5's audit (U2).
 
     - `[ ]` **5.5.b Run the first derivation**
         - _Note:_ `--write` refuses a checkout whose table differs from its head, so the settings and reviewed inputs
@@ -706,10 +731,28 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - No interim class or `nestedRunLimit` remains: `call-limit.ts`'s callers name classes, and each mock of
           `call-limit.js`, such as `execa-time-limits.test.ts`'s, moves with them, its short deadline still controlling
           its test.
+        - The invocation names every run: `--run` for the four branch-head dispatches `50179838413`, `50407519430`,
+          `50551771228` and `50921587025` and for 5.5.a's dispatch, `--locating-run` that dispatch, and `--lifted
+          51613506052 --lift-cap 3600000`, with `main`'s nights from the table's `nights`; `51599563685` and
+          `51431944110` stay out. Before review, the recorded reading names all 13 lifted Windows archives once each
+          and every named run at its attempt (U1).
+        - Each listed group's disposition records its cases, passes per platform, old effective limit and chosen
+          class, and checks that the chosen limit covers every pass with the margin on every platform. A limit chosen
+          by platform sizes each arm from its own platforms' passes. The store conformance, delivery-position,
+          candidate-lineage and landing-review-matrix families are one read each (I1, M1, D1).
+        - The written table holds no interim class, its conflicts list is empty, and every pair is in order on every
+          platform. Settings that cannot meet this are refit and reviewed together, or go through the amendment gate;
+          no limit is lowered to make them fit (A1).
+        - The whole hook bound, and the tests that move with the interim form, are in the notes' § Task 5.5's audit
+          (A2, T1).
 
     - `[ ]` **5.5.c Route the derivation's suspects and too-slow cases**
         - Each suspected hang the derivation flags is routed as 4.6 routes the lifted run's (§ 10), and each case too
           slow to fit the ceiling is captured to be split or sped up (§ 1.7).
+        - A flag or listing on a case its source no longer registers takes a recorded retirement with its evidence,
+          not a capture or a known-failures entry (S1).
+        - For a declaration too slow to fit, each case's stops are also checked against that case's own passes, and
+          one that fits is named in the capture as a suspected hang (M2).
 
 ### `[ ]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
