@@ -2164,6 +2164,9 @@ declaration's stops as 1.7 states. The fixes are 5.R5 and lines in 5.5.a to 5.5.
   `gate-qualification.test.ts` needs a rung from 8,000 to 9,999 ms under its fixed 10,000 ms controller deadline; a
   ratio of 2 gives 6,400 then 12,800.
 
+- **5.5.a's locating run** is `52632778017`, a whole-suite `full-portability.yml` dispatch at `c538e6679b`, after the
+  base merge `add563b3c9` and 5.R5. `main`'s next merge waits until 5.5.b has read it, so it stays the last base
+  merge before the locating run.
 - **The next base merge** brings the Errand `landing-review-tests-by-reach` from `main`, expected 2026-12-29. It gives
   the `landing-review-*` E2E files their own check and job, and moves half the cases of four of them into
   `*-two-reviewers.e2e.test.ts` files that share the same helper and limits. Two edits go with it:
