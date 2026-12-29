@@ -8,7 +8,9 @@
 
 _Purpose:_ Build the host reads and the one decision over them that every landing step will use, and settle each before
 anything depends on it. Only `arc review merge-method resolve` changes for a person here. Source paths in this list are
-under `packages/arc-framework/src/`, and "outside a delivery" is the design's limit on every change.
+under `packages/arc-framework/src/`, and "outside a delivery" is the design's limit on every change. In every phase, a
+task that changes a result also changes what states that result today: its schema, its count and the tests that expect
+it.
 
 _Mode:_ `layer` — closes on a complete set of host reads, with one decision over them, that every landing step can use.
 
@@ -245,7 +247,8 @@ one blocked pull request on this repository and for one that can merge.
         - A failed check gives `blocked / retry` from here on: `host-rules-unmet` where it is required and
           `checks-failed` otherwise.
         - `IntegrationMergeResultSchema` ties each `blocked` reason to one next action. The reasons that now retry still
-          stop on a delivery, so that rule has to allow both.
+          stop on a delivery, so that rule has to allow both. A failed check is not one of them: on a delivery it stays
+          `invalidated`.
         - Build `test-first` (one behavior at a time):
             - each decision gives the result in D4's row for `mergeIntegration`
             - on `held`, a `mergePinned` that would succeed is never called
