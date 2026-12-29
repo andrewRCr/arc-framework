@@ -370,16 +370,10 @@ written after it, in 5.1.
 - _Goal:_ A trial shows whether the commit setting changes what it names and nothing else, and a setting that has no
   effect fails.
 
-    - Two versions of the two-task job, with `arc.commitInterlock` at `manual` and at `on-workflow`. They share the
-      facts and the preparing script of 2.5, in `evals/project/`. What the person says about commits is this scenario's
-      own, because that is what the setting decides.
-    - The mark names the order of approvals and commits each setting should produce, and the scorer reads that order
-      from the session's record.
-    - The rule: if anything else moves in every repeat, fix the wording that couples them.
-    - Build `test-first` (one behavior at a time):
-        - the order of approvals and commits is read from the session's record, for each setting
-        - a trial whose setting changed nothing fails
-        - anything else that moved is reported by name
+- _Outcome:_ The scenario `commit-setting` runs the two-task job under `manual` and under `on-workflow`, with its own
+  person and the shared facts. A script finds the commit that first holds each task's change and the stop it was made
+  at, and the judge reads what each question asked for and each reply allowed. `read` names what else moved in every
+  repeat, from the scorer's `moved`. Under `manual`, one question for the commit and the next step breaks the order.
 
 ### `[x]` **3.3 Add the design conversation, with a second request — D1.2, D1.3, D1.5, D2.1**
 
