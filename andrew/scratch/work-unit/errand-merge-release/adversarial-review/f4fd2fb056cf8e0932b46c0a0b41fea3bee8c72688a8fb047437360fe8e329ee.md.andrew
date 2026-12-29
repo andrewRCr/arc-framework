@@ -1,0 +1,230 @@
+findings:
+  - title: The first approval has no settled binding to the change the person saw
+    severity: critical
+    locus: ".arc/active/current/draft-errand-merge-release.md:44–54,69–77,210–211"
+    evidence: >-
+      The draft says the verb writes the approval when given, with the head committed from that gate.
+      .arc/system/workflows/arc/supplemental/run-errand.md:159–177 puts the gate before the commit and permits several commits from one increment.
+      .arc/system/methods/code-review.md:89–118 puts the author check's approval before applying its fixes and expressly creates no producer record.
+    rationale: >-
+      A session can end between the answer and the commit, or the proposed change can change before the verb records its head.
+      Recording whatever head exists afterwards and binding the answer to the work shown before committing give different merge authority.
+      The same problem recurs when an author check renews the approval for fixes yet to be made.
+      Settle what witnesses the approved change and when an interrupted or changed execution loses the approval.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design. design-audit efficacy, mechanism validity and failure modes.
+      The promise that the CLI establishes the approval's reach independently of session memory lacks its starting evidence.
+
+  - title: A recorded fix's two heads do not establish that every intervening change was approved
+    severity: critical
+    locus: ".arc/active/current/draft-errand-merge-release.md:50–56,69–77"
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/core/fix-authorization.ts consumeFixAuthorization checks target coordinates and records the old and new heads.
+      packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts verifiedFixProof and persistErrandResponse bind the check evidence and resulting target.
+      Neither proves the scope of every intervening commit.
+      In refs/arc/history/work/110911c8-3bd6-40ae-946f-6a0eab8d600d, disposition set 9b6e01df records performance from 7bfa48b75c to 443885b472.
+      The intervening e221792e2d names that set, while 443885b472 identifies itself as standalone maintenance.
+      The archive probe found five performance intervals spanning multiple first-parent commits.
+    rationale: >-
+      Treating a performance interval as one authorized step can carry an additional change that had no merge approval.
+      Requiring each commit to be independently accounted for can reject the same interval.
+      A later review establishes coverage, not the person's approval of the additional work.
+      Decide which transitions the evidence warrants and require a fresh merge ask where it cannot establish that reach.
+    fails: >-
+      source-grounding behavior-grade and design-audit efficacy. The proposed proof of what the approval covers relies on a stronger property than the records establish.
+
+  - title: A stop that changes no head can disappear before the merge command sees it
+    severity: critical
+    locus: ".arc/active/current/draft-errand-merge-release.md:57–61,69–77,107–117,189–190"
+    evidence: >-
+      The draft ends approval permanently at a host-review direction, writes nothing before showing an ask, and limits unseen asks to the author check and unrecorded review runs.
+      .arc/system/workflows/arc/supplemental/run-errand.md:349–360 requires direction to dismiss or request re-review.
+      packages/arc-framework/src/scripts/review-gate/hosts/github/host-review.ts hostReviewStatus reads the current decision and latest opinionated reviews.
+      Dismissed or superseded reviews can cease to block at the same head.
+      packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts responseBlockers covers producer findings and unperformed fixes, not that direction.
+    rationale: >-
+      The session can stop with a direction outstanding, the host can clear the review, and a resumed merge can find the original approved head and every condition satisfied.
+      The same loss is possible when a transient failed condition prompts a merge ask and clears before the reply.
+      Decide how the first step preserves an ending stop across re-entry, or explicitly narrow the guarantee and account for the additional exposure.
+    fails: >-
+      design-audit efficacy and failure modes. assess-design-proportionality adequacy-regression.
+      A durable withdrawal at the relevant stop is a smaller credible alternative to recording every displayed ask.
+
+  - title: The stop rules omit manual release stops and conflict at a findings ask carrying a ceiling choice
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:44–62"
+    evidence: >-
+      .arc/system/rules/DEV-RULES.ARC.md:114–121,165–168 and .arc/reference/strategies/arc/strategy-integration.md:169–170 retain separate manual commit and push stops, the default settings.
+      .arc/system/methods/code-review.md:300–308,320–345 puts the last allowed pass's ceiling choice in the findings ask.
+      packages/arc-framework/src/scripts/review-gate/runtime/approval-policy-request.ts offeredCeiling composes that offer when the proposed set contains a fix.
+      The draft renews approval at findings asks and ends it permanently at ceiling choices.
+    rationale: >-
+      One implementation would end approval at the first manual commit or push, another would preserve it through both, and the ordinary combined findings and ceiling answer has two opposing rules.
+      Settle which decisions end approval irrespective of the ask carrying them, including release settings.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design. source-grounding propagation and complete-list checks.
+      The distinction materially changes which Errands can use the feature.
+
+  - title: The advance approval omits the merge target and host policy from its binding
+    severity: critical
+    locus: ".arc/active/current/draft-errand-merge-release.md:44–49,78–92,152–161"
+    evidence: >-
+      .arc/reference/adr/adr-051-land-changes-through-one-head-bound-sequence.md:147 and .arc/reference/strategies/arc/strategy-integration.md:156–159 bind approval to the head, target, method and host policy.
+      packages/arc-framework/src/scripts/integration/errand-merge.ts:54–71,665–686,1121–1147 compares those coordinates against the supplied request.
+      packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts errandMergeContinuation constructs that request at the final head.
+      packages/arc-framework/src/scripts/review-gate/merge-method.ts:108 computes the policy fingerprint from the repository, allowed methods and stack position.
+      The draft freezes only the paths, size and chosen method alongside the approved change.
+    rationale: >-
+      The same method can remain allowed while host policy changes.
+      A fresh request can also match a replacement pull request or a changed destination without proving that the early answer covered it.
+      Decide what destination and policy the person authorizes before publication, how the later pull request becomes bound, and which changes require a new answer.
+    fails: >-
+      design-audit efficacy and system coherence. assess-draft-readiness criterion 1, needs-design.
+      Revalidating a newly composed request cannot establish that an earlier approval covered its coordinates.
+
+  - title: Withdrawal can be lost through ordinary Errand record conflict resolution
+    severity: critical
+    locus: ".arc/active/current/draft-errand-merge-release.md:47–49,107–111,146–150"
+    evidence: >-
+      packages/arc-framework/src/lib/store/registry.ts:94 makes work-item/record a single-writer record.
+      packages/arc-framework/src/lib/store/ref/sync-records.ts reconcileSyncRecords and chooseRecord keep the published side of a competing whole-record write and file the alternative.
+      packages/arc-framework/src/lib/errand/store-terminal-basis.ts validateSubject refuses while conflicts remain.
+      packages/arc-framework/src/lib/store/ref/conflict-command.ts runRefConflict permits the retained alternative to be discarded.
+      review-inputs/spec-autonomy-levels.md D2.3 and success criterion 29 explicitly preserve withdrawal independently of the winning grant copy.
+    rationale: >-
+      A concurrent Errand update retaining the approval can win over a withdrawal.
+      After the conflict is discarded, that old approval can again appear usable.
+      The draft promises that withdrawal stops the next merge, but the first step has neither the grant's independent end record nor an equivalent restriction on where withdrawal takes effect.
+      Settle the cross-clone and conflict semantics, including what remains true after synchronization.
+    fails: >-
+      design-audit efficacy and failure modes. assess-design-proportionality adequacy-regression.
+      A credible baseline is to restrict authority to an identified running clone and fail closed on an uncertain transfer, or preserve withdrawal independently of the conflicting primary.
+
+  - title: The historical replay cannot establish the proposed positive review condition
+    severity: critical
+    locus: ".arc/active/current/draft-errand-merge-release.md:28–34,78–84,126–141"
+    evidence: >-
+      review-probes/archive.py found 246 archived Errands with 474 outcomes, 297 evidence records, 30 decisions and no review launches under refs/arc/history/work/*.
+      All 158 hosted outcomes lack sealedResult.completion.
+      PR #1599 has the stated clean complete outcome at 8572016676, but no launch.
+      packages/arc-framework/src/lib/store/kinds/review/launch/starting-point.ts readLaunchStartingPoint returns no starting point without active launches, and startingPointForLaunch requires a hosted starting-point completion.
+      packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts derives creditedLook and codeBar from that evidence.
+      .arc/reference/adr/adr-051-land-changes-through-one-head-bound-sequence.md:133–135 expressly excludes older outcomes from credit.
+    rationale: >-
+      The production condition cannot pass those old records on their own.
+      Replaying recorded clean outcomes as credited reviews tests a substitute condition, while applying the real condition to both sides can produce agreement with no eligible merges.
+      The old records also predate the advance approvals.
+      Separate the historical counterfactual and its assumptions from the activation test on genuinely credited reviews, and settle what positive evidence is required to switch on.
+    fails: >-
+      assess-draft-readiness criteria 1 and 2, needs-design. source-grounding behavior-grade and design-audit efficacy.
+      The stated activation test cannot demonstrate the claimed behavior from the named evidence.
+
+  - title: The project hold leaves the lifetime of earlier approvals undecided
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:107–111,205–206"
+    evidence: >-
+      The design says turning the setting off brings a merge ask while it is off.
+      The draft explicitly leaves whether approval outlasts a hold to the specification.
+      review-inputs/spec-autonomy-levels.md D2.3 requires a person's word to resume a suspended grant, while this first step has no grant.
+    rationale: >-
+      With the same unchanged head, switching the setting off and back on could either restore unattended merge authority or require a fresh answer.
+      That is a decision about the person's authority and the project's emergency control.
+      Settle it here, including the case where an ask was already presented during the hold.
+    fails: >-
+      assess-draft-readiness criterion 1, needs-design. The explicit open decision falls within the exception for decisions under For the spec.
+
+  - title: The proposed record adds history-dependent work to projection rebuilds
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:91–92,146–150"
+    evidence: >-
+      packages/arc-framework/src/lib/errand/store-runtime.ts prepareMutation serializes the ordinary Errand record into completed placement on retirement.
+      packages/arc-framework/src/lib/store/projection/refresh-rebuild.ts planProjectionRebuild calls readProjectionInventory in projection/inventory.ts with an unscoped work-item listing at a saved version.
+      packages/arc-framework/src/lib/store/ref/backend.ts:142 routes it through listSnapshotRecords.
+      ref/snapshot-read.ts snapshotView and ref/listing-scope.ts retain the archive refs, and ref/view-state.ts stateFromTrees reads every selected blob.
+      review-inputs/spec-autonomy-levels.md Prerequisites and D2.10 recognize this exposure and require it removed before archiving grants.
+    rationale: >-
+      Retaining the approval and merge evidence on each completed Errand increases bytes read by a full projection refresh with every such completion.
+      Running the eligibility calculation only at merge does not bound that storage cost.
+      Establish the archive-read dependency or a storage boundary that avoids this growth, and state the resulting bound.
+    fails: >-
+      assess-draft-readiness project override, needs-design. .arc/system/rules/DEV-RULES.PROJECT.md:201–208 forbids added work growing with finished units on projection refresh.
+
+  - title: The older-build limit assumes the old CLI can still read the enriched Errand
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:118–121,146–150"
+    evidence: >-
+      packages/arc-framework/src/lib/errand/identity-record.ts:20–58,124–166 defines strict version-three ordinary records and rejects unknown members or versions.
+      packages/arc-framework/src/lib/errand/store-discovery.ts projectRecord turns an invalid record into a diagnostic, and store-terminal-basis.ts validateSubject refuses it.
+      .arc/reference/adr/adr-047-keep-stored-records-readable-across-builds.md § Additions and older builds requires the change to state what the older reader loses.
+      The upstream grant uses separate registered kinds in review-inputs/spec-autonomy-levels.md D2.1.
+    rationale: >-
+      An older checkout that sees the proposed new field can lose access to the Errand itself.
+      An older checkout that has not received the field can still make an unseen stop.
+      These are different compatibility and recovery cases.
+      Decide the rollout boundary and state the actual older-reader consequence for the chosen record shape.
+    fails: >-
+      source-grounding behavior-grade and propagation. design-audit system coherence and failure modes.
+      The cited grant compatibility model does not apply unchanged to a strict existing identity record.
+
+  - title: The rule amendment misses shipped instructions that still require the merge ask or forbid carrying authority
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:152–165"
+    evidence: >-
+      .arc/system/methods/code-review.md:69 preserves the merge ask whatever a result prints, and lines 351–355 prohibit carrying merge authority to a moved head.
+      .arc/system/workflows/arc/supplemental/run-errand.md:203–209 expressly follows that method.
+      .arc/reference/strategies/arc/strategy-integration.md:47,143–145,156–159 places the exact-head and separate-decision rules outside the named Terminal Integration Authority section.
+      .arc/reference/strategies/arc/strategy-workflow-authoring.md:125 also classifies integration as always-stop.
+      The accepted ADR-051 records the existing exact-head decision.
+    rationale: >-
+      A workflow following the proposed CLI result would encounter contrary instructions in its governing method.
+      The new record needs an explicit relationship to the displaced part of ADR-051 and a propagation boundary covering the governing method and strategy rules, including moved heads.
+    fails: >-
+      source-grounding propagation and design-audit system coherence.
+      The listed amendment surface leaves directly governing rules unchanged.
+
+  - title: The overlap limits understate which ordinary edits can escape the last observation
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:93–106"
+    evidence: >-
+      packages/arc-framework/src/lib/git/foreign-artifact-detection.ts committedMatches examines a selected ref, while uncommittedMatches reads a visible local worktree twice and compares its head and status.
+      Neither observes unpushed edits in another clone or later local edits.
+      .arc/system/workflows/arc/supplemental/run-errand.md:341–344 reaches the merge decision on an existing pull request.
+      The draft says the first loss requires unpushed work on two machines and the second requires a push during the host window.
+    rationale: >-
+      The Errand can already be published when a single other machine has an unpushed overlapping edit.
+      A visible local checkout can also acquire an overlapping edit immediately after its last probe without any push.
+      These examples satisfy the stated blind spots under less restrictive circumstances.
+      Correct the accepted exposure and its frequency assumptions without promising an impossible atomic observation.
+    fails: >-
+      assess-design-proportionality, what the system cannot observe. design-audit load-bearing assumptions.
+      The proposed limit relies on inaccurate descriptions of when the loss occurs.
+
+  - title: The archived merge denominator does not reproduce on the supplied base
+    severity: minor
+    locus: ".arc/active/current/draft-errand-merge-release.md:66–68"
+    evidence: >-
+      review-probes/archive.py matched the archived Errand branches against first-parent merges of ad585f18561bc7a780fe2df79862093b30b2d0a9, also the tip of origin/main.
+      The inclusive December 2–29 Central calendar window contains 221 matching Errand merges and 13 other pull-request merges.
+      The 28 Errands with a standalone code-review commit lacking a disposition-set line do reproduce.
+    rationale: >-
+      The denominator of 224 needs a reproducible selection rule or correction.
+      The difference does not overturn the observation that author-check fixes occur often enough to consider.
+    fails: >-
+      source-grounding minor. The supporting historical count differs from the supplied source without changing the design's direction.
+
+withstood:
+  - >-
+    The distinction between positive review credit and absence of a merge refusal is supported.
+    packages/arc-framework/src/scripts/integration/errand-merge-composition.ts skips closure for a store without off-branch state, and packages/arc-framework/src/scripts/review-gate/status-errand.ts readErrandRoutedObligation can return settled with review switched off.
+    The proposed exclusion of accepted stops and disabled review addresses real differences.
+  - >-
+    The first-look findings comparison reproduces when selecting the earliest standard-lane outcome per archived Errand by the stored ending date.
+    The archive also confirms PR #1599's clean, complete hosted result at its merged head.
+  - >-
+    Reusing the overlap machinery with a stronger completeness requirement is proportionate.
+    packages/arc-framework/src/lib/git/in-flight-store.ts derives membership without fetching, and packages/arc-framework/src/lib/errand/store-overlap.ts returns reachable independently of that acquisition.
+    The draft correctly rejects an empty overlap list as sufficient evidence.
+  - >-
+    The allocation of the queue-based second step, the exclusion of Errands that have had a grant from the change-gate offer, and the future confirmation condition agree with review-inputs/cohort-approval-flow-refinement.md, review-inputs/spec-autonomy-levels.md D3.11 and review-inputs/draft-merge-confirmation.md.
+
+verdict: "Andrew, the artifact is not ready to formalize. Independent runner at artifact scope, no session files loaded. The live inbound count was unverifiable because this clone contains only archived work refs."
