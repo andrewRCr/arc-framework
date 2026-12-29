@@ -672,12 +672,9 @@ area and any wait.
 
 - _Goal:_ A later reader finds in one record what each place means, how entries leave it, and why.
 
-    - Load `strategy-adr-methodology.md`. Write the ADR from the rows of the design's decision table that name ADR-053,
-      with the alternatives that were set aside.
-    - `review-orchestration-right-sizing` also adds an ADR. Take the next free number on `main` when this is written,
-      and correct the number in the spec if it is not 053.
-    - ADR-037 and ADR-042 each gain a pointer that says which clause is replaced and that ADR-042's clauses still hold
-      between clones.
+- _Outcome:_ `adr-053-let-an-entrys-place-say-what-was-decided.md`, written `Proposed`, records the eleven decisions the
+  design assigns to it, with the alternatives set aside. It is accepted in the change that merges this work. ADR-037 and
+  ADR-042 each gain a dated amendment naming the clauses it replaces.
 
 ### `[ ]` **6.3 The storage-coupling register**
 
