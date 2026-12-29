@@ -4,7 +4,7 @@ import { defineKindRegistration } from "../registry.js";
 import { ENTRY_CONFIGS, type EntryKind } from "./entry-configs.js";
 import { parseEntryList } from "./entry-list.js";
 
-/** All six production entry grammars. */
+/** every production entry grammar */
 export const ENTRY_REGISTRATIONS = (Object.keys(ENTRY_CONFIGS) as EntryKind[]).map((kind) => defineKindRegistration({ kind, parser: (content) => parseEntryList(content, kind) }));
 
 /** Receipts have independent write-once provenance and no projection. */

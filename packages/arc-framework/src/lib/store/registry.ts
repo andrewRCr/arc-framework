@@ -99,6 +99,8 @@ export const KIND_MECHANISMS = {
   "work-item/description": atRef("errand-<slug>.md", entry(unhomed, ENTRY_CONFIGS["work-item/description"])),
   "work-item/inbound": atRef("inbound-<slug>.md", entry(unhomed, ENTRY_CONFIGS["work-item/inbound"])),
   "work-item/cut-map": atRef("cut-map-<uid>.json", machine(unhomed)),
+  "work-item/autonomy-grant": atRef("autonomy-grant-<uid>.json", machine(unhomed)),
+  "work-item/autonomy-log": atRef("autonomy-log-<uid>.md", entry(unhomed, ENTRY_CONFIGS["work-item/autonomy-log"])),
   "cohort/document": atRef("cohort-<slug>.md", prose({ substrate: "tracked", address: { kind: "cohort-document" } }, { kind: "cohort-document" })),
   "project-inbox/inbox": atRef("ATOMIC-INBOX.md", { ...entry({ substrate: "tracked", address: { kind: "inbox", scope: "project" } }, ENTRY_CONFIGS["project-inbox/inbox"]), projection: { kind: "inbox", scope: "project" } }),
   "review/candidate": atRef("review/candidate-<uid>.json", machine({ substrate: "tracked", address: { kind: "candidate-record" } })),
@@ -117,6 +119,7 @@ export const KIND_MECHANISMS = {
   "personal/document": atRef("<person>/<key>.<person>", prose({ substrate: "personal", finder: "personal-documents" }, "projection-defined")),
   "personal/errand-queue": atRef("<person>/errand-queue-<person>.md.<person>", entry(unhomed, ENTRY_CONFIGS["personal/errand-queue"])),
   "personal/session-context": atRef("<person>/<key>/SESSION-NOTES.md.<person>", { ...prose({ substrate: "personal", address: { kind: "user-document", document: "session-notes" } }, { kind: "user-document", document: "session-notes" }), interim: true }),
+  "personal/autonomy-grant": atRef("<person>/autonomy-grants/<key>.json", machine(unhomed)),
   "claims/groom": atRef("groom-<key>-<person>.json", machine(transient)),
   "claims/housekeep": atRef("housekeep-<key>-<person>.json", machine(transient)),
   "project-machinery/prose": prose(unhomed, "projection-defined"),
@@ -134,6 +137,8 @@ export const KIND_MECHANISMS = {
   "project-inbox/routing-receipt": atRef("receipts/<key>.json", receipt),
   "personal/routing-receipt": atRef("<person>/receipts/<key>.json", receipt),
 } satisfies Record<KindId, KindMechanism>;
+/** text lists no checkout lays as a file; `never` can't say so, since it marks a machine record stored as JSON */
+export const UNLAID_LIST_KINDS: readonly KindId[] = ["personal/errand-queue", "work-item/autonomy-log"];
 
 /** A registered role with a replaceable parser slot and ordered format. */
 export interface KindDefinition extends KindMechanism {
