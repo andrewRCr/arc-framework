@@ -594,26 +594,26 @@ and each of the five measures has its file.
 
 - _Outcome:_ Mark, rule and number of trials wait for the rehearsal in 5.1.
 
-### `[ ]` **4.6 Fix the population and unit of the five measures from records — D1.10**
+### `[x]` **4.6 Fix the population and unit of the five measures from records — D1.10**
 
 - _Goal:_ What each count takes in, and what it counts, is fixed before anyone has seen its number.
 
-    - `[ ]` **4.6.a What each stop's reply was**
+    - `[x]` **4.6.a What each stop's reply was**
         - Stops for understanding are marked by what the turn shows and never judged by the reply. For the one after a
           task, the size and form of what was shown are recorded.
 
-    - `[ ]` **4.6.b What an independent read of the success criteria adds**
+    - `[x]` **4.6.b What an independent read of the success criteria adds**
         - The walk is the verifying session's own, read from that session, and is classed by whether the session had
           built the work.
 
-    - `[ ]` **4.6.c What review findings were worth**
+    - `[x]` **4.6.c What review findings were worth**
         - Sorted by what a finding would have led to. At most 100 of a kind are read, picked by a hash of their keys.
 
-    - `[ ]` **4.6.d Whether a fresh reader can answer why something was done**
+    - `[x]` **4.6.d Whether a fresh reader can answer why something was done**
         - Twenty questions about four units, with four readings and four judge calls: about 3.5 million tokens, under a
           cap of 4 million.
 
-    - `[ ]` **4.6.e What a planning fix check found, and whether the repair had caused it**
+    - `[x]` **4.6.e What a planning fix check found, and whether the repair had caused it**
         - One round is one item. A finding counts when it was critical or major after checking, whatever was decided
           about it.
 
