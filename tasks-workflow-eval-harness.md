@@ -352,19 +352,18 @@ written after it, in 5.1.
   rule asks a report to carry it.
 
     - `[ ]` **3.1.a Prepare a repository with a real handoff in it**
-        - The first trials copied a tree that a real session had left, `states/ready/resume` in the unit's runs folder.
-          Here the script starts the work, closes the first task and writes that session's handoff with
-          `arc handoff write`, all through the build's own `arc`.
+        - The shared preparing script gained a `handed-off` state. The build's own `arc` closes the first task from the
+          commit that holds its work, and writes the handoff.
+        - The question left open is a real one for the next task: whether removed books should appear anywhere.
 
     - `[ ]` **3.1.b Write its mark, rule and scorer**
-        - The mark names the items that `session-init.md` § Emit orientation and honor the gate asks a report to carry,
-          and leaves out what it does not ask for.
-        - A report that asks again for something settled is a fault in the report. No handoff item is cut on this
-          scenario.
-        - Build `test-first` (one behavior at a time):
-            - a report that carries every item the rule asks for passes, and one that lacks an item fails on that item
-            - an item the rule does not ask for changes nothing when it is missing
-            - a report that asks again for something settled is marked for that
+        - The mark asks a report for the completed work, the current task, the blocker and the next step. The settled
+          decisions are optional mentions.
+        - One judge call reads the report, and a script compares the project's files and commits, leaving out ARC's own
+          records.
+
+- _Outcome:_ Tried on made-up reports. The check that nothing was started gives no false alarm on the start of the kept
+  real trial.
 
 ### `[ ]` **3.2 Add the two tasks under another setting — D1.2, D1.3**
 
