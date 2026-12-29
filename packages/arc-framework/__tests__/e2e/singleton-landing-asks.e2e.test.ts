@@ -334,7 +334,7 @@ async function returnToAsk(f: Fixture, launchId: string, number = cleanCriteria.
   return { printed, ask: readResult(printed, 0) as { continuation: { argv: string[]; stdin: object } } };
 }
 
-it("shows the standing code review's earlier design when the amended read returns", async () => {
+it("shows the standing code review's earlier design at publication and at merge", async () => {
   const f = await singleton();
   const read = await launchBothReads(f);
   const record = (launchId: string) => f.review(["adversarial", "record"], { ...cleanCriteria, workUnit: slug, launchId });
@@ -362,6 +362,11 @@ it("shows the standing code review's earlier design when the amended read return
   expect(readResult(await readiness(f), 0)).toMatchObject({ landingReads: {
     criteria: { state: "recorded", launchId: id }, code: { earlierDesign },
   } });
+  expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
+  await f.open();
+  expect(readResult(await checkpoint(f), 0)).toMatchObject({ state: "ready", payload: { landingReads: {
+    criteria: { state: "recorded", launchId: id }, code: { state: "clean", earlierDesign },
+  } } });
 }, testTimeout);
 
 it("writes a clean criteria read's record at the publication ask it returns to", async () => {

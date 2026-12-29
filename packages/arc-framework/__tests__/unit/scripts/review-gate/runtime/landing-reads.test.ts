@@ -9,7 +9,7 @@ import { createReviewOutcomePort } from "../../../../../src/lib/store/kinds/revi
 import { ReviewOutcomeSchema } from "../../../../../src/lib/store/kinds/review/outcome/schema.js";
 import { createReviewTarget } from "../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
 import type { ReviewLaunch } from "../../../../../src/lib/store/kinds/review/launch/schema.js";
-import { readLandingReads } from "../../../../../src/scripts/review-gate/runtime/landing-reads.js";
+import { readLandingReads, readMergeLandingReads } from "../../../../../src/scripts/review-gate/runtime/landing-reads.js";
 import { localOutcome } from "../../../../fixtures/review-outcome.js";
 import { createLifecycleHarness } from "../../../../helpers/store/lifecycle-harness.js";
 
@@ -74,7 +74,7 @@ it("defers the marks while publication records its returned bounded fix read", a
     .toHaveProperty("criteriaMarksOwed", true);
 });
 
-async function localLook(outcome: "clean" | "terminal-failure") {
+async function localLook(outcome: "clean" | "terminal-failure", extras: Partial<Launch> = {}) {
   const { launch, uid, ...input } = await fixture();
   const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
     repositoryId, baseRef: "main", headSha, headTree: headSha, diffBaseSha: moved, diffBaseTree: moved });
@@ -85,8 +85,8 @@ async function localLook(outcome: "clean" | "terminal-failure") {
   const requestId = reviewOutcomeLaunchRequestId(result);
   if (requestId === null) throw new Error("Expected a local request");
   const written = await launch(headSha, { codeRead: { kind: "local", logicalPass: 1, retryGeneration: 0,
-    requestId, baseTipSha: moved, orderedRead: null } });
-  return { input: { ...input, headSha }, launchId: written.value.id, result };
+    requestId, baseTipSha: moved, orderedRead: null }, ...extras });
+  return { input: { ...input, headSha }, launch, launchId: written.value.id, result };
 }
 
 it("shows a cancelled dispatch as cancelled after its receiptless ending", async () => {
@@ -96,6 +96,22 @@ it("shows a cancelled dispatch as cancelled after its receiptless ending", async
   expect(await readLandingReads(input)).toMatchObject({ code: { state: "failed", launchId } });
   const closure = { blockers: [], retired: [], cancelled: [{ launchId, headSha, operationId: result.attemptId }] };
   expect(await readLandingReads({ ...input, closure })).toMatchObject({ code: { state: "cancelled", launchId } });
+});
+
+it("shows the merge ask's reads where the design an earlier review was given can't be read", async () => {
+  const { input, launch, launchId, result } = await localLook("clean", { criteriaRead: { baseTipSha: moved, diffBaseSha: moved } });
+  await createReviewOutcomePort(input.store, input.owner).create(result);
+  await recordLocalResultConfirmation(input.store, input.owner, result, new Date().toISOString());
+  // the design changed at the same head, and the amended launch names versions this store does not hold
+  const missing = `sha256:${"0".repeat(64)}` as Launch["artifacts"]["taskList"];
+  const amended = await launch(headSha, { criteriaRead: { baseTipSha: moved, diffBaseSha: moved },
+    artifacts: { design: [{ part: "spec", version: missing }], taskList: missing } });
+  const ask = { ...input, returnedCriteriaLaunch: amended.value.id,
+    checkout: { cwd: process.cwd(), exec: () => Promise.reject(new Error("no checkout")) } };
+  await expect(readLandingReads(ask)).rejects.toThrow();
+  const reads = await readMergeLandingReads(ask);
+  expect(reads).toMatchObject({ criteria: { state: "returned", launchId: amended.value.id }, code: { state: "clean", launchId } });
+  expect(reads?.code).not.toHaveProperty("earlierDesign");
 });
 
 it("shows an attested read as unfinished until its receipt is confirmed", async () => {

@@ -122,6 +122,14 @@ interface LandingReadInput {
   returnedCriteriaLaunch?: string;
 }
 
+/**
+ * read what the merge ask shows. the design an earlier review was given is a note beside its result, so a failure to read
+ * that note leaves it out and holds no merge.
+ */
+export function readMergeLandingReads(input: LandingReadInput): Promise<LandingReads | null> {
+  return readLandingReads(input).catch(() => readLandingReads({ ...input, checkout: undefined }));
+}
+
 /** whether every criterion is owed a new mark at this head */
 export async function owesCriteriaMarks(launch: SingletonLaunch, { store, owner, headSha }: Pick<LandingReadInput, "store" | "owner" | "headSha">,
   closure?: Pick<ReviewClosure, "acceptedStop" | "comparison">): Promise<boolean> {

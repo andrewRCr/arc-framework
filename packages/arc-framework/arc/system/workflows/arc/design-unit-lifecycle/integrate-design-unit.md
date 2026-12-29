@@ -387,14 +387,15 @@ on the host.
 > `integration-interlock`: Stop after the ready evidence and `hostReview` read. Surface each, the candidate-tail diff
 > with the removed review copy named rather than diffed, the composed Release Notes entry and any Completion Notes, a
 > base merge or accepted stop not yet disclosed, and the Owner direction obtained for any `hostReview` blocker. On a
-> singleton, add `payload.landingReads`: each criterion's mark, whether every criterion is owed a new one, and each
-> read's result, state or reason for being skipped. With a Delivery Plan, add Step 2's review applicability calls and
-> targeted verification, the approved responses already performed there and the final dispositions carried by the
-> checkpointed settlement plan. State that completed responses are not re-approved at this gate; approval executes the
-> exact remaining plan, settles the review-response channel — hosted settlement already ran at Step 2 — ends review, and
-> authorizes merge of the checkpointed head and, under `with-integration`, the archive that follows the confirmed merge.
-> Approval authorizes that exact request; it does not satisfy required checks and is not an instruction to invoke merge
-> this turn while those checks are pending. Close with `Approve (or redirect)?`.
+> singleton, add `payload.landingReads`: each criterion's mark, whether every criterion is owed a new one, each read's
+> result, state or reason for being skipped, and from `code.earlierDesign` any earlier design the standing code review
+> was given. With a Delivery Plan, add Step 2's review applicability calls and targeted verification, the
+> approved responses already performed there and the final dispositions carried by the checkpointed settlement plan.
+> State that completed responses are not re-approved at this gate; approval executes the exact remaining plan, settles
+> the review-response channel — hosted settlement already ran at Step 2 — ends review, and authorizes merge of the
+> checkpointed head and, under `with-integration`, the archive that follows the confirmed merge. Approval authorizes
+> that exact request; it does not satisfy required checks and is not an instruction to invoke merge this turn while
+> those checks are pending. Close with `Approve (or redirect)?`.
 
 The Owner may take another complete pass here instead. On a singleton, record that choice as [verification's publication
 ask][verify-publish] does, then settle the pass by Step 2.
