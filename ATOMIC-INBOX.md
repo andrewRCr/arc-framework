@@ -4198,6 +4198,8 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `19026383`
+- _Kind:_ Fix
+- _Area:_ Session start and status
 
 - _Observation:_ Sessions often report that they ran the recovery audit late, after more edits, commits or reviews, when
   they ran it first. Of 84 compactions since the tool hold landed (#1655), 81 had no held-type call before the audit.
