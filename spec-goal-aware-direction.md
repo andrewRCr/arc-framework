@@ -770,10 +770,11 @@ One design unit, in seven phases. Each of the first six closes with something th
 
 This stays one design unit. No part is useful to a user without phases 1 to 3, and the personal document shares its
 shape, storage rule and commands with the project's, so the parts are one concern. The change is forecast at about
-12,000 changed lines, more than half of them tests. That is too big to review in one sitting and is reviewed in chunks.
-It is not too big to plan. The seam a cut would follow is between showing the document (phases 1 to 3) and writing it by
-command (phases 4 and 5). A cut there would add a second round of reviews and approvals, and would leave the first half
-with delivered entries that nobody removes, although their removal is what bounds its cost.
+12,000 changed lines, more than half of them tests. That is past the size, about 10,000, at which this project decides
+whether to split and does not assume it, and the decision is to keep the unit whole. The size makes it too big to review
+in one sitting, not too big to plan, so its code is reviewed in chunks. A split would fall between showing the document
+(phases 1 to 3) and writing it by command (phases 4 and 5). It would add a second round of reviews and approvals, and
+would leave the first half with delivered entries that nobody removes, although their removal is what bounds its cost.
 
 ## Alternatives & Rationale
 
