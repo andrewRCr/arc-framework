@@ -4210,6 +4210,9 @@
 
 - _Created:_ `2026-12-29`
 - _Id:_ `1ee08595`
+- _Kind:_ Fix
+- _Area:_ Review
+- _Waits on:_ the open Errand `findings-report-tables`, which changes the same response files
 
 - _Observation:_ When a local read's findings are all declined, `arc review respond -` returns `settled / reduce` and prints
   the `arc review reduce -` request to run next. That request holds only `operationId`. In a repository that keeps its
