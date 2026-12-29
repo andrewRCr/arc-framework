@@ -265,17 +265,36 @@ async function integrateLefthook(
   readFile: ReadFileFn,
   writeFile: WriteFileFn,
 ): Promise<string[]> {
-  const content = await readFile(configPath);
-  const config = readYaml(content) as LefthookConfig;
+  return addEntries(configPath, LEFTHOOK_ENTRIES, (config) => {
+    let changed = false;
+    for (const [event, name, command] of ARC_LEFTHOOK_COMMANDS) {
+      const section = config[event] ||= {}, commands = section.commands ||= {};
+      if (commands[name]) continue;
+      commands[name] = command;
+      changed = true;
+    }
+    return changed;
+  }, readFile, writeFile);
+}
 
-  let changed = false;
-  for (const [event, name, command] of ARC_LEFTHOOK_COMMANDS) {
-    const section = config[event] ||= {}, commands = section.commands ||= {};
-    if (commands[name]) continue;
-    commands[name] = command;
-    changed = true;
+/**
+ * add ARC's entries to a configuration
+ * @param want - puts them in the parsed content and says whether any was missing
+ * @returns nothing when they are there; otherwise the entries to add by hand, with the file left as it was
+ */
+async function addEntries(
+  configPath: string, entries: Record<string, unknown>, want: (config: LefthookConfig & PreCommitConfig) => boolean,
+  readFile: ReadFileFn, writeFile: WriteFileFn,
+): Promise<string[]> {
+  const content = await readFile(configPath), config = readYaml(content) as LefthookConfig & PreCommitConfig;
+  let changed: boolean;
+  try {
+    changed = want(config);
+  } catch {
+    // the file holds something other than the lists and maps its manager reads, such as an entry left blank
+    return [manualEntries(configPath, entries)];
   }
-  return changed ? writeOrReport(configPath, content, config, LEFTHOOK_ENTRIES, writeFile) : [];
+  return changed ? writeOrReport(configPath, content, config, entries, writeFile) : [];
 }
 
 /**
@@ -290,8 +309,12 @@ async function writeOrReport(
     await writeFile(configPath, updated);
     return [];
   }
-  return [`${configPath}: ARC only adds lines to this file, and its hook entries need another kind of change, so it was left as it is. `
-    + `Edit it so that its ARC entries match these, apart from what you changed on purpose:\n\n${yaml.dump(entries, { lineWidth: -1, noRefs: true })}`];
+  return [manualEntries(configPath, entries)];
+}
+
+function manualEntries(configPath: string, entries: Record<string, unknown>): string {
+  return `${configPath}: ARC only adds lines to this file, and its hook entries need another kind of change, so it was left as it is. `
+    + `Edit it so that its ARC entries match these, apart from what you changed on purpose:\n\n${yaml.dump(entries, { lineWidth: -1, noRefs: true })}`;
 }
 
 // -- Pre-commit --
@@ -365,37 +388,28 @@ async function integratePreCommit(
   readFile: ReadFileFn,
   writeFile: WriteFileFn,
 ): Promise<string[]> {
-  const content = await readFile(configPath);
-  const config = readYaml(content) as PreCommitConfig;
+  let install = true as boolean;
+  const report = await addEntries(configPath, PRE_COMMIT_ENTRIES, (config) => {
+    const repos = config.repos ||= [];
 
-  if (!config.repos) {
-    config.repos = [];
-  }
+    // find the first local repo entry, or create one
+    let localRepo = repos.find((r) => r.repo === "local");
+    if (!localRepo) {
+      localRepo = { repo: "local", hooks: [] };
+      repos.push(localRepo);
+    }
+    const hooks = localRepo.hooks ||= [];
 
-  // Find existing local repo entry, or create one
-  let localRepo = config.repos.find((r) => r.repo === "local");
-  if (!localRepo) {
-    localRepo = { repo: "local", hooks: [] };
-    config.repos.push(localRepo);
-  }
-  if (!Array.isArray(localRepo.hooks)) {
-    localRepo.hooks = [];
-  }
+    const previousHookTypes = config.default_install_hook_types ?? ["pre-commit"];
+    const hookTypes = [...previousHookTypes, ...ARC_HOOK_TYPES.filter(type => !previousHookTypes.includes(type))];
+    install = config.default_install_hook_types === undefined || hookTypes.length !== previousHookTypes.length;
+    if (install) config.default_install_hook_types = hookTypes;
 
-  const previousHookTypes = config.default_install_hook_types ?? ["pre-commit"];
-  const hookTypes = [...previousHookTypes, ...ARC_HOOK_TYPES.filter(type => !previousHookTypes.includes(type))];
-  const hookTypesChanged = config.default_install_hook_types === undefined
-    || hookTypes.length !== previousHookTypes.length;
-  if (hookTypesChanged) config.default_install_hook_types = hookTypes;
-  let changed = hookTypesChanged;
-
-  const held = config.repos.flatMap(({ repo, hooks }) => repo === "local" ? hooks ?? [] : []);
-  for (const hook of ARC_PRE_COMMIT_HOOKS) {
-    if (held.some(({ id }) => id === hook.id)) continue;
-    localRepo.hooks.push(hook);
-    changed = true;
-  }
-
-  const report = changed ? await writeOrReport(configPath, content, config, PRE_COMMIT_ENTRIES, writeFile) : [];
-  return hookTypesChanged ? [...report, "Run pre-commit install to activate the configured Git hook types."] : report;
+    // spreading refuses hooks that aren't a list, which would otherwise count as one hook
+    const held = repos.flatMap(({ repo, hooks: own }) => repo === "local" ? [...own ?? []] : []);
+    const missing = ARC_PRE_COMMIT_HOOKS.filter(({ id }) => !held.some((hook) => hook.id === id));
+    hooks.push(...missing);
+    return install || missing.length > 0;
+  }, readFile, writeFile);
+  return install ? [...report, "Run pre-commit install to activate the configured Git hook types."] : report;
 }

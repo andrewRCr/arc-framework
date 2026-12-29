@@ -136,10 +136,15 @@ function wholeLines(document: Document, text: string, at: number, lines: readonl
   return { at, text: `${unfinished ? newline : ""}${lines.map((line) => line + newline).join("")}` };
 }
 
-/** whether the file ends inside a block of text, where a final line break would become part of what the block says */
+/**
+ * whether the file ends inside a block of text, where a final line break would become part of what the block says. a
+ * block marked `-` drops its final line break, so it can take one.
+ */
 function endsInBlock(document: Document, text: string): boolean {
   let found = false;
-  visit(document, { Scalar: (_, { type, range }) => { found ||= type?.startsWith("BLOCK") === true && range?.[1] === text.length; } });
+  visit(document, { Scalar: (_, { type, range }) => {
+    found ||= type?.startsWith("BLOCK") === true && range?.[1] === text.length && !/^.\d?-/u.test(text.slice(range[0]));
+  } });
   return found;
 }
 
@@ -189,4 +194,3 @@ function startOf(node: unknown): number | null {
 function isRecord(value: unknown): value is YamlRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-

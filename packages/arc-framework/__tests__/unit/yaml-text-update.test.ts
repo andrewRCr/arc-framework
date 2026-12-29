@@ -17,6 +17,8 @@ describe("addToYamlText", () => {
     { name: "an entry that holds nothing", text: lines("a:   # later", "b: 1"), wanted: { a: { c: 2 }, b: 1 }, result: lines("a:   # later", "  c: 2", "b: 1") },
     { name: "an empty map in braces", text: lines("a: {}  # none", "b: 1"), wanted: { a: { c: 2 }, b: 1 }, result: lines("a:  # none", "  c: 2", "b: 1") },
     { name: "an empty list in brackets", text: lines("a: []"), wanted: { a: [{ c: 2 }] }, result: lines("a:", "  - c: 2") },
+    ...["|-", ">-", "|2-"].map((style) => ({ name: `a file that ends inside a ${style} block`, text: `a:\n  b: ${style}\n    c`, wanted: { a: { b: "c" }, d: 1 },
+      result: lines("a:", `  b: ${style}`, "    c", "d: 1") })),
     { name: "a list written on one line", text: lines("a: [x, 'y',]  # two"), wanted: { a: ["x", "y", "z"] }, result: lines("a: [x, 'y', z,]  # two") },
     { name: "a list level with its key", text: lines("a:", "- x", "b: 1"), wanted: { a: ["x", { c: 2, d: 3 }], b: 1 }, result: lines("a:", "- x", "- c: 2", "  d: 3", "b: 1") },
     { name: "a list whose items start on the next line", text: lines("a:", "  -", "    c: 1"), wanted: { a: [{ c: 1 }, { c: 2 }] }, result: lines("a:", "  -", "    c: 1", "  - c: 2") },

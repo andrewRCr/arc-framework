@@ -119,6 +119,19 @@ describe("adding ARC's hooks to a commented configuration", () => {
     expect(file.writes).toBe(0);
   });
 
+  it.each([
+    { name: "a blank repository", detection: preCommit, original: "repos:\n- repo: local\n  hooks: []\n- # disabled\n" },
+    { name: "a blank hook in a later repository", detection: preCommit, original: "repos:\n- repo: local\n  hooks: []\n- repo: local\n  hooks:\n  - # disabled\n" },
+    { name: "one of its hooks outside a list", detection: preCommit, original: "repos:\n- repo: local\n  hooks: []\n- repo: local\n  hooks: {id: arc-pre-push}\n" },
+    { name: "a number for the hook types", detection: preCommit, original: "default_install_hook_types: 1\nrepos: []\n" },
+    { name: "text for a Git event", detection: lefthook, original: "pre-push: none\n" },
+  ])("shows its entries for a file that holds $name", async ({ detection, original }) => {
+    const { file, read, write } = memoryFile(original);
+    const [message = ""] = await integrateHooks(detection, read, write);
+    expect(message).toContain("arc-pre-push");
+    expect(file).toEqual({ content: original, writes: 0 });
+  });
+
   it.each(["[{id: unit}]", "{id: unit}"])("shows its entries whatever shape the hooks have, with %j as its own", async (hooks) => {
     const original = `default_install_hook_types: pre-commit\nrepos:\n- repo: https://example.com/lint\n  hooks: {id: lint}\n- repo: local\n  hooks: ${hooks}\n`;
     const { file, read, write } = memoryFile(original);
