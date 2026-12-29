@@ -1255,7 +1255,7 @@ under 39,000 bytes.
 
 ## **Phase 8:** Verification
 
-### `[ ]` **8.1 Complete verification** — load and follow `verify-design-unit.md`
+### `[x]` **8.1 Complete verification** — load and follow `verify-design-unit.md`
 
 - _Note:_ The build's review follows `spec-review-orchestration-right-sizing.md` § Boundary and build shape: chunks 1A,
   1B and 2 by design decision, a seam read across them, and where chunk 2's review again finds many plan-level problems
