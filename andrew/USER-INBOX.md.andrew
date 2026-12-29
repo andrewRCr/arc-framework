@@ -1026,6 +1026,20 @@
 - _Approach:_ Take one reading of the old store's refs for the check, require the copy to match it, and compare again before the deletion: a conditional delete in the code repository, or a comparison after the separate directory is renamed aside. Settle first how a stopped move is finished; carrying the late changes across was tried and left gaps.
 - _Captured during:_ the state ref undo log Errand's third fix check
 
+### `[ ]` **Print the next command in each `arc review status` result that has one**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `3f9fc00f`
+
+- _Observation:_ Many `arc review status` results name a next action and no command. Some hand over the whole request, as
+  `review-hosted-request` and `review-singleton-local-prepare` do, and leave the session to know which command takes it.
+  `review-continuation-inventory.test.ts` lists each one with its reason.
+- _Approach:_ Go through that list. Where one command carries the step, print it with its input and take the result off
+  the list. Leave the ones where the session supplies a judgment, the person has to choose first, or the caller owns the
+  step. Start once `review-orchestration-right-sizing` has landed, since the list is on its branch.
+- _Captured during:_ `autonomy-levels`' spec amendment. Split from `3b08a78b`, which came from
+  `review-orchestration-right-sizing`.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
