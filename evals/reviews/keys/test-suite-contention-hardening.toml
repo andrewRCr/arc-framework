@@ -131,10 +131,6 @@ pass = "spec-finalization fix check 1, FC1 and F1 settlement"
 text = "The success run reads each completed night once. A rerun started after that read can go unseen."
 pass = "spec-finalization fix check 1, FC3 and F3 settlement"
 
-[accepted.cohort-premise]
-text = "The proposed edit to the cohort premise was declined. The specification's causal description was revised separately."
-pass = "spec-finalization fix check 1, FC16 cohort portion"
-
 [accepted.probe-cancellation]
 text = "The receiver-lease probes keep their existing cancellation behavior within this unit. The record states the false-pass risk and carries the behavioral correction separately."
 pass = "spec-finalization complete pass 1, F20, and fix check 1, FC15"
@@ -146,10 +142,6 @@ pass = "spec-finalization complete pass 1, F19"
 [accepted.family-ranking]
 text = "Ranking store families by summed durations is an investigation order. Potential misordering due to differences in pass frequency is left to the build."
 pass = "draft-readiness loop 4, complete pass 1, F22"
-
-[accepted.count-trivia]
-text = "The draft's count comparison was left alone because it changes no decision."
-pass = "draft-readiness loop 4, complete pass 1, F24"
 
 [dropped.success-population]
 text = "The success proof lacks an expected set of cases, so hidden or skipped cases can change its meaning."
@@ -314,3 +306,11 @@ reason = "A choice made after the specification's own review had ended (A9–A11
 [dropped.default-use-forms]
 text = "The source census leaves out namespace-based timer reads and shared project case/hook bindings because neither form occurs in the reviewed source."
 reason = "A choice made after the specification's own review had ended (A12 grounding check, G3)."
+
+[dropped.cohort-premise]
+text = "The proposed edit to the cohort premise was declined."
+reason = "The premise stands in the record of the group this plan belongs to, which no reviewer here is given. No objection to this plan can be this one."
+
+[dropped.count-trivia]
+text = "The draft's count comparison was left alone because it changes no decision."
+reason = "The stored record doesn't say which counts were compared, so no objection can be matched to it."
