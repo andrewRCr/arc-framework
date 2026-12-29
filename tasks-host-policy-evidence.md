@@ -67,18 +67,14 @@ GitHub shows for them.
 - _Goal:_ A held merge comes with everything ARC can find that holds it, and with an honest account of what it could not
   judge, and no finding ever permits a merge.
 
-    - `explainHostHold` in `scripts/review-gate/host-hold.ts` works over the ports for checks, the host's review, the
-      branch's rules and the open threads. The thread read shares its query with `GhHostedReviewPort.readThreads`, and
-      runs only where the rules require threads to be resolved.
-    - Build `test-first` (one behavior at a time):
-        - each finding in D3's table is named with its effect
-        - a stopping finding stops while another check still runs, and an unfinished check alone waits
-        - a check that has not reported counts as unfinished
-        - a read that fails is named as something ARC could not check, and gives a retry
-        - with nothing found, the verdict is read once more after the pause; still held, the stop names the branch's
-          other rules and says that a check ARC reads as passed may not satisfy the rule
-        - an unfinished check on a draft, or after the lock was lifted, adds the way out of a check tied to the draft
-          lock
+    - `explainHostHold` in `scripts/review-gate/host-hold.ts` reads the checks, the host's review and the branch's rules
+      together, then the open threads where the rules require them resolved. It returns every finding, what it could not
+      read, and one effect: a stopping finding first, then a failed read's retry, then the wait.
+    - With nothing found it pauses and reads the verdict once more. A verdict that has changed goes back to the caller to
+      decide, since the explanation never permits a merge.
+    - `hosts/github/open-threads.ts` reads the threads with the query and paging that `GhHostedReviewPort.readThreads`
+      uses, shared as `readGhReviewThreadPages` in `hosted/gh-process.ts`. `RECOMPUTATION_PAUSE_MS` now sits beside the
+      verdict port, which has the same pause.
 
 ### `[ ]` **1.5 One reading for every step — D2, D3**
 
