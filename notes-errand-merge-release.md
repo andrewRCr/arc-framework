@@ -21,16 +21,15 @@ five decisions replaced it.
   nothing exists yet to record, and it adds a second mechanism and a fresh ask whenever a commit gate changes anything.
   The gap is stated as a limit.
 - **An ending is written before the person is asked.** Letting an ask that changes nothing leave the word standing was
-  simpler and passed six more of the replayed merges, but it reversed the rule that any other stop ends the word, and an
-  ask that moves no head would then leave no trace for the merge command to read.
+  simpler and passed five more of the replayed merges, but it reversed the rule that any other stop ends the word, and
+  an ask that moves no head would then leave no trace for the merge command to read.
 - **Three cases are named:** a release stop neither ends the word nor gives one; a findings ask that carries a ceiling
   choice can give a new word; a hold is a failed condition.
 
 Priced against the replay of 70 recorded merges: the five recorded fixes that span more than one commit are in pull
-requests outside the 70, so the binding decisions move no verdict. Writing an ending before every ask sends six of the
-70 to an ask: four asks to approve a further review pass or its route, which an Errand's review no longer makes, one ask
-to commit and go on to review, and one question of the session's own. 36 of the 70 merge with no ask, and 40 as review
-runs today.
+requests outside the 70, so the binding decisions move no verdict. Writing an ending before every ask sends five of the
+70 to an ask: four asks to approve a further review pass or its route, which an Errand's review no longer makes, and one
+question of the session's own. 37 of the 70 merge with no ask, and 41 as review runs today.
 
 Three known reads still load every file of every finished item, so the step is switched on only once they are narrowed
 (project inbox `725e88ea` and `f9354e0e`) and the cost test finds no other. That is a condition for switching on and not
