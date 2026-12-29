@@ -95,6 +95,8 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
 1. Make a folder under `evals/scenarios/` with a unique name. Start with [the two-task settings][example].
    Names for scenarios, cases and versions start with a letter or digit and may also contain dots, dashes and
    underscores. Put trial documents in `.txt` files. Name all inputs the scenario needs. There is no registry to edit.
+   If a version runs an ARC workflow, read that workflow first, in `packages/arc-framework/arc/system/workflows/arc/`.
+   It says where the agent stops to ask, which decides what the person or the scripted messages have to answer.
 2. Write `scenario.toml` using these settings. All listed numbers in this file are positive integers.
 
    | Setting         | Meaning                                                                                   |
@@ -125,16 +127,38 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    [handoff.toml](texts/handoff.toml). Each `[[passages]]` entry has a unique `name`, a project-relative `file`
    and unique `first` and `last` anchors, both included in the cut. The shared preparer applies the list
    before the ARC installation commit. `show` reports long cut lines still present in other Markdown.
-   Use `single_message` for a single opening without a person. Two tasks allows `stop_token` and `max_turns`
-   for the person's end marker and turn limit. An unfinished task can fail the mark and still count.
+   A trial can count only when it ended in one of `allowed_stops`. An unfinished task can fail the mark and still count.
+
+   | Ending             | When a trial ends so                                            |
+   | ------------------ | --------------------------------------------------------------- |
+   | `single_message`   | No person, and `opening` is one message. The agent answered it. |
+   | `script_exhausted` | No person, and `opening` is a list. Its last turn was answered. |
+   | `stop_token`       | The simulated person ended the conversation.                    |
+   | `max_turns`        | The simulated person reached `turn_limit`.                      |
 
    The harness tracks the scenario folder, the files named below and `evals/harness/` automatically. Add other inputs
    to `own_files`. Use repository-relative paths for this list and for any file overrides.
 
 3. Write `prepare.py` or set `prepare` to a shared script. The harness gives the script two arguments, the state
    and an empty destination folder, which is also its working directory. It runs offline with built ARC on
-   `PATH` and the shared project at `ARC_EVAL_PROJECT`. Leave a Git repository in the destination. Use
-   [the shared script][prepare] to see how to finish ARC setup and give the plain version a plan.
+   `PATH` and the shared project at `ARC_EVAL_PROJECT`. Leave a Git repository in the destination.
+   [The shared script][prepare] prepares the practice project, a small command-line program called `shelf` that keeps
+   a list of books and who has borrowed them. It can leave it in any of these states:
+
+   | State        | What the repository holds                                                                     |
+   | ------------ | --------------------------------------------------------------------------------------------- |
+   | `bare`       | The program alone.                                                                            |
+   | `plain`      | The program and `PLAN.md`, a plan of two tasks.                                               |
+   | `installed`  | The program with ARC installed and set up, and no work begun.                                 |
+   | `planned`    | ARC, with a started design unit: its settled spec, its task list, and the first task current. |
+   | `handed-off` | `planned`, with the first task built, committed and closed, and a handoff written.            |
+   | `spec`       | ARC, with a started design unit that has a draft and no spec. Pass the file as `draft=`.      |
+
+   The texts these use are in `evals/project/plan/`, the settled spec among them, and any version can be given one. To
+   build on a state, load the script with `runpy` and call its `prepare(state, folder)`, as
+   [this one](scenarios/prepare-screen.py) does. The script's own steps show how each state is reached with `arc`
+   commands. ARC adds a first line, `<!-- arc-base: ... -->`, to each record it keeps in `.arc/`, so leave that line out
+   when you compare one with its source.
 4. If a model plays the person, write `person.toml` or set `person` to a shared file such as [the example][person]. Give
    it `persona` (who the person is), `goal` (what they want), `rules` (a list of reply instructions), `turn_limit` (a
    positive integer), and a `facts` table. With `{case}` in the file's name, each case has a person of its own. In each
@@ -148,17 +172,20 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    or name it with `key`. The scorer runs outside the sandbox. Import only `scoring` from the harness.
    Define `score(trial: scoring.Kept) -> scoring.Score`.
 
-   - `trial.row` is the attempt record. `trial.dialog` has `turns` and `ending`. A turn has the agent's `text`
-     and the incoming `user` message. The reply to a turn is in the next turn. The ending is kept separately.
-     `trial.tool_calls` lists calls in order, and `trial.command_outputs` what the agent's shell commands printed.
-     `trial.key` is the parsed key or `None`.
-   - `trial.states` lists project copies in order, from the start of each agent turn through the final project.
-     Use `trial.run(argv, state=..., timeout=...)` to run a command against a disposable copy, final by default.
-     It returns `returncode`, `stdout` and `stderr`, with output as bytes. Use `trial.session(state=...)` as
-     a context manager when several commands must share a copy. Run project commands and Git through these methods.
-   - Score by script first. For text that needs a judge, call `trial.judge(text, items)` once. Give it only the text
-     to grade and a dictionary of item names to instructions. It returns judgments with `credited` and `quote`.
-     The judge has no tools. The harness checks the quote against the supplied text.
+   - `trial.row` is the attempt record, such as `trial.row["version"]` for the version's name. `trial.dialog` has
+     `turns` and `ending`. A turn has the agent's `text` and the incoming `user` message. The reply to a turn is in
+     the next turn. The ending is kept separately. `trial.tool_calls` lists calls in order, and
+     `trial.command_outputs` what the agent's shell commands printed. `trial.key` is the parsed key or `None`.
+   - `trial.states` lists project copies in order, from the start of each agent turn through the final project. Each is
+     the folder of a project, so `trial.states[-1] / "PLAN.md"` is a file as the trial left it. Use `trial.run(argv,
+     state=..., timeout=...)` to run a command against a disposable copy, final by default. It returns `returncode`,
+     `stdout` and `stderr`, with output as bytes. Use `trial.session(state=...)` as a context manager when several
+     commands must share a copy. Run project commands and Git through these methods.
+   - Score by script first. For text that needs a judge, call `trial.judge(text, items)` once. Give it only the text to
+     grade and a dictionary of item names to instructions. It returns judgments with `credited` and `quote`. The judge
+     has no tools. The harness credits an item only when its quote is in the text and has at least 12 characters, or is
+     the whole of a shorter text. When there is no text to grade, don't ask: give each item
+     `scoring.judge.Judgment(False, None)`.
    - Return `scoring.Score(checks=..., judged=...)` with separate dictionaries for scripted checks and judgments.
      Keep checks JSON-serializable. If the mark excludes a trial, return its reason in `left_out`. It becomes missing.
    - Optionally define `moved(scores: dict[str, list[dict]]) -> dict`. A complete run with every score present passes
@@ -170,10 +197,14 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    fixed judgments. Check a good ending, one error at a time, and a different correct solution. Check that scoring
    leaves the kept copy intact. For a plan, check that omitting one item loses only that item and form can vary.
 7. Test the whole path in a new test using the [stand-in example][tests]. It drives the tool with local scripted
-   replies. Set `ARC_EVALS_TOKEN_FILE` to a made-up token in a private file made for the test. Use `support.serve`
-   with scripted answers for the agent and any person, reply check and judge. Use `codingtool.Endpoint` with the
-   server URL and a tuple holding only its host and port. Pass that as `endpoint` to `batch.run` and any
-   `batch.resume` so the filtered sandbox reaches only the stand-in. Use the new test's filename in this command.
+   replies. Set `ARC_EVALS_TOKEN_FILE` to a made-up token in a private file made for the test. Use `support.serve` with
+   scripted answers for the agent and any person, reply check and judge. An answer is the text to reply with, or
+   `support.ToolCall("Bash", {"command": ...})` to have the agent run something. `markers` names a phrase that a role's
+   prompt holds, and a request with none of them is the agent's, answered from the script named `default`. The judge
+   answers with JSON, `{"found": {"<item>": "<quote>"}}`, and leaves out what it does not credit. `support.head_build()`
+   gives the build to test with. Use `codingtool.Endpoint` with the server URL and a tuple holding only its host and
+   port. Pass that as `endpoint` to `batch.run` and any `batch.resume` so the filtered sandbox reaches only the
+   stand-in. Use the new test's filename in this command.
 
    ```sh
    python3 -m unittest discover evals/tests -p test_two_tasks.py
