@@ -189,8 +189,8 @@ code the tasks rest on. The check against the landed code moves to just before t
 The spec had a run follow the log's answer whether or not review stored the choice, so that the build need not wait for
 the change that stores it (`05e567de`). The task list then needed a rule for when that choice is used up, and counting
 passes gives the wrong answer: review counts a hosted pass it refused as spent (`reviewOutcomeSpentCompletePass`). Where
-review stores a choice it already keeps it open until a complete read of that exact request ends (`readHeldPassState`).
-So the build waits for that change and adds no rule of its own.
+review stores a choice, it already decides when that choice is used up (`readHeldPassState`). So the build waits for that
+change and adds no rule of its own.
 
 ## What was cut from the first aim
 
@@ -395,9 +395,15 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
 - **Fix check, round 1:** 9 major and 5 minor, all fixed. Most came from repairs that restated what ARC already decides,
   or that fixed one place and missed another. F7 became A16. F4 put D2.1's sentence back: a build without the new kinds
   gives an Errand's grant and log no file.
-- **Next:** a second fix check of those edits, then pass 2.
+- **Fix check, round 2:** 3 major and 5 minor, all fixed. Three points had drawn a major finding in every look, so each
+  was settled by a rule already there: a run's first span starts where review starts the change, a recovery stop is
+  logged like any other ask, and a concern no ask showed goes in the text a close already relays. Going back to design
+  for them was offered and declined.
+- **Next:** a third fix check of those edits, then pass 2.
 - **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
   `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
   `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
   `cee78c3adad8303b6ff8c6c7d474a5e9592cff496bf52384aa30925be92dbbba.md` and report
-  `60ce409caf41882b4a593a04231e31e6479bbac06d64ceb4099c42716bad364c.md`.
+  `60ce409caf41882b4a593a04231e31e6479bbac06d64ceb4099c42716bad364c.md`; round 2's prompt
+  `da428863b526ea08bec406f8640ce27a8933598860d785772f044153f4176fee.md` and report
+  `f196ae7c28dbde5b7963a1425bde88b8cf2310df1053f9de6c852ada2684928c.md`.
