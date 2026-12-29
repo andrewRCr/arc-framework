@@ -1,23 +1,23 @@
 # Metadata: host-policy-evidence
 
-| **State**  | **Owner** | **Branch** | **Class** | **Priority** |
-| ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Heavy`   | `P1`         |
+| **State** | **Owner** | **Branch**                  | **Class** | **Priority** |
+| --------- | --------- | --------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `feat/host-policy-evidence` | `Heavy`   | `P1`         |
 
 - **Cohort:** `review-protocol-alignment`
-- **Depends On:** `review-orchestration-right-sizing`
+- **Depends On:** [none]
 
 - **Origin:** [internal]
 - **Design:** `spec-host-policy-evidence.md`
 - **Task List:** `tasks-host-policy-evidence.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** After right-sizing lands, recheck the plan, then activate-design-unit Step 1 — pre-condition gate
+- **Next Action:** activate-design-unit Step 4 — Publish the work branch
 
 - **State at Handoff:** `e3c998376bc4d9d327de697e48124f60ce0d51ae`
 - **Commit at Handoff:** `a072d7b51f23f0b1c1939c504eff38c0633885e9`
