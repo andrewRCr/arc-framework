@@ -1,0 +1,129 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The fire-point is draft readiness. Gate question: is this draft ready to formalize into a specification? Apply these
+four rubric methods to the draft, reading each whole first:
+
+- `.arc/system/methods/assess-draft-readiness.md`: its divergence test and the rest of its bar, the project override
+  included.
+- `.arc/system/methods/assess-design-proportionality.md`.
+- `.arc/system/methods/design-audit.md`.
+- `.arc/system/methods/source-grounding.md`, at `artifact` scope.
+
+The draft's `## For the spec` section is context only: do not grade its lines, except where one holds a decision that
+is still open. `.arc/system/workflows/arc/draft-design.md` § What a draft holds says what belongs in a draft.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `.arc/active/current/draft-errand-merge-release.md`: the draft under review. It is not tracked, and was copied into
+  this clone.
+- Its upstream chain, copied into this clone and not tracked:
+  - `review-inputs/spec-autonomy-levels.md`: the specification the draft cites by decision number;
+  - `review-inputs/cohort-approval-flow-refinement.md`: the record of the cohort the draft's unit belongs to;
+  - `review-inputs/draft-merge-confirmation.md`: a sibling unit's draft that the draft cites;
+  - `review-inputs/INBOX.PROJECT.md`: the project inbox, whose entries the draft cites by ID.
+- Key files, not necessarily complete:
+  - `.arc/system/workflows/arc/supplemental/run-errand.md`
+  - `.arc/system/methods/code-review.md`
+  - `.arc/system/rules/DEV-RULES.ARC.md`
+  - `.arc/system/rules/DEV-RULES.PROJECT.md`
+  - `.arc/reference/strategies/arc/strategy-integration.md`
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+  - `.arc/reference/adr/adr-051-land-changes-through-one-head-bound-sequence.md`
+  - `packages/arc-framework/src/scripts/integration/errand-merge.ts`
+  - `packages/arc-framework/src/scripts/integration/errand-merge-composition.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts`
+  - `packages/arc-framework/src/scripts/review-gate/review-closure-schema.ts`
+  - `packages/arc-framework/src/scripts/review-gate/status-errand.ts`
+  - `packages/arc-framework/src/scripts/review-gate/core/disposition-records.ts`
+  - `packages/arc-framework/src/scripts/review-gate/core/advisory-records.ts`
+  - `packages/arc-framework/src/scripts/review-gate/core/review-response-ask.ts`
+  - `packages/arc-framework/src/lib/git/review-comparison.ts`
+  - `packages/arc-framework/src/lib/git/accepted-stop-starting-point.ts`
+  - `packages/arc-framework/src/lib/evidence-applicability/path-treatment.ts`
+  - `packages/arc-framework/src/lib/store/registry.ts`
+  - `packages/arc-framework/src/lib/store/kinds/entry-configs.ts`
+  - `packages/arc-framework/src/lib/store/concurrency/entry-merge.ts`
+  - `packages/arc-framework/src/lib/store/concurrency/entry-order.ts`
+  - `packages/arc-framework/src/lib/store/projection/desired-paths.ts`
+  - `packages/arc-framework/src/lib/store/ref/path-decode.ts`
+  - `packages/arc-framework/src/lib/store/ref/read.ts`
+  - `packages/arc-framework/src/lib/store/ref/view-state.ts`
+  - `packages/arc-framework/src/lib/errand/store-overlap.ts`
+  - `packages/arc-framework/src/lib/git/foreign-artifact-detection.ts`
+  - `packages/arc-framework/src/lib/git/in-flight-store.ts`
+  - `packages/arc-framework/src/handlers/errand.ts`
+- Stored records of archived Errands are in this clone under `refs/arc/history/work/*`. Each ref's tree holds the
+  Errand's `errand-*.json` and, where it was reviewed, `review/outcome-*.json`.
+- The raw records of the replay the draft cites, the Errand runner's session log among them, are not in this clone.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass one of a new review loop. `review-inputs/ended-loop-pass-1-report.md` holds the findings of an earlier
+loop over this draft, exactly as that loop's reviewer returned them. That loop has ended, and the draft has been
+rewritten since. They are the ended loop's findings: context, and not your search frontier. The file says nothing of
+what was done about any of them.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope (artifact), the runner
+                #   (author | separation-failure | independent, by source-grounding.md § Runner), and any
+                #   session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+How this run works:
+
+- You are in a disposable clone, detached at commit `dc14860f0fbf4f787fce62a20c541dc3d2cbbd47`. Change no file under
+  review. Write only under `review-probes/`, for probe scripts and working notes.
+- Give every path relative to the clone's root, never an absolute path.
+- Run focused probes only, such as reading stored records or tracing a code path. Run no test tier or suite.
+- Keep working notes in `review-probes/notes.md` as you go, so a stopped run still leaves findings. Your final message
+  is the report, in the shape above and nothing else.
+- Advisor: none. Do the work yourself; do not delegate.
