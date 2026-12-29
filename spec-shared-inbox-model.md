@@ -388,13 +388,16 @@ A removal takes a kind and a reason of one line, at most 300 characters.
 
 A partial Errand's close removes its entry as `done`, with the Errand's name as the reason, and asks nobody for one.
 
-**The entry that stays is named and checked like the one that goes.** A removal as `duplicate` takes
-`--kept <list>:<id>` and `--kept-version <v>`, and so does one as `folded` when the text went into another entry. The
-list can be an inbox, a design unit's list or an Errand's description. The removal refuses when that entry has changed
-since that version (`changed-entry`), and when it is not in that list or will not be once the request is done
-(`kept-gone`). Otherwise two sessions that each keep the entry the other removes would together remove both. An Errand
-that closes meanwhile changes nothing, because its work is done. One that is abandoned sends its entry back to an inbox,
-so the entry reads as gone from the Errand.
+**The entry that stays is named and checked like the one that goes.** A removal as `duplicate` takes `--kept
+<list>:<id>` and `--kept-version <v>`, and so does one as `folded` when the text went into another entry. The list can
+be an inbox, a design unit's list or an Errand's description. Only a removal from a personal inbox can name a personal
+entry as the one that stays (A1). From any other list it refuses (`kept-private`), because the others who read that list
+could not see what covers the entry. It says to move the personal entry to the project inbox and name it there, or to
+remove the personal entry instead. The removal also refuses when that entry has changed since that version
+(`changed-entry`), and when it is not in that list or will not be once the request is done (`kept-gone`). Otherwise two
+sessions that each keep the entry the other removes would together remove both. An Errand that closes meanwhile changes
+nothing, because its work is done. One that is abandoned sends its entry back to an inbox, so the entry reads as gone
+from the Errand.
 
 The write's provenance (`CallerProvenanceSchema`) gains `removals`: for each entry its list, ID, title, kind, reason,
 the entry that stays if there is one, who captured it and who removed it. It is stored as one JSON trailer on the
@@ -1041,10 +1044,10 @@ branch. The queue's request and listing are read only by the build that prints t
 
 Every new refusal names the condition, the remedy and, where the caller can go again, the version to use.
 `queue-changed`, `queue-conflicted`, `offer-changed`, `changed-entry`, `entry-gone`, `entry-held`, `entry-in-flight`,
-`entry-queued`, `entry-moved` and `kept-gone` each lead to a listing or an Errand the caller can act on. `invalid-text`
-names what the text would hide or change. None is a dead end. An Errand command gives the same code, remedy and version
-in its own result, printed and as JSON. Today `prepareHandlerErrandAdoption` turns every refusal into one general error
-with its text.
+`entry-queued`, `entry-moved`, `kept-gone` and `kept-private` each lead to a listing or an Errand the caller can act on.
+`invalid-text` names what the text would hide or change. None is a dead end. An Errand command gives the same code,
+remedy and version in its own result, printed and as JSON. Today `prepareHandlerErrandAdoption` turns every refusal into
+one general error with its text.
 
 ### Testing
 
@@ -1142,6 +1145,7 @@ User State): it adds commands, two settings and no dependency, framework or serv
 11. Every entry in this repository's project inbox has an opening sentence, and labels and waits that the shipped
     reader reads. Each that kept an earlier date has it in `Created`.
 12. The build before this one still lists, moves and starts entries from lists this one wrote.
+13. No removal from a list that others read names a personal entry as the one that stays (A1).
 
 Two outcomes show only in use, after this lands. Each is an entry in the project inbox that waits for a date and is in
 the maintainer's queue, so the queue's offer brings it up once the date has passed:
@@ -1156,3 +1160,8 @@ Each is implementation detail and none blocks the start:
 - Where the modules live, and whether the view's text is rendered by `handlers/inbox.ts` or a module beside it.
 - The exact wording of statuses, warnings and stops, within the meanings given here.
 - Whether the search for removals is one Git command over all the refs it covers, or one for each group.
+
+## Amendments
+
+- **A1** — 2026-12-28 — design: a removal from a shared list cannot keep a personal entry. _Supersedes:_ D1.7 ¶3.
+  _Trigger:_ door. _Work:_ 2.R. _Revalidated:_ pending → verify-design-unit.
