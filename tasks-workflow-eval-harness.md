@@ -712,6 +712,9 @@ A departure from a rule is written down when it happens, for the published accou
     - `[ ]` **5.2.a The design conversation on its second request**
         - Three trials of each of three versions, about 5 million tokens. If ARC again honors no more facts than the
           plain agent told to ask, in every repeat, the rule to shorten the conversation stands.
+        - The first run was dropped after its first trial. ARC can file its design in a second checkout beside the
+          project, and the scorer read only the project's own, so such a trial would have counted as having no design.
+          A network outage voided that trial's first attempt, which is where this showed.
 
     - `[ ]` **5.2.b Plan review on two more plans**
         - Three trials of each of two versions on each plan, about 10 million tokens. If ARC's brief finds no more than
