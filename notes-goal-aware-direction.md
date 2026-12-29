@@ -99,6 +99,55 @@ Each probe ran the build at `49137131f9` on a disposable copy of this repository
   shows that such a check holds landings after older splits and wherever a person leaves a split-off unit out, as the
   plan leaves out 59 of 81 ready units. It does not show how often that would happen in use.
 
+- **Random merges under the spec's rules** (a prototype of its § D2, not the build). Whole documents, about 1.78 million
+  merges with the right base, an older one and none: no item lost or doubled, the same result from either side, and one
+  copy's order kept whenever only it moved anything. The confirmation line, about 1.56 million merges over the same
+  three bases, and 3 million more in chains of merges where each builds on the last: no order that differs from both
+  copies went unmarked, and no date stood over an order or an item that its own copy did not hold. With the first,
+  second or fourth rule of § D2.3 taken out, the same test fails.
+
+- **Two moves, one in each copy of one list.** Moved anywhere: both held in 98.68% of 150,000 merges, against 0.13%
+  under `orderEntries` today. Moved one place each: 93.42% against 3.61%. With an unmoved item between the two moves:
+  155,480 of 155,480.
+
+- **Listing every ref in the store,** which each store write does: 665 refs, 449 of them histories of finished units, in
+  3.5 to 5.1 ms over five runs.
+
+## The spec's review, while it runs
+
+Pass 1 of 2 read the whole spec from outside. It found 23 things, and all 23 held at source: 3 critical, 13 major and 7
+minor as graded there. 22 were fixed in place, each as a correction to a decision the spec already made, and one was
+left. A check of the fixes comes next. No finding changed the draft's purpose, scope or success signals.
+
+- **Merging and confirming** (F1, F2, F15, F16, F17). An order both copies agree on is kept, and only an item both still
+  hold can be a fixed point. Adding counts as changing the order, so a confirmation never covers an entry its giver had
+  not seen. Anything that comes back marks the order. Ties and competing homes each have one stated answer. The figures
+  were replaced, because the first ones counted merges in which one side had not changed.
+
+- **What ARC decides from** (F3, F7, F9, F11). A landing's removal moved from before the archive publishes to its
+  closeout, so the second of two landings sees both. It then publishes on its own. A rename or a split is in doubt only
+  when another open unit holds the old name. A split's destinations are read from its map, because lineage lists only
+  the units it made.
+
+- **The personal document's publication** (F8, F12). One rule replaced two: it is published where and when that person's
+  other records are.
+
+- **Older builds and the way back** (F4, F13, F14). No removal outside a direction document names a direction entry. A
+  waiting direction entry stops an older build's refresh of that checkout, which is now a stated limit. The way back is
+  deleting the projection index. The draft says that removing the document undoes the write, and no command removes one,
+  so the spec corrects that sentence.
+
+- **Commands and refresh** (F18, F19, F20). `arc direction tidy` reports each document on its own. An add that names a
+  place decides from the current document. The check for a changed document also runs after a write and after a sync.
+
+- **Statements only** (F6, F10, F21, F22, F23). The listing of refs at a write is a named cost. A reused name can hide a
+  missed split. The base search reads in doubling steps. The fixed 30 days has its reason back. The claim about roles
+  names its code.
+
+- **Left as it is** (F5). A direction document that changed inside every attempt of another write could hold that write
+  up. It needs another process to act in each short window, costs time and loses nothing, and is already so for every
+  stored ref.
+
 ## For whoever grounds the spec
 
 - **A name that exists is not a claim that holds.** The author's check before the second review confirmed that each
