@@ -1,0 +1,173 @@
+findings:
+  - id: F1
+    title: A refreshed stop can accept a reply to an earlier report
+    severity: critical
+    locus: "spec-autonomy-levels.md D2.5–D2.7 and D3.6"
+    evidence: >-
+      Traced. D2.5 returns the same unanswered stop with a report recomposed from current work. Its answer names the
+      stop, and D2.6 validates the offered choice. Neither binds the answer to the report revision or the work shown.
+      D3.6 records the interim held-commit answer before releasing the commit. The existing merge path illustrates the
+      missing distinction: `errandMergeContinuation` binds an exact request, and `validateErrandMergeBinding` compares
+      it with the live target in `packages/arc-framework/src/scripts/integration/errand-merge.ts:1121–1147`.
+    rationale: >-
+      The staged content can change while a commit stop is pending, including within the same files. A delayed reply
+      to the first report can then settle the same stop and release the changed increment. Refreshing the report
+      needs a corresponding rule for which revision the answer accepts and how a stale answer is refused.
+    fails: "Closure and new failure in pass-2 F4."
+
+  - id: F2
+    title: A logged reply to one findings proposal can cover a later ask for the same look
+    severity: critical
+    locus: "spec-autonomy-levels.md D2.5, D2.6, D3.11 and criterion 32; draft-errand-merge-release.md § The merge given ahead"
+    evidence: >-
+      Probed in `review-probes/fix-check.mjs`. `requireCurrentReviewAsk` in
+      `packages/arc-framework/src/scripts/review-gate/core/review-response-ask.ts:59–66` rejects an earlier revision
+      under the same ask reference. Traced `respond-command.ts:2131–2144,2689–2700` in the same review gate:
+      a successor disposition can replace the current set for the same result. Both repaired artifacts key the
+      merge fallback to the look, and D2.6 leaves the review decision in its own record.
+    rationale: >-
+      Suppose the person repeats advance merge in the first findings reply, then approves a corrected disposition
+      set without repeating it. If the session omits the second autonomy entry, the first answered stop still names
+      the look and review's current set can settle. The fallback needs to match the logged reply to the particular
+      review ask and its recorded decision, including a superseding ask.
+    fails: "Closure and propagation in pass-2 F3."
+
+  - id: F3
+    title: The first-step merge can retain advance approval across a standalone ask awaiting its reply
+    severity: critical
+    locus: "draft-errand-merge-release.md § The merge given ahead; spec-autonomy-levels.md D3.11"
+    evidence: >-
+      Traced. The sibling draft records later replies and checks for unmatched looks with findings. It specifies no
+      pre-ask write for an Errand without a grant, and D3.11 leaves these Errands to the sibling's conditions.
+      `.arc/system/methods/code-review.md:150–175` routes defects from an unrecorded review through a standalone report
+      after the replacement review finishes. That report has no producer or response command.
+    rationale: >-
+      A clean replacement review can settle coverage while a standalone findings ask still waits for the person.
+      If the session is interrupted at that point, the first-step merge sees neither a reply withdrawing advance
+      approval nor a recorded look requiring a reply. The grant-free path needs a pending-ask rule that covers
+      standalone asks as well as producer-backed ones.
+    fails: "Closure and propagation in pass-2 F3."
+
+  - id: F4
+    title: Publication retry can report success after losing the required draft lock
+    severity: major
+    locus: "spec-autonomy-levels.md D2.4, D2.7, D3.9 and criterion 34"
+    evidence: >-
+      Probed in `review-probes/fix-check.mjs` with a closed pull request and a draft lock. Reopen succeeded, draft
+      conversion failed, and the post-write host read failed. `openChangeRequest` returned `unconfirmed`. The same
+      call then returned `open / reused` with `draft: false`, without reading the lock again. Traced
+      `packages/arc-framework/src/scripts/review-gate/change-request-open.ts:194–202,219–243,280–315`.
+    rationale: >-
+      The repair makes an uncertain write a stall when its own command can prove the effect on retry. Here the retry
+      proves the request is open and admits it while its required lock is absent. The stall rule needs evidence of
+      the full intended publication state before continuation, including a partial reopen or conversion.
+    fails: "Behavioral grounding and closure in pass-2 F8."
+
+  - id: F5
+    title: The interim held-commit answer cannot record the commit that starts the next span
+    severity: major
+    locus: "spec-autonomy-levels.md D2.2, D2.5, D2.7, D3.6 and criterion 18"
+    evidence: >-
+      Traced. D2.5 makes answers immutable and puts the last accepted commit on the answer. D2.7 makes that commit
+      the one released by a held-commit answer. In D3.6's interim, the answer is recorded before the boundary
+      releases the commit, and D2.4 says the boundary records release only. The current wrapper reads the resulting
+      hash after running Git in `packages/arc-framework/src/handlers/release/commit.ts:287–364`.
+    rationale: >-
+      A resumed session after a successful commit and one after a failed hook can have the same answer and release
+      entries. The log cannot tell which commit to exclude from the next report, or whether the span advanced.
+      The span rule needs to specify how it obtains and binds the actual outcome on that route.
+    fails: "Closure and propagation in pass-2 F13."
+
+  - id: F6
+    title: The confirmation inherits the unconditional fresh-read promise from the change gate
+    severity: major
+    locus: "spec-autonomy-levels.md D2.8, D3.7, D3.11 and criterion 22"
+    evidence: >-
+      Traced `.arc/system/workflows/arc/supplemental/run-errand.md:163–169`. The gate says “a fresh read of each
+      approved fix,” and D2.8 now requires its words. Probed in `review-probes/fix-check.mjs` that
+      `codeFixReadRemedy` returns no remedy for carried coverage. Traced
+      `packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:260–278,318–331` and ADR-051
+      lines 123–124. The new author-check limit in D3.11 also says the review that follows reads its fixes, while
+      `run-errand.md:220–222,267–274` can run that check before discovering standard review is off.
+    rationale: >-
+      The same promise survives through a pointer, and the author-check fallback now adds a second assurance that
+      can fail. The terms shown to the person need to describe which reads review actually orders.
+    fails: "Closure, behavioral grounding and propagation in pass-2 F14, with a new overstatement in F3."
+
+  - id: F7
+    title: The merge report still treats review off and accepted risk as alternative answers
+    severity: major
+    locus: "spec-autonomy-levels.md D3.10 and criterion 33"
+    evidence: >-
+      Probed in `review-probes/fix-check.mjs` that an accepted-stop carry alone yields no `creditedLook`.
+      Traced `packages/arc-framework/src/scripts/review-gate/runtime/accepted-stop-policy.ts:62–89` and
+      `review-closure.ts:383–399,467–503`. Closure can return a standing `acceptedStop` independently of credited
+      coverage, and an empty source list suppresses the comparison's review blockers.
+    rationale: >-
+      Turning review off can leave a standing accepted stop for the same head. The new coverage wording is accurate,
+      but the three-answer table and criterion 33 leave it unclear whether the review-off row also reports the risk
+      already accepted. Implementations can produce different disclosures from the same closure evidence.
+    fails: "Closure and completeness in pass-2 F9."
+
+  - id: F8
+    title: The archive cost measurement still misses processing growth from the allowed metadata
+    severity: major
+    locus: "spec-autonomy-levels.md D2.10, Testing and criterion 17"
+    evidence: >-
+      Probed in `review-probes/fix-check.mjs`. Adding the two names to each synthetic archive folder left tree
+      object requests unchanged but added 200 sort comparisons at 100 folders and 400 at 200. Traced
+      `packages/arc-framework/src/lib/store/ref/changes-ends.ts:50–65`, `view-state.ts:23–27` and
+      `tree-enumeration.ts:10–46`. The refresh and rebuild paths enumerate entries before selecting content.
+      `.arc/system/rules/DEV-RULES.PROJECT.md:201–208` bounds added history-dependent work.
+    rationale: >-
+      The paired fixtures now isolate the records' contribution, but process, object and byte counts cannot establish
+      that the byte allowance is the only added work. Even after blob reads are narrowed, enumeration can spend
+      increasing work on the new names. The measurement needs to bound the processing it permits.
+    fails: "Closure and behavioral grounding in pass-2 F16."
+
+  - id: F9
+    title: The implementation level still lacks a defined stop when review must follow publication
+    severity: major
+    locus: "spec-autonomy-levels.md D1.1, D1.4 and D2.2"
+    evidence: >-
+      Probed in `review-probes/fix-check.mjs`. `sourcesAfterPublication` defers the first code look for the
+      checkout's hosted-first order and also defers later looks with hosted-only sources. Traced
+      `packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts:140–156`,
+      `policy/review-source-eligibility.ts:197–238`, and the singleton sequence in ADR-051 lines 90–96 and 118–119.
+      The singleton's code read can require publication while its independent criteria reader is unavailable.
+    rationale: >-
+      Removing the number of reads corrects the cardinality. The ladder still defines the stop as “built, verified
+      and read” and reserves publication for the confirmed tier. When neither read can run before publication, the
+      text leaves the next stop and the outstanding review unstated.
+    fails: "Closure and completeness in pass-2 F17."
+
+  - id: F10
+    title: The new merge fallback blocks the later policy-authorized fixes-only path
+    severity: major
+    locus: "spec-autonomy-levels.md D3.11 and criterion 32; draft-errand-review-release.md § Success Signal and § Left to the Spec"
+    evidence: >-
+      Traced. The later draft requires a fixes-only run to merge without an ask and keeps a complete disposition
+      record for each such look. Its merge-check follow-up covers the mark for a riding finding. The new D3.11 check
+      requires an answered stop for every recorded look with findings. Review's current code keeps a findings outcome
+      and its approved disposition as distinct facts in `packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:164–193`.
+    rationale: >-
+      A policy-authorized fixes-only look has a findings record and no human stop by design. The new condition sends
+      that run to a merge ask even when every fix is settled. The later draft needs to say what evidence can satisfy
+      the fallback for a look explicitly released under its policy.
+    fails: "Propagation and new failure in pass-2 F3."
+
+withstood:
+  - >-
+    Pass-2 F5 and F6. The diff removes the derived review-policy version from confirmation and suspension while
+    retaining configured and explicitly selected sources. The publication repair assigns head-repository validation
+    to the opening command. The probe confirmed that the current SHA fallback accepts a candidate without that
+    evidence, so the requirement addresses a real gap in the shared lookup.
+  - >-
+    Pass-2 F7. The hosted replay probe showed that a synced launch with empty clone-local progress requests replay
+    and can reuse its own pass slot. The traced dispatch can call the adapter again. D2.11 now states that limit, and
+    D3.9 and criterion 34 distinguish replaying that launch from starting a new one after refusal.
+  - >-
+    Both kept pairs match their in-place successors. The probe verified that the changed projection stamps match
+    their respective document bodies. Criteria 32–34 were appended and the replaced criteria retain their original text.
+
+verdict: "Andrew, the repairs do not all hold. Source-grounding scope fold, runner independent, no session files loaded."
