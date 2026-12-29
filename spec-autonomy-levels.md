@@ -937,8 +937,7 @@ is spent.
 - a base merge made by hand, shown before its commit with each alternative set aside (A3), or any failure with no typed
   remedy inside the concern;
 - a hosted launch that review refuses to resume. The run makes no new launch at that head (A9);
-- a change outside the checkout whose result is uncertain, also where the host cannot be read right after it. That is
-  never a stall (D2.7);
+- a change outside the checkout whose result is still uncertain once the host can be read;
 - work that would reach a wider audience than the confirmation showed, such as a repository made public during the run;
 - a step that needs the person to accept a remaining risk, decline a review the change owes, or give any assurance the
   grant does not name;
@@ -1268,7 +1267,7 @@ Every refusal names what was found, whether the run can go on, and the command t
 | an act or a log entry in a clone the grant does not name                                   | leaving the Errand there and resuming it here, or moving it on the person's word |
 | an act while a stop is unanswered                                                          | that stop, with the answers it offers                                            |
 | a merge or a promotion while a provisional decision is owed                                | that decision, to confirm or reverse                                             |
-| a merge given ahead that D3.11 rules out                                                   | the merge ask                                                                    |
+| a merge given ahead that D3.11 rules out                                                   | any correction a reversal still needs, and then the merge ask                    |
 | a merge or a promotion in an answer that reverses a decision                               | the correction, and then that ask again                                          |
 | a grant this build cannot read                                                             | updating the CLI                                                                 |
 | an answer a stop did not offer                                                             | the answers it offers                                                            |
