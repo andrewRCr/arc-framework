@@ -312,7 +312,8 @@ A merge approval covers the pull request and its target branch, the exact head, 
 it also covers the lifecycle version and the settlement its checkpoint saved. For an Errand it also covers the claim and
 the lane. ARC asks again when one of these changes, when the chosen method is now forbidden, or when the saved
 settlement no longer matches its target. Any new head asks again. A review response that finishes later on the same head
-changes none of them.
+changes none of them. Each merge command compares these with what it reads when it runs. So an approval that one attempt
+refused goes through again once the change is undone, such as an edit to the unit's meta that is taken back (A3).
 
 Everything else keeps the approval, and the result carries the same checkpoint handle or merge request to send again:
 
@@ -335,22 +336,31 @@ Everything else keeps the approval, and the result carries the same checkpoint h
 - A required review that goes missing after the approval stops the merge as D4 says, and the approval stands. So does a
   review of ARC's own that is still open, which the prerequisite already handles this way.
 - `merge-outcome-unknown` keeps its own result, which confirms what happened before anything is sent again.
+- **The row for a lock that could not be put back also covers the read before it (A3).** For a design unit,
+  `restoreIntegrationMergeLock` reads the pull request again first. If that read fails, it does not try the lock, and
+  its `operation-failed` result does not mention it. The result now says what the row says, and its command names the
+  target ARC last read.
+- **A changed meta has its own reason, `record-moved` (A3).** `runIntegrationMerge` reports it as `head-mismatch` today.
+  That reason stays where the head, the pull request or a branch differs too. The next action is still a new checkpoint.
 - **The count of approvals asked again follows the same rules (A2).** The prerequisite has each merge result carry that
   count (`approvalAskedAgain`). Today `integrationApprovalAskedAgain` counts one for a design unit's `checks-failed`
   whatever the result's state, and `reconcileMeasures` counts one for every base merge on an Errand. From now on no row
   above counts one. Neither does an Errand's base merge made before its ask, so the command printed there says that no
-  approval was given yet. A base merge that a merge command calls for after the approval still counts one.
+  approval was given yet. A base merge that a merge command calls for after the approval still counts one. So does an
+  approval that ends because the unit's meta, its lifecycle or its saved settlement changed, which
+  `integrationApprovalAskedAgain` counts as zero today (A3).
 
 ### D8. Documents and decisions
 
-- **Workflows, methods and rules,** in both copies: `integrate-design-unit.md` (the checkpoint's new stops, and the
-  instruction D2 removes), `run-errand.md` (what the merge act's read before the ask can now answer, the base merge and
-  the wait that it can call for, `merge-not-ready`, the release-only route for a missing review, what follows the wait
-  after the approval, and retries that keep the approval), `code-review.md` (the wait without the option only reports),
-  `strategy-integration.md` (host admission), `DEV-RULES.ARC.md` § Review-Increment Invariant (its terms for a clean
-  base reconcile also cover an Errand; one resolved by hand keeps its approval first), and `strategy-concurrent-work.md`
-  (ARC stops at a merge queue, and a person adds the pull request to it). In `integrate-design-unit.md` the edits apply
-  to a design unit delivered as one change, and one with a Delivery Plan keeps today's steps.
+- **Workflows, methods and rules,** in both copies: `integrate-design-unit.md` (the checkpoint's new stops, the merge's
+  retries that keep the approval, and the instruction D2 removes), `run-errand.md` (what the merge act's read before the
+  ask can now answer, the base merge and the wait that it can call for, `merge-not-ready`, the release-only route for a
+  missing review, what follows the wait after the approval, and retries that keep the approval), `code-review.md` (the
+  wait without the option only reports), `strategy-integration.md` (host admission), `DEV-RULES.ARC.md` §
+  Review-Increment Invariant (its terms for a clean base reconcile also cover an Errand; one resolved by hand keeps its
+  approval first), and `strategy-concurrent-work.md` (ARC stops at a merge queue, and a person adds the pull request to
+  it). In `integrate-design-unit.md` the edits apply to a design unit delivered as one change, and one with a Delivery
+  Plan keeps today's steps.
 - **Reference:** `TECHNICAL-OVERVIEW.md` § Self-Hosting Review Gate, and the help of the two commands that gain an
   option.
 - **ADR-054,** new, records four decisions and one reason: the host's merge verdict decides and ARC's readings only
@@ -452,6 +462,10 @@ Everything else keeps the approval, and the result carries the same checkpoint h
     base merge. Once the review is settled, it gets the base merge (A1).
 15. No row of D7's table, and no base merge on an Errand before its ask, gives a result that counts an approval asked
     again. A base merge that a merge command calls for after the approval counts one (A2).
+16. A design unit's approval and an Errand's, each refused once because something it covers changed, go through once that
+    change is undone. Where the read before the lock is put back fails, the result says that the pull request may still
+    be unlocked, and gives the command that locks it. A changed meta is reported as `record-moved`, and that result, one
+    for a changed lifecycle and one for a changed settlement each count one approval asked again (A3).
 
 ## Open Questions
 
@@ -463,6 +477,8 @@ In the test it took about two seconds after a base move. If retries prove common
 - **A1** — 2026-12-28 — spec-depth: an Errand's open review is named before a clean base merge. _Supersedes:_ none.
   _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 - **A2** — 2026-12-28 — spec-depth: a merge result counts a new approval only where D7 ends one. _Supersedes:_ none.
+  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A3** — 2026-12-28 — spec-depth: an undone change keeps an approval; a lock left off is reported. _Supersedes:_ none.
   _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 
 ---
