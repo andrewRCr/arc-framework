@@ -102,12 +102,29 @@ describe("adding ARC's hooks to a commented configuration", () => {
     const { file, read, write } = memoryFile(original);
     const [message = ""] = await integrateHooks(detection, read, write);
     expect(file).toEqual({ content: original, writes: 0 });
-    expect(message).toContain(`${detection.configPath}: ARC's hook entries could not be added or updated`);
+    expect(message).toContain(`${detection.configPath}: ARC only adds lines to this file`);
     expect(message).toContain(entry);
     const shown = yaml.load(message.slice(message.indexOf("\n\n"))) as Yaml;
     const applied = memoryFile(yaml.dump(shown));
     expect(await integrateHooks(detection, applied.read, applied.write)).toEqual([]);
     expect(applied.file.writes).toBe(0);
+  });
+
+  it.each(["[{id: unit, entry: make test}]", "\n  - id: unit\n    entry: make test"])("is content with its hooks in a second local repository beside %j", async (hooks) => {
+    const original = `repos:\n- repo: local\n  hooks: ${hooks}\n`, { file, read, write } = memoryFile(original);
+    const flow = memoryFile("repos: [{repo: local, hooks: [{id: unit}]}]\n"), [message = ""] = await integrateHooks(preCommit, flow.read, flow.write);
+    const shown = yaml.load(message.slice(message.indexOf("\n\n"))) as { default_install_hook_types: string[]; repos: unknown[] };
+    file.content = yaml.dump({ ...shown, repos: [...(yaml.load(original) as { repos: unknown[] }).repos, ...shown.repos] });
+    expect(await integrateHooks(preCommit, read, write)).toEqual([]);
+    expect(file.writes).toBe(0);
+  });
+
+  it.each(["[{id: unit}]", "{id: unit}"])("shows its entries whatever shape the hooks have, with %j as its own", async (hooks) => {
+    const original = `default_install_hook_types: pre-commit\nrepos:\n- repo: https://example.com/lint\n  hooks: {id: lint}\n- repo: local\n  hooks: ${hooks}\n`;
+    const { file, read, write } = memoryFile(original);
+    const [message = ""] = await integrateHooks(preCommit, read, write);
+    expect(yaml.load(message.slice(message.indexOf("\n\n")))).toMatchObject({ default_install_hook_types: ["pre-commit", "commit-msg", "pre-push"] });
+    expect(file).toEqual({ content: original, writes: 0 });
   });
 
   it("adds nothing to another event that shares its commands", async () => {
@@ -123,11 +140,11 @@ describe("adding ARC's hooks to a commented configuration", () => {
       const original = `ours: &loop\n  - *loop\npre-push:\n  commands:\n    arc-pre-push:\n      run: ${ARC_GIT_HOOKS_DIR}/pre-push {1} {2}\n`;
       const { file, read, write } = memoryFile(original);
       const [message] = await run(lefthook, read, write);
-      expect(message).toContain("Edit it so that it has these entries:");
+      expect(message).toContain("Edit it so that its ARC entries match these");
       expect(file).toEqual({ content: original, writes: 0 });
     });
 
-  it("shows only the entries that are missing", async () => {
+  it("shows nothing the project wrote", async () => {
     const original = `pre-commit: {commands: {arc-pre-commit: {run: ./mine.sh, env: {TOKEN: ours}}}}\npre-push: {commands: {}}\n`;
     const { read, write } = memoryFile(original);
     const [message = ""] = await integrateHooks(lefthook, read, write);
@@ -153,11 +170,10 @@ repos:
       # ARC's own
       - id: arc-pre-commit
         entry: ${ARC_GIT_HOOKS_DIR}/pre-commit
-        pass_filenames: true  # was the default
+        files: .  # every file
       - id: arc-commit-msg
         entry: ${ARC_GIT_HOOKS_DIR}/commit-msg
-        files: ^$
-        # after the filter
+        # its own stage
         stages: [commit-msg]
       - id: arc-pre-push
         entry: ${ARC_GIT_HOOKS_DIR}/pre-push
@@ -169,13 +185,13 @@ repos:
         entry: make test
 `;
   it.each([
-    { detection: lefthook, original: OLD_LEFTHOOK, changed: [], added: ["use_stdin: true"] },
-    { detection: preCommit, original: OLD_PRE_COMMIT, changed: ["        pass_filenames: true  # was the default", "        files: ^$"],
-      added: ["        pass_filenames: false  # was the default", "        require_serial: true", "        always_run: true", "default_install_hook_types:"] },
-  ])("changes only $detection.manager's ARC entries and settles in one run", async ({ detection, original, changed, added }) => {
+    { detection: lefthook, original: OLD_LEFTHOOK, added: ["use_stdin: true"] },
+    { detection: preCommit, original: OLD_PRE_COMMIT,
+      added: ["        pass_filenames: false", "        require_serial: true", "        always_run: true", "default_install_hook_types:"] },
+  ])("adds only to $detection.manager's ARC entries and settles in one run", async ({ detection, original, added }) => {
     const { file, read, write } = memoryFile(original);
     expect(await upgradeGeneratedHooks(detection, read, write)).toMatchObject({ files: [detection.configPath], warnings: [] });
-    expect(lostLines(original, file.content)).toEqual(changed);
+    expect(lostLines(original, file.content)).toEqual([]);
     for (const line of added) expect(file.content).toContain(line);
     expect(await upgradeGeneratedHooks(detection, read, write)).toEqual({ files: [], warnings: [], instructions: [] });
     expect(file.writes).toBe(1);
@@ -196,38 +212,21 @@ repos:
     expect(file).toEqual({ content: original, writes: 0 });
   });
 
-  it("shows a hook to change when the file also holds an up-to-date copy of it", async () => {
-    const entry = `${ARC_GIT_HOOKS_DIR}/pre-push`;
-    const original = `default_install_hook_types: [pre-commit, commit-msg, pre-push]
-repos:
-  - repo: local
-    hooks: [{id: arc-pre-push, entry: ${entry}}]
-  - repo: local
-    hooks: [{id: arc-pre-push, entry: ${entry}, always_run: true}]
-`;
-    const { file, read, write } = memoryFile(original);
-    const { warnings: [manual = ""] } = await upgradeGeneratedHooks(preCommit, read, write);
-    expect(file).toEqual({ content: original, writes: 0 });
-    expect(yaml.load(manual.slice(manual.indexOf("\n\n")))).toEqual({ repos: [{ repo: "local",
-      hooks: [{ id: "arc-pre-push", name: "ARC Pre-Push", entry, language: "unsupported_script", stages: ["pre-push"], files: "^$", always_run: true }] }] });
-  });
-
   it("leaves a file alone when the hook to change lends its fields to another", async () => {
     const original = `default_install_hook_types: [pre-commit, commit-msg, pre-push]
 repos:
 - repo: local
   hooks:
   - &message
-    id: arc-commit-msg
-    entry: ${ARC_GIT_HOOKS_DIR}/commit-msg
-    files: ^$
+    id: arc-pre-push
+    entry: ${ARC_GIT_HOOKS_DIR}/pre-push
   - <<: *message
     id: ours
     entry: ./ours.sh
 `;
     const { file, read, write } = memoryFile(original);
     const { files, warnings: [manual] } = await upgradeGeneratedHooks(preCommit, read, write);
-    expect(manual).toContain("Edit it so that it has these entries:");
+    expect(manual).toContain("Edit it so that its ARC entries match these");
     expect({ file, files }).toEqual({ file: { content: original, writes: 0 }, files: [] });
   });
 
@@ -243,13 +242,13 @@ repos:
   ])("shows its own part of a $manager.manager entry, not what the project added", async ({ manager, original }) => {
     const { file, read, write } = memoryFile(original);
     const { warnings: [manual] } = await upgradeGeneratedHooks(manager, read, write);
-    expect(manual).toContain("Edit it so that it has these entries:");
+    expect(manual).toContain("Edit it so that its ARC entries match these");
     expect(manual).toContain("arc-pre-push");
     expect(manual).not.toContain("blue");
     expect(file).toEqual({ content: original, writes: 0 });
   });
 
-  it("keeps a comment beside a filter it would remove, and shows only the hook to change", async () => {
+  it("shows its entries when an old one has a filter to take out", async () => {
     const original = `default_install_hook_types: [pre-commit, commit-msg, pre-push]
 repos:
   - repo: local
@@ -268,7 +267,8 @@ repos:
     expect(file).toEqual({ content: original, writes: 0 });
     expect(files).toEqual([]);
     expect(unrecognized).toContain("arc-pre-push is not a recognized generated entry");
-    expect(yaml.load(manual.slice(manual.indexOf("\n\n")))).toEqual({ repos: [{ repo: "local",
-      hooks: [{ id: "arc-commit-msg", name: "ARC Commit Message", entry: `${ARC_GIT_HOOKS_DIR}/commit-msg`, language: "unsupported_script", stages: ["commit-msg"] }] }] });
+    expect(manual).toContain("Edit it so that its ARC entries match these, apart from what you changed on purpose");
+    const { repos: [local] } = yaml.load(manual.slice(manual.indexOf("\n\n"))) as { repos: { hooks: Yaml[] }[] };
+    expect(local?.hooks[1]).toEqual({ id: "arc-commit-msg", name: "ARC Commit Message", entry: `${ARC_GIT_HOOKS_DIR}/commit-msg`, language: "unsupported_script", stages: ["commit-msg"] });
   });
 });

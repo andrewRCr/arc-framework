@@ -1,18 +1,18 @@
 /**
- * change what a YAML file says while leaving the rest of its text as written
+ * add entries to a YAML file without changing a line it already has
  *
  * dumping a parsed file loses its comments, blank lines and quoting. this compares what the text says with what it should
- * say, and edits only the places that differ.
+ * say, and writes what is missing as lines of its own. a value to change or take out is left for a person.
  *
  * @module
  */
 
 import { isDeepStrictEqual } from "node:util";
 import yaml from "js-yaml";
-import { isCollection, isMap, isScalar, isSeq, Lexer, parseDocument, type Pair, type YAMLMap, type YAMLSeq } from "yaml";
+import { isCollection, isMap, isScalar, isSeq, parseDocument, visit, type Document, type Pair, type YAMLMap, type YAMLSeq } from "yaml";
 
-/** one replacement in the text; an insertion starts and ends at the same offset */
-interface TextEdit { start: number; end: number; text: string }
+/** text to put in at an offset, in place of what stands there up to an end when it has one */
+interface Addition { at: number; end?: number; text: string }
 
 type YamlRecord = Record<string, unknown>;
 
@@ -39,135 +39,85 @@ function unshared(value: unknown, within: readonly unknown[] = []): unknown {
 }
 
 /**
- * edit YAML text so that it reads as the wanted content. comments, blank lines and formatting outside the changed entries
- * stay as they are.
+ * add to YAML text so that it reads as the wanted content. every line it has stays as it is, except that a list written on
+ * one line gets its new values there, and an empty `[]` or `{}` makes way for the lines that fill it.
  *
  * @param text - the file's current text
  * @param wanted - what the file should say
- * @returns the edited text, or null when an entry can't be changed on its own
+ * @returns the text with its additions, or null when additions alone can't make it say that
  */
-export function updateYamlText(text: string, wanted: YamlRecord): string | null {
+export function addToYamlText(text: string, wanted: YamlRecord): string | null {
   if (text.startsWith(BYTE_ORDER_MARK)) {
-    const updated = updateYamlText(text.slice(1), wanted);
+    const updated = addToYamlText(text.slice(1), wanted);
     return updated === null ? null : BYTE_ORDER_MARK + updated;
   }
   try {
-    let current = text, present: unknown = yaml.load(text) ?? {}, left = differences(present, wanted);
-    while (left.length > 0) {
-      const edit = nextEdit(current, present, wanted);
-      if (edit === null) return null;
-      current = current.slice(0, edit.start) + edit.text + current.slice(edit.end);
+    let current = text, present: unknown = yaml.load(text) ?? {};
+    while (!isDeepStrictEqual(present, wanted)) {
+      const addition = nextAddition(current, present, wanted);
+      if (addition === null) return null;
+      current = current.slice(0, addition.at) + addition.text + current.slice(addition.end ?? addition.at);
+      const before = present;
       present = yaml.load(current) ?? {};
-      const before = left;
-      left = differences(present, wanted);
-      // an edit that made another place differ reached it through something the file shares
-      if (left.length >= before.length || left.some((place) => !before.includes(place))) return null;
+      if (isDeepStrictEqual(present, before)) return null;
     }
-    return isDeepStrictEqual(comments(current), comments(text)) ? current : null;
+    return current;
   } catch {
-    // an edit that breaks the file is one that can't be made on its own
+    // an addition that breaks the file is one that can't be made
+    return null;
   }
-  return null;
 }
 
-/** the places where two contents differ, each as the path of keys that leads to it */
-function differences(present: unknown, wanted: unknown, place = ""): string[] {
-  if (isDeepStrictEqual(present, wanted)) return [];
-  if (!isCollectionValue(present) || !isCollectionValue(wanted) || Array.isArray(present) !== Array.isArray(wanted)) return [place];
-  const keys = new Set([...Object.keys(present), ...Object.keys(wanted)]);
-  const inside = [...keys].flatMap((key) => differences(present[key], wanted[key], `${place}/${JSON.stringify(key)}`));
-  return inside.length > 0 ? inside : [place];
-}
-
-/** every comment in the text, in order */
-function comments(text: string): string[] {
-  return [...new Lexer().lex(text)].filter((token) => token.startsWith("#"));
-}
-
-function nextEdit(text: string, present: unknown, wanted: YamlRecord): TextEdit | null {
+function nextAddition(text: string, present: unknown, wanted: YamlRecord): Addition | null {
   const document = parseDocument(text, { prettyErrors: false });
   if (document.errors.length > 0) return null;
   const root = document.contents;
-  if (root === null || (isScalar(root) && root.source === "")) return insertion(text, text.length, dumpLines(wanted));
-  return isMap(root) && root.items.length === 0 ? emptyRootEdit(text, root, wanted) : nodeEdit(text, root, present, wanted);
+  if (root === null || (isScalar(root) && root.source === "")) return wholeLines(document, text, text.length, dumpLines(wanted));
+  return additionIn(document, text, root, present, wanted);
 }
 
-/** write entries as lines in place of the `{}` of a file that holds nothing else */
-function emptyRootEdit(text: string, root: YAMLMap, wanted: YamlRecord): TextEdit | null {
-  const range = root.range;
-  if (!range || text.slice(range[0], range[1]).includes("\n")) return null;
-  const end = lineEnd(text, range[1]), rest = text.slice(range[1], end), lines = dumpLines(wanted);
-  if (rest.trim() === "") return { ...insertion(text, range[0], lines), end };
-  return { start: range[0], end, text: rest + insertion(text, end, lines).text };
+function additionIn(document: Document, text: string, node: unknown, present: unknown, wanted: unknown): Addition | null {
+  if (isMap(node) && isRecord(present) && isRecord(wanted)) return mapAddition(document, text, node, present, wanted);
+  return isSeq(node) && Array.isArray(present) && Array.isArray(wanted) ? listAddition(document, text, node, present, wanted) : null;
 }
 
-function nodeEdit(text: string, node: unknown, present: unknown, wanted: unknown): TextEdit | null {
-  if (isMap(node) && isRecord(present) && isRecord(wanted)) return mapEdit(text, node, present, wanted);
-  if (isSeq(node) && Array.isArray(present) && Array.isArray(wanted)) return sequenceEdit(text, node, present, wanted);
-  if (!isScalar(node) || !node.range || typeof wanted === "object") return null;
-  // replacing text that spans lines would join what follows it to the line it starts on
-  if (text.slice(node.range[0], node.range[1]).includes("\n")) return null;
-  return { start: node.range[0], end: node.range[1], text: dumpLines(wanted).join("\n") };
-}
-
-function mapEdit(text: string, map: YAMLMap, present: YamlRecord, wanted: YamlRecord): TextEdit | null {
-  const pairOf = (key: string): Pair | undefined => map.items.find(({ key: name }) => isScalar(name) && String(name.value) === key);
-  const removed = Object.keys(present).find((key) => !Object.hasOwn(wanted, key));
-  if (removed !== undefined) return removal(text, map, pairOf(removed));
-  for (const [key, value] of Object.entries(wanted)) {
-    if (!Object.hasOwn(present, key)) return addition(text, map, key, value);
-    if (isDeepStrictEqual(present[key], value)) continue;
-    const pair = pairOf(key);
-    if (pair === undefined) return null;
-    return isEmpty(present[key]) ? filling(text, pair, key, value) : nodeEdit(text, pair.value, present[key], value);
-  }
-  return null;
-}
-
-/** add an entry after a map's last one */
-function addition(text: string, map: YAMLMap, key: string, value: unknown): TextEdit | null {
+function mapAddition(document: Document, text: string, map: YAMLMap, present: YamlRecord, wanted: YamlRecord): Addition | null {
   const first = startOf(map.items[0]?.key);
-  if (map.flow === true || first === null) return null;
-  const column = columnOf(text, first);
-  return insertion(text, pastOwnComments(text, endOf(text, map), column), indent(dumpLines({ [key]: value }), column));
+  if (map.flow === true || first === null || Object.keys(present).some((key) => !Object.hasOwn(wanted, key))) return null;
+  const key = Object.keys(wanted).find((name) => !isDeepStrictEqual(present[name], wanted[name]));
+  if (key === undefined) return null;
+  const column = columnOf(text, first), lines = dumpLines({ [key]: wanted[key] });
+  if (!Object.hasOwn(present, key)) return wholeLines(document, text, pastOwnComments(text, endOf(text, map), column), indent(lines, column));
+  const pair = map.items.find(({ key: name }) => isScalar(name) && String(name.value) === key);
+  if (pair === undefined) return null;
+  // an entry that holds nothing gets its content on the lines below it
+  if (present[key] === null) return wholeLines(document, text, endOf(text, pair), indent(lines.slice(1), column));
+  if (isCollection(pair.value) && pair.value.items.length === 0) return filling(document, text, pair, indent(lines.slice(1), column));
+  return additionIn(document, text, pair.value, present[key], wanted[key]);
 }
 
-/** give an entry that holds nothing, or an empty `{}` or `[]`, its content on the lines below it */
-function filling(text: string, pair: Pair, key: string, value: unknown): TextEdit | null {
-  const start = startOf(pair.key);
-  if (start === null) return null;
-  const content = indent(dumpLines({ [key]: value }).slice(1), columnOf(text, start));
-  if (!isCollection(pair.value)) return insertion(text, endOf(text, pair), content);
-  const range = pair.value.range;
-  if (!range || text.slice(range[0], range[1]).includes("\n")) return null;
-  const line = range[0] - columnOf(text, range[0]), end = lineEnd(text, range[1]), added = insertion(text, end, content);
-  return { start: line + text.slice(line, range[0]).trimEnd().length, end, text: text.slice(range[1], end) + added.text };
+/** put an entry's content on the lines below it, in place of the empty `[]` or `{}` beside its key */
+function filling(document: Document, text: string, pair: Pair, content: readonly string[]): Addition | null {
+  const key = startOf(pair.key), range = rangeOf(pair.value);
+  if (key === null || range === null || text.slice(key, range[1]).includes("\n")) return null;
+  const end = lineEnd(text, range[1]), added = wholeLines(document, text, end, content);
+  return added === null ? null : { at: key + text.slice(key, range[0]).trimEnd().length, end, text: text.slice(range[1], end) + added.text };
 }
 
-/** take out an entry's own lines */
-function removal(text: string, map: YAMLMap, pair: Pair | undefined): TextEdit | null {
-  const key = startOf(pair?.key);
-  if (map.flow === true || pair === undefined || key === null) return null;
-  const start = key - columnOf(text, key);
-  return text.slice(start, key).trim() === "" ? { start, end: endOf(text, pair), text: "" } : null;
-}
-
-function sequenceEdit(text: string, sequence: YAMLSeq, present: unknown[], wanted: unknown[]): TextEdit | null {
+function listAddition(document: Document, text: string, list: YAMLSeq, present: unknown[], wanted: unknown[]): Addition | null {
   const changed = present.findIndex((value, index) => !isDeepStrictEqual(value, wanted[index]));
-  if (changed >= 0) return nodeEdit(text, sequence.items[changed], present[changed], wanted[changed]);
-  const added = wanted.slice(present.length), first = startOf(sequence.items[0]);
-  if (first === null || added.length === 0) return null;
-  if (sequence.flow === true) {
-    const end = rangeOf(sequence.items.at(-1))?.[1];
-    if (end === undefined || added.some((value) => typeof value === "object")) return null;
-    return { start: end, end, text: added.map((value) => `, ${dumpLines(value).join("\n")}`).join("") };
+  if (changed >= 0) return additionIn(document, text, list.items[changed], present[changed], wanted[changed]);
+  const added = wanted.slice(present.length), first = startOf(list.items[0]), start = startOf(list);
+  if (first === null || start === null) return null;
+  if (list.flow === true) {
+    const end = rangeOf(list.items.at(-1))?.[1];
+    if (end === undefined || text.slice(start, rangeOf(list)?.[1]).includes("\n") || added.some((value) => typeof value === "object")) return null;
+    return { at: end, text: added.map((value) => `, ${dumpLines(value).join("\n")}`).join("") };
   }
-  const dash = startOf(sequence);
-  if (dash === null || text[dash] !== "-") return null;
-  const column = columnOf(text, dash);
-  const gap = text.slice(dash, first).includes("\n") ? 2 : first - dash;
+  if (text[start] !== "-") return null;
+  const column = columnOf(text, start), gap = text.slice(start, first).includes("\n") ? 2 : first - start;
   const items = added.flatMap((value) => indent(dumpLines(value), gap).map((line, index) => index === 0 ? `-${line.slice(1)}` : line));
-  return insertion(text, pastOwnComments(text, endOf(text, sequence), column), indent(items, column));
+  return wholeLines(document, text, pastOwnComments(text, endOf(text, list), column), indent(items, column));
 }
 
 /** the lines js-yaml writes for a value, without the final newline */
@@ -179,11 +129,18 @@ function indent(lines: readonly string[], columns: number): string[] {
   return lines.map((line) => line === "" ? line : " ".repeat(columns) + line);
 }
 
-/** put whole lines at an offset, with the file's own line endings */
-function insertion(text: string, at: number, lines: readonly string[]): TextEdit {
-  const newline = text.includes("\r\n") ? "\r\n" : "\n";
-  const lead = at > 0 && text[at - 1] !== "\n" ? newline : "";
-  return { start: at, end: at, text: `${lead}${lines.map((line) => line + newline).join("")}` };
+/** whole lines to put at the start of a line or the end of the file, with the file's own line endings */
+function wholeLines(document: Document, text: string, at: number, lines: readonly string[]): Addition | null {
+  const newline = text.includes("\r\n") ? "\r\n" : "\n", unfinished = at > 0 && text[at - 1] !== "\n";
+  if (unfinished && endsInBlock(document, text)) return null;
+  return { at, text: `${unfinished ? newline : ""}${lines.map((line) => line + newline).join("")}` };
+}
+
+/** whether the file ends inside a block of text, where a final line break would become part of what the block says */
+function endsInBlock(document: Document, text: string): boolean {
+  let found = false;
+  visit(document, { Scalar: (_, { type, range }) => { found ||= type?.startsWith("BLOCK") === true && range?.[1] === text.length; } });
+  return found;
 }
 
 /**
@@ -233,10 +190,3 @@ function isRecord(value: unknown): value is YamlRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isCollectionValue(value: unknown): value is YamlRecord {
-  return typeof value === "object" && value !== null;
-}
-
-function isEmpty(value: unknown): boolean {
-  return value === null || (typeof value === "object" && Object.keys(value).length === 0);
-}
