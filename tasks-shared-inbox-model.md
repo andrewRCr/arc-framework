@@ -328,15 +328,14 @@ refusal fails without the observation wherever the store alone would merge the o
 
 - _Goal:_ Triage, capture and starting work can go on at the same time in one clone, shown by one run of all three.
 
-    - In one clone under full protection, run sets of moves, edits and removals, several captures and several Errand
-      starts as separate processes at the same time.
-    - Afterwards every entry is in exactly one place with its text whole, and the queue holds what was queued and not
-      started.
-    - Run the race tests with the observations taken out. Record that the test of each refusal fails wherever the store
-      alone would merge the older write.
-    - Follow the remedy of every new refusal as it is printed. The command then succeeds, and other entries, members and
-      conflicts are as they were.
-    - Request `arc check segment`.
+- _Outcome:_ The exit criterion holds.
+    - `store-inbox-concurrent-triage.e2e.test.ts` starts nine built CLI commands together in one clone. It ran five
+      times in a row, and each run had a command go again.
+    - Each refusal in the race table fails its test once the observation is taken out, wherever the store alone would
+      merge the older write. The other cases are judged before the write, or the store refuses them by itself.
+    - Following each remedy to its end found three that did not work. All three are fixed.
+    - A started entry that could not be taken off the queue comes off through a queue set. With another conflict open,
+      that set refuses until the conflict is named, as the design has it, and naming it settles it.
 
 ## **Phase 4:** What a place means, and choosing from it
 
