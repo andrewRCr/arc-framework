@@ -1,6 +1,8 @@
 /** exercise fixed-head criteria rereads across separate packaged CLI invocations */
 import { expect, it, onTestFinished } from "vitest";
-import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
 import { launchSizing, invoke } from "../helpers/review-protocol.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { seedStore } from "../helpers/store/seed-store.js";
@@ -15,21 +17,28 @@ const design = "# Specification\n\nThe report is stable.\n";
 const firstMark = { locus: "Success Criteria > 1", state: "[x]", evidence: "source:report", deviation: null };
 const nextMark = { ...firstMark, locus: "Success Criteria > 2", evidence: "source:receipt" };
 
-async function checkout() {
+async function checkout(sources = "[codex-pr]") {
   const root = await createTempRepo("arc-amended-review-");
   onTestFinished(() => cleanupTempDir(root));
+  await git(root, ["config", "arc.identity", identity]);
   const initialized = await runArc(["init", "--yes", "--name", "amended-review"], root);
   expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
   await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
   await git(root, ["commit", "-m", "Install ARC"]);
   const base = await git(root, ["rev-parse", "HEAD"]);
-  await git(root, ["update-ref", "refs/remotes/origin/main", base]);
+  await git(root, ["remote", "add", "origin", "."]);
+  await git(root, ["fetch", "origin", "main"]);
   const branch = "feat/example";
   await git(root, ["switch", "-c", branch]);
-  await git(root, ["commit", "--allow-empty", "-m", "Implement report"]);
+  const config = ".arc/system/arc-config.yml";
+  await writeFile(join(root, config), (await readFile(join(root, config), "utf8"))
+    .replace(/^review\.standard_sources:.*$/mu, `review.standard_sources: ${sources}`));
+  await writeFile(join(root, "report.txt"), "The report is stable.\n");
+  await git(root, ["add", config, "report.txt"]);
+  await git(root, ["commit", "-m", "Implement report"]);
   const headSha = await git(root, ["rev-parse", "HEAD"]);
   const seeded = await seedWorkUnit(root, "example", { identity, branch, bind: root, meta: {
-    design: ["spec-example.md"], taskList: "tasks-example.md",
+    owner: identity, design: ["spec-example.md"], taskList: "tasks-example.md",
   }, taskList: criteria, records: [{ kind: "work-item/spec", content: design }] });
   const spec = seeded.records[0];
   if (spec === undefined || seeded.taskList === undefined) throw new Error("Expected the design and task-list records");
@@ -62,9 +71,50 @@ it("recovers the exact bounded criteria scope from stored launch versions in a f
     },
   });
   expect(bounded.launch.id).not.toBe(initial.launch.id);
+  const { rubric, pass, report } = header;
+  const ask = await invoke(root, ["review", "respond", "-", "--json"], {
+    schemaVersion: 1, source: { kind: "criteria", launchId: bounded.launch.id,
+      dispositions: [{ findingId: "receipt", action: "fix", account: "Retain the receipt." }],
+      record: { rubric, pass, report, stopReason: null } },
+  });
+  expect(ask).toMatchObject({ state: "awaiting-approval", payload: {
+    codeRead: { kind: "owed", sources: ["codex-pr"] },
+    dispositionReportText: expect.stringContaining("owed on the pull request by codex-pr"),
+    criteriaFixRead: { code: null },
+  } });
+  expect(ask).not.toHaveProperty("payload.stopPreview");
+  expect(ask).not.toHaveProperty("payload.stopOffer");
+  expect(ask).not.toHaveProperty("payload.stopUnavailable");
   await seedStore(root, identity, [{ reference: amended.reference, expected: amended.version, content: "# Later design\n" }]);
   expect(await record(bounded.launch.id)).toMatchObject({
     state: "recorded", payload: { criteriaReadScope: bounded.criteriaAmendment?.affected },
   });
   expect(await git(root, ["rev-parse", "HEAD"])).toBe(target.headSha);
+}, 60_000);
+
+it("renews all marks owed at the amendment head and bounds the read to the change", async () => {
+  const { root, spec, taskList, target } = await checkout("[]");
+  const size = async (headSha: string) => launchSizing(await invoke(root, ["review", "changeset", "resolve", "-"],
+    { schemaVersion: 1, forLaunch: true, target: { ...target, headSha } }));
+  const argv = ["review", "launch", "-", "--json"];
+  expect(await invoke(root, argv, { schemaVersion: 1, ...await size(target.headSha),
+    purpose: "criteria-walk", marks: [firstMark], criteriaReaderUnavailable: true })).toMatchObject({ state: "recorded" });
+  await git(root, ["commit", "--allow-empty", "-m", "Move after the first walk"]);
+  const headSha = await git(root, ["rev-parse", "HEAD"]);
+  const followUp = { schemaVersion: 1, ...await size(headSha), purpose: "follow-up" };
+  expect(await invoke(root, argv, { ...followUp, marks: [], criteriaReaderUnavailable: true }))
+    .toMatchObject({ payload: { criteriaMarks: "re-mark-required" } });
+  await seedStore(root, identity, [
+    { reference: spec.reference, expected: spec.version, content: design + "\nA receipt is retained.\n" },
+    { reference: taskList.reference, expected: taskList.version, content: criteria + "- [x] A receipt is retained.\n" },
+  ]);
+  const amended = { ...followUp, ...await size(headSha) };
+  const missing = await runArcWithStdin(argv, root, JSON.stringify({ ...amended, marks: [nextMark] }));
+  expect(missing.exitCode, missing.stdout + missing.stderr).toBe(1);
+  expect(JSON.parse(missing.stdout)).toMatchObject({ error: { message: expect.stringContaining("every criterion") } });
+  const renewed = { ...firstMark, evidence: "source:verified-at-moved-head" };
+  expect(await invoke(root, argv, { ...amended, marks: [renewed, nextMark] })).toMatchObject({ state: "recorded", payload: {
+    launch: { criteria: [renewed, nextMark], criteriaRead: {} },
+    criteriaAmendment: { affected: [expect.objectContaining({ locus: nextMark.locus })] },
+  } });
 }, 60_000);

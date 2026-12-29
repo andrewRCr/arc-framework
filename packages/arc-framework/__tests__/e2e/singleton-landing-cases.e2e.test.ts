@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 
 import { moveReviewBase } from "../helpers/review-closure-e2e.js";
 import { branch, changedPath, commitsFix, exportPath, landFrom, mergeAtCheckpoint, openThrough, publicationAsk, publish, publishApproved,
-  readPending, reads, readsAt, singleton } from "../helpers/landing-singleton.js";
+  readPending, reads, readsAt, recordFreshMarks, singleton, slug } from "../helpers/landing-singleton.js";
 import { follow } from "../helpers/landing-reads.js";
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { git } from "./helpers.js";
@@ -92,10 +92,12 @@ it("reads the difference when something reviewable changes after the reads, and 
   expect(trees[1]).toBe(await f.git("merge-tree", "--write-tree", "origin/main", changed));
   const ask = await publicationAsk(f, d, pending);
   expect(ask, JSON.stringify(ask)).toMatchObject({ headSha: changed, closure: { blockers: [] } });
-  expect(await landFrom(f, d, ask)).toBe(changed);
+  const published = await publish(d, ask);
+  await recordFreshMarks(d);
+  expect(await mergeAtCheckpoint(f, d, await openThrough(d, published) ?? {})).toBe(changed);
   expect(d.asks).toEqual([{ kind: "publication", headSha: changed }, { kind: "merge", headSha: changed }]);
   expect(d.stops()).toEqual(["commit", "push"]);
-  expect(d.entries()).toEqual([...ENTRIES, "review changeset resolve"]);
+  expect(d.entries()).toEqual([...ENTRIES, "review changeset resolve", "review changeset resolve", "review launch"]);
 }, testTimeout);
 
 it("leaves the push out of a fix's question while publication has its own ask, and names it once the unit is published", async () => {
@@ -157,6 +159,8 @@ it("continues in a new session from the printed merge after an interruption betw
   const settled = await openThrough(first, await publish(first, await publicationAsk(f, first, pending))) ?? {};
   const ready = await first.next(settled) ?? {};
   expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", nextAction: "request-approval" });
+  // with no new judgment, the finished review keeps the terms it ran under
+  expect(await f.session().enter(["review", "pre-publication", slug])).toMatchObject({ state: "act-ready", closure: { blockers: [] } });
   const next = f.session();
   await startSession(next);
   expect(await next.next(handedOver(ready))).toMatchObject({ state: "merged" });

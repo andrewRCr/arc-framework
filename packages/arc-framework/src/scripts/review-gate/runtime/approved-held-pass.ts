@@ -8,11 +8,12 @@
  * @module
  */
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
+import { currentApprovedDispositionNode } from "../core/advisory-records.js";
 import type { ReviewResult } from "../core/review-result.js";
 import type { ReviewPolicyCommandRequest } from "../policy/review-policy-driver.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 import { answeredPassHold, type NativeExtraPassInput } from "./native-extra-pass.js";
-import type { RespondRequest } from "./respond-command.js";
+import type { RespondCommandDependencies, RespondRequest } from "./respond-command.js";
 
 type Approval = Extract<RespondRequest, { dispositions: unknown }>;
 /** the pass an approval takes: its approver, the count it exhausts and the pass it names next */
@@ -38,22 +39,37 @@ Promise<{ passHeld?: true }> {
   return basis === undefined || (basis.kind === "producer" && basis.producerId === result.producerId) ? {} : { passHeld: true };
 }
 
+const LATE_HELD_PASS_REMEDY = "This approval is pending without an additional complete pass. Send the first answer again to finish the "
+  + "approval, then make its fixes. Choose the extra pass at the next review or landing question.";
+
+/** read the refusal when a replay would add a held pass to a pending approval */
+export async function readLateHeldPassRemedy(request: Approval, result: ReviewResult,
+  dependencies: Pick<RespondCommandDependencies, "dispositionStore" | "readAnsweredPassHold">):
+Promise<string | undefined> {
+  const pass = request.conditionalNextPassAuthorization;
+  if (pass === undefined || dependencies.readAnsweredPassHold === undefined) return undefined;
+  const record = await dependencies.dispositionStore.readDispositionRecord(result.producerId);
+  if (record === null || record.currentDispositionSetId !== request.dispositions.dispositionSet.dispositionSetId) return undefined;
+  const node = currentApprovedDispositionNode(record);
+  if (node.policyProjectionPending !== true || node.heldPassPending === true) return undefined;
+  return await dependencies.readAnsweredPassHold(result, request.policyRequest.target, pass) === undefined
+    ? undefined : LATE_HELD_PASS_REMEDY;
+}
+
 /**
  * settle an approval, holding for the change the pass past the ceiling it takes.
  *
  * @param request - The approval, with the Owner's choice of the pass where it takes one.
  * @param result - The look the approval answers.
  * @param read - Reads whether this change holds such a pass, and how it is recorded.
- * @param settle - Settles the approval it is given; the pass is held once its fixes are released.
+ * @param settle - Settles the approval, holding the pass before releasing its fixes.
  */
-export async function settleHoldingPass<Settled extends { state: string }>(request: Approval, result: ReviewResult,
-  read: ReadAnsweredPassHold | undefined, settle: (approval: Approval) => Promise<Settled>): Promise<Settled> {
+export async function settleHoldingPass<Settled>(request: Approval, result: ReviewResult,
+  read: ReadAnsweredPassHold | undefined, settle: (approval: Approval, hold?: () => Promise<void>) => Promise<Settled>): Promise<Settled> {
   const { conditionalNextPassAuthorization: pass, ...approval } = request;
   const hold = pass === undefined ? undefined : await read?.(result, request.policyRequest.target, pass);
   if (hold === undefined) return settle(request);
   const { ceilingOverride, ...policyRequest } = request.policyRequest;
   void ceilingOverride;
-  const settled = await settle({ ...approval, policyRequest });
-  if (settled.state === "ready-to-fix") await hold();
-  return settled;
+  return settle({ ...approval, policyRequest }, hold);
 }

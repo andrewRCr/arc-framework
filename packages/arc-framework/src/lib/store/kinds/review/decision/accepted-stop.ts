@@ -53,12 +53,20 @@ async function readStopDecisions(input: OwnerContext) {
 
 /** find the owner's hosted launches whose pre-admission or ambiguous state a recorded stop supersedes */
 export async function readStoppedHostedLaunches(input: OwnerContext, launches: readonly ReviewLaunch[]): Promise<ReadonlySet<string>> {
-  if (!launches.some(launch => launch.codeRead?.kind === "hosted")) return new Set();
+  return readStoppedReviewLaunches(input, launches.filter(launch => launch.codeRead?.kind === "hosted"));
+}
+
+/** find the code launch intents superseded by a stop at their head */
+export async function readStoppedReviewLaunches(input: OwnerContext, launches: readonly ReviewLaunch[]): Promise<ReadonlySet<string>> {
+  if (!launches.some(launch => launch.codeRead !== undefined)) return new Set();
   const { stops } = await readStopDecisions(input);
   return new Set(launches.filter(launch => {
-    const { codeRead } = launch;
-    return launch.repositoryId === input.repositoryId && codeRead?.kind === "hosted" && stops.some(({ value }) =>
-      isLiveReviewVehicle(value.choice.offer.vehicle, launch.binding.kind) && value.choice.offer.pair.headSha === codeRead.admission.headSha
+    const { binding, codeRead } = launch;
+    if (launch.repositoryId !== input.repositoryId || codeRead === undefined) return false;
+    const head = codeRead.kind === "hosted" ? codeRead.admission.headSha
+      : binding.kind === "singleton" ? binding.singleton.headSha : binding.headSha;
+    return stops.some(({ value }) =>
+      isLiveReviewVehicle(value.choice.offer.vehicle, binding.kind) && value.choice.offer.pair.headSha === head
       && Date.parse(launch.recordedAt) <= Date.parse(value.decidedAt ?? ""));
   }).map(launch => launch.id));
 }
@@ -69,13 +77,6 @@ export async function readAcceptedStop(input: OwnerContext): Promise<StoredRevie
   const newest = stops.sort((a, b) => Date.parse(b.value.decidedAt ?? "") - Date.parse(a.value.decidedAt ?? "")
     || reviewDecisionKey(b.value).localeCompare(reviewDecisionKey(a.value)))[0];
   return newest === undefined || withdrawn.has(reviewDecisionKey(newest.value)) ? undefined : newest;
-}
-
-/** read the fix answers after publication of every accepted stop for this owner, a withdrawn stop's included */
-export async function listAcceptedStopFixAnswers(input: OwnerContext): Promise<NonNullable<Choice["postPublicationFixes"]>> {
-  // a withdrawn stop's fixes are still in the change, so its answers still describe the landing
-  const { stops } = await readStopDecisions(input);
-  return stops.flatMap(({ value }) => value.choice.postPublicationFixes ?? []);
 }
 
 /** read the exact decisions that withdrew fix authority for this owner, across later review decisions */
@@ -150,10 +151,6 @@ export async function readAcceptedStopPair(input: StopContext, choice: Choice,
   let head = choice.pair.headSha;
   for (const candidate of heads) {
     if (await readAncestry(exec, head, candidate) === "ancestor") head = candidate;
-    else if (await readAncestry(exec, candidate, head) !== "ancestor") {
-      throw new Error("Cannot establish one head holding the accepted stop's performed fixes. "
-        + "Restore the commits and their exact fix records, then retry.");
-    }
   }
   return applyAcceptedStopFix(choice.pair, head);
 }

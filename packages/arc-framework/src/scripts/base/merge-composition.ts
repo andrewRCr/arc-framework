@@ -142,7 +142,7 @@ export function createBaseMergePort(input: {
       if (input.expectedBranch !== undefined) {
         const { stdout } = await input.exec("git", ["symbolic-ref", "--quiet", "HEAD"], { cwd: input.cwd });
         if (stdout.trim() !== `refs/heads/${input.expectedBranch}`) {
-          throw new Error("The checkout switched branches. Return to the Errand branch before retrying the base merge.");
+          throw new Error(`The checkout switched branches. Run the base merge in the checkout for ${input.expectedBranch}.`);
         }
       }
       try {

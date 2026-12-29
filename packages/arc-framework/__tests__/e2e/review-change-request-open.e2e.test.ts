@@ -93,7 +93,9 @@ if (args[1] === "list") {
   if (process.platform === "win32") await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
   return {
     env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`, GIT_TERMINAL_PROMPT: "0", FORCE_COLOR: undefined },
-    pulls: async () => JSON.parse(await readFile(pulls, "utf8")) as { number: number; state: string; isDraft: boolean; title: string }[],
+    pulls: async () => JSON.parse(await readFile(pulls, "utf8")) as {
+      number: number; state: string; isDraft: boolean; title: string; body: string;
+    }[],
     /** close a request that its lock release had already marked ready */
     closeReady: async (number: number) => {
       const all = JSON.parse(await readFile(pulls, "utf8")) as { number: number; state: string }[];
@@ -181,9 +183,10 @@ it("refuses an Errand's change request before its push while closure is open, an
   expect(unrequested).toMatchObject({ state: "blocked", reason: "invalid-input",
     remedy: { argv: ["arc", ...verb, "-"] } });
 
-  const refused = readResult(await f.follow({ ...unrequested.remedy, stdin: request }), 1);
+  const exempt = { ...request, standardReview: { ...standardReview, obligation: "exempt" } };
+  const refused = readResult(await f.follow({ ...unrequested.remedy, stdin: exempt }), 1);
   expect(refused).toMatchObject({ state: "closure-open", reason: "Review closure remains open.",
-    closure: { blockers: [{ kind: "code-read-owed" }] }, remedy: { argv: ["arc", ...verb, "-"], stdin: request } });
+    closure: { blockers: [{ kind: "code-read-owed" }] }, remedy: { argv: ["arc", ...verb, "-"], stdin: exempt } });
   expect(await f.host.pulls()).toEqual([]);
   expect(await f.remoteHead()).toBe("");
 
@@ -194,10 +197,36 @@ it("refuses an Errand's change request before its push while closure is open, an
       "--title-file", "<title-file>", "--body-file", "<body-file>", "-"], stdin: request } });
   const owed = readResult(await f.follow(push.continuation), 0);
   expect(owed).toMatchObject({ state: "push-required", nextAction: "push",
-    continuation: { argv: ["git", "push", "-u", "origin", f.branch] }, retry: { argv: ["arc", ...verb, "-"] } });
+    continuation: { argv: ["git", "push", "origin", `${f.head}:refs/heads/${f.branch}`] }, retry: { argv: ["arc", ...verb, "-"] } });
   expect(await f.host.pulls()).toEqual([]);
 
-  await f.run(...owed.continuation.argv.slice(1));
+  const reading = () => runArcWithStdin(["--skip-projection", ...verb, "-"], f.cwd, JSON.stringify(request),
+    { timeout: cliLimit, env: f.host.env });
+  const exactPush = `Run: git push origin ${f.head}:refs/heads/${f.branch}`;
+  const manual = await reading();
+  expect(manual.exitCode, manual.stderr).toBe(0);
+  expect(manual.stdout).toContain("Wait for the Owner's approval");
+  expect(manual.stdout).toContain(exactPush);
+  expect(manual.stdout).toContain("| arc review change-request open");
+  expect(manual.stdout).toContain("Then run:");
+
+  await f.run("config", "arc.pushInterlock", "on-workflow");
+  const raw = await reading();
+  expect(raw.exitCode, raw.stderr).toBe(0);
+  expect(raw.stdout).toContain(exactPush);
+  expect(raw.stdout).not.toContain("Owner's approval");
+
+  await f.run("config", "arc.releaseOptedIn", "true");
+  const wrapped = await reading();
+  expect(wrapped.exitCode, wrapped.stderr).toBe(0);
+  expect(wrapped.stdout).toContain(`Run: arc release push origin ${f.branch}`);
+  expect(wrapped.stdout).toContain(`only while ${f.branch} is at ${f.head}`);
+  expect(wrapped.stdout).not.toContain("Owner's approval");
+
+  const wrapper = readResult(await f.follow(owed.retry), 0);
+  const pushed = await f.follow(wrapper.continuation);
+  expect(pushed.exitCode, pushed.stdout + pushed.stderr).toBe(0);
+  expect(await f.remoteHead()).toBe(`${f.head}\trefs/heads/${f.branch}`);
   const moved = await f.run("commit-tree", `${f.base}^{tree}`, "-p", f.base, "-m", "Advance the base after the push");
   await f.run("push", "origin", `${moved}:main`);
   const opened = readResult(await f.follow(owed.retry), 0);
@@ -281,11 +310,20 @@ it("opens a published singleton's draft under the lock, and reopens its closed r
   await writeFile(f.title, "Publish the opened unit\n");
   await writeFile(f.body, "Adds the reviewed contribution.\n");
   const owed = readResult(await f.follow(published.continuation), 0);
-  expect(owed).toMatchObject({ state: "push-required", continuation: { argv: ["git", "push", "-u", "origin", f.branch] } });
+  expect(owed).toMatchObject({ state: "push-required",
+    continuation: { argv: ["git", "push", "origin", `${f.head}:refs/heads/${f.branch}`] } });
   await f.run(...owed.continuation.argv.slice(1));
   const targetRef = { repository, headRef: f.branch, headSha: f.head };
-  expect(readResult(await f.follow(owed.retry), 0)).toMatchObject({ state: "open", effect: "created", draft: true,
+  const subdir = join(f.cwd, "src");
+  const relativeBody = "request-body.md";
+  await writeFile(join(f.cwd, relativeBody), "The root-level body must not be posted.\n");
+  await writeFile(join(subdir, relativeBody), "The body checked in the invocation directory.\n");
+  const fromSubdir = (owed.retry.argv as string[]).slice(1).map(value => value === f.body ? relativeBody : value);
+  const opened = readResult(await runArcNoTty(["--skip-projection", ...withResultJson(fromSubdir)], subdir,
+    { timeout: cliLimit, env: f.host.env }), 0);
+  expect(opened).toMatchObject({ state: "open", effect: "created", draft: true,
     candidate: { number: 42 }, continuation: { argv: ["arc", "review", "status", "--target", JSON.stringify(targetRef)] } });
+  expect(await f.host.pulls()).toMatchObject([{ body: "The body checked in the invocation directory.\n" }]);
 
   const resumed = readResult(await f.cli(prePublication), 0);
   expect(resumed).toMatchObject({ locus: "publication-claimed", continuation: { argv: named } });

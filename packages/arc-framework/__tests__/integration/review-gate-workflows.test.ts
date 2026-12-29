@@ -177,11 +177,11 @@ describe("trusted review-gate workflows", () => {
     expect(steps.at(-1)?.name).toBe("Report test budget");
   });
 
-  it("runs four E2E shards from the declaration forecast", async () => {
+  it("runs eight E2E shards from the declaration forecast", async () => {
     const workflow = await read("ci.yml");
     const e2e = jobValue(workflow, "e2e");
     expect(e2e.name).toBe("E2E Tests (${{ matrix.shard }})");
-    expect(e2e.strategy).toEqual({ "fail-fast": false, matrix: { shard: [1, 2, 3, 4] } });
+    expect(e2e.strategy).toEqual({ "fail-fast": false, matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8] } });
     const steps = e2e.steps as Array<Record<string, unknown>>;
     const runs = steps.map((step) => step.run)
       .filter((run): run is string => typeof run === "string" && run.includes("run-ci-checks.mjs run e2e test"));
@@ -748,7 +748,7 @@ describe("trusted review-gate workflows", () => {
     for (const [state, nextAction] of Object.entries(actions)) {
       expect(terminal).toContain(`\`${state} / ${nextAction}\``);
     }
-    expect(terminal).toMatch(softWrappedPattern(/merged\s+\/\s+run-quality-gates`[\s\S]*arc check new-head --from <pre-merge head>[\s\S]*publish\s+by\s+Step 3[\s\S]*Step 5\s+for\s+fresh\s+approval/iu));
+    expect(terminal).toMatch(softWrappedPattern(/merged\s+\/\s+run-quality-gates`[\s\S]*run\s+its\s+continuation[\s\S]*publish\s+by\s+Step 3[\s\S]*Step 5\s+for\s+fresh\s+approval/iu));
     expect(terminal).toMatch(softWrappedPattern(/skipped-clean\s+\/\s+continue-reconcile[\s\S]*without\s+gates\s+or\s+push/iu));
     expect(terminal).toMatch(softWrappedPattern(/conflict\s+\/\s+stop[\s\S]*blocked\s+\/\s+stop[\s\S]*explanation\s+and\s+stop/iu));
     const publication = sectionBetween(packaged, "3. **Publish the Errand.**", "4. **Enter the open PR.**");

@@ -7,7 +7,7 @@
  */
 import { z } from "zod";
 import { ReviewCanonicalDigestSchema } from "../review-gate/core/gate-contract-v2-schema.js";
-import { HostReviewStatusSchema } from "../review-gate/host-review.js";
+import { HostReviewStatusSchema, type HostReviewStatus } from "../review-gate/host-review.js";
 import type { ReviewClosure } from "../review-gate/review-closure-schema.js";
 import type { LandingFix } from "../review-gate/readiness-artifact-facts.js";
 import type { IntegrationCheckpointResult } from "./checkpoint.js";
@@ -42,6 +42,7 @@ export const CheckpointReviewFactsSchema = z.strictObject({
   landingFixes: z.union([z.strictObject({ state: z.literal("read"), fixes: z.array(LandingFixSchema) }), UnevaluatedSchema]),
 });
 export type CheckpointReviewFacts = z.infer<typeof CheckpointReviewFactsSchema>;
+export type CheckpointReviewObservations = { closure?: ReviewClosure; hostReview?: HostReviewStatus };
 
 const unread = (fact: string) => ({ state: "unevaluated" as const, detail: `The checkpoint stopped before it read ${fact}.` });
 const notRead = (fact: string) => ({ state: "unevaluated" as const, detail: `This checkpoint's path reads no ${fact}.` });
@@ -73,18 +74,24 @@ function readClosureOf(result: IntegrationCheckpointResult): { closure: ReviewCl
 /**
  * state the review facts on a checkpoint's result, each from what the result shows the checkpoint read
  *
- * @param landingFixes - the fixes after publication that change the landing, read for a ready singleton
+ * @param input - observed review facts and, for a ready singleton, any fixes that change the landing
  */
-export function stateReviewFacts(result: IntegrationCheckpointResult, landingFixes?: readonly LandingFix[] | null):
+export function stateReviewFacts(result: IntegrationCheckpointResult, input: {
+  observed?: CheckpointReviewObservations; landingFixes?: readonly LandingFix[] | null;
+} = {}):
 IntegrationCheckpointResult {
   if (result.workUnit === null) return result;
-  const read = readClosureOf(result);
-  const hostReview = result.state === "ready" ? result.payload.statusSummary.hostReview : undefined;
-  const reviewFacts: CheckpointReviewFacts = {
+  const { observed, landingFixes } = input;
+  const read = observed !== undefined && "closure" in observed ? { closure: observed.closure } : readClosureOf(result);
+  const hostReview = observed?.hostReview ?? (result.state === "ready" ? result.payload.statusSummary.hostReview : undefined);
+  const facts = result.reviewFacts ?? {
     ...(read === null ? { closure: unread("review closure"), comparison: unread("the comparison"), heldPass: unread("a held pass") }
       : closureFacts(read.closure)),
-    hostReview: hostReview ?? (result.state === "ready" ? notRead("host review") : unread("the host's review")),
-    landingFixes: landingFixes === undefined || landingFixes === null
+    hostReview: hostReview ?? (result.state === "ready" || (observed !== undefined && "hostReview" in observed)
+      ? notRead("host review") : unread("the host's review")),
+  };
+  const reviewFacts: CheckpointReviewFacts = { ...facts,
+    landingFixes: landingFixes == null
       ? result.state === "ready" ? notRead("fixes after publication") : unread("the fixes after publication")
       : { state: "read", fixes: landingFixes.map(({ fixId, shippedOutcomeChanged, addsDeferral }) =>
         ({ fixId, shippedOutcomeChanged, addsDeferral })) },

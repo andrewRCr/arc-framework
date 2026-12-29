@@ -46,9 +46,9 @@ export function hostedCompletionMatchesTarget(completion: z.infer<typeof HostedC
   const { headSha, baseRef, diffBaseSha } = target;
   const headMatches = observation.pullRequestHeadSha === headSha;
   if (completion.kind === "refused-completion") {
-    return completion.reason === "pull-request-head-changed"
-      ? !headMatches && !("baseTipSha" in observation)
-      : headMatches && "baseTipSha" in observation;
+    if (completion.reason === "pull-request-head-changed") return !headMatches && !("baseTipSha" in observation);
+    if (completion.reason === "pull-request-base-changed") return headMatches && observation.pullRequestBase !== baseRef;
+    return headMatches && "baseTipSha" in observation;
   }
   return headMatches && observation.pullRequestBase === baseRef
     && completion.observation.mergeBase.status === "resolved" && completion.observation.mergeBase.mergeBase === diffBaseSha

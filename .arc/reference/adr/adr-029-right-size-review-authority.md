@@ -96,12 +96,13 @@ it moves onto that record's rules.
   no approval round. A finding the session would not fix still goes to the human, and an Errand's author check keeps its
   approval round. A review lane ends by itself once its bar is met, under review terms the human was shown; an unmet bar
   at the last allowed pass still goes to the human.
-- **A base merge resolved by hand.** After a design unit's review has settled, the agent commits the resolution without
-  asking first, unless more than one resolution is defensible and they differ in something a user, a test or another
-  unit would see. It names each alternative it set aside and why that one is strictly worse, and discloses both at the
-  next stop. On an Errand, or before that settlement, the resolution goes to the human before its commit. The merge is
-  then read before its push where the comparison calls for a read and a local reader can run. Where none can, it is
-  pushed and read by a hosted pass on the pull request, or covered by a stop the human accepts.
+- **A base merge resolved by hand.** After a design unit's review has settled, and with complete admission evidence from
+  the host, the agent commits the resolution without asking first, unless more than one resolution is defensible and
+  they differ in something a user, a test or another unit would see. It names each alternative it set aside and why that
+  one is strictly worse, and discloses both at the next stop. On an Errand, before that settlement, or without that
+  evidence, the resolution goes to the human before its commit. The merge is then read before its push where the
+  comparison calls for a read and a local reader can run. Where none can, it is pushed and read by a hosted pass on the
+  pull request, or covered by a stop the human accepts.
 - **Decision #5, displaced in part.** It ruled out a fix-carry proof model. The comparison is one: a fix the base
   already holds, or a head whose landing content is unchanged, carries by proof and needs no read. There is still no
   resident controller, dedicated App, evidence ledger or eligibility oracle, and no verdict is stored.

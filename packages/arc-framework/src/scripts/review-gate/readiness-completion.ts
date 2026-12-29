@@ -6,16 +6,23 @@
  */
 import type { Store } from "../../lib/store/contract.js";
 import type { StoreRecord } from "../../lib/store/read.js";
-import type { OwnerIdentity } from "../../lib/store/identity.js";
+import { sameOwner, type OwnerIdentity } from "../../lib/store/identity.js";
+import { canonicalize } from "../../lib/kernel/index.js";
 import { storeRemedyText } from "../../lib/store/native-refusal.js";
 import { StoreRefusalError } from "../../lib/store/refusal-error.js";
 import { ReviewOwnerSelectionError } from "../../lib/store/kinds/review/errors.js";
 import { listLiveReviewLaunches } from "../../lib/store/kinds/review/launch/access.js";
 import type { ReviewLaunch } from "../../lib/store/kinds/review/launch/schema.js";
 import { readStoredSubmissionBoundary } from "../../lib/store/kinds/review/integration-boundary/access.js";
-import { listAcceptedStopFixAnswers } from "../../lib/store/kinds/review/decision/accepted-stop.js";
+import { createReviewDecisionPort } from "../../lib/store/kinds/review/decision/access.js";
+import { reviewFactListingError } from "../../lib/store/kinds/review/fact-access.js";
+import { readLiveReviewVehicle } from "../../lib/store/kinds/review/live-vehicle.js";
 import { lacksCompletionNotes, lifecycleArtifactFacts, type CompletionRequirement, type LandingFix } from "./readiness-artifact-facts.js";
 import type { ReviewReadinessFact } from "./readiness-contract.js";
+
+type SingletonLaunch = Extract<ReviewLaunch, { criteria: unknown }>;
+type LandingOwner = { store: Store; owner: OwnerIdentity; repositoryId: string };
+type KeyedFix = { answer: LandingFix; key: string };
 
 /** the stored meta and the reads its landing evidence comes from */
 export interface StoredLifecycleArtifactInput {
@@ -64,18 +71,45 @@ async function readCompletionRequirement(input: StoredLifecycleArtifactInput): P
   const last = launches.at(-1);
   if (last === undefined) return { kind: "unwitnessed" };
   const stopped = await readEvidence(store, at("review/decision", "accepted stops"),
-    () => listAcceptedStopFixAnswers({ store, owner, repositoryId }));
+    () => readStoppedFixes({ store, owner, repositoryId }));
   const criteria = differingCriteria(last);
-  const fixes = landingFixes([...launches.flatMap(launch => launch.postPublicationFixes ?? []), ...stopped]);
+  const fixes = landingFixes(launches, stopped);
   return criteria.length === 0 && fixes.length === 0 ? { kind: "as-planned" } : { kind: "differs", criteria, fixes };
 }
 
+function fixAnswer(answer: LandingFix, pass?: number, dispositionSetId?: string): KeyedFix {
+  return { answer, key: canonicalize([pass ?? null, dispositionSetId ?? null, answer.fixId]) };
+}
+
+async function readStoppedFixes({ store, owner, repositoryId }: LandingOwner): Promise<KeyedFix[]> {
+  const listing = await createReviewDecisionPort(store, owner).list();
+  if (listing.status !== "complete") throw reviewFactListingError(listing);
+  const stops = listing.records.flatMap(({ value: { choice } }) => choice.kind === "accepted-stop"
+    && choice.offer.repositoryId === repositoryId && sameOwner(choice.offer.owner, owner) ? [choice] : []);
+  if (stops.length === 0) return [];
+  const vehicle = await readLiveReviewVehicle(store, owner);
+  // withdrawal leaves the performed fixes in the landing
+  return stops.filter(({ offer }) => offer.vehicle === vehicle).flatMap(({ postPublicationFixes, offer }) =>
+    (postPublicationFixes ?? []).map(answer => {
+      const matches = offer.fixes.filter(fix => fix.findingIds.includes(answer.fixId));
+      const approval = matches.length === 1 ? matches[0] : undefined;
+      return fixAnswer(answer, approval?.kind === "criteria" ? approval.pass : undefined,
+        approval?.kind === "code" ? approval.dispositionSetId : undefined);
+    }));
+}
+
 /** every answer recorded since the first publication that changes a shipped outcome or adds a deferral, one per fix */
-function landingFixes(answers: readonly LandingFix[]): LandingFix[] {
+function landingFixes(launches: readonly SingletonLaunch[], stopped: readonly KeyedFix[]): LandingFix[] {
+  const answers = launches.flatMap(launch => (launch.postPublicationFixes ?? []).map(answer => {
+    const approval = launch.fixRoundApproval;
+    const criteria = approval?.criteria?.findingIds.includes(answer.fixId) ? approval.criteria.pass : undefined;
+    const code = criteria === undefined ? approval?.codeDispositionSetId : undefined;
+    return fixAnswer(answer, criteria, code);
+  }));
   const byFix = new Map<string, LandingFix>();
-  for (const answer of answers) {
-    const seen = byFix.get(answer.fixId);
-    byFix.set(answer.fixId, { fixId: answer.fixId,
+  for (const { answer, key } of [...answers, ...stopped]) {
+    const seen = byFix.get(key);
+    byFix.set(key, { fixId: answer.fixId,
       shippedOutcomeChanged: answer.shippedOutcomeChanged || seen?.shippedOutcomeChanged === true,
       addsDeferral: answer.addsDeferral || seen?.addsDeferral === true });
   }
@@ -86,17 +120,16 @@ function landingFixes(answers: readonly LandingFix[]): LandingFix[] {
  * each fix after publication whose recorded answers change a shipped outcome or add a deferral, from the unit's launches
  * and every stop, whether or not its Completion Notes are composed
  */
-export async function readQualifyingLandingFixes(input: { store: Store; owner: OwnerIdentity; repositoryId: string }):
-Promise<LandingFix[]> {
+export async function readQualifyingLandingFixes(input: LandingOwner): Promise<LandingFix[]> {
   const { store, owner, repositoryId } = input;
   const launches = (await listLiveReviewLaunches(store, owner))
     .flatMap(({ value }) => "criteria" in value && value.repositoryId === repositoryId ? [value] : []);
-  const stopped = await listAcceptedStopFixAnswers({ store, owner, repositoryId });
-  return landingFixes([...launches.flatMap(launch => launch.postPublicationFixes ?? []), ...stopped]);
+  const stopped = await readStoppedFixes(input);
+  return landingFixes(launches, stopped);
 }
 
 /** a mark met as planned is `[x]` naming no deviation; every other mark is a landing that differs from its plan */
-function differingCriteria(launch: Extract<ReviewLaunch, { criteria: unknown }>): string[] {
+function differingCriteria(launch: SingletonLaunch): string[] {
   return launch.criteria.flatMap(({ locus, state, deviation }) => state === "[x]" && deviation === null ? [] : [locus]);
 }
 

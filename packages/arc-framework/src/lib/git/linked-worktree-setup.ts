@@ -57,9 +57,9 @@ export async function setupLinkedWorktree(
   const postCreateScript = options.postCreateScript?.trim();
   let postCreateNotice: string | undefined;
   if (postCreateScript) {
-    const { command, args } = postCreateShellCommand(postCreateScript);
+    const { command, args, ...shellOptions } = postCreateShellCommand(postCreateScript);
     try {
-      await context.exec(command, args, { cwd: options.worktreePath });
+      await context.exec(command, args, { cwd: options.worktreePath, ...shellOptions });
       const hooks = await resolveHooksPathVerdict(
         options.worktreePath,
         (command, args, opts) => context.exec(command, [...args], opts),
@@ -93,8 +93,9 @@ export async function setupLinkedWorktree(
   return postCreateNotice === undefined ? {} : { postCreateNotice };
 }
 
-function postCreateShellCommand(script: string): { command: string; args: string[] } {
+function postCreateShellCommand(script: string): { command: string; args: string[]; windowsVerbatimArguments?: true } {
+  // cmd.exe /s strips the outer quote pair and interprets the script's own quotes
   return process.platform === "win32"
-    ? { command: "cmd.exe", args: ["/d", "/s", "/c", script] }
+    ? { command: "cmd.exe", args: ["/d", "/s", "/c", '"' + script + '"'], windowsVerbatimArguments: true }
     : { command: "sh", args: ["-c", script] };
 }

@@ -96,11 +96,12 @@ repair Git-common state directly.
    authorized dirty paths in `supersedes.expectedFixPaths`. Supply a fresh, complete `proposal` covering every source
    finding, with the separate `report` inputs from [review-triage][review-triage]. Only `awaiting-approval` yields
    the canonical successor proposal and report for fresh human approval.
-2. **Approval call:** resubmit that same `source` and `supersedes` with the `policyRequest` the printed step carries,
-   or with a delivery plan the lane's own, and supply the exact freshly approved successor as `dispositions` and its
-   advisory fix `tags` again. With a delivery plan, a conditional complete pass approved again needs its fresh
-   `conditionalNextPassAuthorization`, since predecessor authority never transfers implicitly. Elsewhere a pass already
-   held stays owed.
+2. **Approval call:** on a singleton or an Errand, run the printed step with the reply, as for a first approval. It
+   carries `source` and `supersedes`, and the reply holds any answers about a fix after publication. A pass already held
+   stays owed. With a delivery plan, resubmit that same `source` and `supersedes` with the lane's own `policyRequest`,
+   and supply the exact freshly approved successor as `dispositions` and its advisory fix `tags` again. A conditional
+   complete pass approved again needs its fresh `conditionalNextPassAuthorization`, since predecessor authority never
+   transfers implicitly.
 
 On success, consume `payload.supersession` as the transition receipt. `status: published | replayed` distinguishes a
 new successor from idempotent re-entry; `successorDispositionSetId` is the new current set. For hosted findings,

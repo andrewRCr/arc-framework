@@ -2,7 +2,7 @@
 
 import { ContinueSingletonReviewActionSchema } from "../../lib/store/kinds/review/integration-boundary/singleton.js";
 import { projectDeliveryReviewCursor } from "./status-delivery-cursor.js";
-import { OpenCodeLookSchema, ReviewComparisonSchema, StandingAcceptedStopSchema } from "./review-closure-schema.js";
+import { OpenCodeLookSchema, ReviewClosureSchema, ReviewComparisonSchema, StandingAcceptedStopSchema } from "./review-closure-schema.js";
 import { LaterReviewSourceSchema } from "./policy/review-source-eligibility.js";
 import { projectDeliveryTerminusOffer, type DeliveryTerminusOfferBinding } from "./status-terminus-offer.js";
 import { singletonNeedsLocalPrepare, SingletonLocalPrepareActionSchema, projectSingletonLocalPrepareAction } from "./singleton-local-prepare-action.js";
@@ -50,7 +50,7 @@ import {
   HostedTargetSchema,
   type HostedReviewCoverage,
 } from "./hosted/request.js";
-import { HostedRequestCommandInputSchema } from "./runtime/hosted-request-input.js";
+import { composeHostedRequest, HostedRequestCommandInputSchema } from "./runtime/hosted-request-input.js";
 import { composeOwedHostedReadRequest, type OwedPullRequestRead } from "./runtime/owed-hosted-read-request.js";
 import { HostedAwaitEnvelopeSchema } from "./hosted/await.js";
 import { ErrandReviewContinuationDecisionSchema } from "./errand-review-continuation.js";
@@ -62,6 +62,8 @@ import {
   ReviewApplicabilitySelectionBatchOfferSchema,
   ReviewApplicabilitySelectionOfferSchema,
 } from "./policy/review-applicability-resolution.js";
+import { ReviewContinuationSchema, type ReviewContinuation } from "./core/review-continuation.js";
+import { criteriaRecordRemedy } from "./core/criteria-record-remedy.js";
 import { HostedFindingsResponsePlanSchema } from "./core/response-plan-schema.js";
 import {
   ReviewAdditionalPassAuthorizationSchema,
@@ -297,6 +299,10 @@ const PrePublicationContinuationSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const RoutedReviewObligationSchema = z.union([
+  z.strictObject({ state: z.literal("blocked"), scope: z.literal("singleton"),
+    detail: z.string().min(1), closureBlocker: ReviewClosureSchema.shape.blockers.element }),
+  z.strictObject({ state: z.literal("blocked"), scope: z.literal("singleton"),
+    detail: z.string().min(1), publicationRemedy: SpineRemedySchema }),
   z.strictObject({ state: z.literal("blocked"), scope: z.literal("errand"),
     detail: z.string().min(1), openLook: OpenCodeLookSchema }),
   z.strictObject({
@@ -340,13 +346,15 @@ export const RoutedReviewObligationSchema = z.union([
     detail: z.string().min(1),
     scope: z.literal("singleton"),
     action: HostedRequestCommandInputSchema,
+    laterRead: LaterReviewSourceSchema.optional(),
   }),
   z.strictObject({
     state: z.literal("review-required"),
     detail: z.string().min(1),
     scope: z.literal("errand"),
-    action: HostedRequestEnvelopeSchema,
+    action: HostedRequestCommandInputSchema,
     comparison: ReviewComparisonSchema.optional(),
+    laterRead: LaterReviewSourceSchema.optional(),
   }),
   z.strictObject({
     state: z.literal("review-required"),
@@ -358,7 +366,7 @@ export const RoutedReviewObligationSchema = z.union([
   z.strictObject({
     state: z.literal("review-required"),
     detail: z.string().min(1),
-    scope: z.literal("singleton"),
+    scope: z.enum(["singleton", "errand"]),
     awaitAction: HostedAwaitEnvelopeSchema,
   }),
   z.strictObject({
@@ -654,6 +662,9 @@ function composeReviewDischargeIntervention(
 }
 
 interface SingletonReviewRequest {
+  readonly localCodeReaderUnavailable?: true;
+  readonly launches?: boolean;
+  readonly wholeTarget?: boolean;
   readonly standardReview?: StandardReviewObligationProjection;
   readonly target: z.infer<typeof HostedTargetSchema>;
   readonly admission: ReviewResolveEnvelope;
@@ -736,15 +747,15 @@ function composeSingletonRequest(
 /** the singleton's hosted request, run as a follow-up of the launch that owes it where the closure owes the read */
 function singletonHostedAction(request: SingletonReviewRequest, provider: HostedProviderId, owedRead?: OwedPullRequestRead) {
   const action = {
-    schemaVersion: 1 as const,
     target: request.target,
     provider,
-    coverage: request.coverage,
     ceilingOverride: request.ceilingOverride,
     additionalPassAuthorization: request.additionalPassAuthorization,
     ...(request.invocation === undefined ? {} : { invocation: request.invocation }),
   };
-  return composeOwedHostedReadRequest(owedRead, action) ?? action;
+  const { launches, wholeTarget, localCodeReaderUnavailable } = request;
+  const judgment = { launch: launches, wholeTarget, localCodeReaderUnavailable };
+  return (composeOwedHostedReadRequest(owedRead, action, judgment) ?? composeHostedRequest(action, judgment)).stdin;
 }
 
 /**
@@ -1212,7 +1223,7 @@ const ReviewStatusBlockedSchema = z.strictObject({
   nextAction: z.literal("stop"),
   reason: z.enum(["stale-target", "checks-failed", "status-unavailable", "base-unrelated", "review-look-open"]),
   detail: z.string().trim().min(1),
-  remedy: SpineRemedySchema,
+  remedy: ReviewContinuationSchema,
 });
 const ReviewStatusCoverageRefusalSchema = z.strictObject({
   ...ReviewStatusBaseShape,
@@ -1407,7 +1418,8 @@ function namesOnlyItsState(obligation: object): boolean {
   return Object.keys(obligation).every(member => member === "state" || member === "detail");
 }
 
-function projectLocalReadStatus(base: z.infer<z.ZodObject<typeof ReviewStatusBaseShape>>, required: boolean): ReviewStatusResult {
+function projectLocalReadStatus(base: z.infer<z.ZodObject<typeof ReviewStatusBaseShape>>, required: boolean,
+  workUnitId?: string): ReviewStatusResult {
   const obligation = base.routedObligation;
   const local = { ...base, requiredChecks: "unavailable" as const,
     hostReview: { state: "unavailable" as const, detail: "The local head has no exact hosted review state." } };
@@ -1426,11 +1438,20 @@ function projectLocalReadStatus(base: z.infer<z.ZodObject<typeof ReviewStatusBas
     || ("laterRead" in obligation && obligation.laterRead?.kind === "local")) && base.currentBaseOid !== null) {
     return { ...local, state: "review-required", nextAction: "run-review", localReadRequired: true };
   }
-  const detail = obligation.state === "blocked" ? obligation.detail
-    : "Review actions requiring the host need the current local head published and reported by the change request.";
+  return projectBlockedLocalRead(local, workUnitId);
+}
+
+function projectBlockedLocalRead(local: z.infer<z.ZodObject<typeof ReviewStatusBaseShape>>, workUnitId?: string): ReviewStatusResult {
+  const obligation = local.routedObligation;
+  const detail = obligation.state === "review-required" && "laterRead" in obligation && obligation.laterRead?.kind === "hosted"
+    ? "The current checkout head must be published on the pull request first. " + obligation.detail : obligation.detail;
+  const remedy = "remedy" in obligation ? obligation.remedy : workUnitId === undefined
+    ? reviewStatusRetryRemedy(local.target, detail)
+    : spineRemedy(detail, "Get the next review or publication step",
+      ["arc", "review", "pre-publication", workUnitId]);
   return { ...local, routedObligation: obligation.state === "blocked" || "laterRead" in obligation
     ? { ...obligation, state: "blocked", detail } : { state: "blocked", detail }, state: "blocked", nextAction: "stop",
-    reason: "status-unavailable", detail, remedy: reviewStatusRetryRemedy(base.target) };
+    reason: "closureBlocker" in obligation ? "review-look-open" : "status-unavailable", detail, remedy };
 }
 
 /** reduce exact or local-only target evidence to one orchestration action, stating the level of any owed review */
@@ -1492,7 +1513,7 @@ function composeObservedReviewStatus(request: z.output<typeof ReviewStatusTarget
         }),
   };
   if (observation.localRead?.headSha === request.target.headSha) {
-    return projectLocalReadStatus(base, observation.localRead.required);
+    return projectLocalReadStatus(base, observation.localRead.required, observation.workUnitId);
   }
   if (actualHeadSha !== request.target.headSha) {
     return {
@@ -1679,9 +1700,9 @@ function composeObservedReviewStatus(request: z.output<typeof ReviewStatusTarget
       ...base,
       state: "blocked",
       nextAction: "stop",
-      reason: "openLook" in base.routedObligation ? "review-look-open" : "status-unavailable",
+      reason: "openLook" in base.routedObligation || "closureBlocker" in base.routedObligation ? "review-look-open" : "status-unavailable",
       detail: base.routedObligation.detail,
-      remedy: reviewStatusRetryRemedy(request.target),
+      remedy: blockedObligationRemedy(request.target, base.routedObligation, observation.workUnitId),
     };
   }
   if (base.currentBaseOid === null) {
@@ -1790,10 +1811,18 @@ function settledContinuation(workUnitId: string | undefined, delivery: boolean):
     checkpointResumeArgv(SlugSchema.parse(workUnitId))) };
 }
 
-function reviewStatusRetryRemedy(target: z.infer<typeof ChangeRequestTargetRefSchema>): SpineRemedy {
+/** the command that settles publication or records a finished criteria read, else status again once its condition is met */
+function blockedObligationRemedy(target: z.infer<typeof ChangeRequestTargetRefSchema>,
+  obligation: Extract<RoutedReviewObligation, { detail: string }>, workUnitId: string | undefined): ReviewContinuation {
+  if ("publicationRemedy" in obligation) return obligation.publicationRemedy;
+  return workUnitId !== undefined && "closureBlocker" in obligation && obligation.closureBlocker.kind === "criteria-read-unfinished"
+    ? criteriaRecordRemedy(workUnitId, obligation.closureBlocker) : reviewStatusRetryRemedy(target, obligation.detail);
+}
+
+function reviewStatusRetryRemedy(target: z.infer<typeof ChangeRequestTargetRefSchema>, condition?: string): SpineRemedy {
   return spineRemedy(
     "Review status must be recomposed from an exact current target.",
-    "Resolve the reported condition, then re-run",
+    condition === undefined ? "Resolve the reported condition, then re-run" : `${condition} After addressing it, re-run`,
     ["arc", "review", "status", "--target", JSON.stringify(target)],
   );
 }

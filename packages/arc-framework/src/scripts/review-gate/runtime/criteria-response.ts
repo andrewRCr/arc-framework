@@ -10,17 +10,18 @@ import { projectReviewLaneOffer } from "../core/review-convergence.js";
 import { ReviewFindingGroupSchema, ReviewReportInputError } from "../core/review-report-inputs.js";
 import {
   criteriaResponseAsk, CriteriaAskEditSchema, requireCompleteReviewReply, requireCurrentReviewAsk,
-  requirePostPublicationFixAnswers, ReviewAskApprovalReplySchema, ReviewAskIdentityShape, ReviewAskReplyError, reviewResponseGroups,
+  requirePostPublicationFixAnswers, ReviewAskApprovalReplySchema, ReviewAskReplyShape, ReviewAskReplyError, reviewResponseGroups,
 } from "../core/review-response-ask.js";
-import { bindReviewFixRound, fixRoundAnswers, LocalCodeReaderUnavailableSchema } from "../core/review-fix-round.js";
-import { fixRoundCommitContext } from "../core/review-fix-round-release.js";
-import { reviewFixCommitMessage } from "../core/review-fix-commit-message.js";
+import { responseStopOfferReference } from "../core/review-stop-offer-reference.js";
+import { fixRoundAnswers, LocalCodeReaderUnavailableSchema } from "../core/review-fix-round.js";
+import { releaseCriteriaFixes } from "../core/review-fix-round-release.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
 import { corroborateLocalReviewOwner, readLocalReviewLiveContext } from "../hosts/local/live-context.js";
 import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { resolveLocalReviewVehicle } from "../hosts/local/review-authority.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
-import { selectLaterReviewSource } from "../policy/review-source-eligibility.js";
+import { REVIEW_SOURCE_CAPABILITIES, selectLaterReviewSource } from "../policy/review-source-eligibility.js";
+import { launchOwedReadAt } from "../review-closure-schema.js";
 import { RespondCriteriaEnvelopeSchema, type RespondCriteriaEnvelope } from "../review-respond-envelope.js";
 import { recordApprovedAdversarialPass, requireCriteriaLaunch } from "./adversarial-record-command.js";
 import { createReviewCompositionContext } from "./composition-context.js";
@@ -32,16 +33,17 @@ import { isDesignUnitPublished } from "./design-unit-publication.js";
 import { resolveRespondLocalPolicyTarget } from "./respond-composition.js";
 import { editCriteriaDisposition } from "./response-ask-edit.js";
 import { bindResponseStopPreview, proposedCriteriaFixIds, readResponseStopOffer } from "./response-look-facts.js";
-import { describeCodeFixRead, renderCriteriaDispositions, renderEarlierCodeInput, renderResponseClosure, renderResponseStop, SHOW_REPORT_WHOLE } from "./response-report.js";
+import { renderCriteriaDispositions, renderEarlierCodeInput, renderResponseChoices, renderResponseReviewNotes,
+  SHOW_REPORT_WHOLE, withCompletePassAuthorization, withResponseStopDisclosure } from "./response-report.js";
 import { readReviewClosure } from "./review-closure.js";
 import { readAmendmentCriteriaScope } from "./review-launch-amendment.js";
 import { readEarlierCodePasses } from "./review-launch-earlier-code.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import { requireCurrentReviewPublication, singletonPublicationLineage } from "./singleton-publication.js";
 
-const CriteriaEditReplySchema = z.strictObject({ ...ReviewAskIdentityShape, action: z.literal("revise"), change: CriteriaAskEditSchema });
+const CriteriaEditReplySchema = z.strictObject({ ...ReviewAskReplyShape, action: z.literal("revise"), change: CriteriaAskEditSchema });
 const CriteriaApprovalReplySchema = ReviewAskApprovalReplySchema.extend({
-  approval: ReviewAskApprovalReplySchema.shape.approval.omit({ restartCause: true }),
+  approval: ReviewAskApprovalReplySchema.shape.approval.omit({ restartCauses: true }),
 });
 export const RespondCriteriaRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -137,26 +139,38 @@ function requireCriteriaOnlyCodeRead(launch: Awaited<ReturnType<typeof requireCr
   }
 }
 
-async function readCriteriaLane(look: CriteriaLook, findingIds: string[]) {
+async function readCriteriaLane(look: CriteriaLook, findingIds: string[], stopOfferReference?: string) {
   const { input, launch, code, completeSources, hasPullRequest, passBudget } = look;
-  const codeReader = look.sources.length === 0 ? null : selectLaterReviewSource({ sources: completeSources, hasPullRequest });
+  const codeRead = criteriaCodeRead(look);
+  const codeReader = codeRead.kind === "owed" || look.sources.length === 0 ? null
+    : selectLaterReviewSource({ sources: completeSources, hasPullRequest });
   const fixes = findingIds.length > 0;
   const completion = code?.hosted?.sealedResult?.completion;
   const refused = completion?.kind === "refused-completion" ? completion : undefined;
-  const laneOffer = projectReviewLaneOffer({ critical: look.closure.codeBar?.critical ?? 0, major: look.closure.codeBar?.major ?? 0,
+  const projected = projectReviewLaneOffer({ critical: look.closure.codeBar?.critical ?? 0, major: look.closure.codeBar?.major ?? 0,
     sources: completeSources, localFixRead: fixes && codeReader?.kind === "local",
     retrigger: code?.requirement?.retrigger ?? "full-final", atCeiling: passBudget.completePasses >= passBudget.ceiling,
     requiredHostedRead: fixes && codeReader?.kind === "hosted", ...(refused === undefined ? {} : { refusedCompletion: true }) });
+  const reservedOnPullRequest = look.published && (codeRead.kind === "owed" || code?.hosted !== undefined);
+  const laneOffer = withCompletePassAuthorization(projected, false, reservedOnPullRequest ? "published" : "design-unit-read-locally");
   const stop = laneOffer?.acceptedStop === true || codeReader?.kind === "accepted-stop"
-    ? await readResponseStopOffer({ ...input, codeFixes: [], criteriaIds: findingIds, launches: fixes ? [launch] : [] }) : undefined;
-  const codeRead: CriteriaOffer["codeRead"] = code?.outcome === "clean"
-    ? { kind: "clean", producerId: code.attemptId } : { kind: "skipped" };
+    ? withResponseStopDisclosure(await readResponseStopOffer({ ...input, codeFixes: [], criteriaIds: findingIds,
+      launches: fixes ? [launch] : [], stopOfferReference })) : undefined;
   const criteriaFixRead = fixes ? { criteria: "bounded" as const, code: codeReader } : undefined;
   return { codeRead, passBudget, ...stop, ...criteriaClosureFacts(look.closure),
     ...(laneOffer === undefined ? {} : { laneOffer }),
     ...(criteriaFixRead === undefined ? {} : { criteriaFixRead }),
     ...(refused === undefined ? {} : { refusedHostedCompletion: refused }),
   };
+}
+
+function criteriaCodeRead({ code, closure, input }: CriteriaLook): CriteriaOffer["codeRead"] {
+  if (code?.outcome === "clean") return { kind: "clean", producerId: code.attemptId };
+  const owed = launchOwedReadAt(closure.owedOnPullRequest, input.headSha);
+  if (owed !== undefined) {
+    return { kind: "owed", sources: owed.sources.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true) };
+  }
+  return { kind: "skipped" };
 }
 
 function criteriaClosureFacts({ cancelled, codeBar }: CriteriaLook["closure"]): Pick<CriteriaOffer, "closure"> {
@@ -172,7 +186,7 @@ async function prepareCriteriaOffer(request: CriteriaRequest, look: CriteriaLook
   const criteria = (request.edits ?? []).reduce(editCriteriaDisposition, source);
   const groups = reviewResponseGroups(undefined, criteria, request.groups);
   const fixIds = proposedCriteriaFixIds(criteria);
-  const lane = await readCriteriaLane(look, fixIds);
+  const lane = await readCriteriaLane(look, fixIds, request.reply?.stopOfferReference);
   const questions = look.published ? fixIds.map(findingId => ({ read: "criteria" as const, findingId })) : [];
   const offer = { criteria, ...lane, ...(questions.length === 0 ? {} : { postPublicationFixQuestions: questions }),
     ...(look.earlierCodePasses.length === 0 ? {} : { earlierCodePasses: look.earlierCodePasses }) };
@@ -180,29 +194,26 @@ async function prepareCriteriaOffer(request: CriteriaRequest, look: CriteriaLook
   const ask = criteriaResponseAsk({ repositoryId, owner, criteria, groups, offer, edits: request.edits });
   const disclosure = look.code?.local?.receipt?.disclosure;
   const disclosureLine = disclosure === undefined ? null : renderRecordedDisclosureLine(disclosure);
-  const heading = lane.codeRead.kind === "clean" ? "**Code read** · 0 findings" : "**Code read** · skipped";
-  const text = [`Reply to ask ${ask.reference}, revision ${ask.revision}.`, renderCriteriaDispositions(criteria, request.groups),
-    ...renderEarlierCodeInput(offer), heading, ...(disclosureLine === null ? [] : [disclosureLine]), ...criteriaConsequences(lane, fixIds),
+  const { codeRead } = lane;
+  const heading = `**Code read** · ${codeRead.kind === "clean" ? "0 findings" : codeRead.kind === "owed"
+    ? `owed on the pull request by ${codeRead.sources.join(", ")}` : "skipped"}`;
+  const text = [renderCriteriaDispositions(criteria, request.groups),
+    ...renderEarlierCodeInput(offer), heading, ...(disclosureLine === null ? [] : [disclosureLine]),
+    ...renderResponseReviewNotes(lane), ...criteriaConsequences(lane),
     ...questions.map(({ findingId }) => `Criteria ${findingId}: Does this fix change a shipped outcome or add a deferral? Give both answers.`),
     "Approve the criteria dispositions?"].join("\n\n");
   return { ...offer, ask, showReportWhole: SHOW_REPORT_WHOLE, dispositionReportText: text };
 }
 
-function criteriaConsequences(lane: CriteriaLane, fixIds: readonly string[]): string[] {
-  const { code, criteria } = lane.criteriaFixRead ?? {};
+function criteriaConsequences(lane: CriteriaLane): string[] {
   const { completePasses, ceiling } = lane.passBudget;
-  const complete = lane.laneOffer?.completePass;
-  return [
-    `Complete code passes ${completePasses} of ${ceiling}.`,
-    ...(criteria === undefined ? [] : ["Next look: a bounded criteria read after the fixes.",
-      ...fixIds.map(id => `Criteria ${id}: a bounded criteria read${code == null ? "." : ` and ${describeCodeFixRead(code)}.`}`)]),
-    ...(complete == null ? [] : [`Complete pass (${complete.sources.join(", ")}): `
-      + (complete.ceilingOverrideRequired ? "requires a ceiling override." : "available.")]),
-    ...(lane.refusedHostedCompletion === undefined ? [] : [
-      `Hosted completion refused: ${lane.refusedHostedCompletion.detail} The pass was charged and establishes no coverage.`,
-    ]),
-    ...renderResponseClosure(lane.closure), ...renderResponseStop(lane),
-  ].map(escapeReviewFindingDisplayText);
+  const budget = `Complete code passes ${completePasses} of ${ceiling}.`;
+  const decisions = [
+    ...(lane.criteriaFixRead === undefined ? [] : ["After the fix: a bounded criteria read. Recommended: read the fixes."]),
+    ...renderResponseChoices(lane.laneOffer, lane),
+  ];
+  return decisions.length === 0 ? [budget] : [budget,
+    ["**Decisions**", ...decisions.map(line => `- ${escapeReviewFindingDisplayText(line)}`)].join("\n")];
 }
 
 async function respondToCriteria(request: CriteriaRequest, look: CriteriaLook, authorIdentity: string,
@@ -210,9 +221,9 @@ async function respondToCriteria(request: CriteriaRequest, look: CriteriaLook, a
   const first = await prepareCriteriaOffer(request, look);
   const { reply } = request;
   if (reply === undefined) return criteriaOffer(first);
-  requireCurrentReviewAsk(first.ask, reply);
+  requireCurrentReviewAsk(first.ask, reply, responseStopOfferReference(first));
   if (reply.action === "revise") {
-    return criteriaOffer(await prepareCriteriaOffer({ ...request, edits: [...request.edits ?? [], reply.change] }, look));
+    return criteriaOffer(await prepareCriteriaOffer({ ...request, reply: undefined, edits: [...request.edits ?? [], reply.change] }, look));
   }
   requireCompleteReviewReply(first.ask, reply.groupIds);
   requirePostPublicationFixAnswers(first.postPublicationFixQuestions, reply.postPublicationFixAnswers);
@@ -231,9 +242,8 @@ async function respondToCriteria(request: CriteriaRequest, look: CriteriaLook, a
   const { owner, repositoryId } = look.input;
   const fixes = { pass: criteriaRecord.key.number, findingIds: criteriaFixFindingIds };
   return RespondCriteriaEnvelopeSchema.parse({ ...header, state: "ready-to-fix", nextAction: "apply-fix", payload: { ...payload,
-    criteriaFixFindingIds, fixRound: bindReviewFixRound({ repositoryId, owner, criteria: fixes, ...(answers === undefined ? {} : { answers }),
-      localCodeReaderUnavailable: request.localCodeReaderUnavailable }),
-    commitMessage: reviewFixCommitMessage({ context: fixRoundCommitContext("singleton", owner), criteria: fixes }) } });
+    criteriaFixFindingIds, ...releaseCriteriaFixes({ repositoryId, owner, criteria: fixes, answers,
+      localCodeReaderUnavailable: request.localCodeReaderUnavailable }) } });
 }
 
 function criteriaOffer(payload: CriteriaOffer): RespondCriteriaEnvelope {

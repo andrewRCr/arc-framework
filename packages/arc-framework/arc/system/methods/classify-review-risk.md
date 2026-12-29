@@ -28,11 +28,12 @@ Both answers are reviewed. `sensitive` makes standard review **required**, so an
 gate, and selects `full-final`: a complete pass that found something critical or major needs another after its fixes are
 read, or the Owner's stop. A delivery member's lane stays open after any converged fix check until a complete pass
 closes it. `routine` leaves the obligation to the other routing facts: ordinary code still requires standard review,
-while atomic code and most documentation get a **recommended** review that runs by default and does not block merge when
-it does not complete. Incremental adequacy can close on clean reads of the fixes. Complete passes count against the
-standard ceiling; reads of a fix do not, unless one is itself a complete hosted pass. Follow the lane the command
-reports, and never work out its closing from this call. A wrong `routine` call lowers the obligation and final coverage;
-a wrong `sensitive` call can spend an extra complete review.
+while atomic code and most documentation get a **recommended** review that runs by default. On a delivery member it does
+not block the merge when it does not complete. On a singleton or an Errand it does, where the project configures a
+source, until it finishes or the Owner accepts a stop. Incremental adequacy can close on clean reads of the fixes.
+Complete passes count against the standard ceiling; reads of a fix do not, unless one is itself a complete hosted pass.
+Follow the lane the command reports, and never work out its closing from this call. A wrong `routine` call lowers the
+obligation and final coverage; a wrong `sensitive` call can spend an extra complete review.
 
 ### Sensitive
 

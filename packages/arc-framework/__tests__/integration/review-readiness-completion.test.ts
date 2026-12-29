@@ -7,13 +7,12 @@ import { recordReferences } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import type { ReviewLaunchMark } from "../../src/lib/store/kinds/review/launch/criteria.js";
 import { SingletonPublicationBoundarySchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
-import { handleReviewChunkingResolve } from "../../src/handlers/review.js";
+import { handleReviewChunkingResolve, handleReviewRespond } from "../../src/handlers/review.js";
 import { handleReviewLaunch } from "../../src/handlers/review-launch.js";
 import { handleReviewStop } from "../../src/handlers/review-stop.js";
-import { handleReviewAdversarialRecord } from "../../src/handlers/review-adversarial.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { RecordedReviewLaunchEnvelopeSchema } from "../../src/scripts/review-gate/core/review-launch-command-schema.js";
-import { ReviewAdversarialRecordEnvelopeSchema } from "../../src/scripts/review-gate/core/adversarial-record-schema.js";
+import { ReviewRespondPrintedEnvelopeSchema } from "../../src/scripts/review-gate/review-respond-continuations.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { readSingletonPublicationReadiness } from "../../src/scripts/review-gate/runtime/readiness-binding.js";
 import { evaluateReviewReadiness, ReviewReadinessRequestSchema } from "../../src/scripts/review-gate/readiness.js";
@@ -116,19 +115,30 @@ it("owes completion notes for a fix given with a stop until they are composed", 
   const walk = await f.launch("criteria-walk");
   await writeWorktreeMarker(f.h.native.cwd, { spawnedByArc: false, spawningIdentity: "test-user",
     createdAt: "2026-12-16T18:00:00Z", createdFor: boundWorkUnitSubject(f.meta) });
-  const { artifacts, codeHead, ...header } = adversarialPassFixture("criteria");
-  void artifacts; void codeHead;
-  const approval = ReviewAdversarialRecordEnvelopeSchema.parse(await f.run(handleReviewAdversarialRecord, { ...header,
-    workUnit: "example", launchId: walk.id, dispositions: [{ findingId: "F1", action: "fix", account: "Correct the source." }] }));
   await f.h.native.exec("git", ["config", "arc.identity", "test-user"], { cwd: f.h.native.cwd });
+  const { rubric, pass, stopReason, overCapApproval, report } = adversarialPassFixture("criteria");
+  const findingId = "source-repair";
+  const proposal = { schemaVersion: 1, source: { kind: "criteria", launchId: walk.id,
+    record: { rubric, pass, stopReason, overCapApproval, report },
+    dispositions: [{ findingId, action: "fix", account: "Correct the source." }] } };
+  const question = ReviewRespondPrintedEnvelopeSchema.parse(await f.run(handleReviewRespond, proposal));
+  if (question.state !== "awaiting-approval" || question.payload.ask === undefined) throw new Error("Expected the findings question");
+  const { reference, revision } = question.payload.ask;
+  const approval = ReviewRespondPrintedEnvelopeSchema.parse(await f.run(handleReviewRespond, { ...proposal, reply: {
+    action: "approve", reference, revision, groupIds: ["criteria"],
+    approval: { approvedBy: "test-user", approvedAt: "2026-12-16T18:00:00Z" },
+    postPublicationFixAnswers: [{ read: "criteria", findingId, shippedOutcomeChanged: false, addsDeferral: true }],
+  } }));
+  if (approval.state !== "ready-to-fix" || approval.payload.criteriaRecord === undefined) throw new Error("Expected an approved repair");
   const offered = await f.run(handleReviewStop, { schemaVersion: 1, action: "offer", terms: {
-    fixes: [{ kind: "criteria", pass: approval.payload.key.number, findingIds: ["F1"] }], withdrawals: [] } }) as
+    fixes: [{ kind: "criteria", pass: approval.payload.criteriaRecord.key.number, findingIds: [findingId] }], withdrawals: [] } }) as
     { state: string; payload: Record<string, unknown> };
   expect(offered).toMatchObject({ state: "offered" });
-  expect(await f.run(handleReviewStop, { schemaVersion: 1, action: "accept", offerReference: offered.payload.offerReference, judgment: {
-    mode: "owner-accepted", reason: "Accept the deferred follow-up.", covers: "F1's read.",
-    postPublicationFixes: [{ fixId: "F1", shippedOutcomeChanged: false, addsDeferral: true }] } })).toMatchObject({ state: "owner-accepted" });
-  const expected = owed(`F1 adds a deferral. ${alignment}`);
+  expect(await f.run(handleReviewStop, { schemaVersion: 1, action: "accept", offerReference: offered.payload.offerReference,
+    fixRound: approval.payload.fixRound, judgment: {
+      mode: "owner-accepted", reason: "Accept the deferred follow-up.", covers: "The repair's read.",
+    } })).toMatchObject({ state: "owner-accepted" });
+  const expected = owed(`${findingId} adds a deferral. ${alignment}`);
   expect(await f.read()).toEqual(expected);
   expect(await f.read()).toEqual(expected);
   await f.compose();

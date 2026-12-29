@@ -565,7 +565,7 @@ describe("arc review respond for an Errand", () => {
   }, 60_000);
 
   it("persists and idempotently replays a verified fix without Candidate lineage", async () => {
-    const { repository, source } = await errandWithReviewedFinding();
+    const { repository, source, prepared } = await errandWithReviewedFinding();
     const proposed = await invokeReview(repository, ["review", "respond", "-", "--json"], withReviewReport({
       schemaVersion: 1,
       source,
@@ -598,9 +598,14 @@ describe("arc review respond for an Errand", () => {
     expect(refusal.remedy.stdin).toEqual(verifiedRequest);
 
     await commitFixture(repository, "apply approved fix");
-    await expect(invokeReview(repository, refusal.remedy.argv.slice(1), refusal.remedy.stdin))
+    // the project declares no checks, so only the range from the approved head proves the committed fix
+    const unproven = await runArcWithStdin(refusal.remedy.argv.slice(1), repository, `${JSON.stringify(refusal.remedy.stdin)}\n`);
+    expect(unproven.exitCode).not.toBe(0);
+    expect(unproven.stdout + unproven.stderr).toContain(`run arc check new-head --from ${prepared.target.headSha} --json`);
+    const provenRequest = { ...verifiedRequest, verifiedFix: await checkErrandFix(repository, prepared.target.headSha) };
+    await expect(invokeReview(repository, refusal.remedy.argv.slice(1), provenRequest))
       .resolves.toMatchObject({ state: "errand-advanced", nextAction: "continue-review" });
-    await expect(invokeReview(repository, ["review", "respond", "-", "--json"], withReviewReport(verifiedRequest)))
+    await expect(invokeReview(repository, ["review", "respond", "-", "--json"], withReviewReport(provenRequest)))
       .resolves.toMatchObject({ state: "errand-current", nextAction: "continue-review" });
   }, 150_000);
 

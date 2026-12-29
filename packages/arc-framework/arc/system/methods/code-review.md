@@ -52,35 +52,36 @@ Follow the CLI's selected action for [standard code review][code-review-standard
 **Signature:** On a singleton or a full Errand, take the result of any review or landing command; leave the step it
 names done and the calling step re-entered.
 
-A singleton is a design unit without a delivery plan. On it and on an Errand under full branch protection, each result
-names the next command with its input. Run what it prints; never rebuild a request from memory. Add `--json` wherever
-you read a result's fields, retries and printed commands included. A refusal prints its result too, so read standard
-output even on a nonzero exit. `arc review changeset resolve`, `arc review merge-method resolve` and `arc review report`
-always print JSON and refuse the flag.
+A singleton is a design unit without a delivery plan, and a full Errand has full branch protection. Run the command a
+result prints, with its input; never rebuild a request from memory. Add `--json` wherever you read a result's fields,
+retries and printed commands included. A refusal prints its result too, so read standard output on a nonzero exit.
+`arc review changeset resolve`, `arc review merge-method resolve` and `arc review report` always print JSON and refuse
+the flag.
 
 - `continuation` is the step, and `remedy` a refusal's or a blocked result's step. Run its `argv` with its whole
   `stdin`.
-- `supply` lists what only you can add. Set each member at its `path` and change nothing else in the input.
-- `awaits` names the Owner's decision the step records. Obtain it before running the step.
+- `supply` lists what only you can add. Set each member at its `path` and change nothing else.
+- `awaits` names the Owner's decision the step records. Obtain it first.
 - `reference` names the ask or fix round the step answers, and its `lifetime` says what ends it.
-- `retry` is the return once the step is done. Where its text offers another choice instead, the Owner picks between the
-  two.
+- `retry` is the return once the step is done. Where its text offers another choice instead, the Owner picks.
 - `findingsRemedy` replaces `remedy` when the criteria read that returned has findings.
 - **A step that names its own command** has a condition to meet first. Do what its text says, then run it.
 - **No `awaits` is no approval.** Publication and the merge keep their asks whatever a result prints.
-- **A hosted request or await** goes whole, whether printed or the `action` that `arc review status` returns, by [hosted
-  await and settlement][hosted-await]. Its provider, target, coverage, grants, vehicle and launch bind the read, so
-  never cut it to a bare request or to the ID of the launch that owes it. Where a result names a held pass and no
-  request, take it from `arc review status` or `arc review resolve`, and supply a complete launch where asked. Await a
-  request already sent by its handle.
+- **A hosted request or await,** printed or in a status `action`, goes whole by [hosted await and
+  settlement][hosted-await]. Where a result names a held pass and no request, take one from `arc review status` or
+  `arc review resolve`. Await a request already sent by its handle.
 - **A singleton's local read named by status** starts `arc review local prepare -` from `action.request`. Add the
   evaluator, the routing facts and the launch.
+- **Other status results:** `run-review` is the calling workflow's review step at this head. At
+  `decide-review-continuation`, ask the Owner its `decision.interactionText`, then send `decision.hostedAction` or take
+  the [stop line][stop-line]. At `checks-pending`, wait for the required checks. At `base-moved`, run the checkpoint it
+  names, or reconcile the base.
 - **A moved head, or marks the refusal calls missing,** needs sizing at the current head: run
   `arc review changeset resolve -` with `forLaunch: true`, mark the criteria the refusal names, and give the launch the
   returned `payload.sizedAt`.
-- **Keep the calling step.** A verdict or a recorded receipt ends that one read and settles nothing else: take its
-  findings through the [findings round][findings-round], then return, and let the calling command say what is still
-  owed. When a judgment changed on the way, such as a reader lost or a pass chosen, return with the new one.
+- **Keep the calling step.** A verdict or a recorded receipt ends that one read only: take its findings through the
+  [findings round][findings-round], then return and let the calling command say what is owed. When a judgment changed on
+  the way, such as a reader lost or a pass chosen, return with the new one.
 
 A failing required check or a blocking host review is the host's, and no result here clears it. A delivery member's
 caller sends its own typed actions to the sections below.
@@ -123,18 +124,18 @@ before its merge gate so fixes precede verification evidence.
 **Signature:** At a ready local action, resume, reduction, or operator repair, take the immutable operation and caller
 continuation; leave its public typed result or explicit stop.
 
-Launch only from `ready / launch-review`. When no fresh context can run the evaluator, the lane is not skipped: report
-that the review could not run, and stop. On a singleton or an Errand, report it as `localCodeReaderUnavailable: true` in
-the printed step's input, which routes the read to another source or offers the stop. Only the project turns standard
-review off, with `review.standard_sources: []`.
+Launch only from `ready / launch-review`. When no fresh context can run the evaluator, never skip the lane: report that
+the review could not run, and stop. On a singleton or an Errand, give `localCodeReaderUnavailable: true` in the printed
+step's input (`--local-code-reader-unavailable` on `arc review status`), which routes the read to another source or
+offers the stop. Only the project turns standard review off, with `review.standard_sources: []`.
 
 When the returned instructions name earlier findings to re-examine, hand the evaluator each one's text word for word
 from the report that raised it, and nothing of your own about them: no summary, title, disposition, or reason for the
 fix. Where you no longer have that report, hand over nothing in its place; the instructions give each location.
 
-An evaluator in a separate session starts in the returned review root. The evaluator returns its status, result,
-findings, run identity, and disclosure to the caller, which submits them to `arc review local attest -` from its own
-checkout, whatever the outcome. Runtime-owned bindings come from the immutable operation. Each finding refers to the
+An evaluator in a separate session starts in the returned review root. It returns its status, result, findings, run
+identity, and disclosure to the caller, which submits them to `arc review local attest -` from its own checkout,
+whatever the outcome. Runtime-owned bindings come from the immutable operation. Each finding refers to the
 report that explains it by its run's `reviewRunId`, not by a path, and its `findingId` ends in the number its reviewer
 gave it, as `pass-2-F4`, which labels it in the findings report. Keep each returned report outside the review root,
 where that `reviewRunId` finds it, for as long as its findings are unanswered, and leave no copy in the root. Resume
@@ -159,8 +160,8 @@ failure the Owner accepted; otherwise it returns one of three stops and records 
 For a rerun by a fresh evaluator of the same kind, call `arc review local prepare -` again: it returns the pending
 review with its stored instructions. For another kind of evaluator, cancel the review and prepare it again. On a
 singleton or an Errand, a cancelled pass the Owner chose has one replacement on that approval, by the same evaluator on
-the same terms: prepare it with a new launch and the cancelled one's ID as `retryOfLaunchId`. Another evaluator for it
-needs fresh approval.
+the same terms: run the printed prepare with a new launch and, where it asks, the cancelled one's ID as
+`retryOfLaunchId`. Another evaluator for it needs fresh approval.
 
 A recorded result returns its `disclosureLine`, as do resume for an ended review and reduce. The line names anything the
 evaluator read that may hold the author's notes, or a review it was not assigned, and is otherwise null. With a delivery
@@ -329,7 +330,7 @@ Run [review-triage][review-triage] to verify source and compose the complete pro
 `proposal.severityGatingPolicy` and separate advisory `report` inputs. With a delivery plan, also recommend
 `proposal.proposedVerification`. Submit it through the first `arc review respond -` call. Emit
 `payload.dispositionReportText` verbatim unless the effective triage override changes presentation; it carries the
-assessment, the recommendation, and what approval releases. Obtain complete-set approval over the exact report and
+choices, the recommendation, and what approval releases. Obtain complete-set approval over the exact report and
 canonical set before any mutation or commitment. A complete no-action record-only set also needs approval for its exact
 target.
 
@@ -480,16 +481,16 @@ pass; leave a recorded accepted stop, or review continuing.
 
 An accepted stop ends a singleton's or a full Errand's review on the Owner's word. It is recorded as accepted risk and
 never reads as a clean result. The Owner can give one at any point, before the first pass and before a pull request
-included. Where no reader can run a routed review, it is the only way on: never skip a review yourself.
+included. Where no reader can run a routed review, it is the only way on.
 
 1. **Offer it** where a printed step does, where a look's ask carries one, or where the Owner asks to end review or
    declines a read. With nothing printed, run `arc review stop - --json` with `{"schemaVersion": 1, "action": "offer"}`,
    plus `terms` where the stop settles anything: the approved `fixes` that get no read, the `withdrawals`, and the
    `heldPass` it ends. A code withdrawal names its whole approved set.
-2. **Show it** from `payload.offer` and `disclosure`: the head and base it accepts, the complete passes behind it, the
-   reads its fixes would otherwise get, the criteria it leaves unconfirmed, and any held pass it ends. Say that later
-   hosted findings stay on the pull request, outside this review, and that another complete pass stays available.
-   Recommend by [review-model's successor passes][successor-passes].
+2. **Show it** as the look does. Read the terms in `payload.stopOffer` or `payload.stopPreview` and
+   `payload.stopUnconfirmedCriteria`. For a standalone stop use `payload.offer` and `disclosure` to explain the head,
+   base, waived reads, unconfirmed criteria, held pass and later review options. Recommend by
+   [review-model's successor passes][successor-passes].
 
    > [!IMPORTANT]
    > `workflow-interlock`: Stop at the offer. Await the Owner's explicit acceptance of it before recording anything; an
@@ -499,7 +500,7 @@ included. Where no reader can run a routed review, it is the only way on: never 
    and `fixRound` where the offer's text names a round. An offer carried by a look's ask prints no acceptance: once the
    reply is recorded, send
    `{"schemaVersion": 1, "action": "accept", "offerReference": "<it>", "judgment": {"mode": "owner-accepted", …}}` with
-   the `offerReference` in `payload.stopOffer.payload`. If the offer moved, the refusal prints the one to show instead.
+   the `offerReference` in `payload.stopOffer.payload`. Add any `payload.fixRound` the reply returned as `fixRound`.
 4. **Return** to the calling step, which reads the stop from its record.
 
 The stop ends what review owes, not what was approved. Findings already returned still need dispositions, approved fixes

@@ -5,14 +5,14 @@ import { expect } from "vitest";
 import type { z } from "zod";
 import { armNextActions, armStates, commandResultArms } from "../../src/scripts/review-gate/core/review-continuation.js";
 import { readResult } from "./review-closure-e2e.js";
-import { expectReading } from "./review-result-reading.js";
+import { expectReading, withResultJson } from "./review-result-reading.js";
 import { readCommandResult } from "../../src/handlers/command-result-reading.js";
 
 type Result = { exitCode: number; stdout: string; stderr: string };
 type Cli = (args: string[], input?: unknown) => Promise<Result>;
 type Supply = { path: string[]; detail: string };
 export type Continuation = { argv: string[]; stdin?: unknown; supply?: Supply[]; reference?: { value: string; lifetime: string };
-  awaits?: "owner-decision" };
+  awaits?: "owner-decision"; text?: string };
 type Printed = Record<string, unknown> & { state?: string; status?: string; nextAction?: unknown; continuation?: Continuation };
 
 /**
@@ -42,7 +42,7 @@ if (args[0] === "pr" && args[1] === "create") {
   const fields = at < 0 ? null : String(args[at + 1] ?? "").split(",");
   const answer = Object.keys(value).length === 0 ? value : { ...value, isDraft: false };
   console.log(JSON.stringify(fields === null ? answer : Object.fromEntries(Object.entries(answer).filter(([key]) => fields.includes(key)))));
-} else process.stdout.write(forward());
+} else require(${JSON.stringify(join(scenario.directory, "gh"))});
 `;
   await writeFile(join(directory, "gh"), script, { mode: 0o755 });
   if (process.platform === "win32") {
@@ -90,11 +90,13 @@ function asJson(args: readonly string[]): string[] {
 }
 
 /** place each value the author or Owner supplies at its named path in a copy of the carried input */
-function supplied(stdin: unknown, supply: readonly Supply[], values: Record<string, unknown>): unknown {
+export function suppliedInput(command: Continuation, values: Record<string, unknown>, omit: readonly string[] = []): unknown {
+  const { stdin, supply = [] } = command;
   if (supply.length === 0) return stdin;
-  const copy = structuredClone(stdin) as Record<string, unknown>;
+  const copy = structuredClone(stdin ?? {}) as Record<string, unknown>;
   for (const { path } of supply) {
     const key = path.join(".");
+    if (omit.includes(key)) continue;
     expect(values, `the walk supplies ${key}`).toHaveProperty([key]);
     let parent = copy;
     for (const segment of path.slice(0, -1)) {
@@ -116,6 +118,8 @@ export function continuationWalk(input: { cli: Cli; git(args: string[]): Promise
   const arms: string[] = [];
   const continued: string[] = [];
   const owed = new Map<Continuation, string>();
+  const argvAtCheckout = (argv: readonly string[]) => argv.map(value => value === "<title-file>" ? input.files.title
+    : value === "<body-file>" ? input.files.body : value);
   const record = (verb: string, ran: { exitCode: number; stdout: string; stderr: string }, exit?: number): Printed => {
     const result = readResult(ran, exit) as Printed;
     // the reading the command prints without the flag is rendered from this same result
@@ -130,8 +134,29 @@ export function continuationWalk(input: { cli: Cli; git(args: string[]): Promise
     }
     return result;
   };
+  /** run the literal command and report its streams, including a refusal or a non-JSON release */
+  async function run(continuation: Continuation, values: Record<string, unknown> = {}, omit: readonly string[] = [],
+    json = withResultJson) {
+    for (const operand of continuation.argv) {
+      if (operand !== "<title-file>" && operand !== "<body-file>") expect(operand, continuation.argv.join(" ")).not.toMatch(/<[^>]*>/u);
+    }
+    expect(JSON.stringify(continuation.stdin ?? null)).not.toMatch(/"<[^"]*>"/u);
+    if (continuation.reference !== undefined) {
+      expect(JSON.stringify(continuation)).toContain(continuation.reference.value);
+    }
+    const stdin = suppliedInput(continuation, values, omit);
+    const [program, ...args] = argvAtCheckout(continuation.argv);
+    if (program === "git") {
+      await input.git(args);
+      return undefined;
+    }
+    expect(program).toBe("arc");
+    return input.cli(json(args), stdin);
+  }
   return {
     arms,
+    run,
+    argvAtCheckout,
     /** the arms whose result carried a continuation, in the order the walk reached them */
     continued,
     /** run an entry the caller composes, which no earlier result names */
@@ -147,22 +172,8 @@ export function continuationWalk(input: { cli: Cli; git(args: string[]): Promise
       // two results that name the same command line and input name one step, so running it follows both
       const command = JSON.stringify([continuation.argv, continuation.stdin ?? null]);
       for (const other of owed.keys()) if (JSON.stringify([other.argv, other.stdin ?? null]) === command) owed.delete(other);
-      for (const operand of continuation.argv) {
-        if (operand !== "<title-file>" && operand !== "<body-file>") expect(operand, continuation.argv.join(" ")).not.toMatch(/<[^>]*>/u);
-      }
-      expect(JSON.stringify(continuation.stdin ?? null)).not.toMatch(/"<[^"]*>"/u);
-      if (continuation.reference !== undefined) {
-        expect(JSON.stringify(continuation)).toContain(continuation.reference.value);
-      }
-      const stdin = supplied(continuation.stdin, continuation.supply ?? [], values);
-      const [program, ...args] = continuation.argv.map(value => value === "<title-file>" ? input.files.title
-        : value === "<body-file>" ? input.files.body : value);
-      if (program === "git") {
-        await input.git(args);
-        return undefined;
-      }
-      expect(program).toBe("arc");
-      return record(verbOf(args), await input.cli(asJson(args), stdin), exit ?? undefined);
+      const ran = await run(continuation, values, [], asJson);
+      return ran === undefined ? undefined : record(verbOf(continuation.argv.slice(1)), ran, exit ?? undefined);
     },
     /** the arms whose continuation the walk has not yet run */
     unfollowed: () => [...owed.values()],

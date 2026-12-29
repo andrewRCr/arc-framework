@@ -381,7 +381,8 @@ it("admits repeated material fix checks at the ceiling with the complete correct
   results.set(predecessor.producerId, predecessor);
   const successor = { ...input(predecessor), ...readers, currentTarget: predecessor.target };
   const nextPassContext = await deriveReviewNextPassContext(successor);
-  expect(nextPassContext).toEqual({ completePasses: 1, convergence: "converged", responseDue: false, incremental: null });
+  expect(nextPassContext).toEqual({ completePasses: 1, convergence: "converged", responseDue: false, endsOnResponse: true,
+    incremental: null });
   expect(predecessor.admission.logicalPass).toBe(4);
   const request = { schemaVersion: 1,
     target: { repository: "owner/repository", pullRequest: null, headSha: predecessor.target.headSha },

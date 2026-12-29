@@ -1,4 +1,5 @@
 /** Compose the actionable review status of one published singleton Candidate. */
+import { recordedHostedScope } from "./runtime/hosted-request-input.js";
 import { readReviewStatusPassFailure } from "./status-pass-failure.js";
 
 import { selectReviewSources } from "./policy/review-source-eligibility.js";
@@ -12,7 +13,7 @@ import { resolveReviewInvocation, type ReviewInvocationContext, type ReviewInvoc
 import { createReviewCompositionContext } from "./runtime/composition-context.js";
 import type { CandidateManagedRecordV1 } from "../../lib/work-unit/candidate-attestation.js";
 import { createRepositoryReviewResultReader } from "./hosts/local/review-result-reader-composition.js";
-import { readLaneResponsePerformance } from "./lane-progress.js";
+import { readLaneProgressOwner, readLaneResponsePerformance, type LanePolicyAttempt } from "./lane-progress.js";
 import { resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
 import {
   resolveEvidenceBoundSingletonHostedReservationPolicy,
@@ -34,9 +35,17 @@ import { workUnitPathTreatmentContext } from "../../lib/base-drift/current-adapt
 import { readLocalReviewBaseTip } from "./hosts/local/repository-target.js";
 import { singletonPublicationLineage } from "./runtime/singleton-publication.js";
 import { createReviewOutcomePort } from "../../lib/store/kinds/review/outcome/access.js";
+import { OpenCodeLookSchema, type ReviewClosure } from "./review-closure-schema.js";
 import type { OwnerIdentity } from "../../lib/store/identity.js";
 import { resolveNativeStatusPassJudgment } from "./runtime/native-status-pass-judgments.js";
 import { deriveHostedReviewTarget } from "./policy/hosted-review-target.js";
+import { readHeldSingletonPass } from "./runtime/hosted-invocation.js";
+import { spineRemedy } from "../integration/spine-refusal.js";
+import { reviewAttemptLaunchRequestId } from "../../lib/store/kinds/review/launch/request-id.js";
+import { bindNativeReviewOperationReference } from "./core/review-operation-reference.js";
+import { bindReviewSourceReference } from "./core/review-source-reference.js";
+import { hostedAwaitAction, hostedRequestHandleMatchesProgress } from "./hosted/request.js";
+import { projectHostedFinding } from "./hosted/await.js";
 
 /** disclose the applicable stop on an exact singleton status target */
 export async function readSingletonAcceptedStopStatus(input: ReviewInvocationInput & {
@@ -46,7 +55,18 @@ export async function readSingletonAcceptedStopStatus(input: ReviewInvocationInp
   if (!store.capabilities.stateOffBranch || owner === undefined) return undefined;
   const coordinates = { ...input, store, owner, repositoryId: await projectId() };
   if (await readHeldAdditionalPass(coordinates) !== undefined) return undefined;
-  return projectAcceptedStopStatus(coordinates, await readAcceptedStopComparison(coordinates));
+  const stopComparison = await readAcceptedStopComparison(coordinates);
+  return readAcceptedStopStatus(coordinates, stopComparison, "singleton");
+}
+
+/** state an accepted stop on an open pull request, with whatever the merge still waits for under it */
+export async function readAcceptedStopStatus(input: Parameters<typeof projectAcceptedStopStatus>[0]
+  & Omit<Parameters<typeof readStatusClosure>[0], "hasPullRequest">,
+stopComparison: Awaited<ReturnType<typeof readAcceptedStopComparison>>, route: "singleton" | "errand") {
+  const accepted = await projectAcceptedStopStatus(input, stopComparison);
+  if (accepted?.state !== "settled") return accepted;
+  const closure = await readStatusClosure({ ...input, stopComparison, ownerAccepted: true, hasPullRequest: true });
+  return projectStatusClosure(closure.blockers[0], accepted, route);
 }
 
 /** assess the live review before replacing an older singleton publication boundary */
@@ -180,7 +200,7 @@ async function resolveSingletonRequest(
   dischargeInput: Parameters<HostedReservationDischargeReader>[0],
 ): Promise<NonNullable<Parameters<typeof composeSingletonReviewObligation>[0]["request"]>> {
   if (discharge.nextSource === null) throw new Error("The singleton review source is unavailable.");
-  const { publisher, family } = createReviewCompositionContext(input);
+  const { publisher, family, projectId } = createReviewCompositionContext(input);
   const store = family.ports.inFlight;
   const policy = resolveConfiguredLanePolicy({
     lane: "standard",
@@ -210,7 +230,12 @@ async function resolveSingletonRequest(
     ),
   });
   const sourceId = admission.state === "ready" ? admission.payload.sourceId : discharge.nextSource;
+  const launches = family.mode === "stored" && input.workItem !== undefined;
   return {
+    launches,
+    wholeTarget: launches && (input.judgment?.additionalPassAuthorization?.basis !== undefined
+      || await recordedHostedScope(input, await projectId())),
+    localCodeReaderUnavailable: input.judgment?.localCodeReaderUnavailable,
     target: input.target,
     standardReview: input.reservation.obligation,
     admission,
@@ -231,19 +256,34 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
 }): Promise<RoutedReviewObligation> {
   const { boundary, target } = input;
   if (boundary.headSha !== target.headSha) {
-    return { state: "blocked", detail: `Run arc review pre-publication ${boundary.workUnit} to establish publication at this head.` };
+    const detail = `Run arc review pre-publication ${boundary.workUnit} to establish publication at this head.`;
+    return { state: "blocked", scope: "singleton", detail, publicationRemedy: spineRemedy("Status reads review at the head publication was settled for.",
+      "Settle publication at this head", ["arc", "review", "pre-publication", boundary.workUnit]) };
   }
   if (boundary.locus === "review-pending") return { state: "review-required",
     detail: "Pre-publication review is in progress.", prePublicationAction: boundary.nextAction };
+  if (input.judgment?.ceilingOverride !== undefined || input.judgment?.additionalPassAuthorization !== undefined) {
+    input = { ...input, judgment: await readSingletonStatusGrants(input) };
+  }
   const failure = await readHeadBoundSingletonPassFailure(input);
   if (failure !== null) return failure;
   const accepted = input.judgment?.additionalPassAuthorization === undefined
     ? await readSingletonAcceptedStopStatus({ ...input, headSha: target.headSha }) : undefined;
   if (accepted !== undefined) return accepted;
-  const { later, owedRead, owesLaterRead, owedPass } = await readSingletonLaterStatus(input);
+  const { later, ...closureStatus } = await readSingletonLaterStatus(input);
   if (later !== undefined) return later;
-  const reservation = boundary.reservation ?? reserveOwedPass(input, owedPass);
-  if (reservation === null) return { state: "settled", detail: "No hosted review was reserved across publication." };
+  const { owedPass, heldPass, blocker } = closureStatus;
+  const reservation = boundary.reservation ?? reserveOwedPass(input, heldPass ?? owedPass);
+  if (reservation === null) {
+    return await readSingletonClosureIntervention(input, blocker)
+      ?? projectStatusClosure(blocker, { state: "settled", detail: "No hosted review was reserved across publication." }, "singleton");
+  }
+  return readReservedHeadStatus(input, reservation, closureStatus);
+}
+
+async function readReservedHeadStatus(input: Parameters<typeof readHeadBoundSingletonStatus>[0],
+  reservation: StandardReviewReservationV1, { owedRead, owesLaterRead, owedPass, blocker }: SingletonLaterStatus): Promise<RoutedReviewObligation> {
+  const { boundary, target } = input;
   const { settings } = await readConfigSettings(input.cwd);
   const base = await readGitCandidateTargetBase({ ...input, revision: target.headSha,
     baseBranch: settings["branch.base"], baseRevision: input.baseTipSha });
@@ -254,20 +294,20 @@ export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput 
     singletonOwnerUid: boundary.ownerUid };
   const read = await readDischarge(dischargeInput);
   const observed = owedPass !== undefined ? projectOwedPassDischarge(read, reservation)
-    : owesLaterRead === true ? projectCompletePass(read, read.nextPassContext?.completePasses ?? 0) : read;
-  const judgment = await readSingletonStatusGrants(input, base.base, observed.requestCoverage);
+    : owesLaterRead === true ? projectOwedReadDischarge(read, reservation, owedRead) : read;
+  const judgment = await readSingletonStatusGrants(input, { baseRevision: base.base, coverage: observed.requestCoverage });
   const discharge = judgment?.additionalPassAuthorization?.basis === undefined ? observed
     : await projectHeldSingletonDischarge({ ...input, reservation, judgment }, observed);
   const request = !discharge.discharged && discharge.nextSource !== null
     ? await resolveSingletonRequest({ ...input, judgment, reservation, readDischarge, settings, workUnit: boundary.workUnit,
       baseRevision: base.base }, discharge, dischargeInput)
     : undefined;
-  return composeSingletonReviewObligation({
+  const obligation = composeSingletonReviewObligation({
     statusRoute: input.statusRoute, discharge, request,
-    owedRead: owedRead ?? (owedPass?.launchId === undefined ? undefined
-      : { launchId: owedPass.launchId, headSha: target.headSha, sources: [...reservation.sources] }),
+    owedRead,
     publication: { workUnitId: boundary.workUnit, ownerUid: boundary.ownerUid, headSha: boundary.headSha },
   });
+  return obligation.state === "settled" ? projectStatusClosure(blocker, obligation, "singleton") : obligation;
 }
 
 async function readHeadBoundSingletonPassFailure(input: Parameters<typeof readHeadBoundSingletonStatus>[0]) {
@@ -279,25 +319,108 @@ async function readHeadBoundSingletonPassFailure(input: Parameters<typeof readHe
     lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: input.boundary.ownerUid, headSha } });
 }
 
+/** read the next act's closure at the head already bound by status */
+export function readStatusClosure(input: Parameters<typeof readReviewClosure>[0] & {
+  headSha: string; hasPullRequest: boolean;
+}): Promise<ReviewClosure> {
+  return readReviewClosure({ ...input, act: input.hasPullRequest ? "merge" : "publish",
+    expectedHeadSha: input.headSha, readHead: () => Promise.resolve(input.headSha), readOnly: true });
+}
+
+/** give the first closure blocker precedence over settlement, retaining any standing stop */
+export function projectStatusClosure(blocker: ReviewClosure["blockers"][number] | undefined,
+  settled: RoutedReviewObligation, route: "singleton" | "ahead" | "errand"): RoutedReviewObligation {
+  if (blocker === undefined) return settled;
+  const state = "blocked" as const;
+  const detail = blocker.remedy;
+  const risk = "acceptedStop" in settled ? { acceptedStop: settled.acceptedStop, comparison: settled.comparison } : {};
+  const reading = { state, detail: "acceptedStop" in risk ? settled.detail + " " + detail : detail, ...risk };
+  if (route === "ahead") {
+    const laterRead = "laterRead" in blocker ? blocker.laterRead : undefined;
+    if (laterRead?.kind === "local") return { ...reading, state: "review-required", laterRead };
+    if (laterRead?.kind === "hosted") return { ...reading, laterRead,
+      detail: "The current checkout head must be published on the pull request first. " + reading.detail };
+  }
+  if ("acceptedStop" in risk) return reading;
+  if (route === "singleton") return { state, detail, scope: "singleton", closureBlocker: blocker };
+  const open = OpenCodeLookSchema.safeParse(blocker);
+  return route === "errand" && open.success ? { state, detail, scope: "errand", openLook: open.data } : { state, detail };
+}
+
+async function readSingletonClosureIntervention(input: Parameters<typeof readHeadBoundSingletonStatus>[0],
+  blocker: ReviewClosure["blockers"][number] | undefined): Promise<RoutedReviewObligation | undefined> {
+  const { workItem, target, boundary } = input;
+  if (workItem === undefined || blocker?.headSha !== target.headSha
+    || (blocker.kind !== "code-read-pending" && blocker.kind !== "findings-undisposed")) return undefined;
+  const { family, projectId } = createReviewCompositionContext(input);
+  const repositoryId = await projectId();
+  const progress = await readLaneProgressOwner(family.ports.inFlight, { repositoryId, headSha: target.headSha, lane: "standard",
+    lineage: singletonPublicationLineage(boundary.ownerUid, target.headSha) });
+  const attempt = progress?.attempts.find(candidate => blocker.kind === "code-read-pending"
+    ? reviewAttemptLaunchRequestId(candidate) === blocker.requestId : candidate.attemptId === blocker.producerId);
+  if (blocker.kind === "code-read-pending") {
+    return projectHostedStatusAwait(attempt, { repositoryId, workItem, target, scope: "singleton", detail: blocker.remedy });
+  }
+  const hosted = attempt?.hosted;
+  if (hosted?.sealedResult?.outcome !== "findings" || progress === null) return undefined;
+  const obligation = { state: "review-required" as const, scope: "singleton" as const, detail: blocker.remedy };
+  const attemptRef = bindReviewSourceReference({ repositoryId, workItem, operationId: progress.operationId,
+    kind: "hosted", durableRef: blocker.producerId });
+  return { ...obligation, responsePlan: { schemaVersion: 1, target: hosted.reviewTarget, source: { kind: "hosted", attemptRef },
+    findings: hosted.sealedResult.findings.map(projectHostedFinding) } };
+}
+
+/** carry the acknowledged await only if the pending attempt and the observed pull request bind the same request */
+export function projectHostedStatusAwait(attempt: Pick<LanePolicyAttempt, "outcome" | "hosted"> | undefined, input: {
+  repositoryId: string; workItem?: OwnerIdentity; target: PublishedSingletonInput["target"];
+  scope: "singleton" | "errand"; detail: string;
+}): RoutedReviewObligation | undefined {
+  if (attempt?.outcome !== "pending" || attempt.hosted === undefined) return undefined;
+  const { handle } = attempt.hosted;
+  if (handle === undefined || !hostedRequestHandleMatchesProgress(handle, attempt.hosted)) return undefined;
+  const { target, repositoryId, workItem, scope, detail } = input;
+  if (handle.target.headSha !== target.headSha || handle.target.pullRequest !== target.pullRequest
+    || handle.target.repository.toLowerCase() !== target.repository.toLowerCase()) return undefined;
+  const ref = workItem === undefined ? undefined
+    : bindNativeReviewOperationReference({ repositoryId, workItem, operationId: handle.admission.admissionId });
+  return { state: "review-required", scope, detail, awaitAction: hostedAwaitAction(handle, ref) };
+}
+
 /** the later read status names first, else the read the closure owes on the pull request, which its request runs */
-async function readSingletonLaterStatus(input: Parameters<typeof readHeadBoundSingletonStatus>[0]):
-Promise<{ later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead; owesLaterRead?: boolean; owedPass?: OwedCompletePass }> {
-  if (input.workItem === undefined || input.judgment?.additionalPassAuthorization !== undefined) return {};
+async function readSingletonLaterStatus(input: Parameters<typeof readHeadBoundSingletonStatus>[0]): Promise<SingletonLaterStatus> {
+  if (input.workItem === undefined) return {};
   const bound = resolveReviewInvocation(input);
   const headSha = input.target.headSha;
-  const closure = await readReviewClosure({ ...input, ...bound, owner: input.workItem, repositoryId: await bound.projectId(),
-    expectedHeadSha: headSha, readHead: () => Promise.resolve(headSha), compareForSelection: true, readOnly: true,
-    baseTipSha: input.baseTipSha });
-  const laterRead = laterCodeReadBasis(closure);
-  const otherwiseBlocked = closure.blockers.some(blocker => blocker.kind !== "code-fix-read-owed");
-  if (laterRead === undefined || otherwiseBlocked) {
-    const owedPass = await readOwedCompletePass({ cwd: input.cwd, store: bound.store, owner: input.workItem, closure, headSha });
-    return { owedPass, owedRead: closure.owedOnPullRequest, owesLaterRead: !otherwiseBlocked && owesLaterReadOnPullRequest(closure, headSha) };
-  }
+  const repositoryId = await bound.projectId();
+  const closure = await readStatusClosure({ ...input, ...bound, owner: input.workItem, repositoryId, headSha, hasPullRequest: true,
+    baseTipSha: input.baseTipSha, localCodeReaderUnavailable: input.judgment?.localCodeReaderUnavailable });
   const { settings } = await readConfigSettings(input.cwd);
-  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  return { later: projectLaterReviewStatus({ ...input.judgment, sources, target: input.target, laterRead, route: input.statusRoute }) };
+  const { sources, maxPasses } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  const outstanding = input.judgment?.additionalPassAuthorization === undefined ? laterCodeReadBasis(closure) : undefined;
+  // with review off an unread difference owes nothing, while an approved fix keeps the read it was given
+  const laterRead = outstanding === "difference" && sources.length === 0 ? undefined : outstanding;
+  // a code read ordered first by the closure keeps its route, including when fresh marks follow it
+  const [blocker] = closure.blockers;
+  const otherwiseBlocked = blocker !== undefined && blocker.kind !== "code-fix-read-owed"
+    && !(blocker.kind === "code-read-owed" && (blocker.laterRead !== undefined || closure.owedOnPullRequest !== undefined));
+  if (laterRead === undefined || otherwiseBlocked) {
+    const coordinates = { cwd: input.cwd, store: bound.store, owner: input.workItem, closure, headSha };
+    const owedPass = await readOwedCompletePass(coordinates);
+    const heldPass = input.boundary.reservation === null ? await readHeldSingletonPass(coordinates) : undefined;
+    return { owedPass, heldPass, blocker, owedRead: closure.owedOnPullRequest,
+      owesLaterRead: !otherwiseBlocked && owesLaterReadOnPullRequest(closure, headSha) };
+  }
+  const passes = await createReviewCompositionContext(input).family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
+  const published = { scope: "singleton" as const, passes, maxPasses, wholeTarget: await recordedHostedScope({ ...bound, workItem: input.workItem }, repositoryId) };
+  const judgment = await readSingletonStatusGrants(input);
+  return { later: projectLaterReviewStatus({ ...judgment, sources, target: input.target, laterRead, route: input.statusRoute,
+    published }) };
 }
+
+type SingletonLaterStatus = {
+  later?: RoutedReviewObligation; owedRead?: OwedPullRequestRead; owesLaterRead?: boolean; owedPass?: OwedCompletePass;
+  heldPass?: OwedCompletePass; blocker?: ReviewClosure["blockers"][number];
+};
 
 /** the reservation a complete pass still owed at the published head takes, where publication reserved none */
 function reserveOwedPass(input: Pick<Parameters<typeof readHeadBoundSingletonStatus>[0], "boundary" | "target">,
@@ -316,15 +439,34 @@ function projectOwedPassDischarge(read: HostedReservationDischarge, reservation:
     nextSource: read.nextSource ?? reservation.sources[0] ?? null };
 }
 
+/** a reservation at a head whose launch left a changed head's read to the pull request, where its first listed reviewer takes it */
+function projectOwedReadDischarge(read: HostedReservationDischarge, reservation: StandardReviewReservationV1,
+  owedRead: OwedPullRequestRead | undefined): HostedReservationDischarge {
+  const complete = projectCompletePass(read, read.nextPassContext?.completePasses ?? 0);
+  if (read.discharged || read.awaitAction !== undefined || read.localResumeAction !== undefined || read.responsePlan !== undefined) return complete;
+  return { ...complete, detail: "The launch at this head left its code read to the pull request, where it runs as a complete review.",
+    nextSource: read.nextSource ?? owedRead?.sources[0] ?? reservation.sources[0] ?? null };
+}
+
 async function readSingletonStatusGrants(input: Parameters<typeof readHeadBoundSingletonStatus>[0],
-  baseRevision: string, requestedCoverage: "complete" | "incremental" | undefined) {
+  observed?: { baseRevision: string; coverage?: "complete" | "incremental" }) {
   const { target, boundary } = input;
   const context = createReviewCompositionContext(input);
   return resolveNativeStatusPassJudgment(input, context.family.ports.inFlight, input.judgment, async () => {
     const repositoryId = await context.projectId();
+    const baseRevision = observed?.baseRevision ?? await readSingletonStatusBase(input);
     const reviewTarget = await deriveHostedReviewTarget({ ...input, currentRepositoryId: repositoryId,
       approvedHeadSha: target.headSha, baseRevision });
     return { repositoryId, reviewTarget, decisionSubjectDigest: reviewTarget.targetId, candidateRecord: null,
-      lineage: singletonPublicationLineage(boundary.ownerUid, target.headSha), policyTarget: target, requestedCoverage };
+      lineage: singletonPublicationLineage(boundary.ownerUid, target.headSha), policyTarget: target,
+      requestedCoverage: observed?.coverage };
   });
+}
+
+async function readSingletonStatusBase(input: Parameters<typeof readHeadBoundSingletonStatus>[0]) {
+  const { settings } = await readConfigSettings(input.cwd);
+  const base = await readGitCandidateTargetBase({ ...input, revision: input.target.headSha,
+    baseBranch: settings["branch.base"], baseRevision: input.baseTipSha });
+  if (base.status !== "resolved") throw new Error(base.detail);
+  return base.base;
 }

@@ -11,6 +11,7 @@ import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
 import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
 import type { StoredReviewFact } from "../core/ports.js";
+import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { readAcceptedStopComparison } from "./accepted-stop-policy.js";
 import { listAdversarialPasses } from "./adversarial-record-command.js";
@@ -77,9 +78,14 @@ export async function compareLaunchMarks(input: MarkInvocation, basis: Singleton
 
 /** find the holding stop that accepts the marks unconfirmed through its fixes */
 export async function hasAcceptedFixMarks(input: MarkInvocation, basis: SingletonBasis, target: MarkedHead): Promise<boolean> {
+  const stop = await readMarkingStop(input, basis, target);
+  return stop !== undefined && stop.stop.value.choice.offer.fixes.length > 0;
+}
+
+async function readMarkingStop(input: MarkInvocation, basis: SingletonBasis, target: MarkedHead) {
   const stop = await readAcceptedStopComparison({ ...input, owner: basis.owner, repositoryId: target.repositoryId,
     headSha: target.headSha, baseRef: target.baseRef });
-  return stop?.acceptedStop.kind === "holds" && stop.stop.value.choice.offer.fixes.length > 0;
+  return stop?.acceptedStop.kind === "holds" ? stop : undefined;
 }
 
 /**
@@ -129,10 +135,20 @@ async function requireCriteriaPasses(input: MarkInvocation, basis: SingletonBasi
   }
 }
 
+/** whether the head moved past a launch with code review off, so no read stands between the change and its new marks */
+async function movedWithReviewOff(input: MarkInvocation, latest: SingletonLaunch | undefined, target: ReviewTarget): Promise<boolean> {
+  if (latest === undefined || latest.binding.singleton.headSha === target.headSha) return false;
+  const { settings } = await readConfigSettings(input.cwd);
+  return resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length === 0;
+}
+
 async function requireReviewForMarks(input: MarkInvocation, basis: SingletonBasis, target: ReviewTarget,
-  pending: readonly SingletonLaunch[], latest: SingletonLaunch): Promise<void> {
-  if (latest.criteriaMarking === "re-mark-required" && latest.binding.singleton.headSha === target.headSha) return;
+  pending: readonly SingletonLaunch[], latest: SingletonLaunch, unread: { codeStopped: boolean; reviewOff: boolean }): Promise<void> {
+  const { codeStopped, reviewOff } = unread;
+  const noReadAtHead = latest.criteriaMarking === "re-mark-required" && latest.binding.singleton.headSha === target.headSha;
+  if (noReadAtHead && !codeStopped) return;
   await requireCriteriaPasses(input, basis, pending);
+  if (codeStopped) return;
   const code = pending.filter(launch => launch.codeRead !== undefined).at(-1)?.codeRead;
   if (code === undefined && latest.owedCodeRead !== undefined && latest.criteriaRead === undefined) {
     throw markingRefusal("The code read is owed on the pull request.", "Conclude the hosted read before re-marking.");
@@ -143,7 +159,7 @@ async function requireReviewForMarks(input: MarkInvocation, basis: SingletonBasi
     throw markingRefusal("The launched code read has no credited conclusion.",
       "Finish or retry the launched read, then resume the marks-only launch at the current head.");
   }
-  if (latest.binding.singleton.headSha !== target.headSha && comparison.kind !== "carries") {
+  if (latest.binding.singleton.headSha !== target.headSha && comparison.kind !== "carries" && !reviewOff) {
     throw markingRefusal("The new head has no carried review for this re-marking.",
       "Launch the read or record the skip against the current sized head, then retry the marks-only launch.");
   }
@@ -155,7 +171,8 @@ Promise<{ latest?: SingletonLaunch; replay?: StoredReviewFact<SingletonLaunch> }
   const records = await markLaunches(input.store, basis, target.repositoryId);
   const launches = records.map(({ value }) => value);
   const pending = awaitingMarks(launches);
-  if (await hasAcceptedFixMarks(input, basis, target)) {
+  const stop = await readMarkingStop(input, basis, target);
+  if (stop !== undefined && stop.stop.value.choice.offer.fixes.length > 0) {
     throw markingRefusal("The Owner accepted the earlier marks unconfirmed with these fixes.",
       "Keep those marks and continue under the accepted stop.");
   }
@@ -164,7 +181,9 @@ Promise<{ latest?: SingletonLaunch; replay?: StoredReviewFact<SingletonLaunch> }
     return { latest: latest.value, replay: latest };
   }
   const pendingLaunch = pending.at(-1);
-  if (pendingLaunch === undefined) requireMovedFirstWalk(launches, basis, target, request.previousSizing);
-  else await requireReviewForMarks(input, basis, target, pending, pendingLaunch);
+  const reviewOff = await movedWithReviewOff(input, latest?.value, target);
+  if (pendingLaunch !== undefined) {
+    await requireReviewForMarks(input, basis, target, pending, pendingLaunch, { codeStopped: stop !== undefined, reviewOff });
+  } else if (!reviewOff) requireMovedFirstWalk(launches, basis, target, request.previousSizing);
   return { latest: latest?.value };
 }

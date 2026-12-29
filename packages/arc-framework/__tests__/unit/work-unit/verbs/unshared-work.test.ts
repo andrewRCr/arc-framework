@@ -11,7 +11,7 @@ it.each(["main", "person"])("observes linked work for pause and handover while t
   const primary = await h.seedMeta("example", { state: "Planning", currentWorkflow: "draft-design" }, { kind: "active" },
     { branches: [{ repository: "repo", ref: "feat/example", linkedAs: "created", excluded: [] }] });
   const git = scriptGitExec([
-    { match: ["status", "--porcelain"], responses: [{ stdout: "" }] },
+    { match: ["status", "--porcelain", "--untracked-files=normal"], responses: [{ stdout: "" }] },
     { match: ["symbolic-ref", "--quiet", "--short", "HEAD"], responses: [{ stdout: branch }] },
     { match: ["remote"], responses: [{ stdout: "" }] },
     { match: ["--no-replace-objects", "rev-parse", "--verify", "--quiet", "refs/heads/main^{commit}"], responses: [{ stdout: base }] },
@@ -43,4 +43,16 @@ it("drops even a locally resolvable stale branch tracking ref after bounded ls-r
   expect(await readUnsharedWork({ store: h.store, cwd: "/checkout", exec: git.exec, baseBranch: "main", repository: "repo", locusPorts }, primary))
     .toMatchObject({ kind: "observed", origin: "refreshed", unsharedCommits: [sha], warnings: [] });
   expect(git.calls.filter((call) => call.args[0] === "fetch" || call.args[0] === "ls-remote").every((call) => call.options?.signal !== undefined)).toBe(true);
+});
+it("refuses a branchless handover when the holding checkout's HEAD cannot be read", async () => {
+  const h = createLifecycleHarness(), primary = await h.seedMeta("example", { state: "Planning", currentWorkflow: "draft-design" }, { kind: "active" });
+  const git = scriptGitExec([
+    { match: ["status", "--porcelain", "--untracked-files=normal"], responses: [{ stdout: "" }] },
+    { match: ["--no-replace-objects", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], responses: [{ failure: { exitCode: 128, stderr: "fatal: not a git repository" } }] },
+  ]);
+  const locusPorts: LocusPorts = { checkMarkerExclusivity: async () => ({ kind: "clear" }), findHoldingCheckout: boundHolderLookup(primary, () => "/holder"),
+    writeAnchoredMarker: async () => ({ kind: "unadmitted" }) };
+  const ctx = { store: h.store, cwd: "/checkout", identity: "test-user", exec: git.exec, baseBranch: "main", repository: "repo", locusPorts };
+  expect(await runHandover(ctx, { name: "example", to: "next-user" })).toMatchObject({ status: "rejected", reason: expect.stringContaining("Cannot observe unshared work") });
+  expect(git.calls.find((call) => call.args.includes("HEAD^{commit}"))?.options?.cwd).toBe("/holder");
 });

@@ -35,7 +35,7 @@ async function candidateActions(path: string): Promise<string> {
 }
 
 describe("integration current-WU reconcile workflow", () => {
-  it.each(WORKFLOWS)("handles a pending landing-link write before delivery closeout in %s", async (path) => {
+  it.each(WORKFLOWS)("finishes a merge's unfinished effects before delivery closeout in %s", async (path) => {
     const workflow = await readFile(path, "utf8");
     const merge = workflow.indexOf("arc integrate merge {name} --checkpoint");
     const closeout = workflow.indexOf("arc delivery closeout -", merge);
@@ -43,16 +43,15 @@ describe("integration current-WU reconcile workflow", () => {
     expect(closeout).toBeGreaterThan(merge);
 
     const dispatch = workflow.slice(merge, closeout);
-    const pending = dispatch.indexOf("not-written");
-    expect(pending, "Handle the not-written landing-link result before delivery closeout").toBeGreaterThan(-1);
-    const [recovery] = dispatch.slice(pending).split(/`[\w-]+ \/ [\w-]+`/u);
-    expect(recovery).toContain("payload.landingLink.remedy.argv");
-    expect(dispatch.slice(0, pending)).toMatch(/`written`\s+or\s+`not-applicable`/u);
+    const pending = dispatch.indexOf("`merged / retry`");
+    expect(pending, "Handle a merge's unfinished effect before delivery closeout").toBeGreaterThan(-1);
+    const [, recovery] = dispatch.slice(pending).split(/`[\w-]+ \/ [\w-]+`/u);
+    expect(recovery).toMatch(/keep the branch and checkout[\s\S]*run its `continuation` unchanged[\s\S]*without merging again/u);
     const resume = dispatch.slice(dispatch.indexOf("`merged-at-head`"));
     expect(resume).toMatch(/(?:verify|confirm)[\s\S]*landing[- ](?:commit )?link/iu);
     expect(resume).toMatch(/retained[^.]*checkpoint/iu);
     expect(resume).toMatch(/retained `written` or `not-applicable` merge result/u);
-    expect(resume).toContain("same landing-link result check");
+    expect(resume).toContain("Finish the replay's effects the same way");
   });
 
   it.each(PREPARATIONS)("routes Candidate applicability through typed checkpoint results in %s", async (path) => {

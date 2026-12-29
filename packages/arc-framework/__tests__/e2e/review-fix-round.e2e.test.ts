@@ -8,11 +8,14 @@ import { createReviewCompositionContext } from "../../src/scripts/review-gate/ru
 import { parseReviewFixRound } from "../../src/scripts/review-gate/core/review-fix-round.js";
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
+import { withClosedVerificationPhase } from "../fixtures/verification-task.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { interruptedReviewWrite } from "../helpers/interrupted-review-write.js";
+import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { attestRead, installReviewScenarioHost, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
 import { continuation, launchSizing, localPrepareRequest, type ReductionFindingsPayload } from "../helpers/review-protocol.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
+import { seedIntegratingSingleton } from "../helpers/store/integrating-work-unit.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty, runArcWithStdin } from "./helpers.js";
 import { withResultJson } from "../helpers/review-result-reading.js";
@@ -60,10 +63,11 @@ async function publishedCheckout() {
   const diffBaseSha = await runGit("rev-parse", "origin/main");
   await runGit("switch", "-c", branch);
   await seedProjectIdentity(cwd, identity);
-  const { meta } = await seedWorkUnit(cwd, slug, { identity, branch, bind: cwd, meta: {
+  const { meta } = await seedWorkUnit(cwd, slug, { identity, branch, bind: cwd, content: `${makeMetaFixture(slug, {
     owner: identity, branch, design: [`spec-${slug}.md`], taskList: `tasks-${slug}.md`,
     workClass: "Light", priority: "P2", lastCompleted: "verification", nextAction: "verification complete",
-  }, taskList: "# Tasks\n\n## Success Criteria\n\n- [x] Keep the report stable.\n",
+  })}\n## Completion Notes\n\nAdded the report.\n`,
+  taskList: withClosedVerificationPhase("# Tasks\n\n## Success Criteria\n\n- [x] Keep the report stable.", 1),
   records: [{ kind: "work-item/spec", content: "# Report\n\nThe report stays stable.\n" }] });
   await mkdir(join(cwd, "src"));
   await writeFile(join(cwd, reviewed), "export const report = true;\n");
@@ -85,7 +89,7 @@ async function publishedCheckout() {
   const { family, store } = createReviewCompositionContext({ cwd, exec: makeGitExec(cwd), workItem: owner });
   if (family.mode !== "stored") throw new Error("Expected native review state");
   const launches = async () => (await listReviewLaunches(store, owner)).map(({ value }) => value);
-  return { cwd, git: runGit, cli, cliIn, review, owner, ports: family.ports, launches, diffBaseSha, headSha };
+  return { cwd, git: runGit, cli, cliIn, review, owner, ports: family.ports, launches, diffBaseSha, headSha, host };
 }
 
 type Fixture = Awaited<ReturnType<typeof publishedCheckout>>;
@@ -240,9 +244,10 @@ it("carries a published fix round from its approval through the fix to the next 
   const fixedHead = await commitFix(f, release.payload.commitMessage);
   const { performed, checkResult } = await verifiedFix(f, release, fixedHead);
   expect(performed.continuation).toMatchObject({ argv: ["arc", "review", "local", "prepare", "-"],
-    stdin: { launch: { schemaVersion: 1, purpose: "follow-up", fixRound } } });
+    stdin: { launch: { schemaVersion: 1, purpose: "follow-up", fixRound } },
+    supply: expect.arrayContaining([{ path: ["launch", "marks"], detail: expect.stringContaining("Otherwise an empty list") }]) });
 
-  const values = { evaluatorIdentity: "reviewer-1", routingFacts, "launch.marks": marks, "launch.sizedAt": await sizedAt(f, fixedHead) };
+  const values = { evaluatorIdentity: "reviewer-1", routingFacts, "launch.marks": [], "launch.sizedAt": await sizedAt(f, fixedHead) };
   const interrupted = await follow(f, performed.continuation, values, await interruptedReviewWrite(f.cwd, "review/launch"));
   expect(interrupted.exitCode, interrupted.stdout + interrupted.stderr).not.toBe(0);
   let entry = readResult(await follow(f, performed.continuation, values), 0);
@@ -254,7 +259,9 @@ it("carries a published fix round from its approval through the fix to the next 
   expect(entry, JSON.stringify(entry)).toMatchObject({ state: "ready", nextAction: "launch-review" });
   const prepared = entry.payload;
   const atFix = (await f.launches()).filter(launch => launch.binding.kind === "singleton" && launch.binding.singleton.headSha === fixedHead);
-  expect(atFix).toMatchObject([{ postPublicationFixes: storedAnswers }]);
+  // the fix changed no criterion, so the launch keeps the marks the published head was launched with
+  expect(atFix).toMatchObject([{ postPublicationFixes: storedAnswers, criteriaMarking: "re-mark-after-read",
+    criteria: marks.map(({ state, evidence }) => ({ state, evidence })) }]);
   // the preparation run again after its launch was written counts from the stored looks, the base unmoved between them
   expect(prepared.baseMergesBetweenFixRounds, JSON.stringify(prepared.baseMergesBetweenFixRounds)).toMatchObject({
     measure: "overlapping-base-merges-between-fix-rounds", producer: "arc review local prepare", status: "observed", value: 0,
@@ -308,6 +315,7 @@ it("writes a published fix's answers into its next launch once, and ends the rou
   const recorded = readResult(await f.review(["launch"], launch), 0);
   expect(recorded, JSON.stringify(recorded)).toMatchObject({ state: "recorded", payload: { launch: {
     postPublicationFixes: storedAnswers, binding: { singleton: { headSha: fixedHead } },
+    fixRoundApproval: { codeDispositionSetId: parseReviewFixRound(fixRound).code?.dispositionSetId },
   } } });
   // the launch run again after its write counts the same rounds under the same identity
   expect(recorded.payload.baseMergesBetweenFixRounds, JSON.stringify(recorded.payload)).toMatchObject({
@@ -343,7 +351,7 @@ it("writes a published fix's answers into its next launch once, and ends the rou
   expect(stop.payload.decision.choice).not.toHaveProperty("postPublicationFixes");
 }, caseLimitMs);
 
-it("ends the round once the Owner's accepted stop withdraws its approved set", async () => {
+it("ends the fix round and lands the unchanged head after the Owner withdraws the approved set", async () => {
   const f = await publishedCheckout();
   const release = await approvedRelease(f);
   const { fixRound } = release.payload;
@@ -358,4 +366,13 @@ it("ends the round once the Owner's accepted stop withdraws its approved set", a
     .toContain(`This fix round has ended: the Owner's accepted stop withdrew approved set ${String(dispositionSetId)}`);
   expect(ended.remedy).toMatchObject({ argv: ["arc", "review", "resolve", "-"] });
   expect(readResult(await f.cli(ended.remedy.argv.slice(1), ended.remedy.stdin), 0)).toHaveProperty("state");
+
+  await seedIntegratingSingleton(f.cwd, slug, identity);
+  readResult(await f.cli(["check", "new-head", "--from", f.diffBaseSha, "--json"]), 0);
+  const checkpoint = readResult(await f.cli(["integrate", "checkpoint", slug]));
+  expect(checkpoint, JSON.stringify(checkpoint)).toMatchObject({ state: "ready", payload: { approvedHead: f.headSha,
+    interlockSurface: { machineEvidence: { text: expect.not.stringContaining("- Settlement:") } } } });
+  expect(readResult(await follow(f, checkpoint.continuation), 0)).toMatchObject({ state: "merged" });
+  expect(await f.host.merges()).toHaveLength(1);
+  expect(await f.git("rev-parse", "HEAD")).toBe(f.headSha);
 }, caseLimitMs);

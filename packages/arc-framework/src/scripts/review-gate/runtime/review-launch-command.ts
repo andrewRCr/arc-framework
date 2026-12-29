@@ -8,13 +8,16 @@ import { resolveReviewLaunchInvocation, type ReviewInvocationInput } from "./inv
 import type { readReviewLaunchSource } from "./review-launch-source.js";
 import { requireRoutedLaunchCaptures } from "./review-launch-captures.js";
 import { observeReviewLaunchTarget, sizeReviewLaunch } from "./review-launch-sizing.js";
-import { bindReviewLaunchCriteria, confirmReviewLaunchMarks, identifyCriteria, invalidCriteria } from "./review-launch-criteria.js";
+import { bindReviewLaunchCriteria, identifyCriteria, invalidCriteria, requireMetCriteriaMarks } from "./review-launch-criteria.js";
 import { prepareCriteriaAmendment, publishCriteriaAmendment } from "./review-launch-amendment.js";
 import { bindCriteriaFixRead, bindCriteriaFixWitness, readAcceptedCriteriaFixMarks } from "./review-launch-criteria-fixes.js";
-import { launchPermitsWholeTarget, readReviewLaunchRouting } from "./review-launch-routing.js";
+import { HostedWholeTargetRequiredError } from "./hosted-request-input.js";
+import { launchPermitsWholeTarget, readOwedReviewSources, readReviewLaunchRouting } from "./review-launch-routing.js";
+import { hasDeliveryReviewPlan } from "./accepted-stop-policy.js";
+import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
 import { compareLaunchMarks, hasAcceptedFixMarks, observeMarksWitness, readMarkingToResume, readPriorLaunchMarks } from "./review-launch-marks.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
-import type { ReviewLaunch, ReviewLaunchCodeRead, ReviewLaunchCriteriaMarkingSchema, ReviewLaunchReadSkip } from "../../../lib/store/kinds/review/launch/schema.js";
+import type { ReviewFixRoundApproval, ReviewLaunch, ReviewLaunchCodeRead, ReviewLaunchCriteriaMarkingSchema, ReviewLaunchReadSkip } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewLaunchCriterion } from "../../../lib/store/kinds/review/launch/criteria.js";
 import type { StoredReviewFact } from "../core/ports.js";
@@ -30,7 +33,7 @@ type LaunchRouting = Awaited<ReturnType<typeof readReviewLaunchRouting>>;
 type PreparedAmendment = Awaited<ReturnType<typeof prepareCriteriaAmendment>>;
 type LaunchResult = z.infer<typeof ReviewLaunchEnvelopeSchema>;
 type LaunchPlan = { request: ReviewLaunchRequest; input: LaunchInput; routing: LaunchRouting; target: ReviewTarget;
-  admission?: CodeReadAdmission; amendment?: PreparedAmendment; baseTipSha: string };
+  admission?: CodeReadAdmission; amendment?: PreparedAmendment; baseTipSha: string; approval?: ReviewFixRoundApproval };
 type PriorCriteria = { criteria: ReviewLaunchCriterion[]; marking?: z.infer<typeof ReviewLaunchCriteriaMarkingSchema> };
 
 function amendmentPayload(amendment: PreparedAmendment, request: ReviewLaunchRequest): { criteriaAmendment?: CriteriaAmendment } {
@@ -74,11 +77,15 @@ function findLaunchAmendment(source: LaunchSource, request: ReviewLaunchRequest,
   source.basis.artifacts, source.taskList?.content ?? "", request.marks);
 }
 
-function requireCodeReadRoute(routing: LaunchRouting, request: ReviewLaunchRequest,
-  sizing: Awaited<ReturnType<typeof sizeReviewLaunch>>, admission?: CodeReadAdmission): void {
+async function requireCodeReadRoute(source: LaunchSource, plan: LaunchPlan,
+  sizing: Awaited<ReturnType<typeof sizeReviewLaunch>>): Promise<void> {
+  const { routing, request, admission } = plan;
   if (admission?.codeRead.kind === "hosted" && !launchPermitsWholeTarget(request, sizing)) {
-    throw new ReviewOwnerSelectionError("invalid-input", "The launch does not select the whole target for hosted review.",
-      { text: "Choose a whole-target complete hosted pass, recover the local reader, or obtain an Owner-accepted stop." });
+    const marksRequired = await composeReviewLaunch(source, plan).then(() => false, (error: unknown) => {
+      if (error instanceof ReviewRemarkingRequiredError) return true;
+      throw error;
+    });
+    throw new HostedWholeTargetRequiredError(marksRequired);
   }
   if (admission !== undefined && (routing.skippedReads.some(skip => skip.read === "code")
     || (admission.codeRead.kind === "local" && request.localCodeReaderUnavailable === true)
@@ -86,6 +93,15 @@ function requireCodeReadRoute(routing: LaunchRouting, request: ReviewLaunchReque
     throw new ReviewOwnerSelectionError("invalid-input", "The current routing skips the code read.",
       { text: "Launch the remaining reads with the current routing, or enable a code reader before preparing another look." });
   }
+}
+
+/** the order a hosted read still owed on the pull request keeps, whatever the project's list says by now */
+async function readRetainedSources(source: LaunchSource, input: LaunchInput, target: ReviewTarget,
+  admission: CodeReadAdmission | undefined): Promise<readonly string[] | undefined> {
+  const { owner } = source.basis;
+  if (admission?.codeRead.kind !== "hosted" || await hasDeliveryReviewPlan({ ...input, owner, baseRef: target.baseRef })) return undefined;
+  return readOwedReviewSources({ store: input.store, owner, repositoryId: target.repositoryId,
+    outcomes: createReviewOutcomePort(input.store, owner) });
 }
 
 function admissionObservation(admission: CodeReadAdmission | undefined) {
@@ -107,13 +123,16 @@ export async function prepareReviewLaunch(submitted: ReviewLaunchRequest, option
   const input = resolveReviewLaunchInvocation(options);
   const { source, target, baseTipSha, confirmHead } = await observeReviewLaunchTarget(input, submitted, admissionObservation(admission));
   await requireRoutedLaunchCaptures(input, source.basis);
-  const carried = await carryFixRound(submitted, input, source.basis, target);
+  const carried = await carryFixRound(submitted, input, source.basis, target, admission?.codeRead.requestId);
   const { recorded } = carried;
-  if (recorded !== undefined) return async () => { await confirmHead(); return recordedEnvelope(recorded); };
-  const request = source.taskList === undefined ? carried.request
-    : { ...carried.request, marks: confirmReviewLaunchMarks(source.taskList.content, carried.request) };
-  if (request.purpose === "marks-only") return prepareMarksOnlyLaunch(source, request, input, target, confirmHead, admission);
-  const sizing = await sizeReviewLaunch(input, source, target, baseTipSha, request.scope);
+  if (recorded !== undefined) return async () => {
+    await confirmHead();
+    return recordedEnvelope(recorded, [], await criteriaReadDesign(recorded.value, source, input.store));
+  };
+  const { request } = carried;
+  if (source.taskList !== undefined) requireMetCriteriaMarks(request.marks);
+  if (request.purpose === "marks-only") return prepareMarksOnlyLaunch(source, request, input, target, confirmHead, admission, carried.approval);
+  const sizing = await sizeReviewLaunch(input, source, target, baseTipSha, request);
   const resume = await resumeFollowUp(source, request, input, target, admission);
   if (resume !== undefined) return async () => {
     await confirmHead();
@@ -121,15 +140,16 @@ export async function prepareReviewLaunch(submitted: ReviewLaunchRequest, option
   };
   const amendment = await findLaunchAmendment(source, request, input, target, admission);
   const routing: LaunchRouting = amendment === undefined
-    ? await readReviewLaunchRouting(input.cwd, source.basis, request, sizing)
+    ? await readReviewLaunchRouting(input.cwd, source.basis, request, sizing, await readRetainedSources(source, input, target, admission))
     : { skippedReads: request.criteriaReaderUnavailable === true ? [{ read: "criteria", reason: "no-reader" }] : [] };
-  requireCodeReadRoute(routing, request, sizing, admission);
+  const plan = { request, input, routing, target, admission, amendment, baseTipSha, approval: carried.approval };
+  await requireCodeReadRoute(source, plan, sizing);
   const chunked = routing.chunkedCodeRead === undefined ? {} : { chunkedCodeRead: routing.chunkedCodeRead };
   if (source.basis.kind === "errand" && admission === undefined && routing.owedCodeRead === undefined) {
     return () => Promise.resolve({ schemaVersion: 1, mode: "review-launch", state: "no-reads", nextAction: "none", payload: chunked,
       diagnostics: [{ code: "no-review-reads", message: "No review reads ran or are owed for this Errand." }] });
   }
-  const launch = await composeReviewLaunch(source, { request, input, routing, target, admission, amendment, baseTipSha });
+  const launch = await composeReviewLaunch(source, plan);
   const diagnostics = launch.skippedReads?.length === 2 ? [
     { code: "no-review-reads", message: "No review reads ran. The launch records the criteria marks and both skip reasons." },
   ] : [];
@@ -153,7 +173,8 @@ async function resumeFollowUp(source: LaunchSource, request: ReviewLaunchRequest
 }
 
 function prepareMarksOnlyLaunch(source: LaunchSource, request: ReviewLaunchRequest, input: LaunchInput,
-  target: ReviewTarget, confirmHead: () => Promise<void>, admission?: CodeReadAdmission): () => Promise<LaunchResult> {
+  target: ReviewTarget, confirmHead: () => Promise<void>, admission?: CodeReadAdmission,
+  approval?: ReviewFixRoundApproval): () => Promise<LaunchResult> {
   const { basis, observed } = source;
   if (basis.kind !== "singleton" || basis.owner.type !== "work-item" || basis.owner.uid === undefined) {
     throw invalidCriteria("A marks-only launch requires a linked design unit.");
@@ -172,13 +193,16 @@ function prepareMarksOnlyLaunch(source: LaunchSource, request: ReviewLaunchReque
     const { latest, replay } = await observeMarksWitness(input, basis, target, request);
     await confirmHead();
     if (replay !== undefined) {
-      if (!isDeepStrictEqual(replay.value.criteria, criteria) || !isDeepStrictEqual(replay.value.postPublicationFixes, postPublicationFixes)) {
+      if (!isDeepStrictEqual(replay.value.criteria, criteria)
+        || !isDeepStrictEqual(replay.value.postPublicationFixes, postPublicationFixes)
+        || (replay.value.fixRoundApproval !== undefined && !isDeepStrictEqual(replay.value.fixRoundApproval, approval))) {
         throw invalidCriteria("The re-marking at this head is already witnessed.");
       }
       return recordedEnvelope(replay);
     }
     const launch = { id: randomUUID(), schemaVersion: 1 as const, recordedAt: launchRecordedAt(latest?.recordedAt),
       repositoryId: target.repositoryId, artifacts: basis.artifacts, criteria, criteriaMarking: "re-marked" as const,
+      ...(approval === undefined ? {} : { fixRoundApproval: approval }),
       ...(postPublicationFixes === undefined ? {} : { postPublicationFixes }),
       binding: { kind: "singleton" as const, singleton: { workUnit, uid, headSha: target.headSha } } };
     return recordedEnvelope(await createReviewLaunch(input.store, basis.owner, launch, observed));
@@ -261,6 +285,7 @@ async function composeSingletonCriteria(source: LaunchSource, plan: LaunchPlan) 
       criteriaRead: { baseTipSha: plan.baseTipSha, diffBaseSha: target.diffBaseSha, ...fixRead },
     } : {}),
     ...(criteriaFixWitness === undefined ? {} : { criteriaFixWitness }),
+    ...(plan.approval === undefined ? {} : { fixRoundApproval: plan.approval }),
     ...(request.postPublicationFixes === undefined ? {} : { postPublicationFixes: request.postPublicationFixes }),
   };
 }

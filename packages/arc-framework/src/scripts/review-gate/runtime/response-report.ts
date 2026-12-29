@@ -8,16 +8,19 @@ import { ReviewReportInputError, validateReviewFixTags, validateReviewReportInpu
   type ReviewEarlierFinding, type ReviewFindingGroup, type ReviewFixQuestion,
   type ReviewFixTags, type ReviewReportInput } from "../core/review-report-inputs.js";
 import { escapeReviewFindingDisplayText } from "../core/finding-records.js";
-import { approvalQuestion, gradeCounts, plural } from "../core/findings-report.js";
+import { approvalQuestion, findingLabels, gradeCounts, plural } from "../core/findings-report.js";
+import { ReviewAskReplyError } from "../core/review-response-ask.js";
 import { criticalMajorSeries, trendLooks } from "../policy/next-pass-offer-text.js";
 import { projectProvisionalPassAssessment, type ProvisionalStandardPassFacts } from "./provisional-pass-assessment.js";
+import type { ReviewResponseLaneOffer } from "../core/provisional-pass-assessment.js";
 import type { ReviewResult } from "../core/review-result.js";
 import type { ReviewResultReader } from "../core/ports.js";
 import { LocalReviewResultReaderError } from "../hosts/local/review-result-reader.js";
 import type { ReviewCopyInDiff } from "../core/review-primitives.js";
 import type { RefusedHostedCompletion } from "../hosted/completion.js";
 import type { ReviewProposalClosure } from "../review-closure-schema.js";
-import type { OfferedReviewStop, ResponseStopPreview } from "../core/review-stop-command-schema.js";
+import { acceptedStopDisclosure } from "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
+import type { ResponseOfferedReviewStop, ResponseStopPreview } from "../core/review-stop-command-schema.js";
 import type { ReviewLaunchCriterionIdentity } from "../../../lib/store/kinds/review/launch/criteria.js";
 import type { Remedy } from "../../../lib/store/refusal.js";
 import type { RespondCommandDependencies } from "./respond-command.js";
@@ -33,7 +36,7 @@ export interface ResponseApprovalRelease {
 
 /** the observed stop or the reason the stop command could not offer one */
 export interface ResponseStopFacts {
-  stopOffer?: OfferedReviewStop;
+  stopOffer?: ResponseOfferedReviewStop;
   stopPreview?: ResponseStopPreview;
   stopUnconfirmedCriteria?: ReviewLaunchCriterionIdentity[];
   stopUnavailable?: { condition: string; remedy: Remedy };
@@ -67,86 +70,125 @@ function reportHeader(input: ProposedResponseReportInput): { title: string; deta
   return { title: input.assessment.positionText, details: gradeCounts(input.proposal.dispositionSet.findings) };
 }
 
-/** The looks a fix leaves the lane, then the agent's labelled recommendation, a decision apart from approval. */
-function reportDecisions(input: ProposedResponseReportInput): string[] {
-  const { nextActivityText: next, laneOffer } = input.assessment;
+/** the looks after the fix and the choices open to the approver */
+function reportDecisions(input: ProposedResponseReportInput, labels: ReadonlyMap<string, string>): string[] {
+  const { nextActivityText: next, laneOffer, recurrenceStops } = input.assessment;
   const recommendation = input.report.successorRecommendation;
-  const complete = laneOffer?.completePass;
-  const refused = input.refusedHostedCompletion;
+  const criteriaRead = input.criteria?.dispositions.some(finding => finding.action === "fix") === true
+    ? "a bounded criteria read" : null;
+  const nextRead = input.assessment.fixReader?.kind === "accepted-stop"
+    ? "an accepted stop is needed to continue" : next;
+  const activity = [criteriaRead, nextRead].filter(read => read !== null).join(" and ");
+  const recurrences = (recurrenceStops ?? []).map(({ cause, looks }) => {
+    const current = looks.find(({ producerId }) => producerId === input.result?.producerId);
+    const findings = (current?.findingIds ?? []).flatMap(id => labels.get(id) ?? []);
+    const cited = findings.length === 0 ? "" : ` (${findings.join(", ")})`;
+    return `Recurring cause ${cause}${cited} appeared in ${looks.length} looks. Decide whether to restart it.`;
+  });
   return [
-    `${next === null ? "" : `After the fix: ${next}. `}Recommended: ${recommendation}`,
-    ...renderFixReads(input),
-    ...(refused === undefined ? [] : [`Hosted completion refused: ${refused.detail} The pass was charged and establishes no coverage.`]),
-    ...(complete == null ? [] : [`Complete pass (${complete.sources.join(", ")}): `
-      + (complete.ceilingOverrideRequired ? "requires a ceiling override." : "available.")]),
-    ...(laneOffer?.closeOnLocalFixReads === true ? ["Close the lane if the local fix reads are clean."] : []),
-    ...(input.assessment.recurrenceStops ?? []).map(({ cause, looks }) =>
-      `Recurring cause ${cause}: ${looks.map(({ producerId, findingIds }) =>
-        `${producerId} (${findingIds.join(", ")})`).join(", ")}. The cause needs an explicit restart to continue.`),
-    ...renderResponseClosure(input.closure),
-    ...renderResponseStop(input),
-    ...(input.report.earlierFindings ?? []).map(({ findingId, earlierFindingId, producerId }) =>
-      `${findingId} cites ${earlierFindingId} from look ${producerId}.`),
+    `${activity === "" ? "" : `After the fix: ${activity}. `}Recommended: ${recommendation}`,
+    ...renderResponseChoices(laneOffer, input),
+    ...recurrences,
   ];
 }
 
-/** render the exact observed stop and the reads it waives */
-export function renderResponseStop({ stopOffer, stopPreview, stopUnconfirmedCriteria, stopUnavailable }: ResponseStopFacts): string[] {
-  const offer = stopOffer?.payload.offer ?? stopPreview?.offer;
-  if (offer === undefined) return stopUnavailable === undefined ? []
-    : [`${stopUnavailable.condition} ${stopUnavailable.remedy.text}`];
-  const { pair, fixes, heldPass } = offer;
-  return [
-    `Accepted stop at ${pair.headSha}, using base ${pair.diffBaseSha}.`,
-    ...(fixes.length === 0 && stopPreview === undefined ? [] : [
-      "Waives the reads shown above for the fixes it covers. Those fixes remain owed and their criteria stay unconfirmed. "
-      + "The stop relies on the session's record of what the fixed tree contains. Required gates still run.",
-    ]),
-    ...(stopUnconfirmedCriteria === undefined ? [] : [
-      `Criteria left unconfirmed: ${stopUnconfirmedCriteria.map(({ locus }) => locus).join(", ")}.`,
-    ]),
-    ...(heldPass === undefined ? [] : [`Ends the held complete pass ${heldPass}.`]),
-    "Later hosted findings stay on the pull request, outside this review. Another complete pass is available.",
-  ];
-}
-
-/** render cancelled looks and the credited code bar */
-export function renderResponseClosure(closure: ReviewProposalClosure | undefined): string[] {
-  const codeBar = closure?.codeBar;
-  return [
-    ...(closure?.cancelled ?? []).map(({ headSha, operationId }) =>
-      `Local review cancelled before a result was recorded: ${operationId} at ${headSha}.`),
-    ...(codeBar === undefined ? [] : [`Credited code bar through ${codeBar.throughProducerId}: `
-      + `${codeBar.critical} critical, ${codeBar.major} major.`]),
-  ];
-}
-
-/** describe the projected code read after a repair */
-export function describeCodeFixRead(reader: NonNullable<ProposedResponseReportInput["assessment"]["fixReader"]>): string {
-  switch (reader.kind) {
-    case "local": return `local code read (${reader.source}) where the fixed-head comparison calls for a read`;
-    case "hosted": return `complete hosted read (${reader.sources.join(", ")}) if admitted at the fixed head`;
-    case "accepted-stop": return "the current route has no reader and needs an accepted stop";
+/** retain the stop's terms in the result for the session carrying out the choice */
+export function withResponseStopDisclosure(facts: ResponseStopFacts | undefined): ResponseStopFacts | undefined {
+  const { stopOffer, stopPreview } = facts ?? {};
+  const fixTerms = "The stop waives the reads for the fixes it covers. Those fixes remain owed and their criteria stay unconfirmed. "
+    + "The stop relies on the session's record of what the fixed tree contains. Required gates still run.";
+  if (stopPreview !== undefined) {
+    return { ...facts, stopPreview: { ...stopPreview, disclosure: { ...acceptedStopDisclosure, fixTerms } } };
   }
+  if (stopOffer !== undefined && stopOffer.payload.offer.fixes.length > 0) {
+    return { ...facts, stopOffer: { ...stopOffer, disclosure: { ...stopOffer.disclosure, fixTerms } } };
+  }
+  return facts;
 }
 
-function renderFixReads({ assessment, proposal, criteria }: ProposedResponseReportInput): string[] {
-  const { fixReader } = assessment;
-  const criteriaFixes = criteria?.dispositions.filter(finding => finding.action === "fix") ?? [];
-  const codeFixes = proposal.dispositionSet.findings.filter(finding => finding.disposition === "fix");
+/** name the runnable alternatives and what stopping leaves unread */
+export function renderResponseChoices(laneOffer: ReviewResponseLaneOffer | undefined,
+  { stopOffer, stopPreview, stopUnconfirmedCriteria }: ResponseStopFacts): string[] {
+  const complete = laneOffer?.completePass;
+  const offer = stopOffer?.payload.offer ?? stopPreview?.offer;
+  const choices = [
+    ...(complete == null ? [] : [`Run another complete review${complete.ceilingOverrideRequired ? " past the limit" : ""}.`]),
+    ...(laneOffer?.closeOnLocalFixReads === true ? ["Close the lane if the local fix reads are clean."] : []),
+  ];
+  if (offer === undefined) return choices;
+  const unread = offer.fixes.length > 0 || stopPreview !== undefined ? "with its fixes unread" : "without another complete review";
+  const count = stopUnconfirmedCriteria?.length ?? 0;
+  const criteria = count === 0 ? "" : ` and ${count === 1 ? "1 success criterion" : `${count} success criteria`} unconfirmed`;
+  const held = offer.heldPass === undefined ? "" : " It also ends the extra review chosen earlier.";
+  const stop = choices.length === 0 ? "Stop here: accept" : "Or stop here: accept";
+  return [...choices, `${stop} the change ${unread}${criteria}.${held}`];
+}
+
+/** put review outcomes that carry no choice beside the reviewer's disclosure */
+export function renderResponseReviewNotes({ refusedHostedCompletion, closure }: ResponseHostedFacts & {
+  closure?: ReviewProposalClosure;
+}): string[] {
+  const cancelled = closure?.cancelled?.length ?? 0;
   return [
-    ...criteriaFixes.map(({ findingId }) => `Criteria ${findingId}: a bounded criteria read where its reader can run.`),
-    ...(fixReader === undefined ? [] : codeFixes.map(({ findingId }) => `${findingId}: ${describeCodeFixRead(fixReader)}.`)),
+    ...(refusedHostedCompletion === undefined ? [] : [
+      "A pull-request review was refused after it finished. It used one of the allowed reviews and covers nothing.",
+    ]),
+    ...(cancelled === 0 ? [] : [`${plural(cancelled, "local review")} ${cancelled === 1 ? "was" : "were"} cancelled before `
+      + `${cancelled === 1 ? "it returned a result" : "they returned results"}.`]),
   ];
 }
 
+const additionalPassCommand = {
+  "design-unit-read-locally": "arc review pre-publication with standard.additionalPassAuthorization in the lane file",
+  "errand-before-opening": "arc review resolve with additionalPassAuthorization in the request",
+  published: "arc review status --additional-pass once the pull request is open",
+  other: "arc review status --ceiling-override",
+} as const;
+
+/** attach the command where the response itself cannot grant a review past the limit */
+export function withCompletePassAuthorization(laneOffer: ReviewResponseLaneOffer | undefined,
+  hasCodeFix: boolean, stage: keyof typeof additionalPassCommand): ReviewResponseLaneOffer | undefined {
+  const completePass = laneOffer?.completePass;
+  return laneOffer === undefined || completePass?.ceilingOverrideRequired !== true || hasCodeFix ? laneOffer
+    : { ...laneOffer, completePass: { ...completePass, authorizationCommand: additionalPassCommand[stage] } };
+}
+
+/** name the follow-up command for a code or joint proposal where the reply cannot grant a pass */
+export function responseAssessmentWithAuthorization(assessment: ProposedResponseReportInput["assessment"],
+  proposal: ProposedDispositionSet, result: ReviewResult, published: boolean | undefined,
+  refused: RefusedHostedCompletion | undefined): ProposedResponseReportInput["assessment"] {
+  const laneOffer = withCompletePassAuthorization(assessment.laneOffer,
+    proposal.dispositionSet.findings.some(finding => finding.disposition === "fix"),
+    completePassStage(result, published, refused));
+  return laneOffer === undefined ? assessment : { ...assessment, laneOffer };
+}
+
+function completePassStage(result: ReviewResult | undefined, published: boolean | undefined,
+  refusedHostedCompletion: RefusedHostedCompletion | undefined): keyof typeof additionalPassCommand {
+  if (refusedHostedCompletion !== undefined) return "other";
+  const lineage = result?.admission.lineage;
+  if (lineage?.kind !== "head-bound" || (lineage.vehicleKind !== "singleton" && lineage.vehicleKind !== "errand")
+    || published === undefined) return "other";
+  // publication reserves a pull-request pass only for a unit read there, so one read locally keeps the publication command
+  if (lineage.vehicleKind === "singleton" && (!published || result?.kind === "attested-local")) return "design-unit-read-locally";
+  return published ? "published" : "errand-before-opening";
+}
+
+/** the questions a fix after publication owes; an Errand owes none, since only completion notes read the answers */
 function postPublicationFixQuestions(input: ProposedResponseReportInput): ReviewFixQuestion[] {
-  if (input.standardFacts?.published !== true) return [];
+  const lineage = input.result?.admission.lineage;
+  if (input.standardFacts?.published !== true || (lineage?.kind === "head-bound" && lineage.vehicleKind === "errand")) return [];
+  const criteriaFixes = input.criteria?.dispositions.filter(finding => finding.action === "fix") ?? [];
+  const codeFixes = input.proposal.dispositionSet.findings.filter(finding => finding.disposition === "fix");
+  const codeIds = new Set(codeFixes.map(({ findingId }) => findingId));
+  const shared = criteriaFixes.find(({ findingId }) => codeIds.has(findingId));
+  if (shared !== undefined) {
+    throw new ReviewAskReplyError(`The code and criteria fixes share finding ID ${shared.findingId}. `
+      + "Give the criteria finding its own ID in criteria.dispositions and propose again.");
+  }
   return [
-    ...(input.criteria?.dispositions ?? []).filter(finding => finding.action === "fix")
-      .map(({ findingId }) => ({ read: "criteria" as const, findingId })),
-    ...input.proposal.dispositionSet.findings.filter(finding => finding.disposition === "fix")
-      .map(({ findingId }) => ({ read: "code" as const, findingId })),
+    ...criteriaFixes.map(({ findingId }) => ({ read: "criteria" as const, findingId })),
+    ...codeFixes.map(({ findingId }) => ({ read: "code" as const, findingId })),
   ];
 }
 
@@ -180,7 +222,11 @@ export async function readProposalCriteria(
   if (criteria.launchId === expected) return { criteria };
   const earlierCodePasses = result.kind === "attested-local"
     ? await dependencies.readProposalAmendment?.(result, criteria.launchId) : undefined;
-  if (earlierCodePasses?.some(({ attemptId }) => attemptId === result.producerId) === true) return { criteria, earlierCodePasses };
+  if (earlierCodePasses?.some(({ attemptId }) => attemptId === result.producerId) === true) {
+    const { diffBaseSha, headSha } = result.target;
+    return { criteria, earlierCodePasses: earlierCodePasses.map(pass =>
+      pass.kind === "local" && pass.attemptId === result.producerId ? { ...pass, comparison: { diffBaseSha, headSha } } : pass) };
+  }
   const replacement = expected === undefined ? "Remove criteria for this code-only look"
     : `Supply the criteria dispositions from launch ${expected}`;
   throw new ReviewReportInputError(`The criteria dispositions name launch ${criteria.launchId}. ${replacement}, then retry the proposal.`);
@@ -229,8 +275,10 @@ async function readCitedProducer(producerId: string, reader: ReviewResultReader)
 function reportCloser(input: ProposedResponseReportInput): string {
   const set = input.proposal.dispositionSet;
   const { commit, push, threads } = input.release;
-  const fixSteps = set.findings.every(finding => finding.disposition !== "fix") ? []
-    : [...verificationDetails(set), ...(commit ? ["commit"] : []), ...(commit && push ? ["push"] : [])];
+  const codeFix = set.findings.some(finding => finding.disposition === "fix");
+  const hasFix = codeFix || input.criteria?.dispositions.some(finding => finding.action === "fix") === true;
+  const fixSteps = hasFix
+    ? [...(codeFix ? verificationDetails(set) : []), ...(commit ? ["commit"] : []), ...(commit && push ? ["push"] : [])] : [];
   const settled = threads === null ? 0 : threads.beforeFix + (commit && push ? threads.afterFix : 0);
   const settleSteps = settled === 0 ? [] : [`settle ${plural(settled, "thread")}`];
   return approvalQuestion(set.findings, [...fixSteps, ...settleSteps], input.criteria?.dispositions.length);
@@ -253,16 +301,11 @@ const HOSTED_COMPARISON_TEXT: Record<ReviewCopyInDiff, string> = {
   "could-not-read": "Whether the recorded pull request comparison included the design copy is unknown.",
 };
 
-/** describe earlier code inputs using the launch and the observed hosted comparison */
-export function renderEarlierCodeInput(input: Pick<ProposedResponseReportInput, "earlierCodePasses" | "result">): string[] {
-  const { result, earlierCodePasses } = input;
+/** describe what earlier code reviews were given */
+export function renderEarlierCodeInput({ earlierCodePasses }: ResponseCriteriaFacts): string[] {
   return (earlierCodePasses ?? []).map(pass => {
-    if (pass.kind === "hosted") return `Earlier hosted look ${pass.launchId} was given the pull request. `
-      + HOSTED_COMPARISON_TEXT[pass.reviewCopyInDiff];
-    const versions = pass.design.map(({ part, version }) => `${part} version ${escapeReviewFindingDisplayText(version)}`).join(", ");
-    const range = pass.attemptId === result?.producerId ? ` The earlier local code read was given Git coordinates `
-      + `${result.target.diffBaseSha} to ${result.target.headSha}.` : "";
-    return `Earlier local look ${pass.launchId}.${range} Its launch bound ${versions}.`;
+    if (pass.kind === "hosted") return `An earlier hosted reviewer was given the pull request. ${HOSTED_COMPARISON_TEXT[pass.reviewCopyInDiff]}`;
+    return pass.comparison === undefined ? "An earlier code review ran locally." : "The earlier local code read was given Git coordinates.";
   });
 }
 
@@ -275,12 +318,15 @@ export function readProposedResponseReport(input: ProposedResponseReportInput): 
   validateReviewReportInput(input.proposal.dispositionSet.findings, input.report);
   const trend = reportTrend(input);
   const questions = postPublicationFixQuestions(input);
-  const decisions = [...reportDecisions(input), ...questions.map(({ read, findingId }) =>
-    `${read === "criteria" ? "Criteria" : "Code"} ${findingId}: Does this fix change a shipped outcome or add a deferral? Give both answers.`)];
+  const labels = findingLabels(input.producerFindings);
+  const decisions = [...reportDecisions(input, labels), ...questions.map(({ read, findingId }) => {
+    const subject = read === "criteria" ? `Criteria ${findingId}` : `Code ${labels.get(findingId)}`;
+    return `${subject}: Does this fix change a shipped outcome or add a deferral? Give both answers.`;
+  })];
   const reportInput = { dispositionSet: input.proposal.dispositionSet, producerFindings: input.producerFindings,
     header: reportHeader(input), decisions, closer: reportCloser(input), tags: input.report.tags,
     groups: input.report.groups?.filter(group => group.read === "code"),
-    fails: input.report.fails, triggers: input.report.triggers, ...(trend === undefined ? {} : { trend }) };
+    fails: input.report.fails, earlierFindings: input.report.earlierFindings, triggers: input.report.triggers, ...(trend === undefined ? {} : { trend }) };
   const code = renderDispositionReport(reportInput);
   const criteria = input.criteria === undefined ? [] : [
     renderCriteriaDispositions(input.criteria, input.report.groups?.filter(group => group.read === "criteria")), "---",
@@ -289,7 +335,8 @@ export function readProposedResponseReport(input: ProposedResponseReportInput): 
   const hosted = input.reviewCopyInDiff === undefined ? [] : [
     `The hosted reviewer was given the pull request. ${HOSTED_COMPARISON_TEXT[input.reviewCopyInDiff]}`,
   ];
-  const dispositionReportText = [...criteria, ...renderEarlierCodeInput(input), ...disclosure, ...hosted, code].join("\n\n");
+  const dispositionReportText = [...criteria, ...renderEarlierCodeInput(input), ...disclosure, ...hosted,
+    ...renderResponseReviewNotes(input), code].join("\n\n");
   return { showReportWhole: SHOW_REPORT_WHOLE, dispositionReportText,
     ...(input.report.earlierFindings === undefined ? {} : { earlierFindings: input.report.earlierFindings }),
     ...(questions.length === 0 ? {} : { postPublicationFixQuestions: questions }),
@@ -300,7 +347,7 @@ export function readProposedResponseReport(input: ProposedResponseReportInput): 
 export async function readResponsePassAssessment(
   result: ReviewResult, proposal: ProposedDispositionSet,
   dependencies: Pick<RespondCommandDependencies, "readConfiguredLanePolicy" | "readProvisionalPassFacts">,
-  { launched, localCodeReaderUnavailable }: { launched: boolean; localCodeReaderUnavailable?: true },
+  { launched, localCodeReaderUnavailable, hasCriteriaFixes }: { launched: boolean; localCodeReaderUnavailable?: true; hasCriteriaFixes: boolean },
 ) {
   const configured = await dependencies.readConfiguredLanePolicy("standard");
   const standardFacts = await dependencies.readProvisionalPassFacts({
@@ -308,7 +355,7 @@ export async function readResponsePassAssessment(
     ...(localCodeReaderUnavailable === undefined ? {} : { localCodeReaderUnavailable }),
   });
   return { standardFacts, assessment: projectProvisionalPassAssessment({ proposal, result, lane: "standard",
-    admittedLogicalPass: result.admission.logicalPass, configuredMaxPasses: configured.maxPasses, standardFacts, launched }) };
+    admittedLogicalPass: result.admission.logicalPass, configuredMaxPasses: configured.maxPasses, standardFacts, launched, hasCriteriaFixes }) };
 }
 
 

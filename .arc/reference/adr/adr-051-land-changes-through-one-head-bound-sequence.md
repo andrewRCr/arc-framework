@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (2026-12-26)
 
 Delivered with the change that completes `review-orchestration-right-sizing`. It displaces, for a singleton and an
 Errand, parts of ADR-029's second and fifth items and of ADR-034's 2026-09-10 amendment; each carries a dated annotation
@@ -100,8 +100,8 @@ exact head follows the checks on it, and the archive follows the merge with no a
 - **The CLI** decides which look comes next, what a recorded approval already covers, whether a review carries, what is
   read when it does not, and the next command.
 - **The agent** verifies findings and proposes dispositions, writes the text, and resolves a base conflict that is not a
-  design question once a design unit's review has settled. An Errand's resolution, or one made before that point, goes
-  to the Owner before its commit.
+  design question once a design unit's review has settled and the host's admission evidence is complete. Any other
+  resolution, an Errand's included, goes to the Owner before its commit.
 - **The Owner** decides the review terms, once; each look's dispositions; leaving the terms by another complete pass or
   an accepted stop; publication; and the merge.
 

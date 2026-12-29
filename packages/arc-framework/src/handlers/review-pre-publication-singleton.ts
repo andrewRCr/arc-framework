@@ -16,7 +16,7 @@ import type { StandardReviewObligationProjection } from "../scripts/review-gate/
 import { projectReviewPolicyAttempt, type ReviewResolveEnvelope, StandardReviewPolicyCommandRequestSchema } from "../scripts/review-gate/policy/review-policy-driver.js";
 import { createSingletonStandardReviewReservation } from "../scripts/review-gate/policy/integration-boundary-locus.js";
 import { selectReviewSources, sourceAwaitingPullRequest } from "../scripts/review-gate/policy/review-source-eligibility.js";
-import { readOwedCompletePass } from "../scripts/review-gate/runtime/owed-complete-pass.js";
+import { readCreditedPassTerms, readOwedCompletePass } from "../scripts/review-gate/runtime/owed-complete-pass.js";
 import type { OwnerIdentity } from "../lib/store/identity.js";
 import { readLifecycleMetaFields, readWorkUnit } from "../lib/store/lifecycle-write.js";
 import { unwrapReviewRecordResult } from "../lib/store/kinds/review/access-shared.js";
@@ -72,6 +72,8 @@ interface CallRemedies {
   findings?(blocker: CriteriaBlocker): ReviewContinuation;
   /** the local code read a blocker names, complete where the Owner holds a whole pass */
   localRead(remedy: string, complete: boolean): ReviewContinuation;
+  /** the walk that brings the design unit's marks current */
+  criteriaWalk(remedy: string): ReviewContinuation;
   /** the launch at a published head whose owed read only the pull request can run */
   pullRequestRead(): ReviewContinuation;
   /** the call again, with its judgments */
@@ -86,6 +88,7 @@ function closureRemedies(message: string, workUnit: string, closure: ReviewClosu
     return { remedy: call.criteria(blocker), ...(findingsRemedy === undefined ? {} : { findingsRemedy }) };
   }
   if (blocker?.kind === "criteria-fix-read-owed") return { remedy: criteriaFixReadRemedy(blocker) };
+  if (blocker?.kind === "criteria-launch-required") return { remedy: call.criteriaWalk(blocker.remedy), retry: call.reentry() };
   const stop = closureStopOffer(closure);
   if (stop !== undefined) return { remedy: stop, retry: call.reentry() };
   if (blocker !== undefined && "laterRead" in blocker && blocker.laterRead?.kind === "local") {
@@ -124,6 +127,7 @@ function callRemedies(input: Pick<SingletonPrePublicationInput, "judgment" | "ow
   return {
     criteria: blocker => claimed ? criteriaRecordRemedy(owner.name, blocker) : criteriaReturnRemedy(argv(), blocker),
     ...(claimed || codeOpen ? {} : { findings: blocker => criteriaFindingsRemedy(blocker, launches.readsLocally) }),
+    criteriaWalk: remedy => launchStep(remedy, { judgment, launches }, { purpose: "criteria-walk" }),
     localRead: (remedy, complete) => localReadStep(remedy, { judgment, launches }, complete),
     pullRequestRead: () => launchStep("The read this head owes runs on the pull request, and starts from a launch here, "
       + "which takes a fix round's reference where the session holds one.", { judgment, launches }),
@@ -239,7 +243,7 @@ async function finishSingletonPrePublication(input: SingletonPrePublicationInput
   const workUnit = owner.name;
   const blocker = closure.blockers[0];
   const { policy, selfReviewPending, reservation } = resolution;
-  if (blocker !== undefined && policy?.state !== "ready" && policy?.state !== "approval-required" && policy?.state !== "blocked") {
+  if (blocker !== undefined && blocker.kind !== "criteria-launch-required" && policy?.state !== "ready" && policy?.state !== "approval-required" && policy?.state !== "blocked") {
     return refusal(workUnit, blocker.remedy, { closure, call: callRemedies(input, saved, { closure, launches }) });
   }
   const pending = selfReviewPending || blocker !== undefined || !resolution.ready || launches.owed;
@@ -256,8 +260,15 @@ async function finishSingletonPrePublication(input: SingletonPrePublicationInput
   if (pending && saved !== null && saved.locus !== "review-pending") return open;
   const stored = await persistSingletonPrePublication({ ...input, boundary, readReadiness, lock,
     expectedVersion: snapshot.version, readCoordinates: () => readReviewLaunchHead(input), branch });
-  if (!stored) return refusal(workUnit, "The head or review progress moved during pre-publication.");
+  if (!stored) return await settleRecordedGrant(input) ?? refusal(workUnit, "The head or review progress moved during pre-publication.");
   return pending ? open : readyResult(boundary, closure, input, observation);
+}
+
+/** a limit approval this call has just stored moves the progress it read first, so the call settles again on the stored one */
+async function settleRecordedGrant(input: SingletonPrePublicationInput): Promise<SingletonPrePublicationResult | undefined> {
+  const { ceilingOverride, ...standard } = PrePublicationLaneJudgmentsSchema.parse(input.judgment.lanes ?? {}).standard ?? {};
+  return ceilingOverride === undefined ? undefined
+    : reviewSingletonPrePublication({ ...input, judgment: { ...input.judgment, lanes: { standard } } });
 }
 
 async function openSingletonPrePublication(input: SingletonPrePublicationInput) {
@@ -289,6 +300,7 @@ async function openSingletonPrePublication(input: SingletonPrePublicationInput) 
 function blocksSingletonPolicy(blocker: ReviewClosure["blockers"][number] | undefined, closure: ReviewClosure):
 blocker is ReviewClosure["blockers"][number] {
   if (blocker === undefined || ["code-read-pending", "additional-pass-owed", "code-fix-read-owed"].includes(blocker.kind)) return false;
+  if (blocker.kind === "criteria-launch-required") return blocker.launchId !== undefined;
   return blocker.kind !== "code-read-owed" || closure.acceptedStop?.kind !== "holds";
 }
 
@@ -297,7 +309,7 @@ async function readyResult(boundary: SingletonPublicationBoundary, closure: Revi
   const [verificationTask, landingReads] = await Promise.all([
     projectVerificationTask(() => readNamedVerificationTask(input.store, boundary.workUnit, input.owner)),
     readLandingReads({ store: input.store, owner: input.owner, repositoryId, closure,
-      returnedCriteriaLaunch: input.returnedCriteria?.launchId }),
+      headSha: boundary.headSha, returnedCriteriaLaunch: input.returnedCriteria?.launchId }),
   ]);
   const returned = landingReads?.criteria?.state === "returned" ? input.returnedCriteria : undefined;
   const continuation = boundary.locus === "publication-claimed" ? changeRequestOpenContinuation(
@@ -329,8 +341,9 @@ async function composeSingletonReview(input: SingletonPrePublicationInput, basis
     throw error;
   }
   // before publication the lane's own policy holds the unit at a pass its terms still ask for
-  const owedPass = published ? await readOwedCompletePass({ ...input, closure, headSha }) : undefined;
-  const approvedTerms = basis.claimed?.obligation ?? owedPass?.terms;
+  const lastProducerId = progress.status === "recorded" ? progress.attempts.at(-1)?.attemptId : undefined;
+  const { owedPass, terms } = await readPublishedPass(published, { ...input, closure, headSha, lastProducerId });
+  const approvedTerms = basis.claimed?.obligation ?? terms;
   const composed = await resolveSingletonPrePublicationPolicy(input, { assurance, target: target.target, progress, lineage,
     published, reuseAuthorCheck: basis.reuseAuthorCheck, lanes, closure, approvedTerms });
   if (composed.status === "refused") return composed;
@@ -351,6 +364,12 @@ async function composeSingletonReview(input: SingletonPrePublicationInput, basis
   return { status: "composed" as const, policy, ready, selfReviewPending, reservation, diagnostics };
 }
 
+/** once the unit is published, the terms its credited pass ran under and the complete pass those terms still owe */
+async function readPublishedPass(published: boolean, input: Parameters<typeof readOwedCompletePass>[0] & { lastProducerId?: string }) {
+  return published ? { owedPass: await readOwedCompletePass(input), terms: await readCreditedPassTerms(input) }
+    : { owedPass: undefined, terms: undefined };
+}
+
 /** the sources the next complete pass keeps in order where its first runs on the pull request, which the push then precedes */
 function pullRequestPassSources(sources: readonly string[], lanes: z.infer<typeof PrePublicationLaneJudgmentsSchema>["standard"]):
 readonly string[] | undefined {
@@ -369,7 +388,7 @@ async function resolveSingletonPrePublicationPolicy(input: SingletonPrePublicati
   const { judgment, owner } = input;
   const { assurance, target, progress, lineage, published, lanes } = basis;
   const routing = resolveReviewRouting(prePublicationRoutingInput(judgment.changeSet, assurance.assurance, assurance.activity));
-  // a claimed publication re-entered without a new judgment keeps the terms its approval reserved, or its owed pass runs under
+  // a claimed publication re-entered without a new judgment keeps the terms its approval reserved, or its credited pass ran under
   const approvedTerms = judgment.changeSet === undefined ? basis.approvedTerms : undefined;
   const diagnostics = approvedTerms === undefined ? routingInputDiagnostics(routing.diagnostics) : [];
   const attempts = progress.status === "recorded" ? progress.attempts : [];
@@ -377,13 +396,12 @@ async function resolveSingletonPrePublicationPolicy(input: SingletonPrePublicati
   const lastPass = attempts.filter(attempt => attempt.logicalPass === last?.logicalPass);
   const selfReviewPending = !published && !basis.reuseAuthorCheck && judgment.selfReview !== "settled" && assurance.activity.selfReview;
   const standardReview = approvedTerms ?? projectStandardReviewObligation(routing.decision);
-  const policyTarget = published ? { ...target, pullRequest: null } : target;
   const request = StandardReviewPolicyCommandRequestSchema.parse({
-    schemaVersion: 1, lane: "standard", frontlineActive: false, target: policyTarget, standardReview,
+    schemaVersion: 1, lane: "standard", frontlineActive: false, target, standardReview,
     completedPasses: progress.status === "recorded" ? progress.completedPasses : 0,
     attempts: lastPass.map(projectReviewPolicyAttempt), invocation: lanes?.invocation,
-    ...bindLaneExtraPassJudgment(lanes, policyTarget, "standard"),
-    ...(lanes?.scopeMode === undefined ? {} : { scopeSelection: { mode: lanes.scopeMode, target: policyTarget } }),
+    ...bindLaneExtraPassJudgment(lanes, target, "standard"),
+    ...(lanes?.scopeMode === undefined ? {} : { scopeSelection: { mode: lanes.scopeMode, target } }),
   });
   let policy: ReviewResolveEnvelope | null;
   try { policy = selfReviewPending ? null : await input.resolvePolicy(request, lineage, basis.closure); }

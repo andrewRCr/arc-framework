@@ -20,8 +20,10 @@ import { setupMultiClone } from "../helpers/multi-clone.js";
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
 import { beginReviewRecordCapture } from "../helpers/review-record-capture.js";
 import { seedStore } from "../helpers/store/seed-store.js";
-import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-unit.js";
+import { seedCriteriaWalk } from "../helpers/store/review-launch.js";
 import { withResultJson } from "../helpers/review-result-reading.js";
+import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-unit.js";
+import { createProductionSchemaRegistry } from "../../src/production-schema-registry.js";
 
 vi.mock("../../src/lib/io-context.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/lib/io-context.js")>();
@@ -59,8 +61,10 @@ async function stopFixture() {
 
   await seedStore(cwd, identity, [projectIdentityRecord(projectId)]);
   const { meta } = await seedWorkUnit(cwd, workUnit, {
-    identity, branch, bind: cwd, meta: { owner: identity, workClass: "Light", taskList: "tasks-example.md" },
-    taskList: "# Task List: Example\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verify example**\n",
+    identity, branch, bind: cwd, meta: { owner: identity, workClass: "Light", taskList: "tasks-example.md",
+      design: ["spec-example.md"] },
+    records: [{ kind: "work-item/spec", content: "# Example specification\n" }],
+    taskList: "# Task List: Example\n\n## Success Criteria\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verify example**\n",
   });
   const owner = meta.reference.owner;
   const capture = await beginReviewRecordCapture(cwd, "owner-accepted-stop", `refs/arc/work/${seededWorkUnitSubject(meta).uid}`);
@@ -101,9 +105,14 @@ it.each([undefined, "whole-target"] as const)("records a standard Owner-accepted
   const pending = JSON.parse(result.stdout) as { continuation: { argv: string[] } };
   expect(pending).toMatchObject({ locus: "review-pending", state: "closure-open", nextAction: "finish-review",
     closure: { acceptedStop: { kind: "holds", decisionKey: terminus } } });
+  const schema = createProductionSchemaRegistry().get("review-pre-publication-envelope");
+  expect(schema?.parse(pending)).toEqual(pending);
+  await seedCriteriaWalk(cwd, owner);
   const resumed = await invoke(withResultJson(pending.continuation.argv.slice(1)));
   expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);
-  expect(JSON.parse(resumed.stdout)).toMatchObject({ schemaVersion: 3, locus: "publication-ready" });
+  const ready: unknown = JSON.parse(resumed.stdout);
+  expect(ready).toMatchObject({ schemaVersion: 3, locus: "publication-ready" });
+  expect(schema?.parse(ready)).toEqual(ready);
   expect((await readStoredSubmissionBoundaryVersioned(cwd, workUnit, { store, owner })).boundary)
     .toMatchObject({ schemaVersion: 3, locus: "publication-ready" });
   await capture.finish();

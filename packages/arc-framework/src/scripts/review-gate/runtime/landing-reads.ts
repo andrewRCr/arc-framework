@@ -2,25 +2,30 @@
  * what a design unit's landing asks show of its reads, each read from its own record.
  *
  * the author's criteria marks come from the last launch, the criteria read's result from its pass record, and the code
- * pass's result from its outcome; a code pass that routing placed on the pull request shows as owed there. Neither the
- * publication ask nor the merge ask shows a reviewer's disclosure, so no receipt is read here.
+ * pass's result from its confirmed outcome; a code pass that routing placed on the pull request shows as owed there
  *
  * @module
  */
 import { z } from "zod";
 import type { Store } from "../../../lib/store/contract.js";
 import type { OwnerIdentity } from "../../../lib/store/identity.js";
+import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import { createReviewResponsePort } from "../../../lib/store/kinds/review/evidence-root-selection/responses.js";
 import { listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import { ReviewLaunchMarkSchema } from "../../../lib/store/kinds/review/launch/criteria.js";
+import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import type { ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
+import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js";
 import { GitObjectIdSchema } from "../core/gate-contract-v2-schema.js";
 import type { ReviewClosure } from "../review-closure-schema.js";
 import { listAdversarialPasses } from "./adversarial-record-command.js";
 
 const SkippedReadSchema = z.strictObject({ state: z.literal("skipped"), reason: z.enum(["review-off", "no-reader", "owner-accepted"]) });
-const LaunchedReadSchema = z.strictObject({ state: z.enum(["unfinished", "returned", "pending"]), launchId: z.uuid() });
+const CriteriaReadStateSchema = z.strictObject({ state: z.enum(["unfinished", "returned", "pending"]), launchId: z.uuid() });
+const CodeReadStateSchema = z.strictObject({
+  state: z.enum(["unfinished", "pending", "cancelled", "retired", "failed"]), launchId: z.uuid(),
+});
 const count = z.number().int().nonnegative();
 
 export const LandingReadsSchema = z.strictObject({
@@ -28,16 +33,18 @@ export const LandingReadsSchema = z.strictObject({
   launchId: z.uuid(),
   headSha: GitObjectIdSchema,
   marks: z.array(ReviewLaunchMarkSchema),
+  /** every criterion is owed a new mark at the landing head */
+  criteriaMarksOwed: z.literal(true).optional(),
   /** absent where no launch admitted or skipped that read */
   criteria: z.union([
     z.strictObject({ state: z.literal("recorded"), launchId: z.uuid(), pass: z.number().int().positive(), findings: count }),
-    LaunchedReadSchema, SkippedReadSchema,
+    CriteriaReadStateSchema, SkippedReadSchema,
   ]).optional(),
   code: z.union([
     z.strictObject({ state: z.enum(["clean", "findings"]), launchId: z.uuid(), producerId: z.string().min(1),
       sourceId: z.string().min(1), headSha: GitObjectIdSchema, findings: count }),
     z.strictObject({ state: z.literal("owed-on-pull-request"), sources: z.array(z.string().min(1)).min(1) }),
-    LaunchedReadSchema, SkippedReadSchema,
+    CodeReadStateSchema, SkippedReadSchema,
   ]).optional(),
 });
 export type LandingReads = z.infer<typeof LandingReadsSchema>;
@@ -69,11 +76,21 @@ async function codeResult(input: LandingReadInput, launches: readonly SingletonL
   if (launch === undefined) return undefined;
   const skipped = skip(launch, "code");
   if (skipped !== undefined || launch.codeRead === undefined) return skipped;
+  const launchId = launch.id;
+  if (input.closure?.cancelled?.some(look => look.launchId === launchId)) return { state: "cancelled", launchId };
   const { requestId } = launch.codeRead;
   const { outcomes } = await createReviewResponsePort(input.store, input.owner).list();
   const outcome = outcomes.map(({ value }) => value).find(value => reviewOutcomeLaunchRequestId(value) === requestId);
-  if (outcome?.outcome !== "clean" && outcome?.outcome !== "findings") return { state: "pending", launchId: launch.id };
-  return { state: outcome.outcome, launchId: launch.id, producerId: outcome.attemptId, sourceId: outcome.source.sourceId,
+  if (outcome?.local?.receipt !== undefined) {
+    const confirmed = await readConfirmedLocalResults(createReviewDecisionPort(input.store, input.owner));
+    if (!confirmed.has(reviewOutcomeKey(outcome))) return { state: "unfinished", launchId };
+  }
+  if (input.closure?.retired.some(look => look.launchId === launchId) || outcome?.outcome === "stale-target") {
+    return { state: "retired", launchId };
+  }
+  if (outcome === undefined) return { state: "pending", launchId };
+  if (outcome.outcome !== "clean" && outcome.outcome !== "findings") return { state: "failed", launchId };
+  return { state: outcome.outcome, launchId, producerId: outcome.attemptId, sourceId: outcome.source.sourceId,
     headSha: outcome.target.headSha, findings: outcome.findings.length };
 }
 
@@ -81,9 +98,19 @@ interface LandingReadInput {
   store: Store;
   owner: OwnerIdentity;
   repositoryId: string;
+  headSha?: string;
   closure?: ReviewClosure;
   /** the launch whose clean criteria result the caller returned to this ask, not yet recorded */
   returnedCriteriaLaunch?: string;
+}
+
+/** whether every criterion is owed a new mark at this head */
+export function owesCriteriaMarks(launch: SingletonLaunch, headSha?: string,
+  closure?: Pick<ReviewClosure, "acceptedStop" | "comparison">): boolean {
+  const stop = closure?.acceptedStop;
+  if (launch.criteria.length === 0 || (stop?.kind === "holds" && stop.risk?.criteriaMarks === "accepted-unconfirmed")) return false;
+  if (launch.criteriaMarking === "re-mark-required" || launch.criteriaMarking === "re-mark-after-read") return true;
+  return headSha !== undefined && headSha !== launch.binding.singleton.headSha && closure?.comparison?.kind !== "carries";
 }
 
 /** read the marks and both reads' results a landing ask shows, or null where no launch reached the unit */
@@ -97,5 +124,6 @@ export async function readLandingReads(input: LandingReadInput): Promise<Landing
   const [criteria, code] = await Promise.all([criteriaResult(input, launches), codeResult(input, launches)]);
   return LandingReadsSchema.parse({ launchId: last.id, headSha: last.binding.singleton.headSha,
     marks: last.criteria.map(({ locus, state, evidence, deviation }) => ({ locus, state, evidence, deviation })),
+    ...(criteria?.state !== "returned" && owesCriteriaMarks(last, input.headSha, input.closure) ? { criteriaMarksOwed: true } : {}),
     ...(criteria === undefined ? {} : { criteria }), ...(code === undefined ? {} : { code }) });
 }

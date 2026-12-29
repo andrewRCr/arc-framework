@@ -1,13 +1,16 @@
 /** open the change request for one exact head from a title file and a body file */
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import type { z } from "zod";
 
+import { resolvePushInterlock, resolveReleaseOptedIn } from "../lib/config/resolved-settings.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import type { GitExec } from "../lib/git/exec.js";
 import { createGitExec } from "../lib/io-context.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
 import { resolveArcRoot } from "../lib/paths.js";
+import { resolveReleaseRouting } from "../lib/release/routing.js";
 import type { OwnerIdentity } from "../lib/store/identity.js";
 import { readStoredSubmissionBoundaryVersioned } from "../lib/store/kinds/review/integration-boundary/access.js";
 import { readLiveReviewVehicle } from "../lib/store/kinds/review/live-vehicle.js";
@@ -17,7 +20,7 @@ import {
 } from "../scripts/review-gate/change-request.js";
 import {
   blockedOpen, ChangeRequestOpenCliInputSchema, ChangeRequestOpenResultSchema, openChangeRequest, type ChangeRequestOpenCliInput,
-  type ChangeRequestOpenClosure, type ChangeRequestOpenResult,
+  type ChangeRequestOpenClosure, type ChangeRequestOpenRequest, type ChangeRequestOpenResult,
 } from "../scripts/review-gate/change-request-open.js";
 import { createGhChangeRequestOpenWrites, createGhChangeRequestResolutionPort } from "../scripts/review-gate/hosts/github/change-request.js";
 import { readLocalReviewLiveContext } from "../scripts/review-gate/hosts/local/live-context.js";
@@ -26,7 +29,7 @@ import { observeReviewBaseTip } from "../scripts/review-gate/hosts/local/reposit
 import { resolveMergeLock } from "../scripts/review-gate/merge-lock.js";
 import { StandardReviewPolicyCommandRequestSchema } from "../scripts/review-gate/policy/review-policy-driver.js";
 import { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
-import { resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
+import { requireErrandActReview, resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
 import { createReviewInvocationResolver, resolveReviewInvocation, type ReviewInvocationContext } from "../scripts/review-gate/runtime/invocation.js";
 import { readReviewLaunchHead } from "../scripts/review-gate/runtime/review-launch-source.js";
 import { readSingletonLandingClosure } from "../scripts/review-gate/runtime/review-closure.js";
@@ -183,7 +186,7 @@ function followUp(vehicle: Vehicle) {
       return spineRemedy(invariant, "Read its review status and submit the returned review-hosted-request action unchanged",
         ["arc", "review", "status", "--target", JSON.stringify(targetRef), ...(source === undefined ? [] : ["--source", source])]);
     }
-    const { errandAct: _act, ...request } = vehicle.request;
+    const { errandAct: _act, ...request } = requireErrandActReview(vehicle.request);
     void _act;
     const target = { ...request.target, pullRequest: candidate.number };
     return spineRemedy(invariant, "Resolve the Errand's review on the opened pull request and submit a ready / hosted-request "
@@ -191,6 +194,13 @@ function followUp(vehicle: Vehicle) {
       ...(request.scopeSelection === undefined ? {} : { scopeSelection: { ...request.scopeSelection, target } }),
       ...(source === undefined ? {} : { invocation: { mode: "force", sourceId: source } }) });
   };
+}
+
+async function workflowPush(bound: Bound): Promise<ChangeRequestOpenRequest["push"]> {
+  const [push, optedIn] = await Promise.all([resolvePushInterlock(bound), resolveReleaseOptedIn(bound)]);
+  const { workflowPush: route } = resolveReleaseRouting({ pushInterlock: push.value, releaseOptedIn: optedIn.value === "true",
+    commitInterlock: "manual" });
+  return { route, requiresApproval: push.value !== "on-workflow" };
 }
 
 async function openFromCheckout(root: string, input: ChangeRequestOpenCliInput, exec: GitExec, commandReads: ReviewCommandReads):
@@ -209,10 +219,10 @@ async function openFromCheckout(root: string, input: ChangeRequestOpenCliInput, 
   const baseRef = settings["branch.base"];
   const readBaseTip = observeReviewBaseTip({ ...bound, baseRef: baseRef.trim() });
   const resolution = createGhChangeRequestResolutionPort(bound.exec, root);
-  const repository = await resolution.resolveRepository();
+  const [repository, push] = await Promise.all([resolution.resolveRepository(), workflowPush(bound)]);
   const { markReady, ...writes } = createGhChangeRequestOpenWrites(bound.exec, root, { repository, baseRef, headRef: input.headRef,
     title, bodyFile: input.bodyFile });
-  return openChangeRequest({ headRef: input.headRef, headSha: input.headSha, sources: input.source, argv, stdin: request,
+  return openChangeRequest({ headRef: input.headRef, headSha: input.headSha, sources: input.source, argv, stdin: request, push,
     followUp: followUp(vehicle) }, {
     ...writes,
     resolve: requireRemote => resolveChangeRequest({ headRef: input.headRef, headSha: input.headSha, baseRef, requireRemote },
@@ -257,7 +267,8 @@ export async function handleReviewChangeRequestOpen(source: string | undefined, 
       + "both files.", "Review command usage", ["arc", "review", "change-request", "open", "--help"])), 64);
     return;
   }
-  const root = resolveArcRoot(process.cwd());
+  const cwd = process.cwd();
+  const root = resolveArcRoot(cwd);
   if (root === null) {
     const detail = "Opening a change request must run inside an ARC project.";
     write(blockedOpen(null, "invalid-input", detail, spineRemedy(detail, "Run it from the project's checkout",
@@ -266,7 +277,8 @@ export async function handleReviewChangeRequestOpen(source: string | undefined, 
   }
   const exec = createGitExec(interaction?.subprocess);
   const commandReads = interaction?.reviewReads ?? new ReviewCommandReads(exec);
-  const result = await commandReads.run(() => openFromCheckout(root, parsed.data, exec, commandReads))
-    .catch((error: unknown) => failure(error, parsed.data));
+  const input = { ...parsed.data, bodyFile: resolve(cwd, parsed.data.bodyFile) };
+  const result = await commandReads.run(() => openFromCheckout(root, input, exec, commandReads))
+    .catch((error: unknown) => failure(error, input));
   write(result, result.state === "blocked" || result.state === "closure-open" ? 1 : 0);
 }

@@ -1,10 +1,8 @@
 /**
- * the one route from recorded lifecycle state to the workflow a session enters, the installed document it loads, and
- * the step it starts at.
+ * the route from recorded lifecycle state to the workflow a session enters and the installed document it loads.
  *
  * it reads only recorded state: the session phase the meta's State and placement give, the integration boundary's
- * version and locus, the task list's cursor and whether its open task is the terminal verification task, and whether
- * the merge recorded a landing commit. a singleton (the version-three boundary) runs one workflow to the publication
+ * version and the task list's cursor. a singleton (the version-three boundary) runs one workflow to the publication
  * ask and a second after it; a unit with a private delivery plan keeps verification, Candidate preparation and terminal
  * integration. session start, the status reader, recovery and the load set all read through this module.
  *
@@ -27,10 +25,6 @@ export type LoadSetWorkUnitStage = "task-work" | "verification-closeout" | "deli
 export type LifecycleWorkflow = "planning" | "process-task-loop" | "verify-work-unit" | "prepare-work-unit"
   | "integrate-work-unit";
 
-/** the step a workflow is entered at, named apart from any document's headings */
-export type WorkflowStep = "stage" | "task" | "verification" | "reads" | "publication" | "preparation" | "correction"
-  | "push" | "archive" | "cleanup";
-
 /** the task list's open task, as the route reads it */
 export type OpenTask = "implementation" | "verification" | "none" | "unreadable";
 
@@ -50,22 +44,16 @@ export interface WorkUnitRouteFacts {
   /** the boundary the session shows, after a withheld one is dropped */
   readonly boundary: RouteBoundary | null;
   readonly taskCursor: TaskListCursorFileResult | null;
-  readonly openTask: OpenTask;
-  /** the merge recorded a landing commit on the unit's record */
-  readonly landed: boolean;
-  /** the unit's meta sits in the completed archive */
-  readonly completed: boolean;
   readonly candidateRenewalRequired: boolean;
   readonly deliveryCorrection: RouteDeliveryCorrection;
   readonly planningStage: RoutePlanningStage | null;
 }
 
-/** the workflow value, its installed document relative to the workflows root, and its first step */
+/** the workflow value and its installed document relative to the workflows root */
 export interface WorkUnitRoute {
   readonly workUnitStage: LoadSetWorkUnitStage | null;
   readonly workflow: LifecycleWorkflow | null;
   readonly document: string | null;
-  readonly step: WorkflowStep | null;
 }
 
 const LIFECYCLE_ROOT = "arc/design-unit-lifecycle";
@@ -141,30 +129,11 @@ export function workflowDocument(workflow: string | null, planningStage: RoutePl
   return workflow !== null && Object.hasOwn(DOCUMENTS, workflow) ? lifecycleDocument(workflow as keyof typeof DOCUMENTS) : null;
 }
 
-/** the step the selected workflow is entered at */
-export function routeWorkflowStep(facts: Pick<WorkUnitRouteFacts, "boundary" | "landed" | "completed">
-  & { workflow: LifecycleWorkflow | null; workUnitStage: LoadSetWorkUnitStage | null }): WorkflowStep | null {
-  switch (facts.workflow) {
-    case null: return null;
-    case "planning": return "stage";
-    case "process-task-loop": return "task";
-    case "prepare-work-unit": return "preparation";
-    case "verify-work-unit":
-      if (!isSingletonBoundary(facts.boundary)) return "verification";
-      return facts.boundary?.locus === "review-pending" ? "reads" : "publication";
-    case "integrate-work-unit":
-      if (facts.completed) return "cleanup";
-      if (facts.landed) return "archive";
-      return facts.workUnitStage === "delivery-correction" ? "correction" : "push";
-  }
-}
-
-/** select the workflow value, its installed document and its first step from recorded state */
+/** select the workflow value and its installed document from recorded state */
 export function routeWorkUnit(facts: WorkUnitRouteFacts): WorkUnitRoute {
   const workUnitStage = routeWorkUnitStage(facts);
   const workflow = routeWorkflow(facts.sessionType, workUnitStage);
-  return { workUnitStage, workflow, document: workflowDocument(workflow, facts.planningStage),
-    step: routeWorkflowStep({ ...facts, workflow, workUnitStage }) };
+  return { workUnitStage, workflow, document: workflowDocument(workflow, facts.planningStage) };
 }
 
 /** whether a session phase, the boundary it shows and its cursor admit a resolved workflow value */

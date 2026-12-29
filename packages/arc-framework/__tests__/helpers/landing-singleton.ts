@@ -43,9 +43,10 @@ export const approval = { "approval.approvedBy": "test-user", "approval.approved
  *   risk unless the case says routine, and a layered design holds a PRD and an RFC in place of one spec.
  */
 export async function singleton(options: { reviewCopy?: boolean; trackDesignDocs?: "none" | "specs";
-  interlocks?: LandingInterlocks; sources?: readonly string[]; maxPasses?: number; reviewRisk?: "routine" | "sensitive"; layered?: boolean } = {}) {
+  interlocks?: LandingInterlocks; sources?: readonly string[]; maxPasses?: number; reviewRisk?: "routine" | "sensitive"; layered?: boolean;
+  registerCleanup?(cleanup: () => Promise<void>): void } = {}) {
   const cwd = await createTempRepo("arc-landing-cases-");
-  onTestFinished(() => cleanupTempDir(cwd));
+  (options.registerCleanup ?? onTestFinished)(() => cleanupTempDir(cwd));
   const run = (...args: string[]) => git(cwd, args);
   const origin = join(cwd, ".git", "fixture-origin.git");
   await mkdir(join(cwd, ".arc", "system"), { recursive: true });
@@ -127,7 +128,8 @@ export async function readPending(f: Fixture, d: LandingDriver, pending: Printed
 export async function readsAt(f: Fixture, d: LandingDriver) {
   const pending = await d.enter(f.prePublication);
   expect(pending, JSON.stringify(pending)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
-    closure: { blockers: [{ kind: "code-read-owed" }] }, policy: { state: "ready", nextAction: "local-prepare" } });
+    closure: { blockers: [{ kind: "code-read-owed" }, { kind: "criteria-launch-required" }] },
+    policy: { state: "ready", nextAction: "local-prepare" } });
   const read = await readPending(f, d, pending);
   return { pending, read, headSha: read.target.headSha };
 }
@@ -190,6 +192,12 @@ export async function mergeAtCheckpoint(f: Fixture, d: LandingDriver, settled: P
   return git(f.cwd, ["--git-dir", f.origin, "rev-parse", `${merge ?? ""}^2`]);
 }
 
+/** witness the fresh marks owed after the fix or difference has been read */
+export async function recordFreshMarks(d: LandingDriver) {
+  expect(await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "marks-only" })))
+    .toMatchObject({ payload: { criteriaMarks: "re-marked" } });
+}
+
 /** run the second workflow from the publication ask to the merge */
 export async function landFrom(f: Fixture, d: LandingDriver, ask: Printed) {
   return mergeAtCheckpoint(f, d, await openThrough(d, await publish(d, ask)) ?? {});
@@ -206,7 +214,7 @@ export async function passReviewed(f: Fixture) {
 }
 
 /** the session commits the approved fix where the response authorizes it */
-export function commitsFix(f: Fixture, d: LandingDriver) {
+export function commitsFix(f: Pick<Fixture, "cwd" | "git">, d: LandingDriver) {
   return async (result: Printed): Promise<undefined> => {
     if (result.state === "ready-to-fix" && (await f.git("status", "--porcelain")) === "") {
       await writeFile(join(f.cwd, changedPath), "export const landed = false;\n");
@@ -229,7 +237,7 @@ export async function publicationOf(f: Fixture) {
 type Judgment = Pick<ReadScript, "localCodeReaderUnavailable" | "severity" | "takesPassPastCeiling">;
 
 /** the read's values: the evaluator returns each local result in turn, and each launch carries the author's marks */
-export function reads(f: Fixture, d: LandingDriver, local: ("clean" | "findings")[], judgment: Judgment = {}) {
+export function reads(f: Pick<Fixture, "routingFacts">, d: LandingDriver, local: ("clean" | "findings")[], judgment: Judgment = {}) {
   return suppliedValues(d, { ...judgment, local, path: changedPath, routingFacts: f.routingFacts,
     launch: () => d.launch(marks, { purpose: "follow-up" }) });
 }

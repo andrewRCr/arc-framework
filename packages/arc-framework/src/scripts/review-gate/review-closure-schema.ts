@@ -41,6 +41,13 @@ const CriteriaReadBlockerSchema = z.strictObject({
   kind: z.literal("criteria-read-unfinished"),
   remedy: z.string(),
 });
+const OwedCriteriaMarksBlockerSchema = CriteriaReadBlockerSchema.extend({
+  kind: z.literal("criteria-marks-owed"),
+});
+const CriteriaLaunchBlockerSchema = CriteriaReadBlockerSchema.extend({
+  launchId: ClosureLookShape.launchId.optional(),
+  kind: z.literal("criteria-launch-required"),
+});
 const CodeFindingBlockerSchema = z.strictObject({
   ...ClosureLookShape,
   kind: z.literal("findings-undisposed"),
@@ -89,7 +96,7 @@ const AdditionalPassBlockerSchema = CodeFindingBlockerSchema.extend({
 export const ReviewClosureSchema = z.strictObject({
   blockers: z.array(z.discriminatedUnion("kind", [
     CriteriaReadBlockerSchema, CriteriaFixBlockerSchema, PendingCodeBlockerSchema, CodeFindingBlockerSchema,
-    ResponseBlockerSchema, OwedCodeBlockerSchema, CodeFixBlockerSchema, AdditionalPassBlockerSchema,
+    ResponseBlockerSchema, OwedCodeBlockerSchema, CodeFixBlockerSchema, AdditionalPassBlockerSchema, OwedCriteriaMarksBlockerSchema, CriteriaLaunchBlockerSchema,
   ])),
   retired: z.array(z.strictObject(ClosureLookShape)),
   cancelled: z.array(z.strictObject({ ...ClosureLookShape, operationId: z.string().min(1) })).optional(),

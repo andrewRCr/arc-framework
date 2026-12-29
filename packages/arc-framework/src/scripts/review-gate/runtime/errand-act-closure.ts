@@ -20,7 +20,10 @@ import { closureStepWithReturn, resolveAgain } from "../review-resolve-continuat
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 import { StaleReviewTargetError } from "./review-policy-remedy.js";
+import { createReviewCompositionContext } from "./composition-context.js";
 import { projectLaterReviewStatus } from "../status-driver-refusal.js";
+import type { StandardReviewObligationProjection } from "../policy/standard-review-projection-schema.js";
+import type { ReviewStatusPolicyJudgment } from "../status-judgment.js";
 import type { RoutedReviewObligation } from "../status.js";
 
 type Request = z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
@@ -100,9 +103,10 @@ export async function readOpenErrandLook(input: Invocation & {
 }
 
 /** project the full Errand's reader after an exact comparison orders a later read */
-export async function readErrandDifferenceRoute(input: Invocation & {
+export async function readErrandDifferenceRoute(input: Invocation & Pick<ReviewStatusPolicyJudgment,
+  "sourceId" | "localCodeReaderUnavailable" | "ceilingOverride" | "additionalPassAuthorization"> & {
   comparison: NonNullable<ReviewClosure["comparison"]>; target: { repository: string; headRef: string; headSha: string };
-  pullRequest: number; sourceId?: string; localCodeReaderUnavailable?: true;
+  pullRequest: number; standardReview?: StandardReviewObligationProjection;
 }): Promise<RoutedReviewObligation | undefined> {
   const { comparison } = input;
   if (!input.store.capabilities.stateOffBranch || (comparison.kind !== "difference" && comparison.kind !== "conflicted-reapplication")) {
@@ -110,10 +114,13 @@ export async function readErrandDifferenceRoute(input: Invocation & {
   }
   const { settings } = await readConfigSettings(input.cwd);
   if (settings["branch.protection"] !== "full") return undefined;
-  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  const { sources, maxPasses } = resolveConfiguredLanePolicy({ lane: "standard", settings });
   if (sources.length === 0) return { state: "settled", detail: "Standard review is off.", comparison };
-  const route = projectLaterReviewStatus({ ...input, target: { ...input.target, pullRequest: input.pullRequest },
-    sources, laterRead: "difference", route: { kind: "target", target: input.target } });
+  const passes = await createReviewCompositionContext(input).family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
+  const { target, pullRequest, standardReview } = input;
+  const published = standardReview === undefined ? undefined : { scope: "errand" as const, passes, maxPasses, standardReview };
+  const route = projectLaterReviewStatus({ ...input, target: { ...target, pullRequest }, published,
+    sources, laterRead: "difference", route: { kind: "target", target } });
   return "reason" in route ? route : { ...route, comparison };
 }
 
@@ -137,7 +144,6 @@ function errandMergeContinuation(input: { slug: string; claimId: string; branch:
  * choice. each later read has a local reader wherever one can run, and with none every read follows publication.
  */
 function sourcesAfterPublication(request: Request, sources: readonly string[]): { first?: string[]; later?: string[] } {
-  if (request.standardReview.obligation === "exempt") return {};
   const { invocation, scopeSelection, localCodeReaderUnavailable } = request;
   const onPullRequest = (listed: readonly string[]) => listed.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
   const { sources: selected } = selectReviewSources({ sources, invocation });
@@ -164,8 +170,15 @@ function lanePass(closure: ReviewClosure, request: Request) {
     retry: resolveAgain("The lane's next pass has its result.", "Recheck the act", request) };
 }
 
+/** require the Errand's configured review in the requests that discharge its act */
+export function requireErrandActReview(request: Request): Request {
+  return request.standardReview.obligation !== "exempt" ? request
+    : { ...request, standardReview: { ...request.standardReview, obligation: "required" } };
+}
+
 /** project the closure before a push or merge ask while leaving ordinary lane routing available */
-export async function resolveErrandActClosure(input: Invocation, request: Request, errandAct: Act) {
+export async function resolveErrandActClosure(input: Invocation, requested: Request, errandAct: Act) {
+  const request = requireErrandActReview(requested);
   const [live, { branch, headSha }, { settings }] = await Promise.all([
     readLocalReviewLiveContext(input), readReviewLaunchHead(input), readConfigSettings(input.cwd),
   ]);
@@ -180,11 +193,10 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
   await checkActTarget(input, request, errandAct, branch, baseRef);
   const baseTipSha = await readErrandBaseTip(input, baseRef, headSha);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  const expectsCodeRead = request.standardReview.obligation !== "exempt";
   const deferred = errandAct === "push" ? sourcesAfterPublication(request, sources) : {};
   const closure = await readActReviewClosure({
     ...input, owner, repositoryId: await input.projectId(), baseTipSha, expectedHeadSha: headSha,
-    act: errandAct === "push" ? "publish" : "merge", expectsCodeRead,
+    act: errandAct === "push" ? "publish" : "merge", expectsCodeRead: true,
     readsAfterPublication: { first: deferred.first !== undefined, later: deferred.later !== undefined },
     hasPullRequest: request.target.pullRequest !== null, localCodeReaderUnavailable: request.localCodeReaderUnavailable,
     subject: { lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: errand.claimId, headSha },

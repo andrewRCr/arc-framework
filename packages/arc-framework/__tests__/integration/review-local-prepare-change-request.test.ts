@@ -110,7 +110,7 @@ async function fixture({ failAncestry = false } = {}) {
     choice: { kind: "extra-pass", passCount: 4, precondition: { kind: "ceiling",
       targetBinding: { kind: "policy-target", repository: "owner/repository", pullRequest: null } } },
     decidedBy: "andrew", decidedAt: "2026-10-20T15:05:00Z", basis: null });
-  const launch = async () => {
+  const sizeLaunch = async () => {
     await harness.reference.seed(recordReferences["work-item/spec"](owner), "# Example\n");
     await harness.reference.seed(recordReferences["work-item/task-list"](owner),
       "# Task List\n\n- **Design:** spec-example.md\n\n## Success Criteria\n\n- [x] The example exports its value.\n");
@@ -120,10 +120,12 @@ async function fixture({ failAncestry = false } = {}) {
     return { schemaVersion: 1, ...launchSizing(sizing.value), purpose: "criteria-walk", criteriaReaderUnavailable: true,
       marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:example.ts", deviation: null }] };
   };
+  let launched: ReturnType<typeof sizeLaunch> | undefined;
+  const launch = () => launched ??= sizeLaunch();
   const unbindHost = () => git("remote", "set-url", "origin", pathToFileURL(harness.origin).href);
-  return { base, head, git, failHost, listPullRequests, setSources, progress, recordExtraPass, invoke, readLane, unbindHost, launch,
+  return { base, head, git, failHost, listPullRequests, setSources, progress, recordExtraPass, invoke, readLane, unbindHost,
     ancestryFailure: () => ancestryFailure,
-    prepare: (reviewLaunch?: Awaited<ReturnType<typeof launch>>) => invoke(handleReviewLocalPrepare, { ...prepareRequest, launch: reviewLaunch }) };
+    prepare: async () => invoke(handleReviewLocalPrepare, { ...prepareRequest, launch: await launch() }) };
 }
 
 const hostChecks = /authenticated gh[\s\S]*origin is reachable[\s\S]*commits[\s\S]*local repository[\s\S]*review\.standard_sources: \[\][\s\S]*review under way[\s\S]*stop observes[\s\S]*stored hosted reservation/u;
@@ -246,13 +248,15 @@ it("prepares a local target when a failed lookup never binds a repository", asyn
     payload: { target: { repositoryId: projectId, headSha: review.head } } } });
 }, 30_000);
 
-it("reports a failed lookup when judging an extra pass before pending replay", async () => {
+it("names the pending review without a lookup, and reports a failed one when an extra pass has to be judged", async () => {
   const review = await fixture();
   await review.listPullRequests([]);
   const initial = await review.prepare();
   expect(initial).toMatchObject({ exitCode: 0, value: { state: "ready" } });
+  const { operationId } = (initial.value as { payload: { operationId: string } }).payload;
   await review.failHost();
-  expect(await review.prepare()).toMatchObject({ exitCode: 0, value: { state: "ready" } });
+  expect(await review.prepare()).toMatchObject({ exitCode: 1,
+    value: { error: { message: expect.stringContaining(`${operationId} holds the lane`) } } });
   await review.recordExtraPass();
   expectHostFailure(await review.prepare(), hostDiagnostic);
 }, 30_000);
@@ -260,7 +264,7 @@ it("reports a failed lookup when judging an extra pass before pending replay", a
 it("reports the lookup detail through the lane reader's existing refusal", async () => {
   const review = await fixture();
   await review.listPullRequests([]);
-  const prepared = LocalPrepareCommandEnvelopeSchema.parse((await review.prepare(await review.launch())).value);
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse((await review.prepare()).value);
   if (prepared.state !== "ready") throw new Error("Expected a local admission");
   const attested = await review.invoke(handleReviewLocalAttest, {
     ...localReviewResult(prepared.payload, "local-review", []), operationRef: prepared.payload.operationRef,

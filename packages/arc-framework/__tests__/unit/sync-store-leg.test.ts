@@ -13,6 +13,9 @@ import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 
 const events: string[] = [];
 let rebasing = false;
+const pushSetting = vi.hoisted(() => ({ value: "on-sync" }));
+const protection = vi.hoisted(() => ({ value: "partial" }));
+const headRef = vi.hoisted(() => ({ value: "refs/heads/main" }));
 
 vi.mock("node:fs/promises", async (importOriginal) => ({
   ...await importOriginal<typeof import("node:fs/promises")>(),
@@ -43,10 +46,10 @@ vi.mock("../../src/lib/paths.js", async (importOriginal) => ({
 
 vi.mock("../../src/lib/config/resolved-settings.js", () => ({
   resolveAllSettings: () => Promise.resolve({
-    settings: { "session.remote_sync": "enabled", "sync.auto_pull": "false" },
+    settings: { "session.remote_sync": "enabled", "sync.auto_pull": "false", "branch.base": "main", "branch.protection": protection.value },
     resolved: {
       commitInterlock: { value: "manual", source: "default" },
-      pushInterlock: { value: "on-sync", source: "yaml" },
+      pushInterlock: { value: pushSetting.value, source: "yaml" },
       syncInterlock: { value: "on-handoff", source: "default" },
     },
     defaultsApplied: [],
@@ -62,6 +65,7 @@ vi.mock("../../src/lib/git/worktree-sync.js", async (importOriginal) => ({
 
 let branchPushFails = false;
 const gitExec = vi.fn(async (_command: string, args: readonly string[]) => {
+  if (args[0] === "rev-parse" && args[1] === "--symbolic-full-name") return { stdout: headRef.value, stderr: "" };
   if (args[0] === "push") {
     events.push("branch-push");
     if (branchPushFails) throw new Error("remote rejected the branch");
@@ -138,6 +142,7 @@ beforeEach(() => {
   events.length = 0;
   branchPushFails = false;
   rebasing = false;
+  pushSetting.value = "on-sync"; protection.value = "partial"; headRef.value = "refs/heads/main";
   mockAppendAuditEntry.mockResolvedValue({ ok: true });
   process.exitCode = undefined;
 });
@@ -150,6 +155,76 @@ describe("arc sync over an off-branch store", () => {
     expect(outcome).toMatchObject({ cell: "state+worktree", exitCode: 0, worktree: { action: "push", result: "success" },
       state: { pull: { action: "pull", result: "success" }, push: { action: "push", result: "success" } } });
     expect(process.exitCode).toBeUndefined();
+  });
+
+  const setAside = (id: string) => ({ kind: "conflict-filed" as const, record: { kind: "project-inbox/inbox", owner: { type: "project", name: "project" } },
+    conflicts: [{ kind: "project-inbox/conflict-record", owner: { type: "project", name: "project" }, key: id }],
+    condition: `The version saved by this clone is set aside as conflict ${id}.`, remedy: { text: `View it: arc status --conflicts ${id}.` } });
+  const pulledWith = (notices: readonly unknown[]) => ({ status: "ok", result: { states: [], pulls: [{ ...PULLED.result.pulls[0], notices }] } });
+
+  it("reports each change a merge set aside, from the pull or the push, and still exits 0", async () => {
+    const pushed = published();
+    const outcome = await syncJson(store(pulledWith([setAside("one")]), { ...pushed,
+      result: { ...pushed.result, pulls: pulledWith([setAside("one"), setAside("two")]).result.pulls } }));
+    expect(outcome).toMatchObject({ exitCode: 0, state: { pull: { result: "success" }, push: { result: "success" },
+      notices: [setAside("one"), setAside("two")] } });
+    expect(outcome.recommendedSummaryLine).toBe("**Set aside:** The version saved by this clone is set aside as conflict one. View it: arc status --conflicts one."
+      + " **Set aside:** The version saved by this clone is set aside as conflict two. View it: arc status --conflicts two.");
+    expect(events).toContainEqual(expect.stringMatching(/^warn: .*set aside as conflict one/u));
+    expect(events).toContainEqual(expect.stringMatching(/^warn: .*set aside as conflict two/u));
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("names a diverged branch before the change set aside, and neither when there is nothing to report", async () => {
+    mockInspection.mockResolvedValueOnce({ state: "diverged", ahead: 1, behind: 2, branch: "main", upstreamBranch: "main", remoteEvidence: "exact" });
+    const both = await syncJson(store(pulledWith([setAside("one")])));
+    expect(both.recommendedSummaryLine).toMatch(/^\*\*Reconcile required:\*\* .*\*\*Set aside:\*\* /u);
+    const quiet = await syncJson(store(PULLED));
+    expect(quiet.recommendedSummaryLine).toBeNull();
+    expect(quiet.state).not.toHaveProperty("notices");
+  });
+
+  it.each([
+    { state: "no-upstream", ahead: 0, reason: "`topic` has no upstream branch, so it may never have been pushed." },
+    { state: "local-ahead", ahead: 2, reason: "2 unpushed commit(s) on `topic`." },
+  ])("says what a branch it may not push still has to publish: $state", async ({ state, ahead, reason }) => {
+    pushSetting.value = "manual";
+    mockInspection.mockResolvedValueOnce({ state, ahead, behind: 0, branch: "topic", upstreamBranch: null, remoteEvidence: "not-applicable" });
+    const outcome = await syncJson(store(PULLED));
+    expect(events).not.toContain("branch-push");
+    expect(events).toContain(`info: Worktree: ${reason}`);
+    expect(outcome).toMatchObject({ exitCode: 0, worktree: { action: "skip", result: "skipped", detail: "not-configured", reason } });
+  });
+
+  it.each([
+    { push: "on-sync", state: "local-ahead", ahead: 2, upstreamBranch: "main",
+      reason: expect.stringMatching(/2 unpushed commit\(s\)\. Run `git switch -c <name>` and `arc sync`.*open a pull request/u) },
+    { push: "on-workflow", state: "local-ahead", ahead: 1, upstreamBranch: "main", reason: expect.stringContaining("did not push its 1 unpushed commit(s)") },
+    { push: "on-sync", state: "no-upstream", ahead: 0, upstreamBranch: null,
+      reason: expect.stringMatching(/run `git push -u origin main` once\. If it does, run `git fetch origin` and `git branch -u origin\/main`, then `arc sync` again/u) },
+    { push: "on-sync", state: "clean", ahead: 0, upstreamBranch: "main", reason: undefined },
+  ])("syncs state and leaves a protected base unpushed: $push, $state", async ({ push, state, ahead, upstreamBranch, reason }) => {
+    pushSetting.value = push; protection.value = "full";
+    mockInspection.mockResolvedValueOnce({ state, ahead, behind: 0, branch: "main", upstreamBranch,
+      remoteEvidence: upstreamBranch === null ? "not-applicable" : "exact" });
+    const outcome = await syncJson(store(PULLED));
+    expect(events).toContain("push");
+    expect(events).not.toContain("branch-push");
+    expect(outcome).toMatchObject({ cell: "state-only", exitCode: 0, state: { push: { result: "success" } } });
+    expect(outcome.worktree).toEqual({ action: "skip", result: "skipped", detail: "protected-base", ...reason === undefined ? {} : { reason } });
+    expect(events.filter((event) => event.startsWith("warn: Worktree:"))).toHaveLength(reason === undefined ? 0 : 1);
+    expect(auditOutcome()).toMatchObject({ worktree: "skip:skipped:protected-base", exitCode: 0 });
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("pushes any other branch under full protection, and plans to skip only the base", async () => {
+    protection.value = "full";
+    expect((await syncJson(store(PULLED), { dryRun: true })).worktree).toMatchObject({ action: "skip", detail: "dry-run" });
+    expect(events).toContain("info: Worktree: skip (main is protected)");
+    headRef.value = "refs/heads/topic";
+    mockInspection.mockResolvedValueOnce({ state: "local-ahead", ahead: 1, behind: 0, branch: "topic", upstreamBranch: "topic", remoteEvidence: "exact" });
+    expect(await syncJson(store(PULLED))).toMatchObject({ exitCode: 0, worktree: { action: "push", result: "success" } });
+    expect(events).toContain("branch-push");
   });
 
   it("leaves the state push reported as succeeded when the branch push fails", async () => {

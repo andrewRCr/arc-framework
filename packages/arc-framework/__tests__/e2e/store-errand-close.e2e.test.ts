@@ -129,11 +129,11 @@ it.each(["full", "partial"] as const)("preserves %s close state while the queue 
   expect(await repo.git(["branch", "--show-current"])).toBe("main");
 }, ERRAND_TIMEOUT_MS);
 
-async function mergedHost(repo: ErrandRepository, branch: string, head: string, landing: string): Promise<NodeJS.ProcessEnv> {
+async function mergedHost(repo: ErrandRepository, branch: string, head: string, landing: string | null): Promise<NodeJS.ProcessEnv> {
   const origin = "https://github.com/owner/repo.git";
   await repo.git(["remote", "set-url", "origin", origin]);
   await repo.git(["config", `url.${pathToFileURL(repo.remote).href}.insteadOf`, origin]);
-  const bin = join(repo.root, ".git", "host-bin");
+  const bin = join(repo.root, ".git", landing === null ? "unconfirmed-host-bin" : "host-bin");
   await mkdir(bin);
   const gh = join(bin, "gh");
   const exact = { baseRefName: "main", headRefName: branch, headRefOid: head };
@@ -193,9 +193,19 @@ it.runIf(process.platform !== "win32")("repairs unreadable claims before merge a
   await writeFile(request, JSON.stringify({
     schemaVersion: 1, identity: { slug, claimId, branch, generation: `errand-v1/${slug}/${claimId}` },
     approvedTarget: { repository: "owner/repo", pullRequest: 1, baseRef: "main", headRef: branch, headSha: head },
-    lane: "auto", mergeMethod: { method: "merge", policyFingerprint: `sha256:${"d".repeat(64)}` },
+    lane: "reviewed", mergeMethod: { method: "merge", policyFingerprint: `sha256:${"d".repeat(64)}` },
   }));
   const merge = ["errand", "merge", slug, request, "--json"];
+  const unconfirmedHost = await mergedHost(repo, branch, head, null);
+  const readUnconfirmedMerge = () => runArcAnchoredSequence([merge], repo.root, { env: unconfirmedHost });
+  const unconfirmed = await readUnconfirmedMerge();
+  expect(unconfirmed.exitCode, unconfirmed.stdout + unconfirmed.stderr).toBe(0);
+  expect(unconfirmed.results[0]).toMatchObject({ state: "merged", nextAction: "retry", providerMergeId: null,
+    close: { state: "not-run", detail: "The host did not report the Errand's landing commit." } });
+  expect(await repo.read(active.reference)).toEqual(active);
+  expect(await readFile(markerPath(repo.root), "utf8")).toBe(marker);
+  expect(await repo.git(["show-ref", "--heads"])).toBe(refs);
+  expect(await repo.git(["worktree", "list", "--porcelain"])).toBe(roster);
   const claims = "refs/arc/user/test-user/claims";
   const claim = recordReferences["claims/groom"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }), "groom-topic");
   const now = "2026-01-01T00:00:00Z";
@@ -254,6 +264,10 @@ it.runIf(process.platform !== "win32")("repairs unreadable claims before merge a
   expect(completed.placement?.kind).toBe("completed");
   expect(completed.links?.landingCommit).toEqual({ repository: projectId, sha: landing });
   expect((await repo.read(description.reference)).content).toBe(description.content);
+  const replay = await readUnconfirmedMerge();
+  expect(replay.exitCode, replay.stdout + replay.stderr).toBe(0);
+  expect(replay.results[0]).toMatchObject({ state: "merged", nextAction: "complete", providerMergeId: null,
+    close: { state: "closed", outcome: "idempotent" } });
   await expect(access(markerPath(repo.root))).rejects.toMatchObject({ code: "ENOENT" });
   expect(await repo.git(["branch", "--show-current"])).toBe("main");
   expect(await repo.git(["branch", "--list", branch])).toBe("");

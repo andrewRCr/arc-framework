@@ -6,6 +6,8 @@ import { handleReviewChunkingResolve } from "../../src/handlers/review.js";
 import { handleReviewLaunch } from "../../src/handlers/review-launch.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { writeMetaDesign } from "../../src/lib/store/kinds/meta/writers.js";
+import { bindReviewFixRound } from "../../src/scripts/review-gate/core/review-fix-round.js";
+import { RecordedReviewLaunchEnvelopeSchema, type ReviewLaunchRequest } from "../../src/scripts/review-gate/core/review-launch-command-schema.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { launchSizing } from "../helpers/review-protocol.js";
@@ -46,12 +48,12 @@ async function launchCheckout(layered = false) {
       write: value => output.push(value), setExitCode: () => {} }, undefined, { ...h.native, store: h.reference.store });
     return JSON.parse(output.join("")) as unknown;
   };
-  const launch = async (routing: { criteriaReaderUnavailable?: true } = {}) => {
+  const launch = async (options: Pick<ReviewLaunchRequest, "criteriaReaderUnavailable" | "postPublicationFixes" | "fixRound"> = {}) => {
     const target = { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha: await git("rev-parse", "HEAD") };
     const sizing = await run(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true, target });
-    return run(handleReviewLaunch, { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", marks, ...routing });
+    return run(handleReviewLaunch, { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", marks, ...options });
   };
-  return { parts, launch };
+  return { owner, parts, launch };
 }
 
 it("gives the criteria read the spec the launch bound, as text", async () => {
@@ -76,4 +78,17 @@ it("gives no design text where the launch admits no criteria read", async () => 
   const result = await launch({ criteriaReaderUnavailable: true });
   expect(result).toMatchObject({ state: "recorded", payload: { launch: { skippedReads: [{ read: "criteria", reason: "no-reader" }] } } });
   expect(result).not.toHaveProperty("payload.design");
+}, 30_000);
+
+it("returns both bound design parts when a recorded fix round replays", async () => {
+  const { owner, launch } = await launchCheckout(true);
+  const fixId = "report-default";
+  const answers = [{ fixId, shippedOutcomeChanged: true, addsDeferral: false }];
+  const { payload } = RecordedReviewLaunchEnvelopeSchema.parse(await launch({ postPublicationFixes: answers }));
+  expect(payload.design).toHaveLength(2);
+
+  const fixRound = bindReviewFixRound({ repositoryId: project, owner, criteria: { pass: 1, findingIds: [fixId] }, answers });
+  expect(await launch({ fixRound })).toMatchObject({ state: "recorded", payload: {
+    launch: { id: payload.launch.id }, design: payload.design,
+  } });
 }, 30_000);

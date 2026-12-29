@@ -1,15 +1,19 @@
 /** the singleton's checkpoint runs the base merge it plans, and names what follows it */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { BaseMergePort } from "../../../../src/scripts/base/merge.js";
 import type { IntegrationCheckpointDependencies } from "../../../../src/scripts/integration/checkpoint.js";
 import { runIntegrationCheckpoint } from "../../../../src/scripts/integration/checkpoint-reconcile.js";
 import { continueCheckpoint, IntegrationCheckpointPrintedResultSchema } from "../../../../src/scripts/integration/checkpoint-continuation.js";
+import type { ReviewClosure } from "../../../../src/scripts/review-gate/review-closure-schema.js";
 import { checkpointDependencies } from "../../../helpers/integration-checkpoint.js";
 
 type Drift = Awaited<ReturnType<IntegrationCheckpointDependencies["readDrift"]>>;
 
 const oid = (character: string): string => character.repeat(40);
 const BASE = oid("b"), HEAD = oid("c"), MERGED = oid("9");
+const request = { schemaVersion: 1, workUnit: "example" } as const;
+const launchId = "b7975f91-d74e-47cd-a306-1571b3c83b1f";
+const dispositionSetId = `sha256:${"7".repeat(64)}` as const;
 
 /** a checkout whose base and head read in sequence, and whose merges answer in turn */
 function checkout(script: { bases?: string[]; heads?: string[]; merges?: Awaited<ReturnType<BaseMergePort["mergeAppendOnly"]>>[];
@@ -46,11 +50,40 @@ function movingBase(deps: IntegrationCheckpointDependencies, bases: string[]): P
 }
 
 function singleton(port: BaseMergePort, overrides: Partial<IntegrationCheckpointDependencies> = {}): IntegrationCheckpointDependencies {
-  return { ...checkpointDependencies(), boundarySchemaVersion: 2, readSingleton: async () => ({ readBoundary: async () => null }),
-    openBaseMerge: async () => port, ...overrides };
+  return { ...checkpointDependencies(), boundarySchemaVersion: 2, readSingleton: async () => ({
+    readBoundary: async () => ({ composeReady: async () => { throw new Error("unexpected landing composition"); } }),
+  }), readClosure: async () => ({ blockers: [], retired: [] }), openBaseMerge: async () => port, ...overrides };
 }
 
 describe("the singleton checkpoint's own base merge", () => {
+  it.each(["base-reconcile-owed", "code-fix-read-owed"] as const)(
+    "waits for the pending review and then merges when only %s remains", async kind => {
+      const remedy = "Merge the observed base before comparing the reviewed changes.";
+      const reconcile: ReviewClosure["blockers"][number] = kind === "code-fix-read-owed"
+        ? { kind, headSha: HEAD, remedy, launchId, dispositionSetId } : { kind, headSha: HEAD, remedy };
+      const pending = { kind: "code-read-pending" as const, launchId, headSha: HEAD, requestId: dispositionSetId,
+        remedy: "Await the requested review, then retry." };
+      const closure: ReviewClosure = { retired: [], blockers: [reconcile, pending],
+        comparison: { kind: "reconcile-first", detail: "The comparison needs the base merged.", remedy } };
+      const readClosure = vi.fn(async () => closure);
+      const openBaseMerge = vi.fn(async () => checkout({}));
+      const deps = singleton(checkout({}), { readClosure, openBaseMerge });
+
+      await expect(runIntegrationCheckpoint(request, deps)).resolves.toMatchObject({
+        state: "blocked", reason: "review-closure-open", detail: pending.remedy,
+        remedy: { argv: ["arc", "integrate", "checkpoint", "example"] },
+        payload: { closure: { blockers: expect.arrayContaining([pending]) } },
+      });
+      expect(readClosure).toHaveBeenCalledWith("example", BASE, HEAD);
+      expect(openBaseMerge).not.toHaveBeenCalled();
+
+      closure.blockers = [reconcile];
+      await expect(runIntegrationCheckpoint(request, deps)).resolves.toMatchObject({
+        state: "reconciled", payload: { expectedBase: BASE, expectedHead: HEAD, mergedHead: MERGED },
+      });
+      expect(openBaseMerge).toHaveBeenCalledTimes(1);
+    });
+
   it("merges the planned pair and names the merged head's check, its review before the push and the checkpoint after", async () => {
     const result = await runIntegrationCheckpoint({ schemaVersion: 1, workUnit: "example" }, singleton(checkout({})));
     expect(result).toMatchObject({ state: "reconciled", nextAction: "run-quality-gates",
@@ -78,6 +111,9 @@ describe("the singleton checkpoint's own base merge", () => {
       const drift = await readDrift(workUnit);
       return ++plans === 1 ? drift : { ...drift, verdict: "clean", movement: "disjoint" } as Drift;
     };
+    const readSingleton = deps.readSingleton;
+    deps.readSingleton = async workUnit => plans === 1 ? await readSingleton?.(workUnit) ?? null
+      : { readBoundary: async () => null };
     await expect(runIntegrationCheckpoint({ schemaVersion: 1, workUnit: "example" }, deps)).resolves.toMatchObject({
       state: "publication-required", reason: "publication-boundary-stale" });
   });
@@ -128,8 +164,9 @@ describe("the singleton checkpoint's own base merge", () => {
     expect(resolved).toMatchObject({ state: "reconciled", payload: { merge: "unpublished", mergedHead: MERGED } });
   });
 
-  it("stops a regenerable plan for the merge by hand without running a merge that cannot regenerate", async () => {
+  it.each([false, true])("stops a regenerable plan for the merge by hand (merge port available: %s)", async withPort => {
     const result = await runIntegrationCheckpoint({ schemaVersion: 1, workUnit: "example" }, singleton(checkout({ merges: [] }), {
+      ...(withPort ? {} : { openBaseMerge: undefined }),
       readMovementObservation: async () => ({ feasibility: { state: "regenerable-conflict", base: BASE, head: HEAD, paths: ["ROADMAP.md"] },
         admission: { state: "mergeable", repository: "owner/repo", changeRequest: 42, baseRef: "main", base: BASE, head: HEAD } }),
     }));

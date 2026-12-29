@@ -21,7 +21,8 @@ function checkpoint(host: ReturnType<typeof publishedCheckHost>) {
     });
     if (checks.state === "stale-target" || checks.state === "target-mismatch") throw new Error("head moved");
     return { ...result, statusSummary: { ...result.statusSummary, requiredChecks: checks.state,
-      requiredChecksDetail: "detail" in checks ? checks.detail : undefined, checkEvidence: checks.checks } };
+      requiredChecksDetail: "detail" in checks ? checks.detail : undefined, checkEvidence: checks.checks,
+      hostReview: { state: "approval-required" } } };
   };
   return checkpointIntegration({ schemaVersion: 1, workUnit: "example" }, deps);
 }
@@ -50,6 +51,7 @@ it("holds approval while a configured required check has not reported and resume
   await expect(checkpoint(host)).resolves.toMatchObject({
     state: "blocked", detail: "Checks on this head are pending. Retry after the pull request's checks pass.",
     remedy: { argv: ["arc", "integrate", "checkpoint", "example"] },
+    reviewFacts: { hostReview: { state: "approval-required" } },
   });
   reports = true;
   await expect(checkpoint(host)).resolves.toMatchObject({

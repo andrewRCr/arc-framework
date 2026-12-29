@@ -164,7 +164,7 @@ export function selectReviewSources(request: SourceSelectionRequest): ReviewSour
   const selection = admissible === undefined ? ordered : ordered.filter(source => admissible.includes(source));
   // a held pass reads the whole change where it can run, so no rule for a fix's or a difference's read picks its source
   const later = request.heldAdditionalPass === true ? undefined : request.nextPassContext;
-  if (later?.laterRead !== undefined) {
+  if (request.localCodeReaderUnavailable === true || later?.laterRead !== undefined) {
     return laterReviewSelection(request, configured, request.laterReadSource ?? forced);
   }
   if (later?.incremental?.basis === "delta-check") {

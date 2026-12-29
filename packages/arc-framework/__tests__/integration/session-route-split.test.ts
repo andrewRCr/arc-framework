@@ -7,6 +7,7 @@ import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { acceptReviewStop } from "../helpers/accept-review-stop.js";
+import { seedCriteriaWalkAt } from "../helpers/store/review-launch.js";
 import { singletonPendingBoundary } from "../fixtures/review-boundary.js";
 import { handleReviewPrePublication } from "../../src/handlers/review.js";
 import { composeSessionInitStatus } from "../../src/handlers/status.js";
@@ -45,7 +46,7 @@ const caseLimit = 60_000;
 /** a task list whose implementation task and terminal verification task carry the given markers */
 function tasks(implementation: " " | "x", verification: " " | "x"): string {
   return `# Task List: Example\n\n## **Phase 1:** Build\n\n### \`[${implementation}]\` **1.1 Build the example**\n\n`
-    + `## **Phase 2:** Verification\n\n### \`[${verification}]\` **2.1 Complete verification**\n`;
+    + `## **Phase 2:** Verification\n\n### \`[${verification}]\` **2.1 Complete verification**\n\n## Success Criteria\n\n- [x] The example is built.\n`;
 }
 
 /** a list holding only the terminal verification task, so no completed identifier constrains its edits */
@@ -79,7 +80,7 @@ async function singletonUnit(initialTasks = tasks("x", " ")) {
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("add", "example.ts");
   await git("commit", "-m", "Implement example");
-  const primary = await h.reference.seedMeta(name, { taskList: "tasks-example.md", branch: null }, { kind: "active" }, {
+  const primary = await h.reference.seedMeta(name, { design: ["spec-example.md"], taskList: "tasks-example.md", branch: null }, { kind: "active" }, {
     branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
   });
   await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "test-user", createdAt: "2026-10-20T12:00:00Z",
@@ -88,6 +89,7 @@ async function singletonUnit(initialTasks = tasks("x", " ")) {
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
   const taskReference = recordReferences["work-item/task-list"](owner);
   await h.reference.seed(taskReference, initialTasks);
+  await h.reference.seed(recordReferences["work-item/spec"](owner), "# Example\n");
   const head = await git("rev-parse", "HEAD");
   const invocation = { ...h.native, exec, workItem: owner };
   const readBoundary = () => readStoredSubmissionBoundaryVersioned(cwd, name, { store, owner });
@@ -178,7 +180,7 @@ it("keeps the first workflow through the reads and the publication ask, whatever
   await u.writeBoundary(pending);
   expect(selected(await sessionStart(u))).toMatchObject({ ...firstWorkflow("review-pending"), cursor: "found" });
 
-  await acceptReviewStop(u.cwd, u.invocation);
+  await walkAndStop(u);
   await prePublication(u);
   expect((await u.readBoundary()).boundary).toMatchObject({ locus: "publication-ready" });
   expect(selected(await sessionStart(u))).toMatchObject({ ...firstWorkflow("publication-ready"), cursor: "found" });
@@ -244,6 +246,13 @@ it("names a missing task list's remedy before any route, and the remedy restores
   expect(selected(await sessionStart(u))).toMatchObject(firstWorkflow("review-pending"));
 }, caseLimit);
 
+/** walk the criteria and accept a stop in place of the reads, which publication wants together */
+async function walkAndStop(u: Unit) {
+  await seedCriteriaWalkAt(u.store, u.owner, { repositoryId: projectId, headSha: u.head,
+    skippedReads: [{ read: "criteria", reason: "no-reader" }, { read: "code", reason: "owner-accepted" }] });
+  await acceptReviewStop(u.cwd, u.invocation);
+}
+
 /** run pre-publication once more at the head the unit holds */
 async function prePublication(u: Unit) {
   let output = "";
@@ -268,7 +277,7 @@ function transitionContext(u: Unit, keepPr: boolean): ExecuteTransitionContext &
 
 /** approve publication: close verification at the ask, then claim the reviewed head */
 async function publish(u: Unit, ctx: ReturnType<typeof transitionContext>) {
-  await acceptReviewStop(u.cwd, u.invocation);
+  await walkAndStop(u);
   await u.writeTasks(tasks("x", "x"));
   await prePublication(u);
   const ready = await u.readBoundary();

@@ -5,7 +5,8 @@ import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 import type { CriteriaResponseProposal } from "./adversarial-record-schema.js";
 import { findingLabels } from "./findings-report.js";
-import { DispositionApprovalSchema } from "./disposition-records.js";
+import { DispositionApprovalSchema, type ProposedDispositionSet } from "./disposition-records.js";
+import type { ReviewCauseRecurrence } from "./review-cause-facts.js";
 import type { ReviewResult } from "./review-result.js";
 import { requireExactIdentities, ReviewFixAnswerSchema, ReviewReportInputError, type ReviewFindingGroup,
   type ReviewFixAnswer, type ReviewFixQuestion } from "./review-report-inputs.js";
@@ -21,6 +22,10 @@ export const ReviewAskIdentityShape = {
   reference: CanonicalDigestSchema,
   revision: CanonicalDigestSchema,
 };
+export const ReviewAskReplyShape = {
+  ...ReviewAskIdentityShape,
+  stopOfferReference: z.string().min(1).optional(),
+};
 const findingEdit = {
   findingId: z.string().trim().min(1),
   disposition: z.enum(["fix", "defer", "reject"]),
@@ -32,11 +37,11 @@ export const ReviewAskEditSchema = z.discriminatedUnion("read", [
 ]);
 export type ReviewAskEdit = z.infer<typeof ReviewAskEditSchema>;
 export const ReviewAskRevisionReplySchema = z.strictObject({
-  ...ReviewAskIdentityShape, action: z.literal("revise"), change: ReviewAskEditSchema,
+  ...ReviewAskReplyShape, action: z.literal("revise"), change: ReviewAskEditSchema,
 });
 export const ReviewAskApprovalReplySchema = z.strictObject({
-  ...ReviewAskIdentityShape, action: z.literal("approve"), groupIds: z.array(z.string().trim().min(1)).min(1),
-  approval: DispositionApprovalSchema.pick({ approvedBy: true, approvedAt: true, restartCause: true }),
+  ...ReviewAskReplyShape, action: z.literal("approve"), groupIds: z.array(z.string().trim().min(1)).min(1),
+  approval: DispositionApprovalSchema.pick({ approvedBy: true, approvedAt: true, restartCauses: true }),
   postPublicationFixAnswers: z.array(ReviewFixAnswerSchema).min(1).optional(),
 });
 export const ReviewResponseAskSchema = z.strictObject({
@@ -51,10 +56,13 @@ export type ReviewAskIdentity = Pick<ReviewResponseAsk, "reference" | "revision"
 export class ReviewAskReplyError extends ReviewReportInputError {}
 
 /** bind a reply to the exact current presentation before it can change or approve anything */
-export function requireCurrentReviewAsk(ask: ReviewAskIdentity | undefined, reply: ReviewAskIdentity): void {
-  if (ask !== undefined && ask.reference === reply.reference && ask.revision === reply.revision) return;
+export function requireCurrentReviewAsk(ask: ReviewAskIdentity | undefined,
+  reply: ReviewAskIdentity & { stopOfferReference?: string }, stopOfferReference?: string): void {
+  const namesOffer = reply.stopOfferReference === undefined || reply.stopOfferReference === stopOfferReference;
+  if (namesOffer && ask !== undefined && ask.reference === reply.reference && ask.revision === reply.revision) return;
+  const stop = namesOffer ? "" : "The reply names a different stop offer. ";
   const seen = ask === undefined ? "There is no current ask at this source." : `The current revision is ${ask.revision}.`;
-  throw new ReviewAskReplyError(`Reply names ask ${reply.reference}, revision ${reply.revision}. ${seen} `
+  throw new ReviewAskReplyError(`Reply names ask ${reply.reference}, revision ${reply.revision}. ${stop}${seen} `
     + "Reissue the current proposal without reply, then answer the returned reference and revision.");
 }
 
@@ -62,6 +70,18 @@ export function requireCurrentReviewAsk(ask: ReviewAskIdentity | undefined, repl
 export function requireCompleteReviewReply(ask: ReviewResponseAsk | undefined, groupIds: readonly string[]): void {
   requireExactIdentities("reply.groupIds", ask?.groups.map(group => group.groupId) ?? [],
     groupIds.map(findingId => ({ findingId })));
+}
+
+/** require an explicit restart for each stopped cause whose repairs the reply would release */
+export function requireCauseRestarts(proposal: ProposedDispositionSet, stops: readonly ReviewCauseRecurrence[] = [],
+  restarts: readonly string[] = []): void {
+  if (stops.length === 0) return;
+  const repairs = new Set(proposal.dispositionSet.findings.flatMap(finding =>
+    finding.disposition === "fix" && finding.cause !== undefined ? [finding.cause] : []));
+  const missing = stops.map(({ cause }) => cause).filter(cause => repairs.has(cause) && !restarts.includes(cause));
+  if (missing.length === 0) return;
+  throw new ReviewAskReplyError(`Repairs are stopped for these recurring causes: ${missing.join(", ")}. `
+    + "Include each cause the Owner restarts in reply.approval.restartCauses and retry, or revise its proposed repairs to defer or reject.");
 }
 
 /** require one answer pair per published fix, qualified by its read */

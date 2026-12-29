@@ -1,4 +1,5 @@
 /** Cleanup orientation with report-specific authorization and checkout boundaries. */
+import { removeCheckoutCommand } from "../../lib/git/checkout-work.js";
 import { quoteShellArgument } from "../../lib/release/commit-message-retry.js";
 import type { SessionAction } from "../../lib/session-init/actions.js";
 import type { OrphanBranchReport } from "../../lib/session-init/orphan-branch-sweep.js";
@@ -25,7 +26,9 @@ function currentHuskSurface(input: AgendaCompileInput): OrientationSurface | nul
   if (!slot?.ok || slot.value === null) return null;
   const { subject, branch, stamp, worktreePath } = slot.value;
   if (stamp.kind === "manual-only") return { id: "husk", steps: [{ type: "render", surface: "husk",
-    text: `**Husk:** ${stamp.reason}. ${manualHuskCleanup(worktreePath, savesProjection(input))}` }] };
+    // no removal steps, since nothing has checked what this checkout holds
+    text: `**Husk:** ${stamp.reason}. This checkout is left over from finished work, and removing it is a manual decision.`
+      + " Start a session in the primary checkout, which checks what this one holds before it gives the steps." }] };
   const argv = ["arc", "teardown", subject.uid ?? subject.name, "--husk", worktreePath];
   const command = `${workUnitTeardownAction(subject.uid ?? subject.name).text} --husk ${quoteShellArgument(worktreePath)}`;
   const authorization = stamp.authorization;
@@ -152,11 +155,13 @@ function worktreeReportLine(report: WorktreeReport, saves: boolean): string {
     ? `\`${action.text}\` in \`${action.checkout}\`` : `\`${action.text}\``).join(external ? " or " : "; ");
   const manual = report.kind === "husk" && (report.stamp.kind === "manual-only" || report.decision.action === "outside"
     || report.subject.kind === "errand");
-  const moved = manual ? report.movedHead : undefined;
+  const moved = manual ? report.movedHead : undefined, refusal = manual ? report.refusal : undefined;
   return `- ${worktreeLabel(report)} — ${moved === undefined ? "" : "HEAD moved; "}${worktreeDisposition(report)}`
     + (remedies === "" ? "" : `; ${remedies}`)
-    + (moved !== undefined ? `; ${movedHuskGuidance(report.worktreePath, moved)}`
-      : manual ? `; ${manualHuskCleanup(report.worktreePath, saves)}` : "");
+    // stands in for the removal steps and the switch before them, which could each lose what the check just refused over
+    + (refusal === undefined ? "" : `; the removal steps wait until a session start finds nothing to lose: ${refusal}`)
+    + (!manual || refusal !== undefined ? ""
+      : `; ${moved === undefined ? manualHuskCleanup(report.worktreePath, saves) : movedHuskGuidance(report.worktreePath, moved)}`);
 }
 
 /** a moved HEAD can hold commits nothing else does, so the removal steps wait until it is back at the stamped commit;
@@ -176,10 +181,12 @@ function manualHuskCleanup(worktreePath: string, saves: boolean): string {
       + " there, copy out by hand the files you want."
     : "Before manual cleanup, copy out by hand the files you want; this storage backend has no save for them.";
   return `Inspect this husk before making a manual decision to remove it. ${preserve}`
+    + ` Find any checkout inside it with \`git worktree list\`, and clean that one up the same way first. \`git -C ${path} ls-files -v\``
+    + " starts a line with `S` or a lowercase letter for each file whose edits Git doesn't report, so check those files by hand."
     + ` List every other file with \`git -C ${path} status --ignored --untracked-files=all\` and every commit no`
     + ` local branch holds with \`git -C ${path} log --oneline HEAD --not --branches\`, and keep any you want, a`
     + " commit by creating a branch for it, before removing it. Then from the primary checkout have its lock's owner run "
-    + `\`git worktree unlock ${path}\` if locked, followed by \`git worktree remove ${path}\`.`;
+    + `\`git worktree unlock ${path}\` if locked, followed by \`${removeCheckoutCommand(worktreePath)}\`.`;
 }
 
 // Only a store that keeps state off the branch can save a husk's projected records.
@@ -298,5 +305,6 @@ function blockedReasonText(reason: string, husk: boolean): string {
   if (reason === "user-surfaces") return "user surfaces not reconciled";
   if (reason === "unmerged") return "could not confirm it merged";
   if (reason === "head-moved") return "HEAD moved";
+  if (reason === "nested-checkout") return "another checkout inside it";
   return reason;
 }

@@ -14,7 +14,8 @@ import {
   hostedCheckout, identity, interruptedExit, repositoryId, requestResult, seedConcludedLocalRead, timestamp,
 } from "../helpers/hosted-admission-e2e.js";
 import { continuation, localPrepareRequest } from "../helpers/review-protocol.js";
-import { attestRead, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
+import { seedCriteriaWalk } from "../helpers/store/review-launch.js";
+import { approveScenarioResponse, attestRead, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
 import { localReviewResult, type PreparedLocalReview } from "../helpers/in-process-review.js";
 import { HostedAwaitPrintedResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
 import { printedRespond } from "../helpers/printed-respond.js";
@@ -41,6 +42,29 @@ async function accept(fixture: Fixture, terms?: unknown) {
   return { ...JSON.parse(answer.stdout).payload, offerDisclosure: JSON.parse(offer.stdout).disclosure, request };
 }
 
+it("fetches the remote base for a stop offer and accepts that exact pair after the remote moves", async () => {
+  const f = await hostedCheckout();
+  const { headSha } = f;
+  const cached = await f.git("rev-parse", "refs/remotes/origin/main");
+  const publishBase = (sha: string) => f.git("push", "--force", f.origin, `${sha}:refs/heads/main`);
+  await publishBase(headSha);
+  // Git 2.56 moves the tracking ref on a push by path; older versions leave it
+  await f.git("update-ref", "refs/remotes/origin/main", cached);
+  const offer = { schemaVersion: 1, action: "offer" };
+  const offered = readResult(await f.stop(offer), 0);
+  expect(offered).toMatchObject({ state: "offered", payload: { offer: { baseTipSha: headSha, pair: { headSha, diffBaseSha: headSha } } } });
+  await publishBase(cached);
+  await f.git("fetch", "origin", "main");
+  await f.git("remote", "set-url", "origin", join(f.cwd, "unavailable.git"));
+  const judgment = { mode: "owner-accepted", covers: "First pass", reason: "Proceed with current evidence." };
+  expect(readResult(await f.stop({ schemaVersion: 1, action: "accept", offerReference: offered.payload.offerReference, judgment }), 0))
+    .toMatchObject({ state: "owner-accepted", payload: { startingPoint: { headSha, diffBaseSha: headSha } } });
+  expect(readResult(await f.stop(offer), 1)).toMatchObject({
+    error: { code: "invalid-input", message: expect.stringMatching(/fetch.*retry/iu) },
+    remedy: { argv: ["arc", "review", "stop", "-"] },
+  });
+}, caseTimeout);
+
 function fixProposal(findings: { findingId: string; severity: "major" | "minor" | "critical" }[]) {
   return { severityGatingPolicy: { minorGating: "record-only" },
     findings: findings.map(finding => ({
@@ -61,11 +85,12 @@ async function approveCodeFixes(fixture: Fixture) {
   const source = { kind: "hosted" as const, attemptRef: review.responseSourceRef };
   const proposal = fixProposal(review.findings);
   const proposed = await fixture.respond(withReviewReport({ schemaVersion: 1, source, proposal }));
-  const offer = printedRespond(JSON.parse(proposed.stdout));
+  const ask = readResult(proposed, 0);
+  const offer = printedRespond(ask);
   if (offer.state !== "awaiting-approval") throw new Error(proposed.stdout);
   const dispositions = approveDispositionState({ proposed: offer.payload.proposal, approvedBy: identity, approvedAt: timestamp });
   const policyRequest = await responsePolicyRequest(fixture.cwd, source);
-  const response = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest }));
+  const response = await fixture.respond(approveScenarioResponse(ask, { schemaVersion: 1, source, dispositions, policyRequest }));
   expect(JSON.parse(response.stdout), response.stdout + response.stderr).toMatchObject({ state: "ready-to-fix" });
   return { source, dispositions, policyRequest, proposal };
 }
@@ -108,10 +133,11 @@ it.each([
   const successorProposal = { ...proposal, findings: proposal.findings.map((finding, index) =>
     index === 0 ? finding : { ...finding, disposition: "defer", rationale: "The Owner will address the fallback separately." }) };
   const proposed = await fixture.respond(withReviewReport({ schemaVersion: 1, source, supersedes, proposal: successorProposal }));
-  const offer = printedRespond(JSON.parse(proposed.stdout));
+  const ask = readResult(proposed, 0);
+  const offer = printedRespond(ask);
   if (offer.state !== "awaiting-approval") throw new Error(proposed.stdout + proposed.stderr);
   const successor = approveDispositionState({ approvedBy: identity, approvedAt: timestamp, proposed: offer.payload.proposal });
-  const approved = await fixture.respond(withReviewReport({
+  const approved = await fixture.respond(approveScenarioResponse(ask, {
     schemaVersion: 1, source, supersedes, policyRequest, dispositions: successor,
   }));
   expect(JSON.parse(approved.stdout), approved.stdout + approved.stderr).toMatchObject({
@@ -148,6 +174,9 @@ it.each(["before", "with", "withdrawn by"] as const)("handles an approved Errand
       blockers: [{ kind: "response-unperformed", dispositionSetId }],
     } });
   }
+  // status answers from the same closure, so a stop never reports an unmade fix as settled
+  const status = JSON.parse((await fixture.status()).stdout);
+  expect(status.routedObligation, JSON.stringify(status)).toMatchObject({ state: withdrawn ? "settled" : "blocked", acceptedStop: { kind: "holds" } });
   if (terms === "with") {
     await writeFile(join(fixture.cwd, "change.ts"), "export const value = false;\nexport const fallback = true;\n");
     await fixture.git("commit", "-am", "Correct the first reported value");
@@ -286,6 +315,8 @@ it("prepares a complete pass with the difference when the ended stop has no earl
   const headSha = await fixture.git("rev-parse", "HEAD");
   const refused = JSON.parse((await resolve(fixture, headSha, "push")).stdout);
   expect(refused.closure.acceptedStop).toMatchObject({ kind: "ended", next: "complete-pass" });
+  expect(refused.closure.blockers).toMatchObject([{ kind: "code-read-owed",
+    laterRead: { kind: "local", source: "delegated-agent" } }]);
   const prepared = await fixture.prepareLocal();
   expect(JSON.parse(prepared.stdout), prepared.stdout + prepared.stderr).toMatchObject({
     state: "ready", payload: { reviewerPayload: { readInput: {
@@ -293,6 +324,27 @@ it("prepares a complete pass with the difference when the ended stop has no earl
       difference: { commits: [fixture.headSha, headSha], trees: refused.closure.comparison.trees, conflictedPaths: [] },
     } } },
   });
+}, caseTimeout);
+
+it("names the hosted reader when a stop ends before any credited read", async () => {
+  const fixture = await hostedCheckout(undefined, 5, "errand", "codex-pr");
+  await accept(fixture);
+  await fixture.git("mv", "change.ts", "renamed.ts");
+  await fixture.git("commit", "-m", "Rename the accepted change");
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  await fixture.git("push", "origin", "HEAD");
+  await fixture.reportHead(headSha);
+  const refused = readResult(await resolve(fixture, headSha, "merge"), 0);
+  expect(refused).toMatchObject({ state: "closure-open", closure: {
+    acceptedStop: { kind: "ended", next: "complete-pass" },
+    blockers: [{ kind: "code-read-owed", headSha, remedy: expect.stringContaining("arc review hosted request"),
+      laterRead: { kind: "hosted", sources: ["codex-pr"], coverage: "complete" } }],
+  } });
+  const requested = requestResult(await fixture.request({ target: { ...fixture.action.target, headSha },
+    launch: await fixture.launchInput(headSha) }));
+  await fixture.deliverReceipt({}, headSha);
+  expect(readResult(await fixture.awaitReview(requested.action), 0)).toMatchObject({ state: "clean" });
+  expect(readResult(await resolve(fixture, headSha, "merge"), 0)).toMatchObject({ state: "act-ready" });
 }, caseTimeout);
 
 it("retries an unavailable stop comparison and recovers from the same recorded stop", async () => {
@@ -392,6 +444,7 @@ it.each([
 
 it.each(["singleton", "errand"] as const)("reports the accepted risk on the %s before and after base advances", async vehicle => {
   const fixture = await hostedCheckout(undefined, 5, vehicle);
+  if (vehicle === "singleton") await seedCriteriaWalk(fixture.cwd, fixture.workItem);
   const stop = await accept(fixture);
   const accepted = { kind: "holds", decisionKey: stop.reference.key,
     risk: { outcome: "accepted-risk", reason: stop.decision.choice.reason, acceptedPassCount: 0 } };
@@ -446,7 +499,7 @@ it("reads the stop after resuming an ended look with the source list emptied", a
 
 it("releases a singleton's hosted reservation after retiring its pending request", async () => {
   const fixture = await hostedCheckout(undefined, 5, "singleton");
-  requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+  requestResult(await fixture.request({ launch: { ...await fixture.launchInput(), criteriaReaderUnavailable: true } }));
   const pending = await fixture.status();
   expect(JSON.parse(pending.stdout), pending.stdout + pending.stderr).toMatchObject({
     routedObligation: { state: "review-required", awaitAction: expect.any(Object) },
@@ -528,9 +581,10 @@ async function heldPassKey(fixture: Fixture) {
 async function approveLocalFixPass(fixture: Fixture, prepared: Awaited<ReturnType<typeof prepareRead>>, fixedValue: string) {
   const attested = await attestRead(fixture.review, prepared, "approved-fix-finding", "change.ts");
   const source = { kind: "attested-local" as const, receiptRef: attested.payload.receiptRef };
-  const proposed = printedRespond(readResult(await fixture.respond(withReviewReport({
+  const ask = readResult(await fixture.respond(withReviewReport({
     schemaVersion: 1, source, proposal: fixProposal([{ findingId: "fix-value", severity: "major" }]),
-  })), 0));
+  })), 0);
+  const proposed = printedRespond(ask);
   if (proposed.state !== "awaiting-approval") throw new Error(JSON.stringify(proposed));
   const progress = await fixture.launchedProgress();
   if (progress === undefined) throw new Error("Expected launched pass progress");
@@ -540,7 +594,7 @@ async function approveLocalFixPass(fixture: Fixture, prepared: Awaited<ReturnTyp
     dispositions: approveDispositionState({ proposed: proposed.payload.proposal, approvedBy: identity, approvedAt: timestamp }),
     conditionalNextPassAuthorization: { authorizedBy: identity, ...passes } };
   const ceilingOverride = { target: policyRequest.target, lane: "standard", ...passes };
-  const approved = printedRespond(readResult(await fixture.respond(withReviewReport({
+  const approved = printedRespond(readResult(await fixture.respond(approveScenarioResponse(ask, {
     ...request, policyRequest: { ...policyRequest, ceilingOverride },
   })), 0));
   expect(approved).toMatchObject({ state: "ready-to-fix" });
@@ -719,6 +773,11 @@ it("directs a marked pending look to cancel before resuming another source", asy
     exits: [{ kind: "cancel" }] });
   expect(JSON.parse((await fixture.cancelLocal(operation)).stdout)).toMatchObject({ state: "cancelled" });
   expect(await fixture.git("for-each-ref", pin)).toBe("");
+  const push = await fixture.resolve({ ...failedLocalPolicyRequest(fixture), attempts: [],
+    errandAct: "push", localCodeReaderUnavailable: true });
+  expect(JSON.parse(push.stdout), push.stdout + push.stderr).toMatchObject({
+    state: "act-ready", nextAction: "push", closure: { blockers: [] },
+  });
   const requested = await fixture.request({ launch });
   expect(JSON.parse(requested.stdout), requested.stdout + requested.stderr).toMatchObject({ state: "requested" });
 }, scenarioTimeout);

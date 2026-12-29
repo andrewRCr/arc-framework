@@ -163,7 +163,7 @@ async function publishClean(f: Fixture) {
   return read;
 }
 
-it("writes a clean criteria read returned after publication when it returns, and the merge ask shows it", async () => {
+it("records a published repair through its findings question and shows the bounded read at merge", async () => {
   const f = await singleton();
   await publishClean(f);
   // a criteria read after publication finds a gap; the Owner approves its fix at that look's ask
@@ -173,16 +173,33 @@ it("writes a clean criteria read returned after publication when it returns, and
   const relaunched = readResult(await f.review(["launch"], { schemaVersion: 1, ...await sizing(), purpose: "criteria-walk", marks }), 0);
   const gapLaunch = (relaunched.payload.launch as { id: string }).id;
   const approval = { approvedBy: "test-user", approvedAt: "2026-12-23T15:00:00Z" };
-  expect(readResult(await f.review(["adversarial", "record"], { ...cleanCriteria, ...approval, workUnit: slug, launchId: gapLaunch,
-    report: "Major C1: the empty case is not landed.", dispositions: [{ findingId: "C1", action: "fix", account: "Land it." }] }), 0))
-    .toMatchObject({ payload: { key: { number: 2 } } });
+  const findingId = "empty-case";
+  const { rubric, pass, stopReason, dispositions } = cleanCriteria;
+  const record = { rubric, pass, stopReason, report: "The empty case is missing." };
+  const repairs = [{ findingId, action: "fix", account: "Land the empty case." }];
+  const refused = readResult(await f.review(["adversarial", "record"], { schemaVersion: 1, activity: "criteria", ...record,
+    ...approval, workUnit: slug, launchId: gapLaunch, dispositions: repairs }), 1);
+  expect(refused).toMatchObject({ error: { code: "invalid-input" }, remedy: {
+    text: expect.stringContaining("arc review respond"),
+  } });
+  expect(await f.criteriaPasses()).toHaveLength(1);
+  const proposal = { schemaVersion: 1, source: { kind: "criteria", launchId: gapLaunch, record, dispositions: repairs } };
+  const question = readResult(await f.review(["respond"], proposal), 0);
+  expect(question.payload.postPublicationFixQuestions).toEqual([{ read: "criteria", findingId }]);
+  const { reference, revision } = question.payload.ask;
+  const release = readResult(await f.review(["respond"], { ...proposal, reply: {
+    action: "approve", reference, revision, groupIds: ["criteria"], approval,
+    postPublicationFixAnswers: [{ read: "criteria", findingId, shippedOutcomeChanged: true, addsDeferral: false }],
+  } }), 0);
+  expect(release).toMatchObject({ state: "ready-to-fix", payload: { criteriaRecord: { key: { number: 2 } } } });
   await writeFile(join(f.cwd, changedPath), "export const landed = true;\nexport const empty = false;\n");
   await f.git("commit", "-am", "Land the empty case");
-  const bounded = { schemaVersion: 1, ...await sizing(), purpose: "follow-up", marks, criteriaFixesOf: 2,
-    criteriaFixWitness: { pass: 2, findingIds: ["C1"] } };
+  const bounded = { schemaVersion: 1, ...await sizing(), purpose: "follow-up", marks, fixRound: release.payload.fixRound };
   const difference = await prepareRead(f.review, { ...localPrepareRequest(), routingFacts: f.routing, launch: bounded }, "incremental");
   await attestRead(f.review, difference, "fix-difference-read");
-  const boundedLaunch = (await f.launches()).at(-1)?.id;
+  const witnessed = (await f.launches()).at(-1);
+  expect(witnessed).toMatchObject({ postPublicationFixes: [{ fixId: findingId, shippedOutcomeChanged: true, addsDeferral: false }] });
+  const boundedLaunch = witnessed?.id;
 
   // until the bounded read's record is written the read is unfinished, and the landing goes no further
   const unfinished = readResult(await readiness(f), 1);
@@ -194,16 +211,17 @@ it("writes a clean criteria read returned after publication when it returns, and
   const { remedy } = unfinished as { remedy: { stdin: object; supply: { path: string[] }[] } };
   expect(remedy.supply.map(entry => entry.path.join("."))).toEqual(["rubric", "pass", "stopReason", "report", "dispositions",
     "approvedBy", "approvedAt"]);
-  const { rubric, pass, stopReason, dispositions } = cleanCriteria;
   const recordBounded = () => f.review(["adversarial", "record"], { ...remedy.stdin, rubric, pass, stopReason, dispositions,
     report: "The empty case now meets the criterion.", ...approval });
   expect(readResult(await recordBounded(), 0)).toMatchObject({ state: "recorded", payload: { key: { number: 3 } } });
   expect(readResult(await readiness(f), 0)).toMatchObject({ locus: "publication-claimed",
     landingReads: { criteria: { state: "recorded", launchId: boundedLaunch, pass: 3 } } });
   await f.git("push", "origin", branch);
+  const witness = readResult(await f.review(["launch"], { schemaVersion: 1, ...await sizing(), purpose: "marks-only", marks }), 0);
+  expect(witness).toMatchObject({ state: "recorded", payload: { criteriaMarks: "re-marked" } });
   const ask = await checkpoint(f);
   expect(readResult(ask, 0)).toMatchObject({ state: "ready", nextAction: "request-approval", payload: { landingReads: {
-    launchId: boundedLaunch, criteria: { state: "recorded", launchId: boundedLaunch, pass: 3, findings: 0 },
+    launchId: witness.payload.launch.id, criteria: { state: "recorded", launchId: boundedLaunch, pass: 3, findings: 0 },
     code: { state: "clean", producerId: difference.operationId } } } });
   expect(ask.stdout).not.toMatch(/"disclosure(?:Line)?"/u);
 

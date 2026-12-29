@@ -4,9 +4,20 @@ import type { InteractionContext } from "../lib/command-input/interaction-contex
 import { createUserIOContext } from "../lib/io-context.js";
 import type { ConfirmedErrandLanding, ErrandMergeDependencies, ErrandMergeRequest } from "../scripts/integration/errand-merge.js";
 import type { ReviewCheckoutReads } from "../scripts/review-gate/runtime/command-reads.js";
+import { readRuntimeErrand } from "../lib/store/errand-runtime-transactions.js";
 import { selectErrandTerminalSubject } from "./errand-terminal-store.js";
 
 type CloseAnswer = Awaited<ReturnType<NonNullable<ErrandMergeDependencies["closeGeneration"]>>>;
+
+/** read whether the approved claim has no live Errand left to close */
+export async function readErrandGenerationClosed(reads: Pick<ReviewCheckoutReads, "exec" | "live">, identity: string,
+  generation: ErrandMergeRequest["identity"], interaction?: InteractionContext): Promise<boolean> {
+  const { execInput } = createUserIOContext(interaction?.subprocess);
+  if (execInput === undefined) return false;
+  const observed = await readRuntimeErrand({ store: reads.live }, { exec: reads.exec, execInput, identity },
+    generation.slug, "origin", generation.claimId);
+  return observed.kind === "idempotent" && observed.value === null;
+}
 
 /**
  * close the merged generation, confirming exactly it, from the checkout the merge ran in; it reads through the merge's

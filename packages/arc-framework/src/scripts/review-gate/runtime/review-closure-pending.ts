@@ -24,11 +24,11 @@ type Context = Pick<ReviewCompositionContext, "publisher" | "workItem" | "reads"
 
 /** join clone-local admissions to the immutable launch request identities */
 export async function readPendingCodeLooks(input: Context & { readOnly?: boolean }, repositoryId: string,
-  looks: readonly Look[], head: string, stoppedHostedLaunches: ReadonlySet<string>): Promise<ReviewClosure> {
+  looks: readonly Look[], head: string, stoppedLaunches: ReadonlySet<string>): Promise<ReviewClosure> {
   const closure: ReviewClosure = { blockers: [], retired: [] };
   if (looks.length === 0) return closure;
   const admissions = await readAdmissions(input, repositoryId);
-  for (const look of looks) await readPendingLook(input, closure, look, head, stoppedHostedLaunches.has(look.launchId), admissions.get(look.requestId));
+  for (const look of looks) await readPendingLook(input, closure, look, head, stoppedLaunches.has(look.launchId), admissions.get(look.requestId));
   return closure;
 }
 

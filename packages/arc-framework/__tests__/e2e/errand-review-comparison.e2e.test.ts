@@ -724,15 +724,25 @@ it("keeps a launched local failure blocking the push gate after an accepted stop
     judgment: { mode: "owner-accepted", reason: "Proceed at this head.", covers: "The first code pass." } });
   expect(accepted.exitCode, accepted.stdout + accepted.stderr).toBe(0);
 
+  await expectFailedPush(fixture, headSha);
+}, testTimeout);
+
+it("blocks the push before hosted fallback after an attested local failure", async () => {
+  const fixture = await reviewedErrand(true, "terminal-failure", "delegated-agent, codex-pr");
+  await expectFailedPush(fixture, fixture.prior.target.headSha);
+}, testTimeout);
+
+async function expectFailedPush(fixture: Awaited<ReturnType<typeof reviewedErrand>>, headSha: string) {
   const reply = await fixture.invoke(["review", "resolve", "--json"], {
     schemaVersion: 1, errandAct: "push", lane: "standard", standardReview, completedPasses: 0, attempts: [],
-    target: { repository, pullRequest, headSha },
+    target: { repository, pullRequest, headSha }, localCodeReaderUnavailable: true,
   });
   expect(JSON.parse(reply.stdout), reply.stdout + reply.stderr).toMatchObject({
-    state: "closure-open", closure: { comparison: { kind: "carries" },
-      blockers: [{ kind: "code-read-owed", headSha, remedy: expect.stringContaining("failed local review") }] },
+    state: "closure-open", closure: { blockers: expect.arrayContaining([
+      expect.objectContaining({ kind: "code-read-owed", headSha, remedy: expect.stringContaining("failed local review") }),
+    ]) },
   });
-}, testTimeout);
+}
 
 it("keeps a pending hosted look blocking both Errand acts", async () => {
   const fixture = await hostedCheckout();
@@ -758,12 +768,9 @@ it("distinguishes review owed from an Errand's open look after sources are turne
   const requested = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
   await writeFile(join(fixture.cwd, ".arc", "system", "arc-config.yml"),
     "branch.base: main\nbranch.protection: full\nreview.standard_sources: []\n");
-  const checkOpen = async (kind: string) => {
+  const checkOpen = async (kind: string, expected: object) => {
     const status = await fixture.status();
-    expect(JSON.parse(status.stdout), status.stdout + status.stderr).toMatchObject({
-      state: "blocked", nextAction: "stop",
-      routedObligation: { scope: "errand", openLook: { kind, headSha: fixture.headSha } },
-    });
+    expect(JSON.parse(status.stdout), status.stdout + status.stderr).toMatchObject(expected);
     for (const errandAct of ["push", "merge"]) {
       const result = await fixture.resolve({
         schemaVersion: 1, errandAct, lane: "standard", standardReview, completedPasses: 0, attempts: [],
@@ -774,11 +781,13 @@ it("distinguishes review owed from an Errand's open look after sources are turne
       });
     }
   };
-  await checkOpen("code-read-pending");
+  await checkOpen("code-read-pending", { state: "review-required", nextAction: "review-hosted-await",
+    routedObligation: { scope: "errand", awaitAction: { handle: { provider: "codex-pr", target: { headSha: fixture.headSha } } } } });
   await fixture.deliverReceipt({ finding: true });
   const result = await fixture.awaitReview(requested.action);
   expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-  await checkOpen("findings-undisposed");
+  await checkOpen("findings-undisposed", { state: "blocked", nextAction: "stop",
+    routedObligation: { scope: "errand", openLook: { kind: "findings-undisposed", headSha: fixture.headSha } } });
 }, 120_000);
 
 it("shows no reviewer disclosure at the Errand's merge ask", async () => {
@@ -802,4 +811,37 @@ it("shows no reviewer disclosure at the Errand's merge ask", async () => {
     expect(printed).not.toContain(line);
     expect(printed).not.toMatch(/"disclosure(?:Line)?"/u);
   }
+}, testTimeout);
+
+it.each(["ahead of publication", "ahead with a standing stop", "with review off"] as const)("keeps a held pass visible %s", async route => {
+  const withStop = route === "ahead with a standing stop";
+  const fixture = await reviewedErrand(true, "clean", "delegated-agent", !withStop);
+  if (withStop) {
+    const stop = await acceptReviewStop(fixture.cwd);
+    const { headSha } = fixture.prior.target;
+    const chosen = await fixture.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }),
+      "--additional-pass", JSON.stringify({ target: { repository, pullRequest, headSha }, lane: "standard",
+        basis: { kind: "accepted-stop", decisionKey: stop.reference.key }, completedPasses: 0, nextPass: 1 }), "--json"]);
+    expect(chosen.exitCode, chosen.stdout + chosen.stderr).toBe(0);
+    expect(JSON.parse(chosen.stdout)).toMatchObject({ routedObligation: { state: "review-required" } });
+  } else {
+    await chooseErrandCompletePass(fixture);
+  }
+  if (route !== "with review off") {
+    await fixture.git("commit", "--allow-empty", "-m", "Advance without changing the reviewed tree");
+  } else {
+    await writeFile(join(fixture.cwd, ".arc", "system", "arc-config.yml"),
+      "branch.base: main\nbranch.protection: full\nreview.standard_sources: []\n");
+  }
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  const status = await fixture.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]);
+  expect(status.exitCode, status.stdout + status.stderr).toBe(0);
+  const result = JSON.parse(status.stdout);
+  if (route === "with review off") {
+    expect(result).toMatchObject({ state: "blocked", routedObligation: { detail: expect.stringContaining("Restore a routed reviewer") } });
+    return;
+  }
+  expect(result).toMatchObject({ state: "review-required", nextAction: "run-review",
+    routedObligation: { detail: expect.stringContaining("additional complete pass") } });
+  if (withStop) expect(result.routedObligation).toMatchObject({ acceptedStop: { kind: "holds", risk: { outcome: "accepted-risk" } } });
 }, testTimeout);

@@ -1,6 +1,7 @@
 /** where a recorded fix's read goes, once the caller says whether the local reader can run */
 import { describe, expect, it } from "vitest";
 
+import { readCommandResult } from "../../../../src/handlers/command-result-reading.js";
 import { bindReviewFixRound, ReviewFixRoundSchema } from "../../../../src/scripts/review-gate/core/review-fix-round.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../../../src/scripts/review-gate/policy/standard-review.js";
 import type { FixHeadMarks } from "../../../../src/scripts/review-gate/runtime/review-launch-marks.js";
@@ -72,6 +73,20 @@ it("keeps the recheck beside a held pass's request that takes the fix round into
   expect(result).toMatchObject({ continuation: { argv: request.argv, stdin: { launch: { fixRound: answered } } }, retry: recheck });
 });
 
+it.each([false, true])("launches the joint fix round before rechecking the lane (hosted pass held: %s)", async held => {
+  const criteria = { pass: 1, findingIds: ["report:missing-check"] };
+  const fixed = round({ criteria });
+  const blockers = [{ kind: "criteria-fix-unperformed", launchId: "5f0d3c1e-2b7a-4c55-9a51-3a6f1d2c9e10",
+    headSha: fixHeadSha, ...criteria, remedy: "Record the approved fix." }, ...resolvedHosted.closure.blockers,
+    ...(held ? [{ kind: "additional-pass-owed", headSha: fixHeadSha, decisionKey: dispositionSetId, laterRead,
+      remedy: "Run the additional complete pass." }] : [])];
+  const resolved = { state: "closure-open", nextAction: "finish-review", continuation: recheck,
+    closure: { retired: [], blockers } };
+  const { result } = await nextLook("singleton-advanced", fixed, {}, undefined, resolved);
+  expect(result).toMatchObject({ continuation: { argv: ["arc", "review", "launch", "-"],
+    stdin: { purpose: "follow-up", fixRound: fixed } }, retry: recheck });
+});
+
 describe("a fix whose approved local reader is lost before its read", () => {
   it.each([
     ["errand-advanced", { argv: request.argv, stdin: request.stdin }],
@@ -79,7 +94,7 @@ describe("a fix whose approved local reader is lost before its read", () => {
   ])("returns %s to the Owner, who accepts a stop or takes the complete hosted pass", async (state, hosted) => {
     const { result } = await nextLook(state, round(), { localCodeReaderUnavailable: true });
     expect(result).toMatchObject({ state, continuation: offered, retry: hosted });
-    expect(result).toMatchObject({ retry: { text: expect.stringContaining("Where the Owner takes the complete hosted pass instead") } });
+    expect(result).toMatchObject({ retry: { choiceCondition: "If the Owner takes the complete hosted pass." } });
   });
 
   it("returns nothing to the Owner where the project never had a local reader to lose", async () => {
@@ -108,7 +123,25 @@ describe("a fix whose read has no reader left before a pull request opens", () =
   it("leaves a design unit's Owner the launch that owes the read on the pull request, beside the stop", async () => {
     const { result } = await nextLook("singleton-advanced", round(), lost, { local: true, hosted: true }, resolvedStop);
     expect(result).toMatchObject({ continuation: offered, retry: { argv: ["arc", "review", "launch", "-"],
-      stdin: { purpose: "follow-up", localCodeReaderUnavailable: true } } });
+      stdin: { purpose: "follow-up", localCodeReaderUnavailable: true },
+      supply: [{ path: ["sizedAt"] }, { path: ["marks"], detail: expect.stringMatching(/Otherwise an empty list.*refuses the empty list.*every criterion/u) }] } });
+  });
+
+  it("prints the stop and the hosted launch as choices with their own input", async () => {
+    const { result } = await nextLook("singleton-advanced", round(), lost, { local: true, hosted: true }, resolvedStop);
+    const lines = readCommandResult(result).text.split("\n");
+    expect(lines).toEqual(expect.arrayContaining([
+      "Choice: If the Owner accepts a stop.",
+      expect.stringMatching(/^Run: .*\| arc review stop -$/u),
+      "Choice: If the Owner takes the complete hosted pass.",
+      "Add before running:",
+      expect.stringMatching(/^ {2}sizedAt: /u),
+      expect.stringMatching(/^ {2}marks: /u),
+      expect.stringMatching(/^Run: .*\| arc review launch -$/u),
+    ]));
+    expect(lines.some(line => line.startsWith("Then run:"))).toBe(false);
+    expect(lines.findIndex(line => line.startsWith("  sizedAt:"))).toBeGreaterThan(
+      lines.indexOf("Choice: If the Owner takes the complete hosted pass."));
   });
 
   it("names the fix round the acceptance takes, never a launch that says no read is owed", async () => {

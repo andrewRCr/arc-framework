@@ -27,7 +27,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, installReviewScenarioHost, landOnBase,
   moveReviewBase, prepareRead, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate, type OrderedInput } from "../helpers/review-closure-e2e.js";
-import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { seedCriteriaWalk, seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
@@ -112,6 +112,7 @@ async function singleton(options: { adopt?: boolean; seed?: boolean; incremental
     retrigger: options.incremental ? "incremental" : "full-final",
   }));
   if (options.seed !== false) {
+    await seedCriteriaWalk(cwd, owner, [{ read: "criteria", reason: "no-reader" }]);
     await family.ports.outcomes.create(prior);
     await seedLocalReviewLaunch(store, owner, prior);
   }
@@ -177,6 +178,12 @@ async function followUpLaunch(f: Fixture) {
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: retainedPath, deviation: null }] };
 }
 
+/** mark every criterion again at the current head, once the reads of what changed there are done */
+async function markAgain(f: Fixture) {
+  expect(readResult(await f.review(["launch"], { ...await followUpLaunch(f), purpose: "marks-only",
+    criteriaReaderUnavailable: undefined }), 0)).toMatchObject({ payload: { criteriaMarks: "re-marked" } });
+}
+
 async function finishPublication(f: Fixture, resumed: boolean) {
   const postRead = readResult(await publish(f), 1);
   expect(postRead, JSON.stringify(postRead)).toMatchObject({ status: "rejected",
@@ -184,11 +191,11 @@ async function finishPublication(f: Fixture, resumed: boolean) {
     remedy: { argv: ["arc", "review", "pre-publication", slug] },
   });
   expect(postRead.closure?.blockers ?? []).toEqual([]);
-  const bare = readResult(await f.cli(["review", "pre-publication", slug, "--json"]), 1);
-  expect(bare, JSON.stringify(bare)).toMatchObject({ error: { code: "invalid-input",
-    message: expect.stringContaining("policy or rubric does not match") },
-    remedy: { text: expect.stringContaining("change-set") },
-  });
+  // once claimed, a bare re-entry keeps the terms the finished review ran under; before that, it needs the change set
+  const bare = readResult(await f.cli(["review", "pre-publication", slug, "--json"]), resumed ? 0 : 1);
+  expect(bare, JSON.stringify(bare)).toMatchObject(resumed ? { locus: "publication-claimed", closure: { blockers: [] } }
+    : { error: { code: "invalid-input", message: expect.stringContaining("policy or rubric does not match") },
+      remedy: { text: expect.stringContaining("change-set") } });
   const renewed = readResult(await readiness(f), 0);
   expect(renewed, JSON.stringify(renewed)).toMatchObject({ locus: resumed ? "publication-claimed" : "publication-ready" });
   expect(readResult(await publish(f), 0)).toMatchObject({ status: resumed ? "unchanged" : "published" });
@@ -557,6 +564,7 @@ it("reviews a hand-resolved singleton conflict before pushing the resolved head"
   await f.open();
   expect(readResult(await publish(f), 0)).toMatchObject({ status: "unchanged" });
   expect(readResult(await merge(f, approved), 0)).toMatchObject({ state: "invalidated", reason: "head-mismatch" });
+  await markAgain(f);
   await expectLandingSuccess(f, await checkpointHandle(f));
 }, testTimeout);
 
@@ -681,7 +689,9 @@ it.each([false, true])("holds a complete pass across a fix and fresh CLI process
   expect(await f.point()).toEqual({ kind: "read", startingPoint: { diffBaseSha: f.adopted, headSha: fixedHead } });
   await readyForPublish(f);
   expect(readResult(await publish(f), 0)).toMatchObject({ status: resumed ? "unchanged" : "published" });
-  if (resumed) await expectLandingSuccess(f, await checkpointHandle(f));
+  if (!resumed) return;
+  await markAgain(f);
+  await expectLandingSuccess(f, await checkpointHandle(f));
 }, testTimeout);
 
 it.each([false, true])("refuses a changed head with a saved publication boundary (resumed: %s)", async resumed => {
@@ -738,6 +748,7 @@ it.each(["reject", "defer", "fix"] as const)("lands a singleton after the Owner 
   expect(readResult(await fix.perform(), 0)).toMatchObject({ state: "singleton-advanced" });
   const looked = await prepareRead(f.review, { ...request(f), launch: await followUpLaunch(f) }, "complete");
   await attestRead(f.review, looked, "review-fixed-singleton");
+  await markAgain(f);
   await readyForPublish(f);
   expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
   await f.open();
@@ -825,7 +836,7 @@ it("closes at the ceiling after a major criteria gap and its code difference are
   expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
 }, testTimeout);
 
-async function seedCauseLook(f: Fixture, logicalPass: number, restartCause?: string): Promise<string> {
+async function seedCauseLook(f: Fixture, logicalPass: number, restartCauses?: string[]): Promise<string> {
   const { family } = createReviewCompositionContext({ ...f, workItem: f.owner });
   if (family.mode !== "stored" || f.owner.type !== "work-item" || f.owner.uid === undefined) {
     throw new Error("Expected a native singleton");
@@ -846,14 +857,14 @@ async function seedCauseLook(f: Fixture, logicalPass: number, restartCause?: str
   const proposal = proposeDispositionSet(createDispositionSet({ ...fields, findings: fields.findings.map(finding =>
     ({ ...finding, cause: finding.findingId })) }));
   const { approval, dispositionSet } = approveDispositionState({
-    proposed: proposal, approvedAt: outcome.endedAt, approvedBy: "test-user", restartCause,
+    proposed: proposal, approvedAt: outcome.endedAt, approvedBy: "test-user", restartCauses,
   });
   const approved = composeReviewDispositionRecord(outcome, [{ ...evidence, dispositionSet, approval,
     binding: { kind: "singleton", singleton: { workUnit: SlugSchema.parse(slug), uid: f.owner.uid, headSha: f.head } },
   }], f.owner);
   const approvalPort = { ...family.ports, now: () => outcome.endedAt, readProjectId: async () => f.repositoryId };
   const written = await publishNativeReviewApproval({ ...approvalPort, record: approved });
-  if (restartCause !== undefined) {
+  if (restartCauses !== undefined) {
     const stored = await family.ports.dispositions.readDispositionRecord(outcome.attemptId);
     if (stored === null) throw new Error("Expected the approved restart");
     expect(await publishNativeReviewApproval({ ...approvalPort, record: stored })).toEqual(written);
@@ -867,7 +878,7 @@ it("reads a saved cause restart in a later process and counts only the launched 
   if (family.mode !== "stored") throw new Error("Expected native review records");
   await family.ports.outcomes.create(f.prior);
   const first = await seedCauseLook(f, 3);
-  const second = await seedCauseLook(f, 5, "lookup");
+  const second = await seedCauseLook(f, 5, ["lookup"]);
   const third = await seedCauseLook(f, 7);
   const later = readResult(await f.review(["lane", "read"], { schemaVersion: 1 }), 0);
   expect(later).toMatchObject({ state: "ready", payload: { facts: {
@@ -904,7 +915,8 @@ it("resumes at the push after a restart between the approval and the push, and r
   await restartAtPush(f);
   const advanced = await moveReviewBase(f, f.adopted);
   expect(readResult(await openAtPush(f, f.head), 0)).toMatchObject({ state: "push-required", nextAction: "push",
-    closure: { comparison: { kind: "carries" }, blockers: [] }, continuation: { argv: ["git", "push", "-u", "origin", branch] } });
+    closure: { comparison: { kind: "carries" }, blockers: [] },
+    continuation: { argv: ["git", "push", "origin", `${f.head}:refs/heads/${branch}`] } });
   await revertAdoptedReview(f, advanced, f.adopted);
   const owed = readResult(await openAtPush(f, f.head), 1);
   expect(owed, JSON.stringify(owed)).toMatchObject({ state: "closure-open", nextAction: "finish-review",
@@ -942,5 +954,5 @@ it("sends only a conflict with the base to the reconcile after a restart, then s
   expect(readResult(await readiness(f), 0)).toMatchObject({ locus: "publication-claimed", headSha: head,
     closure: { blockers: [], creditedLook: { producerId: prepared.operationId, headSha: head } } });
   expect(readResult(await openAtPush(f, head), 0)).toMatchObject({ state: "push-required",
-    continuation: { argv: ["git", "push", "-u", "origin", branch] } });
+    continuation: { argv: ["git", "push", "origin", `${head}:refs/heads/${branch}`] } });
 }, testTimeout);

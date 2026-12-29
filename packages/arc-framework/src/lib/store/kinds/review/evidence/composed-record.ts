@@ -62,6 +62,7 @@ function lineageNode(value: ReviewEvidence, outcome: ReviewOutcome): ApprovedDis
   return { approvedDisposition, responsePolicyRequest: value.responsePolicyRequest,
     ...(value.advisoryFixTags === undefined ? {} : { advisoryFixTags: value.advisoryFixTags }),
     ...(value.policyProjectionPending === undefined ? {} : { policyProjectionPending: value.policyProjectionPending }),
+    ...(value.heldPassPending === undefined ? {} : { heldPassPending: value.heldPassPending }),
     fixAuthorization: value.dispositionSet.findings.some(({ disposition }) => disposition === "fix")
       ? createFixAuthorization({ dispositionState: approvedDisposition, oldTarget: outcome.target }) : null,
     errandFixResponse: value.binding?.kind === "errand" ? value.performance?.fixResponse ?? null : null,

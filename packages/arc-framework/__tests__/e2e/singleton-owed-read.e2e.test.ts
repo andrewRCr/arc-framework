@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { follow } from "../helpers/landing-reads.js";
-import { changedPath, commitsFix, marks, mergeAtCheckpoint, passReviewed, publicationAsk, publicationOf, publish, reads, singleton,
+import { changedPath, commitsFix, marks, mergeAtCheckpoint, passReviewed, publicationAsk, publicationOf, publish, reads, recordFreshMarks, singleton,
   slug, type Fixture } from "../helpers/landing-singleton.js";
 
 // each case took 3 to 25 s on a macOS runner; hosted Windows runs landings like these about six times slower than Linux
@@ -57,6 +57,7 @@ it("asks the Owner for a pass past the ceiling at the published fix head, and re
     action: { target, coverage: "complete", launch: { purpose: "follow-up" } } });
   const verdict = await follow(d, await d.enter(["review", "hosted", "request", "-"], approvedStatus.action), { values, before: answers });
   expect(verdict, JSON.stringify(verdict)).toMatchObject({ state: "clean", handle: { target: { headSha: target.headSha } } });
+  await recordFreshMarks(d);
   expect(await mergeAtCheckpoint(f, d, await d.next(opened) ?? {})).toBe(target.headSha);
 }, testTimeout);
 
@@ -81,6 +82,7 @@ it("leads a fresh session at a published fix head to the pull request that reads
   expect(status, JSON.stringify(status)).toMatchObject({ state: "review-required", nextAction: "review-hosted-request" });
   const verdict = await follow(d, await d.enter(["review", "hosted", "request", "-"], status.action), { values, before: answers });
   expect(verdict, JSON.stringify(verdict)).toMatchObject({ state: "clean" });
+  await recordFreshMarks(d);
   expect(await mergeAtCheckpoint(f, d, await d.next(opened) ?? {})).toBe(await f.head());
 }, testTimeout);
 

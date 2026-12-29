@@ -249,7 +249,7 @@ async function singletonUnderReview(
   roots.push(root);
   const configPath = join(root, ".arc", "system", "arc-config.yml");
   const config = await readFile(configPath, "utf8");
-  // publication then copies no design to the branch, so a launch can stand in for one a fixture never stored
+  // keep the stored design out of the branch whose movement the tests compare
   const untracked = config.replace(/^storage\.track_design_docs:.*$/mu, "storage.track_design_docs: none");
   await writeFile(configPath, withReviewDesign
     ? untracked.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: [coderabbit-pr, codex-pr]")
@@ -271,9 +271,9 @@ async function singletonUnderReview(
   if (onStore()) {
     // The store holds the work unit, its task list beside it, bound to this checkout.
     await seedWorkUnit(root, WORK_UNIT, {
-      identity: "test-user", content: metaDocument(withReviewDesign), branch: HEAD_REF, bind: root,
+      identity: "test-user", content: metaDocument(true), branch: HEAD_REF, bind: root,
       taskList: withReviewDesign ? TASKS + "\n## Success Criteria\n\n- [x] The work unit has an implementation.\n" : TASKS,
-      ...(withReviewDesign ? { records: [{ kind: "work-item/spec", content: "# Example\n" }] } : {}),
+      records: [{ kind: "work-item/spec", content: "# Example\n" }],
     });
     await writeFile(join(root, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", { flag: "a" });
   } else {

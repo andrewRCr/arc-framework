@@ -8,6 +8,7 @@ import { canonicalDigest, canonicalize } from "../../../../src/lib/kernel/index.
 import { RecordVersionSchema, recordReferences, type OwnerIdentity } from "../../../../src/lib/store/identity.js";
 import { createProjectIdentityReader } from "../../../../src/lib/store/project-identity.js";
 import { createReviewLaunch } from "../../../../src/lib/store/kinds/review/launch/access.js";
+import type { ReviewFixRoundApproval } from "../../../../src/lib/store/kinds/review/launch/schema.js";
 import type { ReviewLaunchCriterion } from "../../../../src/lib/store/kinds/review/launch/criteria.js";
 import { createReviewDecisionPort } from "../../../../src/lib/store/kinds/review/decision/access.js";
 import { ReviewDecisionSchema } from "../../../../src/lib/store/kinds/review/decision/schema.js";
@@ -15,6 +16,11 @@ import { SingletonPublicationBoundarySchema } from "../../../../src/lib/store/ki
 import { IntegrationBoundaryLocusV2Schema } from "../../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { evaluateReviewReadiness, ReviewReadinessRequestSchema, type ReviewReadinessFs } from "../../../../src/scripts/review-gate/readiness.js";
 import { createIntegrationCheckpointDependencies } from "../../../../src/scripts/integration/checkpoint-composition.js";
+import { ReviewLaunchBasisSchema } from "../../../../src/scripts/review-gate/core/review-launch-basis.js";
+import { bindReviewFixRound } from "../../../../src/scripts/review-gate/core/review-fix-round.js";
+import { createReviewTarget } from "../../../../src/scripts/review-gate/core/gate-contract-v2.js";
+import { carryFixRound, requireUnlaunchedAnswers } from "../../../../src/scripts/review-gate/runtime/review-launch-fix-round.js";
+import { readQualifyingLandingFixes } from "../../../../src/scripts/review-gate/readiness-completion.js";
 import { readSingletonPublicationReadiness } from "../../../../src/scripts/review-gate/runtime/readiness-binding.js";
 import { recordPut } from "../../../../src/lib/store/lifecycle-write.js";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
@@ -90,16 +96,18 @@ async function fixture(options: { boundary?: "singleton" | "delivery" | "none"; 
   const fsView = { readFile: (path: string) => readFile(path, "utf8"), readdir: (path: string) => readdir(path, { withFileTypes: true }) };
   const lifecycleStorage = { readSnapshot: async () => ({ version: "whole-state-v1", fs: fsView, metaVersion: () => null }) };
   let clock = Date.parse("2026-12-20T12:00:00Z");
-  const launch = async (marks: readonly Mark[], answers?: readonly Answer[], id = randomUUID()) => {
+  const launch = async (marks: readonly Mark[], answers?: readonly Answer[], id = randomUUID(),
+    approval?: ReviewFixRoundApproval) => {
     const { name, uid } = generation(owner);
     const version = RecordVersionSchema.parse("fixture-review-artifact");
     clock += 60_000;
     return createReviewLaunch(h.store, owner, { schemaVersion: 1, id, repositoryId: projectId,
       recordedAt: new Date(clock).toISOString(), binding: { kind: "singleton", singleton: { workUnit: name, uid, headSha: head } },
       artifacts: { design: [{ part: "spec", version }], taskList: version }, criteria: criteria(marks),
-      ...(answers === undefined ? {} : { postPublicationFixes: [...answers] }) }, []);
+      ...(answers === undefined ? {} : { postPublicationFixes: [...answers] }),
+      ...(approval === undefined ? {} : { fixRoundApproval: approval }) }, []);
   };
-  const stop = async (answers: readonly Answer[]) => {
+  const stop = async (answers: readonly Answer[], pass = 1) => {
     clock += 60_000;
     const pair = { headSha: head, diffBaseSha: base };
     return createReviewDecisionPort(h.store, owner).create(ReviewDecisionSchema.parse({ schemaVersion: 1,
@@ -107,7 +115,7 @@ async function fixture(options: { boundary?: "singleton" | "delivery" | "none"; 
         headSha: head, subjectDigest: null },
       lane: "standard", decidedBy: "test-user", decidedAt: new Date(clock).toISOString(), basis: { passCount: 1 },
       choice: { kind: "accepted-stop", pair, covers: "The fixes' reads.", reason: "Accept the remaining review risk.",
-        postPublicationFixes: [...answers], offer: { fixes: [{ kind: "criteria", pass: 1, findingIds: answers.map(({ fixId }) => fixId) }],
+        postPublicationFixes: [...answers], offer: { fixes: [{ kind: "criteria", pass, findingIds: answers.map(({ fixId }) => fixId) }],
           withdrawals: [], repositoryId: projectId, owner, vehicle: "singleton", branch, baseRef: "main", baseTipSha: base, pair,
           passCount: 1 } } }));
   };
@@ -193,6 +201,42 @@ it("keeps an earlier launch's positive answer after a later clean launch", async
   expect(await h.readTwice()).toEqual(owed(`F1 adds a deferral. ${alignment}`));
 });
 
+it.each([true, false])("keeps separate criteria approvals with the same finding label and resolves their exact retries (legacy: %s)",
+  async legacy => {
+    const h = await fixture();
+    const findingId = "coverage:F1";
+    const first = { fixId: findingId, shippedOutcomeChanged: true, addsDeferral: false };
+    const second = { fixId: findingId, shippedOutcomeChanged: false, addsDeferral: true };
+    const approval = (pass: number) => ({ criteria: { pass, findingIds: [findingId] } });
+    const round = (pass: number) => bindReviewFixRound({ owner: h.owner, repositoryId: projectId, ...approval(pass), answers: [first] });
+    const prior = await h.launch([asPlanned], [first], randomUUID(), legacy ? undefined : approval(1));
+    const input = { store: h.store, cwd: h.cwd, exec: scriptGitExec([]).exec, projectId: async () => projectId };
+    const basis = ReviewLaunchBasisSchema.parse({ kind: "singleton", owner: h.owner, branch, artifacts: {
+      design: [{ part: "spec", version: h.primary.version }], taskList: h.primary.version,
+    } });
+    const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
+      baseRef: "main", repositoryId: projectId, headSha: head, headTree: head, diffBaseSha: base, diffBaseTree: base });
+    const carry = (pass: number, at = target) => carryFixRound({ schemaVersion: 1, purpose: "follow-up", marks: [],
+      fixRound: round(pass) }, input, basis, at);
+    expect((await carry(1)).recorded?.value.id).toBe(prior.value.id);
+    expect((await carry(2)).recorded?.value.id).toBe(legacy ? prior.value.id : undefined);
+    const later = { ...target, headSha: "d".repeat(40) };
+    await expect(carry(1, later)).rejects.toThrow("The fix round has ended");
+    const stop = () => requireUnlaunchedAnswers(h.store, h.owner, [first], round(2));
+    if (legacy) {
+      await expect(carry(2, later)).rejects.toThrow("The fix round has ended");
+      await expect(stop()).rejects.toThrow("The fix round has ended");
+      return;
+    }
+    expect((await carry(2, later)).request.postPublicationFixes).toEqual([first]);
+    await expect(stop()).resolves.toBeUndefined();
+    await expect(requireUnlaunchedAnswers(h.store, h.owner, [first], round(1))).rejects.toThrow("The fix round has ended");
+    await h.launch([asPlanned], [second], randomUUID(), approval(2));
+    const fixes = await readQualifyingLandingFixes({ store: h.store, owner: h.owner, repositoryId: projectId });
+    expect(fixes).toEqual([first, second]);
+    expect(await h.readTwice()).toEqual(owed(`${findingId} changes a shipped outcome; ${findingId} adds a deferral.`));
+  });
+
 it.each([
   ["a refresh of readiness without a withdrawal", ["publication-claimed"]],
   ["a withdrawal and a republication", ["review-pending", "publication-claimed"]],
@@ -210,6 +254,18 @@ it("owes completion notes for a fix given with a stop that leaves no launch, fro
   await h.stop([{ fixId: "F1", shippedOutcomeChanged: false, addsDeferral: true }]);
   await h.stop([{ fixId: "F2", shippedOutcomeChanged: false, addsDeferral: false }]);
   expect(await h.readTwice()).toEqual(owed(`Fixes made after publication change a shipped outcome or add a deferral: F1 adds a deferral. ${alignment}`));
+});
+
+it("keeps the answers from a stop and a launch for separate criteria approvals of the same finding label", async () => {
+  const h = await fixture();
+  const fixId = "coverage:F1";
+  const first = { fixId, shippedOutcomeChanged: true, addsDeferral: false };
+  const second = { fixId, shippedOutcomeChanged: false, addsDeferral: true };
+  await h.stop([first], 1);
+  await h.stop([second], 2);
+  await h.launch([asPlanned], [second], randomUUID(), { criteria: { pass: 2, findingIds: [fixId] } });
+  const fixes = await readQualifyingLandingFixes({ store: h.store, owner: h.owner, repositoryId: projectId });
+  expect(fixes).toEqual([second, first]);
 });
 
 it.each(["composed", "launched"] as const)("owes completion notes where no launch records the criteria marks, and none once they are %s",

@@ -9,6 +9,11 @@ import { canonicalize, SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { HostedRequestActionSchema } from "../../src/scripts/review-gate/hosted/request.js";
+import { createReviewRequirement } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
+import { HostedRequestOwnerIndex } from "../../src/scripts/review-gate/hosts/local/hosted-request-owner-index.js";
+import { seedLocalReviewLaunch } from "./store/review-launch.js";
+import { recordOlderHostedAdmission } from "./store/hosted-admission.js";
+import { singletonPublicationLineage } from "../../src/scripts/review-gate/runtime/singleton-publication.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
@@ -129,6 +134,7 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
     resultReader: createRepositoryReviewResultReader(publisher, { store, workItem }), dispositions: family.ports.dispositions,
     claims: () => inFlight.readReviewPassClaims(),
     unavailableBase: () => git("update-ref", "-d", "refs/remotes/origin/main"),
+    unavailableRemoteBase: () => git("--git-dir", origin, "update-ref", "-d", "refs/heads/main"),
     advanceBase: async () => {
       const next = await git("commit-tree", `${baseTipSha}^{tree}`, "-p", baseTipSha, "-m", "Advance the base");
       await git("push", "origin", `${next}:main`);
@@ -181,6 +187,31 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
         : [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:change.ts", deviation: null }] };
     },
   };
+}
+
+/** resume an older admission with the fixture's normal hosted request */
+export async function requestFromOlderAdmission(fixture: Awaited<ReturnType<typeof hostedCheckout>>): Promise<RunCliResult> {
+  const { action: request, workItem, readTarget, inFlight, publisher } = fixture;
+  const progressVehicle = request.vehicle?.kind === "errand"
+    ? { ...request.vehicle, key: slug, claimId, branch, sources: [request.provider] } : undefined;
+  if (workItem.type !== "work-item" || workItem.uid === undefined) throw new Error("Expected an owned hosted admission");
+  const lineage = progressVehicle === undefined
+    ? singletonPublicationLineage(workItem.uid, readTarget.headSha)
+    : { kind: "head-bound" as const, vehicleKind: "errand" as const, vehicleIdentity: claimId, headSha: readTarget.headSha };
+  const requirement = createReviewRequirement({
+    target: readTarget,
+    projection: progressVehicle?.standardReview ?? { obligation: "required", reasons: ["sensitive-change-set"], count: 1,
+      retrigger: "full-final", rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,
+      rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest },
+    acceptableSources: [{ sourceKind: "hosted", qualifier: request.provider }],
+    initialAdmission: "automatic",
+  });
+  if (requirement === null) throw new Error("Expected hosted review terms");
+  const index = new HostedRequestOwnerIndex(publisher);
+  await recordOlderHostedAdmission(inFlight, index, workItem, {
+    repositoryId, lineage, request, progressVehicle, reviewTarget: readTarget, requirement, actorIdentity: "123", now: timestamp,
+  });
+  return fixture.request();
 }
 
 export async function interruptHostedWrite(bin: string, interruption: HostedWriteInterruption): Promise<NodeJS.ProcessEnv> {
@@ -386,10 +417,14 @@ else if (args[1] === ${JSON.stringify(`${endpoint}/reviews?per_page=100`)}) {
 }
 else if (args[1] === "graphql") console.log('{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}}}');
 else if (args[1] === ${JSON.stringify(`${issue}?per_page=100`)}) {
-  ${completion.nextTip === undefined ? "" : `require("node:child_process").execFileSync("git",
-    ${JSON.stringify(completion.nextTip === null ? ["update-ref", "-d", "refs/remotes/origin/main"]
-      : ["update-ref", "refs/remotes/origin/main", completion.nextTip])},
-    { cwd: ${JSON.stringify(completion.cwd)} });`}
+  ${completion.nextTip === undefined ? "" : `
+  const git = require("node:child_process").execFileSync;
+  const options = { cwd: ${JSON.stringify(completion.cwd)}, encoding: "utf8" };
+  const remote = git("git", ["remote", "get-url", "origin"], options).trim();
+  git("git", ${completion.nextTip === null
+    ? '["--git-dir", remote, "update-ref", "-d", "refs/heads/main"]'
+    : `["push", remote, "+${completion.nextTip}:refs/heads/main"]`}, options);
+  `}
   require("node:fs").appendFileSync(${JSON.stringify(receiptSeen)}, "receipt");
   console.log(${JSON.stringify(JSON.stringify([completion.withoutClean === true ? [] : [receipt]]))});
 }
@@ -431,5 +466,18 @@ export async function seedConcludedLocalRead(fixture: Awaited<ReturnType<typeof 
       baseTipSha: target.diffBaseSha, requestId },
   }, []);
   await recordLocalResultConfirmation(store, workItem, outcome, outcome.endedAt);
+  return outcome;
+}
+
+/** seed a credited local predecessor for a published design unit */
+export async function seedSingletonPredecessor(fixture: Awaited<ReturnType<typeof hostedCheckout>>) {
+  const { workItem, readTarget } = fixture;
+  if (workItem.type !== "work-item" || workItem.uid === undefined) throw new Error("Expected a singleton owner");
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({ target: readTarget,
+    vehicle: { kind: "work-unit", identity: slug },
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: workItem.uid, headSha: readTarget.headSha },
+  }));
+  await fixture.outcomes.create(outcome);
+  await seedLocalReviewLaunch(fixture.store, workItem, outcome);
   return outcome;
 }

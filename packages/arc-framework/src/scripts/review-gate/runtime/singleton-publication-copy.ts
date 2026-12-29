@@ -111,14 +111,14 @@ async function stagePublicationCopy(checkout: Checkout & { workUnit: string }, c
 }
 
 /**
- * commit the staged copy on the reviewed head, or under a manual commit interlock name that commit as the session's stop,
- * with publication's re-run, which finds the copy's commit at the head; the caller checks the head either makes
+ * commit the staged copy where the interlock releases workflow commits, or name the commit and publication's re-run;
+ * the caller checks the head either makes
  */
 async function commitPublicationCopy(checkout: CopyCheckout, copy: PublicationCopy): Promise<PublicationCopyCommitStop | null> {
   const { cwd, exec, workUnit, rerun = [] } = checkout;
   if (!await stagePublicationCopy(checkout, copy)) return null;
   const args = copyCommitArgs(workUnit, copy.path);
-  if ((await resolveCommitInterlock({ cwd, exec })).value !== "manual") {
+  if ((await resolveCommitInterlock({ cwd, exec })).value === "on-workflow") {
     await exec("git", args, { cwd });
     return null;
   }
@@ -147,8 +147,7 @@ export function publicationHeadMoved(workUnit: string): Extract<PublishResult, {
 }
 
 /**
- * under the admission lock, commit the copy where one is owed, then publish the boundary at the head that results; a manual
- * commit interlock stops at that commit instead
+ * under the admission lock, publish the boundary at the copy's commit once the workflow or the session has made it
  */
 export async function publishWithDesignCopy(checkout: CopyCheckout, boundary: SettledBoundary,
   copy: PublicationCopy | null, publish: (published: SettledBoundary, reviewedHead?: string) =>

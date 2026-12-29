@@ -46,7 +46,7 @@ describe("delivery terminal integration handoff", () => {
     const dispatch = packaged.indexOf("**Archive at the merge.**");
     const inline = packaged.indexOf("`with-integration`", dispatch);
     const deferred = packaged.indexOf("`manual`", inline);
-    const landingLink = packaged.indexOf("`payload.landingLink.state`", dispatch);
+    const landingLink = packaged.indexOf("**Finish the merge's effects.**", dispatch);
     expect(dispatch, "The archive follows the confirmed merge").toBeGreaterThan(merge);
     expect(inline).toBeGreaterThan(dispatch);
     expect(deferred).toBeGreaterThan(inline);

@@ -9,6 +9,7 @@ import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { RepositoryGitCommonStatePublisher } from "../../lib/git-common-state.js";
 import { createRawGitExec } from "../../lib/io-context.js";
 import { FrontlineReviewWorkError, namesRetiredReviewWork } from "../../lib/store/kinds/review/stored-frontline.js";
+import { readStopsWithFixWithdrawals, stopNamesCodeFixSet } from "../../lib/store/kinds/review/decision/accepted-stop.js";
 import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../../lib/store/kinds/review/launch/access.js";
 import { reviewOutcomeLaunchRequestId } from "../../lib/store/kinds/review/launch/request-id.js";
 import { createReviewResponsePort } from "../../lib/store/kinds/review/evidence-root-selection/responses.js";
@@ -259,6 +260,8 @@ Promise<LineageReviewComposition> {
     listLiveReviewLaunches(store, workItem), createReviewResponsePort(store, workItem).list(),
   ]);
   const requestIds = reviewLaunchRequestIds(launches.map(launch => launch.value));
+  if (requestIds.size === 0) return { dispositionIds: [], actions: [] };
+  const withdrawals = await readStopsWithFixWithdrawals({ store, owner: workItem, repositoryId: await input.projectId() });
   const approved = responses.outcomes.flatMap(({ value: outcome }) => {
     if (!requestIds.has(reviewOutcomeLaunchRequestId(outcome) ?? "")) return [];
     const evidence = responses.evidence.map(record => record.value).filter(record =>
@@ -266,6 +269,9 @@ Promise<LineageReviewComposition> {
     if (evidence.length === 0) return [];
     const record = composeReviewDispositionRecord(outcome, evidence, workItem);
     if (record.source.kind === "frontline") throw new FrontlineReviewWorkError("unit");
+    const { dispositionSet } = currentApprovedDispositionNode(record).approvedDisposition;
+    const fixes = dispositionSet.findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId);
+    if (withdrawals.some(stop => stopNamesCodeFixSet(stop, "withdrawals", dispositionSet.dispositionSetId, fixes))) return [];
     return [{ approved: record, source: record.source, origin: outcome.target }];
   }).sort((left, right) => left.approved.currentDispositionSetId.localeCompare(right.approved.currentDispositionSetId));
   if (approved.length === 0) return { dispositionIds: [], actions: [] };

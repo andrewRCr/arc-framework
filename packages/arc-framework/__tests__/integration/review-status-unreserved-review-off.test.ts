@@ -1,3 +1,14 @@
+import { randomUUID } from "node:crypto";
+import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
+import { createReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
+import { recordLocalResultConfirmation } from "../../src/lib/store/kinds/review/launch/local-confirmation.js";
+import { reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { recordApprovedAdversarialPass } from "../../src/scripts/review-gate/runtime/adversarial-record-command.js";
+import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { localOutcome } from "../fixtures/review-outcome.js";
+import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { launchSizing } from "../helpers/review-protocol.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -21,7 +32,7 @@ import { seedCriteriaWalk } from "../helpers/store/review-launch.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
-const workUnit = "example";
+const workUnit = SlugSchema.parse("example");
 const headRef = "feat/example";
 const repository = "owner/repo";
 const pullRequest = 42;
@@ -140,13 +151,7 @@ async function retainLocalAttempt({ cwd, configure, exec, baseSha, headSha }: Aw
   await configure("");
 }
 
-it.each([
-  ["without a local attempt", false],
-  ["with a retained local attempt", true],
-] as const)("keeps unreserved design-unit status settled after pre-publication with review off, %s", async (_case, retained) => {
-  const fixture = await singleton(retained ? "delegated-agent" : "");
-  if (retained) await retainLocalAttempt(fixture);
-  else await seedCriteriaWalk(fixture.cwd, fixture.owner);
+async function publishUnreserved(fixture: Awaited<ReturnType<typeof singleton>>) {
   const reviewed = await runHandlerAt(fixture.cwd, () => handleReviewPrePublication(workUnit,
     { selfReview: "settled", changeSet: "-" },
     { readText: async () => JSON.stringify({ changeSetState: "known", ...routingFacts }) },
@@ -155,10 +160,56 @@ it.each([
   expect(JSON.parse(reviewed.stdout)).toMatchObject({ locus: "publication-ready", reservation: null });
   expect(await readStoredSubmissionBoundary(fixture.cwd, workUnit, { owner: fixture.owner }))
     .toMatchObject({ locus: "publication-ready", reservation: null });
-
   await fixture.publishHead();
+}
+
+it.each([
+  ["without a local attempt", false],
+  ["with a retained local attempt", true],
+] as const)("keeps unreserved design-unit status settled after pre-publication with review off, %s", async (_case, retained) => {
+  const fixture = await singleton(retained ? "delegated-agent" : "");
+  if (retained) await retainLocalAttempt(fixture);
+  else await seedCriteriaWalk(fixture.cwd, fixture.owner);
+  await publishUnreserved(fixture);
   const status = await fixture.status();
   expect(status, JSON.stringify(status)).toMatchObject({
     state: "settled", routedObligation: { state: "settled", detail: "No hosted review was reserved across publication." },
   });
+}, 60_000);
+
+it.each(["criteria", "local receipt"] as const)("reports unfinished %s on an unreserved publication until recovery", async interrupted => {
+  const f = await singleton("");
+  const walk = await seedCriteriaWalk(f.cwd, f.owner);
+  await publishUnreserved(f);
+  const context = createReviewCompositionContext({ ...f, workItem: f.owner });
+  const { store, family } = context;
+  if (family.mode !== "stored" || !("artifacts" in walk.value) || f.owner.type !== "work-item" || f.owner.uid === undefined) {
+    throw new Error("Expected a stored singleton review");
+  }
+  const target = await deriveLocalReviewTarget({ ...f, baseRef: "main", repositoryId: await context.projectId() });
+  const { headSha, repositoryId, diffBaseSha } = target;
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({ target, vehicle: { kind: "work-unit", identity: workUnit },
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: f.owner.uid, headSha } }));
+  const requestId = reviewOutcomeLaunchRequestId(outcome);
+  if (requestId === null) throw new Error("Expected a local launch request");
+  const launchId = randomUUID();
+  await createReviewLaunch(store, f.owner, { ...walk.value, id: launchId,
+    recordedAt: new Date(Date.parse(walk.value.recordedAt) + 1).toISOString(), repositoryId, skippedReads: undefined,
+    ...(interrupted === "criteria" ? { criteriaRead: { diffBaseSha, baseTipSha: diffBaseSha } }
+      : { codeRead: { kind: "local", requestId, orderedRead: null, logicalPass: 1, retryGeneration: 0, baseTipSha: diffBaseSha } }),
+  }, []);
+  if (interrupted === "local receipt") await family.ports.outcomes.create(outcome);
+  const pending = await f.status();
+  const expected = interrupted === "criteria" ? { kind: "criteria-read-unfinished", remedy: expect.stringContaining("record it after") }
+    : { kind: "code-read-pending", remedy: expect.stringContaining("arc review local resume") };
+  expect(pending).toMatchObject({ state: "blocked", reason: "review-look-open",
+    routedObligation: { closureBlocker: { launchId, ...expected } } });
+  if (interrupted === "criteria") {
+    const { rubric, pass, report } = adversarialPassFixture("criteria");
+    await recordApprovedAdversarialPass({ schemaVersion: 1, activity: "criteria", workUnit, launchId, rubric, pass, report,
+      stopReason: null, dispositions: [], approvedBy: "test-user", approvedAt: new Date().toISOString() }, { ...f, workItem: f.owner });
+  } else {
+    await recordLocalResultConfirmation(store, f.owner, outcome, new Date().toISOString());
+  }
+  expect(await f.status()).toMatchObject({ state: "settled" });
 }, 60_000);

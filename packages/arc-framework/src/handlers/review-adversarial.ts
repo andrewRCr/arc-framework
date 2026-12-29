@@ -18,6 +18,6 @@ export async function handleReviewAdversarialRecord(source: string,
     dependencies: { ...defaultReviewHandlerBoundary(), ...overrides },
     checkRepository: root => requireReviewRepository(exec, root),
     execute: (request, root) => recordApprovedAdversarialPass(ReviewAdversarialRecordRequestSchema.parse(request),
-      { ...invocation, commandReads, cwd: root, exec }),
+      { ...invocation, commandReads, cwd: root, exec, publicCommand: true }),
   });
 }

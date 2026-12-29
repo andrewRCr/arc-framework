@@ -3,11 +3,17 @@ import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { unwrapReviewRecordResult } from "../../../lib/store/kinds/review/access-shared.js";
 import { readWorkUnit } from "../../../lib/store/lifecycle-write.js";
-import type { OwnerIdentity } from "../../../lib/store/identity.js";
+import { sameOwner, type OwnerIdentity } from "../../../lib/store/identity.js";
+import { SlugSchema } from "../../../lib/kernel/index.js";
+import { RepositoryDeliveryPlanStore, RepositoryDeliveryStateStore } from "../../../lib/delivery/local-stores.js";
+import { DeliveryPlanV1Codec } from "../../../lib/delivery/plan.js";
+import type { DeliveryPlanV1 } from "../../../lib/delivery/schema.js";
+import { validateDeliveryStateAgainstPlan } from "../../../lib/delivery/state.js";
+import { RepositoryGitCommonStatePublisher } from "../../../lib/git-common-state.js";
+import type { Store } from "../../../lib/store/contract.js";
 
 import { readStoredSubmissionBoundary } from "../../../lib/store/kinds/review/integration-boundary/access.js";
 import type { StoredReviewIntegrationBoundary } from "../../../lib/store/kinds/review/integration-boundary/schema.js";
-import { RepositoryDeliveryMemberLookup } from "../hosts/local/delivery-member-lookup.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 
 type SingletonOwner = OwnerIdentity & { type: "work-item"; uid: string };
@@ -67,14 +73,48 @@ export async function readSingletonPublicationOwner(input: ReviewInvocationInput
     throw new ReviewOwnerSelectionError("invalid-input", "Publication requires the exact design-unit generation.",
       { text: "Select the linked design unit, then retry." });
   }
-  unwrapReviewRecordResult(input.store, await readWorkUnit(input.store, name, owner));
-  const delivery = await new RepositoryDeliveryMemberLookup({ ...input, readOnly: true }).resolveReservationRecords(name,
-    baseBranch === "" ? { status: "unestablished" } : { status: "established", ref: `refs/heads/${baseBranch}` });
-  if (delivery.status === "unavailable") {
+  const primary = unwrapReviewRecordResult(input.store, await readWorkUnit(input.store, name, owner));
+  const delivery = await readPrivateDeliveryIntent(input, owner, primary.aliases, baseBranch).catch(() => undefined);
+  if (delivery === undefined) {
     throw new ReviewOwnerSelectionError("corrupt-state", "The design unit's delivery intent is unavailable.",
       { text: "Restore the delivery plan inventory, then retry." });
   }
-  return delivery.status === "absent" ? { ...owner, type: "work-item", uid: owner.uid } : null;
+  return delivery ? null : { ...owner, type: "work-item", uid: owner.uid };
+}
+
+async function readPrivateDeliveryIntent(input: ReviewInvocationInput & ReviewInvocationContext, owner: OwnerIdentity,
+  aliases: readonly string[] | undefined, baseBranch: string): Promise<boolean | undefined> {
+  const publisher = input.reads?.publisher ?? new RepositoryGitCommonStatePublisher(input.exec, input.cwd);
+  const plans = await new RepositoryDeliveryPlanStore(publisher, DeliveryPlanV1Codec).enumerateCurrentReadOnly();
+  if (plans.status === "refused") return undefined;
+  const exact = plans.value.filter(plan => plan.workUnitId === owner.name);
+  if (exact.length > 1) return undefined;
+  const plan = exact[0];
+  if (plan !== undefined) {
+    const state = await new RepositoryDeliveryStateStore(publisher).read(plan.planId);
+    if (state.status === "refused") return undefined;
+    return state.value === null || validateDeliveryStateAgainstPlan(state.value.value, plan).status === "valid" ? true : undefined;
+  }
+  const formerNames = aliases === undefined ? undefined : new Set(aliases);
+  const possible = plans.value.filter(candidate => formerNames?.has(candidate.workUnitId) !== false);
+  return readFormerDeliveryIntent(input.store, possible, owner, baseBranch, aliases !== undefined);
+}
+
+async function readFormerDeliveryIntent(store: Store, plans: readonly DeliveryPlanV1[], owner: OwnerIdentity, baseBranch: string,
+  hasAliasEvidence: boolean): Promise<false | undefined> {
+  if (plans.length === 0) return false;
+  if (baseBranch === "") return undefined;
+  for (const plan of plans) {
+    const found = await store.lookup({ kind: "slug", slug: SlugSchema.parse(plan.workUnitId) });
+    if (found.status === "refused") {
+      if (!hasAliasEvidence && found.refusal.code === "not-found") continue;
+      return undefined;
+    }
+    const { reference } = found.result;
+    // a claimed former name needs repair if it still leads here or is held by a different kind of record
+    if (sameOwner(reference.owner, owner) || (hasAliasEvidence && reference.kind !== "work-item/meta")) return undefined;
+  }
+  return false;
 }
 
 /** bind the standard review lane to one design-unit generation and head */

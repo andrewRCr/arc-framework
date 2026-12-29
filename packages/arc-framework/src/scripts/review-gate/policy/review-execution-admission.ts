@@ -27,6 +27,7 @@ interface StandardExecutionInput {
   readonly expectedSourceId: string;
   readonly expectedNextAction: "local-prepare" | "hosted-request";
   readonly passNumbers?: ReviewPolicyRequest["passNumbers"];
+  readonly heldAdditionalPass?: ReviewPolicyRequest["heldAdditionalPass"];
   readonly judgment?: ReviewLaneJudgment;
   readonly ceilingOverride?: ReviewCeilingOverride;
   readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
@@ -164,6 +165,7 @@ export function assertStandardReviewExecutionAdmission(
     standardReview: input.standardReview,
     completedPasses: input.completedPasses,
     ...(input.passNumbers === undefined ? {} : { passNumbers: input.passNumbers }),
+    ...(input.heldAdditionalPass === undefined ? {} : { heldAdditionalPass: input.heldAdditionalPass }),
     nextPassContext: input.nextPassContext,
     chosenCoverage: input.chosenCoverage,
     attempts: input.attempts,

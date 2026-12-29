@@ -225,7 +225,8 @@ function frozenContainerPlacement(local: ProjectionAdmission["local"], record: S
   const placement = WorkUnitReadPlacementSchema.parse(record.placement);
   if (placement.kind === "backlog") return { ...placement, cohort: (cohort ?? "").split("/").filter(Boolean).map(part => SlugSchema.parse(part)) };
   if (placement.kind === "completed") return placement;
-  const location = local.claim === record.reference.owner.name
+  // an Errand's claim can carry this design unit's slug, so the captured marker has to name a design unit too
+  const location = local.claim === record.reference.owner.name && local.marker?.kind === "current" && local.marker.subject.kind === "work-unit"
     ? { kind: "own" as const, claim: local.claim, layoutActive: local.layoutActive } : { kind: "another" as const, item: "design-unit" as const };
   return { kind: "active", scope: { kind: "project", location } };
 }

@@ -22,6 +22,10 @@ import { TransientIdentityRecordSchema } from "../../../src/lib/errand/identity-
 import { createReviewHarness } from "../../helpers/store/review-harness.js";
 import { createReviewCheckout, reviewBaseTipScript } from "../../helpers/store/review-checkout.js";
 import { seedHostedReviewLaunch } from "../../helpers/store/review-launch.js";
+import { recordOlderHostedAdmission } from "../../helpers/store/hosted-admission.js";
+import { deriveLocalReviewTarget } from "../../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { singletonPublicationLineage } from "../../../src/scripts/review-gate/runtime/singleton-publication.js";
+import { createHostedHandleFixture } from "../../fixtures/hosted-review.js";
 import { resolveReviewRouting } from "../../../src/scripts/review-gate/policy/routing.js";
 import { projectStandardReviewObligation } from "../../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewPolicy, ReviewPolicyCommandRequestSchema, projectReviewPolicyAttempt } from "../../../src/scripts/review-gate/policy/review-policy-driver.js";
@@ -73,11 +77,12 @@ async function fixture(workUnit = false, findings = false, threaded = false, old
     branch, state: "open", savedHead: null, changeRequest: null,
     createdAt: "2026-10-19T12:00:00Z", updatedAt: "2026-10-19T12:00:00Z" });
   if (record.kind !== "errand") throw new Error("Expected ordinary Errand");
-  const primary = workUnit ? await h.seedMeta("example", { branch: null }, { kind: "active" }, {
+  const primary = workUnit ? await h.seedMeta("example", { branch: null, design: ["spec-example.md"], taskList: "tasks-example.md" }, { kind: "active" }, {
     branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
   }) : await h.seedErrand(record);
   const checkout = await createReviewCheckout(h, { script: [
     ...reviewBaseTipScript(base, [head]),
+    { match: ["fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "HEAD"], responses: [{ stdout: head }] },
     { match: ["rev-parse", "--verify", "HEAD^{commit}"], responses: [{ stdout: head }] },
     { match: ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main"], responses: [{ stdout: base }] },
@@ -124,6 +129,8 @@ async function fixture(workUnit = false, findings = false, threaded = false, old
   if (workUnit && !olderBoundary) {
     const owner = primary.reference.owner;
     if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
+    await h.seed(recordReferences["work-item/spec"](owner), "# Design\n");
+    await h.seed(recordReferences["work-item/task-list"](owner), "# Task List\n\n## Success Criteria\n");
     const readiness = deriveReviewReadinessBinding({ singletonFacts: [], inFlight: [],
       subjectOwner: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid } });
     if (readiness.status !== "complete") throw new Error(readiness.condition);
@@ -214,7 +221,7 @@ Reclassify the changed target before continuing.`,
       let output = "";
       await handleReviewPrePublication("example", { selfReview: "settled" }, { resolveRoot: () => checkout.cwd,
         write: text => { output += text; }, setExitCode: () => {} }, undefined, checkout);
-      return JSON.parse(output) as { error: { code: string; message: string } };
+      return JSON.parse(output) as { remedy: { stdin: unknown } };
     },
     removeProject: async () => { lifecycleSuccess(await h.store.write({ action: "remove", reference: projectRecord.reference,
       expected: projectRecord.version, provenance: { verb: "remove", lifecycleAction: "remove" } })); },
@@ -235,6 +242,22 @@ Reclassify the changed target before continuing.`,
 }
 
 
+async function startOlderSingletonRequest(h: Awaited<ReturnType<typeof fixture>>) {
+  const workItem = h.primary.reference.owner;
+  if (workItem.type !== "work-item" || workItem.uid === undefined) throw new Error("Expected a design-unit generation");
+  const reviewTarget = await deriveLocalReviewTarget({ ...h, baseRef: "main", observedBaseTipSha: base, repositoryId: projectId });
+  const { admission: { requirement, lineage } } = createHostedHandleFixture({
+    repositoryId: projectId, reviewTarget, target: h.request.target, provider: h.request.provider,
+    lineage: singletonPublicationLineage(workItem.uid, head), standardReview: h.policyRequest.standardReview,
+  });
+  const { family } = createReviewCompositionContext({ ...h, workItem });
+  await recordOlderHostedAdmission(family.ports.inFlight, h.index, workItem, {
+    repositoryId: projectId, request: h.request, lineage, reviewTarget, requirement, actorIdentity: "123",
+    now: "2026-10-19T12:00:00Z",
+  });
+  return h.run();
+}
+
 it("directs an older singleton hosted request to pre-publication before dispatch", async () => {
   const h = await fixture(true, false, false, true);
   const read = h.store.read.bind(h.store);
@@ -251,10 +274,9 @@ it("continues a hosted request using the exact native await input emitted by pre
   const h = await fixture(true);
   const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
-  await seedHostedReviewLaunch(h.store, h.primary.reference.owner, requested.handle.admission, "2026-10-19T12:00:00Z");
   const pending = await h.pending();
   expect(pending, JSON.stringify(pending)).toMatchObject({ error: { code: "review-in-progress" } });
-  const emitted: unknown = JSON.parse(pending.error.message.split("Exact stdin request: ")[1]!.slice(0, -1));
+  const emitted = pending.remedy.stdin;
   expect(emitted).toMatchObject({ schemaVersion: 1, handle: requested.handle, operationRef: requested.operationRef });
   h.complete();
   expect(await h.awaitResult(emitted)).toMatchObject({ state: "clean", nextAction: "complete", operationRef: requested.operationRef });
@@ -307,7 +329,7 @@ it.each([false, true])("normalizes a retained former name on fresh hosted admiss
 
 async function completedHostedPass(workUnit = false, retainLaunch = false) {
   const h = await fixture(workUnit);
-  const requested = HostedRequestCommandResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(workUnit ? await startOlderSingletonRequest(h) : await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   h.complete();
   expect(await h.awaitResult(requested.action)).toMatchObject({ state: "clean" });
@@ -382,7 +404,8 @@ it("records a hosted additional grant with the active identity and relays its re
 it("refuses a singleton hosted request carrying an additional grant from an older producer", async () => {
   const h = await completedHostedPass(true);
   const version = lifecycleSuccess(await h.store.version());
-  const raw = await h.runRequest({ ...h.request, additionalPassAuthorization: h.additionalPassAuthorization });
+  const raw = await h.runRequest({ ...h.request,
+    additionalPassAuthorization: { ...h.additionalPassAuthorization, completedPasses: 0 } });
   expect(raw, JSON.stringify(raw)).toMatchObject({ error: { message: expect.stringContaining("older review") },
     remedy: { text: expect.stringContaining("fresh review") } });
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
@@ -539,7 +562,7 @@ it("passes over an owner-index entry written before the flip and indexes the req
 
 it("retains a branch-linked Work Unit UID through default hosted continuation after slug reuse", async () => {
   const h = await fixture(true);
-  const raw = await h.run();
+  const raw = await startOlderSingletonRequest(h);
   expect(raw, JSON.stringify(raw)).toMatchObject({ state: "requested", nextAction: "await" });
   const requested = HostedRequestCommandResultSchema.parse(raw);
   if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(requested));

@@ -87,6 +87,10 @@ it("runs no file check when every file the range changed came in unchanged throu
   expect(human.exitCode, human.stderr).toBe(0);
   expect(human.stdout).toContain("files: not selected [enforcement] (every changed file was merged in unchanged)");
   expect(human.stdout.split(/\r?\n/u)).toContain("Not checked, merged in unchanged: 1 file");
+  const checked = await runArc(["check", "new-head", "--from", base, "--json"], root);
+  expect(checked.exitCode, checked.stdout + checked.stderr).toBe(0);
+  const tree = await git(root, ["rev-parse", "HEAD^{tree}"]);
+  expect(readFixCheckEvidence(JSON.parse(checked.stdout), tree, base)).toEqual({ reference: `arc-check:new-head:${tree}` });
 });
 
 it("proves a fix when the range selects its check and excludes files brought in unchanged", async () => {

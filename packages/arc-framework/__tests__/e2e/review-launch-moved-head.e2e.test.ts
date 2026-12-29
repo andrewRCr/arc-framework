@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { access, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostedCheckout, maxPasses, requestResult, slug, testTimeout } from "../helpers/hosted-admission-e2e.js";
-import { invoke, localPrepareRequest } from "../helpers/review-protocol.js";
+import { invoke, launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { runArc, runArcWithStdin } from "./helpers.js";
 import { RecordedReviewLaunchEnvelopeSchema } from "../../src/scripts/review-gate/core/review-launch-command-schema.js";
@@ -39,6 +39,48 @@ it("admits a complete hosted read on the moved head with the earlier marks and r
   await witnessAfterAnotherMove(f, launch.sizedAt, original.marks);
 }, testTimeout);
 
+it("records fresh marks when a holding stop excuses an undispatched hosted read", async () => {
+  const f = await hostedCheckout(undefined, maxPasses, "singleton", "codex-pr");
+  const argv = ["review", "launch", "-", "--json"];
+  const unavailable = { criteriaReaderUnavailable: true } as const;
+  const initial = await f.launchInput();
+  expect(await invoke(f.cwd, argv, { ...initial, ...unavailable, purpose: "criteria-walk" }))
+    .toMatchObject({ state: "recorded" });
+  await writeFile(join(f.cwd, "change.ts"), "export const value = false;\n");
+  await f.git("commit", "-am", "Move before a read");
+  const headSha = await f.git("rev-parse", "HEAD");
+  const next = await f.launchInput(headSha);
+  expect(await invoke(f.cwd, argv, { ...next, ...unavailable, marks: [] })).toMatchObject({
+    payload: { criteriaMarks: "re-mark-after-read", launch: { owedCodeRead: { sources: ["codex-pr"] } } },
+  });
+  const offered = await f.stop({ schemaVersion: 1, action: "offer" });
+  expect(offered.exitCode, offered.stdout + offered.stderr).toBe(0);
+  const accepted = await f.stop({ schemaVersion: 1, action: "accept",
+    offerReference: JSON.parse(offered.stdout).payload.offerReference,
+    judgment: { mode: "owner-accepted", covers: "The hosted look.", reason: "Accept the unavailable read." } });
+  expect(JSON.parse(accepted.stdout), accepted.stdout + accepted.stderr).toMatchObject({ state: "owner-accepted" });
+  expect(await invoke(f.cwd, argv, { ...next, purpose: "marks-only" })).toMatchObject({
+    state: "recorded", payload: { criteriaMarks: "re-marked" },
+  });
+}, testTimeout);
+
+it.each([
+  { review: "off", sources: "", exitCode: 0, result: { state: "recorded", payload: { criteriaMarks: "re-marked" } } },
+  { review: "on", sources: "codex-pr", exitCode: 1, result: { error: { code: "invalid-input" } } },
+])("takes new marks at a moved head with code review $review", async ({ sources, exitCode, result }) => {
+  const f = await hostedCheckout(undefined, maxPasses, "singleton", sources);
+  const argv = ["review", "launch", "-", "--json"];
+  await invoke(f.cwd, argv, { ...await f.launchInput(), purpose: "criteria-walk", criteriaReaderUnavailable: true });
+  for (const value of ["false", "null"]) {
+    await writeFile(join(f.cwd, "change.ts"), `export const value = ${value};\n`);
+    await f.git("commit", "-am", "Change the published code");
+    const headSha = await f.git("rev-parse", "HEAD");
+    const marked = await runArcWithStdin(argv, f.cwd, JSON.stringify({ ...await f.launchInput(headSha), purpose: "marks-only" }));
+    expect(marked.exitCode, marked.stdout + marked.stderr).toBe(exitCode);
+    expect(JSON.parse(marked.stdout)).toMatchObject(result);
+  }
+}, testTimeout);
+
 it("keeps marks on an ordered local launch prepared directly after a moved head", async () => {
   const f = await hostedCheckout(undefined, maxPasses, "singleton", "codex-pr, delegated-agent");
   const original = await f.launchInput();
@@ -59,9 +101,13 @@ it("keeps marks on an ordered local launch prepared directly after a moved head"
   });
 }, testTimeout);
 
-it("records no criteria marks in an Errand's launched review", async () => {
-  const f = await hostedCheckout();
-  requestResult(await f.request({ launch: await f.launchInput() }));
+it("launches an Errand with derived sizing and records no criteria marks", async () => {
+  const f = await hostedCheckout("base-advances-cleanly");
+  const explicit = await f.launchInput();
+  const sized = await invoke(f.cwd, ["review", "changeset", "resolve", "-"], { schemaVersion: 1, forLaunch: true });
+  expect(sized).toMatchObject({ payload: { target: { baseRef: "main", diffBaseSha: f.mergeBase, headSha: f.headSha } } });
+  expect(launchSizing(sized).sizedAt).toEqual(explicit.sizedAt);
+  requestResult(await f.request({ launch: { ...explicit, ...launchSizing(sized) } }));
   const value = (await f.launches()).at(0)?.value;
   expect(value).toMatchObject({ binding: { kind: "errand", headSha: f.headSha }, codeRead: { kind: "hosted" } });
   expect(value).not.toHaveProperty("criteria");

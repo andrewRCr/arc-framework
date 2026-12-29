@@ -31,7 +31,6 @@ import {
   continuation,
   invoke,
   localPrepareRequest,
-  nameFixtureReviewInLaunch,
   prepareLocal,
   seedReviewWorkUnit,
   type LocalPreparePayload,
@@ -268,11 +267,7 @@ describe("built review protocol", () => {
       state: "terminal-operation", nextAction: "rerun-review",
     });
 
-    const fresh = await invoke(root, ["review", "local", "prepare", "-", "--json"], {
-      ...localPrepareRequest(), evaluatorIdentity: "reviewer-2",
-    });
-    expect(fresh).toMatchObject({ state: "ready", nextAction: "launch-review" });
-    const replacement = fresh.payload as LocalPreparePayload;
+    const replacement = await prepareLocal(root, undefined, "reviewer-2");
     expect(replacement.operationId).not.toBe(prepared.operationId);
     expect(replacement.target).toEqual(prepared.target);
     expect(replacement.request.evaluatorIdentity).toBe("reviewer-2");
@@ -312,7 +307,6 @@ describe("built review protocol", () => {
     });
     expect(reduced).toMatchObject({ state: "findings", nextAction: "respond" });
     const responseSource = (reduced.payload as ReductionFindingsPayload).responseSource;
-    await nameFixtureReviewInLaunch(root, prepared.operationId);
     const request = {
       schemaVersion: 1,
       source: responseSource,

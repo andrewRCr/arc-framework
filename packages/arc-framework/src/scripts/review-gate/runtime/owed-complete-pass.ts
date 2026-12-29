@@ -42,13 +42,20 @@ StandardReviewObligationProjection | undefined {
 /** a complete pass still owed, with its terms, the project's sources in order and the launch standing at the head, if any */
 export interface OwedCompletePass { terms: StandardReviewObligationProjection; sources: readonly string[]; launchId?: string }
 
-/** the outcome of the complete pass a closure's bar starts from */
-async function readBarProducer(input: { store: Store; owner: OwnerIdentity; closure: ReviewClosure }): Promise<ReviewOutcome | undefined> {
-  const producerId = input.closure.codeBar?.completeProducerId;
+/** the outcome of the complete pass a closure's bar starts from, or of the pass the caller names where it has no bar */
+async function readBarProducer(input: { store: Store; owner: OwnerIdentity; closure: ReviewClosure; lastProducerId?: string }):
+Promise<ReviewOutcome | undefined> {
+  const producerId = input.closure.codeBar?.completeProducerId ?? input.lastProducerId;
   if (producerId === undefined) return undefined;
   const listing = await createReviewOutcomePort(input.store, input.owner).list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
   return listing.records.find(({ value }) => value.attemptId === producerId)?.value;
+}
+
+/** read the terms the credited complete pass ran under, or the lane's last one after a stop, which later work on the lane keeps */
+export async function readCreditedPassTerms(input: Parameters<typeof readBarProducer>[0]): Promise<StandardReviewObligationProjection | undefined> {
+  const complete = await readBarProducer(input);
+  return complete === undefined ? undefined : producerReviewTerms(complete);
 }
 
 /**

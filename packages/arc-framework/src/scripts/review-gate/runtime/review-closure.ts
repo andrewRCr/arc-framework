@@ -33,7 +33,7 @@ import { readAcceptedStopComparison, readAttestedLocalFailure } from "./accepted
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import {
-  readStoppedHostedLaunches, readStopsWithFixWithdrawals, stopNamesCodeFixSet, withdrawnCriteriaFixes, type AcceptedStopChoice,
+  readStoppedReviewLaunches, readStopsWithFixWithdrawals, stopNamesCodeFixSet, withdrawnCriteriaFixes, type AcceptedStopChoice,
 } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
@@ -42,6 +42,9 @@ import { laterReadRemedy, REVIEW_SOURCE_CAPABILITIES, runnableReviewSources, run
   from "../policy/review-source-eligibility.js";
 import { compareStandingReviewEvidence } from "./standing-review-comparison.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
+import { owesCriteriaMarks } from "./landing-reads.js";
+import { criteriaStandSince, isCriteriaWalkLaunch } from "./review-launch-amendment.js";
+import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-source.js";
 import { owedCompletePassTerms } from "./owed-complete-pass.js";
 
 const OWED_COMPLETE_PASS = "The last complete pass and its fixes' reads found something critical or major. Run another complete pass at "
@@ -269,7 +272,7 @@ async function readPerformedFixClosure(input: ClosureInput, code: CodeClosure, r
     return { blockers: [] };
   }
   const standing = await readLatestReviewStartingPoint({ ...input, outcomes });
-  const source = closureLaterSource(input, sources);
+  const source = closureLaterRead(input, sources);
   const next = await codeFixReadRemedy(input, standing, settings["branch.base"], headSha, singleton, source);
   return { blockers: next === null ? [] : unread.map(({ fact, findings }) =>
     ({ ...fact, ...next, findingIds: [...findings], kind: "code-fix-read-owed" })) };
@@ -313,12 +316,12 @@ async function hasCompletedFixRead(input: ClosureInput, fix: CodeFix, reads: Cod
 }
 
 async function codeFixReadRemedy(input: ClosureInput, standing: Awaited<ReturnType<typeof readLatestReviewStartingPoint>>,
-  baseRef: string, headSha: string, singleton: boolean, laterRead: LaterReviewSource):
+  baseRef: string, headSha: string, singleton: boolean, { laterRead, remedy }: LaterRead):
 Promise<{ remedy: string; laterRead?: LaterReviewSource } | null> {
   if (standing.kind === "unavailable") return { remedy: `${standing.detail} Restore the reviewed commits, then retry.` };
   const rerun = { laterRead, remedy: laterRead.kind === "local"
     ? "Use arc review local prepare for the code fix's read at the current head, or obtain an Owner-accepted stop."
-    : laterReadRemedy(laterRead) };
+    : remedy };
   if (standing.startingPoint === null) return rerun;
   const verdict = await compareReviewToHead({ ...input, rawExec: input.reads?.rawExec(), currentHeadSha: headSha, startingPoint: standing.startingPoint,
     baseTipSha: input.baseTipSha ?? await (input.readObservedBaseTip?.() ?? readLocalReviewBaseTip({ ...input, baseRef })),
@@ -328,9 +331,16 @@ Promise<{ remedy: string; laterRead?: LaterReviewSource } | null> {
   return verdict.kind === "reconcile-first" ? { remedy: verdict.remedy } : rerun;
 }
 
-function closureLaterSource(input: ClosureInput, sources: readonly string[]): LaterReviewSource {
-  return selectLaterReviewSource({ sources, hasPullRequest: input.hasPullRequest ?? input.act === "merge",
+interface LaterRead { laterRead: LaterReviewSource; remedy: string }
+
+/** the reader of an owed read with its ways on, which name the pull request's reviewer before there is a pull request to run it on */
+function closureLaterRead(input: ClosureInput, sources: readonly string[]): LaterRead {
+  const laterRead = selectLaterReviewSource({ sources, hasPullRequest: input.hasPullRequest ?? input.act === "merge",
     localCodeReaderUnavailable: input.localCodeReaderUnavailable });
+  const unopened = laterRead.kind === "accepted-stop" && sources.some(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
+  return { laterRead, remedy: unopened ? "No local reader can run the owed read. Leave it to the pull request's reviewer by recording "
+    + "arc review launch - with localCodeReaderUnavailable: true, or obtain an Owner-accepted stop through arc review stop."
+    : laterReadRemedy(laterRead) };
 }
 
 function responseBlockers(launch: ReviewLaunch, outcome: ReviewOutcome, approval: ReviewEvidence | undefined): ReviewClosure["blockers"] {
@@ -362,12 +372,13 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   const headSha = input.observedHeadSha ?? await readHead();
   const expectedHead = input.expectedHeadSha ?? input.stopComparison?.currentHeadSha;
   if (expectedHead !== undefined && expectedHead !== headSha) throw closureHeadMoved();
-  const stoppedHostedLaunches = await readStoppedHostedLaunches(input, launches);
+  const stoppedLaunches = await readStoppedReviewLaunches(input, launches);
   const pending = await readPendingCodeLooks({ ...input, ...context, ports: context.family.ports, readHead },
-    input.repositoryId, looks, headSha, stoppedHostedLaunches);
+    input.repositoryId, looks, headSha, stoppedLaunches);
   const withdrawals = launches.length === 0 ? [] : await readStopsWithFixWithdrawals(input);
-  const [criteria, code] = await Promise.all([
+  const [criteria, code, failure] = await Promise.all([
     readCriteriaBlockers(input, launches, withdrawals), readCodeBlockers(input, launches, headSha, withdrawals),
+    failedLocalReviewBlockers(input, headSha),
   ]);
   const routes = input.ownerAccepted === true ? { blockers: [] }
     : await readRoutedClosure(input, launches, context.family.ports.outcomes, input.act);
@@ -376,23 +387,47 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   const singleton = await readLiveReviewVehicle(input.store, input.owner) === "singleton";
   const fixes = await readPerformedFixClosure(input, code, routed, context.family.ports.outcomes, headSha, singleton);
   const comparison = await readComparisonClosure(input, routed, context.family.ports.outcomes, headSha, singleton);
-  if (await readHead() !== headSha) throw closureHeadMoved();
   const codeBar = readCreditedCodeBar(code, comparison);
-  return { ...routed, ...fixes, comparison: comparison.comparison, creditedLook: comparison.creditedLook, acceptedStop: input.stopComparison?.acceptedStop,
+  const acceptedStop = input.stopComparison?.acceptedStop;
+  const marks = await criteriaMarksBlockers(input, singleton, launches, headSha, { comparison: comparison.comparison, acceptedStop });
+  if (await readHead() !== headSha) throw closureHeadMoved();
+  return { ...routed, ...fixes, comparison: comparison.comparison, creditedLook: comparison.creditedLook, acceptedStop,
     ...(codeBar === undefined ? {} : { codeBar }),
-    blockers: [...pending.blockers, ...criteria, ...code.blockers, ...routed.blockers, ...fixes.blockers,
-      ...comparison.blockers, ...await owedPassBlockers(input, code, codeBar, headSha)],
+    blockers: [...pending.blockers, ...criteria, ...code.blockers, ...failure, ...routed.blockers, ...fixes.blockers,
+      ...comparison.blockers, ...await owedPassBlockers(input, code, codeBar, headSha), ...marks],
     ...(pending.cancelled === undefined ? {} : { cancelled: pending.cancelled }),
     retired: [...pending.retired, ...code.retired] };
+}
+
+async function criteriaMarksBlockers(input: ClosureInput, singleton: boolean, launches: readonly ReviewLaunch[], headSha: string,
+  closure: Pick<ReviewClosure, "acceptedStop" | "comparison">): Promise<ReviewClosure["blockers"]> {
+  if (input.act === undefined || !singleton) return [];
+  const last = currentLaunchIntents(launches).filter(isCriteriaWalkLaunch).at(-1);
+  if (last === undefined) return [{ kind: "criteria-launch-required", headSha,
+    remedy: "Record the author's criteria walk with arc review launch -, then retry." }];
+  const { branch } = await readReviewLaunchHead(input);
+  const { basis } = await readReviewLaunchSource({ ...input, projectId: () => Promise.resolve(input.repositoryId) }, branch);
+  if (basis.kind !== "singleton" || basis.owner.type !== "work-item" || input.owner.type !== "work-item"
+    || basis.owner.uid !== input.owner.uid) {
+    throw new ReviewOwnerSelectionError("invalid-input", "The checkout does not select the design unit whose marks are being checked.",
+      { text: "Use the design unit's linked checkout and retry." });
+  }
+  if (!await criteriaStandSince(input.store, input.owner, basis.artifacts)(last)) {
+    return [{ kind: "criteria-launch-required", launchId: last.id, headSha,
+      remedy: "The design or its criteria changed since the last marking. Record the current marks with arc review launch -, then retry." }];
+  }
+  return input.act !== "merge" || !owesCriteriaMarks(last, headSha, closure) ? [] : [{
+    kind: "criteria-marks-owed", launchId: last.id, headSha,
+    remedy: "Every criterion is owed a new mark at this head. Run arc review launch - as a marks-only launch, then retry.",
+  }];
 }
 
 function readCreditedCodeBar(code: CodeClosure, comparison: Omit<ReviewClosure, "retired">): ReviewClosure["codeBar"] {
   const throughProducerId = comparison.creditedLook?.producerId;
   if (throughProducerId === undefined) return undefined;
-  const looks = new Map(code.concluded.map(look => [look.outcome.attemptId, look]));
-  const through = looks.get(throughProducerId);
-  if (through === undefined || code.concluded.some(({ outcome }) => outcome.logicalPass > through.outcome.logicalPass
-    && outcome.hosted?.sealedResult?.completion?.kind === "refused-completion")) return undefined;
+  const looks = new Map(code.concluded
+    .filter(({ outcome }) => outcome.hosted?.sealedResult?.completion?.kind !== "refused-completion")
+    .map(look => [look.outcome.attemptId, look]));
   let critical = 0;
   let major = 0;
   let localFixReads = false;
@@ -461,11 +496,17 @@ function comparisonActBlockers(input: ClosureInput, routes: Omit<ReviewClosure, 
   if (comparison.kind === "none" && expectsRead && runnableReviewSources(sources, input.localCodeReaderUnavailable).length === 0) {
     return [unreadableFirstLook(headSha)];
   }
+  const later = closureLaterRead(input, sources);
   const blocker = ended?.kind === "ended" && ended.next === "complete-pass"
-    ? { kind: "code-read-owed" as const, headSha,
-      remedy: "Run arc review local prepare for a complete pass at this head, then retry." }
-    : comparisonBlocker(comparison, headSha, expectsRead, closureLaterSource(input, sources));
+    ? firstPassAfterStop(headSha, later)
+    : comparisonBlocker(comparison, headSha, expectsRead, later);
   return blocker === null ? [] : [blocker];
+}
+
+function firstPassAfterStop(headSha: string, { laterRead, remedy }: LaterRead): ReviewClosure["blockers"][number] {
+  return { kind: "code-read-owed", headSha, laterRead, remedy: laterRead.kind === "local"
+    ? "Run arc review local prepare for a complete pass at this head, then retry."
+    : remedy };
 }
 
 /** a required first look no configured reader can run, whose only exit is an accepted stop */
@@ -533,17 +574,17 @@ function unavailableComparisonBlocker(
 }
 
 function comparisonBlocker(comparison: NonNullable<ReviewClosure["comparison"]>, headSha: string, expectsRead: boolean,
-  laterRead?: LaterReviewSource):
+  later?: LaterRead):
 ReviewClosure["blockers"][number] | null {
   switch (comparison.kind) {
     case "carries": return null;
     case "none": return expectsRead ? { kind: "code-read-owed", headSha,
       remedy: "Run arc review local prepare for the required code read at this head, then retry." } : null;
     case "difference":
-    case "conflicted-reapplication": return { kind: "code-read-owed", headSha, laterRead,
-      remedy: laterRead === undefined || laterRead.kind === "local"
+    case "conflicted-reapplication": return { kind: "code-read-owed", headSha, laterRead: later?.laterRead,
+      remedy: later === undefined || later.laterRead.kind === "local"
         ? "Run arc review local prepare to read the difference and any conflicted paths from the last credited review, then retry."
-        : laterReadRemedy(laterRead) };
+        : later.remedy };
     case "reconcile-first": return { kind: "base-reconcile-owed", headSha, remedy: comparison.remedy };
     case "could-not-run": return unavailableComparisonBlocker(comparison, headSha);
   }
@@ -558,17 +599,14 @@ export async function readActReviewClosure(input: ClosureInput & {
   const ownerAccepted = stopComparison?.acceptedStop.kind === "holds" || await readLegacyPublicationReplayStop(input);
   const reservation = input.reservation === undefined ? input.boundary?.reservation : input.reservation;
   const hostedReservationHead = reservation?.target.kind === "pinned-head" ? reservation.target.headSha : undefined;
-  return readAcceptedActClosure({ ...input, stopComparison, ownerAccepted, hostedReservationHead });
+  return readReviewClosure({ ...input, stopComparison, ownerAccepted, hostedReservationHead });
 }
 
-async function readAcceptedActClosure(input: ClosureInput): Promise<ReviewClosure> {
-  const closure = await readReviewClosure(input);
-  if (input.stopComparison?.acceptedStop.kind !== "holds" || input.expectsCodeRead === false) return closure;
-  const headSha = input.stopComparison.currentHeadSha;
+async function failedLocalReviewBlockers(input: ClosureInput, headSha: string): Promise<ReviewClosure["blockers"]> {
+  if (input.act === undefined || input.expectsCodeRead === false) return [];
   const failure = await readAttestedLocalFailure({ ...input, headSha });
-  if (failure === undefined) return closure;
-  return { ...closure, blockers: [...closure.blockers, { kind: "code-read-owed", headSha,
-    remedy: "Resolve the failed local review before retrying this act." }] };
+  return failure === undefined ? [] : [{ kind: "code-read-owed", headSha,
+    remedy: "Resolve the failed local review before retrying this act." }];
 }
 
 async function readLegacyPublicationReplayStop(input: Parameters<typeof readActReviewClosure>[0]): Promise<boolean> {
@@ -584,7 +622,7 @@ async function readLegacyPublicationReplayStop(input: Parameters<typeof readActR
 /** read the singleton's closure and recorded stop at landing */
 export async function readSingletonLandingClosure(input: ClosureInput & { workUnit: string }): Promise<ReviewClosure> {
   const stopComparison = await readAcceptedStopComparison({ ...input, headSha: input.expectedHeadSha });
-  return readAcceptedActClosure({ ...input, stopComparison, ownerAccepted: stopComparison?.acceptedStop.kind === "holds" });
+  return readReviewClosure({ ...input, stopComparison, ownerAccepted: stopComparison?.acceptedStop.kind === "holds" });
 }
 
 async function readRoutedClosure(input: ClosureOwner, launches: readonly ReviewLaunch[],

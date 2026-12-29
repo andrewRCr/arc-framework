@@ -31,4 +31,7 @@ export function validateReviewEvidenceContent(value: ReviewEvidence, context: z.
   if (value.policyProjectionPending === true && (value.performance !== undefined || value.successorDispositionSetId !== null)) {
     fail("pending policy projection cannot carry performance or a successor");
   }
+  if (value.heldPassPending === true && value.policyProjectionPending !== true) {
+    fail("a pending held pass requires a pending policy projection");
+  }
 }

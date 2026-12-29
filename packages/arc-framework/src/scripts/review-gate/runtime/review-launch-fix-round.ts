@@ -2,7 +2,7 @@
  * carry a fix round into the next launch, which writes the round's answers once.
  *
  * the round names its criteria fixes and the Owner's answers for a published singleton's fixes; the launch derives its
- * criteria fix read and witness and its post-publication answers from them. A launch that already holds the answers
+ * criteria fix read and witness and its post-publication answers from them. A launch that already holds the approval's answers
  * at this head is the same launch, replayed; one anywhere else, or an accepted stop that holds them, ended the round.
  *
  * @module
@@ -15,9 +15,9 @@ import { readAcceptedStop } from "../../../lib/store/kinds/review/decision/accep
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { createReviewEvidencePort } from "../../../lib/store/kinds/review/evidence/access.js";
 import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
-import type { ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
+import type { ReviewFixRoundApproval, ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { StoredReviewFact } from "../core/ports.js";
-import { parseReviewFixRound, type ReviewFixRound } from "../core/review-fix-round.js";
+import { fixRoundApproval, parseReviewFixRound, type ReviewFixRound } from "../core/review-fix-round.js";
 import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
@@ -25,7 +25,8 @@ import type { AcceptedStopOffer } from "../../../lib/store/kinds/review/decision
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 
 type LaunchInput = ReviewInvocationInput & ReviewInvocationContext;
-type Carried = { request: ReviewLaunchRequest; recorded?: StoredReviewFact<ReviewLaunch> };
+type Carried = { request: ReviewLaunchRequest; approval?: ReviewFixRoundApproval; recorded?: StoredReviewFact<ReviewLaunch> };
+type RoundLaunch = { target: ReviewTarget; answers: ReviewLaunchRequest["postPublicationFixes"]; requestId?: string };
 
 function refused(condition: string, text: string): ReviewOwnerSelectionError {
   return new ReviewOwnerSelectionError("invalid-input", condition, { text });
@@ -73,6 +74,22 @@ function derivedAnswers(request: ReviewLaunchRequest, round: ReviewFixRound): Re
   return answers.length === 0 ? undefined : answers;
 }
 
+function namesRound(launch: ReviewLaunch, answers: ReviewLaunchRequest["postPublicationFixes"],
+  approval: ReviewFixRoundApproval | undefined): boolean {
+  if (!("postPublicationFixes" in launch)) return false;
+  return launch.fixRoundApproval === undefined || approval === undefined
+    ? isDeepStrictEqual(launch.postPublicationFixes, answers)
+    : isDeepStrictEqual(launch.fixRoundApproval, approval);
+}
+
+function offerNamesRound(offer: AcceptedStopOffer, round: ReviewFixRound): boolean {
+  const { code, criteria } = round;
+  return sameOwner(round.owner, offer.owner) && round.repositoryId === offer.repositoryId
+    && (code === undefined || offer.fixes.some(fix => fix.kind === "code" && fix.dispositionSetId === code.dispositionSetId))
+    && (criteria === undefined || offer.fixes.some(fix => fix.kind === "criteria" && fix.pass === criteria.pass
+      && criteria.findingIds.every(id => fix.findingIds.includes(id))));
+}
+
 /**
  * the launch the round's answers were already written by, or an end the round already reached.
  *
@@ -80,19 +97,25 @@ function derivedAnswers(request: ReviewLaunchRequest, round: ReviewFixRound): Re
  * restart after its write replays it; once a later launch or another head follows, the round has ended.
  */
 async function priorWrite(input: LaunchInput, owner: ReviewLaunchBasis["owner"], round: ReviewFixRound,
-  target: ReviewTarget): Promise<StoredReviewFact<ReviewLaunch> | undefined> {
+  launch: RoundLaunch): Promise<StoredReviewFact<ReviewLaunch> | undefined> {
   const { answers } = round;
   if (answers === undefined) return undefined;
   const live = input.reads?.live ?? input.store;
   const launches = await listReviewLaunches(live, owner);
-  const prior = launches.find(({ value }) => "postPublicationFixes" in value && isDeepStrictEqual(value.postPublicationFixes, answers));
+  const approval = fixRoundApproval(round);
+  const { target, requestId } = launch;
+  const prior = launches.find(({ value }) => value.repositoryId === target.repositoryId && namesRound(value, answers, approval));
   const ended = "Launch without the fixRound; its answers are recorded once.";
   if (prior !== undefined) {
-    if (launches.at(-1) === prior && launchHead(prior.value) === target.headSha) return prior;
-    throw refused(`The fix round has ended: launch ${prior.value.id} recorded its answers at ${launchHead(prior.value)}.`, ended);
+    const { value } = prior;
+    if (launches.at(-1) === prior && launchHead(value) === target.headSha
+      && (requestId === undefined || value.codeRead?.requestId === requestId)
+      && "postPublicationFixes" in value && isDeepStrictEqual(value.postPublicationFixes, launch.answers)) return prior;
+    throw refused(`The fix round has ended: launch ${value.id} recorded its answers at ${launchHead(value)}.`, ended);
   }
   const stop = await readAcceptedStop({ store: live, owner, repositoryId: target.repositoryId });
-  if (stop !== undefined && isDeepStrictEqual(stop.value.choice.postPublicationFixes, answers)) {
+  if (stop !== undefined && offerNamesRound(stop.value.choice.offer, round)
+    && isDeepStrictEqual(stop.value.choice.postPublicationFixes, answers)) {
     throw refused(`The fix round has ended: the accepted stop at ${stop.value.subject.headSha} recorded its answers.`, ended);
   }
   return undefined;
@@ -105,7 +128,7 @@ async function priorWrite(input: LaunchInput, owner: ReviewLaunchBasis["owner"],
  * caller gives for a fix the round does not carry.
  */
 export async function carryFixRound(submitted: ReviewLaunchRequest, input: LaunchInput,
-  basis: ReviewLaunchBasis, target: ReviewTarget): Promise<Carried> {
+  basis: ReviewLaunchBasis, target: ReviewTarget, requestId?: string): Promise<Carried> {
   if (submitted.fixRound === undefined) return { request: submitted };
   const round = parseReviewFixRound(submitted.fixRound);
   if (!sameOwner(round.owner, basis.owner) || round.repositoryId !== target.repositoryId) {
@@ -118,8 +141,8 @@ export async function carryFixRound(submitted: ReviewLaunchRequest, input: Launc
   const request = { ...submitted,
     ...(postPublicationFixes === undefined ? {} : { postPublicationFixes }),
     ...(criteria === undefined ? {} : { criteriaFixesOf: criteria.pass, criteriaFixWitness: criteria }) };
-  const recorded = await priorWrite(input, basis.owner, round, target);
-  return recorded === undefined ? { request } : { request, recorded };
+  const recorded = await priorWrite(input, basis.owner, round, { target, answers: postPublicationFixes, requestId });
+  return { request, approval: round.answers === undefined ? undefined : fixRoundApproval(round), recorded };
 }
 
 /**
@@ -132,14 +155,7 @@ export function fixRoundStopAnswers(fixRound: string | undefined, offer: Accepte
   given: ReviewLaunchRequest["postPublicationFixes"]): ReviewLaunchRequest["postPublicationFixes"] {
   if (fixRound === undefined) return given;
   const round = parseReviewFixRound(fixRound);
-  const offered = (kind: "code" | "criteria", matches: (fix: AcceptedStopOffer["fixes"][number]) => boolean) =>
-    offer.fixes.some(fix => fix.kind === kind && matches(fix));
-  const ownOffer = sameOwner(round.owner, offer.owner) && round.repositoryId === offer.repositoryId
-    && (round.code === undefined || offered("code", fix => "dispositionSetId" in fix
-      && fix.dispositionSetId === round.code?.dispositionSetId))
-    && (round.criteria === undefined || offered("criteria", fix => "pass" in fix && fix.pass === round.criteria?.pass
-      && round.criteria.findingIds.every(id => fix.findingIds.includes(id))));
-  if (!ownOffer) {
+  if (!offerNamesRound(offer, round)) {
     throw refused("The fix round names fixes or an owner this stop's offer does not.",
       "Accept the offer the round's own release printed, with that round's fixRound.");
   }
@@ -152,10 +168,10 @@ export function fixRoundStopAnswers(fixRound: string | undefined, offer: Accepte
 
 /** a stop records the round's answers only where no launch already holds them */
 export async function requireUnlaunchedAnswers(store: LaunchInput["store"], owner: ReviewLaunchBasis["owner"],
-  answers: ReviewLaunchRequest["postPublicationFixes"]): Promise<void> {
+  answers: ReviewLaunchRequest["postPublicationFixes"], fixRound?: string): Promise<void> {
   if (answers === undefined) return;
-  const prior = (await listReviewLaunches(store, owner)).find(({ value }) => "postPublicationFixes" in value
-    && isDeepStrictEqual(value.postPublicationFixes, answers));
+  const approval = fixRound === undefined ? undefined : fixRoundApproval(parseReviewFixRound(fixRound));
+  const prior = (await listReviewLaunches(store, owner)).find(({ value }) => namesRound(value, answers, approval));
   if (prior === undefined) return;
   throw refused(`The fix round has ended: launch ${prior.value.id} recorded its answers at ${launchHead(prior.value)}.`,
     "Accept the stop without the fixRound; its answers are recorded once.");

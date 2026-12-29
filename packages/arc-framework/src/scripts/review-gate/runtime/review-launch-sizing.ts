@@ -7,20 +7,21 @@ import { sameOwner } from "../../../lib/store/identity.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { DeliveryBindingLookup } from "../core/delivery-binding-lookup.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
+import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
 import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
+import type { ReviewTargetCoordinates } from "../core/review-target-coordinates.js";
 import { deriveLocalReviewTargetFromCoordinates, readLocalReviewBaseTip, resolveObservedReviewDiffBase } from "../hosts/local/repository-target.js";
 import { resolveReviewChunkingCommand } from "../policy/review-chunking-command.js";
-import type { resolveReviewLaunchInvocation, ReviewInvocationInput } from "./invocation.js";
+import type { resolveReviewLaunchInvocation, ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 import { readCommittedReviewDifference } from "./local-ordered-read.js";
 import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-source.js";
 
 type LaunchInput = ReviewInvocationInput & ReturnType<typeof resolveReviewLaunchInvocation>;
 type LaunchSource = Awaited<ReturnType<typeof readReviewLaunchSource>>;
 type CheckoutHead = Awaited<ReturnType<typeof readReviewLaunchHead>>;
-type ObservedLaunchTarget = {
+type LaunchTargetObservation = { target: ReviewTarget; baseTipSha: string };
+type ObservedLaunchTarget = LaunchTargetObservation & {
   source: LaunchSource;
-  target: ReviewTarget;
-  baseTipSha: string;
   confirmHead: () => Promise<void>;
 };
 
@@ -56,9 +57,35 @@ function requireLaunchSource(input: LaunchInput, source: LaunchSource, request: 
   }
 }
 
+async function deriveCommittedLaunchTarget(input: Pick<LaunchInput, "cwd" | "exec"> & { repositoryId: string; headSha: string },
+  observation?: LaunchTargetObservation): Promise<LaunchTargetObservation> {
+  const baseRef = observation?.target.baseRef ?? (await readConfigSettings(input.cwd)).settings["branch.base"];
+  const baseTipSha = observation?.baseTipSha ?? await readLocalReviewBaseTip({ ...input, baseRef });
+  const diffBaseSha = await resolveObservedReviewDiffBase({ ...input, baseTipSha });
+  const target = await deriveLocalReviewTargetFromCoordinates({ ...input,
+    coordinates: { kind: "change-set", baseRef, diffBaseSha, headSha: input.headSha } });
+  return { target, baseTipSha };
+}
+
+/** derive the committed target and owning artifact versions for launch sizing */
+export async function deriveReviewLaunchSizingSubject(input: ReviewInvocationInput & ReviewInvocationContext & { repositoryId: string },
+  coordinates?: ReviewTargetCoordinates): Promise<{ target: ReviewTarget; launchBasis: ReviewLaunchBasis;
+    observation: { headSha: string; baseTipSha?: string } }> {
+  const { branch, headSha } = await readReviewLaunchHead(input);
+  const { target, baseTipSha } = coordinates === undefined
+    ? await deriveCommittedLaunchTarget({ ...input, headSha })
+    : { target: await deriveLocalReviewTargetFromCoordinates({ ...input, coordinates }), baseTipSha: undefined };
+  if (target.kind !== "change-set" || target.headSha !== headSha) {
+    throw new ReviewOwnerSelectionError("invalid-input", "The sizing target is not the checkout's committed change-set head.",
+      { text: "Run arc review changeset resolve with the current committed change-set coordinates." });
+  }
+  const { basis: launchBasis } = await readReviewLaunchSource(input, branch);
+  return { target, launchBasis, observation: { headSha, baseTipSha } };
+}
+
 /** derive the canonical launch target independently of the earlier sizing binding */
 export async function observeReviewLaunchTarget(input: LaunchInput, request: ReviewLaunchRequest,
-  observation?: { target: ReviewTarget; baseTipSha: string }): Promise<ObservedLaunchTarget> {
+  observation?: LaunchTargetObservation): Promise<ObservedLaunchTarget> {
   const head = await readReviewLaunchHead(input);
   const { sizedAt } = request;
   const repositoryId = await input.projectId();
@@ -70,11 +97,7 @@ export async function observeReviewLaunchTarget(input: LaunchInput, request: Rev
   if (sizedAt !== undefined) requireLaunchHead({ branch: sizedAt.basis.branch, headSha: sizedAt.headSha }, head, reMark);
   const source = await readReviewLaunchSource(input, head.branch);
   requireLaunchSource(input, source, request);
-  const baseRef = observation?.target.baseRef ?? (await readConfigSettings(input.cwd)).settings["branch.base"];
-  const baseTipSha = observation?.baseTipSha ?? await readLocalReviewBaseTip({ ...input, baseRef });
-  const diffBaseSha = await resolveObservedReviewDiffBase({ ...input, headSha: head.headSha, baseTipSha });
-  const target = await deriveLocalReviewTargetFromCoordinates({ ...input, repositoryId,
-    coordinates: { kind: "change-set", baseRef, diffBaseSha, headSha: head.headSha } });
+  const { target, baseTipSha } = await deriveCommittedLaunchTarget({ ...input, repositoryId, headSha: head.headSha }, observation);
   if (observation !== undefined && observation.target.targetId !== target.targetId) {
     throw new ReviewOwnerSelectionError("invalid-input",
       `The review admission ${observation.target.targetId} differs from the derived target ${target.targetId}.`,
@@ -97,9 +120,10 @@ async function readDeliveryBinding(input: LaunchInput, source: LaunchSource, tar
 
 /** apply the same chunking policy the author can run before the criteria walk */
 export async function sizeReviewLaunch(input: LaunchInput, source: LaunchSource, target: ReviewTarget,
-  baseTipSha: string, scope: ReviewLaunchRequest["scope"]) {
-  const reviewDifference = await readCommittedReviewDifference(input, target, baseTipSha);
-  const scopeSelection = scope === undefined ? undefined : { mode: scope, target, reviewDifference };
+  baseTipSha: string, { scope, sizedAt }: Pick<ReviewLaunchRequest, "scope" | "sizedAt">) {
+  const reviewDifference = await readCommittedReviewDifference(input, target, { headSha: target.headSha, baseTipSha });
+  const scopeSelection = scope === undefined || sizedAt === undefined ? undefined
+    : { mode: scope, target, reviewDifference: sizedAt.reviewDifference };
   return resolveReviewChunkingCommand({ schemaVersion: 1, target, launchBasis: source.basis, reviewDifference, scopeSelection }, {
     readSettings: () => readConfigSettings(input.cwd),
     readDeliveryBinding: () => readDeliveryBinding(input, source, target),

@@ -106,6 +106,32 @@ it("retains nonconsecutive material occurrences for the trend across clean looks
   expect(lane.recurrenceStops).toEqual([]);
 });
 
+it("starts a cause restarted by a stored scalar approval with the next look", async () => {
+  const { facts, looks, records } = await history(Array.from({ length: 6 }, () => [major("lookup")]));
+  const record = records[2]!;
+  const node = currentApprovedDispositionNode(record);
+  const ask = (index: number) => proposeDispositionSet(
+    currentApprovedDispositionNode(records[index]!).approvedDisposition.dispositionSet);
+  const occurrences = looks.map(({ producerId }) => ({ producerId, findingIds: ["finding-1"] }));
+
+  expect((await facts(ask(2))).recurrenceStops).toEqual([{ cause: "lookup", looks: occurrences.slice(0, 3) }]);
+  const approved = approveDispositionState({ proposed: ask(2), approvedBy: "andrew", approvedAt: "2026-09-09T20:00:00Z" });
+  records[2] = ApprovedDispositionRecordSchema.parse({ ...record, approvedDispositionLineage: [{
+    ...node, approvedDisposition: { ...approved, approval: { ...approved.approval, restartCause: "lookup" } },
+  }] });
+  expect(currentApprovedDispositionNode(records[2]).approvedDisposition.approval.restartCauses).toEqual(["lookup"]);
+  expect(await facts(ask(2))).toMatchObject({
+    recurrenceStops: [{ cause: "lookup", looks: occurrences.slice(0, 3) }],
+    materialOccurrences: [{ cause: "lookup", looks: occurrences.slice(0, 3) }],
+  });
+  expect((await facts(ask(3))).recurrenceStops).toEqual([]);
+  expect((await facts(ask(4))).recurrenceStops).toEqual([]);
+  const sixth = await facts();
+  const restarted = [{ cause: "lookup", looks: occurrences.slice(3) }];
+  expect(sixth.recurrenceStops).toEqual(restarted);
+  expect(sixth.materialOccurrences).toEqual(restarted);
+});
+
 it("restarts only the cause the Owner names, including after a successor replaces the approved set", async () => {
   const { facts, records } = await history([
     [minor("lookup"), minor("ordering")], [minor("lookup"), minor("ordering")],
@@ -115,7 +141,7 @@ it("restarts only the cause the Owner names, including after a successor replace
   const node = currentApprovedDispositionNode(record);
   const set = node.approvedDisposition.dispositionSet;
   const original = approveDispositionState({ proposed: proposeDispositionSet(set), approvedBy: "andrew",
-    approvedAt: "2026-09-09T20:00:00Z", restartCause: "lookup" });
+    approvedAt: "2026-09-09T20:00:00Z", restartCauses: ["lookup"] });
   const { dispositionSetId, ...fields } = set;
   const successorSet = createDispositionSet({ ...fields, findings: fields.findings.map(finding => ({
     ...finding, rationale: "The revision clarifies the source evidence.",
@@ -128,4 +154,18 @@ it("restarts only the cause the Owner names, including after a successor replace
       { ...node, approvedDisposition: successor, predecessorDispositionSetId: dispositionSetId },
     ] });
   expect((await facts()).recurrenceStops?.map(stop => stop.cause)).toEqual(["ordering"]);
+});
+
+it("clears every restarted cause's recurrence and material history", async () => {
+  const { facts, records } = await history(Array.from({ length: 3 }, () => [major("lookup"), major("ordering")]));
+  const record = records[2]!;
+  const node = currentApprovedDispositionNode(record);
+  const proposed = proposeDispositionSet(node.approvedDisposition.dispositionSet);
+  const causes = ["lookup", "ordering"];
+  expect((await facts(proposed)).recurrenceStops?.map(stop => stop.cause)).toEqual(causes);
+  records[2] = ApprovedDispositionRecordSchema.parse({ ...record, approvedDispositionLineage: [{
+    ...node, approvedDisposition: approveDispositionState({ proposed, approvedBy: "andrew",
+      approvedAt: "2026-09-09T20:00:00Z", restartCauses: causes }),
+  }] });
+  expect(await facts()).toMatchObject({ recurrenceStops: [], materialOccurrences: [] });
 });

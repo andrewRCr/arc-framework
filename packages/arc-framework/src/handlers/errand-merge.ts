@@ -28,12 +28,13 @@ import {
   type ErrandMergeResult,
 } from "../scripts/integration/errand-merge.js";
 import { createErrandMergeDependencies } from "../scripts/integration/errand-merge-composition.js";
-import { closeMergedErrandGeneration } from "./errand-merge-close.js";
+import { closeMergedErrandGeneration, readErrandGenerationClosed } from "./errand-merge-close.js";
 import { readCommandResult, type ReadingFacts } from "./command-result-reading.js";
 import { SpineRemedySchema, spineRemedy } from "../scripts/integration/spine-refusal.js";
 
 import {
-  ErrandBaseReconcileInputSchema, ErrandBaseReconcileResultSchema, runErrandBaseReconcile,
+  ErrandBaseReconcileInputSchema, ErrandBaseReconcileResultSchema, ErrandBaseReconcilePrintedResultSchema,
+  continueErrandBaseReconcile, runErrandBaseReconcile,
   type ErrandBaseReconcileInput, type ErrandBaseReconcileResult,
 } from "../scripts/integration/errand-base-reconcile.js";
 
@@ -60,6 +61,7 @@ const ErrandMergeInputRefusalSchema = z.strictObject({
 export const ErrandMergeCommandResultSchema = z.union([
   ErrandMergeResultSchema,
   ErrandMergeInputRefusalSchema,
+  ErrandBaseReconcilePrintedResultSchema,
   ErrandBaseReconcileResultSchema,
 ]);
 export type ErrandMergeCommandResult = z.infer<typeof ErrandMergeCommandResultSchema>;
@@ -174,7 +176,8 @@ function defaultDependencies(
       const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });
       return mergeErrand(request, { ...createErrandMergeDependencies({ cwd: root, exec: reads.exec, store: reads.store, reads, identity,
         slug: request.identity.slug }),
-      closeGeneration: (generation, landed) => closeMergedErrandGeneration(reads, root, identity, generation, landed, interaction) });
+        readGenerationClosed: generation => readErrandGenerationClosed(reads, identity, generation, interaction),
+        closeGeneration: (generation, landed) => closeMergedErrandGeneration(reads, root, identity, generation, landed, interaction) });
     }),
     reconcile: (root, identity, input) => command.run(() => {
       const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });
@@ -196,11 +199,23 @@ function errandMergeExitCode(result: ErrandMergeCommandResult): number {
   return result.state === "operation-failed" ? 1 : 0;
 }
 
-/** the accepted review risk an Errand merge carries, the one fact its reading adds */
+/** the accepted review risk and any close notice the merged Errand carries */
 const errandMergeFacts: ReadingFacts = (result) => {
   const risk = AcceptedReviewRiskSchema.safeParse(result.acceptedRisk);
-  return risk.success ? [describeAcceptedReviewRisk(risk.data)] : [];
+  const close = result.close;
+  const notice = typeof close === "object" && close !== null && "notice" in close ? close.notice : undefined;
+  return [...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []), ...(typeof notice === "string" ? [notice] : [])];
 };
+
+function readErrandReconcile(result: ErrandBaseReconcileResult) {
+  const printed = continueErrandBaseReconcile(result);
+  const reinstall = result.state === "merged" && result.nextAction === "run-quality-gates" && result.dependencyChange !== null;
+  const reading = readCommandResult(printed, () => reinstall ? ["Reinstall dependencies before running checks."] : []);
+  if (result.state !== "merged" || result.nextAction !== "run-quality-gates" || !("review" in result)
+    || result.review.kind !== "local-read") return reading;
+  const review = readCommandResult({ state: "Local review after checks", continuation: result.review.continuation });
+  return { ...reading, text: `${reading.text}\n${review.text}` };
+}
 
 /** Format one validated Errand merge result: its reading, or with `--json` its JSON. */
 export function formatErrandMergeResult(
@@ -208,6 +223,11 @@ export function formatErrandMergeResult(
   json: boolean,
 ): ErrandMergeFormattedResult {
   const exitCode = errandMergeExitCode(result);
+  if (result.mode === "base-merge") {
+    if (json) return { stream: "stdout", exitCode,
+      text: `${JSON.stringify(ErrandMergeCommandResultSchema.parse(continueErrandBaseReconcile(result)))}\n` };
+    return { ...readErrandReconcile(result), exitCode };
+  }
   if (json) return { stream: "stdout", text: `${JSON.stringify(ErrandMergeCommandResultSchema.parse(result))}\n`, exitCode };
   return { ...readCommandResult(result, errandMergeFacts), exitCode };
 }

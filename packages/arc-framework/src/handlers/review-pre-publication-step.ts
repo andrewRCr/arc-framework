@@ -51,13 +51,14 @@ export async function readUnitLaunches(input: { cwd: string; store: Store; owner
   const atHead = own.some(({ binding }) => (binding.kind === "singleton" ? binding.singleton.headSha : binding.headSha) === at.headSha);
   const { owedOnPullRequest } = at.closure;
   const holds = owedOnPullRequest !== undefined && "decisionKey" in owedOnPullRequest;
-  return { some: own.length > 0, atHead,
-    owed: at.published ? holds && !atHead : sources.length === 0 && own.length === 0,
+  const firstWalk = at.closure.blockers.some(blocker => blocker.kind === "criteria-launch-required" && blocker.launchId === undefined);
+  return { some: !firstWalk && own.length > 0, atHead,
+    owed: firstWalk || (at.published && holds && !atHead),
     readsLocally: sources.some(source => REVIEW_SOURCE_CAPABILITIES[source]?.nextAction === "local-prepare") };
 }
 
 /** the lane positions at which the head waits on a launch and not on an answer, a result or an Owner's decision */
-const AWAITS_LAUNCH: ReadonlySet<string> = new Set(["ready", "awaiting-change-request", "unavailable", "no-op"]);
+const AWAITS_LAUNCH: ReadonlySet<string> = new Set(["ready", "awaiting-change-request", "unavailable", "no-op", "owner-accepted", "pass-complete"]);
 
 /** whether the lane's policy leaves the next look to a local source */
 function selectsLocalRead(policy: ReviewResolveEnvelope | null): boolean {
@@ -121,7 +122,7 @@ export function pendingReviewStep(input: { policy: ReviewResolveEnvelope | null;
     return localReadStep("This head's code read is a local one, and its launch carries the author's criteria walk.", input,
       closure.blockers.some(blocker => blocker.kind === "additional-pass-owed"));
   }
-  if (launches.atHead || policy === null || !AWAITS_LAUNCH.has(policy.state)) return undefined;
+  if ((launches.atHead && launches.some) || policy === null || !AWAITS_LAUNCH.has(policy.state)) return undefined;
   const { invocation } = laneJudgments(judgment);
   // the launch routes by the project's order on its own, so an explicit choice that waits for the pull request goes with it
   const codeSource = policy.state === "awaiting-change-request" && invocation?.mode === "force" ? { codeSource: invocation.sourceId } : {};
@@ -133,11 +134,11 @@ export function pendingReviewStep(input: { policy: ReviewResolveEnvelope | null;
  *
  * @param invariant - What the head owes.
  * @param call - The call's judgments, and the unit's launches.
- * @param codeSource - The reader the call chose over the project's order, if any.
+ * @param options - The chosen reader or a fresh criteria walk.
  */
 export function launchStep(invariant: string, call: { judgment: ReviewPrePublicationJudgment; launches: UnitLaunches },
-  codeSource: { codeSource?: string } = {}): ReviewContinuation {
+  options: { codeSource?: string; purpose?: "criteria-walk" } = {}): ReviewContinuation {
   return reviewContinuation({ invariant, correction: "Launch it", argv: LAUNCH_ARGV,
-    stdin: { ...launchMembers(call.judgment, call.launches), ...codeSource },
+    stdin: { ...launchMembers(call.judgment, call.launches), ...options },
     supply: [{ path: ["sizedAt"], detail: SIZING }, { path: ["marks"], detail: MARKS }] });
 }

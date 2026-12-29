@@ -168,6 +168,7 @@ export function projectProvisionalPassAssessment(input: {
   configuredMaxPasses: number;
   standardFacts: ProvisionalStandardPassFacts;
   launched?: boolean;
+  hasCriteriaFixes?: boolean;
 }): z.infer<typeof ProvisionalPassAssessmentSchema> {
   const proposedSignal = proposedReviewSignal(input.proposal);
   const { critical, major, ...signal } = proposedSignal;
@@ -189,8 +190,8 @@ export function projectProvisionalPassAssessment(input: {
     launched: input.launched,
     fixReader: input.standardFacts.fixReader,
   });
-  const fixed = fixConsequence.kind !== "no-fix";
-  const offer = laneOffer(input, { critical, major }, fixed, capPosition !== "below-ceiling");
+  const hasFix = fixConsequence.kind !== "no-fix" || input.hasCriteriaFixes === true;
+  const offer = laneOffer(input, { critical, major }, hasFix, capPosition !== "below-ceiling");
   const { fixReader } = input.standardFacts;
   const potentialStopReason = fixConsequence.kind === "ceiling-decision" ? "cap-exhausted" as const : null;
   const severitySymbol = { minor: "🟡", major: "🟠", critical: "🔴" } as const;
@@ -216,7 +217,7 @@ export function projectProvisionalPassAssessment(input: {
     ...(offer === undefined ? {} : { laneOffer: offer }),
     capPosition,
     fixConsequence,
-    ...(fixed && fixReader !== undefined ? { fixReader } : {}),
+    ...(hasFix && fixReader !== undefined ? { fixReader } : {}),
     potentialStopReason,
     nextPassAuthority: "none",
     summaryText: `${reviewText}. ${signalText}${consequenceText}`,

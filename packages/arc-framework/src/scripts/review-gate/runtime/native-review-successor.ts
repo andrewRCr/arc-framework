@@ -29,7 +29,7 @@ export async function publishNativeReviewSuccessor(input: NativeReviewSuccessorI
   }
   const id = node.approvedDisposition.dispositionSet.dispositionSetId;
   const existing = authority.evidence.find(record => record.value.dispositionSet.dispositionSetId === id);
-  if (existing !== undefined) return replayNativeReviewApproval(existing, node, input.evidence);
+  if (existing !== undefined) return replayNativeReviewApproval(existing, node, input.evidence, input.heldPassSaved);
   const prior = authority.evidence.find(record => record.value.dispositionSet.dispositionSetId === predecessorId);
   if (prior === undefined) throw new Error("Restore the approved predecessor in the selected branch before approving its successor, then retry.");
   assertCurrentUnperformedPredecessor(prior.value);

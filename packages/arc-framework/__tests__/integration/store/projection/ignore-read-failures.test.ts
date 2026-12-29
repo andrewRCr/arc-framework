@@ -1,5 +1,5 @@
 /** Unreadable npm proof fails through the typed guard boundary and leaves recovery work available after repair. */
-import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createTempRepoCore, removeGitBackedDirs } from "../../../helpers/temp-repo.js";
@@ -94,6 +94,19 @@ it.each(["fresh", "cached", "after-guard"])("refuses an unreadable policy during
   access.denied = false;
   access.revokeAfterRead = false;
   expect(await h.check(first)).toMatchObject({ kind: phase === "cached" ? "unchanged" : "passed" });
+});
+
+it("names the symbolic link an unreadable policy sits behind, and passes once the folder is back", async () => {
+  const h = await fixture(), folder = join(h.cwd, ".arc/user"), target = join(h.cwd, "elsewhere");
+  await rename(folder, target);
+  await symlink(target, folder, "dir");
+  access.denied = true;
+  expect(await h.check()).toMatchObject({ kind: "refused", reason: "guard-failed", failure: expect.stringContaining("EACCES"),
+    remedy: expect.stringContaining("Replace the symbolic link .arc/user with the folder") });
+  access.denied = false;
+  await rm(folder);
+  await rename(target, folder);
+  expect(await h.check()).toMatchObject({ kind: "passed" });
 });
 
 it("keeps pending copies and index bytes intact through unreadable-policy refusal, then recovers after repair", async () => {

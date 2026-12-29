@@ -239,13 +239,15 @@ fixes.
 - **The reply is by reference.** `reply` carries the ask's `reference` and `revision`. `approve` names every group, and
   no fix starts until each is answered. `revise` changes one disposition and returns the ask's next revision with the
   rest kept: show that one, and take the approval on it.
-- **A fix made after publication** adds two questions to the ask: does it change a shipped outcome, and does it add a
-  deferral. Give the Owner's answers in `reply.postPublicationFixAnswers`.
+- **A design unit's fix made after publication** adds two questions to the ask: does it change a shipped outcome, and
+  does it add a deferral. Give the Owner's answers in `reply.postPublicationFixAnswers`.
 - **A recurring cause** the report lists stops for its own decision. Recommend by [review-model's recurrence
-  stop][recurrence], and add `reply.approval.restartCause` only where the Owner decides on that cause; approving a
-  repair does not.
+  stop][recurrence]. Use the cause keys from `payload.provisionalPassAssessment.recurrenceStops` to list the Owner's
+  choices in `reply.approval.restartCauses`.
 - **An accepted stop or a ceiling choice** in the report is the Owner's to take in the same reply: record the stop by
   [code-review's stop line][stop-line], and carry another complete pass as [review-response][review-response] says.
+  Where the reply grants no complete pass, the choice's `completePass.authorizationCommand` names the follow-up
+  command under `payload.provisionalPassAssessment.laneOffer` or `payload.laneOffer`.
 
 After the ask, return to the Owner only for what `code-review` § Findings round names, or where a fix's read finds its
 finding unresolved, loses the reader the ask named, needs a complete pass past the ceiling, or came back a separation

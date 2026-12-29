@@ -117,8 +117,8 @@ critical or major finding, and clean reads of its fixes.
   complete pass or an accepted stop. At the last allowed pass that is the ceiling choice.
 - Under `incremental`, clean local reads of the fixes close the lane. The ask says so and shows the pass's critical and
   major count; recommend another complete pass when that count warrants one.
-- Each read counts its own findings, so a criteria finding never moves the code lane, and a hosted completion the
-  command refused does not meet the bar whatever it found.
+- Each read counts its own findings, so a criteria finding never moves the code lane. A hosted completion the command
+  refused neither meets the bar nor clears a pass still owed, whatever it found.
 - A clean read of a fix means the fix holds. A finding it shows unresolved is a new one, and is disposed again.
 
 The rules below govern adversarial passes, and a code lane under a delivery plan.
@@ -251,7 +251,7 @@ agent's own reading. Neither a falling count nor a tag alone settles the trend r
 in between. This sits beside the trend, which counts every look with a material instance of a cause, consecutive or not.
 
 - Approving a repair does not restart the count. Only the Owner's explicit decision on the cause does; in a code review
-  it is recorded with the approval that takes it, as `restartCause`.
+  the approval records each restarted cause in `restartCauses`.
 - The commands count a code review's causes by `cause` key and list one that reaches three in the look's ask. A fix's
   read that does not draw the cause leaves its count standing, and a complete pass without it ends it.
 - Count for yourself what has no key: a planning review, a criteria read, and the earlier instances of a cause you

@@ -1,11 +1,11 @@
 /** Read-only removal authorization and projection-aware checkout retirement. */
-import { stat } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { quoteShellArgument } from "../release/commit-message-retry.js";
 import type { Remedy } from "../store/refusal.js";
+import { findCheckoutsInside, folderExists, readChangedPaths, readHiddenEdits, type HiddenEdits } from "./checkout-work.js";
 import type { GitExec } from "./exec.js";
 import { readWorktreeMarker, type WorktreeMarkerReadResult } from "./worktree-marker.js";
-import { decodeGitQuotedText, parseGitWorktreePorcelainZ, type GitWorktreePorcelainRecord } from "./worktree-porcelain.js";
+import { parseGitWorktreePorcelainZ, type GitWorktreePorcelainRecord } from "./worktree-porcelain.js";
 
 /**
  * The exact lock reason the projection owns, as distinct from a lock anyone else sets. Git prints it in its refusal of a
@@ -28,10 +28,14 @@ export const passingProjectionRemovalSlots: ProjectionRemovalSlots = {
   persist: () => Promise.resolve({ kind: "persisted" }),
   release: () => Promise.resolve({ kind: "released" }),
 };
+/** changed and untracked files a checkout holds, with the edits among them that git status leaves out */
+interface CheckoutWork { paths: readonly string[]; hidden?: readonly HiddenEdits[] }
 /** Removal eligibility, preserving uncertainty and operator lock ownership. */
 export type RemovalCheck =
   | { kind: "removable" } | { kind: "missing" }
-  | { kind: "refused"; reason: "dirty"; paths: readonly string[] }
+  | { kind: "refused"; reason: "dirty" } & CheckoutWork
+  /** paths lists the checkouts inside, innermost first */
+  | { kind: "refused"; reason: "nested-checkout"; paths: readonly string[] }
   | { kind: "refused"; reason: "unobservable"; detail: string }
   | { kind: "refused"; reason: "locked"; path: string; lockReason: string | null; folderPresent: boolean }
   | { kind: "refused"; reason: "persist-would-refuse"; remedy: Remedy };
@@ -48,20 +52,31 @@ export async function checkWorktreeRemoval(options: WorktreeRemovalOptions): Pro
   try {
     if (options.disposition === "remove") {
       const present = await (options.folderExists ?? folderExists)(options.checkoutPath);
-      const registration = await readRegistration(options.exec, options.checkoutPath);
+      const registrations = await readRegistrations(options.exec), registration = selectRegistration(registrations, options.checkoutPath);
+      // before the lock, which its owner can clear without knowing what is inside
+      const nested = present ? await findCheckoutsInside(registrations, registration?.path ?? options.checkoutPath, options.folderExists) : [];
+      if (nested.length !== 0) return { kind: "refused", reason: "nested-checkout", paths: nested };
       if (registration?.locked !== undefined && registration.locked !== PROJECTION_LOCK_REASON) {
         return { kind: "refused", reason: "locked", path: options.checkoutPath, lockReason: registration.locked, folderPresent: present };
       }
       if (!present) return { kind: "missing" };
-      const { stdout } = await options.exec("git", ["status", "--porcelain"], { cwd: options.checkoutPath, preserveOutput: true });
-      const paths = statusPaths(stdout);
-      if (paths.length !== 0) return { kind: "refused", reason: "dirty", paths };
+      const work = await readWork(options.exec, options.checkoutPath);
+      if (work !== null) return { kind: "refused", reason: "dirty", ...work };
     }
     const projection = await (options.check ?? passingProjectionRemovalSlots.check)(options.checkoutPath, options.disposition);
     if (projection.kind === "would-refuse") return { kind: "refused", reason: "persist-would-refuse", remedy: projection.remedy };
     if (projection.kind === "unobservable") return { kind: "refused", reason: "unobservable", detail: projection.detail };
     return { kind: "removable" };
   } catch (error) { return { kind: "refused", reason: "unobservable", detail: message(error) }; }
+}
+async function readWork(exec: GitExec, checkoutPath: string): Promise<CheckoutWork | null> {
+  // the hidden edits come first, since where both fail its error is the one that says what to do
+  const reads = [readHiddenEdits(exec, checkoutPath), readChangedPaths(exec, checkoutPath)] as const;
+  // when one fails, git status can still hold the index lock that the next Git command here needs
+  await Promise.allSettled(reads);
+  const [hidden, changed] = await Promise.all(reads);
+  const paths = [...new Set([...changed, ...hidden.flatMap((edits) => edits.paths)])];
+  return paths.length === 0 ? null : { paths, ...(hidden.length === 0 ? {} : { hidden }) };
 }
 /** Complete physical removal outcome. */
 export type WorktreeRemovalResult =
@@ -105,17 +120,25 @@ export async function removeWorktreeCheckout(options: RemoveWorktreeCheckoutOpti
     }
     step = "remove";
     await options.beforeRetire?.();
-    // removing the checkout would lose a commit made since the check that no branch holds
-    const changed = describeCheckoutChange(options.checkoutPath, checked, await readRegistration(options.exec, options.checkoutPath));
+    const changed = await describeLateChange(options, checked);
     if (changed !== null) return await relock(options, unlocked, { kind: "failed", step, detail: changed });
     // last, because a missing folder had no files to save, so one that has returned since holds files nothing saved
     if (check.kind === "missing" && await (options.folderExists ?? folderExists)(options.checkoutPath)) {
       return await relock(options, unlocked, { kind: "failed", step,
         detail: `Checkout folder has returned at ${options.checkoutPath}; its registration was left intact.${options.onlyMissing ? "" : " Retry to save its files and remove it."}` });
     }
-    await options.exec("git", ["worktree", "remove", options.checkoutPath], { cwd: options.primaryWorktreePath });
+    // Git looks once more for changes itself, and must see untracked files the person's settings hide
+    await options.exec("git", ["worktree", "remove", options.checkoutPath], { cwd: options.primaryWorktreePath, untrackedFiles: "shown" });
     return { kind: check.kind === "missing" ? "pruned" : "removed" };
   } catch (error) { return relock(options, unlocked, { kind: "failed", step, detail: message(error) }); }
+}
+/** why one last listing keeps the checkout: a commit made since the check that no branch holds, or a checkout now inside it */
+async function describeLateChange(options: RemoveWorktreeCheckoutOptions, checked: GitWorktreePorcelainRecord | undefined): Promise<string | null> {
+  const registrations = await readRegistrations(options.exec), current = selectRegistration(registrations, options.checkoutPath);
+  const changed = describeCheckoutChange(options.checkoutPath, checked, current);
+  if (changed !== null) return changed;
+  const nested = await findCheckoutsInside(registrations, current?.path ?? options.checkoutPath, options.folderExists);
+  return nested.length === 0 ? null : describeNestedCheckouts(nested);
 }
 /** why a checkout must stay after its check, with the steps that finish its removal, or null where it is unchanged */
 function describeCheckoutChange(path: string, checked: GitWorktreePorcelainRecord | undefined, current: GitWorktreePorcelainRecord | undefined): string | null {
@@ -194,42 +217,40 @@ export function describeSpawnLock(checkoutPath: string, lock: SpawnLock): string
 /** Human repairs for refused removal observations. */
 export function describeRemovalRefusal(check: Extract<RemovalCheck, { kind: "refused" }>): string {
   switch (check.reason) {
-    case "dirty": return `refusing to remove a dirty worktree; commit or discard changes: ${check.paths.join(", ")}`;
+    case "dirty": return `refusing to remove a dirty worktree; commit or discard changes: ${describeWork(check)}`;
+    case "nested-checkout": return describeNestedCheckouts(check.paths);
     case "unobservable": return `cannot observe worktree removal safety: ${check.detail}; retry the observation`;
     case "locked": return `worktree is locked${check.lockReason === null ? "" : ` (${check.lockReason})`}: ${check.path}; its owner may run git worktree unlock ${quoteShellArgument(check.path)}`;
     case "persist-would-refuse": return check.remedy.text;
   }
 }
 
-async function folderExists(path: string): Promise<boolean> {
-  try { return (await stat(path)).isDirectory(); }
-  catch (error) { if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT") return false; throw error; }
+function describeWork(work: CheckoutWork): string {
+  return [work.paths.join(", "), ...(work.hidden ?? []).map(({ mark, paths, showCommand }) =>
+    `git status leaves out ${paths.join(", ")}, marked ${mark}; save each edit you want elsewhere, delete the file and retry; `
+      + `to see the edit${paths.length === 1 ? "" : ` in ${paths[0]}, and each other one the same way`}, run ${showCommand}`)].join(". ");
 }
-async function readRegistration(exec: GitExec, path: string) {
-  const { stdout } = await exec("git", ["worktree", "list", "--porcelain", "-z"]);
+/**
+ * no command and no look inside, since Git can answer for another checkout than the one named, and every form of git
+ * worktree remove deletes an edit that a mark hides
+ */
+function describeNestedCheckouts(paths: readonly string[]): string {
+  return `refusing to remove a checkout that holds other checkouts: ${paths.join(", ")}; save any work in each, including commits no branch holds `
+    + "and edits or untracked files that git status can leave out, and remove it, innermost first; then retry";
+}
+async function readRegistrations(exec: GitExec): Promise<GitWorktreePorcelainRecord[]> {
+  return parseGitWorktreePorcelainZ((await exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout);
+}
+async function readRegistration(exec: GitExec, path: string): Promise<GitWorktreePorcelainRecord | undefined> {
+  return selectRegistration(await readRegistrations(exec), path);
+}
+/** find the one registration at a path, and throw where Git lists more than one there */
+export function selectRegistration<Registration extends { readonly path: string }>(registrations: readonly Registration[], path: string): Registration | undefined {
   // on Windows, Git and the caller can spell one path in different letter case, which relative ignores
-  const matches = parseGitWorktreePorcelainZ(stdout).filter((entry) => relative(entry.path, path) === "");
+  const matches = registrations.filter((entry) => relative(entry.path, path) === "");
   // names that differ only in bytes that aren't UTF-8 decode alike, and Git may remove the one ARC didn't read
   if (matches.length > 1) throw new Error(`Git lists more than one checkout as ${path}; rename one with git worktree move`);
   return matches[0];
-}
-function statusPaths(stdout: string): string[] {
-  return [...new Set(stdout.split("\n").filter((line) => line !== "").flatMap((line) => {
-    const payload = line.slice(3);
-    if (!/[RC]/u.test(line.slice(0, 2))) return [decodeGitQuotedText(payload)];
-    let quoted = false;
-    let escaped = false;
-    for (let index = 0; index < payload.length; index++) {
-      const char = payload[index];
-      if (escaped) { escaped = false; continue; }
-      if (quoted && char === "\\") { escaped = true; continue; }
-      if (char === '"') quoted = !quoted;
-      if (!quoted && payload.slice(index, index + 4) === " -> ") {
-        return [decodeGitQuotedText(payload.slice(0, index)), decodeGitQuotedText(payload.slice(index + 4))];
-      }
-    }
-    return [decodeGitQuotedText(payload)];
-  }))];
 }
 function message(error: unknown): string { return error instanceof Error ? error.message : String(error); }
 
@@ -272,7 +293,6 @@ export async function readCheckoutChanges(exec: GitExec, checkoutPath: string): 
   { kind: "known"; paths: string[] } | { kind: "unobservable"; detail: string }
 > {
   try {
-    const { stdout } = await exec("git", ["status", "--porcelain"], { cwd: checkoutPath, preserveOutput: true });
-    return { kind: "known", paths: statusPaths(stdout) };
+    return { kind: "known", paths: await readChangedPaths(exec, checkoutPath) };
   } catch (error) { return { kind: "unobservable", detail: message(error) }; }
 }

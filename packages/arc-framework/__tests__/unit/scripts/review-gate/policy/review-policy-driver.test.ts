@@ -28,6 +28,25 @@ const standardReview = {
 };
 
 describe("resolveReviewPolicy", () => {
+  it.each(["first", "held", "later"] as const)("routes a %s pass away from an unavailable local reader", pass => {
+    const request = {
+      schemaVersion: 1, target, lane: "standard", standardReview, attempts: [], completedPasses: 0, maxPasses: 2,
+      sources: ["delegated-agent", "codex-pr"], invocation: { mode: "force", sourceId: "delegated-agent" },
+      localCodeReaderUnavailable: true,
+      ...(pass === "held" ? { heldAdditionalPass: true } : {}),
+      nextPassContext: { completePasses: 0, convergence: "none", responseDue: false, incremental: null,
+        ...(pass === "later" ? { laterRead: "difference" } : {}) },
+    };
+    expect(resolveReviewPolicy(request)).toMatchObject({
+      laterRead: { kind: "hosted", sources: ["codex-pr"], scope: "whole-target", coverage: "complete" },
+      diagnostics: [expect.objectContaining({ message: expect.stringContaining("hosted") })],
+    });
+    expect(resolveReviewPolicy({ ...request, target: { ...target, pullRequest: null } })).toMatchObject({
+      laterRead: { kind: "accepted-stop" },
+      diagnostics: [expect.objectContaining({ message: expect.stringContaining("arc review stop") })],
+    });
+  });
+
   it("retains a response-gated authorization identity with its ceiling override", () => {
     const conditionalPassAuthorizationId = `sha256:${"c".repeat(64)}`;
     const parsed = ReviewPolicyCommandRequestSchema.parse({
@@ -698,6 +717,10 @@ describe("resolveReviewPolicy", () => {
       .toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override", laneOffer: {
         completePass: { sources: ["codex-pr"], ceilingOverrideRequired: true }, acceptedStop: true,
       } });
+    const stack = resolveReviewPolicy({ ...disposed, terminalResponseSettled: true,
+      nextPassContext: { completePasses: 1, convergence: "converged", responseDue: false, incremental: null, endsOnResponse: true } });
+    expect(stack).toMatchObject({ state: "pass-complete", nextAction: "none" });
+    expect(stack).not.toHaveProperty("laneOffer");
     expect(() => resolveReviewPolicy(withReviewNextPassContext({
       ...request, verifiedTerminalSignal: { ...request.verifiedTerminalSignal, maxConfirmedSeverity: "minor" },
     }))).toThrow(/material fix requires a major or critical confirmed finding/u);

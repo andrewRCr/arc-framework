@@ -26,7 +26,8 @@ import {
 } from "./review-additional-pass.js";
 export { ReviewAdditionalPassAuthorizationSchema } from "./review-additional-pass.js";
 export type { ReviewAdditionalPassAuthorization } from "./review-additional-pass.js";
-import { ReviewCeilingOverrideSchema, ReviewCeilingJudgmentSchema, StandardReviewCeilingOverrideSchema } from "./review-ceiling-override.js";
+import { ReviewCeilingOverrideSchema, ReviewCeilingJudgmentSchema, StandardReviewCeilingOverrideSchema,
+  projectedCeilingPass } from "./review-ceiling-override.js";
 export { ReviewCeilingOverrideSchema } from "./review-ceiling-override.js";
 export type { ReviewCeilingOverride } from "./review-ceiling-override.js";
 import {
@@ -392,7 +393,7 @@ export const ReviewPolicyRequestSchema = z.strictObject({
         message: "explicit selection must name a configured standard-review source",
         path: ["invocation", "sourceId"], params: { reviewPolicySourceSelection: "unconfigured" },
       });
-    } else if (selectedSourceIndex < previousSourceIndex
+    } else if (request.heldAdditionalPass !== true && selectedSourceIndex < previousSourceIndex
       && !request.attempts.some((attempt) => attempt.sourceId === selectedSourceId)) {
       context.addIssue({
         code: "custom",
@@ -679,7 +680,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
 
 function terminalLaneOffer(request: ReviewPolicyRequest, state: ReviewResolveEnvelope["state"]) {
   const signal = request.verifiedTerminalSignal;
-  if (signal === undefined || state === "invalid-override") return undefined;
+  if (signal === undefined || state === "invalid-override" || request.nextPassContext?.endsOnResponse === true) return undefined;
   const { critical, major } = request.nextPassContext?.codeBar ?? signal.materialFindings ?? {
     critical: signal.maxConfirmedSeverity === "critical" ? 1 : 0, major: signal.maxConfirmedSeverity === "major" ? 1 : 0,
   };
@@ -832,8 +833,8 @@ function needsCoverageSelection(request: ReviewPolicyRequest, signal: NonNullabl
 }
 
 function missesFullFinalBar(request: ReviewPolicyRequest, signal: NonNullable<ReviewPolicyRequest["verifiedTerminalSignal"]>) {
-  const bar = request.nextPassContext?.codeBar;
-  return request.standardReview.retrigger === "full-final"
+  const { codeBar: bar, endsOnResponse } = request.nextPassContext ?? {};
+  return request.standardReview.retrigger === "full-final" && endsOnResponse !== true
     && (bar === undefined ? isMaterialSeverity(signal.maxConfirmedSeverity) : bar.critical + bar.major > 0);
 }
 
@@ -1011,11 +1012,12 @@ function resolveInvalidOverrideReason(
   const terminalPassRecorded = lastAttempt !== undefined
     && (lastAttempt.outcome === "clean" || lastAttempt.outcome === "findings")
     && (scope !== "chunked" || lastAttempt.chunkSeriesComplete === true);
-  const overrideBasePasses = request.completedPasses - (terminalPassRecorded ? 1 : 0);
-  if (override.exhaustedPassCount !== overrideBasePasses) return "pass-count-mismatch";
-  const expectedPass = terminalPassRecorded ? request.passNumbers?.terminal : request.passNumbers?.next;
-  if (override.nextPass !== (expectedPass ?? overrideBasePasses + 1)) return "next-pass-mismatch";
-  const terminalComplete = terminalPassRecorded
+  // a grant given after the recorded pass is for the next one, and an earlier grant was spent on the recorded pass
+  const spent = terminalPassRecorded && override.exhaustedPassCount < request.completedPasses;
+  if (override.exhaustedPassCount !== request.completedPasses - (spent ? 1 : 0)) return "pass-count-mismatch";
+  if (override.nextPass !== projectedCeilingPass({ completedPasses: request.completedPasses, nextLogicalPass: request.passNumbers?.next,
+    terminalLogicalPass: request.passNumbers?.terminal }, override.exhaustedPassCount)) return "next-pass-mismatch";
+  const terminalComplete = spent
     && (request.verifiedTerminalSignal?.effectiveCoverage === "complete" || request.verifiedTerminalSignal?.refusedCompletion === true);
   if (ceilingPassCount(request) - (terminalComplete ? 1 : 0) < request.maxPasses) return "ceiling-not-exhausted";
   return null;

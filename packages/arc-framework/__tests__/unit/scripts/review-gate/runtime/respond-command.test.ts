@@ -3433,7 +3433,7 @@ describe("approved-settlement replay", () => {
       },
     };
     const approved = await respondToReviewCommand(withReviewReport(request), deps);
-    if (approved.state !== "ready-to-fix") throw new Error("expected approved fix response");
+    if (approved.state !== "ready-to-fix" || !("fixAuthorization" in approved.payload)) throw new Error("expected approved code fix");
     moveTo(settledFixTarget);
     await expect(respondToReviewCommand(withReviewReport(verifiedFixRequest(records)), deps))
       .resolves.toMatchObject({ state: "errand-advanced" });

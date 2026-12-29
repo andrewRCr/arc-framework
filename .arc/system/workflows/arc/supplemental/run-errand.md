@@ -165,8 +165,8 @@ Run each review increment (one for a typical errand; a few for an extended one):
    > status; await approval before committing. For the final increment, approval also releases into Integrate. Under
    > full protection, show the review terms with it: the sources in the order `review.standard_sources` gives them, or
    > that review is off; whether Ship's Step 1 makes the review required; a fresh read of each approved fix; and the
-   > ceiling on complete passes from `review.standard_max_passes`. Say that approval also publishes the Errand once its
-   > review is clean.
+   > ceiling on complete passes from `review.standard_max_passes`. Say that approval also publishes the Errand, and which
+   > applies: once its local review is clean, before its review where that runs on the pull request, or with review off.
 
 2. **Commit** on approval — load [commit-format][commit-format] for the message and
    [pull-request-format][pull-request-format] for its decision guide in both protection modes. The change carries a
@@ -296,7 +296,8 @@ pass for the same content counts. Save each result as it arrives, for [the landi
    command that opens the pull request; give it the two files. It first returns the push this head needs:
 
    > [!CAUTION]
-   > `push-interlock` release — `workflowPush`: `-u origin <branch>`.
+   > `push-interlock` release — `workflowPush`: the printed push. Where it runs the release wrapper, first confirm that
+   > the branch is still at the printed head.
 
    Its `retry` then opens, reopens or reuses the pull request under the project's merge lock. Never create one by hand.
    `merged-at-head / complete` enters Complete. From here every request carries the pull request's number. Publish each
@@ -365,18 +366,20 @@ pass for the same content counts. Save each result as it arrives, for [the landi
 > disclose that required checks are bound to the approved head unless the host supplies a stronger currency guarantee,
 > and that base movement during the provider's in-call merge window remains a residual race. The base OID qualifies the
 > evidence but is not merge authority. Say what review covered: a clean result, review off, or the risk the Owner
-> accepted, which is never a clean result. Surface each `hostReview` blocker separately with the Owner direction
-> obtained for it. State that approval applies remaining dispositions and channel settlement, releases the draft lock,
-> and authorizes the exact-head merge represented by this request. Approval authorizes that exact request and the
-> bounded exact-head wait below; it never satisfies required checks, and merge proceeds only after they report. A
-> redirect may instead select another complete review pass, or release-only for asynchronous host review or later
-> manual merge. Close with `Approve (or redirect)?`.
+> accepted, which is never a clean result; under an accepted stop, also say that later findings on the pull request stay
+> outside ARC's review. Surface each `hostReview` blocker separately with the Owner direction obtained for it. State that
+> approval applies remaining dispositions and channel settlement, releases the draft lock, and authorizes the exact-head
+> merge represented by this request. Approval authorizes that exact request and the bounded exact-head wait below; it
+> never satisfies required checks, and merge proceeds only after they report. Where status gives `requiredChecks` as
+> `unreported`, read out its `requiredChecksDetail` and say that the merge can go on without a report. A redirect may
+> instead select another complete review pass, or release-only for asynchronous host review or later manual merge. Close
+> with `Approve (or redirect)?`.
 
 **Another complete pass** is recorded with
 `arc review status --target <targetRef> --additional-pass '<authorization>' --json`, where the authorization holds
-`target: { repository, pullRequest, headSha }`, `lane: "standard"`, `completedPasses`, `nextPass` (one more), and
-`basis: { "kind": "producer", "producerId": <closure.creditedLook.producerId> }`. After an accepted stop that no read
-followed there is no `creditedLook`: give
+`target: { repository, pullRequest, headSha }`, `lane: "standard"`, `completedPasses`, `nextPass` (one more, or the
+number a refusal names), and `basis: { "kind": "producer", "producerId": <closure.creditedLook.producerId> }`. After an
+accepted stop that no read followed there is no `creditedLook`: give
 `basis: { "kind": "accepted-stop", "decisionKey": <closure.acceptedStop.decisionKey> }`. The pass is then owed at every
 head until it concludes or an accepted stop names it. Return to Step 5, which prints it.
 
@@ -417,6 +420,8 @@ This separate operation authorizes no merge. Otherwise, continue to the terminal
    only on that typed result:
 
    - `merged / complete` enters Complete.
+   - `merged / retry` landed the Errand without closing it. Repair what its `detail` reports, then run its continuation,
+     which closes the Errand without merging again.
    - `review-closure-open / retry` finishes the review it names by Step 2 or 4, then runs its continuation.
    - `awaiting-checks / retry`, `host-pending / retry`, and any other `retry` stop with the exact continuation intact. A
      later re-entry runs only that continuation; never poll or repeat the merge.
@@ -429,14 +434,14 @@ This separate operation authorizes no merge. Otherwise, continue to the terminal
    Dispatch that base merge's own result:
 
    - `merged / run-quality-gates` — when `dependencyChange` is not null, reinstall the project's dependencies first.
-     Then request `arc check new-head --from <pre-merge head> --json`, using the returned `expectedHead`, publish by
-     Step 3, and return to Step 5 for fresh approval.
+     Then run its continuation, the check of the merged head, publish by Step 3, and return to Step 5 for fresh approval.
    - `skipped-clean / continue-reconcile`, `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`, and
      `head-contained-by-base / rerun-checkpoint` return to Step 5 without gates or push.
    - `conflict / stop` with a `remedy` leaves the merge in progress. Resolve the named paths, stop as Step 3 says before
-     committing, then run the remedy. Its `merged / run-quality-gates` also names the `review` the resolution owes. Run
-     a `local-read` before the push, preparing it with the supplied difference and paths. For `push-for-hosted`, push
-     the checked head under the push interlock, then run its continuation for the hosted request. `accepted-stop` takes
+     committing, then run the remedy, with `localCodeReaderUnavailable: true` where the configured local reader cannot
+     run. Its `merged / run-quality-gates` also names the `review` the resolution owes. Run a `local-read` by its printed
+     prepare after the check and before the push. For `push-for-hosted`, push the checked head under the push interlock,
+     then run its continuation for the hosted request. `accepted-stop` takes
      the [stop line][code-stop-line]. Publish a head not yet pushed by Step 3, then return to Step 5.
    - Any other `conflict / stop` or `blocked / stop` renders the supplied explanation and stops.
 
@@ -475,11 +480,11 @@ role before the session can leave.
 
 ### Complete
 
-Under full protection, `arc errand merge` closes the Errand it lands. Follow the result's `close`: `closed` is done, so
-run no second close, and relay its `notice` where it has one; `not-run` or `blocked` gives a `detail` and a `remedy` to
-follow. Then return to the `parentCheckoutPath` retained at launch, or to the primary checkout when there was none. That
-is the `restorationCheckoutPath` below, and `arc errand next --json` there supplies `nextOffer`, `leftOut` and
-`skipped`.
+Under full protection, `arc errand merge` closes the Errand it lands once the host confirms the landing commit. Follow
+the result's `close`: `closed` is done, so run no second close, and relay its `notice` where it has one. Otherwise
+finish Step 6's `merged / retry` first. Then return to the `parentCheckoutPath` retained at launch, or to the primary
+checkout when there was none. That is the `restorationCheckoutPath` below, and `arc errand next --json` there supplies
+`nextOffer`, `leftOut` and `skipped`.
 
 On exact no-tracked-change proof or a merge made outside this workflow (full), or final commit (partial), invoke
 `arc errand close <slug> --json` and consume the typed terminal result above. Its exact `subject` / `generation`,
@@ -493,8 +498,9 @@ checkout paths, and `settlement` are the sole closure evidence.
   removes its origin entry by its ID at the version observed at open, leaving an entry edited since in place and
   reporting it. It creates no branch, PR, or portable identity.
 
-**Report a full Errand's landing** from the results you saved and this session's transcript. Count each measure's
-`identity` once, and give an unavailable one its reason in place of a zero.
+**Report the landing** from the results you saved and this session's transcript. Count each measure's `identity` once,
+and give an unavailable one its reason in place of a zero. A partial Errand has no review or merge result, so it reports
+the transcript's measures and marks those about reviews as not applicable.
 
 - From results: a merge approval asked again (`approvalAskedAgain`), an overlapping reconcile (`overlappingReconcile`),
   base merges between two fix rounds (`baseMergesBetweenFixRounds`), and the minutes of each local `arc check new-head`

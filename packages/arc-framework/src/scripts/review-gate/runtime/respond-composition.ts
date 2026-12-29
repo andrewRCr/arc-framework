@@ -42,7 +42,7 @@ import {
 } from "../../../lib/store/kinds/review/candidate/access.js";
 import { resolveCandidateRecordRelativePath } from "../../../lib/store/kinds/review/paths.js";
 import { createReviewCompositionContext } from "./composition-context.js";
-import { responseLaunchReaders } from "./response-look-facts.js";
+import { responseLaunchReaders, responsePublicationReaders } from "./response-look-facts.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationContext } from "./invocation.js";
 import {
   CandidateManagedRecordV1Schema,
@@ -596,14 +596,6 @@ function codeFixWithdrawalReader(input: ReviewInvocationContext): RespondCommand
   };
 }
 
-function publicationReader(input: ReviewInvocationContext): RespondCommandDependencies["awaitsPublication"] {
-  if (!input.store.capabilities.stateOffBranch) return undefined;
-  return async result => {
-    const owner = responseSingleton(input, result);
-    return owner !== undefined && !await isDesignUnitPublished(input, owner);
-  };
-}
-
 function fixHeadLaunchReader(input: ReviewInvocationContext): RespondCommandDependencies["readLaunchedAt"] {
   if (!input.store.capabilities.stateOffBranch) return undefined;
   return async (result, headSha) => {
@@ -670,7 +662,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     ...responseLaunchReaders(input, family),
     isCodeFixWithdrawn: codeFixWithdrawalReader(input),
     readLaunchedAt: fixHeadLaunchReader(input),
-    awaitsPublication: publicationReader(input),
+    ...responsePublicationReaders(input, async result => (await resolveRespondPolicyTarget(input, result, (await settings())["branch.base"]))?.pullRequest != null),
     parseSourceReference: async (value, kind) => {
       const owner = await selectedSourceOwner(input);
       if (owner === undefined) return parseReviewSourceReferenceForOwner(value, kind);

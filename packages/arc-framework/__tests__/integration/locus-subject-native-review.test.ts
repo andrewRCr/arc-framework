@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { inProcessReview, localReviewResult } from "../helpers/in-process-review.js";
+import { criteriaWalkLaunch } from "../helpers/review-protocol.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
 import { writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
@@ -13,6 +14,10 @@ import { singletonReadinessFixture } from "../helpers/store/publication-fixture.
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { writeMetaCurrentWorkflow } from "../../src/lib/store/kinds/meta/writers.js";
 import { recordReferences, sameReference } from "../../src/lib/store/identity.js";
+import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
+import { RepositoryDeliveryPlanStore } from "../../src/lib/delivery/local-stores.js";
+import { DeliveryPlanV1Codec } from "../../src/lib/delivery/plan.js";
+import { deliverySingleMemberStackPlanFixture } from "../fixtures/delivery-plan.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { runDerivedLocusStateProbe } from "../../src/handlers/derived-locus-state-probe.js";
 import { composeSessionInitStatus } from "../../src/handlers/status.js";
@@ -48,13 +53,14 @@ async function singletonCheckout(workflow?: "prepare-work-unit" | "integrate-wor
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("commit", "-am", "Implement example");
   const primary = await h.reference.seedMeta(name, { owner: "andrew", branch: null, workClass: "Light",
-    taskList: "tasks-example.md",
+    design: ["spec-example.md"], taskList: "tasks-example.md",
     ...(workflow === "integrate-work-unit" && { state: "Integrating", currentWorkflow: workflow }),
   }, { kind: "active" }, {
     branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
   });
+  await h.reference.seed(recordReferences["work-item/spec"](primary.reference.owner), "# Example\n");
   await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner),
-    "# Task List\n\n## **Phase 1:** Build\n\n### `[x]` **1.1 Complete**\n");
+    "# Task List\n\n## **Phase 1:** Build\n\n### `[x]` **1.1 Complete**\n\n## Success Criteria\n\n- [x] The example is built.\n");
   if (workflow === "prepare-work-unit") {
     const meta = lifecycleSuccess(await h.reference.store.read({ reference: primary.reference }));
     lifecycleSuccess(await h.reference.store.write({ action: "put", reference: meta.reference, expected: meta.version,
@@ -78,6 +84,36 @@ it("keeps the preparing singleton in execution until review starts", async () =>
   expect((await probe()).active?.context).toMatchObject({ kind: "resolved", sessionType: "execution" });
   expect(await projectedBoundary()).toBeNull();
 });
+
+it("keeps private-plan detection at a fixed read count as completed aliases grow", async () => {
+  const { h, cwd, exec, name, probe } = await singletonCheckout("prepare-work-unit");
+  const store = h.reference.store;
+  const list = vi.spyOn(store, "list"), lookup = vi.spyOn(store, "lookup");
+  onTestFinished(() => { list.mockRestore(); lookup.mockRestore(); });
+  const read = async () => {
+    list.mockClear();
+    lookup.mockClear();
+    const frame = await probe();
+    expect(frame.active?.context).toMatchObject({ kind: "resolved" });
+    return { transitionLists: list.mock.calls.filter(([input]) => input.kind === "lineage/transition").length,
+      completedAliases: lookup.mock.calls.filter(([input]) => input.kind === "slug" && input.slug.startsWith("old-finished-")).length };
+  };
+  const withoutPlan = await read();
+  const plan = deliverySingleMemberStackPlanFixture(undefined, name);
+  const plans = new RepositoryDeliveryPlanStore(new RepositoryGitCommonStatePublisher(exec, cwd), DeliveryPlanV1Codec);
+  expect(await plans.publishCurrent(plan.planId, plan, null)).toMatchObject({ status: "ok" });
+  const withPlan = await read();
+  for (let index = 0; index < 12; index++) {
+    const record = await h.reference.seedMeta(`finished-${index}`, { state: "Shipped", currentWorkflow: null,
+      completed: "2026-10-01", prUrl: "https://example.test/pull/1" },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
+    const stored = [...store.state.records.values()].find(value => sameReference(value.reference, record.reference));
+    if (stored === undefined) throw new Error("Expected the completed fixture record");
+    stored.formerSlugs.push(`old-finished-${index}`);
+  }
+  expect(withPlan).toEqual(withoutPlan);
+  expect(await read()).toEqual(withoutPlan);
+}, 60_000);
 
 it.each([
   ["prepare-work-unit", "prepublication", "verify-work-unit"],
@@ -135,7 +171,8 @@ it("recovers a stored pending fix after execution pruning and keeps its source o
     = await singletonCheckout();
   await writeSubmissionBoundary(cwd, boundary, null, { store: h.reference.store, owner: primary.reference.owner });
   const invocation = { ...h.native, workItem: primary.reference.owner };
-  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(cwd, { schemaVersion: 1,
+  const launch = criteriaWalkLaunch(await inProcessReview.size(cwd, { schemaVersion: 1, forLaunch: true }, invocation));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(cwd, { schemaVersion: 1, launch,
     evaluatorIdentity: "independent-reviewer", routingFacts: { contentKind: "code-bearing", reviewRisk: "routine",
       changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" } }, invocation));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));

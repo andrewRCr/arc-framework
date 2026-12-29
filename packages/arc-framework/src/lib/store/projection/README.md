@@ -50,10 +50,11 @@ worktree `.gitignore` in that second query; npm exclusion has its own policy pro
 that file cannot supply the worktree proof. `--no-index` judges the rules alone, so a root holding tracked files still
 reads as ignored; a path re-included by a `!` pattern reads as not ignored. A refusal names each path and the line that
 would ignore it; a call that fails otherwise refuses every root, typed apart, with the remedy of running the command
-again. A pass returns the union of both queries' source files — `info/exclude` in the common Git directory, every
-`.gitignore` on the path to each guarded root, present or not, the personal npm policy, and every file a match names —
-so a caller can skip the guard while none changes. `predictableIgnoreFiles` names the predictable Git sources and npm
-policy, which every pass rests on whatever the queries answer.
+again, or of replacing a symbolic link at or above a guarded root, which Git never looks past. A pass returns the union
+of both queries' source files — `info/exclude` in the common Git directory, every `.gitignore` on the path to each
+guarded root, present or not, the personal npm policy, and every file a match names — so a caller can skip the guard
+while none changes. `predictableIgnoreFiles` names the predictable Git sources and npm policy, which every pass rests on
+whatever the queries answer.
 
 `index-file.ts` publishes a header naming content-addressed root partitions. A commit smudges each partition whose
 entries changed, writes those partitions and then the header by temp-and-rename into the state folder, never creating
@@ -436,12 +437,23 @@ that record, is installed and confirmed or withheld on that record's own basis. 
 a lease another checkout's command holds, leaving publication to that command.
 
 `desired-paths.ts` places each visible record at the path the layout addresses commands use, binding lifecycle
-placement to the checkout's own and in-flight folders under its claim, view, and `layout.active`; `selection-plan.ts`
-plans the paths its caller's filter governs from the complete active inventory. `settings.ts` records the destination
-settings a completed layout acknowledged. `reprojection.ts` reconciles a changed view setting, identity, claim, or
-`layout.active` under a durable retry flag, acknowledging the new settings only once every arrival they bring is
-confirmed. `inventory.ts` reads each projected family once at the materialization's state and reports an incomplete
-listing rather than reading its missing records as removed.
+placement to the checkout's own and in-flight folders under its claim, view, and `layout.active`. A checkout's own item
+is the one its marker names, by UID where the marker holds one and otherwise by slug and kind, so an Errand and a design
+unit that share a slug each keep to their own folder. `selection-plan.ts` plans the paths its caller's filter governs
+from the complete active inventory. `settings.ts` records the destination settings a completed layout acknowledged.
+`reprojection.ts` reconciles a changed view setting, identity, claim, or `layout.active` under a durable retry flag,
+acknowledging the new settings only once every arrival they bring is confirmed. `inventory.ts` reads each projected
+family once at the materialization's state and reports an incomplete listing rather than reading its missing records as
+removed.
+
+`path-holders.ts` settles a live path that several owners sharing a slug want. The owner the index binds there keeps it,
+unless a complete inventory shows that owner gone; with none bound, the lowest UID takes it, so every new checkout
+chooses alike. The owners left out lay no file at all, so no folder mixes two owners. A plan scoped to some owners, or
+one whose inventory is incomplete, weighs its owners against the index as well. A changed record goes through its
+owner's plan, which finds the holder, when another owner holds the path of its primary, or when nothing is laid there
+for a backlog owner. A clash is reported once per command where a plan settles it, and never by the restoration that
+precedes a sync. Once the shown owner leaves, the next plan covering the left-out one lays it, at the latest that
+restoration.
 
 `materialization.ts` lays the complete visible inventory into one target worktree holding no usable index, under its
 lease: at a spawn (`spawn-materialization.ts`), where a spawn over a usable index refreshes it instead, and where a

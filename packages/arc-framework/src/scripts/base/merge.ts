@@ -2,7 +2,8 @@
 
 import { z } from "zod";
 
-import { SpineRemedySchema, spineRemedy } from "../integration/spine-refusal.js";
+import { spineRemedy } from "../integration/spine-refusal.js";
+import { ReviewContinuationSchema } from "../review-gate/core/review-continuation.js";
 import { ErrandApprovalAskedAgainSchema } from "../integration/merge-approval-measure.js";
 import { OverlappingReconcileSchema, performedReconcile, skippedReconcile } from "./reconcile-measure.js";
 
@@ -26,7 +27,7 @@ const BaseMergeCoordinatesSchema = z.strictObject({
   actualHead: ObjectIdSchema.nullable(),
 });
 const BaseMergeContinuationSchema = z.union([
-  z.strictObject({ kind: z.literal("remedy"), remedy: SpineRemedySchema }),
+  z.strictObject({ kind: z.literal("remedy"), remedy: ReviewContinuationSchema }),
   z.strictObject({ kind: z.literal("terminal-explanation"), terminalExplanation: DetailSchema }),
 ]);
 /** Lockfiles not named `*.lock`, whose change means installed dependencies may no longer match the checkout. */

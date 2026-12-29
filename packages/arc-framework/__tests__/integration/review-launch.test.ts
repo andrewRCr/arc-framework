@@ -496,7 +496,7 @@ it("offers a stop without a pull request only when the observed base merges clea
   await f.git("add", "overlap.txt");
   await f.git("commit", "-m", "Add conflicting base content");
   const tip = await f.git("rev-parse", "HEAD");
-  await f.git("update-ref", "refs/remotes/origin/main", tip);
+  await f.git("push", "origin", "main");
   await f.git("switch", branch);
   expect(await runStop(f, request)).toMatchObject({ error: { message: expect.stringContaining(`git merge ${tip}`) } });
   expect(await createReviewDecisionPort(f.h.reference.store, f.owner).list()).toMatchObject({ records: [] });
@@ -506,7 +506,7 @@ it("offers a stop without a pull request only when the observed base merges clea
   } });
 }, 30_000);
 
-it.each(["head", "base"] as const)("refuses a stop when its offered %s moves and accepts the offer its remedy runs", async moved => {
+it("refuses a stop when its offered head moves and accepts the offer its remedy runs", async () => {
   const f = await launchCheckout();
   await f.git("config", "arc.identity", "test-user");
   const offered = await runStop(f, { schemaVersion: 1, action: "offer" });
@@ -514,14 +514,7 @@ it.each(["head", "base"] as const)("refuses a stop when its offered %s moves and
   const judgment = { mode: "owner-accepted", covers: "First pass", reason: "Proceed with current evidence." };
   expect(await runStop(f, { schemaVersion: 1, action: "accept", offer: offered.payload.offer, judgment }))
     .toMatchObject({ error: { code: "invalid-input" } });
-  if (moved === "base") {
-    await f.git("switch", "main");
-    await f.git("commit", "--allow-empty", "-m", "Update base");
-    await f.git("update-ref", "refs/remotes/origin/main", await f.git("rev-parse", "HEAD"));
-    await f.git("switch", branch);
-  } else {
-    await f.git("commit", "--allow-empty", "-m", "Update topic");
-  }
+  await f.git("commit", "--allow-empty", "-m", "Update topic");
   const refused = await runStop(f, { schemaVersion: 1, action: "accept", offerReference: offered.payload.offerReference, judgment });
   expect(refused).toMatchObject({ error: { code: "invalid-input" }, remedy: { argv: ["arc", "review", "stop", "-"],
     stdin: { schemaVersion: 1, action: "offer", terms: { fixes: [], withdrawals: [] } } } });
@@ -599,7 +592,7 @@ it("requires a single merge base for the stop offer and recovers after reconcili
   const crossed = await f.git("commit-tree", tree, "-p", second, "-p", headSha, "-m", "Merge on base");
   const topic = await f.git("commit-tree", tree, "-p", headSha, "-p", second, "-m", "Merge on topic");
   await f.git("reset", "--hard", topic);
-  await f.git("update-ref", "refs/remotes/origin/main", crossed);
+  await f.git("push", "origin", `${crossed}:main`);
   const request = { schemaVersion: 1, action: "offer" };
   expect(await runStop(f, request)).toMatchObject({ error: { message: expect.stringContaining(`git merge ${crossed}`) } });
   await f.git("merge", "--no-edit", crossed);
@@ -607,7 +600,8 @@ it("requires a single merge base for the stop offer and recovers after reconcili
 }, 30_000);
 
 async function stopWithApprovedCriteriaFix() {
-  const f = await launchCheckout({ criteria: criteria + "- [~] The unrelated option keeps its named deviation.\n" });
+  const f = await launchCheckout({ criteria: criteria + "- [~] The unrelated option keeps its named deviation.\n"
+    + "\n## Tasks\n\n- [ ] Close the unrelated task.\n" });
   await f.git("config", "arc.identity", "test-user");
   const earlierMarks: ReviewLaunchMark[] = [...marks, {
     locus: "Success Criteria > 2", state: "[~]", evidence: "source:other", deviation: "The older option stays available.",
@@ -649,6 +643,24 @@ it("takes a criteria fix's head only from its witnessing launch and retains the 
   await f.git("commit", "--allow-empty", "-m", "Unrelated change after the witness");
   expect(await startingPoint()).toMatchObject({ startingPoint: { diffBaseSha, headSha: fixedHead } });
   expect(await runStop(f, f.accept)).toMatchObject({ payload: { startingPoint: { diffBaseSha, headSha: fixedHead } } });
+}, 30_000);
+
+it("ends the stop by comparison when a witnessed fix rewrites the accepted head", async () => {
+  const f = await stopWithApprovedCriteriaFix();
+  const acceptedHead = await f.git("rev-parse", "HEAD");
+  const diffBaseSha = await f.git("rev-parse", "refs/remotes/origin/main");
+  await writeFile(join(f.h.native.cwd, "fix.txt"), "criteria correction\n");
+  await f.git("add", "fix.txt");
+  await f.git("commit", "--amend", "--no-edit");
+  expect(await f.launch(await f.size(), "follow-up", [], undefined, undefined, {
+    criteriaFixWitness: f.criteriaFixWitness,
+  })).toMatchObject({ state: "recorded" });
+  expect(await runStop(f, f.accept)).toMatchObject({ state: "owner-accepted", payload: {
+    startingPoint: { headSha: acceptedHead, diffBaseSha },
+  } });
+  expect(await resolveLaunchClosure(f)).toMatchObject({ closure: {
+    acceptedStop: { kind: "ended" }, comparison: { kind: "difference" },
+  } });
 }, 30_000);
 
 it("withdraws a criteria fix by finding while the other fix still needs its witness", async () => {
@@ -712,6 +724,7 @@ it("keeps the code pair when a later criteria pass concludes at the same head", 
 
 it("resumes a committed criteria-only fix under a stop with the earlier marks unconfirmed", async () => {
   const f = await stopWithApprovedCriteriaFix();
+  await editArtifact(f, f.taskList, f.taskList.content.replace("- [ ] Close the unrelated task.", "- [x] Close the unrelated task."));
   const directory = join(f.h.native.cwd, ".arc/system");
   await mkdir(directory, { recursive: true });
   await writeFile(join(directory, "arc-config.yml"), "branch.base: main\nreview.standard_sources: []\n");

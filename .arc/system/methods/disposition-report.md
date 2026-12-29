@@ -71,7 +71,7 @@ optional element names its condition in brackets and is left out when the condit
 
 ### F{number} — <title>
 
-<verified grade, or —> · <trigger class in words> · <action> · fails <rubric anchor>
+<verified grade, or —> · <trigger class in words> · <action> · fails <rubric anchor><optional repeat note>
 
 **Finding:** <what is wrong and why it matters>               [when supplied]
 
@@ -90,6 +90,7 @@ No critical or major findings at any look.                  [none found]
 **Decisions**                                               [something left to decide]
 - After the fix: <the looks the lane admits>. Recommended: <the choice and why>   [a fix]
 - Recommended: <the choice and why>                         [no fix]
+- <one line per other available choice>
 - F{number}: <open question>
 
 Approve: <what approval releases>?
@@ -130,7 +131,8 @@ normal use`, `unusual trigger`, or `contrived trigger`, and says nothing for an 
   verification changed the grade;
 - after the action, `` cause `<key>` `` for a finding the triage gave a shared cause;
 - last, `fails <anchor>`, naming the rubric item or success criterion the finding fails in the review's own terms. An
-  anchor of `none` keeps its reason and drops `fails`.
+  anchor of `none` keeps its reason and drops `fails`;
+- after the anchor, `repeats an earlier finding` where the response cites one. The citation is in `payload.earlierFindings`.
 
 Never add `Confirmed`, the finding's gating, or a note that a tag is advisory. Separate the fields with a blank line:
 Finding states what is wrong and why it matters, Action gives the response and its boundaries, and Detail says how the
@@ -148,25 +150,33 @@ each bullet, since a line may be quoted alone, and mark the current look: `Stand
 limit, and the origins, tags, and change signals behind the reading.
 
 **Decisions.** Render the block only when something is left to decide: the decision a fix creates about the next
-pass, an offer, or a finding's open question. Give each its recommendation. A fix's decision names every look the lane
-admits after it, then the recommended choice under `Recommended:`, so a recommendation to stop never reads as the look.
+pass, an offer, or a finding's open question. The first line names what follows the fixes, then gives the recommendation
+under `Recommended:`. Give one line to each other available choice in plain words. Say when another complete review
+goes past the limit and when clean local fix reads can close the lane. For a stop, say what it would leave unread, how
+many success criteria it would leave unconfirmed, and any extra review it would end. A recurring cause names the
+findings by their report labels and counts the looks in which it appeared. Where only one route is open, state that
+route.
 
 **A look on a design unit without a delivery plan, or on an Errand,** ends in one report for both of its reads, and the
-approver answers it once, by the ask's reference. Beyond the shape above it carries:
+approver answers it once using the reference and revision from the printed reply step or `payload.ask`. The report shows:
 
 - the criteria read first, under its own count, as `**Criteria read** · 2 findings`, each finding with its action and
   account, and then the code read under its header. The counts never mix: a criteria finding is no part of the code
   lane's. With no code findings the code read says `0 findings` or `skipped`, and the question covers the criteria
   dispositions alone;
 - any group headings the author supplied, by chunk or fix area;
-- the reviewer's disclosure line, and whether a hosted reviewer's pull request held the design copy;
-- in Decisions, the read each fix gets and by which reader; another complete pass, with whether it needs a ceiling
-  override; closing on clean local fix reads, where the routing allows it; a cause that recurs and waits on its own
-  decision; reviews cancelled before a result; and the accepted stop offered, with its base, the reads it waives, the
-  criteria it leaves unconfirmed, and any held pass it ends.
+- the reviewer's disclosure line, whether a hosted reviewer's pull request held the design copy, whether a finished
+  pull-request review was refused and used a review without establishing coverage, and how many local reviews were
+  cancelled before returning a result;
+- the choices in Decisions and the recommendation from `successorRecommendation` where the request supplies one.
 
-The next look and the ceiling choice are therefore part of this ask. Put your recommendation between them in
-`successorRecommendation`, and say what a stop would leave unread.
+Use the result's JSON for the rest. The joint or code response gives the fix reader and pass choices in
+`payload.provisionalPassAssessment`. A criteria-only response gives them in `payload.criteriaFixRead` and
+`payload.laneOffer`. A complete-pass choice can carry an `authorizationCommand`. The stop's coordinates and terms are
+in `payload.stopOffer` or `payload.stopPreview`, and the unconfirmed criteria in `payload.stopUnconfirmedCriteria`.
+`payload.closure` holds cancelled reviews and the credited code bar. Read the refused review's details in
+`payload.refusedHostedCompletion` and earlier code inputs in `payload.earlierCodePasses`. For a separation question,
+`payload.stop` holds the exact result and the steps for accepting or rerunning it.
 
 **Closing question.** End the report with one question that asks for approval of the complete set and names what that
 approval releases, and nothing more: the dispositions by action; for a fix, any verification scope, then the commit and
@@ -214,9 +224,8 @@ extend a status or evidence line with fields its source supplies.
 **Decisions**
 - After the fix: fix check, round 1, where its chain is proven. Recommended: another complete pass once the fix is read,
   because this one found a major defect.
-- F1: local code read (delegated-agent) where the fixed-head comparison calls for a read.
-- Complete pass (delegated-agent): available.
-- Accepted stop at 4be1…, using base 90c7….
+- Run another complete review.
+- Or stop here: accept the change with its fixes unread.
 
 Approve: 1 fix → commit?
 ```

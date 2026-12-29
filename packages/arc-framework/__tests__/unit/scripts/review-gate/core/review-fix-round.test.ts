@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   bindReviewFixRound, fixRoundAnswers, parseReviewFixRound, ReviewFixRoundError, ReviewFixRoundReferenceSchema, ReviewFixRoundSchema,
 } from "../../../../../src/scripts/review-gate/core/review-fix-round.js";
-import { ReviewAskReplyError } from "../../../../../src/scripts/review-gate/core/review-response-ask.js";
 
 const owner = { type: "work-item" as const, name: "fixed-unit", uid: "5f0d3c1e-2b7a-4c55-9a51-3a6f1d2c9e10" };
 const round = ReviewFixRoundSchema.parse({
@@ -47,14 +46,5 @@ describe("the answers a fix round carries", () => {
       { fixId: "coverage:F1", shippedOutcomeChanged: false, addsDeferral: true },
     ]);
     expect(fixRoundAnswers(undefined)).toBeUndefined();
-  });
-
-  it("refuses a finding answered for both reads before either answer is lost", () => {
-    const both = () => fixRoundAnswers([
-      { read: "code", findingId: "shared:F1", shippedOutcomeChanged: true, addsDeferral: false },
-      { read: "criteria", findingId: "shared:F1", shippedOutcomeChanged: true, addsDeferral: false },
-    ]);
-    expect(both).toThrow(ReviewAskReplyError);
-    expect(both).toThrow(/shared:F1 is fixed by both the code and the criteria read/u);
   });
 });

@@ -16,7 +16,7 @@ import { namedCommand, type LandingDriver, type Printed } from "../helpers/landi
 import { commitsErrandFix, errandPath, errandRepository, errandRoutingFacts, fullErrand, type ErrandFixture, type ErrandSession, type LaneProgress }
   from "../helpers/landing-errand.js";
 import { follow, suppliedValues, type ReadScript } from "../helpers/landing-reads.js";
-import { changedPath, commitsFix, mergeAtCheckpoint, openSingleton, openThrough, passReviewed, publishApproved, reads, singleton,
+import { changedPath, commitsFix, mergeAtCheckpoint, openSingleton, openThrough, passReviewed, publishApproved, reads, recordFreshMarks, singleton,
   slug, type Fixture } from "../helpers/landing-singleton.js";
 
 // the cases took 10 to 30 s on Linux runners; hosted Windows runs landings like these about six times slower
@@ -158,6 +158,7 @@ it.each(entries)("reads a singleton whole with its local source past the ceiling
   expect(await follow(next, held, { values: reads(f, next, [], taken) })).toMatchObject({ state: "advisory-complete", nextAction: "none" });
   await expectOnePass(unitStore(f), "local");
 
+  await recordFreshMarks(next);
   const ask = await next.enter(f.prePublication, undefined, null);
   const settled = await openThrough(next, await publishApproved(next, ask)) ?? {};
   expect(await mergeAtCheckpoint(f, next, settled)).toBe(fixHead);
@@ -196,6 +197,7 @@ it.each(entries)("reads a singleton whole on its pull request past the ceiling, 
   expect(verdict, JSON.stringify(next.arms)).toMatchObject({ state: "clean", nextAction: "complete" });
   await expectOnePass(unitStore(f), "hosted");
 
+  await recordFreshMarks(next);
   expect(await mergeAtCheckpoint(f, next, await next.next(reopened) ?? {})).toBe(fixHead);
   expect(askKinds(d, next)).toEqual(["publication", "disposition", "merge"]);
   expect([preparedReads(d, next), await reviewer.requests()]).toEqual([0, 2]);
@@ -272,6 +274,7 @@ it.each(entries)("reads a singleton whole before its push where a local source s
     expect(namedCommand(held), JSON.stringify(held)).toMatchObject({ argv: ["arc", "review", "local", "prepare", "-"],
       stdin: { coverageAdmission: { requestedCoverage: "complete" } } });
     expect(await follow(next, held, { values })).toMatchObject({ state: "advisory-complete", nextAction: "none" });
+    await recordFreshMarks(next);
     const claimed = await next.enter(["review", "pre-publication", slug]);
     const settled = await follow(next, claimed, { values, before: async result => result.state === "settled" ? "stop" : undefined });
     expect(await mergeAtCheckpoint(f, next, settled)).toBe(fixHead);

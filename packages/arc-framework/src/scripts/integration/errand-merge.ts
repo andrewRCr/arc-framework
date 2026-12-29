@@ -6,6 +6,7 @@ import { describeCheckpointReconciliation } from "./checkpoint-reconciliation-de
 import { SlugSchema } from "../../lib/kernel/schema/slug.js";
 import { CanonicalDigestSchema } from "../../lib/kernel/schema/vocabulary.js";
 import { LocusTokenSchema } from "../../lib/locus/schema/index.js";
+import { CommitShaSchema } from "../../lib/store/links.js";
 import {
   RequiredCheckSchema,
   type RequiredCheck,
@@ -54,7 +55,7 @@ export const ErrandMergeRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
   identity: ErrandMergeIdentitySchema,
   approvedTarget: IntegrationMergeTargetSchema,
-  lane: z.enum(["auto", "reviewed"]),
+  lane: z.literal("reviewed"),
   mergeMethod: z.strictObject({
     method: z.enum(["merge", "rebase", "squash"]),
     policyFingerprint: DigestSchema,
@@ -75,7 +76,7 @@ const resultCommon = {
   mode: z.literal("errand-merge"),
   identity: ErrandMergeIdentitySchema,
   approvedTarget: IntegrationMergeTargetSchema,
-  lane: z.enum(["auto", "reviewed"]),
+  lane: z.literal("reviewed"),
   approvalAskedAgain: ErrandApprovalAskedAgainSchema.optional(),
   hostRuns: z.array(HostRunTreeSchema).optional(),
 };
@@ -101,17 +102,20 @@ const ErrandCloseStateSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("not-run"), detail: DetailSchema, remedy: SpineRemedySchema }),
   z.strictObject({ state: z.literal("blocked"), detail: DetailSchema, remedy: SpineRemedySchema }),
 ]);
+const mergedShape = {
+  ...resultCommon,
+  state: z.literal("merged"),
+  providerMergeId: z.string().trim().min(1).nullable(),
+  close: ErrandCloseStateSchema.optional(),
+  acceptedRisk: AcceptedReviewRiskSchema.optional(),
+};
 
 /** Closed result for one Errand terminal merge attempt. */
 export const ErrandMergeResultSchema = z.discriminatedUnion("state", [
-  z.strictObject({
-    ...resultCommon,
-    state: z.literal("merged"),
-    nextAction: z.literal("complete"),
-    providerMergeId: z.string().trim().min(1).nullable(),
-    close: ErrandCloseStateSchema.optional(),
-    acceptedRisk: AcceptedReviewRiskSchema.optional(),
-  }),
+  z.discriminatedUnion("nextAction", [
+    z.strictObject({ ...mergedShape, nextAction: z.literal("complete") }),
+    z.strictObject({ ...mergedShape, nextAction: z.literal("retry"), detail: DetailSchema, continuation: SpineRemedySchema }),
+  ]),
   z.strictObject({
     ...nonSuccess,
     state: z.literal("awaiting-checks"),
@@ -222,6 +226,7 @@ export interface ErrandMergeDependencies {
   readMerged(target: IntegrationMergeTarget): Promise<{
     merged: boolean;
     providerMergeId: string | null;
+    confirmationDetail?: string;
   }>;
   refreshTarget(target: IntegrationMergeTarget): Promise<IntegrationMergeTarget>;
   observeChecks(target: IntegrationMergeTarget): Promise<RequiredChecksObservationResult>;
@@ -232,8 +237,7 @@ export interface ErrandMergeDependencies {
     target: IntegrationMergeTarget,
     admissionOverride?: { readonly state: "base-currentness-required" | "refused"; readonly detail: string },
   ): Promise<ErrandMergeFinalPlan>;
-  readClosure?(identity: ErrandMergeRequest["identity"], target: IntegrationMergeTarget, baseTipSha: string,
-    expectsCodeRead: boolean): Promise<ReviewClosure | undefined>;
+  readClosure(identity: ErrandMergeRequest["identity"], target: IntegrationMergeTarget, baseTipSha: string): Promise<ReviewClosure | undefined>;
   releaseLock(target: IntegrationMergeTarget, identity: ErrandMergeRequest["identity"]): Promise<LockReleaseResult>;
   holdLock(target: IntegrationMergeTarget): Promise<{ state: string }>;
   /**
@@ -242,6 +246,8 @@ export interface ErrandMergeDependencies {
    */
   closeGeneration?(identity: ErrandMergeRequest["identity"], landed: ConfirmedErrandLanding): Promise<
     { outcome: "applied" | "idempotent"; notice?: string } | { outcome: "refused" | "error" | "confirmation-required"; detail: string }>;
+  /** whether the approved generation has no live Errand left to close */
+  readGenerationClosed?(identity: ErrandMergeRequest["identity"]): Promise<boolean>;
   mergePinned(
     target: IntegrationMergeTarget,
     method: "merge" | "rebase" | "squash",
@@ -280,18 +286,25 @@ function failureDetail(error: unknown): string {
   return detail.slice(0, 1_024) || "The operation failed without diagnostic detail.";
 }
 
-/** the host's answer the merge confirmed for the landed head: its exact request and, where reported, its merge commit */
+/** the host's confirmed merge commit for the exact approved request */
 export interface ConfirmedErrandLanding {
   readonly target: IntegrationMergeTarget;
-  readonly mergeCommitSha: string | null;
+  readonly mergeCommitSha: string;
 }
 
 /** close the generation the merge landed, and never one claimed under the slug since */
 async function closeMergedGeneration(request: ErrandMergeRequest, providerMergeId: string | null,
-  dependencies: ErrandMergeDependencies): Promise<z.infer<typeof ErrandCloseStateSchema> | undefined> {
+  dependencies: ErrandMergeDependencies, confirmationDetail?: string): Promise<z.infer<typeof ErrandCloseStateSchema> | undefined> {
   if (dependencies.closeGeneration === undefined) return undefined;
   const retry = (invariant: string, correction: string) => spineRemedy(invariant, correction,
     ["arc", "errand", "merge", request.identity.slug, "-", "--json"], request);
+  const landing = CommitShaSchema.safeParse(providerMergeId);
+  if (!landing.success) {
+    if (await dependencies.readGenerationClosed?.(request.identity).catch(() => false)) return { state: "closed", outcome: "idempotent" };
+    return { state: "not-run", detail: confirmationDetail ?? "The host did not report the Errand's landing commit.",
+      remedy: retry("The Errand closes only after the host confirms its landing commit.",
+        "Resolve the reported confirmation condition, then re-run the same merge to confirm the landing and close the Errand") };
+  }
   // a finalized Errand reads no current identity, and its close then answers idempotently
   const current = await dependencies.readCurrentIdentity().catch(() => null);
   if (current !== null && current.generation !== request.identity.generation) return { state: "not-run",
@@ -299,7 +312,7 @@ async function closeMergedGeneration(request: ErrandMergeRequest, providerMergeI
     remedy: retry("The merge closes only the generation it landed.",
       `Close the merged generation from its own checkout with \`arc errand close ${request.identity.slug}\`, or re-run the merge there`) };
   const closed = await dependencies.closeGeneration(request.identity,
-    { target: request.approvedTarget, mergeCommitSha: providerMergeId })
+    { target: request.approvedTarget, mergeCommitSha: landing.data })
     .catch((error: unknown) => ({ outcome: "error" as const, detail: failureDetail(error) }));
   if (!("detail" in closed)) return { state: "closed", ...closed };
   return { state: "blocked", detail: closed.detail, remedy: retry("The merged Errand closes after its landing.",
@@ -310,20 +323,22 @@ async function mergedResult(
   request: ErrandMergeRequest,
   providerMergeId: string | null,
   dependencies: ErrandMergeDependencies,
-  acceptedRisk?: AcceptedReviewRisk,
+  facts: { acceptedRisk?: AcceptedReviewRisk; confirmationDetail?: string } = {},
 ): Promise<ErrandMergeResult> {
-  const close = await closeMergedGeneration(request, providerMergeId, dependencies);
+  const close = await closeMergedGeneration(request, providerMergeId, dependencies, facts.confirmationDetail);
+  const pending = close !== undefined && close.state !== "closed" ? close : undefined;
   return ErrandMergeResultSchema.parse({
     schemaVersion: 1,
     mode: "errand-merge",
     state: "merged",
-    nextAction: "complete",
+    ...(pending === undefined ? { nextAction: "complete" } : { nextAction: "retry",
+      detail: `Errand close: ${pending.detail}`.slice(0, 4_096), continuation: pending.remedy }),
     identity: request.identity,
     approvedTarget: request.approvedTarget,
     lane: request.lane,
     providerMergeId,
     ...(close === undefined ? {} : { close }),
-    ...(acceptedRisk === undefined ? {} : { acceptedRisk }),
+    ...(facts.acceptedRisk === undefined ? {} : { acceptedRisk: facts.acceptedRisk }),
   });
 }
 
@@ -511,12 +526,6 @@ function reconcileResult(
 ): ErrandMergeResult {
   const { nextAction } = plan;
   const regenerable = nextAction === "reconcile-regenerable";
-  const argv = [
-    "arc", "base", "merge",
-    "--expected-base", final.baseOid,
-    "--expected-head", request.approvedTarget.headSha,
-    "--regenerate-roadmap",
-  ];
   return ErrandMergeResultSchema.parse({
     schemaVersion: 1,
     mode: "errand-merge",
@@ -530,15 +539,12 @@ function reconcileResult(
     coordinates: { observedTarget: final.target, observedBaseOid: final.baseOid },
     continuation: {
       kind: "remedy",
-      remedy: regenerable ? spineRemedy(
+      remedy: errandBaseReconcileRemedy(request, final.baseOid, regenerable,
         "The base reconcile must preserve the exact observed base and approved Errand head.",
-        "Apply the typed reconcile, then compose a fresh approved merge request",
-        argv,
-      ) : errandBaseReconcileRemedy(request, final.baseOid, false,
-        "The base reconcile must preserve the exact observed base and approved Errand head.",
-        "Apply the typed reconcile, then compose a fresh approved merge request",
+        regenerable ? "Reproduce the exact conflict in the Errand checkout"
+          : "Apply the typed reconcile, then compose a fresh approved merge request",
         // the reconcile hands the plan's overlap on, so its result can join it to the endpoints it merges
-        { rule: plan.rule, movement: final.observation.movement }),
+        plan.rule === "regenerable-conflict" ? undefined : { rule: plan.rule, movement: final.observation.movement }),
     },
   });
 }
@@ -564,7 +570,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
   observeAfterBaseMove = false): Promise<ErrandMergeResult> {
   // the landed head is read first, because a close after it retires the identity a replay would otherwise need
   const existing = await dependencies.readMerged(request.approvedTarget);
-  if (existing.merged) return mergedResult(request, existing.providerMergeId, dependencies);
+  if (existing.merged) return mergedResult(request, existing.providerMergeId, dependencies, existing);
   let identity: ErrandMergeRequest["identity"];
   try {
     identity = await dependencies.readCurrentIdentity();
@@ -755,7 +761,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
   if (final.plan.state === "reconcile") {
     return reconcileResult(request, final, final.plan);
   }
-  const closure = await dependencies.readClosure?.(identity, final.target, final.baseOid, request.lane === "reviewed");
+  const closure = await dependencies.readClosure(identity, final.target, final.baseOid);
   if (closure !== undefined && closure.blockers.length > 0) return errandClosureRefusal(request, final, closure);
   if (observeAfterBaseMove) return errandBaseObservationRetry(request, final);
   const acceptedRisk = standingAcceptedRisk(closure);
@@ -813,7 +819,8 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
     const mutationDetail = failureDetail(error);
     try {
       const confirmed = await dependencies.readMerged(target);
-      if (confirmed.merged) return await mergedResult(request, confirmed.providerMergeId, dependencies, acceptedRisk);
+      if (confirmed.merged) return await mergedResult(request, confirmed.providerMergeId, dependencies,
+        { acceptedRisk, confirmationDetail: confirmed.confirmationDetail });
       return await withReheldTarget(
         request,
         dependencies,
@@ -1078,7 +1085,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
       ),
     );
   }
-  return mergedResult(request, merged.providerMergeId, dependencies, acceptedRisk);
+  return mergedResult(request, merged.providerMergeId, dependencies, { acceptedRisk });
 }
 
 async function reobserveErrandAfterBaseMove(request: ErrandMergeRequest, dependencies: ErrandMergeDependencies,

@@ -57,7 +57,7 @@ export function fixRoundSource(request: RespondFixRoundRequest) {
  *
  * @returns the reason the round is not this checkout's, or nothing where it is
  */
-export async function foreignFixRound(fixRound: string, options: ReviewInvocationInput): Promise<string | undefined> {
+async function foreignFixRound(fixRound: string, options: ReviewInvocationInput): Promise<string | undefined> {
   const round = parseReviewFixRound(fixRound);
   const input = { ...options, ...resolveReviewInvocation(options) };
   const [live, repositoryId] = await Promise.all([readLocalReviewLiveContext(input), input.projectId()]);

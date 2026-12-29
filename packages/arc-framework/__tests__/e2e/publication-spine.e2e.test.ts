@@ -149,7 +149,7 @@ async function createAttestableRepo(store = false): Promise<string> {
   await seedReviewBaseRemote(repository);
   await git(repository, ["remote", "add", "origin", OFFLINE_ORIGIN]);
   await git(repository, ["checkout", "-b", "feat/example"]);
-  await holdExample(repository, store);
+  await holdExample(repository, store, store);
   await mkdir(join(repository, "src"), { recursive: true });
   await writeFile(join(repository, "src", "example.ts"), "export const example = true;\n");
   await git(repository, ["add", "-A"]);

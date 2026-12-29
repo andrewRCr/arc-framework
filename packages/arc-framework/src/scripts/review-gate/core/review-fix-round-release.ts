@@ -35,8 +35,20 @@ interface RoundPayload {
 }
 
 /** the `Context:` anchor a vehicle's fix commit names */
-export function fixRoundCommitContext(vehicle: "singleton" | "errand", owner: OwnerIdentity): string {
+function fixRoundCommitContext(vehicle: "singleton" | "errand", owner: OwnerIdentity): string {
   return vehicle === "errand" ? "standalone" : `tasks-${owner.name}.md`;
+}
+
+/** compose the release for an approval that has criteria fixes alone */
+export function releaseCriteriaFixes(input: {
+  repositoryId: string;
+  owner: OwnerIdentity;
+  criteria: NonNullable<ReviewFixRound["criteria"]>;
+  answers?: ReviewFixRound["answers"];
+  localCodeReaderUnavailable?: true;
+}): { fixRound: string; commitMessage: string } {
+  return { fixRound: bindReviewFixRound(input),
+    commitMessage: reviewFixCommitMessage({ context: fixRoundCommitContext("singleton", input.owner), criteria: input.criteria }) };
 }
 
 function headBoundVehicle(lineage: LaneSubjectLineage): "singleton" | "errand" | undefined {
@@ -52,8 +64,7 @@ function composedRound(input: { request: object; payload: RoundPayload; reposito
   if (dispositions === undefined || source === undefined) return undefined;
   const pass = payload.criteriaRecord?.key.number;
   const findingIds = payload.criteriaFixFindingIds;
-  // an Errand's launch has no member for the answers, so they stay on the release's own payload
-  const answers = input.vehicle === "singleton" ? fixRoundAnswers(payload.postPublicationFixAnswers) : undefined;
+  const answers = fixRoundAnswers(payload.postPublicationFixAnswers);
   return { repositoryId: input.repositoryId, owner: input.owner,
     code: { source, dispositionSetId: dispositions.dispositionSet.dispositionSetId },
     ...(pass === undefined || findingIds === undefined ? {} : { criteria: { pass, findingIds: [...findingIds] } }),

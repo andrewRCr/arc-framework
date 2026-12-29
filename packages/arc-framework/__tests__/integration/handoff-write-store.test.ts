@@ -47,6 +47,9 @@ async function fixture(mark = true, fields: MetaRenderOverrides = {}) {
   return { ...h, cwd, exec, meta };
 }
 const request = { schemaVersion: 1 as const, sessionContext: "Whole context.\n\n##inside is prose", nextAction: "Continue the task", sessionType: "execution" as const };
+function expectDatedContext(context: string | null, body: string): void {
+  expect(context?.match(/^_Written \d{4}-\d{2}-\d{2}\._\n\n([\s\S]*)$/u)?.[1]).toBe(body);
+}
 it("admits optional session type while refusing both computed anchors as unknown fields", () => {
   expect(HandoffWriteRequestSchema.parse(request)).toEqual(request);
   expect(HandoffWriteRequestSchema.parse({ schemaVersion: 1, sessionContext: "", nextAction: "Continue" }).sessionType).toBeUndefined();
@@ -58,9 +61,11 @@ it("lands five fields in one write at the observed state and real HEAD", async (
   const result = await runHandoffWrite({ ...h, request });
   expect(result).toMatchObject({ status: "written" });
   const meta = lifecycleSuccess(await h.store.read({ reference: h.meta.reference }));
-  expect(ParsedMetaRecordSchema.parse(meta.fields)).toMatchObject({ stateAtHandoff: before,
+  const fields = ParsedMetaRecordSchema.parse(meta.fields);
+  expect(fields).toMatchObject({ stateAtHandoff: before,
     commitAtHandoff: (await h.exec("git", ["rev-parse", "HEAD"])).stdout.trim(), sessionType: "execution",
-    nextAction: request.nextAction, sessionContext: request.sessionContext });
+    nextAction: request.nextAction });
+  expectDatedContext(fields.sessionContext, request.sessionContext);
   expect(lifecycleSuccess(await h.store.history({ reference: h.meta.reference }))).toHaveLength(2);
 });
 it("checks Markdown introduced by the handoff after writing the meta and before sync", async () => {
@@ -95,13 +100,15 @@ it("retains an unresolved blocker for resume orientation when the next handoff c
     .toMatchObject({ status: "written" });
   const previous = lifecycleSuccess(await h.store.read({ reference: h.meta.reference }));
   const previousContext = ParsedMetaRecordSchema.parse(previous.fields).sessionContext;
-  expect(previousContext).toBe(blocker);
+  expectDatedContext(previousContext, blocker);
 
   const sessionContext = `${previousContext}\n\n### Additional Context\n\nUse the current branch.`;
   expect(await runHandoffWrite({ ...h, request: { ...request, sessionContext } }))
     .toMatchObject({ status: "written" });
   const current = lifecycleSuccess(await h.store.read({ reference: h.meta.reference }));
-  expect(ParsedMetaRecordSchema.parse(current.fields)).toMatchObject({ sessionContext, blockers: null });
+  const fields = ParsedMetaRecordSchema.parse(current.fields);
+  expect(fields.blockers).toBeNull();
+  expectDatedContext(fields.sessionContext, blocker + "\n\n### Additional Context\n\nUse the current branch.");
 });
 it("writes an omitted Session Type as none", async () => {
   const h = await fixture();
@@ -316,9 +323,9 @@ it("refuses once when the pull brings a newer handoff, then replaces it on the r
   expect(await runHandoffWrite({ ...h, request })).toMatchObject({ status: "refused", refusal: { code: "newer-handoff",
     remedy: { text: expect.stringContaining("arc view meta") } } });
   const context = async () => ParsedMetaRecordSchema.parse(lifecycleSuccess(await h.store.read({ reference: h.meta.reference })).fields).sessionContext;
-  expect(await context()).toBe("Notes from the other clone.");
+  expectDatedContext(await context(), "Notes from the other clone.");
   expect(await runHandoffWrite({ ...h, request })).toMatchObject({ status: "written", diagnostics: [] });
-  expect(await context()).toBe(request.sessionContext);
+  expectDatedContext(await context(), request.sessionContext);
 });
 it("writes over another clone's change that is not a handoff without stopping", async () => {
   const { h, other } = await publishedPair();
@@ -402,7 +409,8 @@ it("takes the versioned request from explicit standard input through the registe
   selected.store = h.store; process.chdir(h.cwd);
   try {
     await dispatchRegisteredCli(["handoff", "write", "-"]);
-    expect(ParsedMetaRecordSchema.parse(lifecycleSuccess(await h.store.read({ reference: h.meta.reference })).fields).sessionContext).toBe(request.sessionContext);
+    expectDatedContext(ParsedMetaRecordSchema.parse(lifecycleSuccess(await h.store.read({ reference: h.meta.reference })).fields).sessionContext,
+      request.sessionContext);
   } finally { process.chdir(cwd); process.exitCode = exitCode; capture.mockRestore(); stdin.mockRestore(); selected.store = undefined; }
 });
 it.each(["/absent/request.json", "-"])("refuses before the flip without reading %s or mutating state", async (file) => {

@@ -54,7 +54,12 @@ export function expectReading(reading: Result, printed: Printed, exit: number, l
   expect(lines.some(line => line.startsWith("{")), `${label}: ${shown}`).toBe(false);
   const state = String(printed.state ?? printed.status ?? "refused");
   expect(lines[0], label).toMatch(new RegExp(`^${state}\\b`, "u"));
-  if (typeof printed.nextAction === "string") expect(lines, label).toContain(`Next: ${printed.nextAction}`);
+  const handsOffCriteria = printed.mode === "review-launch" && printed.nextAction === "none"
+    && (printed.payload as { launch?: { criteriaRead?: object } } | undefined)?.launch?.criteriaRead !== undefined;
+  if (handsOffCriteria) {
+    expect(lines, label).toContain("Hand off the criteria read using the launch details from --json.");
+    expect(lines, label).not.toContain("Next: none");
+  } else if (typeof printed.nextAction === "string") expect(lines, label).toContain(`Next: ${printed.nextAction}`);
   const command = named(printed);
   if (command?.argv !== undefined) {
     // a rerun mints its own reference, so the command line is compared around it
@@ -64,3 +69,6 @@ export function expectReading(reading: Result, printed: Printed, exit: number, l
   }
   return lines;
 }
+
+/** check for the identity formats used by review commands in a report shown for a decision */
+export const reviewReportIdentity = /\b(?:[0-9a-f]{40}|[0-9a-f]{64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\b/iu;

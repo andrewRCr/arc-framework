@@ -1,4 +1,5 @@
 /** read the exact launched facts a response proposal presents */
+import { isDesignUnitPublished, responseSingleton } from "./design-unit-publication.js";
 import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
@@ -24,13 +25,14 @@ import { readReviewClosure } from "./review-closure.js";
 import { readAmendmentCriteriaScope } from "./review-launch-amendment.js";
 import { readEarlierCodePasses, readReviewCopyInDiff } from "./review-launch-earlier-code.js";
 import { bindReviewStopOffer, executeReviewStop, unconfirmedCriteriaForStop } from "./review-stop-command.js";
+import { decodeReviewStopOfferReference } from "../core/review-stop-offer-reference.js";
 
 function responseStopReader(input: ReviewInvocationInput & ReviewInvocationContext,
   readLaunch: (result: ReviewResult) => Promise<{ launch?: ReviewLaunch } | undefined>):
 RespondCommandDependencies["readProposalStop"] {
   const owner = input.workItem;
   if (!input.store.capabilities.stateOffBranch || owner === undefined) return undefined;
-  return async (result, proposal, criteria) => {
+  return async (result, proposal, criteria, stopOfferReference) => {
     const { dispositionSetId, findings } = proposal.dispositionSet;
     const findingIds = findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId);
     const codeFixes: AcceptedStopOffer["fixes"] = findingIds.length === 0 ? [] : [{ kind: "code", findingIds, dispositionSetId }];
@@ -40,31 +42,39 @@ RespondCommandDependencies["readProposalStop"] {
       : (await readReviewLaunch(input.store, owner, criteria.launchId))?.value;
     const launches = [codeLaunch, criteriaLaunch].filter(launch => launch !== undefined);
     return readResponseStopOffer({ ...input, owner, repositoryId: result.repositoryId, headSha: result.target.headSha,
-      codeFixes, criteriaIds, launches });
+      codeFixes, criteriaIds, launches, answeringProducerId: result.producerId, stopOfferReference });
   };
 }
 
 /** observe one stop pair and keep proposed criteria terms pending until their record exists */
 export async function readResponseStopOffer(input: ReviewInvocationInput & ReviewInvocationContext & {
   owner: NonNullable<ReviewInvocationContext["workItem"]>; repositoryId: string; headSha: string;
-  codeFixes: AcceptedStopOffer["fixes"]; criteriaIds: string[]; launches: ReviewLaunch[];
+  codeFixes: AcceptedStopOffer["fixes"]; criteriaIds: string[]; launches: ReviewLaunch[]; answeringProducerId?: string;
+  stopOfferReference?: string;
 }): Promise<ResponseStopFacts> {
   const held = await readHeldAdditionalPass(input);
+  const basis = held?.value.choice.basis;
+  // the reply must recover the stop offer from before it took its own pass
+  const heldByReply = basis?.kind === "producer" && basis.producerId === input.answeringProducerId;
   try {
     const envelope = await executeReviewStop({ schemaVersion: 1, action: "offer", terms: {
       fixes: input.codeFixes, withdrawals: [],
-      ...(held === undefined ? {} : { heldPass: reviewDecisionKey(held.value) }),
+      ...(held === undefined || heldByReply ? {} : { heldPass: reviewDecisionKey(held.value) }),
     } }, input);
     if (envelope.state !== "offered") throw new Error("Retry the response to obtain a read-only stop offer.");
     if (envelope.payload.offer.pair.headSha !== input.headSha) {
       return { stopUnavailable: { condition: "The stop was observed at a different head.",
         remedy: { text: "Restore the reviewed head and retry the response." } } };
     }
+    // only the tip comes from the reply; the revision must still match the offer rebuilt from live facts
+    const carried = input.stopOfferReference === undefined ? undefined
+      : decodeReviewStopOfferReference(input.stopOfferReference);
+    const bound = carried === undefined ? envelope : bindReviewStopOffer({ ...envelope.payload.offer, baseTipSha: carried.baseTipSha });
     const unconfirmed = unconfirmedCriteriaForStop(input.launches);
     return {
       ...(unconfirmed.length === 0 ? {} : { stopUnconfirmedCriteria: unconfirmed }),
-      ...(input.criteriaIds.length === 0 ? { stopOffer: envelope }
-        : { stopPreview: { offer: envelope.payload.offer, criteriaFixFindingIds: input.criteriaIds } }),
+      ...(input.criteriaIds.length === 0 ? { stopOffer: bound }
+        : { stopPreview: { offer: bound.payload.offer, criteriaFixFindingIds: input.criteriaIds } }),
     };
   } catch (failure) {
     if (failure instanceof ReviewOwnerSelectionError && failure.code === "invalid-input") {
@@ -92,6 +102,23 @@ export async function readCriteriaCompanion(options: ReviewInvocationInput, oper
   return readPendingCriteriaLaunch?.(await createRepositoryReviewResultReader(publisher, input).readResult(operationId));
 }
 
+/** read publication using the same design-unit and pull-request authority as the response ask */
+export function responsePublicationReaders(input: ReviewInvocationContext,
+  hasPullRequest: (result: ReviewResult) => Promise<boolean>):
+Pick<RespondCommandDependencies, "awaitsPublication" | "readPublishedSingleton"> {
+  if (!input.store.capabilities.stateOffBranch) return {};
+  return {
+    awaitsPublication: async result => {
+      const owner = responseSingleton(input, result);
+      return owner !== undefined && !await isDesignUnitPublished(input, owner);
+    },
+    readPublishedSingleton: async result => {
+      const owner = responseSingleton(input, result);
+      return owner !== undefined && (result.kind === "hosted" || await isDesignUnitPublished(input, owner) || await hasPullRequest(result));
+    },
+  };
+}
+
 /** bind proposal evidence to the selected review producer and its launch */
 export function responseLaunchReaders(input: ReviewInvocationInput & ReviewInvocationContext,
   family: ReviewCompositionContext["family"]):
@@ -110,7 +137,6 @@ Pick<RespondCommandDependencies, "readLaunchConclusion" | "readProposalCriteriaL
     return { outcome, launch: matching?.value };
   };
   const readProposalCriteriaLaunch = async (result: ReviewResult): Promise<string | undefined> => {
-    if (result.kind !== "attested-local") return undefined;
     const launch = (await readLaunch(result))?.launch;
     return launch !== undefined && "criteriaRead" in launch && launch.criteriaRead !== undefined ? launch.id : undefined;
   };
@@ -118,6 +144,7 @@ Pick<RespondCommandDependencies, "readLaunchConclusion" | "readProposalCriteriaL
     readProposalStop: responseStopReader(input, readLaunch),
     readProposalCriteriaLaunch,
     readPendingCriteriaLaunch: async result => {
+      if (result.kind !== "attested-local") return undefined;
       const launchId = await readProposalCriteriaLaunch(result);
       if (launchId === undefined) return undefined;
       const passes = await listAdversarialPasses(input.reads?.live ?? input.store, owner, "criteria");

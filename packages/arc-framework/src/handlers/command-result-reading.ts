@@ -32,6 +32,7 @@ interface NamedCommand {
   readonly supply?: readonly { readonly path: readonly string[]; readonly detail: string }[];
   readonly reference?: { readonly value: string; readonly lifetime: string };
   readonly awaits?: string;
+  readonly choiceCondition?: string;
 }
 
 function record(value: unknown): Member | undefined {
@@ -60,18 +61,25 @@ function namedCommand(result: Member): NamedCommand | undefined {
   return record(result.remedy);
 }
 
+function launchCriteriaHandoff(result: Member): string | undefined {
+  if (result.mode !== "review-launch" || result.state !== "recorded") return undefined;
+  const launch = record(record(result.payload)?.launch);
+  return record(launch?.criteriaRead) === undefined ? undefined
+    : "Hand off the criteria read using the launch details from --json.";
+}
+
 function terminalMeaning(nextAction: unknown): string | undefined {
   if (nextAction === "stop") return "Stopped; no command advances it.";
   return typeof nextAction === "string" && TERMINAL_NEXT_ACTIONS.has(nextAction) ? "Nothing is left to run." : undefined;
 }
 
-function headLine(result: Member, named: NamedCommand | undefined): string {
+function headLine(result: Member, named: NamedCommand | undefined, nextAction: unknown): string {
   const error = record(result.error);
   if (error !== undefined) return `refused ${String(error.code)}: ${text(error.message) ?? "The command refused."}`;
   const state = text(result.state) ?? text(result.status) ?? "result";
   const explained = record(result.continuation)?.kind === "terminal-explanation";
   const meaning = text(result.detail) ?? text(named?.invariant)
-    ?? (named === undefined && !explained ? terminalMeaning(result.nextAction) : undefined);
+    ?? (named === undefined && !explained ? terminalMeaning(nextAction) : undefined);
   return meaning === undefined ? state : `${state}: ${meaning}`;
 }
 
@@ -84,14 +92,38 @@ function diagnosticLines(result: Member, head: string): string[] {
   });
 }
 
-function commandLines(named: NamedCommand): string[] {
+/** read the correction out of the existing render-verbatim text */
+function correctionLine(named: NamedCommand, shown: readonly string[]): string[] {
+  const guidance = text(named.text);
+  if (guidance === undefined) return [];
+  const invariant = text(named.invariant);
+  const correction = invariant !== undefined && guidance.startsWith(`${invariant} `)
+    ? guidance.slice(invariant.length + 1) : guidance;
+  const argv = (named.argv ?? []).map(renderRemedyArgument).join(" ");
+  const ending = `: \`${argv.replace(/\s+/gu, " ")}\`.`;
+  const at = correction.lastIndexOf(ending);
+  const additional = at === -1 ? correction : correction.slice(0, at)
+    .replace(/ with the carried stdin request(?:, adding .+)?$/u, "") + correction.slice(at + ending.length - 1);
+  const instruction = additional.replace(/\.+$/u, "");
+  if (instruction === "" || shown.some(line => line.includes(instruction)) || (argv !== "" && repeatsCommand(instruction, argv))) return [];
+  return [`Remedy: ${instruction}${/[!?]$/u.test(instruction) ? "" : "."}`];
+}
+
+function repeatsCommand(instruction: string, argv: string): boolean {
+  const bare = instruction.replaceAll("`", "");
+  return bare === argv || bare === `Run ${argv}`
+    || /^(?:Run (?:it|the verb|publication) again|Retry (?:it|the exact request)|Prepare the local read|Record the Owner's acceptance|Request it|Push it)$/iu.test(bare);
+}
+
+function commandLines(named: NamedCommand, shown: readonly string[], label = "Run"): string[] {
   const supply = named.supply ?? [];
   const lines = supply.length === 0 ? []
     : [named.awaits === "owner-decision" ? "Waits on the Owner, who decides:" : "Add before running:",
       ...supply.map(({ path, detail }) => `  ${path.join(".")}: ${detail}`)];
-  // a remedy that names no command keeps its guidance as the step to take
-  if (named.argv === undefined || named.argv.length === 0) return [...lines, ...(named.text === undefined ? [] : [`Remedy: ${named.text}`])];
-  return [...lines, `Run: ${commandLine(named)}`,
+  const condition = text(named.choiceCondition);
+  const guidance = [...(condition === undefined ? [] : [`Choice: ${condition}`]), ...correctionLine(named, shown)];
+  if (named.argv === undefined || named.argv.length === 0) return [...guidance, ...lines];
+  return [...guidance, ...lines, `${label}: ${commandLine(named)}`,
     ...(named.reference === undefined ? [] : [`Reference ${named.reference.value}: ${named.reference.lifetime}`])];
 }
 
@@ -111,17 +143,23 @@ function refusedOrStopped(result: Member): boolean {
 export function readCommandResult(value: unknown, facts?: ReadingFacts): CommandResultReading {
   const result = record(value) ?? {};
   const named = namedCommand(result);
-  const head = headLine(result, named);
+  const handoff = launchCriteriaHandoff(result);
+  const nextAction = handoff !== undefined && result.nextAction === "none" ? undefined : result.nextAction;
+  const head = headLine(result, named, nextAction);
   const explanation = text(record(result.continuation)?.terminalExplanation);
   const retry = record(result.retry) as NamedCommand | undefined;
-  const lines = [
+  const shown = [
     head,
     ...(facts?.(result) ?? []),
+    ...(handoff === undefined ? [] : [handoff]),
     ...diagnosticLines(result, head),
-    ...(typeof result.nextAction === "string" ? [`Next: ${result.nextAction}`] : []),
-    ...(named === undefined ? [] : commandLines(named)),
+    ...(typeof nextAction === "string" ? [`Next: ${nextAction}`] : []),
+  ];
+  const lines = [
+    ...shown,
+    ...(named === undefined ? [] : commandLines(named, shown)),
     // a result that names its re-run apart from its next step runs that re-run once the step is done
-    ...(retry?.argv === undefined ? [] : [`Then run: ${commandLine(retry)}`]),
+    ...(retry?.argv === undefined ? [] : commandLines(retry, shown, retry.choiceCondition === undefined ? "Then run" : "Run")),
     ...(explanation === undefined ? [] : [`Explanation: ${explanation}`]),
   ];
   return { stream: refusedOrStopped(result) ? "stderr" : "stdout", text: lines.join("\n") };

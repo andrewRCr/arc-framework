@@ -2,7 +2,8 @@
 
 import { attemptsObligationLevel, boundObligationLevel, type ObligationLevelBind } from "./status-obligation-level.js";
 import { sameOwner } from "../../lib/store/identity.js";
-import { matchingOrdinaryErrand, readStoredStatusErrandSelection, type ErrandStatusSelection } from "./status-errand-selection.js";
+import { matchingOrdinaryErrand, projectErrandHostedAwait, readFirstErrandStatus, readStoredStatusErrandSelection,
+  type ErrandStatusSelection } from "./status-errand-selection.js";
 import { rethrowNativeRefusal } from "../../lib/store/native-refusal.js";
 import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationContext } from "./runtime/invocation.js";
@@ -42,15 +43,16 @@ import type { ReviewResult } from "./core/review-result.js";
 import type { LaneProgressState } from "./core/operation-state-schema.js";
 import type { LaunchedReviewPassProgress } from "./core/review-pass-allocation.js";
 import type { ChangeRequestCandidate } from "./change-request.js";
-import { HostedProviderIdSchema } from "./hosted/request.js";
-import { errandReviewContinuationDecision } from "./errand-review-continuation.js";
+import { errandHostedRequestObligation, errandReviewContinuationDecision, projectStandardReview } from "./errand-review-continuation.js";
 import type { ReviewNextPassContext } from "./policy/review-next-pass-schema.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "./policy/standard-review.js";
 import { parseReviewSourceIds, resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
 import { projectReviewPolicyAttempt } from "./policy/review-policy-driver.js";
 import { compareStandingReviewEvidence } from "./runtime/standing-review-comparison.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
-import { errandReviewBranchAtHead as branchAtHead, readOpenErrandLook, readErrandDifferenceRoute } from "./runtime/errand-act-closure.js";
+import { errandReviewBranchAtHead as branchAtHead, readErrandDifferenceRoute } from "./runtime/errand-act-closure.js";
+import { projectStatusClosure, readAcceptedStopStatus, readStatusClosure } from "./status-singleton.js";
+import { producerReviewTerms } from "./runtime/owed-complete-pass.js";
 import type { ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope } from "./policy/review-policy-driver.js";
 import { projectGitReviewContributionApplicability } from "./policy/git-review-contribution-applicability.js";
 import { ReviewContributionApplicabilitySelectorSchema } from "./policy/review-contribution-applicability.js";
@@ -62,7 +64,6 @@ import { confirmErrandFixResponseApplicability } from "./policy/local-review-cov
 import {
   type IncrementalPredecessorApplicability,
 } from "./policy/incremental-coverage-basis.js";
-import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
 import type { RoutedReviewObligation } from "./status.js";
 import {
   BaseMovementObservationSchema, classifyPathTreatment, composeEvidenceDelta, reduceEvidenceApplicability,
@@ -280,15 +281,6 @@ async function confirmErrandCorrectionPredecessor(input: {
     confirmGrounds: () => sharesCorrectionBase(predecessor, current)
       ? confirmChangedErrandResponse(input) : Promise.resolve("unavailable"),
   });
-}
-
-function projectStandardReview(result: ReviewResult): StandardReviewObligationProjection {
-  const requirement = result.requirement;
-  return {
-    obligation: requirement.obligation, reasons: requirement.reasons,
-    rubricVersion: requirement.rubricVersion, rubricDigest: requirement.rubricDigest,
-    retrigger: requirement.retrigger, count: requirement.count,
-  };
 }
 
 /**
@@ -550,7 +542,7 @@ function errandCarryProofKind(invocation: ReviewInvocationContext, standing?: Er
 }
 
 /** Carry one claim's spent passes into the status of a new, unreviewed head. */
-async function readUnreviewedErrandHead(input: {
+async function readUnreviewedErrandHead(input: ErrandHostedLaunchRoute & {
   readonly invocation: ReviewInvocationContext;
   readonly selectOwner?: NonNullable<Awaited<ReturnType<typeof readErrandStatusPassGrants>>["selectOwner"]>;
   readonly dispositionStore: ApprovedDispositionRecordReader;
@@ -626,6 +618,7 @@ async function readUnreviewedErrandHead(input: {
     if (carried !== null) return carried;
   }
   return nextErrandPassObligation({
+    invocation: input.invocation, localCodeReaderUnavailable: input.localCodeReaderUnavailable,
     automaticGrants: input.automaticGrants,
     dispositionStore: input.dispositionStore,
     cwd: input.cwd, exec: input.exec, publisher: input.publisher, store, resultReader, errand, policyTarget, configured, result, completedPasses,
@@ -656,7 +649,7 @@ async function currentErrandReadCarries(input: ReviewInvocationContext & Paramet
 }
 
 /** Report the next standard-review pass an unreviewed Errand head needs within the claim's pass ceiling. */
-async function nextErrandPassObligation(input: {
+async function nextErrandPassObligation(input: ErrandHostedLaunchRoute & {
   readonly dispositionStore: ApprovedDispositionRecordReader;
   readonly cwd: string;
   readonly exec: GitExec;
@@ -673,7 +666,6 @@ async function nextErrandPassObligation(input: {
   readonly ceilingOverride?: ReviewCeilingOverride;
   readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
   readonly sourceId?: string;
-  readonly localCodeReaderUnavailable?: true;
   readonly statusTarget: ExactErrandStatusTarget;
   readonly automaticGrants?: NativeAutomaticGrants;
 }): Promise<RoutedReviewObligation> {
@@ -708,6 +700,7 @@ async function nextErrandPassObligation(input: {
     maxPasses: configured.maxPasses, nextPassContext, chosenCoverage,
     ...(input.additionalPassAuthorization?.basis === undefined ? {} : { heldAdditionalPass: true as const }),
     passNumbers: launched === undefined ? undefined : { next: launched.next }, resultReader: input.resultReader,
+    completedTerminalPasses: launched?.completedPasses,
     dispositionStore,
     readResponsePerformance: (producer) => readLaneResponsePerformance(store, producer),
     confirmTarget: (current) => Promise.resolve(current),
@@ -729,7 +722,8 @@ async function nextErrandPassObligation(input: {
   }
   const detail = `This Errand claim has used ${count}; the new head still requires review.`;
   if (policy.state === "ready" && policy.nextAction === "hosted-request") {
-    const obligation = errandHostedRequestObligation({ ...input, sourceId: policy.payload.sourceId, detail });
+    const { sourceId } = policy.payload;
+    const obligation = await errandHostedRequestObligation({ ...input, sourceId, detail });
     return !("action" in obligation) || !await headMovedPastSettledReview(input, nextPassContext.convergence)
       ? obligation
       : errandContinuationObligation({ detail, reviewedHeadSha: input.result.target.headSha,
@@ -775,29 +769,10 @@ function errandLocalReviewObligation(detail: string): RoutedReviewObligation {
     + "arc review local prepare -; local prepare offers the admissible coverage." };
 }
 
-/** Offer the exact complete hosted request admitted by the next-pass rule. */
-function errandHostedRequestObligation(input: {
-  readonly policyTarget: ErrandPolicyTarget;
-  readonly result: ReviewResult;
-  readonly sourceId: string;
-  readonly detail: string;
-  readonly ceilingOverride?: ReviewCeilingOverride;
-  readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
-}): RoutedReviewObligation {
-  const provider = HostedProviderIdSchema.safeParse(input.sourceId);
-  if (!provider.success) return { state: "review-required", detail: input.detail };
-  return {
-    state: "review-required", scope: "errand",
-    detail: `${input.detail} The next hosted pass reviews complete coverage.`,
-    action: {
-      schemaVersion: 1, target: input.policyTarget, provider: provider.data, coverage: "complete",
-      vehicle: { kind: "errand", standardReview: projectStandardReview(input.result) },
-      ...(input.ceilingOverride === undefined ? {} : { ceilingOverride: input.ceilingOverride }),
-      ...(input.additionalPassAuthorization === undefined ? {}
-        : { additionalPassAuthorization: input.additionalPassAuthorization }),
-    },
-  };
-}
+type ErrandHostedLaunchRoute = {
+  readonly invocation: ReviewInvocationInput;
+  readonly localCodeReaderUnavailable?: true;
+};
 
 type ErrandRoutedObligationInput = ReviewInvocationInput & {
   readonly rawExec: RawGitExec;
@@ -818,6 +793,7 @@ type ErrandRoutedObligationInput = ReviewInvocationInput & {
 export async function readErrandRoutedObligation(options: ErrandRoutedObligationInput): Promise<RoutedReviewObligation | null> {
   const obligation = await readClaimedErrandObligation(options);
   if (obligation?.state !== "review-required" && obligation?.state !== "approval-required") return obligation;
+  if ("awaitAction" in obligation) return obligation;
   // a malformed list is not an off value, so it leaves the obligation standing
   const sources = getArcConfigField("review.standard_sources").schema.safeParse(
     (await readConfigSettings(options.cwd)).settings["review.standard_sources"]);
@@ -858,11 +834,13 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
       headSha: input.target.headSha, baseTipSha: input.currentBaseOid, route: { kind: "target", target: input.target },
       lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: selected.record.claimId, headSha: input.target.headSha } });
     if (failure !== null) return failure;
-    const openLook = await readOpenErrandLook({ ...input, exec, repositoryId, owner: selected.workItem });
-    if (openLook !== undefined) return { state: "blocked", scope: "errand", detail: openLook.remedy, openLook };
+    const open = await readUnconfiguredErrandStatus({ ...input, exec, repositoryId });
+    if (open !== undefined && !("openLook" in open && open.openLook.kind === "code-read-pending")) return open;
     const { progress, grants, selectOwner } = await readErrandStatusPassGrants({ ...input, exec,
       operationStore: store, repositoryId, claimId: selected.record.claimId });
     if (progress.status === "recorded") input.bindObligationLevel?.(attemptsObligationLevel(progress.attempts));
+    const intervention = projectErrandHostedAwait(input, repositoryId, selected.record, progress) ?? open;
+    if (intervention !== undefined) return intervention;
     const stop = await readErrandAcceptedStopStatus({ ...input, exec, owner: selected.workItem, repositoryId });
     if (stop !== undefined && grants.additionalPassAuthorization?.basis === undefined) return stop;
     const standing = family.mode === "stored" && selected.workItem !== undefined
@@ -874,11 +852,10 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     const selectCorrectionSource = (actComparison?.kind === "difference" || actComparison?.kind === "conflicted-reapplication")
       && input.sourceId !== undefined && progress.status === "recorded" && progress.attempts.length === 0
       && progress.completedPasses > 0;
-    const comparisonRoute = await routeErrandComparison({ ...input, exec, comparison: actComparison, selectCorrectionSource });
+    const comparisonRoute = await routeErrandComparison({ ...input, ...grants, exec, comparison: actComparison, selectCorrectionSource,
+      standardReview: standing?.credited === undefined ? undefined : producerReviewTerms(standing.credited) });
     if (comparisonRoute !== undefined) return comparisonRoute;
-    if (progress.status === "unrecorded") {
-      return { state: "review-required", detail: "No standard review is recorded for this Errand head.", comparison };
-    }
+    if (progress.status === "unrecorded") return await readFirstErrandStatus(input, comparison);
     if ((progress.attempts.length === 0 && progress.completedPasses > 0)
       || (actComparison?.kind === "carries" && standing?.credited?.target.headSha !== input.target.headSha)) {
       const continuation = await readUnreviewedErrandHead({
@@ -888,6 +865,7 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
         dispositionStore,
         cwd: input.cwd, exec, rawExec: input.rawExec, publisher, store, repositoryId, errand: selected.record,
         target: input.target, pullRequest: input.pullRequest, sourceId: input.sourceId,
+        localCodeReaderUnavailable: input.localCodeReaderUnavailable,
         completedPasses: progress.completedPasses,
         standing,
         ...(input.currentBaseOid === undefined ? {} : { currentBaseOid: input.currentBaseOid }),
@@ -983,7 +961,7 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
       if (settlement !== null) return projectHostedSettlementRefusal(settlement);
       const settings = (await readConfigSettings(input.cwd)).settings;
       const baseRef = input.changeRequestCandidate?.baseRefName;
-      return await nextErrandPassObligation({ ...input, ...grants, store, resultReader, dispositionStore, result, publisher,
+      return await nextErrandPassObligation({ ...input, ...grants, invocation: input, store, resultReader, dispositionStore, result, publisher,
         errand: selected.record, policyTarget: { repository: input.target.repository, pullRequest: input.pullRequest,
           headSha: input.target.headSha }, statusTarget: input.target,
         configured: resolveConfiguredLanePolicy({ lane: "standard", settings }),
@@ -1021,23 +999,40 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     }
     const detail = `The exact Errand standard-review lane requires ${policy.state}/${policy.nextAction}.`;
     if (policy.state === "ready" && policy.nextAction === "hosted-request") {
-      return errandHostedRequestObligation({ result, policyTarget: { repository: input.target.repository,
-        pullRequest: input.pullRequest, headSha: input.target.headSha }, sourceId: policy.payload.sourceId, detail,
+      const { sourceId } = policy.payload;
+      return await errandHostedRequestObligation({ sourceId, detail, result, invocation: input,
+        localCodeReaderUnavailable: input.localCodeReaderUnavailable,
+        policyTarget: { repository: input.target.repository, pullRequest: input.pullRequest, headSha: input.target.headSha },
         ceilingOverride: grants.ceilingOverride, additionalPassAuthorization: grants.additionalPassAuthorization });
     }
     if (policy.state === "ready" && policy.nextAction === "local-prepare") return errandLocalReviewObligation(detail);
     return policy.state === "pass-complete"
       ? { state: "settled", detail: "The exact Errand standard-review lane is settled by verified convergence.",
         ...(comparison?.kind === "carries" ? { comparison } : {}) }
-      : {
-        state: "review-required",
-        detail,
-      };
+      : { state: "review-required", detail };
   } catch (error) {
     if (errandSelected && error instanceof FrontlineReviewWorkError) error.vehicle ??= "Errand";
     rethrowNativeRefusal(error);
     return blocked(error instanceof Error ? error.message : String(error));
   }
+}
+
+async function readUnconfiguredErrandStatus(input: ErrandRoutedObligationInput & ReviewInvocationContext & {
+  repositoryId: string;
+}): Promise<RoutedReviewObligation | undefined> {
+  const { workItem: owner, target: { headSha, headRef }, store, repositoryId } = input;
+  if (owner === undefined || !store.capabilities.stateOffBranch) return undefined;
+  const { settings } = await readConfigSettings(input.cwd);
+  if (settings["branch.protection"] !== "full" || resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length > 0) return undefined;
+  const stopComparison = await readAcceptedStopComparison({ ...input, owner, headSha, baseTipSha: input.currentBaseOid });
+  const closure = await readStatusClosure({ ...input, owner, headSha, stopComparison, hasPullRequest: true,
+    ownerAccepted: stopComparison?.acceptedStop.kind === "holds" });
+  const [blocker] = closure.blockers;
+  if (blocker === undefined) return undefined;
+  const confirm = () => branchAtHead(input.exec, headRef, input.remote ?? "origin", headSha);
+  if (!await (input.reads?.withLiveObjects(confirm) ?? confirm())) return blocked("The Errand identity's branch moved during review status composition.");
+  const accepted = await projectAcceptedStopStatus({ ...input, owner, repositoryId }, stopComparison);
+  return projectStatusClosure(blocker, accepted ?? { state: "settled", detail: "Standard review is off." }, "errand");
 }
 
 async function readErrandAcceptedStopStatus(input: ReviewInvocationInput & {
@@ -1054,7 +1049,7 @@ async function readErrandAcceptedStopStatus(input: ReviewInvocationInput & {
     return blocked("The Errand identity's branch moved during review status composition.");
   }
   const { acceptedStop, comparison } = stop;
-  if (comparison.kind === "carries") return projectAcceptedStopStatus({ ...input, owner }, stop);
+  if (comparison.kind === "carries") return readAcceptedStopStatus({ ...input, owner, headSha: target.headSha }, stop, "errand");
   return projectErrandComparisonRefusal(comparison, acceptedStop);
 }
 
@@ -1074,6 +1069,8 @@ function projectErrandComparisonRefusal(
 
 async function routeErrandComparison(input: ReviewInvocationInput & ReviewInvocationContext & {
   comparison?: ErrandStandingReview["comparison"]; target: ExactErrandStatusTarget; pullRequest: number;
+  standardReview?: Parameters<typeof readErrandDifferenceRoute>[0]["standardReview"];
+  ceilingOverride?: ReviewCeilingOverride;
   selectCorrectionSource: boolean; remote?: string; sourceId?: string; localCodeReaderUnavailable?: true;
 }): Promise<RoutedReviewObligation | undefined> {
   const { comparison } = input;

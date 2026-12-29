@@ -178,7 +178,8 @@ export function createErrandMergeDependencies(input: {
     projectId, reads: input.reads,
     workUnit: slug,
     hostedRunner: runner,
-    // the close the merge runs records the Errand's landing commit, so a replay's merged read confirms it exactly
+    // Errand cleanup requires an exact landing even where the store writes no landing link
+    confirmMergeIdentity: true,
     ...(input.changeRequestPort === undefined ? {} : { changeRequestPort: input.changeRequestPort }),
   });
   const rawExec = input.reads?.rawExec() ?? createRawGitExec(input.cwd);
@@ -210,14 +211,14 @@ export function createErrandMergeDependencies(input: {
   });
 
   return {
-    readClosure: async (identity, target, baseTipSha, expectsCodeRead) => {
+    readClosure: async (identity, target, baseTipSha) => {
       if (!store.capabilities.stateOffBranch) return undefined;
       const selected = await readReviewCheckoutErrandSelection({ ...input, store });
       if (selected?.record.claimId !== identity.claimId || selected.record.branch !== identity.branch) {
         throw new IntegrationBindingChangedError("identity", "Restore the approved Errand claim in its owning checkout, then retry.");
       }
       return readActReviewClosure({ ...input, store, owner: selected.workItem, repositoryId: await projectId(), baseTipSha, act: "merge",
-        expectsCodeRead, expectedHeadSha: target.headSha,
+        expectsCodeRead: true, expectedHeadSha: target.headSha,
         subject: { lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: identity.claimId, headSha: target.headSha },
           headSha: target.headSha, subjectDigest: null } });
     },
@@ -233,10 +234,7 @@ export function createErrandMergeDependencies(input: {
       });
       return selectCurrentErrandMergeIdentity(frame, slug, store);
     },
-    readMerged: async (target) => {
-      const { merged, providerMergeId } = await common.readMerged(target);
-      return { merged, providerMergeId };
-    },
+    readMerged: target => common.readMerged(target),
     refreshTarget: (target) => common.refreshTarget(target),
     observeChecks: (target) => common.observeChecks(target, false),
     observeHostRuns: (headSha, checks) => observeHostRunTrees({ exec: input.exec, cwd: input.cwd, headSha, checks }),

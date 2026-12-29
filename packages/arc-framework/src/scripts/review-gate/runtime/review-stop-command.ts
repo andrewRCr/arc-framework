@@ -14,7 +14,7 @@ import { sameOwner } from "../../../lib/store/identity.js";
 import type { StoredReviewFact } from "../core/ports.js";
 import type { OfferedReviewStop, ReviewStopEnvelope, ReviewStopRequest } from "../core/review-stop-command-schema.js";
 import { corroborateLocalReviewOwner, readLocalReviewLiveContext } from "../hosts/local/live-context.js";
-import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
+import { LocalTargetDerivationError, observeReviewBaseTip } from "../hosts/local/repository-target.js";
 import { resolveLocalReviewVehicle } from "../hosts/local/review-authority.js";
 import { createReviewCompositionContext } from "./composition-context.js";
 import { hasDeliveryReviewPlan } from "./accepted-stop-policy.js";
@@ -73,17 +73,18 @@ async function readStopCheckout(options: ReviewInvocationInput) {
 
 type StopCheckout = Awaited<ReturnType<typeof readStopCheckout>>;
 
-async function observeOffer(input: StopCheckout, terms: Pick<AcceptedStopOffer, "fixes" | "withdrawals" | "heldPass">):
+async function observeOffer(input: StopCheckout, terms: Pick<AcceptedStopOffer, "fixes" | "withdrawals" | "heldPass">,
+  readBaseTip: () => Promise<string>):
 Promise<AcceptedStopOffer> {
   const { repositoryId, owner, branch, headSha, baseRef, lineage } = input;
-  const baseTipSha = await readLocalReviewBaseTip(input);
+  const baseTipSha = await readBaseTip();
   const offer = await deriveAcceptedStopStartingPoint({ ...input, baseTipSha });
   if (offer.kind !== "offered") throw stopRefusal(offer.detail, offer.kind === "reconcile-first" ? offer.remedy : offer.recovery.remedy);
   const { family } = createReviewCompositionContext({ ...input, workItem: owner });
   const progress = await family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
   if (terms.heldPass !== undefined) await requireOfferedHeldPass(input, terms);
   const current = await readReviewLaunchHead(input);
-  if (current.headSha !== headSha || current.branch !== branch || await readLocalReviewBaseTip(input) !== baseTipSha) {
+  if (current.headSha !== headSha || current.branch !== branch || await readBaseTip() !== baseTipSha) {
     throw changedOffer("The branch, head or base tip moved while observing the stop.", terms);
   }
   return AcceptedStopOfferSchema.parse({ ...terms, repositoryId, owner, vehicle: lineage.vehicleKind,
@@ -219,9 +220,9 @@ async function acceptStop(input: StopCheckout, request: Extract<ReviewStopReques
   const prior = await decisions.read(reviewDecisionKey(decision));
   if (prior !== null) return recordedStop(input, prior);
   const live = { ...input, store: input.reads?.live ?? input.store };
-  if (request.fixRound !== undefined) await requireUnlaunchedAnswers(live.store, owner, postPublicationFixes);
+  if (request.fixRound !== undefined) await requireUnlaunchedAnswers(live.store, owner, postPublicationFixes, request.fixRound);
   const unconfirmedCriteria = await requireApprovedFixes(live, offer);
-  const current = await observeOffer(live, offer);
+  const current = await observeOffer(live, offer, () => Promise.resolve(offer.baseTipSha));
   if (offerIdentity(offer) !== offerIdentity(current)) {
     throw changedOffer("The checkout or review progress changed since the offer.", offer);
   }
@@ -234,7 +235,14 @@ async function acceptStop(input: StopCheckout, request: Extract<ReviewStopReques
 export async function executeReviewStop(request: ReviewStopRequest, options: ReviewInvocationInput): Promise<ReviewStopEnvelope> {
   const input = await readStopCheckout(options);
   if (request.action === "accept") return acceptStop(input, request);
-  const offer = await observeOffer(input, request.terms ?? emptyTerms);
+  const terms = request.terms ?? emptyTerms;
+  const readBaseTip = observeReviewBaseTip(input);
+  const offer = await observeOffer(input, terms, () => readBaseTip().catch((error: unknown) => {
+    if (error instanceof LocalTargetDerivationError && error.reason === "unavailable-base-tip") {
+      throw changedOffer(error.message, terms);
+    }
+    throw error;
+  }));
   if (offer.withdrawals.some(term => term.kind === "code")) {
     requireWholeCodeWithdrawals(offer, await approvedCodeFixes(input, offer));
   }

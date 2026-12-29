@@ -368,6 +368,14 @@ export const IntegrationMergeResultSchema = z.union([
   }),
   z.strictObject({
     ...ResultBaseShape,
+    state: z.literal("merged"),
+    nextAction: z.literal("retry"),
+    detail: DetailSchema,
+    payload: MergedPayloadSchema,
+    continuation: SpineRemedySchema,
+  }),
+  z.strictObject({
+    ...ResultBaseShape,
     ...MergeNonSuccessShape,
     state: z.literal("invalidated"),
     nextAction: z.enum(["checkpoint", "reconcile-base"]),
@@ -607,7 +615,7 @@ export interface IntegrationMergeDependencies {
   writeLandingCommit?(workUnit: string, sha: string, checkpoint: IntegrationCheckpointCompositionRecord): Promise<void>;
   /** close out the landed unit's delivery records; absent where its caller closes out apart */
   closeoutDelivery?(target: IntegrationMergeTarget, checkpoint: IntegrationCheckpointCompositionRecord):
-    Promise<DeliveryCloseoutResult | { status: "not-run"; detail: string }>;
+    Promise<DeliveryCloseoutResult | { status: "not-run"; detail: string } | undefined>;
   /** the archive a confirmed merge leaves owed under the default cadence, or null where none is */
   readArchiveContinuation?(target: IntegrationMergeTarget, checkpoint: IntegrationCheckpointCompositionRecord):
     Promise<{ prUrl: string } | null>;
@@ -717,6 +725,7 @@ Promise<MergeCloseoutState | undefined> {
   // a confirmed merge stays merged whatever its closeout meets, so a failed read is reported, not raised
   const closed = await dependencies.closeoutDelivery(target, checkpoint).catch((error: unknown) => ({ status: "not-run" as const,
     detail: boundedDetail(error instanceof Error ? error.message : String(error), "Delivery closeout failed without detail.") }));
+  if (closed === undefined) return undefined;
   if (closed.status === "closed-out") return { state: "closed-out", planIds: [...closed.planIds] };
   if (closed.status === "not-run") return { state: "not-run", detail: closed.detail,
     remedy: retry("The landed unit's delivery closeout needs its records.", "Resolve the reported condition, then re-run the merge") };
@@ -737,9 +746,11 @@ Promise<IntegrationMergeResult> {
   const payload = { approvedHead: checkpoint.approvedHead, pullRequest: target.pullRequest, target, providerMergeId, landingLink,
     ...(closeout === undefined ? {} : { closeout }), ...(facts.acceptedRisk === undefined ? {} : { acceptedRisk: facts.acceptedRisk }) };
   const base = { schemaVersion: 1, mode: "integrate-merge", workUnit: request.workUnit, state: "merged", payload };
-  // the archive is named only once nothing the merge owes is left; an unsettled effect keeps its own remedy first
-  const settled = landingLink.state !== "not-written" && (closeout === undefined || closeout.state === "closed-out");
-  const archive = settled ? await dependencies.readArchiveContinuation?.(target, checkpoint) ?? null : null;
+  const pending = landingLink.state === "not-written" ? { effect: "Landing link", ...landingLink }
+    : closeout !== undefined && closeout.state !== "closed-out" ? { effect: "Delivery closeout", ...closeout } : null;
+  if (pending !== null) return IntegrationMergeResultSchema.parse({ ...base, nextAction: "retry",
+    detail: boundedDetail(`${pending.effect}: ${pending.detail}`, pending.detail), continuation: pending.remedy });
+  const archive = await dependencies.readArchiveContinuation?.(target, checkpoint) ?? null;
   if (archive === null) return IntegrationMergeResultSchema.parse({ ...base, nextAction: "complete" });
   return IntegrationMergeResultSchema.parse({ ...base, nextAction: "archive", continuation: reviewContinuation({
     invariant: "The unit landed and closed out, and the default cadence archives it with its integration.",
@@ -1266,14 +1277,17 @@ function integrationReconcileRequired(request: IntegrationMergeRequest,
   final: Extract<IntegrationFinalPlan, { status: "available" }>): IntegrationMergeResult {
   const { workUnit, checkpointHandle } = request;
   const { target, baseOid } = final;
+  const remedy = final.plan.state === "reconcile" && final.plan.nextAction === "reconcile-regenerable"
+    ? spineRemedy("The base conflicts in regenerable paths.", "Re-enter the checkpoint for the hand-merge instructions",
+      ["arc", "integrate", "checkpoint", workUnit])
+    : spineRemedy("The exact approved head must merge cleanly into the observed base.",
+      "Reconcile the observed base. If reconciliation changes the head, obtain approval for that head",
+      ["arc", "base", "merge", "--expected-base", baseOid, "--expected-head", target.headSha]);
   return IntegrationMergeResultSchema.parse({
     schemaVersion: 1, mode: "integrate-merge", workUnit, state: "blocked", nextAction: "retry",
     reason: "base-reconcile-required", detail: "The observed base requires reconciliation before the approved merge.",
     coordinates: { approvedTarget: target, observedTarget: target, observedBaseOid: baseOid },
-    remedy: spineRemedy("The exact approved head must merge cleanly into the observed base.",
-      "Reconcile the observed base. If reconciliation changes the head, obtain approval for that head",
-      ["arc", "base", "merge", "--expected-base", baseOid, "--expected-head", target.headSha,
-        ...(final.plan.state === "reconcile" && final.plan.nextAction === "reconcile-regenerable" ? ["--regenerate-roadmap"] : [])]),
+    remedy,
     payload: { checkpointHandle, plan: final.plan, observation: final.observation },
   });
 }

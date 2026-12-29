@@ -62,6 +62,13 @@ const criteriaFixSelection = {
     "Each approved criteria fix can be named once"),
 };
 export const CriteriaFixSelectionSchema = z.strictObject(criteriaFixSelection);
+const ReviewFixRoundApprovalSchema = z.strictObject({
+  codeDispositionSetId: CanonicalDigestSchema.optional(),
+  criteria: CriteriaFixSelectionSchema.optional(),
+}).refine(approval => approval.codeDispositionSetId !== undefined || approval.criteria !== undefined,
+  "A fix round names a code or criteria approval");
+export type ReviewFixRoundApproval = z.infer<typeof ReviewFixRoundApprovalSchema>;
+
 const CriteriaFixWitnessSchema = z.strictObject({
   ...criteriaFixSelection, ...criteriaObservation, readHeadSha: GitObjectIdSchema,
 });
@@ -73,6 +80,7 @@ export const ReviewLaunchSchema = z.union([
   z.strictObject({ ...header, binding: errand }),
   z.strictObject({ ...header, binding: singleton, artifacts: ReviewLaunchArtifactsSchema,
     criteria: z.array(ReviewLaunchCriterionSchema), postPublicationFixes: ReviewLaunchPostPublicationFixesSchema.optional(),
+    fixRoundApproval: ReviewFixRoundApprovalSchema.optional(),
     criteriaMarking: ReviewLaunchCriteriaMarkingSchema.optional(),
     criteriaRead: CriteriaReadSchema.optional(), criteriaFixWitness: CriteriaFixWitnessSchema.optional() }),
 ]);

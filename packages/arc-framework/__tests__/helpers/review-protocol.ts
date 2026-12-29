@@ -3,17 +3,13 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect } from "vitest";
 
-import { gitExec } from "../../src/lib/io-context.js";
-import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { ReviewChunkingResolveEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import type { ReviewScopeMode } from "../../src/scripts/review-gate/core/review-primitives.js";
-import { resolveLocalReviewInvocation } from "../../src/scripts/review-gate/runtime/local-review-invocation.js";
 import { git, runArc, runArcWithStdin, type RunResult } from "../e2e/helpers.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { makeMetaFixture } from "./meta-fixture.js";
 import { seedReviewBaseRemote } from "./review-base-remote.js";
-import { seedLocalReviewLaunch } from "./store/review-launch.js";
 import { seedWorkUnit } from "./store/seed-work-unit.js";
 
 interface ReviewTarget {
@@ -118,7 +114,7 @@ export async function commitState(root: string, message: string): Promise<void> 
 }
 
 /** seed a verified work unit on its branch and enter its store's review route */
-export async function seedReviewWorkUnit(root: string, withIntermediateCommit = false): Promise<void> {
+export async function seedReviewWorkUnit(root: string, withIntermediateCommit = false, withDesign = true): Promise<void> {
   const initialized = await runArc(["init", "--yes", "--name", "review-protocol"], root);
   expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
   await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
@@ -132,7 +128,9 @@ export async function seedReviewWorkUnit(root: string, withIntermediateCommit = 
   }
   if (onStore()) {
     await seedWorkUnit(root, "review-protocol", { identity: "test-user", branch: "feat/review-protocol", bind: root,
-      meta: { state: "Active", ...META_FIELDS }, taskList: CLOSED_TASKS });
+      meta: { state: "Active", ...META_FIELDS, ...(withDesign ? { design: ["spec-review-protocol.md"] } : {}) },
+      taskList: withDesign ? `${CLOSED_TASKS}\n## Success Criteria\n\n- [x] Keep the reviewed text.\n` : CLOSED_TASKS,
+      ...(withDesign ? { records: [{ kind: "work-item/spec", content: "# Reviewed text\n\nKeep the reviewed text.\n" }] } : {}) });
     await writeFile(join(root, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", { flag: "a" });
   } else {
     await mkdir(join(root, ".arc", "active"), { recursive: true });
@@ -175,24 +173,20 @@ export function localPrepareRequest(freshnessMs?: number, evaluatorIdentity = "r
 
 export async function prepareLocal(root: string, freshnessMs?: number, evaluatorIdentity?: string,
   scopeMode?: ReviewScopeMode): Promise<LocalPreparePayload> {
-  const prepared = await invoke(
-    root,
-    ["review", "local", "prepare", "-", "--json"],
-    { ...localPrepareRequest(freshnessMs, evaluatorIdentity),
-      ...(scopeMode === undefined ? {} : { policyJudgment: { scopeMode } }) },
-  );
+  const args = ["review", "local", "prepare", "-", "--json"];
+  const request = { ...localPrepareRequest(freshnessMs, evaluatorIdentity),
+    ...(scopeMode === undefined ? {} : { policyJudgment: { scopeMode } }) };
+  const initial = await runArcWithStdin(args, root, JSON.stringify(request));
+  const prepared = initial.exitCode === 1 && initial.stdout.includes("A fresh local review requires a launch.")
+    ? await invoke(root, args, { ...request, launch: {
+        schemaVersion: 1, ...launchSizing(await invoke(root, ["review", "changeset", "resolve", "-"],
+          { schemaVersion: 1, forLaunch: true, ...(scopeMode === undefined ? {} : { scopeSelection: { mode: scopeMode } }) })),
+        purpose: "follow-up", criteriaReaderUnavailable: true,
+        marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:reviewed.txt", deviation: null }],
+      } })
+    : envelope(initial);
   expect(prepared).toMatchObject({ state: "ready", nextAction: "launch-review" });
   return prepared.payload as LocalPreparePayload;
-}
-
-/** supply the exact launch a fixture's attested look needs before response */
-export async function nameFixtureReviewInLaunch(root: string, operationId: string): Promise<void> {
-  if (!onStore()) return;
-  const { store, workItem } = await resolveLocalReviewInvocation({ cwd: root, exec: gitExec });
-  if (store === undefined || workItem === undefined) throw new Error("Expected a native review owner");
-  const outcome = await createReviewOutcomePort(store, workItem).read(operationId);
-  if (outcome === null) throw new Error("Expected the attested local look");
-  await seedLocalReviewLaunch(store, workItem, outcome.value);
 }
 
 export async function approvedRejection(
@@ -241,4 +235,10 @@ export function launchSizing(result: unknown) {
   const { sizedAt, selectedScope } = ReviewChunkingResolveEnvelopeSchema.parse(result).payload;
   if (sizedAt === undefined) throw new Error("Expected the sizing result to carry sizedAt");
   return { sizedAt, ...(selectedScope === undefined ? {} : { scope: selectedScope }) };
+}
+
+/** the launch a design unit's first code read carries: its one criterion walked, with no reader for the criteria */
+export function criteriaWalkLaunch(sizing: unknown, evidence = "source:example.ts") {
+  return { schemaVersion: 1, ...launchSizing(sizing), purpose: "criteria-walk", criteriaReaderUnavailable: true,
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence, deviation: null }] };
 }

@@ -171,7 +171,8 @@ async function checkout(kind: "singleton" | "errand") {
   await writeFile(files.title, "Land the reviewed contribution\n");
   await writeFile(files.body, "Adds the reviewed contribution.\n");
   const walk = continuationWalk({ cli, git: args => git(cwd, args), files });
-  return { cwd, branch, slug, base, head, cli, walk, location };
+  const saveProjection = () => runArcNoTty(["save", "--json"], cwd, { timeout: cliLimit, env });
+  return { cwd, branch, slug, base, head, cli, walk, location, saveProjection, mergeAttempts: host.attempts };
 }
 
 type Checkout = Awaited<ReturnType<typeof checkout>>;
@@ -271,8 +272,14 @@ it("reaches an Errand's merge by running each continuation its review and landin
   expect(ask).toMatchObject({ state: "act-ready", nextAction: "request-approval" });
   await f.walk.reread(["review", "resolve", "-"], entry("merge", pullRequest), ask);
   const { method, policyFingerprint } = readResult(await f.cli(["review", "merge-method", "resolve"]), 0);
-  expect(await f.walk.follow(requireContinuation(ask), { mergeMethod: { method, policyFingerprint } }))
-    .toMatchObject({ state: "merged" });
+  const landed = await f.walk.follow(requireContinuation(ask), { mergeMethod: { method, policyFingerprint } });
+  expect(landed, JSON.stringify(landed)).toMatchObject({ state: "merged", nextAction: "retry",
+    close: { state: "blocked", detail: expect.stringContaining("projection index") } });
+  expect(readResult(await f.saveProjection(), 0)).toMatchObject({ status: "ok" });
+  const closed = await f.walk.follow(requireContinuation(landed));
+  expect(closed, JSON.stringify(closed)).toMatchObject({ state: "merged", nextAction: "complete",
+    providerMergeId: landed?.providerMergeId, close: { state: "closed" } });
+  expect(await f.mergeAttempts()).toHaveLength(1);
 
   expect(f.walk.unfollowed()).toEqual([]);
   expect(f.walk.arms).toEqual([
@@ -282,7 +289,8 @@ it("reaches an Errand's merge by running each continuation its review and landin
     // the push continuation carries the entry's lane facts as composed before the read, so the lane's next look is
     // refused with the remedy that re-resolves at the recorded pass
     "review change-request open open / review", "review resolve ready / local-prepare", "review local prepare refused invalid-input",
-    "review resolve pass-complete / none", "review resolve act-ready / request-approval", "errand merge merged / complete",
+    "review resolve pass-complete / none", "review resolve act-ready / request-approval",
+    "errand merge merged / retry", "errand merge merged / complete",
   ]);
   expect(new Set(printedArms(f.walk.continued))).toEqual(new Set(ERRAND_WALKED));
 }, walkLimit);

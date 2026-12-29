@@ -2185,9 +2185,6 @@
     }
   },
   "src/scripts/review-gate/policy/hosted-reservation-admission.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },

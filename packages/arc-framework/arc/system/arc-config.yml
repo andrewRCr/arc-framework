@@ -309,8 +309,8 @@ archive.cadence: with-integration
 # Applies only where operational state is kept off the branch, which in-repo state already tracks.
 #   none  - Keep the design in the store, which gives it to local reviewers. (default)
 #   specs - Publication writes and stages one copy at .arc/specs/<slug>/spec-<slug>.md, a PRD and then its RFC where
-#           the design has both, and commits it before the push. Under a manual commit interlock it stops for you to
-#           commit that file alone and publish again. Edit the stored design, never the copy, which integration
+#           the design has both, and commits it before the push. Unless arc.commitInterlock is on-workflow, it stops for
+#           you to commit that file alone and publish again. Edit the stored design, never the copy, which integration
 #           removes after review. Under a private delivery plan, attestation writes the copy instead.
 storage.track_design_docs: none
 

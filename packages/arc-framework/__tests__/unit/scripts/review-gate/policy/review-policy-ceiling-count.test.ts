@@ -60,6 +60,31 @@ describe("complete-pass ceiling", () => {
     })).toMatchObject({ state: "ready", payload: { pass: 6, ceilingOverrideApplied: true } });
   });
 
+  it("takes the grant its own ask offered while the fix's read is still the recorded pass", () => {
+    const fixRead = { ...base, maxPasses: 2,
+      attempts: [{ sourceId: "delegated-agent", outcome: "clean", reviewOperationId: "local/fix-read" }],
+      nextPassContext: { ...base.nextPassContext, codeBar: { completeProducerId: "local/first",
+        throughProducerId: "local/fix-read", critical: 0, major: 1, localFixReads: true } },
+      verifiedTerminalSignal: { reviewOperationId: "local/fix-read", confirmedFindingCount: 0,
+        maxConfirmedSeverity: null, materialFix: false, effectiveCoverage: "incremental", coverageAdequate: true },
+    };
+    expect(resolveReviewPolicy(fixRead)).toMatchObject({ state: "approval-required",
+      payload: { consequence: { exhaustedPassCount: 5, nextPass: 6 } } });
+    expect(resolveReviewPolicy({ ...fixRead,
+      ceilingOverride: { target, lane: "standard", exhaustedPassCount: 5, nextPass: 6 } }))
+      .toMatchObject({ state: "ready", payload: { pass: 6, ceilingOverrideApplied: true } });
+  });
+});
+
+it("lets the extra review the Owner chose go back to a reader listed before the one that read last", () => {
+  const read = { ...base, sources: ["delegated-agent", "codex-pr"], invocation: { mode: "force", sourceId: "delegated-agent" },
+    attempts: [{ sourceId: "codex-pr", outcome: "clean", reviewOperationId: "hosted/first" }],
+    verifiedTerminalSignal: { reviewOperationId: "hosted/first", confirmedFindingCount: 0,
+      maxConfirmedSeverity: null, materialFix: false, effectiveCoverage: "complete", coverageAdequate: true },
+  };
+  expect(resolveReviewPolicy({ ...read, heldAdditionalPass: true })).toMatchObject({ state: "ready",
+    nextAction: "local-prepare", payload: { sourceId: "delegated-agent" } });
+  expect(() => resolveReviewPolicy(read)).toThrow("cannot precede recorded source progress");
 });
 
 const fixCheck = { ...base, maxPasses: 2, nextPassContext: {

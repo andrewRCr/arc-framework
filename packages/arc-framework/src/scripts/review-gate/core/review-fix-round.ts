@@ -10,12 +10,11 @@
  */
 import { z } from "zod";
 import { OwnerIdentitySchema } from "../../../lib/store/identity.js";
-import { CriteriaFixSelectionSchema, ReviewLaunchPostPublicationFixesSchema }
+import { CriteriaFixSelectionSchema, ReviewLaunchPostPublicationFixesSchema, type ReviewFixRoundApproval }
   from "../../../lib/store/kinds/review/launch/schema.js";
 import type { SpineRemedy } from "../../integration/spine-refusal.js";
 import { ReviewCanonicalDigestSchema, ReviewIdentifierSchema } from "./gate-contract-v2-schema.js";
 import { StandardReviewResponseSettlementSourceSchema } from "./response-plan-schema.js";
-import { ReviewAskReplyError } from "./review-response-ask.js";
 import type { ReviewFixAnswer } from "./review-report-inputs.js";
 
 const PREFIX = "arc-review-fix-round:v1:";
@@ -40,6 +39,15 @@ export const ReviewFixRoundSchema = z.strictObject({
   localCodeReaderUnavailable: LocalCodeReaderUnavailableSchema,
 }).refine(round => round.code !== undefined || round.criteria !== undefined, "a fix round names a code or a criteria fix");
 export type ReviewFixRound = z.infer<typeof ReviewFixRoundSchema>;
+
+/** identify the approval independently of the answers it carries */
+export function fixRoundApproval(round: ReviewFixRound): ReviewFixRoundApproval {
+  const { code, criteria } = round;
+  return {
+    ...(code === undefined ? {} : { codeDispositionSetId: code.dispositionSetId }),
+    ...(criteria === undefined ? {} : { criteria: { pass: criteria.pass, findingIds: [...criteria.findingIds].sort() } }),
+  };
+}
 
 /** a fix round's reference that cannot be used, with what was seen and the command that recovers */
 export class ReviewFixRoundError extends Error {
@@ -77,24 +85,9 @@ export const ReviewFixRoundReferenceSchema = z.string().min(1)
   .refine(reference => decode(reference) !== undefined, "not a fix round reference")
   .describe("The fixRound reference an approving response printed.");
 
-/**
- * the reply's answers as the launch and the stop store them, by finding ID alone.
- *
- * a finding fixed by both reads would store one answer for two fixes, so the reply is refused before anything records
- * it, and the remedy keeps each fixed finding with one read.
- */
+/** the reply's answers as the launch and the stop store them, by finding ID alone */
 export function fixRoundAnswers(answers: readonly ReviewFixAnswer[] | undefined): ReviewFixRound["answers"] {
-  if (answers === undefined) return undefined;
-  const reads = new Map<string, string>();
-  for (const { read, findingId } of answers) {
-    const other = reads.get(findingId);
-    if (other !== undefined && other !== read) {
-      throw new ReviewAskReplyError(`Finding ${findingId} is fixed by both the code and the criteria read, and its answers `
-        + "are stored by finding alone. Revise one read's disposition for it so one read fixes it, then approve the new revision.");
-    }
-    reads.set(findingId, read);
-  }
-  return answers.map(({ findingId, shippedOutcomeChanged, addsDeferral }) =>
+  return answers?.map(({ findingId, shippedOutcomeChanged, addsDeferral }) =>
     ({ fixId: findingId, shippedOutcomeChanged, addsDeferral }));
 }
 

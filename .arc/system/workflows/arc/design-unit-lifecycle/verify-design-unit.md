@@ -51,12 +51,12 @@ as it arrives: the landing report takes its measures from them.
 
 Run `arc inbox personal --target {name} --json` for every capture that still names this design unit, including held
 captures, and `arc inbox <list> --json` for its inbound list, where `<list>` is `{name}`, or the design unit's UID when
-`{name}` is `personal` or `project`; `--target` always takes `{name}`. A successful personal listing must report
-`clear`. A successful inbound listing must report `listed` and `pending.count` is zero. On a failed or refused listing,
+`{name}` is `personal` or `project`; `--target` always takes `{name}`. The personal listing is empty when it reports
+`clear`, and the inbound one when it reports `listed` and `pending.count` is zero. On a failed or refused listing,
 surface the diagnostic and apply its reported remedy. If the remedy completes the listing, use its result to establish
-whether entries remain. Otherwise rerun the listing after repair. Require both checks to confirm no entries remain
-before cleanup. Route named captures and pending inbound entries through the Owner's pass below, then recheck both
-lists.
+whether entries remain. Otherwise rerun the listing after repair. Route named captures and pending inbound entries
+through the Owner's pass below before cleanup. With a Delivery Plan, then list both again and require them empty. On a
+singleton, Step 5's launch checks that itself.
 
 **Method fire-point** · [`route-discovered-work`][route-discovered-work]:
 
@@ -78,7 +78,7 @@ version from its listed row and the kind and reason from its outcome, or rewrite
 its outcome is itself a capture, refreshing the listing and settling the current entry if that version changed. For an
 inbound entry the pass settled in place, whether folded, rejected, or dismissed, verify that its listed ID and version
 still match, delete that row from the inbound list, and save with `arc save`; a moved entry has already left the list.
-Then recheck both lists as above.
+With a Delivery Plan, list both again as above.
 
 Then clean the design-unit content, before anything is sized, reviewed, or attested:
 
@@ -120,11 +120,10 @@ commit's SHA for Step 6. Otherwise verification adds no stop here.
 
 **Size the change before the criteria walk.** `arc review changeset resolve -` measures it, and always prints JSON.
 
-On a singleton, size the committed head:
+On a singleton, size the committed head. The command works out the head and the merge base itself:
 
 ```json
-{"schemaVersion": 1, "forLaunch": true, "target": {"kind": "change-set", "baseRef": "{base-branch}",
-  "diffBaseSha": "<merge base of the base branch and HEAD>", "headSha": "<HEAD>"}}
+{"schemaVersion": 1, "forLaunch": true}
 ```
 
 Keep `payload.sizedAt` for Step 5's launch. It binds the head, the task list and the design, and the launch refuses it
@@ -183,7 +182,9 @@ prose. Offer no companion: Step 5's launch admits the independent criteria read.
 
 Mark each criterion in the task list's Success Criteria section (see [task-list-formatting
 strategy][task-list-formatting] § Success Criteria Section for format) using the three-state model. On a singleton,
-write the marks there after Step 5's launch records them, since the sizing binds the task list as it was:
+write the marks there after Step 5's launch records them, since the sizing binds the task list as it was. Change only
+the checkboxes, since the launch knows each criterion by its text; a note goes in the mark's `deviation` and the
+[verification record](#verification-record) instead.
 
 - `[x]` — **Met.** Criterion satisfied as planned, or addressed differently (add a
   **Deviation** note).
@@ -372,8 +373,8 @@ off. A routed code read that no reader can run ends only in [an accepted stop][c
 - The code read follows [code-review's local operation][code-local-operation]. When its source reads on the pull
   request, it is owed there after publication, and only the criteria read runs here.
 - The criteria read follows the [independent companion][verification-companion]'s brief, with no offer. Give it the
-  design the launch or the prepared read returned, both parts of a layered one. A project or a missing reader can skip
-  it; the ask then says that only the walk verified the criteria.
+  design the launch or the prepared read returned, both parts of a layered one. Only a missing reader skips it; the ask
+  then says that only the walk verified the criteria.
 
 **Ask once for the look.** When both have returned, put everything they leave to decide to the Owner in one [findings
 round][code-findings-round], with any finding the author check left for the Owner. When neither leaves anything, there
@@ -386,11 +387,12 @@ pushed before publication. A fix that changes what ships updates Step 4's notes.
 
 ### Mark the criteria again after a fix
 
-A fix, or any other change that got a read, leaves the marks standing for the earlier head. **No result names this
-step,** so take it from the event: every fix owes it once its reads are done. A code fix the comparison carries gets no
-read and keeps the marks. A launch may also show it, with `criteriaMarks` at `re-mark-after-read` or
-`re-mark-required`, but a prepared or hosted read shows nothing. Size the current head, walk every criterion again, and
-record the walk with `arc review launch - --json`:
+A fix, or any other change that got a read, leaves the marks standing for the earlier head, and every criterion is owed
+a new one once the change's reads are done. A code fix the comparison carries gets no read and keeps the marks. The
+result each ask reads says so with `landingReads.criteriaMarksOwed`, and a launch may say it sooner, with
+`criteriaMarks` at `re-mark-after-read` or `re-mark-required`. Where the head still needs a launch to record a read that
+no reader can run, make that launch first. Size the current head, walk every criterion again, and record the walk with
+`arc review launch - --json`:
 
 ```json
 {"schemaVersion": 1, "purpose": "marks-only", "sizedAt": "<payload.sizedAt>", "marks": ["<one for each criterion>"]}
@@ -420,13 +422,15 @@ waits for the answer.
 
 > [!IMPORTANT]
 > `workflow-interlock`: Stop before publication. Show the design unit and its head; from `landingReads`, each
-> criterion's mark, evidence and deviation, and each read's result, its reason for being skipped, or that the code read
-> is still owed on the pull request; the composed notes; and the `Active → Integrating` transition. Say that approval
-> closes the verification task. Close with `Approve publication?` and await approval.
+> criterion's mark, evidence and deviation, whether every criterion is owed a new mark, and each read's result, its state
+> where it has none, its reason for being skipped, or that the code read is still owed on the pull request; the composed
+> notes; and the `Active → Integrating` transition. Say that approval closes the verification task. Close with
+> `Approve publication?` and await approval.
 
 The Owner may choose another complete pass instead. Enter Step 5's command again with the lane file's
 `standard.additionalPassAuthorization` set to `headSha`, `precedingProducerId` from `closure.creditedLook.producerId`,
-`completedPasses` and `nextPass`. After an accepted stop that no read followed there is no `creditedLook`: give
+`completedPasses` and `nextPass`, which is one more or the number a refusal names. After an accepted stop that no read
+followed there is no `creditedLook`: give
 `basis: { "kind": "accepted-stop", "decisionKey": <closure.acceptedStop.decisionKey> }` in place of
 `precedingProducerId`. Give any clean criteria result not yet recorded in the same call, through `--criteria-result -`.
 That is not an approval to publish.
@@ -444,7 +448,7 @@ That is not an approval to publish.
    often publication is retried.
 
 Read `status`, since a stop can exit 0. `commit-required` means the review copy of the design is staged and publication
-is not claimed:
+is not claimed, as it is wherever the project's commit interlock is not `on-workflow`:
 
 > [!CAUTION]
 > `commit-interlock` release — run the printed `continuation`, which commits that one path as `workflowCommit`.

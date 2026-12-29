@@ -8,6 +8,7 @@ import { ReviewPassBudgetSchema } from "./core/review-pass.js";
 import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
 import { StandardReviewObligationProjectionSchema } from "./policy/standard-review-projection-schema.js";
 import { SpineRemedySchema } from "../integration/spine-refusal.js";
+import { HostedRequestInputSchema } from "./runtime/hosted-request-input.js";
 import { ReviewContinuationSchema } from "./core/review-continuation.js";
 
 export const REVIEW_RESOLVE_RESULT_SCHEMA_ID = "review-resolve-envelope";
@@ -83,7 +84,8 @@ export const ReviewResolveCommandEnvelopeSchema = z.union([
   unavailable.extend({ ...CommandPolicyShape, continuation: ReviewContinuationSchema.optional()
     .describe("The accepted stop's offer, where the owed read has no reader left"), retry: ClosureReturnSchema }),
   awaitingChangeRequest.extend(CommandPolicyShape),
-  ready.extend({ ...CommandPolicyShape, payload: ready.shape.payload.omit({ maxPasses: true }) }),
+  ready.extend({ ...CommandPolicyShape, action: HostedRequestInputSchema.optional(),
+    payload: ready.shape.payload.omit({ maxPasses: true }) }),
   z.strictObject({
     schemaVersion: z.literal(1), mode: z.literal("review-resolve"),
     diagnostics: z.array(ReviewCommandDiagnosticSchema), closure: ReviewClosureSchema, reviewTerms: ReviewTermsSchema.optional(),

@@ -18,21 +18,21 @@ const CheckReportSchema = z.object({
       reason: z.string().optional(),
       divergent: z.array(z.string()).optional(),
       mergedIn: z.array(z.string()).optional(),
+      rewritten: z.array(z.string()).optional(),
     })),
   }),
 });
 type CheckRow = z.infer<typeof CheckReportSchema>["result"]["checks"][number];
 const DID_NOT_APPLY = new Set(["inputs unchanged", "no files to check", CI_ONLY_UNSELECTED_REASON]);
-const AUTOMATIC_FORMS = new Set(["increment", "segment", "new-head", "pre-commit", "gate-commit", "gate-push"]);
 
 function checkDidNotApply(check: CheckRow): boolean {
-  return check.outcome === "not selected" && ((check.mergedIn?.length ?? 0) > 0
-    || (check.reason !== undefined && DID_NOT_APPLY.has(check.reason)));
+  return check.outcome === "not selected" && ((check.reason === "every changed file was merged in unchanged"
+    && (check.mergedIn?.length ?? 0) > 0) || (check.reason !== undefined && DID_NOT_APPLY.has(check.reason)));
 }
 
-function failedEnforcement(check: CheckRow): boolean {
-  return check.kind === "enforcement" && ((check.divergent?.length ?? 0) > 0
-    || (check.outcome !== "passed" && check.outcome !== "reused" && !checkDidNotApply(check)));
+function failedCheck(check: CheckRow): boolean {
+  return (check.divergent?.length ?? 0) > 0
+    || (check.outcome !== "passed" && check.outcome !== "reused" && !checkDidNotApply(check));
 }
 
 /** bind a passing check report to the performed target's commit tree */
@@ -41,23 +41,32 @@ export function readFixCheckEvidence(input: unknown, tree: string, approvedHead:
   const parsed = CheckReportSchema.safeParse(input);
   if (!parsed.success) return { condition: "The verified fix carries an incomplete or unsuccessful check result." };
   const { request, result } = parsed.data;
-  if (!AUTOMATIC_FORMS.has(request.form) || request.scoped || request.dryRun) {
+  if ((request.form !== "new-head" && request.form !== "increment") || request.scoped || request.dryRun) {
     return { condition: `The check result came from ${request.form}${request.scoped ? " with a selected scope" : ""}${request.dryRun ? " in dry-run mode" : ""}.` };
   }
   if (result.tree !== tree) return { condition: `The check result names tree ${result.tree}, but the fix head has tree ${tree}.` };
   if (request.form === "new-head" && result.base !== approvedHead) {
     return { condition: `The new-head check started at ${result.base ?? "an unknown base"}, but the approval names ${approvedHead}.` };
   }
-  const held = result.checks.filter(failedEnforcement);
+  const held = result.checks.filter(failedCheck);
   if (held.length > 0) {
-    return { condition: `The check result did not pass enforcement (${held.map(({ id, outcome, divergent }) =>
+    return { condition: `The check result did not pass (${held.map(({ id, outcome, divergent }) =>
       `${id}: ${(divergent?.length ?? 0) > 0 ? "checked different worktree inputs" : outcome}`).join(", ")}).` };
   }
-  if (result.status === "completed" && !result.checks.some(check => check.outcome === "passed" || check.outcome === "reused")) {
-    return { condition: "The check request selected no checks." };
-  }
-  if (result.status === "none declared" && result.checks.length > 0) {
-    return { condition: "The check result lists checks while reporting none declared." };
-  }
+  const condition = checkSelectionFailure(result, request.form);
+  if (condition !== undefined) return { condition };
   return { reference: `arc-check:${request.form}:${tree}` };
+}
+
+function checkSelectionFailure(result: z.infer<typeof CheckReportSchema>["result"], form: string): string | undefined {
+  if (result.status === "none declared") {
+    if (result.checks.length > 0) return "The check result lists checks while reporting none declared.";
+    if (form !== "new-head") return "The check request selected no checks.";
+  } else if (result.checks.length === 0 || (form === "increment" && result.checks.every(checkDidNotApply))) {
+    return "The check request selected no checks.";
+  }
+  if (form === "increment" && !result.checks.some(check => check.outcome === "passed" && (check.rewritten?.length ?? 0) > 0)) {
+    return "The increment check result records no fixer that produced the committed tree.";
+  }
+  return undefined;
 }

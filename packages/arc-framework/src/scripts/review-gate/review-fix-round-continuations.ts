@@ -12,6 +12,7 @@
 import { z } from "zod";
 import { reviewContinuation, ReviewContinuationSchema, type ReviewContinuation } from "./core/review-continuation.js";
 import { FIX_ROUND_LIFETIME, fixHeadEntry, parseReviewFixRound } from "./core/review-fix-round.js";
+import { FIX_MARKS_SUPPLY } from "./core/criteria-record-remedy.js";
 import { LOCAL_PREPARE_ARGV } from "./core/review-local-continuations.js";
 import { StandardReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
 import { ReviewClosureSchema, type ReviewClosure } from "./review-closure-schema.js";
@@ -31,6 +32,7 @@ const PerformedResultSchema = z.looseObject({
   state: z.enum(["singleton-advanced", "singleton-current", "errand-advanced", "errand-current"]),
   payload: z.looseObject({ policyRequest: z.looseObject({}), fixHeadSha: z.string().min(1), fixRound: z.string().optional() }),
 });
+const LaunchMemberSchema = z.looseObject({ launch: z.looseObject({}).optional() });
 const ContinuedSchema = z.looseObject({ continuation: ReviewContinuationSchema, retry: ReviewContinuationSchema.optional() });
 const LaterReadSchema = z.looseObject({ laterRead: z.looseObject({ kind: z.enum(["local", "hosted", "accepted-stop"]) }) });
 const ClosedAtFixSchema = z.looseObject({ closure: ReviewClosureSchema });
@@ -61,10 +63,11 @@ function writesIntoLaunch(fixRound: string | undefined): fixRound is string {
 
 function carryRound(next: ReviewContinuation, fixRound: string, fixHead: string, unavailable: true | undefined): ReviewContinuation {
   const supply = (next.supply ?? []).filter(member => member.path.join(".") !== "launch");
+  const carried = LaunchMemberSchema.safeParse(next.stdin).data?.launch;
   return reviewContinuation({ invariant: `The verified fix is recorded at ${fixHead}. ${next.invariant}`,
     correction: "Run it with the fix round, which its launch records", argv: next.argv,
-    stdin: { ...next.stdin as object, launch: { schemaVersion: 1, purpose: "follow-up", fixRound, ...readerMember(unavailable) } },
-    supply: [...supply, { path: ["launch", "marks"], detail: MARKS }, { path: ["launch", "sizedAt"], detail: SIZING }],
+    stdin: { ...next.stdin as object, launch: { schemaVersion: 1, purpose: "follow-up", ...carried, fixRound, ...readerMember(unavailable) } },
+    supply: [...supply, { ...FIX_MARKS_SUPPLY, path: ["launch", ...FIX_MARKS_SUPPLY.path] }, { path: ["launch", "sizedAt"], detail: SIZING }],
     reference: { value: fixRound, lifetime: FIX_ROUND_LIFETIME } });
 }
 
@@ -76,7 +79,7 @@ function launchAtFixHead(fixRound: string | undefined, fixHead: string, unavaila
   return reviewContinuation({ invariant: `The verified fix is recorded at ${fixHead}, and its read runs on the pull request.`,
     correction: "Launch at the fix head, which owes that read", argv: LAUNCH_ARGV,
     stdin: { schemaVersion: 1, purpose: "follow-up", ...(fixRound === undefined ? {} : { fixRound }), ...readerMember(unavailable) },
-    supply: [{ path: ["sizedAt"], detail: SIZING }, { path: ["marks"], detail: MARKS }],
+    supply: [{ path: ["sizedAt"], detail: SIZING }, FIX_MARKS_SUPPLY],
     ...(fixRound === undefined ? {} : { reference: { value: fixRound, lifetime: FIX_ROUND_LIFETIME } }) });
 }
 
@@ -92,7 +95,7 @@ function pushAtFixHead(entry: Entry, fixHead: string): ReviewContinuation {
 }
 
 /**
- * the launch that writes a round no code read follows, asking for the marks only where they are owed.
+ * the launch that records the round before its next read, asking for marks where they are owed.
  *
  * a criteria fix's bounded read takes a launch that keeps the marks until it ends, and marks made again take one too.
  * A re-marking an earlier launch still awaits is witnessed alone, and marks that stand are carried by the launch.
@@ -103,7 +106,9 @@ function recordRound(fixRound: string, fixHead: string, marks: FixHeadMarks): Re
   const asks = witnesses || marks === "made-again";
   const correction = readsCriteria ? "Launch the criteria fix's read with the fix round"
     : asks ? "Record the re-marking with the fix round" : "Record the fix round, whose launch keeps the earlier marks";
-  return reviewContinuation({ invariant: `The verified fix is recorded at ${fixHead}, and no code read is owed there.`,
+  const invariant = readsCriteria ? `The verified fix is recorded at ${fixHead}, and its criteria read is owed there.`
+    : `The verified fix is recorded at ${fixHead}, and no code read is owed there.`;
+  return reviewContinuation({ invariant,
     correction, argv: LAUNCH_ARGV,
     stdin: { schemaVersion: 1, purpose: witnesses ? "marks-only" : "follow-up", fixRound, ...(asks ? {} : { marks: [] }) },
     supply: [{ path: ["sizedAt"], detail: SIZING }, ...(asks ? [{ path: ["marks"], detail: MARKS }] : [])],
@@ -141,10 +146,10 @@ async function replacesReader(laterRead: "hosted" | "accepted-stop", fixRound: s
 
 /** return the decision to the Owner, who accepts a stop at the fix head or takes the hosted pass kept beside it */
 function returnToOwner(closure: ReviewClosure, hosted: ReviewContinuation, fixRound: string | undefined): NextSteps {
-  const { text, ...step } = hosted;
-  return { continuation: closureStopTerms(closure, "The local reader cannot run this fix's read, and a complete hosted pass would "
-    + `replace it, so the Owner decides between that pass and a stop.${acceptanceTakes(fixRound)}`),
-  retry: { ...step, text: `Where the Owner takes the complete hosted pass instead: ${text}` } };
+  const stop = closureStopTerms(closure, "The local reader cannot run this fix's read, and a complete hosted pass would "
+    + `replace it, so the Owner decides between that pass and a stop.${acceptanceTakes(fixRound)}`);
+  return { continuation: { ...stop, choiceCondition: "If the Owner accepts a stop." },
+    retry: { ...hosted, choiceCondition: "If the Owner takes the complete hosted pass." } };
 }
 
 /** name the next look of a recorded verified fix by resolving the lane at its head */
@@ -159,6 +164,12 @@ Promise<unknown> {
   // a refusal at the fix head is the resolve command's to name with its remedy, so the response names that command
   const resolved = await resolve(entry).then(raw => continueAfterResolve(entry, raw), () => undefined);
   const closed = ClosedAtFixSchema.safeParse(resolved);
+  if (closed.data?.closure.blockers[0]?.kind === "criteria-fix-unperformed" && fixRound !== undefined
+    && parseReviewFixRound(fixRound).criteria !== undefined) {
+    const continued = ContinuedSchema.safeParse(resolved).data;
+    return { ...performed.data, continuation: recordRound(fixRound, fixHeadSha, await judgment.marksAt(fixHeadSha)),
+      retry: continued?.retry ?? continued?.continuation ?? resolveAtFixHead(entry, fixHeadSha) };
+  }
   // a pass the Owner already took is run by the reader its hold names, and is no choice to return to the Owner
   const held = closed.data?.closure.blockers.find(blocker => blocker.kind === "additional-pass-owed");
   const laterRead = held === undefined ? LaterReadSchema.safeParse(resolved).data?.laterRead.kind : held.laterRead?.kind;

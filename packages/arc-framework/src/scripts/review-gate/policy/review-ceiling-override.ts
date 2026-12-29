@@ -54,3 +54,10 @@ export function projectReviewCeilingJudgment(ceiling: ReviewCeilingOverride): Om
     ...(ceiling.conditionalPassAuthorizationId === undefined ? {} : { conditionalPassAuthorizationId: ceiling.conditionalPassAuthorizationId }),
     ...(ceiling.decisionKey === undefined ? {} : { decisionKey: ceiling.decisionKey }) };
 }
+
+/** resolve the admitted terminal ordinal for a spent ceiling grant, or the next allocation for a live one */
+export function projectedCeilingPass(input: { completedPasses: number; nextLogicalPass?: number; terminalLogicalPass?: number },
+  exhaustedPassCount: number): number {
+  const logicalPass = exhaustedPassCount < input.completedPasses ? input.terminalLogicalPass : input.nextLogicalPass;
+  return logicalPass ?? exhaustedPassCount + 1;
+}

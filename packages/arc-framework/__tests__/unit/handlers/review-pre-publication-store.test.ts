@@ -18,6 +18,7 @@ import { createReviewTarget } from "../../../src/scripts/review-gate/core/gate-c
 import type { PreBindingDeliveryReviewTarget } from "../../../src/scripts/review-gate/policy/pre-publication-delivery-targets.js";
 import { deliveryMember, nativeDeliveryCompositionDependencies } from "../../helpers/store/native-delivery-composition.js";
 import { createReviewCheckout, reviewBaseTipScript } from "../../helpers/store/review-checkout.js";
+import { seedCriteriaWalkAt } from "../../helpers/store/review-launch.js";
 import { lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { projectCandidateReviewResumeBoundary } from "../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { writeSubmissionBoundary, readSubmissionBoundaryVersioned, readStoredSubmissionBoundaryVersioned } from "../../../src/lib/store/kinds/review/integration-boundary/access.js";
@@ -114,7 +115,7 @@ async function fixture(project = true, head = "a".repeat(40)) {
   onTestFinished(checkout.cleanup);
   await checkout.occupy(branch, { kind: "work-unit", name: "example" });
   const seedSingleton = async () => {
-    const primary = await h.seedMeta("example", { branch: null }, { kind: "active" }, {
+    const primary = await h.seedMeta("example", { branch: null, design: ["spec-example.md"] }, { kind: "active" }, {
       branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
     });
     const owner = primary.reference.owner;
@@ -153,7 +154,7 @@ async function fixture(project = true, head = "a".repeat(40)) {
     { ...checkout, projectId: createProjectIdentityReader(checkout.store) });
     return JSON.parse(output) as unknown;
   };
-  return { ...checkout, head, seedSingleton, seedCandidate, seedMeta: h.seedMeta, invoke,
+  return { ...checkout, head, seed: h.seed, seedSingleton, seedCandidate, seedMeta: h.seedMeta, invoke,
     run: (settled = false, lanes: unknown = {}, resume?: string,
       overrides?: Parameters<typeof handleReviewPrePublication>[2]) => invoke(
       resume === undefined ? settled ? { selfReview: "settled", lanes: "lanes.json" } : {} : { resume }, lanes, overrides),
@@ -379,6 +380,11 @@ async function seedSingletonStop(h: Awaited<ReturnType<typeof fixture>>, owner: 
   const headSha = h.head;
   const diffBaseSha = "b".repeat(40);
   const pair = { headSha, diffBaseSha };
+  // a stop excuses the reads, and publication still wants the author's walk
+  await h.seed(recordReferences["work-item/spec"](owner), "# Design\n");
+  await h.seed(recordReferences["work-item/task-list"](owner), "# Task List\n");
+  await seedCriteriaWalkAt(h.store, owner, { repositoryId: projectId, headSha,
+    skippedReads: [{ read: "criteria", reason: "no-reader" }, { read: "code", reason: "owner-accepted" }] });
   const { value } = await createReviewDecisionPort(h.store, owner).create({
     schemaVersion: 1, lane: "standard", subject: { headSha, subjectDigest: null,
       lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.name, headSha } },

@@ -1,5 +1,6 @@
 /** Registry binding for public review command envelopes. */
 
+import { z } from "zod";
 import { ReviewAdversarialRecordEnvelopeSchema } from "./adversarial-record-schema.js";
 import { ReviewLaneReadEnvelopeSchema } from "../lane-read-schema.js";
 import { ReviewReportEnvelopeSchema } from "./review-report-command-schema.js";
@@ -9,6 +10,7 @@ import { REVIEW_RESOLVE_RESULT_SCHEMA_ID } from "../review-resolve-envelope.js";
 import { ReviewResolvePrintedEnvelopeSchema } from "../review-resolve-continuations.js";
 import { ReviewStopCommandEnvelopeSchema } from "./review-stop-continuation.js";
 import { PrePublicationReviewEnvelopeSchema } from "../policy/pre-publication-procedure.js";
+import { SingletonPrePublicationResultSchema } from "../policy/singleton-pre-publication-result.js";
 import { HostedAwaitPrintedResultSchema, HostedRequestCommandResultSchema, HostedSettleCommandResultSchema }
   from "../hosted/hosted-continuations.js";
 import { HostedDismissResultSchema } from "../hosted/dismiss.js";
@@ -39,7 +41,7 @@ export function registerReviewCommandEnvelopeSchemas(registry: KernelRegistry): 
     ["review-hosted-await-envelope", HostedAwaitPrintedResultSchema],
     ["review-hosted-settle-envelope", HostedSettleCommandResultSchema],
     ["review-hosted-dismiss-envelope", HostedDismissResultSchema],
-    ["review-pre-publication-envelope", PrePublicationReviewEnvelopeSchema],
+    ["review-pre-publication-envelope", z.union([PrePublicationReviewEnvelopeSchema, SingletonPrePublicationResultSchema])],
     ["review-command-error-envelope", ReviewCommandErrorEnvelopeSchema],
   ] as const) {
     registry.register(schema, { id, version: 1, migrationPosture: "strict-current" });

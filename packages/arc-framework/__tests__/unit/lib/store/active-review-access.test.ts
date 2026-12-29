@@ -15,7 +15,7 @@ import type { Store } from "../../../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../../../src/lib/store/read.js";
 import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
 import { createLifecycleHarness } from "../../../helpers/store/lifecycle-harness.js";
-import { RepositoryDeliveryMemberLookup } from "../../../../src/scripts/review-gate/hosts/local/delivery-member-lookup.js";
+import { RepositoryDeliveryPlanStore } from "../../../../src/lib/delivery/local-stores.js";
 
 const fixtureRoot = resolve(tmpdir(), "arc-active-review-access");
 const link = { repository: "project", ref: "feat/example", linkedAs: "created" as const, excluded: [] };
@@ -23,8 +23,8 @@ const candidate: MetaFileCandidate = { path: ".arc/active/meta-example.md", file
   state: "Integrating", nextTask: null, taskList: null, nextAction: null, currentWorkflow: "integrate-work-unit" };
 
 function noPrivateDeliveryPlan() {
-  const plans = vi.spyOn(RepositoryDeliveryMemberLookup.prototype, "resolveReservationRecords")
-    .mockResolvedValue({ status: "absent" });
+  const plans = vi.spyOn(RepositoryDeliveryPlanStore.prototype, "enumerateCurrentReadOnly")
+    .mockResolvedValue({ status: "ok", value: [] });
   onTestFinished(() => { plans.mockRestore(); });
 }
 
@@ -76,8 +76,8 @@ describe("a meta held in its bound checkout's nested folder", () => {
     const { access, owner } = await seeded();
     onTestFinished(() => { beginProjectionCommand(); });
     recordEngineStoreCapability(cwd, true);
-    projectionProcessState().layoutContexts.set(cwd, Promise.resolve({ claim: SlugSchema.parse("example"),
-      layoutActive: "nested" }));
+    projectionProcessState().layoutContexts.set(cwd, Promise.resolve({ layout: { claim: SlugSchema.parse("example"),
+      layoutActive: "nested" } }));
     expect(await access.readSubject(nested)).toMatchObject({ candidate: { branch: "feat/example" }, owner });
   });
 });

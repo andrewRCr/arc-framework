@@ -26,6 +26,12 @@ export const LocalPrepareRequestSchema = z.strictObject({
   /** exact source-neutral coverage selected for a non-delivery local operation */
   coverageAdmission: LocalReviewCoverageAdmissionSchema.optional(),
 }).superRefine((request, context) => {
+  const launchScope = request.launch?.scope;
+  const laneScope = request.policyJudgment?.scopeMode;
+  if (launchScope !== undefined && laneScope !== undefined && launchScope !== laneScope) {
+    context.addIssue({ code: "custom", path: ["policyJudgment", "scopeMode"],
+      message: "Use the same scope for the launch and lane judgment, or leave out the lane scope." });
+  }
   if (request.retryOfLaunchId !== undefined && (request.launch === undefined || request.launchId !== undefined)) {
     context.addIssue({ code: "custom", path: ["retryOfLaunchId"], message: "A replacement requires a new launch and the failed launch ID." });
   }
@@ -62,6 +68,13 @@ export const LocalPrepareRequestSchema = z.strictObject({
       message: "delivery admission already carries the exact local review coverage",
     });
   }
+}).overwrite(request => {
+  const scopeMode = request.launch?.scope;
+  return {
+    ...request,
+    ...(scopeMode === undefined ? {} : { policyJudgment: { ...request.policyJudgment, scopeMode } }),
+    ...(request.launch?.localCodeReaderUnavailable === true ? { localCodeReaderUnavailable: true as const } : {}),
+  };
 });
 /** pending preparation can replay the delivery admission read from operation state */
 export type LocalPrepareRequest = Omit<z.infer<typeof LocalPrepareRequestSchema>, "deliveryAdmission"> & {
