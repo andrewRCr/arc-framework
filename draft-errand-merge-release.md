@@ -11,11 +11,10 @@
 - **Readiness:** formalization-ready by the author's check. A review returned two places to shaping, how the word is
   recorded and the rule for what ends it, and both are settled here. A fresh review's first pass then returned twelve
   corrections, all made where the text stood, and an independent check of them has not come back.
-- **Resolved:** three asks can give the word, and each word stands alone; a word names the head committed for its answer
-  and covers what that head would land; it lives in the work item's autonomy log, with each ending; what ends it, and
-  that an ending is written before the person is asked; the conditions, with what the review and overlap conditions
-  read; how a hold applies; what the second step shares; the limits it states; what precedes switching it on; it needs
-  no grant.
+- **Resolved:** three asks can give the word, and each word stands alone; a word names the head its answer left and
+  covers what that head would land; it lives in the work item's autonomy log, with each ending; what ends it, and that
+  an ending is written before the person is asked; the conditions, with what the review and overlap conditions read; how
+  a hold applies; what the second step shares; the limits it states; what precedes switching it on; it needs no grant.
 - **Open:** nothing in the design. `autonomy-levels`' spec takes the log's new entry type and the three asks as its own
   amendment, and how an entry states its type is settled with that unit before this unit's spec is reviewed.
 - **Next:** the check of those corrections, then create-spec.
@@ -74,16 +73,17 @@ task.
   (`ErrandReviewFixResponseSchema`) or, where the set held no fix, its performance left that head as it was
   (`ReviewEvidencePerformanceSchema`).
 - **What ends it.** An ending in the log: for a difference in what would land, a failed condition, a withdrawal, or any
-  other ask about the Errand. The merge command writes the ending itself when the comparison or a condition fails. The
-  session writes one before it shows any ask about the Errand, so an ask left unanswered never leaves a word standing,
-  and a findings ask, the author check's ask or a change gate can then give a new one. A merge attempt ends nothing:
-  every run of the merge command reads the log for an ending first and checks every condition afresh, and a run that
-  finds the merge already landed only closes the Errand (`runErrandMerge`). Three cases are named. A commit or push that
-  the project's settings hold for the person is a release and no decision about the change (`strategy-integration`, §
-  Where Integration Stops), so it neither ends the word nor gives one. A findings ask that also carries the ceiling
-  choice (`code-review`, § Ceiling override) can give a new word like any findings ask, and an accepted stop chosen
-  there still fails the review condition. A fix made with no ask ends the word wherever it changes what would land, so
-  the unasked review rounds that `errand-review-release` builds for a granted Errand are the second step's to settle.
+  other ask about the Errand. The merge command writes the ending itself where a failed condition ends the word (the
+  conditions, below). The session writes one before it shows any ask about the Errand, so an ask left unanswered never
+  leaves a word standing, and a findings ask, the author check's ask or a change gate can then give a new one. A merge
+  attempt ends nothing: every run of the merge command reads the log for an ending first and checks every condition
+  afresh, and a run that finds the merge already landed only closes the Errand (`runErrandMerge`). Three cases are
+  named. A commit or push that the project's settings hold for the person is a release and no decision about the change
+  (`strategy-integration`, § Where Integration Stops), so it neither ends the word nor gives one. A findings ask that
+  also carries the ceiling choice (`code-review`, § Ceiling override) can give a new word like any findings ask, and an
+  accepted stop chosen there still fails the review condition. A fix made with no ask ends the word wherever it changes
+  what would land, so the unasked review rounds that `errand-review-release` builds for a granted Errand are the second
+  step's to settle.
 - **No new word at any other ask.** Those are a base conflict resolved by hand, a direction on a host's review, a
   ceiling choice asked alone, and a question the session asks of its own. Giving the word there is cut. What is lost is
   that the merge is asked for after one of them, as today: five of the 70 replayed merges met such an ask after their
@@ -99,16 +99,17 @@ task.
   the form the author check's fixes take (`code-review`, § Author check; counted from the base branch's history).
 - **Where the word lives.** In the work item's autonomy log (`work-item/autonomy-log` in `KIND_MECHANISMS`), which
   `autonomy-levels` defines as the list of what happened to a work item under a person's word
-  (`spec-autonomy-levels.md`, D2.5): one entry for each word, each ending and each merge attempt, of one entry type this
-  unit adds. The log's `change` entries are the sign of a grant there (D2.5, D3.11), so a word given with no grant takes
-  a type of its own. `autonomy-levels`' spec takes two things as its own amendment: that type (D2.5), and the three
-  asks, where it now takes a merge given ahead from the change gate alone (D2.7, D3.11, § Prerequisites). An ending
-  names the word it ends, and a word that any ending names is ended: entries written in two clones both survive a sync
-  (`mergeEntryText`), and their order afterwards says nothing of when each was written (`orderEntries`). An attempt's
-  entry is the merge's record: it names the word it relied on, or for the second step the grant and its generation, and
-  holds the evidence for each condition, so a merge made this way stores nothing else. The Errand's own record is
-  unchanged. That keeps an ending out of reach of a competing write, which a single-writer record settles by keeping one
-  side (`chooseRecord`), and it leaves the Errand as older builds read it. No checkout lays the log as a file
+  (`spec-autonomy-levels.md`, D2.5): one entry for each word, each ending and each merge the merge command admits, of
+  one entry type this unit adds. The log's `change` entries are the sign of a grant there (D2.5, D3.11), so a word given
+  with no grant takes a type of its own. `autonomy-levels`' spec takes two things as its own amendment: that type
+  (D2.5), and the three asks, where it now takes a merge given ahead from the change gate alone (D2.7, D3.11, §
+  Prerequisites). An ending names the word it ends, and a word that any ending names is ended: entries written in two
+  clones both survive a sync (`mergeEntryText`), and their order afterwards says nothing of when each was written
+  (`orderEntries`). The entry the merge command writes as it admits a merge is that merge's record: it names the word it
+  relied on, or for the second step the grant and its generation, and holds the evidence for each condition, so a merge
+  made this way stores nothing else, and it ends nothing (what ends it, above). The Errand's own record is unchanged.
+  That keeps an ending out of reach of a competing write, which a single-writer record settles by keeping one side
+  (`chooseRecord`), and it leaves the Errand as older builds read it. No checkout lays the log as a file
   (`UNLAID_LIST_KINDS`), so a word is not given by editing one. The second step reads the same list.
 - **The conditions, checked by the CLI at the exact head.** Each passes only on a result the CLI read at that head, and
   where it has none the condition does not pass. A code review settled at that head with no finding open, as review
@@ -129,7 +130,7 @@ task.
   condition named. A head that conflicts with the base is one, since resolving it takes an ask of its own, and so is a
   word whose own commits are lost. `merge-confirmation` adds one more condition when it lands: no confirmation owed
   (`draft-merge-confirmation.md`). Each merge made this way records the word it relied on and the evidence for each
-  condition, in its attempt's entry (above).
+  condition, in the entry written as it is admitted (above).
 - **The overlap read.** It passes only on positive evidence: for every other in-flight work item, at every tip this
   clone can see for it, a path read that loses nothing, all on one observation (`detectForeignArtifactOverlap`;
   `spec-autonomy-levels.md`, § Prerequisites and D3.9). It opens by fetching what it reads, since today's inventory is
@@ -197,7 +198,7 @@ task.
   Signal); a fault only the nightly Windows and macOS run finds, and a change that is wrong yet passes its review and
   checks, which the merge ask does not catch today either.
 - **Before it is switched on,** the test § Success Signal names passes, the repairs to today's overlap read have landed
-  (project inbox `eaf24b5e`), and the build's cost test finds nothing the project's cost rule bars (cost, below). The
+  (project inbox `eaf24b5e`), and the build's cost test finds only the growth this draft accepts (cost, below). The
   replay is rerun weekly as merges are added. The first merge made this way also waits for a repair to how review
   records a result, which the project manager names when it lands.
 - **Not built: one answer for a list of merges.** The project manager counts the first 30 merges where the word could
@@ -209,10 +210,10 @@ task.
   overlap read, which is the one `arc errand check` makes today (`runStoreErrandOverlap`) with a fetch before it, and
   grows with the work items in flight and their checkouts. None of that runs at session start, in status or in a
   projection refresh. What grows with finished Errands is the archive: a log archives with its Errand. The project's
-  cost rule decides what that may cost: no command it names does work that grows with finished Errands because of a log.
-  The build's test decides what breaks it. It seeds finished Errands that hold a log, for one set and for twice as many,
-  and counts the objects read and the entries examined by each command the rule names. Four cases are known today: a
-  listing by kind (`listCapturedRecords`; project inbox `725e88ea`), the two reads that load the whole saved state
+  cost rule names the commands that must not do work that grows with finished Errands, and the build's test decides what
+  a log adds to them. It seeds finished Errands that hold a log, for one set and for twice as many, and counts the
+  objects read and the entries examined by each command the rule names. Four cases are known today: a listing by kind
+  (`listCapturedRecords`; project inbox `725e88ea`), the two reads that load the whole saved state
   (`captureRefViewState`; project inbox `f9354e0e`), and sync's merge of an archive quarter, which examines every entry
   once for each of the quarter's folders (`archivedFolders`; project inbox `3f4ee1e2`). The step is not switched on, and
   no log is written outside a test store, until the test finds one growth and no other: the file name and format entry
@@ -248,15 +249,16 @@ choice that ends once the step is on.
 ## Scope Boundary (Won't Do)
 
 - No level and no agent supplies a merge approval. This unit lets a person give theirs early, and nothing else.
-- Errands only, under `branch.protection: full`. A design unit's merge is unchanged, and under `partial` an Errand is a
-  direct commit on the base branch, with no merge to approve (`run-errand`, § Ship — partial protection).
+- Errands only, under `branch.protection: full`, in a repository whose base branch requires at least one check. A design
+  unit's merge is unchanged, and under `partial` an Errand is a direct commit on the base branch, with no merge to
+  approve (`run-errand`, § Ship — partial protection).
 - One answer for a list of merges is not this unit's to build: the count that decides it reads merges made after this
   unit lands (capture `41e9d70b`).
 - The second step, the word at a queue's approval for a `determinate` list, is built with `autonomy-levels`' grant. It
   moves here only as the fallback § The merge given ahead states.
 - A word is given only at the three asks § The merge given ahead names, and no record of the asks a session shows is
   built here.
-- The content a gate showed is not recorded. A word names the head committed for its answer.
+- The content a gate showed is not recorded. A word names the head its answer left.
 - A fix made with no ask ends the word wherever it changes what would land. Review rounds that run unasked are
   `errand-review-release`'s, for a granted Errand.
 - No read of a pull request's conversations is built.
@@ -271,9 +273,10 @@ choice that ends once the step is on.
 
 ## For the spec
 
-- the verbs that write a word, an ending and an attempt, how a log entry states its type, the evidence held as a verdict
-  with an ID or a count for each condition, inside the log's limit on an entry (`spec-autonomy-levels.md`, D2.5), and
-  what these writes add to the kind's row in the state-storage register (`cohort-state-storage.md`);
+- the verbs that write a word, an ending and an admitted merge's entry, how a log entry states its type, the evidence
+  held as a verdict with an ID or a count for each condition, inside the log's limit on an entry
+  (`spec-autonomy-levels.md`, D2.5), and what these writes add to the kind's row in the state-storage register
+  (`cohort-state-storage.md`);
 - the type's parser reaches the base branch before any build writes an entry of it, and the check that a log shows a
   grant is built by whichever of this unit and `autonomy-levels` lands second;
 - size is measured as the change against its base with renames and copies detected (`resolveChangeStats`), the reading
