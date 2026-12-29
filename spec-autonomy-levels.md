@@ -895,16 +895,17 @@ today. A setting someone chose still withholds (D1.5): the run stops where the f
 carries every act held there. The settings are read at each act, on the machine it runs on, and the grant stores nothing
 about them.
 
-**It covers every commit and push of a run,** whichever text or command asks for one, apart from the two commits named
-below. One that the person's answer to another ask covers, such as an approved fix's, a resolved conflict's or the push
-at a handoff they invoked, goes ahead as it would with no grant. The grant may release it as well. One that neither lets
-through is held, and is an ask. A push is asked for only where there is something to send.
+**It covers every commit and push of a run,** whichever text or command asks for one, apart from the three commits named
+below. An approved fix's commit and push are among them, and so is the push after a resolved conflict or at a handoff.
+Each goes by the setting as it stands when it is made, and nothing about it is read into the answer to another ask. A
+push is asked for only where there is something to send.
 
-**The interim.** Until the commit command is always on, the release wrappers are opt-in, and a workflow's commit reaches
-one only with the opt-in and a releasing commit setting (`resolveReleaseRouting`). The wrapper refuses under `manual`
-whatever set it (`checkInterlock`). So until then a grant releases a commit only where a person chose both
-`arc.releaseOptedIn` and a commit setting that releases task commits. It releases a push only where they chose the
-opt-in and `arc.pushInterlock: on-workflow`, whatever the commit setting is. At settings nobody chose, a granted Errand
+**The interim.** Today `manual` holds a commit or a push whatever set it, the default included: the wrapper refuses
+(`checkInterlock`), and each command that prints a push asks for approval under any value but `on-workflow`. So until
+the commit command is always on, a grant releases a commit only where a person chose a commit setting that releases task
+commits. It releases a push only where they chose `arc.pushInterlock: on-workflow`, whatever the commit setting is. The
+wrapper opt-in (`arc.releaseOptedIn`) decides which command runs and never whether one may (`resolveReleaseRouting`;
+A18). Without it the command is plain Git, and the harness may still prompt. At settings nobody chose, a granted Errand
 still stops at its first commit. The confirmation says so before the person answers. Each later commit stops as well,
 and the rest of the run goes on under the same grant to its merge ask.
 
@@ -917,10 +918,10 @@ the `commit` boundary then releases the commit. Once it is, the commit call carr
 commits in one step, so nothing comes before it. Where another stop is open too, `arc autonomy answer` takes this one's
 answer as well, and the commit then goes ahead on the logged answer.
 
-**Two commits are outside the commit setting,** as they are today: a handoff's checkpoint, since the person invoked the
-handoff, and the merge commit of a clean base merge. `arc errand merge` makes the second, given the base merge that its
-result names (`runErrandBaseReconcile`; A4). It reads the grant and writes an act entry for it like any acting command
-(D2.4).
+**Three commits are outside the commit setting,** as they are today: a handoff's checkpoint, since the person invoked
+the handoff; that of a base merge made by hand, since the break-out before it is that commit's own ask (D3.9); and that
+of a clean base merge. `arc errand merge` makes the third, given the base merge that its result names
+(`runErrandBaseReconcile`; A4). It reads the grant and writes an act entry for it like any acting command (D2.4).
 
 #### D3.7 — Review and publication
 
@@ -1046,8 +1047,7 @@ and the merge then takes its own ask. No answer gives it again, so nothing has t
 **It is tried before anything is asked.** While the grant gives the merge, nothing has ended it and nothing is owed, the
 `merge` boundary returns the merge command and logs no stop. Where a condition fails, that command merges nothing, logs
 that the merge given ahead has ended and which condition failed, and names the boundary. Its ask comes once the change
-is ready for the merge again (D2.7), and leads with that condition. An answer short of ready is no failed condition: the
-run does what D2.7 says, and the merge given ahead stands.
+is ready for the merge again (D2.7), and leads with that condition.
 
 **The merge command checks the shipped conditions at the exact head,** and four more:
 
@@ -1064,7 +1064,8 @@ brings it too, with the condition named.
 
 **What ends nothing.** Leaving the Errand is no stop (`arc errand leave`): the log goes with it (D2.3), so the merge
 still stands when the Errand resumes. While review is still open the run reads on, the merge command brings the base in
-where it offers to, and a stall halts the run. The merge given ahead stands through all three (D2.7; A3).
+where it offers to, and a stall halts the run. The merge given ahead stands through all three (D2.7; A3), and none of
+them is a failed condition. A failed check that the merge command finds is one.
 
 **What it does not reach.** Where settings hold commits or pushes, each held act is a stop. So at settings nobody chose
 a merge given ahead does nothing until the always-on commit command lands (D3.6). And an ask that the session did not
@@ -1352,12 +1353,12 @@ and status on any other checkout do nothing new.
   after the condition is repaired; a command told of no grant while one stands; and the first review of a run, after a
   released commit and after a held one.
 - **Stop reports:** a span with uncommitted work, one with a base merge inside, and one with both; and a second report
-  in another session, after a findings ask and after a held commit.
+  in another session, one after a findings ask and one after a held commit.
 - **Commits and pushes:** absent, chosen and unreadable values of each setting, with the wrapper opt-in and without it,
-  for one that another ask's answer covers and one that none does, with only the commit command always on, one grant
-  carried from one set of values to another, publication under a held push with the branch already on the remote,
-  publication once the local reader is lost and the first review would follow it, which stops (D3.9), and a base
-  reconcile under held commits.
+  which changes only the command; an approved fix's commit and push, and the push after a resolved conflict and at a
+  handoff; with only the commit command always on, one grant carried from one set of values to another, publication
+  under a held push with the branch already on the remote, publication once the local reader is lost and the first
+  review would follow it, which stops (D3.9), and a base reconcile under held commits.
 - **Entry grants:** a matching start, an edited entry, a session intent that differs from the entry, a changed base
   branch or configured source, a dropped member, another identity, a start repeated, a start rolled back, an approval
   withdrawn between the start's read and its claim, an approval that gains a conflict there, and a queue reordered or an
@@ -1553,5 +1554,7 @@ None blocks the build. Each is implementation detail this design leaves open.
   verify-design-unit.
 - **A17** — 2026-12-29 — design: CUT, a run no longer compares which reviewer the person chose. _Supersedes:_ D2.2;
   D3.5. _Trigger:_ pass 2 F10 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A18** — 2026-12-29 — design: the settings alone decide a run's commits and pushes, without the wrapper opt-in.
+  _Supersedes:_ D3.6. _Trigger:_ F2, F5 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 
 ---
