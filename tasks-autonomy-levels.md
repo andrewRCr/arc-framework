@@ -712,8 +712,7 @@ edited after its approval starts with no grant and one question.
           and from any launch.
         - While the grant gives the merge, nothing has ended it and nothing is owed, the `merge` boundary returns
           `continue` with the merge command and logs no stop. Where a condition fails, that command logs the end of the
-          merge given ahead with the condition, and names the boundary. What D3.11 says ends nothing is no failed
-          condition, and logs no end.
+          merge given ahead with the condition, and names the boundary. Only what D3.11 names ends it.
         - Build `test-first` (one behavior at a time):
             - a run whose conditions all hold merges through the boundary, with no stop in its log
             - each shipped condition failed in turn logs that end once, and the boundary, once the change is ready
@@ -724,7 +723,8 @@ edited after its approval starts with no grant and one question.
             - a changed path, size limit or merge method, looser or stricter, brings the merge ask
             - an accepted stop, and review switched off, are no settled review
             - an Errand left and resumed, one whose review was still open, one whose base the merge command brought in,
-              one whose check started again just before the merge, and one halted by a stall still merge
+              one whose failed check was put right first, one whose check started again just before the merge, and one
+              halted by a stall still merge
             - a base that moves after the approval: the merge goes ahead at the new head only where every condition
               holds there
             - each case of Task 3.4 again, with a merge given ahead
