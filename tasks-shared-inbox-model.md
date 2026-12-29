@@ -498,19 +498,19 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
 - _Outcome:_ `inbox-workflow-requests.e2e.test.ts` takes the commands and requests from the workflow's text and runs them
   against a real store, so a change to either that breaks the other fails there.
 
-### `[ ]` **5.4 Routing and planning move an entry before taking its text — D2.8**
+### `[x]` **5.4 Routing and planning move an entry before taking its text — D2.8**
 
 - _Goal:_ Nobody can start an entry as an Errand while a plan is taking in its text.
 
-    - `[ ]` **5.4.a The routing method**
+    - `[x]` **5.4.a The routing method**
         - Removing, changing `_Shapes:_` and splitting each name their command and who may run it. A fold gives its order
           once, and both drain doors use the triage's stops.
 
-    - `[ ]` **5.4.b Planning and activation**
+    - `[x]` **5.4.b Planning and activation**
         - The `generate-tasks` template points to the steps in `create-spec.md`. A capture whose home is undecided again
           at verification keeps its place and loses its `WU_Target`.
 
-    - `[ ]` **5.4.c An Errand or a design unit**
+    - `[x]` **5.4.c An Errand or a design unit**
         - The agent settles four clear answers that match how the entry was filed.
 
 ### `[ ]` **5.5 The Errand workflow checks an entry before it opens — D1.4, D2.7**
