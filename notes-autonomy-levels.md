@@ -5,12 +5,8 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 
 ## Conditions still in force
 
-- **Task generation waits** for the review of the amended spec to end. Both complete passes have run. The review ends
-  once one last check, of the fixes to the first check's findings, finds nothing serious. Until then a fault in the
-  fixes is an accepted risk.
-- **The merge given with a queue's approval has a fallback.** If that last check finds another serious gap in it, it
-  moves to `errand-review-release`, an Errand that has had a grant always takes its own merge ask here, and that unit
-  then lands before the first public release.
+- **The task list is written ahead of `review-orchestration-right-sizing`'s landing,** against its branch. The spec and
+  the task list are both checked against the landed code before the build starts.
 - **The build waits** for `review-orchestration-right-sizing` to land. The amendments are worked from that unit's branch
   at `c347b88f4a`, which holds `main`. A later change on that branch to anything they rely on is checked before the
   build starts.
@@ -174,32 +170,6 @@ rule and two others:
 > every look with findings that review's own record holds for this Errand is named by a stop in the log with its answer
 > (A11), so an ask the session did not log brings the merge ask.
 
-## The review of the amended spec, in progress
-
-Loop 3, pass 1 of 3, against `c347b88f4a`: 16 findings, graded after verification 1 critical, 4 major and 11 minor. Ten
-are fixed (F3, F7 to F15), each a local correction. F1, F2, F4, F5 and F6 are declined, and each is under § Risks
-accepted or § What was tried and did not work. F16, the archive readers' rescan of a quarter for each folder, is outside
-this unit: its home is project inbox entry `3f4ee1e2`, an Errand for after `archive-read-bounds`, and this unit does not
-wait for it. A check of the fixes found 8 gaps, graded 3 major and 5 minor: six are repaired (F1, F4 to F8), F2 repeats
-the declined point on file names, and F3, a pending hosted review that a moved base strands during a handoff, is
-review's own behavior, held as entry `ba66a68d` of `review-request-contracts`, with no fix planned before the first
-public release. A second check found 6 gaps, graded 1 major and 5 minor, each in a part repaired twice before. All six
-are repaired by taking text out or pointing to a rule already there (A9, A10). A third check found 5 gaps, all graded
-minor: three are repaired in a few words (F2, F4, F5). F1, a hosted review requested twice when an Errand is resumed in
-another clone, is D2.11's first limit. F3, a publication the host cannot confirm, halts the run under either rule, and
-running the command again settles it.
-
-Loop 3, pass 2 of 3, against the same commit: 18 findings, graded after verification 3 major and 15 minor. Eleven were
-repaired (F3 to F9, F13, F14, F16, F17). Seven are declined: F1, F2, F10, F11 and F18 repeat points already settled
-here, and F12 and F15 are under § Risks accepted. F16's archive work is entry `3f4ee1e2`'s. A check of those fixes found
-10 gaps, graded 6 major and 4 minor. F2 is A14. F1, F4 and F5 put back what the second pass read, so that pass's F4 and
-F13 are left to the build and its F8 is declined. F3, F9 and F10 went to the units that own them. F6, F7 and F8 are
-declined. One last check is agreed.
-
-- **Two causes behind most of it.** This design described review's behavior in its own words, and the words drifted from
-  the code: F8 to F11, the first check's F4 and F6, and the second's F2 to F4. And a merge given ahead gathered
-  conditions that each needed another: F3 and F12, the first check's F1 and F7, and the second's F1 and F5.
-
 ## What was cut from the first aim
 
 The aim is one durable autonomy level for each work item. These 33 things were in it, or followed from it, and are not
@@ -263,6 +233,10 @@ others.
   added a list to every one.
 - **Letting a merge given ahead survive a stop.** Whether an answer renewed it is plain in a conversation, and each rule
   that stood in for that missed a case. The rule that held asks only whether the run ever stopped.
+- **Saying what a run does when a change outside the checkout has an uncertain result.** One rule halts the run while
+  the host cannot be read, and another stops it for the person when a result is uncertain. Four looks found a case where
+  both applied, since each repair changed one and left the other. The run now halts until the host can be read, and
+  stops only if the result is still uncertain then.
 
 ## Options set aside
 
@@ -274,6 +248,10 @@ others.
   clause, were both set aside.
 - **Moving the merge given with a queue's approval to `errand-merge-release`.** It rests on this design's grant and log.
 - **A return to drafting for the grant's rules,** offered twice. Each time the replacement removed more than it added.
+- **Moving the merge given with a queue's approval to `errand-review-release`,** which would have let no Errand merge
+  without an ask until that unit lands. Ending it at any stop closed the same gaps and keeps it for a run that never
+  stops.
+- **A third complete look at the amended spec.** See § Risks accepted.
 
 ## Risks accepted
 
@@ -298,19 +276,30 @@ The spec states four limits of its own (D2.11) and one for older builds. These a
   the whole change.
 - **An Errand's head pushed straight onto the base.** Its branch and the base are then equal, so the close reads it as
   nothing changed (`resolveCloseChangeRequest`), as today. No merge made on the host leaves the two equal.
+- **Faults the review did not find.** Both complete looks at the amended spec found serious ones, and no third was made.
+  What the last check left was small, and no independent reader has read the two repairs made after it: D3.9's uncertain
+  result, and the way on from a merge given ahead that was ruled out.
 
 ## What the sibling units still need
 
 Repairs to sibling drafts that no independent reader has read. Each unit's own review reads them first.
 
-| Unit                                | What to read                                                                                                                                    |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `errand-merge-release`              | The overlap condition as a rule, with its instances; its wait for the repairs to today's read; entries `b3c7b3a7` and `aa5a554c`                |
-| `errand-review-release`             | The Scope Boundary line on the merge ask's two answers                                                                                          |
-| `unit-scoped-review`                | Items 6 to 8 of entry `e965717d`; the two wider-level eval runs, held as entry `98515d27`                                                       |
-| `interlock-release-refinement`      | The condition that its commit command lands before the first public release; whether it can land alone (`35dda44c`); the addition to `9473b395` |
-| `merge-ready-and-design-delegation` | Entry `c970aa62`                                                                                                                                |
-| `errand-queue-lists`                | How several approvals combine (`1a28da93`)                                                                                                      |
+| Unit                                | What to read                                                                                                                                                                                    |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `errand-merge-release`              | The overlap condition as a rule, with its instances; its wait for the repairs to today's read; entries `b3c7b3a7`, `aa5a554c` and `c7e99aaa`, the last on an ask that still waits for its reply |
+| `errand-review-release`             | The Scope Boundary line on the merge ask's two answers; entry `2e05cd40`, on which looks with findings end a merge given ahead                                                                  |
+| `unit-scoped-review`                | Items 6 to 8 of entry `e965717d`; the two wider-level eval runs, held as entry `98515d27`; entry `a256c051`, on where `implementation` stops when its first review follows publication          |
+| `interlock-release-refinement`      | The condition that its commit command lands before the first public release; whether it can land alone (`35dda44c`); the addition to `9473b395`                                                 |
+| `merge-ready-and-design-delegation` | Entry `c970aa62`                                                                                                                                                                                |
+| `errand-queue-lists`                | How several approvals combine (`1a28da93`)                                                                                                                                                      |
+
+Faults this unit's review found in other work, none of which it waits for:
+
+- a retried publication can leave the pull request without its draft lock: project inbox `5b2f45db`, to be fixed before
+  this unit is built;
+- the change gate's words promise a fresh read of every fix: project inbox `a2459ef6`;
+- the archive readers scan a quarter again for each folder: project inbox `3f4ee1e2`;
+- a moved base strands a pending hosted review: `review-request-contracts`' entry `ba66a68d`.
 
 Work the spec's prerequisites wait for, held outside this unit:
 
