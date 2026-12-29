@@ -60,10 +60,15 @@ holds until it ships.
 
 - **Review on the head-bound model, with the Errand's landing path in its order** (`review-orchestration-right-sizing`).
   An Errand's review reads its local head before its push, and the change gate releases a clean publication. Review
-  answers for an exact head from the looks it credits with coverage. The person's accepted stop and their choice of
-  another complete pass are stored and survive a moved head. Each review result names the next command. One command
-  opens the Errand's change request, and run again it finds that one and never opens a second. Until it lands this
-  design is not built, and this spec is checked against that code before its tasks are written.
+  answers for an exact head from the looks it credits with coverage. The person's accepted stop is stored and survives a
+  moved head, and so is their choice of a complete pass past the ceiling (A15). Each review result names the next
+  command. One command opens the Errand's change request, and run again it finds that one and never opens a second.
+  Until it lands this design is not built, and this spec and its tasks are checked against that code before the build
+  starts (A15).
+- **A chosen complete pass stored inside the ceiling too,** a fix of its own to review (A15). Where a findings ask
+  offers another complete pass inside the ceiling, review keeps no record that the person chose it (`offeredCeiling`),
+  and the next local read covers only the fixes unless its request asks for complete coverage (`coverageAdmission`).
+  Until it lands, the session makes that request from the log's answer (D3.7).
 - **The merge given ahead, first step** (`errand-merge-release`). A person gives one Errand's merge ahead at its change
   gate, the merge command checks the conditions at the exact head, and a decision record covers the merge given ahead in
   both its steps. The conditions are: a code review settled at that head with no finding open, required checks green, no
@@ -577,8 +582,9 @@ asks a person to take it on trust.
 - **`answer` admits only the answers its stop offered,** which the stop's own result lists as commands. A break-out
   offers going on under the same grant or ending it, and the continuation says which applies. A held act offers its
   approval, a riding decision its confirmation or reversal, and a suspension its resume. An ask logged by `note` offers
-  going on. What the person decided in that ask stays in its own record. Any of them may end the grant. It takes no
-  merge and no promotion in an answer that reverses a decision, and no answer gives a merge ahead (D3.11).
+  going on. What the person decided in that ask stays in its own record, and a complete pass they chose is in the answer
+  as well (A15). Any of them may end the grant. It takes no merge and no promotion in an answer that reverses a
+  decision, and no answer gives a merge ahead (D3.11).
 
 #### D2.7 — What a boundary returns
 
@@ -895,7 +901,8 @@ result names (`runErrandBaseReconcile`; A4). It reads the grant and writes an ac
   with its answer (D2.5), and the run then goes on under the same grant. A provisional decision taken before it leads
   that ask.
 - **A complete pass the policy does not owe takes one exact approval,** in the ask review gives for it, logged in the
-  same way, and the run then goes on.
+  same way, and the run then goes on. The answer names the pass, and the next look is that pass in whichever session
+  makes it, whether or not review stored the choice (A15).
 - **Publication is asked at its own boundary.** A clean run publishes under the grant. A change request from any branch
   but the Errand's own is never taken as this Errand's, and the run stops there. The command that opens the request
   checks the head's repository for this, which its lookup does not read today (`listByHead`).
@@ -1444,6 +1451,8 @@ term.
     composes included. A merge given ahead goes through only where the log holds no stop, no reversal and nothing that
     takes it back, and review's record holds no look with findings. An Errand that has had a grant is offered no merge
     at a change gate.
+36. (A15) Where the person answers a findings ask of a granted run with another complete pass, the next look is that
+    pass, also in a session that did not hear the answer.
 
 This design alone does not make every granted Errand run without a stop. Two later changes do: the release of review
 rounds that have findings, and the commit command that is always on. From the same sample, up to about 4 in 10 granted
@@ -1487,5 +1496,7 @@ None blocks the build. Each is implementation detail this design leaves open.
   _Trigger:_ pass 2 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 - **A14** — 2026-12-28 — design: CUT, a run that stops takes its own merge ask. _Supersedes:_ D2.3-D2.8; D3.11; criteria
   31, 32. _Trigger:_ F2 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A15** — 2026-12-28 — design: a log answer names a chosen pass; tasks may precede the landing. _Supersedes:_ §
+  Prerequisites; D2.6; D3.7. _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 
 ---
