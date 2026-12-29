@@ -2169,15 +2169,18 @@ files' setup leaves out what their cases arrange in their bodies, so their setup
 run's 45% higher Windows cost per Git start for the separate store's conformance cases did not recur in the fourth, 74
 against 67 ms, so it is runner variance.
 
-| Family                     | Run           | Cases | Windows setup share | Setup Git starts a case | Behavior Git starts a case |
-| -------------------------- | ------------- | ----: | ------------------: | ----------------------: | -------------------------: |
-| `follow`                   | `52410693944` |   250 |                 62% |                     351 |                        209 |
-| `withdraw`                 | `52410693944` |   314 |                 51% |                     210 |                        207 |
-| `projection`, no bursts    | `52402687372` |   258 |                 63% |                     104 |                         53 |
-| `projection`, burst suites | `52407374474` |    26 |                 65% |                     211 |                        819 |
-| conformance suite body     | `52410693944` | 2,320 |                 66% |                      33 |                         18 |
-| `remote`                   | `52410693944` |   178 |                 39% |                     132 |                        214 |
-| `cohort`                   | `52402687372` |   325 |                 43% |                      48 |                         90 |
+Rows come from `52410693944`, except `projection`'s and `cohort`'s, from `52402687372` and, for the burst suites,
+`52407374474`. Shares are of each family's Windows time; Git starts are per case.
+
+| Family                     | Cases | Setup share | Setup Git starts | Behavior Git starts |
+| -------------------------- | ----: | ----------: | ---------------: | ------------------: |
+| `follow`                   |   250 |         62% |              351 |                 209 |
+| `withdraw`                 |   314 |         51% |              210 |                 207 |
+| `projection`, no bursts    |   258 |         63% |              104 |                  53 |
+| `projection`, burst suites |    26 |         65% |              211 |                 819 |
+| conformance suite body     | 2,320 |         66% |               33 |                  18 |
+| `remote`                   |   178 |         39% |              132 |                 214 |
+| `cohort`                   |   325 |         43% |               48 |                  90 |
 
 Setup holds most of the top families' cost. Weighting each share by 7.1's minutes, about 280 of their 499 nightly
 Windows minutes go to setup, which seven of the eight captures below would share across cases. Each still gives every
