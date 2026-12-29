@@ -1,7 +1,7 @@
 /** Decode logical record events without treating copied archive entries as new writes. */
 import { withCreationReceipt } from "./history-receipts.js";
 import type { HistoryEntry } from "../contract.js";
-import type { OwnerIdentity, RecordReference, RecordVersion } from "../identity.js";
+import { logicalReferenceKey, type OwnerIdentity, type RecordReference, type RecordVersion } from "../identity.js";
 import type { StoreResult } from "../refusal.js";
 import { expandStoredPath } from "../stored-path.js";
 import { parseStoreCommitProvenance } from "../commit-provenance.js";
@@ -48,14 +48,6 @@ class ReplaySlice {
   }
 }
 
-/** Stable logical identity retains exact key strings and normalizes a UID primary's two roles. */
-function changeRecordKey(reference: RecordReference): string {
-  const owner = reference.owner;
-  const primary = owner.type === "work-item" && owner.uid !== undefined && ["work-item/meta", "work-item/record"].includes(reference.kind);
-  return JSON.stringify([owner.type, "uid" in owner ? owner.uid ?? owner.name : owner.name,
-    primary ? "work-item/primary" : reference.kind, reference.key ?? null]);
-}
-
 /** Enumerate references from every captured state, including records removed by the upper tip. */
 export async function changeWindowReferences(context: RefBackendContext, captured: CapturedChangeWindow, projectOwner?: OwnerIdentity,
   memo = new HistoricalReadMemo()): Promise<StoreResult<RecordReference[]>> {
@@ -77,7 +69,7 @@ export async function changeWindowReferences(context: RefBackendContext, capture
     const owner = storedOwner.type === "project" ? projectOwner ?? storedOwner : storedOwner;
     const decoded = await treeReferences(context, captured, owner, family, metadata, records, slice);
     if (decoded.status === "refused") return decoded;
-    for (const reference of decoded.result) references.set(changeRecordKey(reference), reference);
+    for (const reference of decoded.result) references.set(logicalReferenceKey(reference), reference);
   }
   return { status: "ok", result: [...references.values()] };
 }
@@ -182,7 +174,7 @@ export function groupChangeBatches(events: readonly RefChangeEvent[]): HistoryEn
   for (const event of events) {
     const provenance = event.entry.provenance;
     const batch = "batchId" in provenance ? provenance.batchId ?? event.revision : event.revision;
-    const key = JSON.stringify([changeRecordKey(event.entry.reference), batch]);
+    const key = JSON.stringify([logicalReferenceKey(event.entry.reference), batch]);
     const previous = grouped.get(key);
     grouped.set(key, { first: previous?.first ?? event, last: event });
   }
