@@ -291,3 +291,29 @@
   request's state on the host and give it to the same check (`isLandedInBase` in `branch-containment.ts`). Decide when
   session start may ask the host, since it makes no network call for this today, and what it says offline.
 - _Captured during:_ "Decide correctly whether a branch has landed", which left this out (Owner-approved).
+
+### `[ ]` **Keep a review standing when the base takes in some of the branch's own content**
+
+- _Shapes:_ `§ Open, "Each consumer's change", and what review evidence binds to once content is compared`
+- _Created:_ `2026-12-29`
+- _Id:_ `f7eb0f6a`
+
+- _Observation:_ ten cases reach a review of a design unit or an Errand only when its base gains commits or content the
+  branch already holds. None of 266 merges to `main` from November 20 to December 28 did that. A squash merge of a lower
+  branch does it, and so does ordinary work built on an unmerged branch. Found in `review-orchestration-right-sizing`'s
+  second complete review (F numbers are that review's):
+    - Something merges with less review than it should: F45, a file that conflicted in a hand-resolved merge can be
+      missing from the reviewer's instructions; F16, a large later difference skips the question of splitting its
+      review; F2, a hand-written launch drops the duty to mark the criteria again. Take these first.
+    - A finished review or an approval stops counting: F25; F39, which `merge-approval-carry`'s open question about a
+      rewritten branch also touches.
+    - A result says the wrong thing: F27, status says settled after a stop ended; F5, an Errand's merge no longer names
+      a failed review; F15, a scope choice is kept for a smaller change.
+    - A base merge is made too early or not at all: F38, F43.
+- _Scope:_ an addition. The draft covers a branch that was rewritten or squashed, not one whose base took in part of it
+  by an ordinary merge.
+- _Approach:_ settle the rule for shared content once, for a design unit and an Errand, then test the ten cases against
+  it.
+- _Until then:_ finish no pull-request review on a branch built on an unmerged one before that one lands and `main` is
+  merged in.
+- _Captured during:_ `review-orchestration-right-sizing`'s verification.
