@@ -3048,7 +3048,8 @@ base changed the same submodule.
 - _Id:_ `2c8605f8`
 - _Kind:_ `Fix`
 - _Area:_ `Design-unit lifecycle`
-- _Waits on:_ `delivery-rebuild-continuity`, whose move of a stack to the head-bound model (its § D11) changes the code under this fix
+- _Waits on:_ `delivery-rebuild-continuity`, whose move of a stack to the head-bound model (its § D11) changes the code
+  under this fix
 
 A session landing a stack in sequence can be blocked by its own preparation, then remain blocked after clearing the
 reservation even though the work-unit review is still settled.
@@ -4314,7 +4315,8 @@ the fix touches nothing review covers.
 - _Id:_ `12d6b01d`
 - _Kind:_ `Improve`
 - _Area:_ `Review`
-- _Waits on:_ `review-orchestration-right-sizing`, which changes the code that prints the report. Build it with 4ddd7500, in one Errand: both change the same report
+- _Waits on:_ `review-orchestration-right-sizing`, which changes the code that prints the report. Build it with
+  4ddd7500, in one Errand: both change the same report
 
 When a review repeats findings that were already declined, sessions can spend time reproducing them again and approvers
 get the same lengthy write-ups.
