@@ -2,7 +2,14 @@
 
 import { z } from "zod";
 import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
-import { HostedRequestEnvelopeSchema, type HostedRequestEnvelope } from "./hosted/request.js";
+import { HostedProviderIdSchema } from "./hosted/request.js";
+import { composeHostedRequest, HostedRequestCommandInputSchema, type HostedRequestCommandInput } from "./runtime/hosted-request-input.js";
+import { usesLaunchedReviewAuthority } from "./runtime/accepted-stop-policy.js";
+import type { ReviewInvocationInput } from "./runtime/invocation.js";
+import type { ReviewResult } from "./core/review-result.js";
+import type { ReviewAdditionalPassAuthorization, ReviewCeilingOverride } from "./policy/review-policy-driver.js";
+import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
+import type { RoutedReviewObligation } from "./status.js";
 
 /** A complete hosted pass held for the Owner, with the stop that accepts the residual risk instead. */
 export const ErrandReviewContinuationDecisionSchema = z.strictObject({
@@ -12,7 +19,7 @@ export const ErrandReviewContinuationDecisionSchema = z.strictObject({
   completePasses: z.number().int().positive(),
   maxPasses: z.number().int().positive(),
   choices: z.tuple([z.literal("request-complete-pass"), z.literal("owner-directed-stop")]),
-  hostedAction: HostedRequestEnvelopeSchema,
+  hostedAction: HostedRequestCommandInputSchema,
   interactionText: z.string().min(1),
 });
 export type ErrandReviewContinuationDecision = z.infer<typeof ErrandReviewContinuationDecisionSchema>;
@@ -27,7 +34,7 @@ export function errandReviewContinuationDecision(input: {
   readonly reviewedHeadSha: string;
   readonly completePasses: number;
   readonly maxPasses: number;
-  readonly hostedAction: HostedRequestEnvelope;
+  readonly hostedAction: HostedRequestCommandInput;
 }): ErrandReviewContinuationDecision {
   return ErrandReviewContinuationDecisionSchema.parse({
     schemaVersion: 1,
@@ -38,4 +45,39 @@ export function errandReviewContinuationDecision(input: {
       + `Another complete hosted pass would use ${String(input.completePasses + 1)} of ${String(input.maxPasses)} `
       + "configured passes. Request it, or stop review and accept the unreviewed change as residual risk.",
   });
+}
+
+/** project the recorded Errand review terms onto its next request */
+export function projectStandardReview(result: ReviewResult): StandardReviewObligationProjection {
+  const requirement = result.requirement;
+  return {
+    obligation: requirement.obligation, reasons: requirement.reasons,
+    rubricVersion: requirement.rubricVersion, rubricDigest: requirement.rubricDigest,
+    retrigger: requirement.retrigger, count: requirement.count,
+  };
+}
+
+/** offer the exact complete hosted request admitted by the next-pass rule */
+export async function errandHostedRequestObligation(input: {
+  readonly invocation: ReviewInvocationInput;
+  readonly localCodeReaderUnavailable?: true;
+  readonly policyTarget: HostedRequestCommandInput["target"];
+  readonly result: ReviewResult;
+  readonly sourceId: string;
+  readonly detail: string;
+  readonly ceilingOverride?: ReviewCeilingOverride;
+  readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
+}): Promise<RoutedReviewObligation> {
+  const provider = HostedProviderIdSchema.safeParse(input.sourceId);
+  if (!provider.success) return { state: "review-required", detail: input.detail };
+  const launch = await usesLaunchedReviewAuthority(input.invocation, input.result.admission.lineage);
+  return {
+    state: "review-required", scope: "errand",
+    detail: `${input.detail} The next hosted pass reviews complete coverage.`,
+    action: composeHostedRequest({
+      target: input.policyTarget, provider: provider.data,
+      errandReview: projectStandardReview(input.result),
+      ceilingOverride: input.ceilingOverride, additionalPassAuthorization: input.additionalPassAuthorization,
+    }, { launch, localCodeReaderUnavailable: input.localCodeReaderUnavailable }).stdin,
+  };
 }

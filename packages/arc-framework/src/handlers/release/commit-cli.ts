@@ -37,7 +37,7 @@ import {
   acquireAdvisoryLock,
   releaseAdvisoryLock,
 } from "../../lib/advisory-lock.js";
-import { ARC_PROJECT_ROOT_ERROR, resolveCurrentBranchName, resolveUserIdentity } from "../shared.js";
+import { ARC_PROJECT_ROOT_ERROR, resolveUserIdentity } from "../shared.js";
 import {
   resolveProcessInteractionContext,
   type InteractionContext,
@@ -177,7 +177,7 @@ export async function handleReleaseCommit(
     exec,
   });
 
-  const currentBranch = (await resolveCurrentBranchName(exec)) ?? "";
+  const currentBranch = (await readCheckedOutBranch(exec)) ?? "";
   const { argv, wrap, close } = stripReleaseCommitOptions(opts.args);
   const preflightRemedy = renderCommitMessageRemedy(argv, close === undefined ? []
     : [close.length === 0 ? "--close" : `--close=${close.join(",")}`]);
@@ -218,6 +218,16 @@ export async function handleReleaseCommit(
   if (result.continuation?.argv !== undefined) process.stderr.write(`Run: ${result.continuation.argv.join(" ")}\n`);
   if (result.exitCode !== 0) {
     process.exitCode = result.exitCode;
+  }
+}
+
+/** the checked-out branch, null on a detached HEAD. Git's short name for it changes when a tag shares it, so this reads the full one. */
+async function readCheckedOutBranch(exec: GitExec): Promise<string | null> {
+  try {
+    return (await exec("git", ["symbolic-ref", "--quiet", "HEAD"])).stdout.trim().replace(/^refs\/heads\//u, "");
+  } catch (error) {
+    if (isGitProcessError(error) && error.kind === "nonzero-exit" && error.exitCode === 1) return null;
+    throw error;
   }
 }
 

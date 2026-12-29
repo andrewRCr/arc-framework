@@ -22,7 +22,7 @@ import {
 } from "../lane-progress.js";
 import type { StandardReviewReservationV1 } from "./integration-boundary-locus.js";
 import type { EarlierHostedAttemptApplicabilityRead } from "./earlier-review-applicability.js";
-import type { ReviewResolveEnvelope, ReviewPolicyCommandRequest } from "./review-policy-driver.js";
+import type { ReviewResolveEnvelope, ReviewPolicyCommandRequest, ReviewPolicyRequest } from "./review-policy-driver.js";
 import type { ReviewContributionApplicabilityResult } from
   "./review-contribution-applicability.js";
 import type { HostedFindingsResponsePlan } from "../core/response-plan-schema.js";
@@ -495,6 +495,7 @@ export function retainedSafeUnavailableAttempt(
 
 /** Whether the reserved hosted review has produced a verdict, with the evidence for that reading. */
 export interface HostedReservationDischarge {
+  laterRead?: ReviewResolveEnvelope["laterRead"];
   terminalPolicyState?: ReviewResolveEnvelope["state"];
   nextPassContext?: ReviewNextPassContext;
   discharged: boolean;
@@ -512,6 +513,7 @@ export interface HostedReservationDischarge {
   /** Existing admitted source choice carried into a native request continuation. */
   invocation?: HostedRequestEnvelope["invocation"];
   completedPasses?: number;
+  passNumbers?: ReviewPolicyRequest["passNumbers"];
   requestCoverage?: HostedReviewCoverage;
   correctionScope?: IncrementalReviewScope;
   coverageSelectionAction?: ReviewCoverageSelectionAction;
@@ -525,6 +527,7 @@ export interface HostedReservationDischargeReaderArgs {
   approvedHead: string;
   changeRequest: { repository: string; pullRequest: number } | null;
   vehicle?: DeliveryReviewMemberVehicle;
+  singletonOwnerUid?: string;
   candidate?: CandidateManagedRecordV1;
   invocation?: HostedRequestEnvelope["invocation"];
 }

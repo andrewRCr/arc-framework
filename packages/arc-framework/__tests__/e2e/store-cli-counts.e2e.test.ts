@@ -23,13 +23,14 @@ import { removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js
 import { timeLimit } from "../helpers/time-limit.js";
 
 const TEMPLATE_BUILD_TIMEOUT_MS = timeLimit("interim360s");
+// room for both copies on a slow machine running other test files beside them; the counts do not depend on time
+const SETTLED_COPIES_TIMEOUT_MS = timeLimit("interim600s");
 const CLI_RUN_TIMEOUT_MS = timeLimit("interim120s");
 // from a 180 s budget for each fixture copy, the 120 s limit on each CLI run and five samples' allowance:
 // 2 * (180 s + 5 * 2 * 120 s) for a caught-up case, 2 * 5 * (180 s + 120 s) for a long-idle one, and 2 * 180 s
-// for the hooks that copy both fixtures
+// for the hook that copies both fixtures
 const CAUGHT_UP_TEST_TIMEOUT_MS = timeLimit("interim2760s");
 const LONG_IDLE_TEST_TIMEOUT_MS = timeLimit("interim3000s");
-const FIXTURE_COPIES_TIMEOUT_MS = timeLimit("interim360s");
 
 type Location = Pick<StoreLatencyRun, "command" | "case" | "size">;
 
@@ -150,10 +151,10 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () 
       for (const size of ["small", "large"] as const) {
         copies.set(size, await prepareCountCopy(templateFor(fixture, size)));
       }
-    }, FIXTURE_COPIES_TIMEOUT_MS);
+    }, SETTLED_COPIES_TIMEOUT_MS);
     afterAll(async () => {
       await removeGitBackedDirs([...copies.values()].flatMap(({ root, snapshot }) => [root, snapshot]));
-    }, FIXTURE_COPIES_TIMEOUT_MS);
+    }, timeLimit("interim360s"));
     registerCases("caught-up", copies);
   });
 });

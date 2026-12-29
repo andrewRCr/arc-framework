@@ -28,8 +28,6 @@ import { canonicalDigest } from "../../src/lib/kernel/canonical/canonical-json.j
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences, type OwnerIdentity } from "../../src/lib/store/identity.js";
 import { createCandidateSubjectSnapshot } from "../../src/lib/work-unit/candidate-attestation.js";
-import { handleAttest } from "../../src/handlers/lifecycle-delivery-review.js";
-import { LifecycleCommandRefusalSchema } from "../../src/handlers/lifecycle-shared.js";
 import { handleIntegrationCheckpoint } from "../../src/handlers/integration.js";
 import { resolveProcessInteractionContext } from "../../src/lib/command-input/interaction-context.js";
 import { runBaseDrift } from "../../src/lib/git/base-distance.js";
@@ -135,9 +133,9 @@ function machineContext() {
   return resolveProcessInteractionContext({ noInput: false, machineReadable: true, yes: "absent" });
 }
 
-function metaDocument(state: "Active" | "Integrating"): string {
+function metaDocument(): string {
   return makeMetaFixture(WORK_UNIT, {
-    state, owner: "test-user", branch: `feat/${WORK_UNIT}`, workClass: "Light", priority: "P2",
+    state: "Active", owner: "test-user", branch: `feat/${WORK_UNIT}`, workClass: "Light", priority: "P2",
     taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification", nextAction: "verification complete",
   });
 }
@@ -146,15 +144,8 @@ function taskDocument(): string {
   return "# Task List: Sample\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verification complete**\n";
 }
 
-/**
- * An Active work unit whose branch is ready to attest, in a repository ARC itself initialized.
- *
- * The readers above are reached directly, over a bare repository. The ceremony is reached through its
- * handler, so it needs everything attestation checks before it ever collects a subject — a resolvable
- * identity, an Active meta and a task list with nothing open, both held in the store and bound to the checkout,
- * and no reviewable path the index is missing.
- */
-async function attestableWorkUnit(state: "Active" | "Integrating" = "Active"): Promise<string> {
+/** prepare a linked singleton for checkpoint observations */
+async function linkedSingleton(): Promise<string> {
   const root = await initInTempRepo(DEFAULT_PROMPTS);
   cleanups.push(async () => cleanupTempDir(root));
   await arcGit(root, ["add", "-A"]);
@@ -162,7 +153,7 @@ async function attestableWorkUnit(state: "Active" | "Integrating" = "Active"): P
 
   await arcGit(root, ["switch", "-c", `feat/${WORK_UNIT}`]);
   await seedWorkUnit(root, WORK_UNIT, {
-    identity: "test-user", content: metaDocument(state), taskList: taskDocument(), branch: `feat/${WORK_UNIT}`,
+    identity: "test-user", content: metaDocument(), taskList: taskDocument(), branch: `feat/${WORK_UNIT}`,
     bind: root,
   });
   await writeFile(join(root, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", { flag: "a" });
@@ -192,13 +183,6 @@ async function crossTheBase(root: string): Promise<void> {
   await arcGit(root, ["switch", "main"]);
   await arcGit(root, ["merge", "--no-ff", "-m", "base merge", branchSide]);
   await arcGit(root, ["switch", `feat/${WORK_UNIT}`]);
-}
-
-async function attest(root: string): Promise<{ exitCode: number | undefined; result: unknown }> {
-  const run = await runHandlerAt(root, async () => {
-    await handleAttest(WORK_UNIT, { json: true }, machineContext());
-  });
-  return { exitCode: run.exitCode, result: JSON.parse(run.stdout) };
 }
 
 describe("the subject a work unit's own verification binds", () => {
@@ -332,59 +316,10 @@ describe("authoritative base drift over an ambiguous history", () => {
   });
 });
 
-describe("the Candidate attestation ceremony over an ambiguous history", () => {
-
-  it("names the ambiguous history from Integrating too, where a record read runs ahead of it", async () => {
-    const root = await attestableWorkUnit("Integrating");
-    await crossTheBase(root);
-
-    const refused = await attest(root);
-
-    expect(refused.exitCode).toBe(1);
-    const refusal = LifecycleCommandRefusalSchema.parse(refused.result);
-    // In this state the public delivery renewal evidence is read before the subject is collected, and that
-    // read examines records rather than history — so a work unit carrying no delivery plan passes it, and
-    // what the operator is told is the shape of the branch rather than an unavailable renewal.
-    expect(refusal.reason).toContain("cannot derive");
-    expect(refusal.reason).toContain("merge-base-ambiguous");
-    expect(refusal.reason).not.toContain("renewal");
-  });
-
-  it("refuses over two equally good bases, and attests once the base is merged in", async () => {
-    const root = await attestableWorkUnit();
-    await crossTheBase(root);
-
-    const refused = await attest(root);
-
-    expect(refused.exitCode).toBe(1);
-    const refusal = LifecycleCommandRefusalSchema.parse(refused.result);
-    expect(refusal.reason).toContain("merge-base-ambiguous");
-    expect(refusal.remedy).toMatchObject({ argv: ["arc", "attest", WORK_UNIT] });
-
-    // The remedy the refusal names, run as an operator would run it: one merge leaves the advanced base an
-    // ancestor of the branch, so the pair has one best ancestor again and the same ceremony goes through.
-    await arcGit(root, ["merge", "--no-ff", "-m", "merge the base in", "main"]);
-
-    const attested = await attest(root);
-
-    expect(attested.exitCode).toBe(0);
-    expect(attested.result).toMatchObject({ status: "attested", operation: "root" });
-  });
-});
-
 describe("the integration checkpoint over an ambiguous history", () => {
-  /**
-   * A checkpoint reached the way an operator reaches it, over a Candidate attested before the base crossed.
-   *
-   * The ceremony above refuses to attest while the pair leaves two ancestors, so this is the order that
-   * actually produces the pairing: attest over one ancestor, then let the base acquire a second. The record
-   * the checkpoint reads therefore exists, which is what carries the read past the missing-Candidate arm and
-   * into the projection that resolves the pair again.
-   */
-  async function attestedThenCrossed(): Promise<string> {
-    const root = await attestableWorkUnit();
-    const attested = await attest(root);
-    expect(attested.exitCode).toBe(0);
+  /** make the published base and work branch share two best merge bases */
+  async function crossedCheckout(): Promise<string> {
+    const root = await linkedSingleton();
     await crossTheBase(root);
     // Base drift reads the branch against its published base, so the pair only exists once main is published.
     // It is pushed after the crossing, which is the state an operator is actually in when they checkpoint.
@@ -405,14 +340,7 @@ describe("the integration checkpoint over an ambiguous history", () => {
       .reference.owner;
   }
 
-  /**
-   * Supply the exact-coordinate observation a hosted change request carries, and nothing else.
-   *
-   * Everything the pairing is about — the drift reading, the movement plan it feeds, the projection the
-   * reconcile route consults next — stays the production composition's own, bound to the stored work item as the
-   * handler binds it. Only the host admission is arranged, because it is read from a change request no local
-   * repository has, and it is upstream of the two readings that have to disagree here.
-   */
+  /** exercise production drift and checkpoint routing with clean admission on the observed pair */
   function withHostedObservation(root: string) {
     const exec = createGitExec();
     return async (_cwd: string, workUnit: string) => checkpointIntegration(
@@ -436,8 +364,8 @@ describe("the integration checkpoint over an ambiguous history", () => {
     );
   }
 
-  it("names the merge that collapses the pair, not a rerun of the checkpoint that stopped", async () => {
-    const root = await attestedThenCrossed();
+  it("names the base merge that collapses the ambiguous pair for a singleton", async () => {
+    const root = await crossedCheckout();
 
     const run = await runHandlerAt(root, async () => {
       await handleIntegrationCheckpoint(WORK_UNIT, {}, machineContext(), {
@@ -445,9 +373,7 @@ describe("the integration checkpoint over an ambiguous history", () => {
       });
     });
 
-    // The whole point of the pairing: the drift read answers this pair with a reconciliation, and the
-    // projection the composition consults next resolves the same two revisions and refuses for the same
-    // reason. A rerun would read the identical history, so the refusal has to name the merge instead.
+    // the exact base and head let the merge resolve the same ambiguity the drift read observed
     const result = JSON.parse(run.stdout) as {
       state: string;
       reason: string;
@@ -455,11 +381,11 @@ describe("the integration checkpoint over an ambiguous history", () => {
       remedy: { text: string; argv: readonly string[] };
     };
     expect({ state: result.state, reason: result.reason, detail: result.detail }).toEqual({
-      state: "blocked",
-      reason: "composition-unavailable",
-      detail: "The revisions have more than one best merge base.",
+      state: "reconcile",
+      reason: "base-reconcile-required",
+      detail: "Reconciliation rule: ambiguous merge base requires an ordinary base reconcile.",
     });
-    expect(result.remedy.text).toContain("Merge the configured base into the branch, then re-run");
-    expect(result.remedy.argv).toEqual(["arc", "integrate", "checkpoint", WORK_UNIT]);
+    expect(result.remedy.argv).toEqual(["arc", "base", "merge", "--expected-base", expect.stringMatching(/^[0-9a-f]{40}$/u),
+      "--expected-head", expect.stringMatching(/^[0-9a-f]{40}$/u)]);
   });
 });

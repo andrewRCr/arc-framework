@@ -4,7 +4,7 @@ import type { CandidateManagedRecordV1 } from "../../lib/work-unit/candidate-att
 import type { readConfigSettings } from "../../lib/config/status-reader.js";
 import type { ReviewOperationStateSnapshot, ReviewOperationStateStore, ReviewResultReader } from "./core/ports.js";
 import { readLaneResponsePerformance } from "./lane-progress.js";
-import { deriveHostedReviewTarget } from "./policy/hosted-review-target.js";
+import type { ReviewTarget } from "./core/gate-contract-v2-schema.js";
 import { resolveEvidenceBoundHostedReservationPolicy } from "./policy/hosted-reservation-admission.js";
 import type { HostedReservationTarget, HostedReservationDischarge, HostedReservationDischargeReader } from "./policy/hosted-reservation-support.js";
 import type { StandardReviewReservationV1 } from "./policy/integration-boundary-locus.js";
@@ -21,11 +21,12 @@ export type DeliveryStatusTarget = HostedReservationTarget & Required<Pick<Hoste
 export type DeliveryStatusDischarge = Parameters<typeof composeDeliveryReviewObligation>[0]["discharges"][number];
 
 interface DeliveryStatusAdmissionInput {
-  cwd: string; exec: GitExec; rawExec: RawGitExec;
+  rawExec: RawGitExec;
   settings: Awaited<ReturnType<typeof readConfigSettings>>["settings"];
   repositoryId: string; reservation: StandardReviewReservationV1; record: CandidateManagedRecordV1;
   snapshot: ReviewOperationStateSnapshot; maxPasses: number;
   firstTarget: DeliveryStatusTarget; firstOutstanding: DeliveryStatusDischarge;
+  currentReviewTarget: ReviewTarget;
   rawFirstOutstanding: HostedReservationDischarge | undefined;
   selectedCoverage: ReviewCoverageSelectionChoice | null;
   judgment: ReviewStatusPolicyJudgment | undefined;
@@ -36,8 +37,8 @@ interface DeliveryStatusAdmissionInput {
 
 /** Read the outstanding member's raw pass before status selects a source or coverage. */
 export async function readDeliveryStatusPassFailure(
-  input: Pick<DeliveryStatusAdmissionInput, "cwd" | "exec" | "store" | "repositoryId">
-    & { route: ReviewStatusRoute; target: DeliveryStatusTarget | undefined },
+  input: Pick<DeliveryStatusAdmissionInput, "store" | "repositoryId">
+    & { cwd: string; exec: GitExec; route: ReviewStatusRoute; target: DeliveryStatusTarget | undefined },
 ): ReturnType<typeof readReviewStatusPassFailure> {
   if (input.target === undefined) return null;
   const { planId, deliverableId, workUnitId } = input.target.vehicle;
@@ -49,7 +50,7 @@ export async function readDeliveryStatusPassFailure(
 /** Retain target, evidence and coverage checks while returning only the selected member's new projection. */
 export async function resolveDeliveryStatusAdmission(input: DeliveryStatusAdmissionInput): Promise<
   { status: "blocked"; obligation: RoutedReviewObligation } | { status: "resolved"; discharge: DeliveryStatusDischarge }> {
-  const { cwd, exec, rawExec, settings, repositoryId, reservation, record, snapshot, maxPasses,
+  const { rawExec, settings, repositoryId, reservation, record, snapshot, maxPasses,
     firstTarget, firstOutstanding, rawFirstOutstanding, selectedCoverage, judgment,
     resultReader, dispositionStore, store, readDischarge } = input;
   if (reservation.target.kind !== "delivery") throw new Error("Delivery status admission requires its delivery reservation.");
@@ -63,8 +64,7 @@ export async function resolveDeliveryStatusAdmission(input: DeliveryStatusAdmiss
     changeRequest: { repository: firstTarget.repository, pullRequest: firstTarget.pullRequest },
     vehicle: firstTarget.vehicle, candidate: record };
   const admission = await resolveEvidenceBoundHostedReservationPolicy({ reservation, snapshot, repositoryId,
-    currentReviewTarget: await deriveHostedReviewTarget({ cwd, exec, currentRepositoryId: repositoryId,
-      approvedHeadSha: firstTarget.headSha, baseRevision: firstTarget.baseRevision, vehicle: firstTarget.vehicle }),
+    currentReviewTarget: input.currentReviewTarget,
     target: { repository: firstTarget.repository, pullRequest: firstTarget.pullRequest, headSha: firstTarget.headSha },
     vehicle: firstTarget.vehicle, maxPasses, chosenCoverage: selectedCoverage?.coverage ?? judgment?.coverage,
     ...(rawFirstOutstanding?.requestAttempts === undefined ? {} : { requestAttempts: rawFirstOutstanding.requestAttempts }),

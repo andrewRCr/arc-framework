@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { CanonicalDigestSchema } from "../../../../src/lib/kernel/index.js";
 
-import { createHostedHandleFixture } from "../../../fixtures/hosted-review.js";
+import { createHostedHandleFixture, hostedPendingWait } from "../../../fixtures/hosted-review.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../../../src/lib/delivery/review-vehicle.js";
 import { type LaneProgressState, type ReviewOperationState } from "../../../../src/scripts/review-gate/core/operation-state-schema.js";
 import { createReviewRequirement, createReviewTarget } from "../../../../src/scripts/review-gate/core/gate-contract-v2.js";
@@ -1018,7 +1018,7 @@ describe("hosted await lane recording", () => {
         action: { schemaVersion: 1, handle },
         state: "pending",
         nextAction: "await",
-        elapsedMs: 10,
+        elapsedMs: 10, wait: hostedPendingWait(handle),
       },
       now: "2026-08-15T12:01:00Z",
     });
@@ -1117,7 +1117,7 @@ describe("hosted await lane recording", () => {
         action: { schemaVersion: 1, handle: selectedHandle },
         state: "pending",
         nextAction: "await",
-        elapsedMs: 10,
+        elapsedMs: 10, wait: hostedPendingWait(selectedHandle),
       },
       now: "2026-08-15T12:01:00Z",
     })).rejects.toThrow("hosted acknowledged request does not match durable progress");
@@ -1140,7 +1140,7 @@ describe("hosted await lane recording", () => {
         action: { schemaVersion: 1, handle: selectedHandle },
         state: "pending",
         nextAction: "await",
-        elapsedMs: 10,
+        elapsedMs: 10, wait: hostedPendingWait(selectedHandle),
       },
       now: "2026-08-15T12:00:30Z",
     });
@@ -1179,7 +1179,7 @@ describe("hosted await lane recording", () => {
         state: "pending",
         nextAction: "inspect-or-extend",
         ageMs: 900_000,
-        attentionAfterMs: 900_000,
+        attentionAfterMs: 900_000, wait: hostedPendingWait(handle),
       },
       now: "2026-08-15T12:00:00Z",
     });

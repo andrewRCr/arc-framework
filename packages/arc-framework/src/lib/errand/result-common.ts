@@ -31,6 +31,7 @@ export const ErrandRefusalReasonSchema = z.enum([
   "inbox-link-conflict",
   "work-unit-name-taken",
   "promotion-source-invalid",
+  "promotion-fix-selection-required",
   "stub-ambiguous",
   "authority-unresolved",
   "generation-mismatch",

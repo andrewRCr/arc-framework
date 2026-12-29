@@ -135,12 +135,13 @@ while `coderabbit-pr` and `codex-pr` use the hosted request/await/settle boundar
 check converges before another hosted pass. Chunking and source resolution return typed actions, so the workflow
 dispatches mechanics without reconstructing provider state or asking which source to try next.
 
-The CLI owns deterministic mechanics: immutable target and guidance bindings, ordered safe fallback, bounded
-awaiting, result normalization, and thread settlement. The operating agent owns bounded judgment about finding
-disposition and later-head applicability. At a bounded review applicability stop, the Owner may first choose a fresh
-local check of the movement to inform that choice; typed continuations carry verification and complete-review routes.
-Confident in-scope choices proceed and are disclosed; mutations, durable commitments, material uncertainty,
-exceptional cost, and final integration remain human-authorized.
+The CLI owns deterministic mechanics: immutable target and guidance bindings, ordered safe fallback, bounded awaiting,
+result normalization, thread settlement, and, for an Errand or a design unit landed as one pull request, the comparison
+that decides whether a read still covers a head that moved. The operating agent owns bounded judgment about finding
+disposition. A delivery stack's member keeps its review applicability stop, where the Owner may first choose a fresh
+local check of the movement; typed continuations carry verification and complete-review routes. Confident in-scope
+choices proceed and are disclosed; mutations, durable commitments, material uncertainty, exceptional cost, and final
+integration remain human-authorized.
 
 When `merge.lock: draft` is enabled, the final exact candidate head may invoke `arc merge lock release` only from
 the combined disposition and integration interlock. Draft-state lock is a per-PR structural hold on host

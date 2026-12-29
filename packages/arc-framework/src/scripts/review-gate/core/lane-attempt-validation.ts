@@ -4,6 +4,8 @@ import { z } from "zod";
 import { canonicalize } from "../../../lib/kernel/index.js";
 import { validateReviewRequirement, validateReviewTarget } from "./gate-contract-v2.js";
 import { HostedProviderIdSchema, hostedLaneAttemptId, hostedRequestHandleMatchesProgress } from "../hosted/request.js";
+import { hostedRequiresCoverageEvidence } from "../hosted/await.js";
+import { hostedCompletionMatchesTarget } from "../hosted/completion.js";
 import type { HostedResultDigestPreimage, LaneProgressState } from "./operation-state-schema.js";
 
 type LaneAttempt = LaneProgressState["attempts"][number];
@@ -192,12 +194,12 @@ function validateHostedAdmission(attempt: LaneAttempt, context: z.RefinementCtx)
   }
 }
 
-function validateHostedCoverageEvidence(attempt: LaneAttempt, context: z.RefinementCtx): void {
-  const hosted = attempt.hosted;
-  const sealedResult = hosted?.sealedResult;
-  if (hosted?.handle === undefined || sealedResult === undefined) return;
-  const nativeIncremental = hosted.requestedCoverage === "incremental"
-    && hosted.effectiveCoverage !== "complete";
+function validateHostedCoverageEvidence(hosted: HostedAttempt, context: z.RefinementCtx): void {
+  const { handle, sealedResult } = hosted;
+  if (handle === undefined || sealedResult === undefined) return;
+  const refused = sealedResult.completion?.kind === "refused-completion";
+  const nativeIncremental = refused ? hostedRequiresCoverageEvidence(handle)
+    : hosted.requestedCoverage === "incremental" && hosted.effectiveCoverage !== "complete";
   const evidence = sealedResult.coverageEvidence;
   if (nativeIncremental !== (evidence !== undefined)) {
     context.addIssue({
@@ -208,28 +210,21 @@ function validateHostedCoverageEvidence(attempt: LaneAttempt, context: z.Refinem
         : "provider-native coverage evidence belongs only to incremental hosted results",
     });
   }
-  if (evidence !== undefined) {
-    const established = evidence.status === "established";
-    if (!hostedCoverageEvidenceMatchesRange(hosted)) {
-      context.addIssue({
-        code: "custom",
-        path: ["hosted", "sealedResult", "coverageEvidence"],
-        message: "hosted provider evidence does not establish its admitted request generation and range",
-      });
-    }
-    const expectedCoverage = established ? "incremental" : null;
-    if (hosted.effectiveCoverage !== expectedCoverage) {
-      context.addIssue({
-        code: "custom",
-        path: ["hosted", "effectiveCoverage"],
-        message: "hosted effective coverage must derive from its sealed provider evidence",
-      });
-    }
-  } else if (hosted.effectiveCoverage !== hosted.handle.effectiveCoverage) {
+  if (evidence !== undefined && !hostedCoverageEvidenceMatchesRange(hosted)) {
+    context.addIssue({
+      code: "custom",
+      path: ["hosted", "sealedResult", "coverageEvidence"],
+      message: "hosted provider evidence does not establish its admitted request generation and range",
+    });
+  }
+  const carrierCoverage = evidence === undefined ? handle.effectiveCoverage : evidence.status === "established" ? "incremental" : null;
+  if (hosted.effectiveCoverage !== (refused ? null : carrierCoverage)) {
     context.addIssue({
       code: "custom",
       path: ["hosted", "effectiveCoverage"],
-      message: "hosted effective coverage must derive from its acknowledged carrier result",
+      message: refused ? "a refused hosted completion cannot establish effective coverage"
+        : evidence === undefined ? "hosted effective coverage must derive from its acknowledged carrier result"
+          : "hosted effective coverage must derive from its sealed provider evidence",
     });
   }
 }
@@ -252,8 +247,9 @@ function validateSealedResult(
   context: z.RefinementCtx,
   computeHostedResultId: (input: HostedResultDigestPreimage) => string,
 ): void {
-  if (attempt.hosted === undefined) return;
-  const sealedResult = attempt.hosted.sealedResult;
+  const { hosted } = attempt;
+  if (hosted === undefined) return;
+  const { sealedResult } = hosted;
   const originalOutcome = attempt.outcome === "settled-findings" ? "findings" : attempt.outcome;
   const verdictBearing = originalOutcome === "clean" || originalOutcome === "findings";
   if (verdictBearing !== (sealedResult !== undefined)
@@ -266,47 +262,41 @@ function validateSealedResult(
     });
   }
   if (sealedResult !== undefined) {
-    const hosted = attempt.hosted;
-    if (hosted.handle === undefined) {
-      context.addIssue({
-        code: "custom",
-        path: ["hosted", "sealedResult"],
-        message: "hosted sealed result requires its acknowledged execution binding",
-      });
-    } else {
-      validateHostedCoverageEvidence(attempt, context);
-      const expectedResultId = computeHostedResultId({
-        attemptId: attempt.attemptId,
-        admission: hosted.admission,
-        handle: hosted.handle,
-        target: hosted.target,
-        requestedCoverage: hosted.requestedCoverage,
-        effectiveCoverage: hosted.effectiveCoverage,
-        ...(hosted.vehicle === undefined ? {} : { vehicle: hosted.vehicle }),
-        reviewTarget: hosted.reviewTarget,
-        requirement: hosted.requirement,
-        outcome: sealedResult.outcome,
-        reviewUrl: sealedResult.reviewUrl,
-        findings: sealedResult.findings,
-        ...(sealedResult.coverageEvidence === undefined
-          ? {}
-          : { coverageEvidence: sealedResult.coverageEvidence }),
-      });
-      if (sealedResult.hostedResultId !== expectedResultId) {
-        context.addIssue({
-          code: "custom",
-          path: ["hosted", "sealedResult", "hostedResultId"],
-          message: "hosted result identity does not match its canonical producer content",
-        });
-      }
-    }
-  } else if (attempt.hosted.effectiveCoverage !== null) {
+    validateHostedSealedBinding(attempt.attemptId, hosted, sealedResult, context, computeHostedResultId);
+  } else if (hosted.effectiveCoverage !== null) {
     context.addIssue({
       code: "custom",
       path: ["hosted", "effectiveCoverage"],
       message: "hosted effective coverage requires one sealed terminal result",
     });
   }
+}
+
+function validateHostedSealedBinding(attemptId: string, hosted: HostedAttempt,
+  sealedResult: NonNullable<HostedAttempt["sealedResult"]>, context: z.RefinementCtx,
+  computeHostedResultId: (input: HostedResultDigestPreimage) => string): void {
+  const { handle } = hosted;
+  if (handle === undefined) {
+    context.addIssue({ code: "custom", path: ["hosted", "sealedResult"],
+      message: "hosted sealed result requires its acknowledged execution binding" });
+    return;
+  }
+  validateHostedCoverageEvidence(hosted, context);
+  const { outcome, reviewUrl, findings, completion, coverageEvidence } = sealedResult;
+  if (completion !== undefined && !hostedCompletionMatchesTarget(completion, hosted.reviewTarget)) context.addIssue({
+    code: "custom", path: ["hosted", "sealedResult", "completion"],
+    message: "hosted completion observations must match the admitted review coordinates",
+  });
+  const expectedResultId = computeHostedResultId({ attemptId, handle, admission: hosted.admission, target: hosted.target,
+    requestedCoverage: hosted.requestedCoverage, effectiveCoverage: hosted.effectiveCoverage,
+    ...(hosted.vehicle === undefined ? {} : { vehicle: hosted.vehicle }),
+    reviewTarget: hosted.reviewTarget, requirement: hosted.requirement, outcome, reviewUrl, findings,
+    ...(completion === undefined ? {} : { completion }), ...(coverageEvidence === undefined ? {} : { coverageEvidence }),
+  });
+  if (sealedResult.hostedResultId !== expectedResultId) context.addIssue({
+    code: "custom", path: ["hosted", "sealedResult", "hostedResultId"],
+    message: "hosted result identity does not match its canonical producer content",
+  });
 }
 
 function validateHostedFindingReferences(

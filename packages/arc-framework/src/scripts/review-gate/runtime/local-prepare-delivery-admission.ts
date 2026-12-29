@@ -35,7 +35,8 @@ export async function validateLocalDeliveryAdmission(input: LocalReviewInvocatio
       !== canonicalize(projectDeliveryLocalReviewAdmissionIdentity(admission))) {
     throw new Error("Local delivery-member review no longer has exact driver admission.");
   }
-  const after = await readSubmissionBoundaryVersioned(input.cwd, admission.vehicle.workUnitId, { store: input.store, owner: input.workItem });
+  const after = await readSubmissionBoundaryVersioned(input.cwd, admission.vehicle.workUnitId,
+    { store: input.reads?.live ?? input.store, owner: input.workItem });
   if (after.version !== before.version) {
     throw new Error("Local delivery-member review authority changed during admission validation.");
   }

@@ -1,8 +1,10 @@
 /** Preserve the public review-status route across member targeting and recovery. */
 import { quoteShellArgument } from "../../lib/release/commit-message-retry.js";
+import { renderRemedyArgument, type SpineRemedy } from "../integration/spine-refusal.js";
 import type { ChangeRequestTargetRef } from "./change-request.js";
 import type { ReviewCoverageSelectionAction } from "./policy/review-coverage-selection.js";
 import type { HostedReservationDischarge } from "./policy/hosted-reservation-support.js";
+import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
 
 /** The caller's original status scope, before delivery selects a member. */
 export type ReviewStatusRoute = { readonly kind: "work-unit"; readonly workUnitId: string }
@@ -12,6 +14,20 @@ export type ReviewStatusRoute = { readonly kind: "work-unit"; readonly workUnitI
 export function reviewStatusRouteArgv(route: ReviewStatusRoute): string[] {
   return ["arc", "review", "status", ...(route.kind === "work-unit"
     ? ["--work-unit", route.workUnitId] : ["--target", JSON.stringify(route.target)])];
+}
+
+/** carry the supplied judgments through a printed status retry with any explicit corrections */
+export function carryReviewStatusRetry(remedy: SpineRemedy, judgment: ReviewStatusPolicyJudgment): SpineRemedy {
+  if (remedy.argv.slice(0, 3).join(" ") !== "arc review status" || remedy.argv.includes("--help")) return remedy;
+  const options = [["--additional-pass", JSON.stringify(judgment.additionalPassAuthorization)],
+    ["--ceiling-override", JSON.stringify(judgment.ceilingOverride)], ["--coverage", judgment.coverage],
+    ["--source", judgment.sourceId], ["--local-code-reader-unavailable", judgment.localCodeReaderUnavailable]] as const;
+  const extra = options.flatMap(([flag, value]) =>
+    value === undefined || remedy.argv.includes(flag) ? [] : value === true ? [flag] : [flag, value]);
+  if (extra.length === 0) return remedy;
+  const argv = [...remedy.argv, ...extra];
+  const command = (args: string[]) => `\`${args.map(renderRemedyArgument).join(" ")}\``;
+  return { ...remedy, argv, text: remedy.text.replace(command(remedy.argv), () => command(argv)) };
 }
 
 /** Render one executable status retry with literal argument quoting. */

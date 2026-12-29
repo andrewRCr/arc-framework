@@ -92,6 +92,7 @@ export function approveDispositionSet(input: {
   dispositionSet: DispositionSet;
   approvedBy: string;
   approvedAt: string;
+  restartCauses?: DispositionApproval["restartCauses"];
 }): DispositionApproval {
   const set = validateDispositionSet(input.dispositionSet);
   if (input.approvedBy === set.proposedBy) {
@@ -104,6 +105,7 @@ export function approveDispositionSet(input: {
     dispositionSetId: set.dispositionSetId,
     approvedBy: input.approvedBy,
     approvedAt: input.approvedAt,
+    ...(input.restartCauses === undefined ? {} : { restartCauses: input.restartCauses }),
   });
 }
 
@@ -123,6 +125,7 @@ export function approveDispositionState(input: {
   proposed: ProposedDispositionSet;
   approvedBy: string;
   approvedAt: string;
+  restartCauses?: DispositionApproval["restartCauses"];
 }): ApprovedDispositionSet {
   const proposed = validateDispositionState(input.proposed);
   if (proposed.state !== "proposed") throw new Error("only a proposed disposition set can be approved");
@@ -130,6 +133,7 @@ export function approveDispositionState(input: {
     dispositionSet: proposed.dispositionSet,
     approvedBy: input.approvedBy,
     approvedAt: input.approvedAt,
+    ...(input.restartCauses === undefined ? {} : { restartCauses: input.restartCauses }),
   });
   return ApprovedDispositionSetSchema.parse({
     schemaVersion: 2,

@@ -7,6 +7,7 @@ import { createHostedHandleFixture } from "../../../fixtures/hosted-review.js";
 import { frontlineActiveStandardEvidence } from "../../../fixtures/stored-frontline/evidence.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../../../src/lib/delivery/review-vehicle.js";
 import { createProductionSchemaRegistry } from "../../../../src/production-schema-registry.js";
+import { ReviewChunkingResolveRequestSchema } from "../../../../src/scripts/review-gate/core/review-chunking-command-schema.js";
 import { bindReviewSourceReference } from "../../../../src/scripts/review-gate/core/review-source-reference.js";
 import { HostedAwaitEnvelopeSchema } from "../../../../src/scripts/review-gate/hosted/await.js";
 import { HostedRequestEnvelopeSchema } from "../../../../src/scripts/review-gate/hosted/request.js";
@@ -56,6 +57,18 @@ const policyParsers = [
     ...approval, policyRequest, conditionalNextPassAuthorization: undefined,
   }) },
 ];
+
+it("allows either sizing target to be omitted for a launch", () => {
+  const target = { kind: "change-set", baseRef: "main", diffBaseSha: "a".repeat(40), headSha: "b".repeat(40) };
+  const request = { schemaVersion: 1 };
+  const scopeSelection = { mode: "whole-target" };
+  assertSchemaAccepts(ReviewChunkingResolveRequestSchema, { ...request, forLaunch: true });
+  assertSchemaAccepts(ReviewChunkingResolveRequestSchema, { ...request, forLaunch: true, scopeSelection });
+  assertSchemaAccepts(ReviewChunkingResolveRequestSchema, { ...request, target, scopeSelection: { ...scopeSelection, target } });
+  assertSchemaRefuses(ReviewChunkingResolveRequestSchema, request);
+  assertSchemaRefuses(ReviewChunkingResolveRequestSchema, { ...request, target, scopeSelection });
+  assertSchemaRefuses(ReviewChunkingResolveRequestSchema, { ...request, forLaunch: true, target, localSubject: "index" });
+});
 
 it.each(policyParsers)("$name refuses a frontline policy lane", ({ schema, request }) => {
   assertSchemaAccepts(schema, request(policy));

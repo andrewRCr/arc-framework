@@ -9,12 +9,13 @@ import {
   type KernelRegistry,
 } from "../../../lib/kernel/index.js";
 import { SlugSchema } from "../../../lib/kernel/schema/slug.js";
+import { SingletonReviewBindingSchema } from "../../../lib/store/kinds/review/launch/binding.js";
 import { CandidateVerificationApplicabilitySchema } from
   "../../../lib/work-unit/candidate-attestation.js";
 import { HostedTargetSchema } from "../hosted/request.js";
 import { ReviewPolicyCommandRequestSchema } from "../policy/review-policy-driver.js";
 import { ReviewFixTagsSchema, validateReviewFixTags, type ReviewFixTags } from "./review-report-inputs.js";
-import { ApprovedDispositionSetSchema } from "./disposition-records.js";
+import { StoredApprovedDispositionSetSchema } from "./disposition-records.js";
 import {
   FixAuthorizationConsumptionSchema,
   FixAuthorizationSchema,
@@ -62,7 +63,7 @@ export type ErrandReviewBinding = z.infer<typeof ErrandReviewBindingSchema>;
 export const ErrandReviewFixResponseSchema = z.strictObject({
   oldTarget: ReviewTargetSchema,
   newTarget: ReviewTargetSchema,
-  applicability: CandidateVerificationApplicabilitySchema,
+  applicability: CandidateVerificationApplicabilitySchema.optional(),
   fixConsumption: FixAuthorizationConsumptionSchema,
   hostedTarget: HostedTargetSchema.nullable(),
 });
@@ -80,17 +81,21 @@ export const DeliveryMemberReviewFixResponseSchema = z.strictObject({
 export type DeliveryMemberReviewFixResponse = z.infer<typeof DeliveryMemberReviewFixResponseSchema>;
 
 export const ApprovedDispositionLineageNodeSchema = z.strictObject({
-  approvedDisposition: ApprovedDispositionSetSchema,
+  approvedDisposition: StoredApprovedDispositionSetSchema,
   advisoryFixTags: ReviewFixTagsSchema.optional(),
   responsePolicyRequest: ReviewPolicyCommandRequestSchema,
   // Approval is durable before policy projection. An interrupted projection may be
   // retried with a corrected, source-bound request until this marker is cleared.
   policyProjectionPending: z.literal(true).optional(),
+  heldPassPending: z.literal(true).optional(),
   fixAuthorization: FixAuthorizationSchema.nullable(),
   errandFixResponse: ErrandReviewFixResponseSchema.nullable(),
   deliveryMemberFixResponse: DeliveryMemberReviewFixResponseSchema.nullable(),
   predecessorDispositionSetId: ReviewCanonicalDigestSchema.nullable(),
   successorDispositionSetId: ReviewCanonicalDigestSchema.nullable(),
+}).refine(node => node.heldPassPending === undefined || node.policyProjectionPending === true, {
+  message: "a pending held pass requires a pending policy projection",
+  path: ["heldPassPending"],
 }).superRefine((node, context) => {
   if (node.policyProjectionPending === true
     && (node.errandFixResponse !== null || node.deliveryMemberFixResponse !== null
@@ -118,22 +123,27 @@ export const ApprovedDispositionLineageNodeSchema = z.strictObject({
   catch (error) { context.addIssue({ code: "custom", path: ["advisoryFixTags"],
     message: error instanceof Error ? error.message : "invalid advisory fix tags" }); }
 });
-export type ApprovedDispositionLineageNode = z.infer<typeof ApprovedDispositionLineageNodeSchema>;
+const ProjectedDispositionLineageNodeSchema = ApprovedDispositionLineageNodeSchema.safeExtend({
+  singletonFixResponse: ErrandReviewFixResponseSchema.optional(),
+});
+export type ApprovedDispositionLineageNode = z.infer<typeof ProjectedDispositionLineageNodeSchema>;
 
 /** Construct the first approved response node before policy projection or fix performance. */
 export function createPendingResponseDispositionNode(input: Pick<ApprovedDispositionLineageNode,
-  "approvedDisposition" | "responsePolicyRequest" | "fixAuthorization"> & {
+  "approvedDisposition" | "responsePolicyRequest" | "fixAuthorization" | "heldPassPending"> & {
     advisoryFixTags: ReviewFixTags | undefined;
   }): ApprovedDispositionLineageNode {
   return ApprovedDispositionLineageNodeSchema.parse({
     approvedDisposition: input.approvedDisposition, responsePolicyRequest: input.responsePolicyRequest,
     ...(input.advisoryFixTags === undefined ? {} : { advisoryFixTags: input.advisoryFixTags }),
     policyProjectionPending: true, fixAuthorization: input.fixAuthorization,
+    ...(input.heldPassPending === undefined ? {} : { heldPassPending: input.heldPassPending }),
     errandFixResponse: null, deliveryMemberFixResponse: null,
     predecessorDispositionSetId: null, successorDispositionSetId: null,
   });
 }
 
+export const pendingHeldPassRemedy = "This approval still needs to save its additional complete pass. Send the same answer again with the pass it took.";
 
 const ApprovedDispositionRecordObjectSchema = z.strictObject({
   ...AdvisoryRecordHeaderShape,
@@ -283,7 +293,8 @@ function validateDeliveryMemberFixResponse(
 
 }
 
-export const ApprovedDispositionRecordSchema = ApprovedDispositionRecordObjectSchema.superRefine((record, context) => {
+/** the advisory record kept by the Git-common disposition store */
+export const LocalApprovedDispositionRecordSchema = ApprovedDispositionRecordObjectSchema.superRefine((record, context) => {
   const bindingCount = [record.candidate, record.errand, record.deliveryMember]
     .filter((binding) => binding !== null).length;
   const candidateOwnedPrivateMember = bindingCount === 2 && candidateOwnsPrivateMember(record);
@@ -339,6 +350,11 @@ export const ApprovedDispositionRecordSchema = ApprovedDispositionRecordObjectSc
       });
     }
 
+    if ((record.deliveryMember !== null || record.candidate !== null)
+      && node.approvedDisposition.dispositionSet.proposedVerification === undefined) {
+      context.addIssue({ code: "custom", path: ["approvedDispositionLineage", index, "approvedDisposition"],
+        message: "a Candidate or delivery-member disposition requires a verification scope" });
+    }
     validateErrandFixResponse(record, node, index, context);
 
     validateDeliveryMemberFixResponse(record, node, index, context);
@@ -351,6 +367,19 @@ export const ApprovedDispositionRecordSchema = ApprovedDispositionRecordObjectSc
     });
   }
 });
+
+/** the response projection composed from portable evidence or a local advisory record */
+export const ApprovedDispositionRecordSchema = LocalApprovedDispositionRecordSchema.safeExtend({
+  singleton: SingletonReviewBindingSchema.optional(),
+  approvedDispositionLineage: z.array(ProjectedDispositionLineageNodeSchema).min(1),
+}).refine(record => record.singleton === undefined
+  || (record.candidate === null && record.errand === null && record.deliveryMember === null),
+{ message: "a singleton response requires its own exclusive vehicle binding" })
+  .refine(record => record.approvedDispositionLineage.every(node => node.singletonFixResponse === undefined
+    || (record.singleton !== undefined && node.policyProjectionPending !== true
+      && fixResponseMatchesAuthorization(node.singletonFixResponse, node))),
+  { message: "singleton fix response must belong to its exact approved singleton response" });
+
 export type ApprovedDispositionRecord = z.infer<typeof ApprovedDispositionRecordSchema>;
 
 /** Resolve the sole current approved-set node selected by the record pointer. */
@@ -369,6 +398,7 @@ export function isExactDeliveryMemberBindingAdvance(
   next: ApprovedDispositionRecord,
 ): boolean {
   if (existing.source.kind !== "attested-local" || next.source.kind !== "attested-local"
+    || existing.singleton !== undefined || next.singleton !== undefined
     || existing.candidate !== null || existing.errand !== null || existing.deliveryMember !== null
     || next.candidate !== null || next.errand !== null || next.deliveryMember === null
     || currentApprovedDispositionNode(existing).deliveryMemberFixResponse !== null
@@ -427,7 +457,7 @@ export type StandardReviewReductionProjection = z.infer<typeof StandardReviewRed
 
 /** Register the durable advisory record vocabulary. */
 export function registerAdvisoryRecordSchemas(registry: KernelRegistry): KernelRegistry {
-  registry.register(ApprovedDispositionRecordSchema, {
+  registry.register(LocalApprovedDispositionRecordSchema, {
     id: "approved-disposition-record",
     version: 1,
     migrationPosture: "strict-current",

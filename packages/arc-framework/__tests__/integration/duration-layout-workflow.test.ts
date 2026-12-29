@@ -30,7 +30,7 @@ it("uses only the adopted literal matrices and admits scheduled writer runs", as
       "portability_files", "store_per_change", "run_git_floor"]);
   expect(value.on.workflow_dispatch.inputs.run_full_portability_pair).toMatchObject({ type: "boolean", default: false });
   for (const [tier, indices] of [["unit", [1,2]], ["integration", [1,2,3,4]], ["store", [1,2,3,4,5,6]],
-    ["e2e", [1,2,3,4]]] as const) {
+    ["e2e", [1,2,3,4,5,6,7,8]]] as const) {
     const adopted = value.jobs[tier];
     expect(adopted?.strategy?.matrix.shard).toEqual(indices);
     expect(adopted?.if).toContain("outputs.weight");

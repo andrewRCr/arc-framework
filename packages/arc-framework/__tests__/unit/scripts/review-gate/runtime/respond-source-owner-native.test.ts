@@ -1,6 +1,7 @@
 /** Native respond decodes an owner-bearing source reference only within its bound project and work item. */
 import { expect, it, onTestFinished } from "vitest";
 import { createNativeReviewApprovalFixture } from "../../../../fixtures/native-review-approval.js";
+import { seedLocalReviewLaunch } from "../../../../helpers/store/review-launch.js";
 import { createReviewCheckout } from "../../../../helpers/store/review-checkout.js";
 import { withReviewReport } from "../../../../fixtures/review-report-input.js";
 import { scriptRawGitExec } from "../../../../helpers/git-exec-fake.js";
@@ -17,7 +18,7 @@ const finding = { findingId: "finding-1", sourceVerification: "verified", verifi
 
 it.each(["work item", "project"] as const)("refuses a source reference bound to another %s as invalid input, naming its producer",
   async foreign => {
-  const f = await createNativeReviewApprovalFixture("local");
+  const f = await createNativeReviewApprovalFixture("local", "defer", "singleton");
   const other = await f.h.seedMeta("another-work-item");
   const checkout = await createReviewCheckout(f.h);
   onTestFinished(checkout.cleanup);
@@ -28,7 +29,7 @@ it.each(["work item", "project"] as const)("refuses a source reference bound to 
   const receiptRef = bindReviewSourceReference(foreign === "work item" ? { ...own, workItem: other.reference.owner }
     : { ...own, repositoryId: "123e4567-e89b-42d3-a456-426614174000" });
   const error = await respondToReviewCommand(withReviewReport({ schemaVersion: 1, source: { kind: "attested-local", receiptRef },
-    proposal: { proposedVerification: "full", severityGatingPolicy: { minorGating: "record-only" }, findings: [finding] } }),
+    proposal: { severityGatingPolicy: { minorGating: "record-only" }, findings: [finding] } }),
   { ...dependencies, confirmTarget: async () => ({ state: "current", target: f.outcome.target }),
     resolveLocalActors: async () => ({ approverIdentity: "author", proposerIdentity: "arc-cli/0.1.0" }) })
     .catch((caught: unknown) => caught);
@@ -43,7 +44,8 @@ it.each([
   ["a missing project ID", () => new ProjectIdentityError({ status: "unavailable", reason: "This clone holds no project ID.",
     remedy: { text: "Fetch the project registry, then retry." } })],
 ] as const)("raises %s decoding the source reference whole, and responds once it decodes", async (_label, refusal) => {
-  const f = await createNativeReviewApprovalFixture("local");
+  const f = await createNativeReviewApprovalFixture("local", "defer", "singleton");
+  await seedLocalReviewLaunch(f.h.store, f.primary.reference.owner, f.outcome);
   const checkout = await createReviewCheckout(f.h);
   onTestFinished(checkout.cleanup);
   const dependencies = createRespondDependencies({ cwd: checkout.cwd, exec: checkout.exec, store: f.h.store,
@@ -54,7 +56,7 @@ it.each([
   let repaired = false;
   const respond = () => respondToReviewCommand(withReviewReport({ schemaVersion: 1,
     source: { kind: "attested-local", receiptRef: bindReviewSourceReference(own) },
-    proposal: { proposedVerification: "full", severityGatingPolicy: { minorGating: "record-only" }, findings: [finding] } }),
+    proposal: { severityGatingPolicy: { minorGating: "record-only" }, findings: [finding] } }),
   { ...dependencies, confirmTarget: async () => ({ state: "current", target: f.outcome.target }),
     resolveLocalActors: async () => ({ approverIdentity: "author", proposerIdentity: "arc-cli/0.1.0" }),
     parseSourceReference: async (reference, kind) => {

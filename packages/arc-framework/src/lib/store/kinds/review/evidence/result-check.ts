@@ -10,6 +10,7 @@ import { canonicalize } from "../../../../kernel/index.js";
 import type { ReviewOutcome } from "../outcome/schema.js";
 import { checkHostedEvidence } from "./hosted-check.js";
 import { reviewRecordConflict } from "../check-conflicts.js";
+import { singletonBindingMatchesProducer } from "./binding.js";
 
 /** Check an approved response against its exact immutable producer outcome. */
 export async function checkReviewEvidenceResult(input: WriteCheckInput, value: ReviewEvidence): Promise<readonly BrokenRule[]> {
@@ -25,6 +26,10 @@ export async function checkReviewEvidenceResult(input: WriteCheckInput, value: R
     return [brokenRule("review.evidence.outcome-binding", decoded.success
       ? "The approved response does not match the exact outcome identity, context, and findings." : decoded.error,
     "Restore a valid outcome under its exact producer key.")];
+  }
+  if (!singletonBindingMatchesProducer(value.binding, input.reference.owner, decoded.data)) {
+    return [brokenRule("review.evidence.singleton-binding", "The singleton response names a different vehicle, generation or head.",
+      "Use the design unit's generation and head from the launched producer, then retry.")];
   }
   return [...checkProducerPerformance(value, decoded.data), ...checkHostedEvidence(value, decoded.data)];
 }

@@ -41,7 +41,7 @@ describe("terminal attempt recovery through the CLI and repository records", () 
     await exec("git", ["commit", "-m", "Configure review"]);
     const headSha = (await exec("git", ["rev-parse", "HEAD"])).stdout.trim();
     const request = responsePolicyRequestFixture({ headSha, sourceId: "codex-pr" });
-    const result = await runArcWithStdin(["review", "resolve", "-"], root, JSON.stringify({
+    const result = await runArcWithStdin(["review", "resolve", "-", "--json"], root, JSON.stringify({
       ...request, lane: "frontline", completedPasses: 0, attempts: [],
     }));
 
@@ -62,6 +62,7 @@ describe("terminal attempt recovery through the CLI and repository records", () 
       "review.standard_sources: [codex-pr, coderabbit-pr]\nreview.standard_max_passes: 2\n");
     await exec("git", ["add", "."]);
     await exec("git", ["commit", "-m", "base"]);
+    await exec("git", ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     await exec("git", ["switch", "-c", "feature"]);
     await exec("git", ["commit", "--allow-empty", "-m", "review target"]);
     const publisher = new RepositoryGitCommonStatePublisher(exec, root);
@@ -105,7 +106,7 @@ describe("terminal attempt recovery through the CLI and repository records", () 
     const input = join(root, ".git/terminal-request.json");
     await writeFile(input, JSON.stringify(request));
     const before = await store.readOperation(operationId);
-    const refusal = await runCli(["review", "resolve", input], { cwd: root });
+    const refusal = await runCli(["review", "resolve", input, "--json"], { cwd: root });
     expect(refusal.exitCode, refusal.stderr).toBe(1);
     const error = ReviewCommandErrorEnvelopeSchema.parse(JSON.parse(refusal.stdout));
     expect(error.error.code).toBe("invalid-input");
@@ -124,10 +125,11 @@ describe("terminal attempt recovery through the CLI and repository records", () 
       expect(error.remedy.stdin).not.toHaveProperty("additionalPassAuthorization");
     }
     await writeFile(input, JSON.stringify(error.remedy.stdin));
-    const replay = await runCli(["review", "resolve", input], { cwd: root });
+    const replay = await runCli(["review", "resolve", input, "--json"], { cwd: root });
     expect(replay.exitCode, replay.stderr).toBe(0);
     expect(JSON.parse(replay.stdout)).toMatchObject({ state: "pass-complete", nextAction: "none",
-      payload: { completedPasses: 2, verifiedTerminalSignal: { coverageAdequate: true, confirmedFindingCount: 0 } } });
+      passBudget: { completePasses: 2, ceiling: 2 },
+      payload: { verifiedTerminalSignal: { coverageAdequate: true, confirmedFindingCount: 0 } } });
     expect(await store.readOperation(operationId)).toEqual(before);
   });
 
@@ -140,6 +142,7 @@ describe("terminal attempt recovery through the CLI and repository records", () 
       "review.standard_sources: [codex-pr]\nreview.standard_max_passes: 3\n");
     await exec("git", ["add", "."]);
     await exec("git", ["commit", "-m", "base"]);
+    await exec("git", ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     await exec("git", ["switch", "-c", "feature"]);
     await exec("git", ["commit", "--allow-empty", "-m", "review target"]);
     const publisher = new RepositoryGitCommonStatePublisher(exec, root);
@@ -160,7 +163,7 @@ describe("terminal attempt recovery through the CLI and repository records", () 
         precedingProducerId: run.operationId, completedPasses: 1, nextPass: 2 } };
     await writeFile(input, JSON.stringify(submitted));
     const before = await store.readOperationSnapshot();
-    const refusal = await runCli(["review", "resolve", input], { cwd: root });
+    const refusal = await runCli(["review", "resolve", input, "--json"], { cwd: root });
     expect(refusal.exitCode, refusal.stderr).toBe(1);
     const error = ReviewCommandErrorEnvelopeSchema.parse(JSON.parse(refusal.stdout));
     expect(error).toMatchObject({

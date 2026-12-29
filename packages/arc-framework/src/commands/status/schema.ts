@@ -46,6 +46,7 @@ import {
   SupersessionSnapshotAnalysisResultSchema,
 } from "../../lib/git/supersession.js";
 import { LoadSetManifestSchema, LoadSetPathSchema } from "../../lib/load-set/types.js";
+import { admitsWorkflow } from "../../lib/load-set/workflow-route.js";
 import { SessionInitRecoveryValueSchema } from "../../lib/session-init/branch-gone-cascade.js";
 import { ErrandStalenessSweepResultSchema } from "../../lib/session-init/errand-staleness-sweep.js";
 import { HooksPathSessionAdvisorySchema } from "../../lib/session-init/hooks-path-advisory.js";
@@ -60,7 +61,7 @@ import { RecoveryLocusFrameSchema, resolveRecoveryParentContext } from "../../li
 import { ReleaseRoutingValueSchema } from "../../lib/release/routing.js";
 import { assertSessionEnvelopeContract } from "../../lib/session-envelope/validation.js";
 import { DeliveryPositionViewSchema } from "../../lib/session-init/delivery-position.js";
-import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
+import type { StoredReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 
 // Keep composition declarations bounded while retaining each producer-owned inferred payload.
 const DerivedLocusFrameWireSchema: z.ZodType<
@@ -398,7 +399,7 @@ function worktreeValue(value: SessionInitEnvelopeValue): Record<string, unknown>
 
 function phaseAcceptsBoundary(
   sessionType: "planning" | "execution" | "prepublication" | "integration" | null,
-  boundary: ReviewIntegrationBoundary | null,
+  boundary: StoredReviewIntegrationBoundary | null,
   workflow: string | null,
   completedRecovery = false,
 ): boolean {
@@ -407,6 +408,8 @@ function phaseAcceptsBoundary(
     "candidate-fix-pending",
     "candidate-convergence-verification-pending",
     "candidate-publish-ready",
+    "review-pending",
+    "publication-ready",
   ];
   if (sessionType === "prepublication") {
     return boundary !== null && candidateLoci.includes(boundary.locus);
@@ -419,6 +422,7 @@ function phaseAcceptsBoundary(
         : [
             ...candidateLoci,
             "publication-pending",
+            "publication-claimed",
             "hosted-review-pending",
             "delivery-status-required",
           ].includes(boundary.locus);
@@ -430,21 +434,10 @@ function sessionTypeAcceptsWorkflow(
   sessionType: "planning" | "execution" | "prepublication" | "integration" | null,
   taskCursor: z.infer<typeof TaskListCursorFileResultSchema> | null,
   workflow: string | null,
+  boundary: StoredReviewIntegrationBoundary | null,
   completedRecovery = false,
 ): boolean {
-  if (sessionType === "planning") return workflow === "planning";
-  if (sessionType === "execution") {
-    return workflow === (taskCursor?.status === "no-open-task"
-      ? "verify-work-unit"
-      : "process-task-loop");
-  }
-  if (sessionType === "prepublication") return workflow === "prepare-work-unit";
-  if (sessionType === "integration") {
-    if (completedRecovery) return workflow === "integrate-work-unit";
-    if (taskCursor?.status === "found") return workflow === "process-task-loop";
-    return workflow === "integrate-work-unit" || workflow === "verify-work-unit";
-  }
-  return workflow === null;
+  return admitsWorkflow({ sessionType, taskCursor, workflow, boundary, completedRecovery });
 }
 
 const SessionInitProbeResultRuntimeSchema =
@@ -481,6 +474,7 @@ const SessionInitProbeResultRuntimeSchema =
       activeSession.sessionType,
       projectedTaskCursor,
       activeSession.currentWorkflow,
+      activeSession.integrationBoundary,
       completedIntegrationRecovery,
     )) {
       context.addIssue({
@@ -509,6 +503,7 @@ const SessionInitProbeResultRuntimeSchema =
       derivedContext.sessionType,
       derivedContext.taskCursor,
       derivedContext.workflow,
+      derivedContext.integrationBoundary,
       completedIntegrationRecovery,
     )) {
       context.addIssue({

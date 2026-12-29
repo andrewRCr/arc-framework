@@ -181,6 +181,20 @@ describe("resolveLoadSetManifest", () => {
     );
   });
 
+  it("resolves a singleton's reads with the first workflow, not preparation, and no task-list slice", () => {
+    const manifest = resolveLoadSetManifest({
+      ...BASE_INPUT,
+      sessionType: "prepublication",
+      planningStage: null,
+      workUnitStage: "verification-closeout",
+    });
+
+    expect(manifest.entries.slice(-1)).toEqual([
+      fullEntry(".arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md"),
+    ]);
+    expect(manifest.entries.filter(entry => entry.readMode.kind === "partial-strategic")).toEqual([]);
+  });
+
   it("resolves prepublication sessions with preparation and no task-list slice", () => {
     const manifest = resolveLoadSetManifest({
       ...BASE_INPUT,

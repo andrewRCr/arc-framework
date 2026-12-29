@@ -85,7 +85,7 @@ export interface GitCommonStatePublisher {
   ): Promise<T>;
   read(location: GitCommonStateLocation, recordName: string): Promise<string | null>;
   list(location: GitCommonStateLocation): Promise<readonly GitCommonStateEntry[]>;
-  snapshot(location: GitCommonStateLocation): Promise<readonly GitCommonStateSnapshotEntry[]>;
+  snapshot(location: GitCommonStateLocation, namePrefix?: string): Promise<readonly GitCommonStateSnapshotEntry[]>;
 }
 
 /** One mutation inside a namespace-locked multi-record transaction. */
@@ -169,9 +169,9 @@ export class RepositoryGitCommonStatePublisher implements GitCommonStatePublishe
       .map((entry) => ({ name: entry.name, kind: entry.isFile() ? "file" as const : "other" as const }));
   }
 
-  async snapshot(location: GitCommonStateLocation): Promise<readonly GitCommonStateSnapshotEntry[]> {
+  async snapshot(location: GitCommonStateLocation, namePrefix?: string): Promise<readonly GitCommonStateSnapshotEntry[]> {
     const address = GitCommonStateLocationSchema.parse(location);
-    return this.withNamespaceLock(address, (root) => this.readSnapshot(root));
+    return this.withNamespaceLock(address, (root) => this.readSnapshot(root, namePrefix));
   }
 
   async update<T>(
@@ -286,11 +286,11 @@ export class RepositoryGitCommonStatePublisher implements GitCommonStatePublishe
     }
   }
 
-  private async readSnapshot(root: string): Promise<readonly GitCommonStateSnapshotEntry[]> {
+  private async readSnapshot(root: string, namePrefix = ""): Promise<readonly GitCommonStateSnapshotEntry[]> {
     const entries = (await withGitCommonStateAccessFailure(
       "read",
       () => readdir(root, { withFileTypes: true }),
-    )).filter((entry) => !entry.name.startsWith("."));
+    )).filter((entry) => !entry.name.startsWith(".") && entry.name.startsWith(namePrefix));
     return Promise.all(entries.map(async (entry): Promise<GitCommonStateSnapshotEntry> => (
       entry.isFile()
         ? {
@@ -321,8 +321,8 @@ export class RepositoryGitCommonStatePublisher implements GitCommonStatePublishe
     return join(await this.resolveCommonDir(), "arc", location.root, location.namespace);
   }
 
-  /** The checkout's Git common directory, resolved once per publisher; a failed resolution is retried. */
-  private resolveCommonDir(): Promise<string> {
+  /** resolve the checkout's Git common directory once per publisher, retrying after a failure */
+  resolveCommonDir(): Promise<string> {
     this.commonDir ??= resolveGitCommonDir(this.exec, this.cwd).catch((error: unknown) => {
       this.commonDir = undefined;
       throw error;

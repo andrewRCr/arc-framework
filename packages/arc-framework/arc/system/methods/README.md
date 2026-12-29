@@ -46,7 +46,7 @@ configurability model, see [Configurability Architecture Strategy][config-arch].
 - **Findings:** [review-triage](review-triage.md), [review-response](review-response.md), and
   [disposition-report](disposition-report.md).
 - **Routing:** [classify-review-risk](classify-review-risk.md), [review-chunking](review-chunking.md), and
-  [assess-evidence-applicability](assess-evidence-applicability.md) at a moved target.
+  [assess-evidence-applicability](assess-evidence-applicability.md) at a delivery member's moved target.
 
 ## Related Methods
 

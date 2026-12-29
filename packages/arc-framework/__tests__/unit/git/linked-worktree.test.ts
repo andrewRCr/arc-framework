@@ -174,6 +174,10 @@ describe("createLinkedWorktree", () => {
 });
 
 describe("setupLinkedWorktree", () => {
+  const installCommand = process.platform === "win32"
+    ? 'cmd.exe /d /s /c "npm install"'
+    : "sh -c npm install";
+
   it("runs post-create and copies registered harness directories in order", async () => {
     const events: string[] = [];
 
@@ -200,12 +204,9 @@ describe("setupLinkedWorktree", () => {
       registeredHarnessDirs: ".codex,.missing",
     });
 
-    const command = process.platform === "win32"
-      ? "cmd.exe /d /s /c npm install"
-      : "sh -c npm install";
     expect(result).toEqual({});
     expect(events).toEqual([
-      command,
+      installCommand,
       "git rev-parse --path-format=absolute --git-path hooks",
       "git config --get core.hooksPath",
       `exists ${join("/work/repo", ".codex")}`,
@@ -267,9 +268,6 @@ describe("setupLinkedWorktree", () => {
       registeredHarnessDirs: ".codex",
     });
 
-    const command = process.platform === "win32"
-      ? "cmd.exe /d /s /c npm install"
-      : "sh -c npm install";
     expect(events).toEqual([
       `/work/repo: git ls-files --others --ignored -z --exclude-from=${includeFile}`,
       "/work/target: git check-ignore -q -- ./.env",
@@ -277,7 +275,7 @@ describe("setupLinkedWorktree", () => {
       "/work/target: git check-ignore -q -- ./config/local.json",
       `copy-file ${join("/work/repo", "config/local.json")} ${join("/work/target", "config/local.json")}`,
       "/work/target: git check-ignore -q -- ./notes.txt",
-      `/work/target: ${command}`,
+      `/work/target: ${installCommand}`,
       "/work/target: git rev-parse --path-format=absolute --git-path hooks",
       "/work/target: git config --get core.hooksPath",
       `copy ${join("/work/repo", ".codex")} ${join("/work/target", ".codex")}`,

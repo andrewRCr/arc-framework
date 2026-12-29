@@ -14,7 +14,7 @@ export async function planProjectionSelection(input: Pick<ProjectionRefreshPlanI
   loadProjectionGroups(index, [`.arc/user/${root.identity}`]);
   const inventory = await readProjectionInventory(input.source, root.identity, input.version, { includeCompleted: false });
   for (const mark of inventory.diagnostics) root.context.report?.({ path: root.checkout, copy: null, mark });
-  const desired = await desiredProjectionPaths(root, inventory);
+  const desired = await desiredProjectionPaths(root, inventory, index.entries);
   const paths = new Map([...desired.files].filter(([path]) => governs(path)).map(([path, record]) => [path, record.reference]));
   const removals = new Set<string>();
   for (const [path, entry] of Object.entries(index.entries)) {

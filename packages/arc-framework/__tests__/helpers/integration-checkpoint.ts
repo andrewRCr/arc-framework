@@ -10,6 +10,8 @@ const digest = (character: string): `sha256:${string}` => `sha256:${character.re
 export function checkpointDependencies(): IntegrationCheckpointDependencies {
   return {
     boundarySchemaVersion: 1,
+    // no merge left unpushed, so a case spreading a production composition under these reads none from its Git
+    readUnpublishedReconcile: async () => null,
     readDrift: async () => ({
       mode: "authoritative",
       verdict: "reconcile",

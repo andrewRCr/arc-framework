@@ -1,4 +1,5 @@
 /** Read-only reduction over durable local advisory review records. */
+import { finishLocalCancellation, readLocalCancellation } from "../../../lib/store/kinds/review/decision/local-cancellation.js";
 
 import { bindEndedLocalReview } from "./local-outcome-source.js";
 import { FrontlineReviewWorkError } from "../../../lib/store/kinds/review/stored-frontline.js";
@@ -346,6 +347,9 @@ export class DurableReviewReductionPort implements ReviewReductionPort {
         throw new ReduceCommandError("review operation is unavailable");
       }
       if (persisted.state.kind === "local-review") {
+        if (await readLocalCancellation(this.#dependencies.operationStore.nativeFacts?.decisions, persisted.state)) {
+          throw new ReduceCommandError(finishLocalCancellation(operationId));
+        }
         return await reduceLocal(operationId, persisted, this.#dependencies);
       }
       throw new ReduceCommandError("operation kind is not reducible");

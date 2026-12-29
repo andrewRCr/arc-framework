@@ -12,11 +12,12 @@ import { isExcludedProjectionPath } from "./discovery-exclusions.js";
 import { recordReferences, OwnerIdentitySchema, sameOwner, type RecordReference, type OwnerIdentity } from "../identity.js";
 import type { StoreRecord } from "../read.js";
 import { WorkUnitReadPlacementSchema, ErrandReadPlacementSchema } from "../placement.js";
-import type { ProjectionRootState } from "./process-state.js";
+import { projectionProcessState, type ProjectionRootState } from "./process-state.js";
 import type { ProjectionInventory } from "./inventory.js";
 import { selectProjectionView, type ProjectionViewSelection } from "./view-selection.js";
 import { clashRepair } from "../clash-repair.js";
-import type { RefusedMark } from "./index-schema.js";
+import type { ProjectionIndex, RefusedMark } from "./index-schema.js";
+import { holdProjectionPaths, pathClashMark, type PathClash, type PlacedRecord } from "./path-holders.js";
 
 const artifacts: Partial<Record<KindId, WorkUnitArtifactKind>> = {
   "work-item/meta": "meta", "work-item/task-list": "tasks", "work-item/draft": "draft", "work-item/spec": "spec", "work-item/notes": "notes",
@@ -34,25 +35,37 @@ export interface DesiredProjection {
 /** The checkout's claim: its slug, with the marker's UID wherever the marker records one. */
 export interface ProjectionClaim { readonly claim: string | null; readonly claimUid?: string }
 
-/** Whether an owner is the claimed work unit, never another live unit that shares its slug. */
+/** whether the claim could name an owner, by its slug and by the UID a design unit's marker holds, whatever the owner's kind */
 export function isClaimedProjectionOwner(claim: ProjectionClaim, owner: OwnerIdentity): boolean {
   if (owner.type !== "work-item" || claim.claim === null || owner.name !== claim.claim) return false;
   return claim.claimUid === undefined || owner.uid === undefined || owner.uid === claim.claimUid;
 }
 
 /**
- * Project visible records through the same semantic layout addresses commands use.
- * @param options - Whether the own unit's read failed, the owners a re-plan lays, and whether all their listings came
- *   back complete. When they did, outside the cohort view their view membership comes from their own primaries rather
- *   than the whole active inventory, and placement is decided only for them: another owner's indexed paths keep the
- *   placement its own primary read established. In every view, a re-planned work item whose listing came back
- *   incomplete without its primary keeps all its indexed paths.
+ * whether a primary is the checkout's own. an Errand's marker holds no UID, so only its kind tells it from a design unit
+ * with its slug. a partial Errand keeps no stored record, so none is its own.
  */
-export async function desiredProjectionPaths(root: ProjectionRootState, inventory: ProjectionInventory, options: {
+export function isClaimedPrimary(root: Pick<ProjectionRootState, "claim" | "claimUid" | "claimKind">, reference: RecordReference): boolean {
+  return root.claimKind === (reference.kind === "work-item/meta" ? "work-unit" : "errand") && isClaimedProjectionOwner(root, reference.owner);
+}
+
+/**
+ * project visible records through the same semantic layout addresses commands use. of several live owners sharing a
+ * slug, one is laid whole and the others are reported.
+ * @param entries - the checkout's indexed files, which say which such owner it already shows
+ * @param options - whether the own unit's read failed, the owners a re-plan lays, and whether all their listings came
+ *   back complete. when they did, outside the cohort view their view membership comes from their own primaries rather
+ *   than the whole active inventory, and placement is decided only for them: another owner's indexed paths keep the
+ *   placement its own primary read established. in every view, a re-planned work item whose listing came back
+ *   incomplete without its primary keeps all its indexed paths. a restoration of deleted files changes no holder, so
+ *   it reports no clash, which the sync it precedes may be about to settle.
+ */
+export async function desiredProjectionPaths(root: ProjectionRootState, inventory: ProjectionInventory, entries: ProjectionIndex["entries"], options: {
   readonly ownUnavailable?: boolean; readonly scope?: { readonly owners: readonly OwnerIdentity[]; readonly complete: boolean };
+  readonly restoring?: boolean;
 } = {}): Promise<DesiredProjection> {
   const primaries = inventory.records.filter(record => record.reference.kind === "work-item/meta" || isErrand(record));
-  const matches = primaries.filter(record => isClaimedProjectionOwner(root, record.reference.owner) && record.placement?.kind === "active");
+  const matches = primaries.filter(record => isClaimedPrimary(root, record.reference) && record.placement?.kind === "active");
   const own = matches.length === 1 ? matches[0]?.reference.owner ?? null : null;
   if (matches.length > 1) root.context.report?.({ path: root.checkout, copy: null, mark: claimClashMark(root.claim, matches) });
   const replanned = options.scope?.owners;
@@ -63,11 +76,11 @@ export async function desiredProjectionPaths(root: ProjectionRootState, inventor
     ...(scoped === undefined ? {} : { scope: inventory.records.filter(record => record.reference.kind === "work-item/meta"
       || record.reference.kind === "work-item/record") }) });
   if (selection.kind === "unavailable") for (const mark of selection.diagnostics) root.context.report?.({ path: root.checkout, copy: null, mark });
-  const files = new Map<string, StoreRecord>();
-  for (const record of inventory.records) {
+  const placed = inventory.records.flatMap((record): PlacedRecord[] => {
     const path = projectionRecordPath(root, record, primaries, own, selection);
-    if (path !== null) files.set(path, record);
-  }
+    return path === null ? [] : [[path, record]];
+  });
+  const { files, clashes } = holdProjectionPaths(placed, { entries, complete: inventory.complete, partial: replanned !== undefined || inventory.diagnostics.length > 0 });
   const unavailableCohorts = await addCurrentCohortCopies(root, inventory, own, files);
   // Two live claimed primaries leave the own unit unknown whatever the caller learned of its own read.
   const unknownOwn = matches.length > 1 || (options.ownUnavailable ?? (root.claim !== null && own === null && !inventory.complete(
@@ -88,7 +101,21 @@ export async function desiredProjectionPaths(root: ProjectionRootState, inventor
     return !unknownView || !unknownOwn && selection.references.some(selected => sameOwner(selected.owner, reference.owner));
   };
   for (const [path, record] of files) if (!placementKnown(path, record.reference)) files.delete(path);
+  if (options.restoring !== true) reportPathClashes(root, clashes, placementKnown);
   return { files, own, placementKnown, selection, unresolved: unknownOwn || unknownView || unavailableCohorts.size > 0 };
+}
+
+/**
+ * report each clash once per command, however many plans and linked checkouts meet it, leaving out one whose placement
+ * the plan could not settle, which the unsettled claim's own report covers.
+ */
+function reportPathClashes(root: ProjectionRootState, clashes: readonly PathClash[], known: DesiredProjection["placementKnown"]): void {
+  for (const clash of clashes) {
+    const mark = pathClashMark(clash);
+    if (!known(clash.path, clash.left) || !known(clash.path, clash.shown)
+      || projectionProcessState().diagnostics.some(reported => reported.mark.reason === mark.reason)) continue;
+    root.context.report?.({ path: root.checkout, copy: null, mark });
+  }
 }
 
 /** Live work items that all match the checkout's claim: name them and the store's repair for a live clash. */

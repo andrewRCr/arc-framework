@@ -257,16 +257,17 @@ arc materialize <slug> [--here]
 # Release removes a spawned worktree or clears the marker in an anchored checkout.
 arc locus release [slug]
 
-# Attest a verified Candidate without changing lifecycle State (verify-design-unit.md)
+# Attest a verified Candidate without changing lifecycle State; only with a private delivery plan (verify-design-unit.md)
 # --new-root roots a new lineage over the current fully verified subject, superseding a blocked Candidate
 arc attest <name> --json [--new-root]
 
-# Schedule publication: Active → Integrating, not the merge (prepare-design-unit.md)
+# Schedule publication: Active → Integrating, not the merge (verify-design-unit.md; prepare-design-unit.md with a
+# private delivery plan)
 # --action overrides the boundary read the verb makes on its own
 arc publish [slug] [--action <next action>] [--json]
 # Integration procedures — checkpoint composes the readiness verdict, merge executes it (integrate-design-unit.md)
-arc integrate checkpoint <name>
-arc integrate merge <name> --checkpoint <handle>
+arc integrate checkpoint <name> [--json]
+arc integrate merge <name> --checkpoint <handle> [--json]
 # Withdraw from review: Integrating → Active (reopen-design-unit.md)
 arc reopen [slug] [--keep-pr]
 

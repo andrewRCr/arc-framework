@@ -137,6 +137,11 @@ export interface ReleasePushDeps {
   settings: ResolvedSettingsResult;
   currentBranch: string;
   /**
+   * the pushed branch's own name and the remote branch its push would update, for the branch-protection gate.
+   * the gate checks both beside {@link currentBranch}.
+   */
+  pushTarget?: { branch: string; destination: string };
+  /**
    * Pushability matrix probe. Refusal cascade calls this only after the
    * 12 / 10 / 13 gates pass — the refusal path remains I/O-narrow on the
    * common failure modes.
@@ -248,11 +253,10 @@ export async function runReleasePush(
   const wuAudit = wu.status === "resolved" ? toAuditWorkUnit(wu) : null;
 
   // Step 3 (config + git): branch-protection (13).
-  const branchDecision = checkBranchProtection({
-    operation: "push",
-    settings: deps.settings,
-    currentBranch: deps.currentBranch,
-  });
+  const checkBranch = (currentBranch: string, pushDestination?: string) =>
+    checkBranchProtection({ operation: "push", settings: deps.settings, currentBranch, pushDestination });
+  const branchDecision = checkBranch(deps.currentBranch)
+    ?? (deps.pushTarget === undefined ? null : checkBranch(deps.pushTarget.branch, deps.pushTarget.destination));
   if (branchDecision !== null) {
     return refuse(branchDecision, { wu: wuAudit, deps, writeStderr, appendAudit });
   }

@@ -1,7 +1,7 @@
 /** Already-landed native integration repairs durable traceability through the ordinary handler. */
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { expect, it, type TestContext } from "vitest";
+import { expect, it, onTestFinished, type TestContext, vi } from "vitest";
 import { handleIntegrationMerge } from "../../src/handlers/integration.js";
 import { IntegrationMergeResultSchema } from "../../src/scripts/integration/merge.js";
 import { integrationCheckpointLocation, persistIntegrationCheckpointComposition,
@@ -23,6 +23,10 @@ import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { runInProcessAt } from "../helpers/handler.js";
 import { timeLimit } from "../helpers/time-limit.js";
+import { seedPrivateDeliveryPlan } from "../helpers/store/private-delivery-plan.js";
+import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
+import { RepositoryDeliveryPlanStore } from "../../src/lib/delivery/local-stores.js";
+import { DeliveryPlanV1Codec } from "../../src/lib/delivery/plan.js";
 
 const basePath = process.env.PATH ?? "";
 const baseCwd = process.cwd();
@@ -170,8 +174,10 @@ it("retains a landed merge through missing host identity and a failed link write
 it("repairs a landed merge from primary after removing the linked worktree where it was checkpointed", async (context) => {
   const { host, mergeCommit, run } = await landed(context, { checkpointWorktree: "linked" });
   const path = await host(mergeCommit);
-  expect(await run(path)).toMatchObject({ workUnit: "example", state: "merged", nextAction: "complete",
-    payload: { providerMergeId: mergeCommit, landingLink: { state: "written" } } });
+  // the default cadence archives the landed unit next, at the request the host reported
+  expect(await run(path)).toMatchObject({ workUnit: "example", state: "merged", nextAction: "archive",
+    payload: { providerMergeId: mergeCommit, landingLink: { state: "written" }, closeout: { state: "closed-out" } },
+    continuation: { argv: ["arc", "archive", "example", "--pr-url", "https://github.com/owner/repo/pull/42"] } });
 }, timeLimit("interim30s"));
 
 it("reports why exact confirmation named no merge commit for a landed merge's link, and saves it once confirmed", async (context) => {
@@ -198,6 +204,13 @@ it("writes the retained completed generation after its slug is reused, including
   const newer = await h.reference.seedMeta("example", { state: "Integrating", branch: null, currentWorkflow: "integrate-work-unit" },
     { kind: "active" }, links);
   expect(sameOwner(newer.reference.owner, meta.reference.owner)).toBe(false);
+  const { cwd, exec } = h.native;
+  const plan = await seedPrivateDeliveryPlan(cwd, exec, "example");
+  const plans = new RepositoryDeliveryPlanStore(new RepositoryGitCommonStatePublisher(exec, cwd), DeliveryPlanV1Codec);
+  const before = await plans.readCurrent(plan.planId);
+  const enumerate = vi.spyOn(RepositoryDeliveryPlanStore.prototype, "enumerateCurrent");
+  const remove = vi.spyOn(RepositoryDeliveryPlanStore.prototype, "removeCurrent");
+  onTestFinished(() => { enumerate.mockRestore(); remove.mockRestore(); });
   const path = await host(mergeCommit);
   expect(await run(path, lackingEndedHistory(h.reference.store, meta.reference.owner), h.reference.projectId, false)).toMatchObject({
     workUnit: "example", state: "merged", nextAction: "complete",
@@ -205,6 +218,9 @@ it("writes the retained completed generation after its slug is reused, including
   expect(lifecycleSuccess(await h.reference.store.read({ reference: meta.reference })).links).toEqual({ ...links,
     landingCommit: { repository: projectId, sha: mergeCommit } });
   expect(lifecycleSuccess(await h.reference.store.read({ reference: newer.reference }))).toEqual(newer);
+  expect(await plans.readCurrent(plan.planId)).toEqual(before);
+  expect(enumerate).not.toHaveBeenCalled();
+  expect(remove).not.toHaveBeenCalled();
 }, timeLimit("interim30s"));
 
 it("refuses an unrelated work unit's checkpoint even when its PR has landed", async (context) => {

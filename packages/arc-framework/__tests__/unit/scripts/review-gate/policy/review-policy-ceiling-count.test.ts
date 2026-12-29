@@ -1,6 +1,7 @@
 /** Complete-pass ceilings retain logical attempt bindings across fix checks. */
 import { describe, expect, it } from "vitest";
 import { resolveReviewPolicy } from "../../../../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { projectReviewResolveCommandResult, ReviewResolveCommandEnvelopeSchema } from "../../../../../src/scripts/review-gate/review-resolve-envelope.js";
 import { CanonicalDigestSchema } from "../../../../../src/lib/kernel/index.js";
 
 const target = { repository: "arc/example", pullRequest: 42, headSha: "a".repeat(40) };
@@ -59,6 +60,31 @@ describe("complete-pass ceiling", () => {
     })).toMatchObject({ state: "ready", payload: { pass: 6, ceilingOverrideApplied: true } });
   });
 
+  it("takes the grant its own ask offered while the fix's read is still the recorded pass", () => {
+    const fixRead = { ...base, maxPasses: 2,
+      attempts: [{ sourceId: "delegated-agent", outcome: "clean", reviewOperationId: "local/fix-read" }],
+      nextPassContext: { ...base.nextPassContext, codeBar: { completeProducerId: "local/first",
+        throughProducerId: "local/fix-read", critical: 0, major: 1, localFixReads: true } },
+      verifiedTerminalSignal: { reviewOperationId: "local/fix-read", confirmedFindingCount: 0,
+        maxConfirmedSeverity: null, materialFix: false, effectiveCoverage: "incremental", coverageAdequate: true },
+    };
+    expect(resolveReviewPolicy(fixRead)).toMatchObject({ state: "approval-required",
+      payload: { consequence: { exhaustedPassCount: 5, nextPass: 6 } } });
+    expect(resolveReviewPolicy({ ...fixRead,
+      ceilingOverride: { target, lane: "standard", exhaustedPassCount: 5, nextPass: 6 } }))
+      .toMatchObject({ state: "ready", payload: { pass: 6, ceilingOverrideApplied: true } });
+  });
+});
+
+it("lets the extra review the Owner chose go back to a reader listed before the one that read last", () => {
+  const read = { ...base, sources: ["delegated-agent", "codex-pr"], invocation: { mode: "force", sourceId: "delegated-agent" },
+    attempts: [{ sourceId: "codex-pr", outcome: "clean", reviewOperationId: "hosted/first" }],
+    verifiedTerminalSignal: { reviewOperationId: "hosted/first", confirmedFindingCount: 0,
+      maxConfirmedSeverity: null, materialFix: false, effectiveCoverage: "complete", coverageAdequate: true },
+  };
+  expect(resolveReviewPolicy({ ...read, heldAdditionalPass: true })).toMatchObject({ state: "ready",
+    nextAction: "local-prepare", payload: { sourceId: "delegated-agent" } });
+  expect(() => resolveReviewPolicy(read)).toThrow("cannot precede recorded source progress");
 });
 
 const fixCheck = { ...base, maxPasses: 2, nextPassContext: {
@@ -98,5 +124,20 @@ describe("coverage-selected ceiling admission", () => {
         maxConfirmedSeverity: null, materialFix: false, effectiveCoverage: "complete", coverageAdequate: true },
       additionalPassAuthorization: { target, lane: "standard", precedingProducerId: "local/final-five", completedPasses: 5, nextPass: 6 },
     })).toMatchObject({ state: "ready", payload: { pass: 6, ceilingOverrideApplied: true } });
+  });
+});
+
+it("reports the complete-pass budget on readiness and at the ceiling beside the admission identity", () => {
+  function show(ceiling: number) {
+    const result = resolveReviewPolicy({ ...base, maxPasses: ceiling, passNumbers: { next: 17 } });
+    return ReviewResolveCommandEnvelopeSchema.parse(projectReviewResolveCommandResult({
+      ...result, passBudget: { completePasses: base.nextPassContext.completePasses, ceiling },
+    }));
+  }
+  const ready = show(3);
+  expect(ready).toMatchObject({ state: "ready", passBudget: { completePasses: 2, ceiling: 3 }, payload: { pass: 17 } });
+  expect(ready).not.toHaveProperty("payload.maxPasses");
+  expect(show(2)).toMatchObject({
+    state: "approval-required", passBudget: { completePasses: 2, ceiling: 2 }, payload: { consequence: { nextPass: 17 } },
   });
 });
