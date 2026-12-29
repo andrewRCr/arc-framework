@@ -149,8 +149,7 @@ left. No finding changed the draft's purpose, scope or success signals.
   stored ref.
 
 **The check of those fixes** found 11 more things, and all 11 held at source: 3 major and 8 minor as graded there. Nine
-were fixed, each in a sentence or two, and two were left. Most were in text the fixes had just added. Pass 2, over the
-whole spec, comes next.
+were fixed, each in a sentence or two, and two were left. Most were in text the fixes had just added.
 
 - **Fixed.** A gap that both copies fill in different orders is filled from the front. An outcome comes back only when
   it was edited or an entry ends up under it. Two copies that reach one order by different moves keep their date. An
@@ -163,6 +162,32 @@ whole spec, comes next.
 - **Left as they are.** A shipped unit's name given to new work between a landing's listing and its removal: contrived,
   and the entry's text stays in the history. A save by another checkout that refreshes this one just before its own sync
   does: its direction file is one command late, and nothing is lost.
+
+**Pass 2 of 2,** over the whole spec, found 17 things, and all 17 held at source: 5 major and 12 minor as graded there.
+Fourteen were fixed and three left. Four of the five majors were in text pass 1 had also read. The rules for order
+inside a merge drew nothing. Three parts had drawn findings in three looks and were cut back to one rule each: the cost
+account, the repair after a split, and an inbox entry that a direction entry covers.
+
+- **A change to the draft's rule on confirming** (F1). In the draft, any change a person makes restarts the 30 days. In
+  the spec a command that adds, moves or removes an item leaves the date alone, because it names one item and the person
+  may not have seen the rest. A save of the file, or a confirmation, sets it.
+
+- **Rules corrected** (F4, F5, F6, F7, F13). Neither document takes a line-by-line merge. The remedy for a covered inbox
+  entry never asks for the direction entry's name. The claim of safety covers a right, an older or no base, and says
+  what a newer one can do. A repair is returned only when the records give one answer. The later of two landings always
+  sees the earlier.
+
+- **Session start, removals and tests** (F10, F12, F14, F17). The short list comes from the listing the checkout sweep
+  reads, because the paused-work check stops when no unit is active. Each document's line depends on that document
+  alone. Removals name each document as commands do. The stand-in for an older build loses everything this design adds,
+  and each case also runs against a real one.
+
+- **Cost** (F2, F8, F11, F16). The list of paths that grow became one rule: these are two more stored records, and the
+  design adds no such reading of its own. A read for each open conflict joined the table.
+
+- **Left as they are.** The fixed lists in the store that decide who owns a record (F3): the build meets them at its
+  first sync. An Errand named after a shipped unit (F9). An outcome's heading turned into an entry's while another copy
+  adds beneath it (F15): the document then reads as in conflict, and nothing is lost.
 
 ## For whoever grounds the spec
 
