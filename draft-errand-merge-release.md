@@ -8,7 +8,8 @@
 
 ## Planning Continuity
 
-- **Readiness:** maturing. The design is settled in § The merge given ahead, and the rest is detail for the spec.
+- **Readiness:** formalization-ready. The design is settled in § The merge given ahead, the inbound list is empty, and
+  the rest is detail for the spec.
 - **Resolved:** the word is given at the change gate and written to the Errand's record; what it covers, where it is
   given again and what ends it; the conditions, with what the review and overlap conditions read; a failed condition
   brings today's merge ask; how a hold applies; the three limits it states; the check that precedes switching it on; it
