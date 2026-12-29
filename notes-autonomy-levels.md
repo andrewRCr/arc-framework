@@ -200,6 +200,20 @@ and `run-errand` drops it for a later local read. Comparing it would have suspen
 confirmation still shows the choice, and the configured sources are still compared. This is a cut. A session that
 switches to another configured source without the person's word does not stop the run.
 
+### A18. The wrapper opt-in is no condition for a grant
+
+Until the release commands are always on, a grant released a commit or a push only where the person had also opted in to
+the wrappers. The opt-in is no permission. The wrapper checks the settings alone (`checkInterlock`), and so do the
+commands that say whether a push needs approval (`planConflictPush`, `proposedApprovalRelease`). The opt-in decides
+whether the harness still prompts. Made a condition, it gave an approved fix, a resolved conflict and a handoff another
+answer than ARC's own, and each repair added an exception. Now the settings decide, and the opt-in picks the command.
+This loosens the rule: someone who chose a releasing setting and never opted in gets no question from ARC, though their
+harness may still prompt. It replaced:
+
+> So until then a grant releases a commit only where a person chose both `arc.releaseOptedIn` and a commit setting that
+> releases task commits. It releases a push only where they chose the opt-in and `arc.pushInterlock: on-workflow`,
+> whatever the commit setting is.
+
 ## What was cut from the first aim
 
 The aim is one durable autonomy level for each work item. These 34 things were in it, or followed from it, and are not
@@ -425,7 +439,10 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   later span starts at the head that the last answered stop recorded, and an approved commit shows once more. D3.6
   states one rule for every commit and push of a run, in place of a rule for each text that makes one. F3 is left: a
   reversal written by another session inside the seconds a promotion takes.
-- **Next:** round 2 of that fix check, and then the decision on pass 3.
+- **Fix check, round 2 since pass 2:** 1 major and 5 minor, all fixed, and all in text that round 1 added. The major one
+  was a sentence that let a failed check both end a merge given ahead and leave it standing. The rule for commits and
+  pushes had drawn a finding for the fourth time, so the condition behind every exception went (A18).
+- **Next:** round 3 of that fix check, and then the decision on pass 3.
 - **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
   `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
   `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
@@ -438,4 +455,6 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   `0abc590e75701921e16a723c08ac0bed9a561deeeb52152a99a559fdf11ecb12.md` and report
   `3311d3eec41ce5f468da38396ceb69690f85a710b749a3bf68f59bbdd612a89c.md`; its round 1's prompt
   `92cd234a97e3533f1cb14e2a9b00182ada3e9e463e2af7aba5335f380599e092.md` and report
-  `357d58127eb2558631d5c13cc5a71ef34ca412b926643ff92874a73d00c68752.md`.
+  `357d58127eb2558631d5c13cc5a71ef34ca412b926643ff92874a73d00c68752.md`; round 2's prompt
+  `82cd7b4953304b82e16394bc670b07ba4b1b7a8353d14374e4f575d8b0190b6d.md` and report
+  `120e48eec8b8c92d70a88458f105fac785e3713c143849357236a2dc342d77ab.md`.
