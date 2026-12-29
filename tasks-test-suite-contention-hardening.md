@@ -847,30 +847,37 @@ behavior under test and their Git process starts counted, and each fix found is 
 - _Goal:_ For each top family, setup is timed apart from the behavior under test and Git process starts are counted,
   and each fix found leaves as its own Errand capture.
 
-    - On Windows, where the cost is, through a throwaway branch's named-file dispatch or the local Windows runner; the
-      instrumentation never lands, since this change speeds up no product code, Git process use or fixture.
-    - Each fix keeps fresh mutable repositories, real Git and every assertion, and is captured as an Errand through
-      `arc-inbox`; each profile goes into `notes-test-suite-contention-hardening.md` § Store-suite profile.
-
     - `[ ]` **7.2.a Profile `follow`**
-        - 113.0 Windows minutes, 39.5 of them in `follow-restart`, `follow-transport-failures` and `follow-copy-layout`.
+        - 62% of its Windows time is setup, 351 Git starts a case in setup and 209 in behavior: most cases rerun the
+          move from a prepared source. The fix is captured as `a6342e3c`, and its acts' Git use, with `remote`'s, as
+          `238b8663`.
 
     - `[ ]` **7.2.b Profile `withdraw`**
-        - 112.6 Windows minutes, 50.7 of them in `withdraw-entry-inverse` and `withdraw-later-siblings`.
+        - 51% is setup, almost all arranged in the case body, at 210 Git starts a case in setup and 207 in behavior.
+          The fix is captured as `48e73963`.
 
     - `[ ]` **7.2.c Profile `projection`**
-        - 67.9 Windows minutes: 33.3 in the two burst suites, whose time is the workload they measure, and 15.5 in
-          `projection-checkouts-fixture`'s 3 cases.
+        - 63% is setup outside the burst suites, led by `projection-checkouts-fixture`'s per-case template builds at
+          6,323 Git starts a case. The burst suites spend 65% in their per-case fixture, not the burst. The fixes are
+          captured as `b045f914` and `202381fa`.
 
     - `[ ]` **7.2.d Profile the conformance suite body for `separate` and `conformance`**
-        - One suite body run against the separate and default stores, 102.1 Windows minutes together in cases under 3 s
-          on average, profiled once against both.
+        - 66% is setup against both stores, nearly all of it records seeded in the case, at 33 Git starts a case in
+          setup and 18 in behavior. The fix is captured as `1b0d3e04`.
 
     - `[ ]` **7.2.e Profile `remote`**
-        - 52.2 Windows minutes.
+        - 39% is setup, at 132 Git starts a case, and its acts start 214 a case, 476 in `remote-ended`. The fixes are
+          captured as `6e01dc4d` and `238b8663`.
 
     - `[ ]` **7.2.f Profile `cohort`**
-        - 50.7 Windows minutes.
+        - At least 43% is setup in its fixture builders alone, at 48 Git starts a case and 168 in `cohort-missing-cli`.
+          The fix is captured as `5fb4bad7`.
+
+- _Outcome:_ Profiled through `throwaway/store-suite-profile`, which never merges (commits `57449dcf2d` and
+  `f84ef590c0`), over four hosted named-file dispatches, the last `52410693944`. Counting what cases arrange in their
+  bodies, setup takes 39 to 66% of each top family's Windows time, about 280 of their 499 nightly minutes. The profile
+  and how to read it are in `notes-test-suite-contention-hardening.md` § Store-suite profile; eight personal Errand
+  captures carry the fixes.
 
 ### `[ ]` **7.3 Read every top family's profile** — validate exit criterion at segment scope
 
