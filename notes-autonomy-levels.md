@@ -5,11 +5,20 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 
 ## Conditions still in force
 
-- **Task generation waits** for the review of the amended spec to end. A second complete pass is agreed. The review ends
-  once that pass's fixes have had one independent check that finds nothing serious. Until then a fault in the fixes is
-  an accepted risk.
+- **Task generation waits** for the review of the amended spec to end. Both complete passes have run. The review ends
+  once the second pass's fixes have had one independent check that finds nothing serious. Until then a fault in the
+  fixes is an accepted risk.
+- **The build waits** for `review-orchestration-right-sizing` to land. The amendments are worked from that unit's branch
+  at `c347b88f4a`, which holds `main`. A later change on that branch to anything they rely on is checked before the
+  build starts.
+- **The person is asked before the record that supersedes ADR-016 is written.**
+- **The always-on commit command lands before the first public release.** Part 1 may land ahead of it on that condition
+  only.
+- **The limits' signs are read at each inbox drain** once part 1 has landed (`cohort-approval-flow-refinement.md`, §
+  Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
+  look already pending.
 
-## The amendments, A1 to A10
+## The amendments, A1 to A13
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -81,7 +90,7 @@ at the cost of a second ask after a base merge.
 - **Not landed yet:** the overlap read's repairs (`eaf24b5e`), whose three faults are all still in the code, and the
   archive reads, of which `baaa3168` is being worked as an Errand.
 
-### A6 to A10. What the review of the amended spec changed
+### A6 to A13. What the review of the amended spec changed
 
 **A6.** A1's text had the merge ask say that nobody reviewed a change wherever review is switched off. Review still
 credits a look made before the switch (`creditedClosureLook`), so the ask names that look, and criterion 26 takes the
@@ -123,6 +132,24 @@ cannot show that: its entries come out in one order whether a taking back was se
 and one repeated at a stop keeps the terms it was first given on. This is a cut. It replaced "neither a stop nor the
 taking back of a merge that was not in it when this merge was given."
 
+**A11.** A stop ends a merge given ahead, and D3.11 reads the log for one. The findings ask, the author check's ask and
+the ask for a pass the policy does not owe are composed by review, and nothing said that they enter the log. Every ask
+of a run is now a logged stop with its own answer. The merge command also compares the log with review's own record of
+the looks that had findings (`readActReviewClosure`), so an ask nobody logged costs a merge ask and never lets a merge
+through. An author check leaves no such record, and that is an accepted limit: the review that follows reads its fixes.
+
+**A12.** The review policy's version was one of the terms whose change suspends a grant. Review computes it from a
+finished change (`policyVersionFor`), and a queue's approval comes before there is one. The configured sources still
+suspend, and the pass ceiling is still a cap. A change to the rubric or to what makes review required no longer
+suspends. This is a cut. It replaced "the review policy's version, the configured sources, and any source the person
+chose for this Errand".
+
+**A13.** A6 had the merge ask say that nobody reviewed the change where review credits no look. A look can have happened
+and not count for this head, so the ask says that no review counts for it. The stop for a hosted review that cannot be
+resumed now covers only a launch that review refuses: two readers took it to cover every resume in another clone, which
+D2.11 states as a limit. A publication whose result is uncertain is a stall where running its command again settles it,
+so a merge given ahead stands through it.
+
 ## The review of the amended spec, in progress
 
 Loop 3, pass 1 of 3, against `c347b88f4a`: 16 findings, graded after verification 1 critical, 4 major and 11 minor. Ten
@@ -138,13 +165,19 @@ minor: three are repaired in a few words (F2, F4, F5). F1, a hosted review reque
 another clone, is D2.11's first limit. F3, a publication the host cannot confirm, halts the run under either rule, and
 running the command again settles it.
 
+Loop 3, pass 2 of 3, against the same commit: 18 findings, graded after verification 3 major and 15 minor. Eleven are
+repaired (F3 to F9, F13, F14, F16, F17). Seven are declined: F1, F2, F10, F11 and F18 repeat points already settled
+here, and F12 and F15 are under § Risks accepted. F16's archive work is entry `3f4ee1e2`'s. One check of these fixes is
+agreed. If it finds another serious gap in the merge given ahead, that part is proposed for `errand-merge-release` and
+not repaired again.
+
 - **Two causes behind most of it.** This design described review's behavior in its own words, and the words drifted from
   the code: F8 to F11, the first check's F4 and F6, and the second's F2 to F4. And a merge given ahead gathered
   conditions that each needed another: F3 and F12, the first check's F1 and F7, and the second's F1 and F5.
 
 ## What was cut from the first aim
 
-The aim is one durable autonomy level for each work item. These 31 things were in it, or followed from it, and are not
+The aim is one durable autonomy level for each work item. These 32 things were in it, or followed from it, and are not
 in this design.
 
 | Cut                                                                    | Count | What became of it                                                                          |
@@ -173,6 +206,7 @@ in this design.
 | A separate yes to merging with review switched off                     | 1     | Not built. The ask and the confirmation say it in words (A1)                               |
 | A run going on through a base merge made by hand                       | 1     | Not built. It stops for the person before the commit (A3)                                  |
 | Giving a merge ahead again under a grant that lost it                  | 1     | Not built. The merge takes its own ask, or a new grant gives it (A10)                      |
+| A change to how strict review is, suspending a grant                   | 1     | Not built. A change to who reviews still suspends it (A12)                                 |
 
 ## What was tried and did not work
 
@@ -229,7 +263,10 @@ The spec states four limits of its own (D2.11) and one for older builds. These a
   skips the workflow's stop. No command has ever checked that stop.
 - **A push address that differs from the fetch address.** A branch push goes where the person's own Git settings send
   it, as today, and the confirmation does not name it. The run then stops, since the host lacks the head.
-- **A fork with the same branch name and head.** The review step refuses it (`errandHeadRepositoryFacts`).
+- **A personal file named exactly `autonomy-grants`,** with no extension. A grant for a queue entry then cannot be
+  written, and the refusal names the file (`pathCollisionRefusal`).
+- **An Errand's head pushed straight onto the base.** Its branch and the base are then equal, so the close reads it as
+  nothing changed (`resolveCloseChangeRequest`), as today. No merge made on the host leaves the two equal.
 
 ## What the sibling units still need
 
