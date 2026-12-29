@@ -898,16 +898,17 @@ about them.
 **It covers every commit and push of a run,** whichever text or command asks for one, apart from the three commits named
 below. An approved fix's commit and push are among them, and so is the push after a resolved conflict or at a handoff.
 Each goes by the setting as it stands when it is made, and nothing about it is read into the answer to another ask. A
-push is asked for only where there is something to send.
+push is asked for only where there is something to send. What `arc sync` sends goes by that command's own reading of the
+push setting, as today (`decideWorktree`).
 
-**The interim.** Today `manual` holds a commit or a push whatever set it, the default included: the wrapper refuses
-(`checkInterlock`), and each command that prints a push asks for approval under any value but `on-workflow`. So until
-the commit command is always on, a grant releases a commit only where a person chose a commit setting that releases task
-commits. It releases a push only where they chose `arc.pushInterlock: on-workflow`, whatever the commit setting is. The
-wrapper opt-in (`arc.releaseOptedIn`) decides which command runs and never whether one may (`resolveReleaseRouting`;
-A18). Without it the command is plain Git, and the harness may still prompt. At settings nobody chose, a granted Errand
-still stops at its first commit. The confirmation says so before the person answers. Each later commit stops as well,
-and the rest of the run goes on under the same grant to its merge ask.
+**The interim.** Today the wrapper refuses under `manual` whatever set it, the default included (`checkInterlock`), and
+each command that prints a push asks for approval under any value but `on-workflow`. So until the commit command is
+always on, a grant releases a commit only where a person chose a commit setting that releases task commits. It releases
+a push only where they chose `arc.pushInterlock: on-workflow`, whatever the commit setting is. The wrapper opt-in
+(`arc.releaseOptedIn`) decides which command runs and never whether one may (`resolveReleaseRouting`; A18). Without it
+the command is plain Git, and the harness may still prompt. At settings nobody chose, a granted Errand still stops at
+its first commit. The confirmation says so before the person answers. Each later commit stops as well, and the rest of
+the run goes on under the same grant to its merge ask.
 
 Each half of the interim ends with its own command (A7): commits once the commit command is always on, and pushes once
 the push command is. Whichever lands second, that command's change or this one, applies the rule in place of that half.
@@ -1062,10 +1063,11 @@ is ready for the merge again (D2.7), and leads with that condition.
 An accepted stop is not a settled review, so a head that has only that brings the merge ask. Any other failed condition
 brings it too, with the condition named.
 
-**What ends nothing.** Leaving the Errand is no stop (`arc errand leave`): the log goes with it (D2.3), so the merge
-still stands when the Errand resumes. While review is still open the run reads on, the merge command brings the base in
-where it offers to, and a stall halts the run. The merge given ahead stands through all three (D2.7; A3), and none of
-them is a failed condition. A failed check that the merge command finds is one.
+**What ends it, and nothing else does:** a stop, a reversal, the person taking it back, the end of its grant, or a
+condition that the merge command finds failed when it runs. So leaving the Errand leaves it standing (`arc errand
+leave`), since the log goes with it (D2.3). So do a review still open, a base merge that the merge command makes, a
+stall, and a failed check that the run put right before that command ran (D2.7; A3). Where the merge command finds
+checks still running or cannot read the host, that is a stall and no failed condition.
 
 **What it does not reach.** Where settings hold commits or pushes, each held act is a stop. So at settings nobody chose
 a merge given ahead does nothing until the always-on commit command lands (D3.6). And an ask that the session did not
@@ -1375,8 +1377,8 @@ and status on any other checkout do nothing new.
   each kind of stop, answered and not: a boundary's, a break-out, a held commit, a suspension, a findings ask and an
   author check's; a reversal given with no stop; a look with findings that the log does not name; a change gate on an
   Errand whose grant ended, which offers none, and one that gave the merge before a grant, which no longer counts; and,
-  each of which still merges, an Errand left and resumed, one whose check started again just before the merge, and one
-  halted by a stall.
+  each of which still merges, an Errand left and resumed, one whose failed check was put right first, one whose check
+  started again just before the merge, and one halted by a stall.
 - **Whole runs,** end to end against a test host: a `determinate` Errand from an approved entry, a `judgment` Errand
   from its plan, and one that changed nothing.
 - **No grant:** an overlap at launch, a clean publication and a `judgment` Errand, each at today's stops; and a grant
