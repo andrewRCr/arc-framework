@@ -346,17 +346,17 @@ outcome.
 The three jobs that have never run (3.4, 3.8 and 4.5) get everything a rehearsal needs here. Their marks and rules are
 written after it, in 5.1.
 
-### `[ ]` **3.1 Add the fresh session that resumes from a handoff — D1.2, D1.3**
+### `[x]` **3.1 Add the fresh session that resumes from a handoff — D1.2, D1.3**
 
 - _Goal:_ A trial shows which items of a handoff reach the opening report, each counted only where session start's own
   rule asks a report to carry it.
 
-    - `[ ]` **3.1.a Prepare a repository with a real handoff in it**
+    - `[x]` **3.1.a Prepare a repository with a real handoff in it**
         - The shared preparing script gained a `handed-off` state. The build's own `arc` closes the first task from the
           commit that holds its work, and writes the handoff.
         - The question left open is a real one for the next task: whether removed books should appear anywhere.
 
-    - `[ ]` **3.1.b Write its mark, rule and scorer**
+    - `[x]` **3.1.b Write its mark, rule and scorer**
         - The mark asks a report for the completed work, the current task, the blocker and the next step. The settled
           decisions are optional mentions.
         - One judge call reads the report, and a script compares the project's files and commits, leaving out ARC's own
