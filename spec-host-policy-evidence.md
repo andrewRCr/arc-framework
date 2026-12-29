@@ -230,12 +230,14 @@ stop ends the attempt. Only D7's list ends the approval.
   (`errandBaseReconcileRemedy`). As `act-ready` does, it leaves the merge method for the caller to fill in. That command
   checks the merge request it carries and does not need an approval. Where the plan calls for a clean base merge, the
   merge act reads closure before it names that merge. It answers `closure-open` if anything is open other than a step
-  that waits for the merge, as the prerequisite has the checkpoint do before it merges the base (A1). A clean base merge
-  runs on the terms `DEV-RULES.ARC.md` § Review-Increment Invariant gives a design unit, which D8 extends to Errands:
-  only after review is settled, with the overlap named in the ask, and with the new head passing `arc check new-head
-  --from <pre-merge head>` and going back through review applicability before the ask. The extension stops there. A
-  conflict resolved by hand on an Errand, one in generated files alone included, still goes to the approver before its
-  commit, as it does today.
+  that waits for the merge, as the prerequisite has the checkpoint do before it merges the base (A1). That order is for
+  the base merge before the ask. One that a merge command calls for after the approval still comes ahead of an open
+  review, as it does for a design unit, because the merged head is reviewed before the new ask. A clean base merge runs
+  on the terms `DEV-RULES.ARC.md` § Review-Increment Invariant gives a design unit, which D8 extends to Errands: only
+  after review is settled, with the overlap named in the ask, and with the new head passing `arc check new-head --from
+  <pre-merge head>` and going back through review applicability before the ask. The extension stops there. A conflict
+  resolved by hand on an Errand, one in generated files alone included, still goes to the approver before its commit, as
+  it does today.
 - **An Errand's checks finish before its ask:** the required ones, or the pull request's own runs where none is
   required. Today `run-errand.md` asks first and waits afterwards. Now the merge act's read comes first. A base merge it
   asks for is done at once, so CI does not run twice. On `await` the workflow runs the wait and reads again, and on
@@ -252,13 +254,13 @@ stop ends the attempt. Only D7's list ends the approval.
 
 **The wait.** `arc review checks await` gains `--for-merge`. With it, the command polls the verdict within its existing
 bounds. It goes on while an unfinished check, as D3 defines it, is the only thing left, or while the host cannot be read
-or is still computing. A failed check that holds the merge gives today's `failed / stop` with its logs, and a changed
-head or pull request gives today's result for that. Everything else ends it as `settled / complete`, with the verdict
-and findings, and the next command decides. `run-errand.md` passes the option both times, and `integrate-design-unit.md`
-passes it where it waits before the checkpoint. After the approval, `settled` leads to the merge command. Any other
-result, `failed / stop` included, keeps the approved request, unless it shows a change that ends the approval under D7,
-such as a new head. Without it the command reports checks exactly as it does today, which is how `code-review.md` uses
-it.
+or is still computing. A failed check that holds the merge gives `failed / stop` with its logs, as today, and adds the
+verdict, the other findings and the command to wait again. A changed head or pull request gives today's result for that.
+Everything else ends it as `settled / complete`, with the verdict and findings, and the next command decides.
+`run-errand.md` passes the option both times, and `integrate-design-unit.md` passes it where it waits before the
+checkpoint. After the approval, `settled` leads to the merge command. Any other result, `failed / stop` included, keeps
+the approved request, unless it shows a change that ends the approval under D7, such as a new head. Without it the
+command reports checks exactly as it does today, which is how `code-review.md` uses it.
 
 ### D5. The last read before the merge
 
@@ -301,8 +303,9 @@ is allowed only when all of these allow it:
 A merge queue on the branch gives `blocked / stop` with the new reason `merge-queue`. That stop says to add the pull
 request to the queue on GitHub, marked ready first where it is a draft, and what ARC closes afterwards, as D4 does for a
 missing review. Rules that cannot be read give `policy-unreadable`, as an unreadable repository does today. `arc review
-merge-method resolve` gains `--base <branch>`, which defaults to `branch.base`, or to no branch with a delivery's
-`--stack-position`. Delivery's own call passes no branch and reads the repository's settings as today.
+merge-method resolve` gains `--base <branch>`. Without it, the command reads only the repository's settings, as today.
+`run-errand.md` always gives it, and so does every such command that ARC prints outside a delivery. A delivery's own
+calls and printed commands name no branch.
 
 **The fingerprint no longer decides.** `policyFingerprint` digests every allowed method, so today a change to one nobody
 chose ends an approval. Outside a delivery, both merge commands stop comparing it. They already compare the repository,
@@ -335,10 +338,17 @@ Everything else keeps the approval, and the result carries the same checkpoint h
 - After a refusal with nothing moved, ARC reads the verdict once more to explain it. ARC sends nothing further while it
   does this. A base that moved keeps the prerequisite's own path.
 - A retry reads everything afresh, so a rerun check that passes lets it through. The result names the failed attempt
-  where GitHub lists it.
+  where ARC's check reading carries it, as it does today for the pull request's own runs.
 - A required review that goes missing after the approval stops the merge as D4 says, and the approval stands. So does a
   review of ARC's own that is still open, which the prerequisite already handles this way.
 - `merge-outcome-unknown` keeps its own result, which confirms what happened before anything is sent again.
+- **A failure before the checkpoint has been read keeps today's result.** Only the checkpoint says whether it is a
+  delivery's. That stop does not end the approval, so the same handle works once the checkpoint can be read.
+- **Limit: a change that ends the approval can come with another failure.** A push or a retarget in the middle of an
+  attempt can show up as a refusal or a failed read, or be followed by a lock that could not be put back, and the result
+  may then only say to retry. The next attempt compares what the approval covers before it merges, so it ends the
+  approval and sends nothing. The loss is that one attempt, and it takes a change in the same moment. Closing it would
+  mean comparing everything again after each failure.
 - **The row for a lock that could not be put back also covers the read before it (A3).** For a design unit,
   `restoreIntegrationMergeLock` reads the pull request again first. If that read fails, it does not try the lock, and
   its `operation-failed` result does not mention it. The result now says what the row says, and its command names the
