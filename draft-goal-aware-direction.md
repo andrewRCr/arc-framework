@@ -347,7 +347,7 @@ The project inbox's rule applies: anyone who can push ARC's state can change the
 ## The personal document
 
 - **Same shape, one person's own order.** It exists only once used, and a solo user never needs one.
-- **ARC shows it only to its owner,** at their session start.
+- **ARC shows it only to its owner,** at their session start and in their housekeeping.
 - **It makes no promise of privacy.** It is stored with the person's other personal records and published only as they
   are, by the one path they all use: `publishableRef` admits the person's whole personal ref, which holds the document.
   Its template opens with: "Once ARC publishes this, anyone who can read the place it publishes to can read it, earlier
@@ -367,7 +367,7 @@ store (ADR-047), so the first entry reaches older builds at once.
 
 - **The project document has a ref of its own,** in the family `FAMILY_REGISTRY` already reserves for it
   (`project-vector`). Beside the project inbox it would be a path older builds do not know in a ref they list, which
-  they report on every command (`decodeCapturedEntry`).
+  they report as a malformed record (`decodeCapturedEntry`).
 - **The personal document sits inside the person's personal ref,** at a path older builds already admit as a personal
   document (`personal/document`). A newer build reads that path as direction, as the personal inbox's fixed path is read
   against the same pattern today.
