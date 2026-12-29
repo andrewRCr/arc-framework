@@ -106,27 +106,17 @@ GitHub shows for them.
 - _Goal:_ A merge method the target branch forbids is refused before anyone is asked, and a merge queue is named with
   what to do about it.
 
-    - `MergeMethodPolicyPort.readPolicy` and `resolveMergeMethod` take the target branch. The checkpoint and both merge
-      commands pass it outside a delivery. A delivery passes none, and reads and digests what it does today.
-    - `arc review merge-method resolve` gains `--base <branch>`, with its help text. Without it, the command reads only
-      the repository's settings, as today, and a delivery's printed command stays that way. Outside a delivery, every
-      such command that ARC prints gives it: the `merge-method-blocked` and `merge-method-moved` remedies, the
-      `mergeMethod` hint in `errandMergeContinuation`, and, where the call had it, `mergeMethodRemedy` and
-      `handlers/review.ts`. Both copies of `run-errand.md` give it from here on too, since the Errand's merge command
-      compares the fingerprint until Task 5.1.b.
-    - The helpers that script GitHub's answers for whole landings (`review-closure-e2e.ts`, `hosted-checkpoint-e2e.ts`)
-      and the end-to-end tests that script their own answer the new reads from here on: the branch's rules, and the
-      merge state that later tasks read. Their default is a host that allows the merge. No existing result changes in
-      this task, but a case that counts the host's reads, as one in `integrate-base-movement.e2e.test.ts` does, counts
-      the new ones.
-    - The `merge-queue` stop says to add the pull request to the queue on GitHub, marked ready first where it is a
-      draft, and what ARC closes afterwards.
-    - Build `test-first` (one behavior at a time):
-        - a forbidden method gives `method-disallowed`: by a ruleset's list, by a ruleset's linear history, and by
-          classic linear history for an account that may bypass it and for one that may not
-        - a merge queue gives `blocked / stop` with reason `merge-queue`
-        - rules that cannot be read give `policy-unreadable`
-        - without a branch, the requests, the result and the fingerprint are those Task 1.1 pinned
+    - `MergeMethodPolicyPort.readPolicy` and `resolveMergeMethod` take an optional target branch. With one, the GitHub
+      adapter combines the repository's settings with `readGhBranchRules`, and gives `policy-unreadable` where the rules
+      do not settle all three methods and the queue. The fingerprint's inputs are unchanged.
+    - The checkpoint and both merge commands pass the branch outside a delivery. Each now reads the branch's rules once
+      more than before, and the case in `integrate-base-movement.e2e.test.ts` that counts host reads counts them.
+    - `arc review merge-method resolve` takes `--base <branch>`, and every such command that ARC prints outside a delivery
+      gives it, as both copies of `run-errand.md` do.
+    - A merge queue gives `blocked / stop` with reason `merge-queue`, ahead of a forbidden method. Its text says how to
+      add the pull request to the queue and what ARC closes afterwards, and the checkpoint and the merge commands show it.
+    - The helpers that script GitHub for whole landings answer the branch's rules and the merge state, by default for a
+      host that allows the merge. `__tests__/helpers/github-branch-rules.ts` holds the answer they share.
 
 ## **Phase 2:** A design unit up to its ask
 
