@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** activate-design-unit Step 4 — Publish the work branch
+- **Next Action:** process-task-loop — Task 1.1: Pin what a delivery reads and returns
 
 - **State at Handoff:** `e3c998376bc4d9d327de697e48124f60ce0d51ae`
 - **Commit at Handoff:** `a072d7b51f23f0b1c1939c504eff38c0633885e9`
