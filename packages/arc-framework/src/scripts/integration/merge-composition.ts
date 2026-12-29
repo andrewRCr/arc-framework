@@ -453,11 +453,12 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
       target: { repository: target.repository, pullRequest: target.pullRequest, headSha: target.headSha },
       runner, readSettings: async () => (await settings()).settings, delivery,
     }),
-    resolveMergeMethod: async (repository, stackPosition) => resolveMergeMethod(
+    resolveMergeMethod: async (repository, stackPosition, baseRef) => resolveMergeMethod(
       MergeMethodSchema.parse((await settings()).settings["merge.strategy"]),
       createGhMergeMethodPolicyPort(runner),
       repository,
       stackPosition,
+      baseRef,
     ),
     readConfiguredBase: async () => (await readConfigSettings(input.cwd)).settings["branch.base"],
     readFinalPlan: async (target, admissionOverride) => {

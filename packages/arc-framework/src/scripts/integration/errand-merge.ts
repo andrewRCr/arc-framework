@@ -232,7 +232,7 @@ export interface ErrandMergeDependencies {
   observeChecks(target: IntegrationMergeTarget): Promise<RequiredChecksObservationResult>;
   /** the tree each host run the check read witnessed exercised, from the local history alone */
   observeHostRuns?(headSha: string, checks: readonly RequiredCheck[]): Promise<HostRunTree[]>;
-  resolveMergeMethod(repository: string): Promise<MergeMethodResolveResult>;
+  resolveMergeMethod(repository: string, baseRef: string): Promise<MergeMethodResolveResult>;
   readFinalPlan(
     target: IntegrationMergeTarget,
     admissionOverride?: { readonly state: "base-currentness-required" | "refused"; readonly detail: string },
@@ -662,12 +662,13 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
     baseOid: null,
   });
   if (postChecksInvalidation !== null) return postChecksInvalidation;
-  const mergeMethod = await dependencies.resolveMergeMethod(target.repository);
+  const mergeMethod = await dependencies.resolveMergeMethod(target.repository, target.baseRef);
   if (mergeMethod.state !== "validated") {
     return operationFailedResult(
       request,
       "merge-method-resolution-failed",
-      "The configured merge method could not be resolved for the approved repository.",
+      mergeMethod.reason === "merge-queue" && mergeMethod.detail !== undefined ? mergeMethod.detail
+        : "The configured merge method could not be resolved for the approved repository.",
       target,
       null,
     );

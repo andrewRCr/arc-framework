@@ -22,9 +22,10 @@ import {
   hostAdmissionRefusalCorrection,
   type ChangeRequestMergeObservation,
 } from "../review-gate/change-request.js";
-import type {
-  MergeMethodResolveResult,
-  MergeMethodStackPosition,
+import {
+  mergeMethodResolveArgv,
+  type MergeMethodResolveResult,
+  type MergeMethodStackPosition,
 } from "../review-gate/merge-method.js";
 import {
   MergeLockTransitionRequestSchema,
@@ -165,7 +166,7 @@ export const MERGE_REFUSAL_REASONS: readonly MergeRefusalReason[] = [
 const MERGE_REMEDIES: Record<
   Exclude<MergeRefusalReason, "relock-failed" | "host-pending" | "merge-outcome-unknown" | "review-closure-open"
     | "base-reconcile-required" | "base-observation-changed">,
-  (workUnit: string) => SpineRemedy
+  (workUnit: string, baseRef?: string) => SpineRemedy
 > = {
   "checkpoint-missing": (workUnit) => spineRemedy(
     "A merge executes only a persisted checkpoint composition.",
@@ -197,10 +198,10 @@ const MERGE_REMEDIES: Record<
     "Land a fix for the failing checks, then re-checkpoint",
     checkpointResumeArgv(workUnit),
   ),
-  "merge-method-moved": () => spineRemedy(
+  "merge-method-moved": (_workUnit, baseRef) => spineRemedy(
     "The merge method does not move after the checkpoint pinned it.",
     "Re-resolve the host merge-method policy",
-    ["arc", "review", "merge-method", "resolve"],
+    mergeMethodResolveArgv("non-delivery", baseRef),
   ),
   "drift-reconcile": (workUnit) => spineRemedy(
     "A merge lands only from an authoritatively clean base.",
@@ -624,7 +625,7 @@ export interface IntegrationMergeDependencies {
   holdLock(target?: IntegrationMergeTarget): Promise<{ state: string }>;
   createLockRequest(target?: IntegrationMergeTarget): Promise<MergeLockTransitionRequest>;
   observeChecks(target: IntegrationMergeTarget, delivery?: boolean): Promise<RequiredChecksObservationResult>;
-  resolveMergeMethod(repository: string, stackPosition: MergeMethodStackPosition): Promise<MergeMethodResolveResult>;
+  resolveMergeMethod(repository: string, stackPosition: MergeMethodStackPosition, baseRef?: string): Promise<MergeMethodResolveResult>;
   readConfiguredBase(): Promise<string>;
   readClosure?(workUnit: string, baseTipSha: string, headSha: string): Promise<ReviewClosure | undefined>;
   readFinalPlan(
@@ -643,6 +644,7 @@ async function invalidated(
   payload: Record<string, unknown>,
   dependencies: IntegrationMergeDependencies,
   target?: IntegrationMergeTarget,
+  remedy?: SpineRemedy,
 ): Promise<IntegrationMergeResult> {
   const failure = await restoreIntegrationMergeLock(base, reason, payload, dependencies, target);
   if (failure !== undefined) return failure;
@@ -653,7 +655,7 @@ async function invalidated(
     reason,
     detail: invalidationDetail(reason, payload),
     coordinates: mergeCoordinates(target, payload),
-    remedy: mergeRemedy(reason, base.workUnit),
+    remedy: remedy ?? mergeRemedy(reason, base.workUnit),
     payload,
   });
 }
@@ -932,10 +934,9 @@ async function runIntegrationMerge(
       }, dependencies, target);
     }
 
-    const mergeMethod = await dependencies.resolveMergeMethod(
-      target.repository,
-      checkpoint.mergeMethod.stackPosition,
-    );
+    const stackPosition = checkpoint.mergeMethod.stackPosition;
+    const baseRef = stackPosition === "non-delivery" ? target.baseRef : undefined;
+    const mergeMethod = await dependencies.resolveMergeMethod(target.repository, stackPosition, baseRef);
     if (
       mergeMethod.state !== "validated"
       || mergeMethod.repository?.toLowerCase() !== target.repository.toLowerCase()
@@ -943,7 +944,12 @@ async function runIntegrationMerge(
       || mergeMethod.method !== checkpoint.mergeMethod.method
       || mergeMethod.policyFingerprint !== checkpoint.mergeMethod.policyFingerprint
     ) {
-      return await invalidated(base, "merge-method-moved", { mergeMethod, approvedMergeMethod: checkpoint.mergeMethod }, dependencies, target);
+      const queued = mergeMethod.state === "blocked" && mergeMethod.reason === "merge-queue";
+      return await invalidated(base, "merge-method-moved", {
+        mergeMethod,
+        approvedMergeMethod: checkpoint.mergeMethod,
+        ...(queued ? { detail: mergeMethod.detail } : {}),
+      }, dependencies, target, queued ? mergeMethod.remedy : MERGE_REMEDIES["merge-method-moved"](base.workUnit, baseRef));
     }
 
     {

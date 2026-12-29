@@ -242,7 +242,8 @@ else if (args[0] === "api" && args[1] === ${JSON.stringify(`${pull}/reviews?per_
 }
 else if (args[0] === "api" && args[1]?.includes("/check-runs?filter=all")) print([{ check_runs: [] }]);
 else if (args[0] === "api" && args[1]?.includes("/statuses?per_page")) print([[]]);
-else if (args[0] === "api" && args[1] === "graphql") print({ data: { repository: { pullRequest: { reviewDecision: null,
+else if (args[0] === "api" && args[1] === "graphql" && args.some(arg => arg.startsWith("query=") && arg.includes("pullRequest(")))
+  print({ data: { repository: { pullRequest: { reviewDecision: null,
   reviewThreads: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } }, latestOpinionatedReviews: { nodes: [] } } } } });
 else require(${JSON.stringify(host)});
 `;

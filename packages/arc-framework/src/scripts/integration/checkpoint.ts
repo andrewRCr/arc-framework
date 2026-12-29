@@ -29,6 +29,7 @@ import { CandidateSubjectUncollectableError } from "../../lib/work-unit/git-cand
 import {
   MergeMethodSchema,
   MergeMethodStackPositionSchema,
+  mergeMethodResolveArgv,
   type MergeMethodResolveResult,
   type MergeMethodStackPosition,
 } from "../review-gate/merge-method.js";
@@ -345,7 +346,7 @@ const BlockedMergeMethodSchema = z.strictObject({
   stackPosition: MergeMethodStackPositionSchema,
   state: z.literal("blocked"),
   nextAction: z.literal("stop"),
-  reason: z.enum(["invalid-input", "method-disallowed", "policy-unreadable"]),
+  reason: z.enum(["invalid-input", "method-disallowed", "policy-unreadable", "merge-queue"]),
   configuredMethod: MergeMethodSchema,
   allowedMethods: z.array(MergeMethodSchema),
   policyFingerprint: DigestSchema.optional(),
@@ -595,7 +596,7 @@ export const CHECKPOINT_BLOCKED_REASONS: readonly CheckpointBlockedReason[] =
 type CheckpointRemedyReason =
   Exclude<CheckpointBlockedReason, "candidate-convergence-pending" | "base-unrelated">;
 
-const CHECKPOINT_REMEDIES: Record<CheckpointRemedyReason, (workUnit: string) => SpineRemedy> = {
+const CHECKPOINT_REMEDIES: Record<CheckpointRemedyReason, (workUnit: string, baseRef?: string) => SpineRemedy> = {
   "drift-unavailable": (workUnit) => spineRemedy(
     "The checkpoint requires an authoritative base-drift read.",
     "Resolve the reported authoritative drift failure, then re-run the checkpoint",
@@ -636,10 +637,11 @@ const CHECKPOINT_REMEDIES: Record<CheckpointRemedyReason, (workUnit: string) => 
     "Explain the reported delta through an approved response, or run full verification and root a new lineage over it",
     attestNewRootArgv(workUnit),
   ),
-  "merge-method-blocked": () => spineRemedy(
+  "merge-method-blocked": (_workUnit, baseRef) => spineRemedy(
     "The configured merge method is allowed by host policy.",
-    "Align the configured `merge.strategy` with the repository's allowed methods, then re-resolve",
-    ["arc", "review", "merge-method", "resolve"],
+    baseRef === undefined ? "Align the configured `merge.strategy` with the repository's allowed methods, then re-resolve"
+      : "Check the target branch rules and align `merge.strategy` with the allowed methods, then re-resolve",
+    mergeMethodResolveArgv("non-delivery", baseRef),
   ),
   "hosted-reservation-pending": (workUnit) => spineRemedy(
     "A hosted review reserved before publication runs before its Candidate is checkpointed.",
@@ -664,14 +666,13 @@ const CHECKPOINT_REMEDIES: Record<CheckpointRemedyReason, (workUnit: string) => 
 };
 
 /**
- * Resolve the corrective remedy for one checkpoint refusal.
+ * resolve the corrective remedy for one checkpoint refusal
  *
- * @param reason - The typed blocked reason.
- * @param workUnit - The refused work unit, interpolated into slug-bearing commands.
- * @returns The remedy naming the failed invariant and one corrective command.
+ * @param workUnit - the refused work unit, interpolated into slug-bearing commands
+ * @param baseRef - the target branch when merge-method resolution read its rules
  */
-export function checkpointRemedy(reason: CheckpointRemedyReason, workUnit: string): SpineRemedy {
-  return CHECKPOINT_REMEDIES[reason](workUnit);
+export function checkpointRemedy(reason: CheckpointRemedyReason, workUnit: string, baseRef?: string): SpineRemedy {
+  return CHECKPOINT_REMEDIES[reason](workUnit, baseRef);
 }
 
 /**
@@ -1031,7 +1032,7 @@ export interface IntegrationCheckpointDependencies {
     | { readonly status: "commit-required"; readonly boundaryPath: string }
     | { readonly status: "blocked"; readonly detail: string }
   >;
-  resolveMergeMethod(repository: string, stackPosition: MergeMethodStackPosition): Promise<MergeMethodResolveResult>;
+  resolveMergeMethod(repository: string, stackPosition: MergeMethodStackPosition, baseRef?: string): Promise<MergeMethodResolveResult>;
   composeReady(input: {
     workUnit: string;
     baseRevision: string;
@@ -1779,6 +1780,27 @@ async function finishReadyCheckpoint(input: ReadyCheckpointInput): Promise<Integ
   }
 }
 
+function checkpointMergeMethodRefusal(
+  { base, coordinates }: ReadyCheckpointInput,
+  mergeMethod: MergeMethodResolveResult,
+  baseRef?: string,
+): IntegrationCheckpointResult {
+  return IntegrationCheckpointResultSchema.parse({
+    ...base,
+    state: "blocked",
+    nextAction: "stop",
+    reason: "merge-method-blocked",
+    detail: boundedCheckpointDetail(
+      "detail" in mergeMethod ? mergeMethod.detail : undefined,
+      "The configured merge method is not available under current host policy.",
+    ),
+    coordinates,
+    remedy: mergeMethod.state === "blocked" && mergeMethod.reason === "merge-queue" ? mergeMethod.remedy
+      : checkpointRemedy("merge-method-blocked", base.workUnit, baseRef),
+    payload: { mergeMethod },
+  });
+}
+
 async function evaluateReadyCheckpoint(input: ReadyCheckpointInput): Promise<IntegrationCheckpointResult> {
   const { base, coordinates, candidate, composition, dependencies, delivery, baseRevision } = input;
   const request = base;
@@ -1806,27 +1828,17 @@ async function evaluateReadyCheckpoint(input: ReadyCheckpointInput): Promise<Int
     spineRemedy("The pull request's required checks must pass on this head.",
       "Resolve the reported check condition, then retry the checkpoint", checkpointResumeArgv(request.workUnit)));
   }
-  const stackPosition = delivery ? "top" : "non-delivery";
+  const [stackPosition, baseRef] = delivery ? ["top", undefined] as const
+    : ["non-delivery", composition.statusSummary.changeRequest.baseRef] as const;
   const mergeMethod = await dependencies.resolveMergeMethod(
     composition.statusSummary.changeRequest.repository,
     stackPosition,
+    baseRef,
   );
   if (mergeMethod.state !== "validated"
     || mergeMethod.repository?.toLowerCase() !== composition.statusSummary.changeRequest.repository.toLowerCase()
     || mergeMethod.stackPosition !== stackPosition) {
-    return IntegrationCheckpointResultSchema.parse({
-      ...base,
-      state: "blocked",
-      nextAction: "stop",
-      reason: "merge-method-blocked",
-      detail: boundedCheckpointDetail(
-        "detail" in mergeMethod ? mergeMethod.detail : undefined,
-        "The configured merge method is not available under current host policy.",
-      ),
-      coordinates,
-      remedy: checkpointRemedy("merge-method-blocked", request.workUnit),
-      payload: { mergeMethod },
-    });
+    return checkpointMergeMethodRefusal(input, mergeMethod, baseRef);
   }
   const verificationTask = !delivery && dependencies.verification !== undefined
     ? requireClosedVerificationTask(await readCheckpointVerificationTask(dependencies.verification, request.workUnit,

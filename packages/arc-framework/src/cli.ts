@@ -2046,6 +2046,7 @@ reviewCmd
   .description("Configured merge-method operations")
   .command("resolve")
   .description("Validate the configured method against live repository policy as JSON")
+  .option("--base <branch>", "Apply the target branch's rules as well as repository policy")
   .option(
     "--stack-position <position>",
     "Merge-method stack position (non-delivery, intermediate, or top)",

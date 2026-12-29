@@ -1395,13 +1395,14 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       }
       return { status: "commit-required", boundaryPath };
     },
-    resolveMergeMethod: async (repository, stackPosition) => {
+    resolveMergeMethod: async (repository, stackPosition, baseRef) => {
       const config = await settings();
       return resolveMergeMethod(
         MergeMethodSchema.parse(config.settings["merge.strategy"]),
         createGhMergeMethodPolicyPort(hostedGhRunner),
         repository,
         stackPosition,
+        baseRef,
       );
     },
     composeReady: async ({ workUnit, lifecycle, candidate: currentness, delivery, baseRevision }) => {

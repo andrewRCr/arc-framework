@@ -603,15 +603,16 @@ const reviewStatusInputRegistration: CommandInputRegistration = {
   },
 };
 
-/** Syntax-owned stack position for merge-method resolution. */
+/** the target branch and stack position for merge-method resolution */
 export const ReviewMergeMethodResolveInputSchema = z.strictObject({
+  base: z.string().min(1).optional(),
   stackPosition: MergeMethodStackPositionSchema.default("non-delivery"),
 });
 
 const reviewMergeMethodResolveInputRegistration: CommandInputRegistration = {
   commandPath: "review merge-method resolve",
   schema: ReviewMergeMethodResolveInputSchema,
-  schemaFields: { "option.stack-position": "stackPosition" },
+  schemaFields: { "option.base": "base", "option.stack-position": "stackPosition" },
 };
 
 /** Registry contributions owned by the review and merge-lock command adapters. */
@@ -732,22 +733,26 @@ export async function handleReviewChangeRequestResolve(
     continueChangeRequestResolve(ChangeRequestResolveResultSchema.parse(result))))}\n`);
 }
 
+/** options supplied with the merge-method resolver command */
 export interface ReviewMergeMethodResolveOptions {
+  base?: string;
   stackPosition?: string;
 }
 
+/** dependencies that read and report configured merge-method policy */
 export interface ReviewMergeMethodResolveHandlerDependencies {
   resolveRoot(cwd: string): string | null;
   readConfiguredMethod(cwd: string): Promise<"merge" | "rebase" | "squash">;
   resolve(
     method: "merge" | "rebase" | "squash",
     stackPosition: MergeMethodStackPosition,
+    baseRef?: string,
   ): Promise<MergeMethodResolveResult>;
   write(text: string): void;
   setExitCode(code: number): void;
 }
 
-/** Validate the configured merge method against live repository policy. */
+/** validate the configured merge method against live host policy */
 export async function handleReviewMergeMethodResolve(
   options: ReviewMergeMethodResolveOptions,
   overrides: Partial<ReviewMergeMethodResolveHandlerDependencies> = {},
@@ -762,14 +767,14 @@ export async function handleReviewMergeMethodResolve(
       if (config.warnings.length > 0) throw new Error(config.warnings.join("; "));
       return MergeMethodSchema.parse(config.settings["merge.strategy"]);
     },
-    resolve: (method, stackPosition) => resolveMergeMethod(method, port, undefined, stackPosition),
+    resolve: (method, stackPosition, baseRef) => resolveMergeMethod(method, port, undefined, stackPosition, baseRef),
     write: (text) => process.stdout.write(text),
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };
   const parsedStackPosition = MergeMethodStackPositionSchema.safeParse(options.stackPosition ?? "non-delivery");
   const stackPosition = parsedStackPosition.success ? parsedStackPosition.data : "non-delivery";
-  if (!parsedStackPosition.success) {
+  if (!parsedStackPosition.success || options.base === "") {
     dependencies.write(`${JSON.stringify(MergeMethodResolveResultSchema.parse({
       schemaVersion: 1,
       mode: "review-merge-method-resolve",
@@ -780,9 +785,10 @@ export async function handleReviewMergeMethodResolve(
       reason: "invalid-input",
       configuredMethod: null,
       allowedMethods: [],
-      detail: "Stack position must be non-delivery, intermediate, or top.",
+      detail: parsedStackPosition.success ? "Supply a branch with --base." : "Stack position must be non-delivery, intermediate, or top.",
       remedy: spineRemedy(
-        "Merge-method resolution requires a known stack position.",
+        parsedStackPosition.success ? "Merge-method resolution requires a branch name with --base."
+          : "Merge-method resolution requires a known stack position.",
         "Review command usage",
         ["arc", "review", "merge-method", "resolve", "--help"],
       ),
@@ -795,7 +801,7 @@ export async function handleReviewMergeMethodResolve(
     if (root === null) throw new Error("Merge-method resolution must run inside an ARC project.");
     const configuredMethod = await dependencies.readConfiguredMethod(root);
     dependencies.write(`${JSON.stringify(MergeMethodResolveResultSchema.parse(
-      await dependencies.resolve(configuredMethod, stackPosition),
+      await dependencies.resolve(configuredMethod, stackPosition, options.base),
     ))}\n`);
   } catch (error) {
     dependencies.write(`${JSON.stringify(MergeMethodResolveResultSchema.parse({
@@ -812,7 +818,7 @@ export async function handleReviewMergeMethodResolve(
       remedy: spineRemedy(
         "The configured merge method must come from readable project and repository policy.",
         "Run from the target ARC project after repairing its configuration, then re-run",
-        mergeMethodResolveArgv(stackPosition),
+        mergeMethodResolveArgv(stackPosition, options.base),
       ),
     }))}\n`);
     dependencies.setExitCode(1);
@@ -1389,7 +1395,15 @@ export const reviewCommandInputPolicyDeclarations = [
   {
     commandPath: "review merge-method resolve",
     aliases: [],
-    sites: [declareCliOptionSite("stack-position", {
+    sites: [declareCliOptionSite("base", {
+      acquisition: "optional",
+      schemaOwnership: "owned",
+      schemaField: "base",
+      cancellation: "not-applicable",
+      automation: { noInput: "preserve-absent", flags: ["--base <branch>"], acceptedSyntax: ["--base <branch>"] },
+      mutationBoundary: "merge-method policy resolution",
+      subprocess: "none",
+    }), declareCliOptionSite("stack-position", {
       acquisition: "safe-default",
       schemaOwnership: "owned",
       schemaField: "stackPosition",

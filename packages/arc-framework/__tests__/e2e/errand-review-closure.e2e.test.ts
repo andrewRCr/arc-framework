@@ -50,6 +50,19 @@ it("passes on what the close it ran left behind", async () => {
   expect(close.notice).toContain(`Review cleanup left 1 clone-local review record(s) for ${slug}`);
 }, scenarioTimeout);
 
+it("refuses an Errand's approved method when the target branch forbids it", async () => {
+  const f = await errand(false, undefined, undefined, false, 8, { reviewOff: true });
+  const approved = await approval(f);
+  const blocked = await f.cli(mergeArgv, approved, { ARC_TEST_BRANCH_LINEAR_HISTORY: "1" });
+  const result = JSON.parse(blocked.stdout);
+  expect(result, blocked.stderr).toMatchObject({ state: "operation-failed", reason: "merge-method-resolution-failed",
+    continuation: { kind: "remedy", remedy: { argv: ["arc", ...mergeArgv], stdin: approved } } });
+  expect(blocked.exitCode).toBe(1);
+  expect(await f.host.merges()).toEqual([]);
+  const { argv, stdin } = result.continuation.remedy;
+  expect(readResult(await f.cli(argv.slice(1), stdin), 0)).toMatchObject({ state: "merged" });
+}, scenarioTimeout);
+
 /** read the Errand's merge ask and its waiter at one head, as the session does before and after approval */
 async function checksAtAsk(f: Fixture, headSha: string) {
   const status = readResult(await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]), 0);

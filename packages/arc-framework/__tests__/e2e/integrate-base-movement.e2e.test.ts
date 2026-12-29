@@ -50,6 +50,7 @@ import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/p
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import type { OwnerIdentity } from "../../src/lib/store/identity.js";
 import { withResultJson } from "../helpers/review-result-reading.js";
+import { githubBranchWithoutClassicRules } from "../helpers/github-branch-rules.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -120,9 +121,12 @@ const runGit = (...args) => require("node:child_process").execFileSync(git,
   ["--git-dir", ${JSON.stringify(remote)}, ...args], { encoding: "utf8" }).trim();
 const args = process.argv.slice(2);
 const command = args.slice(0, 2).join(" ");
+const classicRules = command === "api graphql" && args.includes("branch=main");
+const rulesets = command === "api --paginate" && args.includes("repos/${REPOSITORY}/rules/branches/main?per_page=100");
 const read = file => fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "";
 // every host read, one line each, so a case can count what one command asked of the host
-fs.appendFileSync(${JSON.stringify(join(repository, ".arc-fixture", "host-calls"))}, command + "\\n");
+fs.appendFileSync(${JSON.stringify(join(repository, ".arc-fixture", "host-calls"))},
+  (classicRules ? "classic branch rules" : rulesets ? "branch rulesets" : command) + "\\n");
 const head = read(${JSON.stringify(headFile)});
 const base = runGit("rev-parse", "refs/heads/main");
 const mergedFile = ${JSON.stringify(mergedFile)};
@@ -149,17 +153,21 @@ else if (command === "api repos/${REPOSITORY}/pulls/${PULL_REQUEST}") {
   const mergeable = read(${JSON.stringify(join(repository, ".arc-fixture", "mergeable"))}) !== "false";
   print({ number: ${PULL_REQUEST}, state: merged === "" ? "open" : "closed", merged: merged !== "", draft: false,
     head: headCoordinate(${JSON.stringify(HEAD_REF)}, head), base: baseCoordinate,
-    merge_commit_sha: merged || ${JSON.stringify(testMerge)}, mergeable: merged === "" ? mergeable : null });
+    merge_commit_sha: merged || ${JSON.stringify(testMerge)}, mergeable: merged === "" ? mergeable : null,
+    mergeable_state: mergeable ? "clean" : "dirty", rebaseable: mergeable });
 }
-else if (command === "api repos/${REPOSITORY}/branches/main") print({});
+else if (command === "api repos/${REPOSITORY}/branches/main") print({ protected: false });
 else if (command === "api repos/${REPOSITORY}/commits/${testMerge}") {
   const testBase = read(${JSON.stringify(join(repository, ".arc-fixture", "test-base"))}) || base;
   print({ parents: [{ sha: testBase }, { sha: head }] });
 }
 else if (landed !== null && command === "api repos/${REPOSITORY}/pulls/" + landed.number)
   print({ number: landed.number, state: "closed", merged: true, draft: false, mergeable: true,
+    mergeable_state: "clean", rebaseable: true,
     merge_commit_sha: landed.headRefOid, head: headCoordinate(landed.headRefName, landed.headRefOid), base: baseCoordinate });
+else if (rulesets) print(process.env.ARC_TEST_BRANCH_LINEAR_HISTORY === "1" ? [[{ type: "required_linear_history" }]] : [[]]);
 else if (command === "api --paginate") print([[]]);
+else if (classicRules) print(${JSON.stringify(githubBranchWithoutClassicRules)});
 else if (command === "api graphql") {
   const decision = read(${JSON.stringify(join(repository, ".arc-fixture", "review-decision"))});
   print({ data: { repository: { pullRequest: { reviewDecision: decision === "" ? null : decision,
@@ -593,6 +601,33 @@ it.runIf(onStore())("guards checkpoint, publication and approved merge replay ag
 }, 120_000);
 
 describe("the window between a minted handle and the merge that consumes it", () => {
+  it("refuses a method the target branch forbids before asking for approval", async () => {
+    const fixture = await publishedAtLanding();
+    const { repository, env } = fixture;
+    const restricted = { ...env, ARC_TEST_BRANCH_LINEAR_HISTORY: "1" };
+    const blocked = await runCheckpoint(fixture, restricted);
+    expect(blocked).toMatchObject({ state: "blocked", nextAction: "stop", reason: "merge-method-blocked",
+      payload: { mergeMethod: { reason: "method-disallowed" } },
+      remedy: { argv: ["arc", "review", "merge-method", "resolve", "--base", "main"] } });
+    const checkpointRetry = (blocked["remedy"] as { argv: string[] }).argv;
+    const resolved = await runArc(checkpointRetry.slice(1), repository, { env });
+    expect(JSON.parse(resolved.stdout), resolved.stderr).toMatchObject({ state: "validated", method: "merge" });
+  }, 60_000);
+
+  it("refuses an approved method the target branch has since forbidden", async () => {
+    const fixture = await publishedAtLanding();
+    const { repository, env } = fixture;
+    const restricted = { ...env, ARC_TEST_BRANCH_LINEAR_HISTORY: "1" };
+    const handle = await mintHandle(fixture);
+    const merged = await runMerge(fixture, handle, restricted);
+    expect(merged).toMatchObject({ state: "invalidated", reason: "merge-method-moved",
+      payload: { mergeMethod: { reason: "method-disallowed" } },
+      remedy: { argv: ["arc", "review", "merge-method", "resolve", "--base", "main"] } });
+    const mergeRetry = (merged["remedy"] as { argv: string[] }).argv;
+    const retried = await runArc(mergeRetry.slice(1), repository, { env: restricted });
+    expect(JSON.parse(retried.stdout), retried.stderr).toMatchObject({ state: "blocked", reason: "method-disallowed" });
+  }, 60_000);
+
   it.runIf(onStore())("asks for the base deletion at the approved head and keeps its handle", async () => {
     const fixture = await publishedAtLanding({ reviewed: true, branchPaths: ["src/other.ts"] });
     const { repository } = fixture;
@@ -930,13 +965,18 @@ describe.runIf(onStore())("the checkpoint's own base merge for a singleton", () 
     expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", reviewFacts: {
       closure: { state: "closed" }, landingFixes: { state: "read", fixes: [] },
       hostReview: { state: "changes-requested", blockingReviews: [{ reviewId: 77, author: "reviewer", commitSha: merged }] } } });
-    expect({ checks: asked.filter(call => call === "pr checks").length, review: asked.filter(call => call === "api graphql").length },
-      "one observation of the head's checks and the host's review").toEqual({ checks: 1, review: 1 });
+    const readCounts = (log: string[]) => {
+      const count = (command: string) => log.filter(call => call === command).length;
+      return { checks: count("pr checks"), review: count("api graphql"),
+        classicRules: count("classic branch rules"), rulesets: count("branch rulesets"),
+        branches: count(`api repos/${REPOSITORY}/branches/main`) };
+    };
+    expect(readCounts(asked)).toEqual({ checks: 1, review: 1, classicRules: 1, rulesets: 2, branches: 2 });
     const handle = (ready["payload"] as { checkpointHandle: string }).checkpointHandle;
     await writeFile(calls, "");
     expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged" });
-    expect((await readFile(calls, "utf8")).split("\n").filter(call => call === "pr checks"), "the merge reads the checks once")
-      .toHaveLength(1);
+    expect(readCounts((await readFile(calls, "utf8")).split("\n")))
+      .toMatchObject({ checks: 1, classicRules: 1, rulesets: 2, branches: 2 });
   }, 120_000);
 });
 

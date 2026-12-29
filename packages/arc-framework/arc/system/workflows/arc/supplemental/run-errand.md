@@ -340,8 +340,8 @@ pass for the same content counts. Save each result as it arrives, for [the landi
 
 5. **Settle the final head.** Send the request with `"errandAct": "merge"`. `act-ready / request-approval` prints the
    merge request for this exact claim, pull request and head, and gives the last observed base as `baseTipSha`. Fill in
-   its `mergeMethod` with the `method` and `policyFingerprint` that `arc review merge-method resolve` returns as
-   `validated / use-method`; `blocked / stop` stops.
+   its `mergeMethod` with the `method` and `policyFingerprint` that `arc review merge-method resolve --base <branch>`
+   returns as `validated / use-method` for the target branch; `blocked / stop` stops.
 
    An Errand is exempt from design-unit composition products. **Never infer that exemption from absent or malformed
    design-unit state** · `[invariant]`; a missing or contradictory Errand identity stops.

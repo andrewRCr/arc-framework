@@ -238,7 +238,7 @@ export function createErrandMergeDependencies(input: {
     refreshTarget: (target) => common.refreshTarget(target),
     observeChecks: (target) => common.observeChecks(target, false),
     observeHostRuns: (headSha, checks) => observeHostRunTrees({ exec: input.exec, cwd: input.cwd, headSha, checks }),
-    resolveMergeMethod: async (repository) => common.resolveMergeMethod(repository, "non-delivery"),
+    resolveMergeMethod: async (repository, baseRef) => common.resolveMergeMethod(repository, "non-delivery", baseRef),
     readFinalPlan: async (target, admissionOverride) => {
       const config = await readConfigSettings(input.cwd);
       const [drift, observedTarget] = await Promise.all([

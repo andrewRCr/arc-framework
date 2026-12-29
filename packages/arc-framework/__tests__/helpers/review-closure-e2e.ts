@@ -12,6 +12,7 @@ import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { continuation, localPrepareRequest, type LocalPreparePayload } from "./review-protocol.js";
 import { printedRespond } from "./printed-respond.js";
+import { githubBranchWithoutClassicRules } from "./github-branch-rules.js";
 
 /** construct historical Candidate bytes for the exact stored owner */
 export function olderCandidate(owner: OwnerIdentity, attestedBy: string, baseRevision: string) {
@@ -82,17 +83,21 @@ else if (command === "pr checks") print(runs.map(run => ({ name: run.name, state
   : run.conclusion === "success" ? "pass" : "fail",
   link: "https://github.com/" + repository + "/actions/runs/" + run.id + "/job/" + (run.id + 1000) })));
 else if (command === "api repos/" + repository) print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
-else if (command === "api repos/" + repository + "/branches/main") print({});
+else if (command === "api repos/" + repository + "/branches/main") print({ protected: false });
 else if (command === "api repos/" + repository + "/commits/" + testMerge) print({ parents: [{ sha: base }, { sha: head }] });
 else if (command === "api repos/" + repository + "/pulls/${pull}") print({ number: ${pull}, state: merged || closed ? "closed" : "open",
   merged: Boolean(merged), draft: false, head: { ref: branch, sha: head, repo: { full_name: repository } },
-  base: { ref: "main", sha: base, repo: { full_name: repository } }, merge_commit_sha: merged || testMerge, mergeable: true });
+  base: { ref: "main", sha: base, repo: { full_name: repository } }, merge_commit_sha: merged || testMerge, mergeable: true,
+  mergeable_state: "clean", rebaseable: true });
 else if (stackTip && command === "api repos/" + repository + "/pulls/" + stackTip.pull) print({
   number: stackTip.pull, state: "open", merged: false, draft: false,
   head: { ref: stackTip.branch, sha: git("rev-parse", "refs/heads/" + stackTip.branch), repo: { full_name: repository } },
-  base: { ref: branch, sha: head, repo: { full_name: repository } }, mergeable: true,
+  base: { ref: branch, sha: head, repo: { full_name: repository } }, mergeable: true, mergeable_state: "clean", rebaseable: true,
 });
+else if (command === "api graphql" && args.includes("branch=main")) print(${JSON.stringify(githubBranchWithoutClassicRules)});
 else if (stackTip && command === "api graphql") print({ data: { repository: { pullRequest: { reviewDecision: null } } } });
+else if (command === "api --paginate" && args.includes("repos/" + repository + "/rules/branches/main?per_page=100"))
+  print(process.env.ARC_TEST_BRANCH_LINEAR_HISTORY === "1" ? [[{ type: "required_linear_history" }]] : [[]]);
 else if (command === "api --paginate") print(runs !== null && args.some(arg => arg.includes("/actions/runs?"))
   ? [{ workflow_runs: runs }] : [[]]);
 else if (command === "api repos/" + repository + "/pulls/${pull}/merge") {

@@ -6,6 +6,8 @@ import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import type { GitExec } from "../../../lib/git/exec.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { reviewContinuation } from "../core/review-continuation.js";
+import { mergeMethodResolveArgv } from "../merge-method.js";
+import { renderRemedyArgument } from "../../integration/spine-refusal.js";
 import { changeRequestOpenContinuation, resolveChangeRequest } from "../change-request.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
@@ -128,13 +130,14 @@ export async function readErrandDifferenceRoute(input: Invocation & Pick<ReviewS
 function errandMergeContinuation(input: { slug: string; claimId: string; branch: string; baseRef: string;
   target: Request["target"] }) {
   const { slug, claimId, branch, baseRef, target } = input;
+  const resolver = mergeMethodResolveArgv("non-delivery", baseRef).map(renderRemedyArgument).join(" ");
   return reviewContinuation({ invariant: "Review is closed for the merge of this head.",
     correction: "With the Owner's approval, merge it", argv: ["arc", "errand", "merge", slug, "-", "--json"],
     stdin: { schemaVersion: 1, identity: { slug, claimId, branch, generation: `errand-v1/${slug}/${claimId}` },
       approvedTarget: { repository: target.repository, pullRequest: target.pullRequest, baseRef, headRef: branch,
         headSha: target.headSha }, lane: "reviewed" },
     supply: [{ path: ["mergeMethod"],
-      detail: "The method and policyFingerprint that `arc review merge-method resolve` returns as validated." }] });
+      detail: `The method and policyFingerprint that \`${resolver}\` returns as validated.` }] });
 }
 
 /**
