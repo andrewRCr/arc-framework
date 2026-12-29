@@ -14,7 +14,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import support
-from evals.harness import arcbuild, batch, codingtool, passages, prepare, refusal, runner, scenario, slipcheck
+from evals.harness import arcbuild, batch, codingtool, passages, prepare, refusal, runner, sandbox, scenario, slipcheck
 from evals.harness import toolset, validity, workfolder
 
 FACT = "The west shelf cannot hold more than twenty books all at once."
@@ -110,11 +110,11 @@ class BatchTests(unittest.TestCase):
     def kinds(self):
         return [row.get("verdict") for row in self.records()]
 
-    def write_use(self, folder, role, use=1, limit=False):
+    def write_use(self, folder, role, use=1, limit=False, model=None):
         record = folder / role / "home/.claude/projects/shelf/dialog.jsonl"
         record.parent.mkdir(parents=True, exist_ok=True)
         # the pin writes one assistant line per block, as in the session tests
-        row = dict(type="assistant", message=dict(id=folder.name + role, model=codingtool.MODELS[role],
+        row = dict(type="assistant", message=dict(id=folder.name + role, model=model or codingtool.MODELS[role],
                    content=[dict(type="text", text="A shelf.")], usage=dict(input_tokens=use)))
         rows = [dict(type="user", message=dict(content="Opening.")), row]
         if limit:
@@ -142,7 +142,7 @@ class BatchTests(unittest.TestCase):
     def score(self, folder, scenario, **kwargs):
         self.scores.append(folder)
         score = folder / "score.json"
-        score.write_text("{}")
+        score.write_text('{"checks":{"pass":true}}')
         return score
 
     def script(self, *outcomes):
@@ -396,7 +396,7 @@ class BatchTests(unittest.TestCase):
     def test_left_out_trial_is_missing(self):
         def score(folder, scenario, **kwargs):
             self.scores.append(folder)
-            (folder / "score.json").write_text(json.dumps({"left_out": "The failure never showed" if
+            (folder / "score.json").write_text(json.dumps({"checks": {}, "left_out": "The failure never showed" if
                                                            len(self.scores) == 1 else None}))
         self.actions = batch.Actions(self.attempt, self.slip, score)
         self.start()
@@ -450,7 +450,7 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(self.turns, [])
 
     def test_prepared_hidden_fact_refuses_entire_batch(self):
-        other = self.make("other")
+        other = self.make("other", SETTINGS + "solo=true\n")
         (other / "person.toml").write_text(f'persona="Person"\ngoal="Agree"\nrules=[]\nturn_limit=2\n'
                                          f'[facts.cap]\ntext="{FACT}"\ntrigger="Ask about capacity."\n')
         (self.prepared / "clue").write_text(FACT)
@@ -506,12 +506,12 @@ class BatchTests(unittest.TestCase):
     def text_fixture(self):
         line = "Check the ledger against the stored record before reporting this interruption."
         (self.prepared / "rules.md").write_text(
-            f"Keep this line.\n{line}\nKeep this line.\nSecond unique line.\nKeep this line.\n")
+            f"Keep this line.\n{line}\nKeep this line.\nThen name both of them in the report.\nKeep this line.\n")
         (self.prepared / "other.md").write_text("Set the total against the stored record before reporting the week.\n")
         listing = self.repo / "evals/texts/passage.toml"
         listing.parent.mkdir(exist_ok=True)
         listing.write_text('[[passages]]\nname="ledger"\nfile="rules.md"\n'
-                           'first="Check the ledger"\nlast="Second unique line."\n')
+                           'first="Check the ledger"\nlast="Then name both of them in the report."\n')
         return listing, line
 
     def test_exact_passage_and_refusals(self):
@@ -538,6 +538,14 @@ class BatchTests(unittest.TestCase):
         self.assertIn(f"extra.md: {line}", batch.show("example"))
         self.assertEqual(len(self.scores), 3)
 
+    def test_short_line_is_no_sign_of_a_passage(self):
+        listing, line = self.text_fixture()
+        path = self.prepared / "rules.md"
+        path.write_text(path.read_text().replace(line, f"{line}\n    return"))
+        windows = passages.apply(self.prepared, listing, cut=False)["windows"]
+        self.assertEqual(passages.reasons("cut", windows, ["1\t    return"]), ())
+        self.assertEqual(passages.reasons("cut", windows, [f"2\t{line}"]), ("Session received cut text (ledger)",))
+
     def test_version_retry(self):
         listing, line = self.text_fixture()
         self.prepared.with_name("text.json").write_text(json.dumps(passages.apply(self.prepared, listing, cut=False)))
@@ -549,11 +557,11 @@ class BatchTests(unittest.TestCase):
                 correct = kw["repeat"] == 3 or kw["repeat"] == 1 and folder.name.endswith("2")
                 chunks = ["1\tKeep this line.", "9\t" + (self.prepared / "other.md").read_text()]
                 if mode == "keep" and correct:
-                    chunks = [f"2\t{line}", "3\tKeep this line.\n4\tSecond unique line."]
+                    chunks = [f"2\t{line}", "3\tKeep this line.\n4\tThen name both of them in the report."]
                 path, = (folder / "agent/home").rglob("*.jsonl")
                 saved = path.read_text().splitlines(keepends=True)
                 if not correct and mode == "cut":
-                    chunks = ["4\tSecond unique line."]
+                    chunks = ["4\tThen name both of them in the report."]
                     path = path.with_suffix("") / "subagents" / "agent-read.jsonl"
                     path.parent.mkdir(parents=True)
                     saved = []
@@ -598,22 +606,23 @@ class BatchTests(unittest.TestCase):
                   + SETTINGS.replace("trials = 3", "trials = 10") + kept
                   + SETTINGS[SETTINGS.index("[versions."):].replace("versions.plain", "versions.cut")
                   + kept.replace("keep", "cut"))
-        self.save()
+        commit = self.save()
 
         def score(folder, spec, **kw):
             (folder / "score.json").write_text(json.dumps(dict(checks={"pass": True},
                 left_out=folder.is_relative_to(self.location) and folder.parent.name == "0018")))
 
         actions = batch.Actions(self.attempt, self.slip, score)
-        self.start("shelf", name="absent", actions=actions)
+        with self.assertRaisesRegex(refusal.Refusal, "run full"):
+            self.start("shelf", name="absent", actions=actions)
+        self.start("shelf", name="absent", actions=actions, rehearsal=True)
         self.assertIn("counts only", batch.read("absent"))
         self.start("full", name="earlier", actions=actions)
-        settings = self.default / "scenario.toml"
-        original_terms = settings.read_text()
-        settings.write_text(original_terms.replace("steps = 20", "steps = 21"))
-        with self.assertRaisesRegex(refusal.Refusal, "terms differ from its gate"):
-            self.start("shelf", name="unequal", actions=actions, rehearsal=True)
-        settings.write_text(original_terms)
+        (self.default / "rule.md").write_text("Different rule")
+        self.save()
+        with self.assertRaisesRegex(refusal.Refusal, "passed gate on its own terms .*new batch name"):
+            self.start("shelf", name="unequal", actions=actions, commit=commit)
+        self.git("reset", "--hard", "HEAD^")
         self.start("shelf", actions=actions)
         self.assertIn("earlier:full", batch.read("example"))
         self.assertIn("counts only", batch.read("example"))
@@ -719,3 +728,271 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(self.kinds().count("void"), 3)
         self.assertIn("three void", batch.show("example").lower())
         self.assertEqual(self.scores, [])
+
+    def test_mixed_models_even_when_left_out(self):
+        self.make("shelf", 'kind="screen"\n' + SETTINGS)
+        self.save()
+
+        def score(folder, spec, **kw):
+            excluded = folder.parent.name == "0002"
+            self.write_use(folder, "judge", model="other-judge" if excluded else None)
+            (folder / "score.json").write_text(json.dumps(
+                dict(checks={"pass": False}, left_out="Excluded by the mark" if excluded else None)))
+
+        self.start(actions=batch.Actions(self.attempt, self.slip, score))
+        self.assertIn("counts only", batch.read("example"))
+        self.assertEqual(self.records()[-1]["models"]["judge"], ["other-judge"])
+
+    def test_unusable_score_is_missing(self):
+        self.make("shelf", 'kind="screen"\n' + SETTINGS)
+        self.save()
+
+        self.start()
+        target = next(self.location.rglob("score.json"))
+        target.unlink()
+        self.assertIn("2 right, 0 wrong, 1 missing", batch.read("example"))
+        for saved in (b"{", b'{"checks":{"pass":1}}'):
+            target.write_bytes(saved)
+            self.assertIn("2 right, 0 wrong, 1 missing", batch.read("example"))
+
+    def test_changed_mark_or_rule_is_a_lead(self):
+        self.make("shelf", 'kind="screen"\n' + SETTINGS)
+        self.save()
+
+        self.start()
+        for name in ("mark.md", "rule.md"):
+            document = self.default / name
+            document.write_text("Changed terms")
+            result = batch.read("example")
+            self.assertIn("lead", result)
+            self.assertNotIn("candidate to cut", result)
+            document.write_text("")
+
+    def test_drop_sweeps_undecided(self):
+        with patch.object(validity, "sweep", side_effect=OSError("Interrupted sweep")):
+            self.start()
+        location = next(self.location.rglob("attempt.json")).parent
+        spill = location / "spill"
+        spill.write_text("fictional-batch-token")
+        with (patch.dict(os.environ, ARC_EVALS_TOKEN_FILE=""),
+              self.assertRaisesRegex(refusal.Refusal, "drop example shelf")):
+            batch.drop("example", "shelf", reason="Withdraw")
+        self.assertTrue(spill.exists())
+        batch.drop("example", "shelf", reason="Withdraw")
+        self.assertFalse(spill.exists())
+        self.assertIn("1 tokens", batch.show("example"))
+
+    def test_resume_searches_a_run_that_its_terms_hold_back(self):
+        with patch.object(validity, "sweep", side_effect=OSError("Interrupted sweep")):
+            self.start()
+        spill = next(self.location.rglob("attempt.json")).with_name("spill")
+        spill.write_text("fictional-batch-token")
+        (self.default / "rule.md").write_text("Changed")
+        self.resume()
+        self.assertEqual((len(self.turns), spill.exists()), (1, False))
+
+    def test_odd_record_does_not_stop_the_token_search(self):
+        with patch.object(validity, "sweep", side_effect=OSError("Interrupted sweep")):
+            self.start()
+        location = next(self.location.rglob("attempt.json")).parent
+        with next(location.rglob("*.jsonl")).open("a") as stream:
+            stream.write('{"type":"assistant","message":{"id":"odd","model":"fixture","content":[null]}}\n')
+        (location / "spill").write_text("fictional-batch-token")
+        batch.drop("example", "shelf", reason="Withdraw")
+        self.assertFalse((location / "spill").exists())
+
+    def test_unsaved_deletion_leaves_nothing_to_judge(self):
+        folder = self.location / "try-0001"
+        row = self.attempt(folder, scenario="shelf", case=None, version="plain", repeat=1, run="shelf",
+                           scenario_commit="", stop=lambda: None)
+        (folder / "spill").write_text("fictional-batch-token")
+        saves = [None, OSError("No space left on device"), KeyboardInterrupt]
+        with patch.object(batch, "_write", side_effect=saves), self.assertRaises(KeyboardInterrupt):
+            batch._audit(folder, row, token=b"fictional-batch-token")
+        self.assertEqual([(folder / name).exists() for name in ("spill", "attempt.json")], [False, False])
+
+    def test_full_disk_does_not_stop_the_token_search(self):
+        def spilled(folder, **kw):
+            row = self.attempt(folder, **kw)
+            for name in ("one", "two"):
+                (folder / name).write_text("fictional-batch-token")
+            return row
+
+        write = batch._write
+
+        def full(path, value):
+            if path.name.startswith("try-"):
+                raise OSError("No space left on device")
+            write(path, value)
+
+        with patch.object(batch, "_write", side_effect=full):
+            self.start(actions=batch.Actions(spilled, self.slip, self.score))
+        self.assertEqual([*self.location.rglob("one"), *self.location.rglob("two")], [])
+        self.assertIn("No space left", batch.show("example"))
+        self.resume()
+        self.assertEqual(self.kinds(), ["cut short"] + ["valid"] * 3)
+
+    def test_helper_files_are_swept(self):
+        def slip(record, facts, *, folder, **kw):
+            self.write_use(folder, "slip", use=2)
+            if folder.parent.name == "try-0001":
+                (folder / "late").write_text("fictional-batch-token")
+            return slipcheck.SlipResult()
+
+        def score(folder, spec, **kw):
+            self.write_use(folder, "judge", use=4)
+            self.score(folder, spec, **kw)
+            (folder / "late").write_text("fictional-batch-token")
+
+        self.start(cap=4, actions=batch.Actions(self.attempt, slip, score))
+        self.assertEqual(self.kinds(), ["void", "void"])
+        self.assertEqual(list(self.location.rglob("late")), [])
+        self.assertEqual(list(self.location.rglob("score.json")), [])
+        self.assertIn("10 tokens", batch.show("example"))
+
+    def test_slip_limit_leaves_trial_undecided(self):
+        def limited(record, facts, *, folder, **kw):
+            self.write_use(folder, "slip", limit=True)
+            return slipcheck.SlipResult(usage_limit=True)
+
+        self.start(actions=batch.Actions(self.attempt, limited, self.score))
+        self.assertEqual(self.kinds(), [None])
+        self.resume()
+        self.assertEqual(self.kinds(), ["valid"] * 3)
+
+    def test_first_trial_waits_for_held_run(self):
+        other = self.make("other")
+        self.save()
+        self.start("shelf", "other", first_trial=True, cap=1)
+        rule = other / "rule.md"
+        rule.write_text("Temporarily changed")
+        self.resume(cap=100)
+        self.assertIn("terms differ", batch.show("example"))
+        rule.write_text("")
+        self.resume()
+        self.assertEqual([t[0] for t in self.turns], ["shelf", "other"])
+        self.assertIn("First trial", batch.show("example"))
+
+    def test_resume_recovers_linked_scores_on_changed_terms(self):
+        self.linked()
+        self.start()
+        saved = self.location / "batch.json"
+        saved.write_text(saved.read_text().replace('"status": "complete"', '"status": "open"'))
+        for result in self.location.rglob("result.json"):
+            result.unlink()
+        path = next(self.location.rglob("reader/try-0001/attempt.json")).parent
+        self.write_use(path, "judge", use=7)
+        (self.default / "rule.md").write_text("Changed")
+        self.resume()
+        self.assertEqual(len(self.scores), 6)
+        row = json.loads((path / "attempt.json").read_text())
+        self.assertEqual(row["tokens"]["judge"]["new_input"], 7)
+        self.assertEqual(row["models"]["judge"], [codingtool.MODELS["judge"]])
+        self.assertEqual(len(list(self.location.rglob("result.json"))), 6)
+        self.assertEqual(self.state()["runs"]["shelf"]["status"], "complete")
+
+    def test_impossible_settings_refused(self):
+        self.text_fixture()
+        settings = 'kind="screen"\n' + SETTINGS
+        for invalid, field in ((SETTINGS.replace("single_message", "no_such_stop"), "allowed_stops"),
+                               (SETTINGS.replace("single_message", "stop_token"), "allowed_stops"),
+                               (settings + 'keep="evals/texts/passage.toml"\n', "cut"),
+                               (settings.replace("arc = false", "arc = true"), "cut"),
+                               (SETTINGS.replace("= 10", "= 9"), "turn_seconds")):
+            self.make("shelf", invalid)
+            with self.subTest(field=field), self.assertRaisesRegex(refusal.Refusal, field):
+                scenario.load(self.default)
+
+    def test_scripted_openings_resolve_and_guard_facts(self):
+        settings = ('cases=["red"]\n' + SETTINGS.replace('opening = "Describe the shelf."',
+                    'opening=["{case}: {request}", "Repeat {request}"]\nsolo=true')
+                    .replace('["single_message"]', '["script_exhausted"]'))
+        self.make("shelf", settings)
+        with self.assertRaisesRegex(refusal.Refusal, "request"):
+            scenario.load(self.default)
+        with (self.default / "scenario.toml").open("a") as stream:
+            stream.write('\n[requests]\nred="Count books."\n')
+        delivered = []
+
+        def play(folder, **kw):
+            delivered.append(kw["opening"])
+            return self.attempt(folder, **kw)
+
+        self.start(rehearsal=True, cap=1, actions=batch.Actions(play, self.slip, self.score))
+        self.assertEqual(delivered, [["red: Count books.", "Repeat Count books."]])
+        (self.default / "person.toml").write_text('persona="Person"\ngoal="Agree"\nrules=[]\nturn_limit=2\n'
+                                                f'[facts.cap]\ntext="{FACT}"\ntrigger="Ask about capacity."\n')
+        self.make("shelf", settings + f'\n[requests]\nred="{FACT}"\n')
+        with self.assertRaisesRegex(refusal.Refusal, "Hidden text.*opening"):
+            self.start(name="leak", rehearsal=True)
+
+    def test_ignored_inputs_and_links_refused(self):
+        ignored = self.default / "local.log"
+        (self.repo / ".gitignore").write_text("*.log\n__pycache__/\n")
+        self.save()
+        ignored.touch()
+        with self.assertRaisesRegex(refusal.Refusal, ignored.name):
+            self.start()
+        ignored.unlink()
+        cache = self.default / "__pycache__"
+        cache.mkdir()
+        (cache / "answers.txt").touch()
+        with self.assertRaisesRegex(refusal.Refusal, "answers.txt"):
+            self.start()
+        (cache / "answers.txt").rename(cache / "scorer.cpython-314.pyc")
+        self.start(name="compiled")
+        link = self.default / "linked.py"
+        link.symlink_to(self.default / "prepare.py")
+        self.save()
+        with self.assertRaisesRegex(refusal.Refusal, link.name):
+            self.start()
+        scorer = self.default / "scorer.py"
+        scorer.unlink()
+        scorer.symlink_to(self.root / "outside.py")
+        (self.root / "outside.py").touch()
+        with self.assertRaisesRegex(refusal.Refusal, scorer.name):
+            scenario.load(self.default)
+
+    def test_read_and_show_labels_and_safe_scorer(self):
+        self.make("shelf", 'kind="screen"\n' + SETTINGS)
+        self.save()
+        self.start(rehearsal=True, cap=1)
+        self.assertIn("1 of 3", batch.show("example"))
+        batch.drop("example", "shelf", reason="Withdraw this run")
+        result = batch.read("example")
+        self.assertIn("Withdraw this run", result)
+        self.assertIn("1 right, 0 wrong, 2 missing", result)
+        self.assertTrue(all("Rehearsal" in line and "decides nothing" in line for line in result.splitlines()))
+        self.start(name="complete")
+        (self.default / "scorer.py").write_text("raise AssertionError('Changed scorer ran')")
+        result = batch.read("complete")
+        self.assertIn("scorer.py has changed since this run, so its kept scores are read as they are", result)
+        self.assertIn("candidate to cut", result)
+
+    def test_rehearsed_findings_say_so(self):
+        (self.default / "scorer.py").write_text("def findings(scores, folder, accepted): return {'findings': 0}\n")
+        self.save()
+        for rehearsal in (True, False):
+            name = f"rehearsal-{rehearsal}"
+            self.start(name=name, rehearsal=rehearsal)
+            result = json.loads(batch.review_findings(name, "shelf", self.root / name))
+            self.assertEqual(result.get("rehearsal"), "decides nothing" if rehearsal else None)
+
+    def test_split_passage_and_full_duplicate(self):
+        listing, line = self.text_fixture()
+        windows = passages.apply(self.prepared, listing, cut=False)["windows"]
+        shown = [line, "Keep this line.\nThen name both of them in the report."]
+        self.assertEqual(passages.reasons("keep", windows, shown), ())
+        (self.prepared / "duplicate").write_text(f"{line}\nKeep this line.\nThen name both of them in the report.")
+        with self.assertRaisesRegex(ValueError, "ledger"):
+            passages.apply(self.prepared, listing, cut=True)
+
+    def test_sandbox_check_before_start_and_resume(self):
+        bad = refusal.Refusal("Cannot nest", "Fix sandbox")
+        with patch.object(sandbox, "check", side_effect=bad), self.assertRaisesRegex(refusal.Refusal, "Cannot nest"):
+            self.start()
+        self.assertFalse((self.location / "batch.json").exists())
+        self.start(cap=1)
+        with patch.object(sandbox, "check", side_effect=bad), self.assertRaisesRegex(refusal.Refusal, "Cannot nest"):
+            self.resume()
+        self.assertEqual(len(self.turns), 1)

@@ -42,6 +42,16 @@ def _read(path: Path, default=None):
         return default
 
 
+def _score(path: Path) -> dict | None:
+    if _read(path / "attempt.json", {}).get("scoring"):
+        return None
+    with suppress(OSError, ValueError):
+        score = _read(path / "score.json")
+        if isinstance(score, dict) and isinstance(score.get("checks"), dict):
+            return score
+    return None
+
+
 def _write(path: Path, value: dict) -> None:
     pending = path.with_suffix(".tmp")
     pending.write_text(json.dumps(value, indent=2) + "\n")
@@ -103,7 +113,7 @@ def _digest(path: Path) -> str | None:
         return f"{path.stat().st_mode:o}:{hashlib.file_digest(stream, 'sha256').hexdigest()}"
 
 
-def _terms(spec: scenario.Scenario, ref: str, *, rehearsal: bool, time_limit: float) -> dict:
+def _terms(spec: scenario.Scenario, ref: str, *, rehearsal: bool, time_limit: float, case: str | None) -> dict:
     repo = workfolder.REPOSITORY
     paths = [str(path.relative_to(repo)) for path in spec.own_files]
     lock = str(toolset.LOCK.relative_to(repo))
@@ -117,6 +127,16 @@ def _terms(spec: scenario.Scenario, ref: str, *, rehearsal: bool, time_limit: fl
         raise Refusal(f"Uncommitted changes in {names}", f"git status -- {shlex.join([*paths, lock])}")
     tracked = _git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *paths)
     files = {path: _digest(repo / path) for path in tracked.split("\0") if path}
+    if not rehearsal:
+        ignored = _git("ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", *paths)
+        for name in ignored.split("\0"):
+            cache = "__pycache__" in Path(name).parts and name.endswith(".pyc")
+            if name and (not cache or (repo / name).is_symlink()):
+                raise Refusal(f"Ignored scenario input {name}", f"git status --ignored -- {shlex.quote(name)}")
+        for start in spec.own_files:
+            if link := next((p for p in (start, *start.rglob("*")) if p.is_symlink()), None):
+                raise Refusal(f"Symbolic link in scenario inputs: {link.relative_to(repo)}",
+                              f"ls -ld -- {shlex.quote(str(link))}")
     terms = {"commit": _git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"),
              "scenario files": files, "lock file": _digest(toolset.LOCK), "models": codingtool.MODELS.copy()}
     if spec.kind in ("gate", "comparison"):
@@ -124,11 +144,15 @@ def _terms(spec: scenario.Scenario, ref: str, *, rehearsal: bool, time_limit: fl
         skip = {*spec.documents.values(), spec.scorer, spec.folder / "scenario.toml"}
         inputs = {str((repo / p).relative_to(spec.folder)) if (repo / p).is_relative_to(spec.folder) else p: digest
                   for p, digest in files.items() if repo / p not in skip}
+        case_spec = spec.for_case(case)
+        person = ([asdict(case_spec.person), {name: asdict(fact) for name, fact in case_spec.facts.items()}]
+                  if case_spec.person else None)
+        documents = {name: _digest(path) if path else None for name, path in spec.documents.items()}
         terms["gate basis"] = dict(files=inputs, scorer=_digest(spec.scorer), prepare=_digest(spec.prepare),
                                    opening=full.opening, state=full.state, arc=full.arc, solo=full.solo,
                                    limits=asdict(replace(spec.limits, seconds=min(spec.limits.seconds, time_limit))),
                                    stops=list(spec.allowed_stops), requests=spec.requests,
-                                   mark=_digest(spec.documents["mark"]) if spec.documents["mark"] else None,
+                                   **documents, person=hashlib.sha256(json.dumps(person).encode()).hexdigest(),
                                    listing=str(full.text[1].relative_to(repo)))
     return terms
 
@@ -160,24 +184,65 @@ def _slip_places(path: Path) -> Iterator[Path]:
         yield from folder.glob("slip-retry-*")
 
 
-def _sum(calls) -> dict[str, int]:
-    total = Counter(asdict(codingtool.Usage()))
-    for call in calls:
-        total.update(asdict(call.usage))
-    return dict(total)
-
-
 def _sessions(path: Path) -> dict[str, codingtool.Session]:
     return {role: codingtool.read_session(path / role / "home") for role in ("agent", "person")}
 
 
-def _use(path: Path, saved: dict | None = None) -> dict:
-    return {
-        **(saved if saved is not None else {role: _sum(s.calls) for role, s in _sessions(path).items()}),
-        "slip": _sum(call for place in _slip_places(path)
-                     for call in codingtool.read_session(place / "slip/home").calls),
-        "judge": _sum(judge.calls(path)),
-    }
+def _meter(path: Path, ledger: dict, sessions: dict | None = None) -> dict:
+    calls = {role: dict(records) for role, records in ledger.get("calls", {}).items()}
+    for role, session in (sessions if sessions is not None else _sessions(path)).items():
+        calls.setdefault(role, {}).update((call.id, asdict(call)) for call in session.calls)
+    slip = calls.setdefault("slip", {})
+    for place in _slip_places(path):
+        slip.update((f"{place.relative_to(path)}/{call.id}", asdict(call))
+                    for call in codingtool.read_session(place / "slip/home").calls)
+    calls.setdefault("judge", {}).update((call.id, asdict(call)) for call in judge.calls(path))
+    tokens, models, reasoning = {}, {}, {}
+    for role, records in calls.items():
+        use = Counter(asdict(codingtool.Usage()))
+        for call in records.values():
+            use.update(call["usage"])
+        saved = ledger.get("use", {}).get(role, {})
+        tokens[role] = {key: max(value, saved.get(key, 0)) for key, value in use.items()}
+        models[role] = sorted({call["model"] for call in records.values()})
+        reasoning[role] = sorted({call["reasoning"] for call in records.values() if call["reasoning"]})
+    ledger.update(calls=calls, use=tokens)
+    return dict(tokens=tokens, models=models, reasoning=reasoning, agent_reasoning=reasoning["agent"])
+
+
+def _audit(path: Path, row: dict, *, token: bytes, sessions: dict | None = None) -> tuple[dict, list[str]]:
+    ledger_path = path.with_suffix(".json")
+    ledger = _read(ledger_path, {})
+    row = row | _meter(path, ledger, sessions)
+    removed = ledger.setdefault("removed", [])
+    secret = json.dumps(token.decode(errors="replace"))[1:-1]
+    encoded = json.dumps(row)
+    safe = json.loads(encoded.replace(secret, "[redacted]"))
+    if secret in encoded:
+        ledger["row"] = safe
+
+    def save() -> None:
+        _write(ledger_path, json.loads(json.dumps(ledger).replace(secret, "[redacted]")))
+
+    def found(name: str) -> None:
+        if name not in removed:
+            removed.append(name)
+            try:
+                save()
+            except OSError:
+                # nothing would say later that a file is gone, so the attempt must not be judged as it stands
+                (path / "attempt.json").unlink(missing_ok=True)
+
+    # a full disk must not leave the token on it, so the search goes on and only the last save can fail
+    with suppress(OSError):
+        save()
+    validity.sweep(path, token, found=found)
+    save()
+    return safe, removed
+
+
+def _token_reasons(removed: list[str]) -> tuple[str, ...]:
+    return tuple(f"The search for the trial token removed {name}" for name in removed)
 
 
 @dataclass
@@ -199,7 +264,7 @@ class Planned:
     def standing(self) -> str:
         rows = (_read(p / "attempt.json", {}) for p in self.attempts())
         verdicts = (validity.Verdict(row["verdict"]) for row in rows if row.get("verdict"))
-        score = _read(self.last() / "score.json", {}) if self.last() else {}
+        score = (_score(last) or {}) if (last := self.last()) else {}
         return validity.standing(verdicts, left_out=bool(score.get("left_out")))
 
     def reader(self) -> "Planned | None":
@@ -222,17 +287,24 @@ def _plans(root: Path, data: dict) -> list[Planned]:
                    for index, (version, repeat) in enumerate(run["trials"])), key=lambda plan: plan.repeat)
 
 
+def _finished(plan: Planned) -> bool:
+    standing = plan.standing()
+    return standing == "missing" or (standing == "counted" and _score(plan.last()) is not None)
+
+
 def _complete(run: dict, plans: list[Planned]) -> bool:
     final = (plan.final() for plan in plans if plan.run == run["selector"])
-    return all(p.standing() == "missing" or (p.last() and (p.last() / "score.json").is_file()) for p in final)
+    return all(map(_finished, final))
 
 
 def _cost(plan: Planned) -> dict:
     use = {}
     seconds = 0
     for path in plan.attempts():
-        seconds += _read(path / "attempt.json", {}).get("seconds", 0)
-        for role, tokens in _use(path, _read(path.with_suffix(".json"), {}).get("use")).items():
+        row, ledger = _read(path / "attempt.json", {}), _read(path.with_suffix(".json"), {})
+        seconds += row.get("seconds", 0)
+        saved = ledger["use"] if ledger.get("calls") and row.get("verdict") and not row.get("scoring") else None
+        for role, tokens in (saved or _meter(path, ledger)["tokens"]).items():
             use.setdefault(role, Counter()).update(tokens)
     return dict(tokens=use, seconds=seconds)
 
@@ -300,10 +372,13 @@ class _Batch:
     def terms(self, run: dict, spec: scenario.Scenario) -> bool:
         try:
             terms = _terms(spec, self.data["commit_ref"], rehearsal=self.data["rehearsal"],
-                           time_limit=self.data["time_limit"])
-            different = [key for key, value in terms.items() if run["terms"][key] != value]
+                           time_limit=self.data["time_limit"], case=run["case"])
+            different = [key for key, value in terms.items() if run["terms"].get(key) != value]
             if not different and run["terms"]["locked versions"] != _versions():
                 different.append("locked versions")
+            if not different and spec.kind == "comparison" and not self.data["rehearsal"] and not _passed_gate(
+                    self.root, self.data, run):
+                different.append(f"gate {spec.gate}")
             return not different or self.changed(run, ", ".join(different))
         except (Refusal, OSError, ValueError, subprocess.SubprocessError) as error:
             return self.changed(run, str(error))
@@ -311,7 +386,7 @@ class _Batch:
     def prepare(self, selected: dict) -> None:
         if not selected:
             for key, run in self.data["runs"].items():
-                if run["status"] != "open":
+                if run["status"] != "open" or _complete(run, self.plans):
                     continue
                 run.pop("difference", None)
                 try:
@@ -334,13 +409,23 @@ class _Batch:
             for name, version in spec.versions.items():
                 state = version.state.replace("{case}", run["case"] or "")
                 path = reviewed or prepare.prepared(build, spec.prepare, state, spec.own_files, text=version.text)
+                opening = version.opening
                 if case and version.brief:
                     script = runpy.run_path(str(version.brief))
-                    self.openings[key, name] = script["compose"](case, build, sandbox.HOME / path.name)
+                    opening = script["compose"](case, build, sandbox.HOME / path.name)
                     if inputs := script.get("sources"):
                         run["source"] = sorted(set(run["source"]) | set(inputs(case, build)))
                 elif case:
-                    self.openings[key, name] = version.opening.replace("{target}", case.target)
+                    opening = opening.replace("{target}", case.target)
+                messages = [opening] if isinstance(opening, str) else opening
+                label = run["case"] or ""
+                if not version.brief:
+                    messages = [m.replace("{case}", label).replace("{request}", spec.requests.get(label, ""))
+                                for m in messages]
+                if any(hidden.find(message, (fact.text for fact in spec.facts.values())) for message in messages):
+                    raise Refusal(f"Hidden text in {key} {name} opening",
+                                  f'${{EDITOR:-vi}} {shlex.quote(str(spec.folder / "scenario.toml"))}')
+                self.openings[key, name] = messages[0] if isinstance(opening, str) else messages
                 if version.text:
                     text = _read(path.parent / "text.json")
                     self.text[key, name] = text["windows"]
@@ -376,6 +461,8 @@ class _Batch:
         ledger_path = path.with_suffix(".json")
         ledger = _read(ledger_path, {})
         row = _read(location) or ledger.get("row")
+        if row and "dialog" not in row:
+            row = None
         token = sandbox._token()
         sessions = _sessions(path)
         with self.lock:
@@ -383,22 +470,8 @@ class _Batch:
             limited = path in self.limited or (row and row.get("ended_early") == runner.USAGE_LIMIT)
             if limited:
                 self.stop(_USAGE, hold=True)
-            if "use" not in ledger:
-                ledger["use"] = {role: _sum(session.calls) for role, session in sessions.items()}
-            ledger.setdefault("removed", [])
-            encoded = json.dumps(row)
-            secret = json.dumps(token.decode(errors="replace"))[1:-1]
-            safe = encoded.replace(secret, "[redacted]")
-            if safe != encoded:
-                ledger["row"] = json.loads(safe)
-            _write(ledger_path, ledger)
-
-        def found(name: str) -> None:
-            ledger["removed"].append(name)
-            _write(ledger_path, ledger)
-
-        record = trial.dialog(row) if row else None
-        validity.sweep(path, token, found=found)
+        safe, removed = _audit(path, row or self.identity(plan), token=token, sessions=sessions)
+        record = trial.dialog(row) if row and "dialog" in row else None
         facts = tuple(fact.text for fact in spec.facts.values())
         if plan.writer:
             document = self.input(plan) / "DOCUMENT.md"
@@ -406,14 +479,13 @@ class _Batch:
         with self.lock:
             evidence = (row or {}) | {"ended_early": runner.USAGE_LIMIT} if limited else row
             verdict = validity.verdict(
-                evidence, record, sessions=sessions, token_files=dict.fromkeys(ledger["removed"]),
+                evidence, record, sessions=sessions, token_files=removed,
                 allowed_stops=spec.allowed_stops, approved_tools=codingtool.APPROVED,
                 facts=facts)
             if not plan.writer and (text := spec.versions[plan.version].text):
                 verdict = verdict.with_reasons(*passages.reasons(
                     text[0], self.text[plan.run, plan.version], codingtool.shown(sessions["agent"])))
-            row = json.loads(safe) or self.identity(plan)
-            row.update(rehearsal=self.data["rehearsal"], tokens=_use(path, ledger["use"]), verdict=None)
+            row = safe | dict(rehearsal=self.data["rehearsal"], verdict=None)
             if self.data["runs"][plan.run].get("readers"):
                 row["session"] = "writer" if plan.follow and not plan.writer else "reader"
             if verdict.kind != "valid":
@@ -426,20 +498,32 @@ class _Batch:
             slip = path / f"slip-pass-{uuid4().hex}"
             slip.mkdir()
             self.live[path] = slip
-        result = self.actions.slip(record, {} if plan.writer else spec.facts, folder=slip, endpoint=self.endpoint,
-                                   stop=lambda: self.poll(path, slip=True))
+        try:
+            result = self.actions.slip(record, {} if plan.writer else spec.facts, folder=slip, endpoint=self.endpoint,
+                                       stop=lambda: self.poll(path, slip=True))
+        finally:
+            row, removed = _audit(path, row, token=token)
+            _write(location, row)
+            with self.lock:
+                self.watch()
+                self.live.pop(path, None)
         with self.lock:
-            self.watch()
-            self.live.pop(path, None)
-            row["tokens"] = _use(path, ledger["use"])
             if result.usage_limit or path in self.limited:
                 self.stop(_USAGE, hold=True)
-                self.decide(path, row, validity.Verdict("cut short", (_USAGE,)))
-            elif not result.stopped:
-                verdict = verdict.with_reasons(*result.reasons)
+            if removed or not (result.stopped or result.usage_limit or path in self.limited):
+                verdict = verdict.with_reasons(*_token_reasons(removed), *result.reasons)
                 if verdict.kind == "valid" and row.get("session") == "writer":
                     row["has_artifact"] = prepare.artifact(path, plan.follow[1]) is not None
                 self.decide(path, row, verdict)
+
+    def finish_score(self, path: Path, row: dict, token: bytes) -> None:
+        row, removed = _audit(path, row, token=token)
+        row.pop("scoring", None)
+        if removed:
+            (path / "score.json").unlink(missing_ok=True)
+            self.decide(path, row, validity.Verdict("void", _token_reasons(removed)))
+        else:
+            _write(path / "attempt.json", row)
 
     def identity(self, plan: Planned) -> dict:
         run = self.data["runs"][plan.run]
@@ -448,13 +532,10 @@ class _Batch:
 
     def play(self, plan: Planned, path: Path) -> None:
         spec, build = self.specs[plan.run]
-        version = spec.versions[plan.follow[0] if plan.writer else plan.version]
+        name = plan.follow[0] if plan.writer else plan.version
+        version = spec.versions[name]
         limits = replace(spec.limits, seconds=min(spec.limits.seconds, self.data["time_limit"]))
-        case = self.data["runs"][plan.run]["case"] or ""
-        opening = self.openings.get((plan.run, plan.version), version.opening)
-        if not version.brief:
-            opening = (opening.replace("{case}", case).replace("{request}", spec.requests.get(case, "{request}"))
-                       if isinstance(opening, str) else [line.replace("{case}", case) for line in opening])
+        opening = self.openings[plan.run, name]
         prepared = self.input(plan)
         if plan.writer:
             facts = (fact.text for fact in spec.facts.values())
@@ -505,8 +586,8 @@ class _Batch:
 
     def execute(self) -> None:
         plans = [p for p in self.plans if p.run in self.specs]
-        first = [p for p in plans if p.path.name == "0000"]
-        selected = first if self.data["first_trial"] else plans
+        first = [p for p in self.plans if p.path.name == "0000" and self.data["runs"][p.run]["status"] == "open"]
+        selected = [p for p in first if p.run in self.specs] if self.data["first_trial"] else plans
         try:
             for plan in (root.final() for root in selected):
                 path = plan.last()
@@ -517,32 +598,38 @@ class _Batch:
                           and (p.last() is None or _read(p.last() / "attempt.json", {}).get("verdict")))
             with ThreadPoolExecutor(max_workers=self.data["parallel"]) as threads:
                 list(threads.map(self.worker, [queue] * self.data["parallel"]))
-            if self.data["first_trial"] and first and all(p.final().standing() != "owed" for p in first):
-                self.data["first_trial"] = False
-                self.stop(_FIRST)
-            for plan in (root.final() for root in plans):
-                if self.held:
-                    break
+            grading = deque(root.final() for root in plans)
+            while grading and not self.held:
+                plan = grading.popleft()
                 path = plan.last()
                 if plan.standing() != "counted" or (path / "score.json").exists():
                     continue
                 run = self.data["runs"][plan.run]
                 if run.get("difference") or not self.terms(run, self.specs[plan.run][0]):
                     continue
+                token = sandbox._token()
+                location = path / "attempt.json"
+                _write(location, _read(location) | {"scoring": True})
                 try:
                     self.actions.score(path, self.specs[plan.run][0], batch=self.judge, endpoint=self.endpoint)
                 finally:
-                    location = path / "attempt.json"
-                    _write(location, _read(location) | {"tokens": _use(path, _read(path.with_suffix(".json"))["use"])})
+                    self.finish_score(path, _read(location), token)
                     if self.judge.stopped:
                         cause = (_USAGE if self.judge.stopped == runner.USAGE_LIMIT
                                  else "Three judge calls without an answer")
                         self.stop(cause, hold=True)
+                if plan.standing() == "owed" and not self.data["stop"]:
+                    self.worker(deque([plan]))
+                    if plan.final().standing() == "counted":
+                        grading.appendleft(plan.final())
         except Exception as error:
             self.stop(str(error), hold=True)
-        for plan in plans:
+        if self.data["first_trial"] and first and all(p.final().standing() != "owed" for p in first):
+            self.data["first_trial"] = False
+            self.stop(_FIRST)
+        for plan in self.plans:
             run = self.data["runs"][plan.run]
-            if run.get("readers") and plan.last() and not run.get("difference"):
+            if run.get("readers") and plan.last() and run["status"] == "open":
                 sessions = dict(zip(("writer", "reader") if plan.follow else ("reader",),
                                     map(_cost, plan.stages())))
                 total = {}
@@ -550,7 +637,7 @@ class _Batch:
                     for role, tokens in cost["tokens"].items():
                         total.setdefault(role, Counter()).update(tokens)
                 final = plan.final()
-                score = _read(final.last() / "score.json") if final.last() else None
+                score = _score(final.last()) if final.standing() == "counted" else None
                 _write(plan.path / "result.json", self.identity(plan) | dict(
                     arc_commit=run["terms"]["commit"], standing=final.standing(), score=score,
                     sessions=sessions, tokens=total, seconds=sum(cost["seconds"] for cost in sessions.values())))
@@ -575,6 +662,7 @@ def run(selectors: Sequence[str], *, commit: str, cap: int | None, time_limit: f
     if parallel < 1:
         raise Refusal("--parallel must be positive", f"{_COMMAND} run --help")
     _memory(command)
+    sandbox.check()
     with _locked(name) as root:
         if (root / "batch.json").exists():
             raise Refusal(f"Batch {name} already exists", f"{_COMMAND} resume {name}")
@@ -585,22 +673,32 @@ def run(selectors: Sequence[str], *, commit: str, cap: int | None, time_limit: f
         try:
             for selector in selectors:
                 label, spec, cases = _select(selector)
-                terms = _terms(spec, commit, rehearsal=rehearsal, time_limit=time_limit)
-                terms["locked versions"] = _versions()
                 versions = sorted(spec.versions, key=lambda item: not (spec.versions[item].arc
                                                                         or spec.versions[item].brief))
                 rule = spec.documents["rule"] or spec.folder / "rule.md"
-                if spec.kind == "comparison":
-                    _, gate = _named_gate(spec.gate, name)
-                    if gate.get("kind") == "gate" and (_different_gate_terms(gate, terms) or cases != [gate["case"]]):
-                        raise Refusal(f"{label} terms differ from its gate {spec.gate}", command)
                 for case in cases:
                     key = f"{label}/{case}" if case else label
+                    terms = _terms(spec, commit, rehearsal=rehearsal, time_limit=time_limit, case=case)
+                    terms["locked versions"] = _versions()
+                    started = datetime.now(timezone.utc).isoformat()
+                    if spec.kind == "comparison" and not rehearsal and not _passed_gate(
+                            root, data, dict(gate=spec.gate, terms=terms, case=case, started=started)):
+                        gate_name, _, gate_selector = spec.gate.partition(":")
+                        cause = f"{key} needs a passed gate on its own terms ({spec.gate})"
+                        if (_path(gate_name) / "batch.json").exists():
+                            raise Refusal(f"{cause}. A new gate needs a new batch name, which this scenario's gate "
+                                          "setting then has to name", f"{_COMMAND} read {shlex.quote(gate_name)}")
+                        raise Refusal(cause, f"{_COMMAND} run {shlex.quote(gate_selector)} --name "
+                                      f"{shlex.quote(gate_name)} --commit {shlex.quote(commit)} --cap <tokens>"
+                                      f" --time-limit {time_limit}")
                     selected[key] = spec
                     data["runs"][key] = dict(
                         name=f"{name}:{key}", selector=key, scenario=label, case=case,
                         scenario_commit=_git("rev-parse", "HEAD"), terms=terms, source=spec.source,
-                        status="open", started=datetime.now(timezone.utc).isoformat(),
+                        status="open", started=started,
+                        scorer=str(spec.scorer.relative_to(workfolder.REPOSITORY)),
+                        documents={kind: str(path.relative_to(workfolder.REPOSITORY)) if path else None
+                                   for kind, path in spec.documents.items()},
                         readers={v: entry.reader for v, entry in spec.versions.items() if entry.reader},
                         gate=spec.gate, kind=spec.kind, misses=spec.misses,
                         trials=[(v, i) for i in range(1, spec.trials + 1) for v in versions],
@@ -621,6 +719,7 @@ def resume(name: str, *, cap: int | None = None, actions: Actions = Actions(),
            endpoint: codingtool.Endpoint = codingtool.DEFAULT_ENDPOINT) -> None:
     command = f"{_COMMAND} resume {name}" + (f" --cap {cap}" if cap is not None else "")
     _memory(command)
+    sandbox.check()
     with _locked(name) as root:
         data = _load(root)
         if cap is not None:
@@ -631,6 +730,19 @@ def resume(name: str, *, cap: int | None = None, actions: Actions = Actions(),
                 data["cap"] = cap
         batch = _Batch(root, data, actions, endpoint)
         data["stop"] = None
+        for plan in batch.plans:
+            if data["runs"][plan.run]["status"] != "open":
+                continue
+            for stage in plan.stages():
+                if not (path := stage.last()):
+                    continue
+                row = _read(path / "attempt.json", {})
+                if not row.get("verdict"):
+                    # a run that its changed terms hold back is never reviewed, so its files are searched here
+                    _audit(path, row, token=sandbox._token())
+                elif row["verdict"] == "valid" and (row.get("scoring") or (path / "score.json").exists()
+                                                    or any(path.glob("judge*/"))):
+                    batch.finish_score(path, row, sandbox._token())
         batch.prepare({})
         batch.save()
         batch.execute()
@@ -642,8 +754,26 @@ def drop(name: str, run: str, *, reason: str) -> None:
         row = data["runs"].get(run)
         if row is None or not reason.strip():
             raise Refusal("A recorded run and a reason are required", f"{_COMMAND} show {name}")
-        if row["status"] == "complete" or _complete(row, _plans(root, data)):
+        plans = _plans(root, data)
+        if row["status"] == "complete" or _complete(row, plans):
             raise Refusal(f"Run {run} is complete", f"{_COMMAND} show {name}")
+        command = f"{_COMMAND} drop {name} {run} --reason {shlex.quote(reason)}"
+        for stage in (s for plan in plans if plan.run == run for s in plan.stages()):
+            for path in stage.attempts():
+                location = path / "attempt.json"
+                saved = _read(location, {})
+                if saved.get("verdict") and not saved.get("scoring"):
+                    continue
+                try:
+                    safe, removed = _audit(path, saved, token=sandbox._token())
+                except Refusal as error:
+                    raise Refusal(f"{error}\nRestore the token used for this run", command) from error
+                except (OSError, ValueError) as error:
+                    raise Refusal(f"Cannot finish the token search: {error}", command) from error
+                if removed:
+                    (path / "score.json").unlink(missing_ok=True)
+                    safe.update(verdict="void", reasons=_token_reasons(removed))
+                _write(location, safe)
         row.update(status="dropped", reason=reason)
         _write(root / "batch.json", data)
 
@@ -655,36 +785,55 @@ def show(name: str) -> str:
     lines = [f"{name}: {_spent(plans)} tokens / {data['cap']}"]
     if data["stop"]:
         lines.append(f"Stopped: {data['stop']}")
-    if data["stop"] or any(row["status"] == "open" and not _complete(row, plans) for row in data["runs"].values()):
+    if data["stop"] or any(row["status"] == "open" for row in data["runs"].values()):
         lines.append(f"{_COMMAND} resume {name}")
     for key, row in data["runs"].items():
         status = row["status"]
         if status == "dropped":
             status = f"dropped, counts only ({row['reason']})"
-        elif _complete(row, plans):
-            status = "complete"
+        if row["status"] != "complete":
+            finished = sum(_finished(p.final()) for p in plans if p.run == key)
+            status += f", {finished} of {len(row['trials'])} ended"
         lines.append(f"{key}: {status}")
         for version, duplicates in row.get("text", {}).items():
             lines.extend(f"{version} still has a cut line in {line}" for line in duplicates)
-        if status == "open" and row.get("difference"):
+        if row["status"] == "open" and row.get("difference"):
             lines.append(row["difference"])
-    return "\n".join(lines)
+    return _listing(data, lines)
 
 
-def _outcomes(plans: list[Planned], models: dict) -> tuple[dict, set, bool]:
-    outcomes, levels, mixed = {}, set(), False
+def _listing(data: dict, lines: list[str]) -> str:
+    return "\n".join(f"Rehearsal (decides nothing) | {line}" if data.get("rehearsal") else line
+                     for entry in lines for line in entry.splitlines())
+
+
+def _outcomes(plans: list[Planned]) -> dict:
+    outcomes = {}
     for plan in plans:
-        outcome = None
-        if plan.standing() == "counted":
-            attempt = plan.last()
-            score = _read(attempt / "score.json", {})
-            outcome = "right" if score.get("checks", {}).get("pass") is True else "wrong"
-            row = _read(attempt / "attempt.json")
-            levels.update(row.get("agent_reasoning", ()))
-            mixed |= any(answer != models.get(role) for role, answers in row.get("models", {}).items()
-                         for answer in answers)
+        plan = plan.final()
+        score = _score(plan.last()) if plan.standing() == "counted" else None
+        checks = (score or {}).get("checks")
+        passed = checks.get("pass") if isinstance(checks, dict) else None
+        outcome = "right" if passed is True else "wrong" if passed is False else None
         outcomes.setdefault(plan.version, []).append(outcome)
-    return outcomes, levels, mixed or len(levels) > 1
+    return outcomes
+
+
+def _comparable(plans: list[Planned], models: dict) -> tuple[bool, dict]:
+    levels = {}
+    for plan in plans:
+        for stage in plan.stages():
+            for attempt in stage.attempts():
+                row = _read(attempt / "attempt.json", {})
+                if row.get("verdict") != "valid":
+                    continue
+                answered = row.get("models", {})
+                if models and (not answered.get("agent") or any(model != models.get(role)
+                                                     for role, calls in answered.items() for model in calls)):
+                    return False, levels
+                for role, efforts in row.get("reasoning", {"agent": row.get("agent_reasoning", [])}).items():
+                    levels.setdefault(role, set()).update(efforts)
+    return all(len(values) <= 1 for values in levels.values()), levels
 
 
 def _named_gate(link: str, current: str) -> tuple[dict, dict]:
@@ -700,41 +849,72 @@ def _different_gate_terms(gate: dict, terms: dict) -> bool:
                for k in ("commit", "models", "lock file", "locked versions", "gate basis"))
 
 
-def _passed_gate(root: Path, data: dict, run: dict, levels: set) -> bool:
+def _passed_gate(root: Path, data: dict, run: dict, levels: dict | None = None) -> bool:
     saved, gate = _named_gate(run["gate"], root.name)
-    if (gate.get("kind") != "gate" or gate["status"] != "complete" or gate["completed"] >= run["started"]
+    if (gate.get("kind") != "gate" or gate["status"] != "complete" or gate.get("completed", "~") >= run["started"]
             or gate["case"] != run["case"] or saved["rehearsal"] and not data["rehearsal"]
             or _different_gate_terms(gate, run["terms"])):
         return False
     previous = _path(run["gate"].partition(":")[0])
     plans = [p for p in _plans(previous, saved) if p.run == gate["selector"]]
-    outcomes, gate_levels, mixed = _outcomes(plans, gate["terms"]["models"])
-    return not mixed and gate_levels == levels and reading.gate(outcomes.get(gate["keep"], [])) == reading.PASSED
+    comparable, gate_levels = _comparable(plans, gate["terms"]["models"])
+    return (comparable and not _changed_documents(gate)
+            and (levels is None or all(gate_levels.get(role, set()) == values for role, values in levels.items()
+                                       if role == "agent" or role in gate_levels))
+            and reading.gate(_outcomes(plans).get(gate["keep"], [])) == reading.PASSED)
 
 
-def _linked_read(run: dict, plans: list[Planned]) -> Iterator[str]:
-    yield f"{run['selector']}: {run['status']}, {_spent(plans)} tokens"
+def _linked_read(run: dict, plans: list[Planned], counts: bool) -> Iterator[str]:
+    yield f"{run['selector']}: {_spent(plans)} tokens"
     counts_only = {p.version for p in plans if p.final().standing() == "missing"}
     for plan in plans:
         final = plan.final()
         row = _read(plan.path / "result.json", {})
         costs = ", ".join(f"{role} {_tokens(cost)}" for role, cost in row.get("sessions", {}).items())
+        score = _score(final.last()) if final.standing() == "counted" else None
         standing = {"owed": "reader owed" if final.writer else "owed",
-                    "counted": "counted" if row.get("score") is not None else "unscored",
+                    "counted": "counted" if score is not None else "unscored",
                     "missing": "missing"}[final.standing()]
         yield f"  {plan.version} {plan.repeat}: {standing}" + (f" ({costs} tokens)" if costs else "")
-        if run["status"] == "dropped" or plan.version in counts_only:
+        if counts or plan.version in counts_only:
             yield "    counts only"
-        elif score := row.get("score"):
+        elif score is not None:
             yield "    " + json.dumps(score.get("checks", {}), ensure_ascii=False)
 
 
 def _kept_scores(plans: list[Planned]) -> dict:
     scores = {}
     for plan in plans:
-        saved = _read(plan.last() / "score.json") if plan.standing() == "counted" else None
+        saved = _score(plan.last()) if plan.standing() == "counted" else None
         scores.setdefault(plan.version, []).append(saved)
-    return scores if scores and all(all(series) for series in scores.values()) else {}
+    return scores if all(all(item is not None for item in series) for series in scores.values()) else {}
+
+
+def _changed_documents(run: dict, spec: scenario.Scenario | None = None) -> list[str]:
+    repo = workfolder.REPOSITORY
+    folder = repo / "evals/scenarios" / run["scenario"]
+    saved = run["terms"]["scenario files"]
+    documents = run.get("documents")
+    if documents is None:
+        candidates = spec.documents if spec else {name: folder / f"{name}.md" for name in ("mark", "rule")}
+        documents = {name: key for name, path in candidates.items() if path
+                     and (key := str(path.relative_to(repo))) in saved}
+    changed = []
+    for name, path in documents.items():
+        original = repo / path if path else None
+        current = spec.documents[name] if spec else original or folder / f"{name}.md"
+        if (spec and original and current != original
+                or saved.get(path) != (_digest(current) if current else None)):
+            changed.append(name)
+    return changed
+
+
+def _same_scorer(run: dict, scorer: Path) -> bool:
+    path = str(scorer.relative_to(workfolder.REPOSITORY))
+    # one scorer can load another, so each one that came with the run is compared
+    recorded = {name: digest for name, digest in run["terms"]["scenario files"].items() if name.endswith("scorer.py")}
+    return (path in recorded and scorer.resolve() == scorer and run.get("scorer", path) == path
+            and all(digest == _digest(workfolder.REPOSITORY / name) for name, digest in recorded.items()))
 
 
 def review_findings(name: str, selector: str, folder: Path, accepted: Path | None = None) -> str:
@@ -745,14 +925,15 @@ def review_findings(name: str, selector: str, folder: Path, accepted: Path | Non
     repair = f"{_COMMAND} read {shlex.quote(name)}"
     if run.get("status") != "complete":
         raise Refusal(f"No complete run for {selector}", repair)
-    scorer = _select(selector)[1].scorer
+    spec = _select(selector)[1]
     plans = [plan for plan in _plans(root, data) if plan.run == selector]
-    if (run["terms"]["scenario files"].get(str(scorer.relative_to(workfolder.REPOSITORY))) != _digest(scorer)
-            or not (scores := _kept_scores(plans)) or _outcomes(plans, run["terms"]["models"])[2]
-            or not (findings := runpy.run_path(scorer).get("findings"))):
-        raise Refusal(f"No comparable review scores for {selector}", repair)
+    if (not _comparable(plans, run["terms"]["models"])[0] or _changed_documents(run, spec)
+            or not _same_scorer(run, spec.scorer) or not (scores := _kept_scores(plans))
+            or not (findings := runpy.run_path(spec.scorer).get("findings"))):
+        raise Refusal(f"{selector}: counts only. No comparable review scores", repair)
     try:
-        return json.dumps(findings(scores, folder, accepted))
+        label = {"rehearsal": "decides nothing"} if data["rehearsal"] else {}
+        return json.dumps(label | findings(scores, folder, accepted))
     except (OSError, ValueError) as error:
         raise Refusal(str(error), f"{_COMMAND} review-findings --help") from error
 
@@ -766,37 +947,52 @@ def read(name: str) -> str:
     for key, run in data["runs"].items():
         kind = run.get("kind")
         summary = None
-        folder = workfolder.REPOSITORY / "evals/scenarios" / run["scenario"]
-        if run["status"] == "complete" and (folder / "scenario.toml").is_file():
-            scorer = scenario.load(folder).scorer
-            hooks = runpy.run_path(scorer)
-            summary = hooks.get("summary")
-            compare = summary or hooks.get("moved")
-            if compare and run["terms"]["scenario files"].get(
-                    str(scorer.relative_to(workfolder.REPOSITORY))) != _digest(scorer):
-                lines.append(f"{key}: {scorer.name} has changed since this run, so nothing is compared")
-            elif compare:
-                own = [p for p in plans if p.run == key]
-                scores = _kept_scores(own)
+        own = [p for p in plans if p.run == key]
+        models = run["terms"].get("models", {})
+        comparable, levels = _comparable(own, models)
+        spec = None
+        with suppress(Refusal):
+            spec = _select(key)[1]
+        changed = _changed_documents(run, spec)
+        counts = not comparable or bool(changed) or run["status"] != "complete"
+        if changed:
+            lines.append(f"{key}: lead because its {' and '.join(changed)} changed")
+        if run["status"] != "complete":
+            ended = sum(_finished(p.final()) for p in own)
+            label = f"dropped, counts only ({run['reason']})" if run["status"] == "dropped" else "open"
+            lines.append(f"{key}: {label}, {ended} of {len(own)} ended")
+        elif not comparable and not kind:
+            lines.append(f"{key}: counts only")
+
+        if not counts:
+            if spec is None or not _same_scorer(run, spec.scorer):
+                label = spec.scorer.name if spec else "The scorer or scenario"
+                effect = "its kept scores are read as they are" if kind else "nothing is compared"
+                lines.append(f"{key}: {label} has changed since this run, so {effect}")
+            elif not kind and (scores := _kept_scores([p.final() for p in own])):
+                hooks = runpy.run_path(spec.scorer)
+                summary = hooks.get("summary")
                 if summary:
-                    if scores and not _outcomes(own, run["terms"]["models"])[2]:
-                        lines.append(f"{key} ({_spent(own)} tokens), comparison shows brief minus line")
-                        lines.extend(f"  {label} {json.dumps(row)}" for label, row in summary(scores).items())
-                    else:
-                        lines.append(f"{key}: counts only")
-                elif scores:
-                    lines.append(f"{key} changes in every repeat: {json.dumps(compare(scores))}")
+                    lines.append(f"{key} ({_spent(own)} tokens), comparison shows brief minus line")
+                    lines.extend(f"  {label} {json.dumps(row)}" for label, row in summary(scores).items())
+                elif moved := hooks.get("moved"):
+                    lines.append(f"{key} changes in every repeat: {json.dumps(moved(scores))}")
+            elif not kind and not run.get("readers"):
+                lines.append(f"{key}: counts only")
+
         if run.get("readers"):
-            lines.extend(_linked_read(run, [p for p in plans if p.run == key]))
+            lines.extend(_linked_read(run, own, counts))
         elif not kind:
+            if run["status"] == "dropped":
+                standings = Counter(p.standing() if _finished(p) else "owed" for p in map(Planned.final, own))
+                lines.append(f"  {standings['counted']} counted, {standings['missing']} missing, "
+                             f"{standings['owed']} owed")
             rule = run.get("rule", f"evals/scenarios/{run['scenario']}/rule.md")
             lines.append(f"{key}: See {rule}" if summary else f"{key} has no table reading. See {rule}")
-        elif run["status"] == "complete":
-            own = [p for p in plans if p.run == key]
-            models = run["terms"]["models"]
-            outcomes, levels, mixed = _outcomes(own, models)
+        else:
+            outcomes = _outcomes(own)
             result = reading.COUNTS
-            if not mixed:
+            if not counts:
                 if kind == "screen":
                     result = reading.screen(next(iter(outcomes.values())))
                 elif kind == "gate":
@@ -804,7 +1000,7 @@ def read(name: str) -> str:
                 elif _passed_gate(root, data, run, levels):
                     full = run["keep"]
                     result = reading.comparison(outcomes[full], next(v for k, v in outcomes.items() if k != full))
-            model = ", ".join([models["agent"], *sorted(levels)])
+            model = ", ".join([models["agent"], *sorted(levels.get("agent", ()))])
             lines.append(f"{key} ({kind}, {model}): {result}")
             for version, values in outcomes.items():
                 lines.append(f"  {version}: {values.count('right')} right, {values.count('wrong')} wrong, "
@@ -815,4 +1011,4 @@ def read(name: str) -> str:
                 lines.append("  Passage stays loaded.")
             if kind == "comparison":
                 lines += [f"  Gate: {run['gate']}", f"  What could have slipped past: {run['misses']}"]
-    return "\n".join(lines)
+    return _listing(data, lines)

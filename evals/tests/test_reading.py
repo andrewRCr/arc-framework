@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from evals.harness import reading
 
@@ -23,6 +24,16 @@ class ReadingTests(unittest.TestCase):
                                     (2, 8, reading.WORKS), (2, 7, reading.COUNTS)):
             self.assertEqual(reading.comparison(outcomes("w" * full + "r" * (10 - full)),
                                                 outcomes("w" * cut + "r" * (10 - cut))), expected, (full, cut))
+
+    def test_one_miss_without_text(self):
+        self.assertEqual(reading.comparison(outcomes("r" * 10), outcomes("w" + "r" * 9)), reading.KEPT)
+
+    def test_readme_explains_when_results_count(self):
+        guide = (Path(__file__).resolve().parents[1] / "README.md").read_text()
+        for instruction in ("A comparison needs a passed gate", "every repeat agrees",
+                            "ten trials a side is read by its own table",
+                            "Ignored files and symbolic links are refused", "before replacing the token"):
+            self.assertIn(instruction, guide)
 
     def test_fewer_than_ten(self):
         for full, cut in (("r" * 9, "r" * 10), ("r" * 10, "r" * 9 + "m")):

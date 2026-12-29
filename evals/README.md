@@ -78,6 +78,8 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
 
 - Rehearse with `--rehearsal`. It allows uncommitted scenario files and an unwritten mark or rule.
   For a run that counts, commit the scenario's own files and the tool lock. Use a new batch name for a new start.
+  Ignored files and symbolic links are refused under the scenario's own paths, except compiled Python in `__pycache__`.
+  A comparison needs a passed gate on its own terms before a counting run starts.
   `--time-limit` limits each trial in seconds. `--parallel` sets how many attempts can run at once and defaults to one.
 - To stop for inspection, start with `--first-trial`. It runs the first trial of each run, using an ARC version
   first if there is one, then pauses before further trials. The batch also stops admitting attempts at the cap,
@@ -88,6 +90,7 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
   leave a trial missing. A missing judge answer leaves a valid trial unscored for a future resume.
   Use `--cap` on `resume` to raise the cap when approved.
 - Drop an incomplete run by batch name and run selector, with a reason. A dropped run is counts only.
+  Finish or drop every unfinished batch before replacing the token used for it.
   A selector is the scenario folder name, or `scenario/case` for a named case. A scenario name alone runs all its cases.
 
 ## Add a scenario
@@ -103,7 +106,7 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
    | --------------- | ----------------------------------------------------------------------------------------- |
    | `trials`        | Repeats per version in each run.                                                          |
    | `seconds`       | Seconds per trial. The batch time limit can make it shorter.                              |
-   | `turn_seconds`  | Seconds per turn.                                                                         |
+   | `turn_seconds`  | Seconds per turn, at least 10.                                                            |
    | `steps`         | The runner's maximum coding tool steps per turn.                                          |
    | `allowed_stops` | List of endings that can count. See below.                                                |
    | `source`        | List of ARC source paths the scenario exercises, including both CLI code and loaded text. |
@@ -189,20 +192,25 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
 
    - `trial.row` is the attempt record, such as `trial.row["version"]` for the version's name. `trial.dialog` has
      `turns` and `ending`. A turn has the agent's `text` and the incoming `user` message. The reply to a turn is in
-     the next turn. The ending is kept separately. `trial.tool_calls` lists calls in order, and
-     `trial.command_outputs` what the agent's shell commands printed. `trial.key` is the parsed key or `None`.
+     the next turn. The ending is kept separately. `trial.report(turn)` is a turn's final answer without its progress
+     messages, the last turn's by default. Use it when the report is judged, and `text` for what the person was sent.
+     `trial.tool_calls` lists calls in order, and `trial.command_outputs` what the agent's shell commands printed.
+     `trial.key` is the parsed key or `None`.
    - `trial.states` lists project copies in order, from the start of each agent turn through the final project. Each is
-     the folder of a project, so `trial.states[-1] / "PLAN.md"` is a file as the trial left it. Use `trial.run(argv,
-     state=..., timeout=...)` to run a command against a disposable copy, final by default. It returns `returncode`,
-     `stdout` and `stderr`, with output as bytes. Use `trial.session(state=...)` as a context manager when several
-     commands must share a copy. Run project commands and Git through these methods.
+     the folder of a project. Read a file with `trial.text("PLAN.md")`, or with `state=...` for an earlier copy. It
+     returns `None` for a missing file and for a link, which could lead to a file outside the trial. Never open a kept
+     file yourself. Use `trial.run(argv, state=..., timeout=...)` to run a command against a disposable copy, final by
+     default. It returns `returncode`, `stdout` and `stderr`, with output as bytes. Use `trial.session(state=...)` as a
+     context manager when several commands must share a copy. Run project commands and Git through these methods.
    - Score by script first. For text that needs a judge, call `trial.judge(text, items)` once. Give it only the text to
      grade and a dictionary of item names to instructions. It returns judgments with `credited` and `quote`. The judge
-     has no tools. The harness credits an item only when its quote is in the text and has at least 12 characters, or is
-     the whole of a shorter text. When there is no text to grade, don't ask: give each item
+     has no tools. The harness credits an item only when the text holds its quote in whole words and with its
+     punctuation. A quote under 12 characters has to be a whole line or sentence. Check a quote against one message with
+     `scoring.judge.supported(quote, message)`, and never credit one that the harness refused. An answer that names an
+     unknown item is asked for again. When there is no text to grade, don't ask: give each item
      `scoring.judge.Judgment(False, None)`. Pass `other="..."` with instructions for findings outside the named items.
-     This returns `WithOther(named, other)`, with one judgment per returned quote in `other`. In this mode quotes must
-     match verbatim apart from whitespace, and rejected quotes remain available with `credited=False` for counting.
+     This returns `WithOther(named, other)`, with one judgment per returned quote in `other`. Rejected quotes remain
+     available with `credited=False` for counting.
    - Return `scoring.Score(checks=..., judged=...)` with separate dictionaries for scripted checks and judgments.
      Keep checks JSON-serializable. If the mark excludes a trial, return its reason in `left_out`. It becomes missing.
    - Optionally define `moved(scores: dict[str, list[dict]]) -> dict`. A complete run with every score present passes
@@ -257,7 +265,8 @@ Read the scenario's mark and rule with its kept scores. Use the attempt records 
   Return `checks["pass"] = True` on a right trial. A screen runs one version three times and prices a gate and
   comparison if a trial goes wrong. A gate keeps the text for three trials. A comparison needs a matching passed
   gate and runs ten fresh trials each with the text kept and cut on the same list. Follow `rule.md` for other runs.
-- A result applies to its model, reasoning level and coding tool. Three repeats can show only a large difference.
+- Act on a result only when every repeat agrees. A comparison of ten trials a side is read by its own table instead.
+  A result applies to its model, reasoning level and coding tool. Three repeats can show only a large difference.
   A smaller effect is a lead. A version with a missing trial gives counts only, since a planned outcome is unknown.
 - Fresh reviews of unchanged text tell you about that first reading. A second pass or a review of fixes has
   different evidence. A resuming trial gives too little basis to cut a handoff item. One clean trial likewise

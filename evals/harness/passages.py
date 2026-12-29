@@ -64,22 +64,27 @@ def apply(root: Path, listing: Path, *, cut: bool) -> dict:
             end = start
 
     stays = {path: (path.relative_to(root.resolve()), text) for path, text in files.items()}
-    for path in root.rglob("*.[mM][dD]"):
+    for path in root.rglob("*"):
+        if not path.is_file() or ".git" in path.parts:
+            continue
         source = path.resolve()
-        if path.is_file() and source.is_relative_to(root.resolve()) and ".git" not in path.parts:
+        if source.is_relative_to(root.resolve()):
             stays.setdefault(source, (path.relative_to(root), path.read_bytes().decode(errors="replace")))
     # a stretch that any of these files still holds can reach a session without the passage
-    standing = "\n".join(_fold(text) for _, text in stays.values())
+    folded = {label: _fold(text) for label, text in stays.values()}
+    standing = "\n".join(text for label, text in folded.items() if label.suffix.lower() in (".md", ".txt"))
     duplicates = set()
     for path, ranges in spans.items():
         for start, stop, name in ranges:
             passage = originals[path][start:stop]
-            words, lines = _fold(passage), [line.strip() for line in passage.splitlines()]
-            width = min(30, len(words))
-            fragments = {words[i:i + width] for i in range(len(words) - width + 1)}
-            fragments.update(line for line in map(_fold, lines) if len(line) < width and len(line.split()) > 1)
+            lines = [line.strip() for line in passage.splitlines() if line.strip()]
+            # a shorter line, such as a lone word, can stand in any file or output
+            fragments = {words[i:i + 30] for words in map(_fold, lines) for i in range(len(words) - 29)}
             windows[name] = sorted(fragment for fragment in fragments if fragment not in standing)
-            duplicates.update(f"{label}: {line}" for source, (label, text) in stays.items() if source != path
+            if not windows[name] or any(_fold(passage) in text for text in folded.values()):
+                raise ValueError(f"Passage {name} has no distinctive stretch")
+            duplicates.update(f"{label}: {line}" for source, (label, text) in stays.items()
+                              if source != path and source.suffix.lower() == ".md"
                               for line in lines if len(line) >= 70 and line in text)
     if cut:
         for path, text in files.items():

@@ -92,8 +92,10 @@ def _person(path: Path) -> tuple[runner.Person, dict[str, slipcheck.Fact]]:
 
 def load(folder: Path) -> Scenario:
     """read one scenario and its files without a registry"""
+    folder = folder.absolute()
     path = folder / "scenario.toml"
     repository = workfolder.REPOSITORY
+    local = repository if folder.is_relative_to(repository) else folder
 
     def relative(name: str) -> Path:
         entry = repository / name
@@ -111,6 +113,8 @@ def load(folder: Path) -> Scenario:
                 if optional and not specified:
                     return None
                 raise ValueError(f"Missing {name} file {entry}")
+            if not entry.resolve().is_relative_to(repository if specified else local):
+                raise ValueError(f"{name} file is outside its repository: {entry}")
             return entry
 
         review = _field(settings, "review", str) if "review" in settings else None
@@ -135,8 +139,9 @@ def load(folder: Path) -> Scenario:
             paths = {}
             for case in cases if pattern else ():
                 name = pattern.replace("{case}", case)
-                entry = folder / name if label != "review" and Path(pattern).parent == Path(".") else relative(name)
-                if not entry.is_file() or (label != "person" and not entry.resolve().is_relative_to(repository)):
+                sibling = label != "review" and Path(pattern).parent == Path(".")
+                entry = folder / name if sibling else relative(name)
+                if not entry.is_file() or not entry.resolve().is_relative_to(local if sibling else repository):
                     raise ValueError(f"Missing {label} file {entry}")
                 paths[case] = entry
                 own.add(entry)
@@ -173,14 +178,17 @@ def load(folder: Path) -> Scenario:
             else:
                 opening = (_field(item, "opening", str) if isinstance(item.get("opening"), str)
                            else list(_strings(item, "opening")))
-            if not brief and (not opening or ((person or people or requests) and not solo
+            if not brief and (not opening or ((person or people) and not solo
                                              and not isinstance(opening, str))):
                 raise ValueError(f"Invalid opening for {name}")
+            messages = [opening] if isinstance(opening, str) else opening
+            if not requests and any("{request}" in message for message in messages):
+                raise ValueError(f"No case request for {name} opening")
             text = None
             for mode in ("cut", "keep"):
                 if mode not in item:
                     continue
-                listing = relative(_field(item, mode, str)).resolve()
+                listing = relative(_field(item, mode, str))
                 if (text or not listing.is_file() or listing.suffix != ".toml"
                         or not listing.is_relative_to(repository / "evals/texts")):
                     raise ValueError(f"Invalid {mode} passage list for {name}")
@@ -206,7 +214,15 @@ def load(folder: Path) -> Scenario:
                 raise ValueError(f"Reader for {name} must name a plain solo version")
         trials = _field(settings, "trials", int)
         limits = runner.Limits(*(_field(settings, field, int) for field in ("seconds", "turn_seconds", "steps")))
+        if limits.turn_seconds < 10:
+            raise ValueError("turn_seconds must be at least 10")
         allowed = _strings(settings, "allowed_stops")
+        possible = [({"stop_token", "max_turns"} if (person or people) and not version.solo
+                           else {"single_message" if isinstance(version.opening, str) else "script_exhausted"})
+                     for version in versions.values()]
+        if set(allowed) - set().union(*possible) or any(not stops.intersection(allowed)
+                                                                 for stops in possible):
+            raise ValueError("allowed_stops must match possible endings and cover every version")
         gate = _field(settings, "gate", str) if "gate" in settings else None
         kind = _field(settings, "kind", str) if "kind" in settings else None
         misses = _field(settings, "misses", str) if kind == "comparison" else None
@@ -214,6 +230,9 @@ def load(folder: Path) -> Scenario:
         if kind in ("screen", "gate") and (len(versions) != 1 or trials != 3
                 or kind == "gate" and (None in texts or next(iter(texts))[0] != "keep")):
             raise ValueError(f"A {kind} needs one version and three trials" + (" with keep" if kind == "gate" else ""))
+        if kind == "screen" and any(v.text and v.text[0] == "keep" or v.arc and not v.text
+                                    for v in versions.values()):
+            raise ValueError("A screen needs a plain version or ARC with a cut, and cannot keep text")
         if kind == "comparison" and (len(versions) != 2 or trials != 10 or not gate or None in texts
                 or {mode for mode, _ in texts} != {"cut", "keep"} or len({path for _, path in texts}) != 1
                 or len({(repr(v.opening), v.state, v.arc, v.solo) for v in versions.values()}) != 1):
