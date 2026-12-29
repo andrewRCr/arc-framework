@@ -233,9 +233,12 @@ describe("the landing review tests' reach", () => {
     ["the merge", "src/scripts/integration/merge.ts"],
     ["an Errand's merge", "src/lib/errand/merge.ts"],
     ["publication", "src/lib/work-unit/verbs/publish-store.ts"],
+    ["how review commands take their input", "src/lib/command-input/review-request-action.ts"],
+    ["the check that a merge is possible", "src/lib/git/merge-feasibility.ts"],
     ["the cases", "__tests__/helpers/landing-review-matrix-cases.ts"],
     ["a helper the cases import", "__tests__/helpers/landing-driver.ts"],
     ["the tier's setup", "__tests__/e2e/global-setup.ts"],
+    ["the Git settings every test runs with", "__tests__/fixtures/git/global.gitconfig"],
   ])("takes every file for a change to %s", async (_, changed) => {
     const { suites, total } = await landing(changed);
     expect(total).toBeGreaterThan(0);

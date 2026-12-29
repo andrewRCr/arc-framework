@@ -13,8 +13,11 @@
     "packages/arc-framework/src/scripts/base/**",
     "packages/arc-framework/src/lib/errand/**",
     "packages/arc-framework/src/lib/store/kinds/review/**",
-    "packages/arc-framework/src/handlers/*review*",
-    "packages/arc-framework/src/handlers/integration*",
+    "packages/arc-framework/src/**/*review*",
+    "packages/arc-framework/src/**/*landing*",
+    "packages/arc-framework/src/**/*integration*",
+    "packages/arc-framework/src/**/*publication*",
+    "packages/arc-framework/src/lib/git/merge-*",
     "packages/arc-framework/src/handlers/errand*",
     "packages/arc-framework/src/lib/work-unit/verbs/publish*",
     "packages/arc-framework/src/lib/work-unit/verbs/reopen*",
@@ -28,6 +31,7 @@
     "packages/arc-framework/build-compiler.config.ts",
     "packages/arc-framework/bin/arc.js",
     "vitest.config.ts",
+    "packages/arc-framework/__tests__/fixtures/git/global.gitconfig",
     {
       "closureOf": [
         "packages/arc-framework/vitest.config.ts",
