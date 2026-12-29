@@ -9,7 +9,7 @@
 
 - **Origin:** [internal]
 - **Design:** `spec-host-policy-evidence.md`
-- **Task List:** [none]
+- **Task List:** `tasks-host-policy-evidence.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** After right-sizing lands: `arc resume`, check the six Prerequisite items, then `generate-tasks`
+- **Next Action:** Task list finalized — ready to activate
 
 - **State at Handoff:** `21b3952188189764d811173dd67040b0fe739a60`
 - **Commit at Handoff:** `a072d7b51f23f0b1c1939c504eff38c0633885e9`
