@@ -87,17 +87,21 @@ holds until it ships.
   for it, a path read that loses nothing, all on one observation. If no change has settled how the read reports that
   when this design is built, this design does, since D3.9 and D3.10 depend on it.
 - **Archive reads bounded to one subject.** No command that the project's cost rule names reads archived records it does
-  not need. Four reads break that today: a sync that moves a history ref (`readSyncHistoryQuarters`), a divergent merge
-  of an archive quarter (`mergeArchiveTree`), a projection refresh after a close (`scanEndRefs`), and a full rebuild of
-  the projection (`captureRefViewState`). Each is narrowed to folder metadata and the records it needs, and D2.10's
-  measurement finds any other. Until they are, no grant or log is archived.
+  not need. Six reads break that today: a sync that moves a history ref (`readSyncHistoryQuarters`), a divergent merge
+  of an archive quarter (`mergeArchiveTree`), a projection refresh after a close (`scanEndRefs`), a listing by kind
+  (`listCapturedRecords`), and two that load the whole saved state (`captureRefViewState`): a full rebuild of the
+  projection, and a refresh where the checkout's view is `cohort` or its owner listing came back incomplete. Each is
+  narrowed to folder metadata and the records it needs, and D2.10's measurement finds any other. The first four are
+  narrowed before this design is built. The two saved-state reads wait for `shared-inbox-model`, which changes the same
+  code, and this design is built without waiting for them. Until all six are narrowed, no grant or log is written
+  outside a test store and this design does not merge.
 - **An always-on commit command** (`interlock-release-refinement`). `arc release commit` and `arc release push` become
   always on, their opt-in goes, and the commit command refuses a commit that waits on a person until the call carries
   their answer. The commit command also reads the grant and logs the commit (D2.4). Until each of the two commands is
   always on, D3.6's interim rule applies to it (A7).
 
-Nothing here waits for the change to how an Errand starts from a shared inbox. A grant carries the approved entry's
-version and the start compares it (D3.5), so it works the same before and after that change.
+How an Errand starts from a shared inbox changes nothing here. A grant carries the approved entry's version and the
+start compares it (D3.5), so it works the same before and after that change.
 
 ## Goals
 
@@ -728,11 +732,12 @@ The archive reads that would still meet them are the prerequisites' to narrow.
 and a log, and measures every command the rule names with those records and without them, for one set of Errands and for
 twice as many, a refresh after one more close and a full rebuild included. It counts the processes started and the
 objects and bytes read, since a fixed number of processes can hide a growing read. Whatever grows with the number of
-finished Errands is removed before any later task writes a grant, and no approval takes the place of that. What remains
-is two file names and two format entries for each one, in the listings and folder metadata those commands already read:
-about 250 bytes, or 45 KB for the 184 Errands of the quarter to 2026-12-23. That is an accepted exception to the rule,
-and the only one. A fixed rise in an exact row of `storeLatencyBounds` takes the person's approval, with both counts and
-the reason.
+finished Errands is removed in that task, except the two saved-state reads the prerequisites name, which the measurement
+lists as its only known growth. Both are gone, and the measurement passes with no exception, before a grant is written
+outside a test store. No approval takes the place of that. What remains is two file names and two format entries for
+each one, in the listings and folder metadata those commands already read: about 250 bytes, or 45 KB for the 184 Errands
+of the quarter to 2026-12-23. That is an accepted exception to the rule, and the only one. A fixed rise in an exact row
+of `storeLatencyBounds` takes the person's approval, with both counts and the reason.
 
 #### D2.11 — Four stated limits
 
