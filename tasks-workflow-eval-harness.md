@@ -687,11 +687,14 @@ A departure from a rule is written down when it happens, for the published accou
         - It cost 1.9 million tokens, nearly all of it the writer. Three trials of each version come to about 6 million.
 
     - `[ ]` **5.1.b The task list from a settled spec**
-        - One trial of each version. The mark says when a list carries what the spec asks.
-        - Fit the scorer of 3.8 to it.
-        - Build `test-first` (one behavior at a time):
-            - made-up lists on both sides of each line the mark draws score as it says
-            - what the rehearsal left behind scores the same when it is scored again
+        - Both plans carried all the spec asks and added nothing it rules out, ARC's at twenty times the cost. Both also
+          raised the three points that the spec leaves open.
+        - One of the fixed replies answered a review that ARC had not offered, and the next approved its choices unread.
+          The reply now takes ARC's recommendation on anything left open.
+        - The mark is a list of faults: a requirement not carried, something ruled out, an open point settled in
+          silence, or the spec or program changed. Words copied from the spec carry nothing.
+        - The most the rule can call for is a shorter way to write a list for small work.
+        - It cost 1.6 million tokens. Three trials of each version come to about 5 million.
 
     - `[ ]` **5.1.c The two wrong first versions**
         - One review of each. The number of trials in the run is fixed before it starts.
