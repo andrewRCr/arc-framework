@@ -33,7 +33,7 @@ export async function readReviewLaunchRouting(cwd: string, basis: ReviewLaunchBa
   if (basis.kind === "singleton" && request.criteriaReaderUnavailable === true) skips.push({ read: "criteria", reason: "no-reader" });
   if (sources.length === 0) skips.push({ read: "code", reason: "review-off" });
   const scope = request.scope;
-  const eligible = selectedLaunchSources(sources, request.codeSource).flatMap(source => {
+  const eligible = selectedLaunchSources(sources, request).flatMap(source => {
     const parsed = StandardReviewSourceIdSchema.safeParse(source);
     if (!parsed.success) return [];
     const capability = REVIEW_SOURCE_CAPABILITIES[parsed.data];
@@ -61,9 +61,11 @@ function chunkedReaderChoices(sources: readonly string[], eligible: readonly str
     recoverLocalReader: true, acceptedStop: true } };
 }
 
-function selectedLaunchSources(sources: readonly string[], source: string | undefined): readonly string[] {
+function selectedLaunchSources(sources: readonly string[], { codeSource: source, criteriaFixesOf }: ReviewLaunchRequest): readonly string[] {
   if (source === undefined) return sources;
   const start = sources.indexOf(source);
+  // an approved criteria fix names its reader before the fix is made, and the project may stop using that reader meanwhile
+  if (start < 0 && criteriaFixesOf !== undefined) return sources;
   if (start < 0) throw new ReviewOwnerSelectionError("invalid-input", `The selected code reader '${source}' is not configured.`,
     { text: "Select a configured source or launch using the configured source order." });
   return sources.slice(start);

@@ -65,7 +65,7 @@ export const RespondCriteriaEnvelopeSchema = z.union([
     dispositionReportText: z.string().min(1),
   })),
   reviewCommandEnvelopeVariant("review-respond", "ready-to-fix", "apply-fix",
-    CriteriaReleaseSchema.required({ criteriaFixFindingIds: true })),
+    CriteriaReleaseSchema.required({ criteriaFixFindingIds: true }).extend({ codeSource: z.literal("delegated-agent").optional() })),
   reviewCommandEnvelopeVariant("review-respond", "settled", "none", CriteriaReleaseSchema.omit({ criteriaFixFindingIds: true })),
 ]);
 export type RespondCriteriaEnvelope = z.infer<typeof RespondCriteriaEnvelopeSchema>;

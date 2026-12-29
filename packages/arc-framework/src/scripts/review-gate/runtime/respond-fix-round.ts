@@ -43,13 +43,16 @@ export function namesFixRound(request: unknown): boolean {
 
 /** the code source the round's approval answered */
 export function fixRoundSource(request: RespondFixRoundRequest) {
-  const { code } = parseReviewFixRound(request.fixRound);
+  const { code, codeSource, ...round } = parseReviewFixRound(request.fixRound);
+  // the reader can be lost after the approval too
+  const localCodeReaderUnavailable = request.localCodeReaderUnavailable ?? round.localCodeReaderUnavailable;
   if (code !== undefined) return code.source;
   throw new ReviewFixRoundError("This fix round releases only criteria fixes, which the response does not record. "
     + "Commit the fixes and launch the bounded criteria read with the same fixRound and the author's marks.", spineRemedy(
     "A criteria fix round continues through its launch.",
     "Commit the fixes, then launch the bounded criteria read adding sizedAt and the author's marks", LAUNCH_ARGV,
-    { schemaVersion: 1, purpose: "follow-up", fixRound: request.fixRound }));
+    { schemaVersion: 1, purpose: "follow-up", fixRound: request.fixRound, ...(codeSource === undefined ? {} : { codeSource }),
+      ...(localCodeReaderUnavailable === undefined ? {} : { localCodeReaderUnavailable }) }));
 }
 
 /**

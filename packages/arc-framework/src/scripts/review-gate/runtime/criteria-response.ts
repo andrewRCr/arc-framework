@@ -250,8 +250,10 @@ async function respondToCriteria(request: CriteriaRequest, look: CriteriaLook, a
   if (criteriaFixFindingIds.length === 0) return RespondCriteriaEnvelopeSchema.parse({ ...header, state: "settled", nextAction: "none", payload });
   const { owner, repositoryId } = look.input;
   const fixes = { pass: criteriaRecord.key.number, findingIds: criteriaFixFindingIds };
+  const reader = first.criteriaFixRead?.code;
+  const codeSource = reader?.kind === "local" ? reader.source : undefined;
   return RespondCriteriaEnvelopeSchema.parse({ ...header, state: "ready-to-fix", nextAction: "apply-fix", payload: { ...payload,
-    criteriaFixFindingIds, ...releaseCriteriaFixes({ repositoryId, owner, criteria: fixes, answers,
+    criteriaFixFindingIds, codeSource, ...releaseCriteriaFixes({ repositoryId, owner, criteria: fixes, answers, codeSource,
       localCodeReaderUnavailable: request.localCodeReaderUnavailable }) } });
 }
 

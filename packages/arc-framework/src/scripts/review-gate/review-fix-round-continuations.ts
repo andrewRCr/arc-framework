@@ -103,9 +103,9 @@ function pushAtFixHead(entry: Entry, fixHead: string): ReviewContinuation {
  */
 function recordRound(fixRound: string, fixHead: string, marks: FixHeadMarks,
   reader: Pick<ReviewLaunchRequest, "codeSource" | "localCodeReaderUnavailable"> = {}): ReviewContinuation {
-  const { code, criteria } = parseReviewFixRound(fixRound);
+  const { code, criteria, codeSource } = parseReviewFixRound(fixRound);
   const readsCriteria = criteria !== undefined;
-  const routing = readsCriteria && code !== undefined ? reader : {};
+  const routing = !readsCriteria ? {} : code === undefined ? { codeSource } : reader;
   const witnesses = marks === "awaited" && !readsCriteria;
   const asks = witnesses || marks === "made-again";
   const correction = readsCriteria ? "Launch the criteria fix's read with the fix round"
