@@ -12,11 +12,11 @@ import { carryReviewStatusRetry, reviewStatusRouteArgv, routeDischargeCoverageOf
 import { z } from "zod";
 import { createLiveReviewDecisionPort } from "../../lib/store/kinds/review/decision/access.js";
 import { reviewFactListingError } from "../../lib/store/kinds/review/fact-access.js";
+import type { OwnerIdentity } from "../../lib/store/identity.js";
 import { additionalPassBasis, sameAdditionalPassBasis } from "./policy/review-additional-pass.js";
 import type { ReviewInvocationContext } from "./runtime/invocation.js";
 import type { ReviewSubjectResolution } from "./core/review-subject.js";
 import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
-import type { ErrandStatusSelection } from "./status-errand-selection.js";
 import { PublishedContinuePrePublicationActionSchema } from "./policy/integration-boundary-locus-shared.js";
 import type { UnreservedReviewObligation } from "./status-unreserved-obligation.js";
 import { refineObligationLevel, ReviewStatusObligationLevelSchema, stateObligationLevel, type BoundObligationLevel }
@@ -1424,11 +1424,14 @@ function unsavedAdditionalPass(advance: LocalHeadAdvance, judgment: ReviewStatus
     routedObligation: { state: "blocked", detail, publicationRemedy } };
 }
 
+// stated here because importing the selection's type would bring its readers into every module that reaches status
+type LocalErrand = { readonly kind: "none" } | { readonly kind: "matched"; readonly workItem?: OwnerIdentity };
+
 /** refuse an unsaved choice when only local status can be read */
-export async function observeLocalReviewStatus(input: ReviewInvocationContext, subject: ReviewSubjectResolution,
+export async function observeLocalReviewStatus<Errand extends LocalErrand>(input: ReviewInvocationContext, subject: ReviewSubjectResolution,
   advance: LocalHeadAdvance, judgment: ReviewStatusPolicyJudgment | undefined,
-  readLocal: (errand?: Exclude<ErrandStatusSelection, { kind: "blocked" }>) => Promise<ReviewStatusObservation>,
-  readErrand?: () => Promise<Exclude<ErrandStatusSelection, { kind: "blocked" }>>): Promise<ReviewStatusObservation> {
+  readLocal: (errand?: Errand) => Promise<ReviewStatusObservation>,
+  readErrand?: () => Promise<Errand>): Promise<ReviewStatusObservation> {
   if (judgment?.additionalPassAuthorization === undefined) return readLocal();
   const errand = input.store.capabilities.stateOffBranch ? await readErrand?.() : undefined;
   const owner = errand?.kind === "matched" ? errand.workItem
