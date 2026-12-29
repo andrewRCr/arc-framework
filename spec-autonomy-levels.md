@@ -457,9 +457,9 @@ since the reopen is itself a stop.
 **One clone runs a granted Errand at a time:** the one where the grant was given, or where a start opened the Errand
 with it. The grant names it by the ID ARC already gives each clone (`getOrCreateMachineId`), which its linked worktrees
 share. In any other clone each acting command and each verb that writes the grant or the log refuses, names the clone
-that runs it, and offers the move. Two verbs work anywhere: `show`, and `set task`, which only takes authority away.
-From another clone `set task` writes the end to the log alone, and it takes hold where the run is at that clone's next
-sync.
+that runs it, and offers the move. Two verbs work anywhere: `show`, and `set task`, which only takes authority away. The
+one raise `set` takes there is the move below. From another clone `set task` writes the end to the log alone, and it
+takes hold where the run is at that clone's next sync.
 
 A run moves in one of two ways:
 
@@ -470,9 +470,10 @@ A run moves in one of two ways:
 - **It was not left, and the person says that the first clone is finished with it.** That is a new raise with its own
   confirmation, which names both clones, since what the first clone has not synced cannot be known. The person asks for
   it as a move, in the clone that takes the run over, and a plain raise there is refused and prints that move. `arc
-  errand open` re-enters the Errand there first. A branch the first clone pushed is fetched before that, since the open
-  otherwise starts a new one from the base (`recoverOpenIdentityBranch`). A merge given ahead does not carry over. Log
-  entries that arrive later are kept, and a stop among them is owed like any other (D2.5).
+  errand open` re-enters the Errand there first. The open looks only for a local branch, and otherwise starts a new one
+  from the base (`recoverOpenIdentityBranch`). So a branch the first clone pushed is brought down first, as a local
+  branch of the same name. A merge given ahead does not carry over. Log entries that arrive later are kept, and a stop
+  among them is owed like any other (D2.5).
 
 **An end in the log ends the grant it names,** whichever version of the grant a sync keeps. A merge given ahead and then
 taken back stays back (D3.11). A new raise logs the end of the grant it replaces. So nothing brings an ended or a
@@ -852,7 +853,8 @@ confirmation that lists each entry by ID, title and concern, and one answer gran
   (`checkRecordObservations`). An entry reordered or edited in that moment counts as changed just after the start, as
   today.
 - **The concern is the entry's text as approved.** The intent a session passes to the open labels the claim, and nothing
-  of the grant is read from it.
+  of the grant is read from it. The entry's own version changes as it becomes the Errand's description
+  (`entryForDestination`), so the start records the version it writes there, and later reads compare with that one.
 - **The open makes a raise's own checks,** protection and the ceiling. Where either forbids a grant, the Errand opens
   with none and says why.
 - **When the entry or one of those terms does not match,** such as a base branch or a review source changed while the
@@ -915,7 +917,8 @@ result names (`runErrandBaseReconcile`; A4). It reads the grant and writes an ac
   that ask.
 - **A complete pass the policy does not owe takes one exact approval,** in the ask review gives for it, logged in the
   same way, and the run then goes on. The answer names the pass, and the next look is that pass in whichever session
-  makes it, whether or not review stored the choice (A15).
+  makes it, whether or not review stored the choice (A15). Until review has counted that pass, a launch that asks for
+  less is refused with the request for it.
 - **Publication is asked at its own boundary.** A clean run publishes under the grant. A change request from any branch
   but the Errand's own is never taken as this Errand's, and the run stops there. The command that opens the request
   checks the head's repository for this, which its lookup does not read today (`listByHead`).
@@ -1285,9 +1288,11 @@ Every refusal names what was found, whether the run can go on, and the command t
 | an act at an old generation, under a suspended grant, or told of no grant while one stands | the boundary, which gives the reason and the resume choice                       |
 | a grant in conflict                                                                        | a new approval or `task`, which clears it                                        |
 | an act with no grant and no approval for it                                                | the boundary, which asks for it as today                                         |
-| an act or a log entry in a clone the grant does not name                                   | leaving the Errand there and resuming it here, or moving it on the person's word |
+| an act, a log entry or a raise in a clone the grant does not name                          | leaving the Errand there and resuming it here, or moving it on the person's word |
 | an act while a stop is unanswered                                                          | that stop, with the answers it offers                                            |
+| a review launch that asks for less than the complete pass the person chose                 | the request for that pass                                                        |
 | a merge or a promotion while a provisional decision is owed                                | that decision, to confirm or reverse                                             |
+| a merge with no answer to its ask for that head and method, once there has been a grant    | the `merge` boundary, which asks                                                 |
 | a merge given ahead that D3.11 rules out                                                   | any correction a reversal still needs, and then the merge ask                    |
 | a merge or a promotion in an answer that reverses a decision                               | the correction, and then that ask again                                          |
 | a grant this build cannot read                                                             | updating the CLI                                                                 |
@@ -1329,7 +1334,8 @@ pays for finding none. Session start and status on any other checkout do nothing
   withdrawn between the start's read and its claim, an approval that gains a conflict there, and a queue reordered or an
   entry edited between a close and the start.
 - **The merge ask:** each review answer in D3.10, and review switched off after a look that still counts, with and
-  without something riding.
+  without something riding; and the merge command run with no such ask, or on an answer for another head or another
+  method.
 - **Every answer that is not `act-ready` (A3):** a clean base merge, one that leaves a read owed, and one made by hand,
   clean and in conflict, before publication, after it, with an approved fix still unread, and asked for by the command
   that opens the change request; a remedy outside the list; review still open; a wait that ends and a host that cannot
