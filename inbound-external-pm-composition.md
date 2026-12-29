@@ -24,6 +24,7 @@
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-03).
 
+
 - _Observation:_ `spec-storage-contract.md` gives work units and Errands one base — identity as a slug plus a UID,
   owner, type, lifecycle location, origin, and links (branch, change request, landing commit, task captures) — that
   everything spanning types reads exclusively, and leaves how an external tracker's items compose with work items to
@@ -42,6 +43,7 @@
 
 - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: external-pm-composition`), housekeep drain (2026-10-15).
 
+
 - _Observation:_ The option “retain Origin plus project-authored extension prose” loses its extension substrate. The
   retirement also removes external setup’s notify step and all three PM-facing hooks.
 
@@ -57,6 +59,7 @@
 - _Id:_ `63d80830`
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-10).
+
 
 - _Observation:_ the evaluation's map of facts and authorities should include ARC's inboxes: who owns unassigned work,
   and its triage, assignment, de-duplication and notification. GitHub Issues with Projects, Linear and Jira already do
@@ -84,6 +87,7 @@
 
 - _Approach:_ Either state that the spec lives in ARC with the ticket linked through `Origin`, or design how a tracker
   entry binds as the spec under external PM composition.
+
 
 - _Captured during:_ `cutover-documentation`'s verification review (finding F17, deferred by the Owner, 1:44 pm CT
   2026-12-01); the passage predates the store and is outside that unit's scope.
