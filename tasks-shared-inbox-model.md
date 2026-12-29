@@ -526,21 +526,18 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
   working beside this one.
 
     - `[ ]` **5.6.a Count the work of the new reads**
-        - Add a second project to `store-cli-counts.e2e.test.ts`, at both sizes, with waiting entries, a queue and old
-          receipts. Give both sizes the same number of abandoned and split-up units, because listing receipts already
-          reads a file for each (`projectionLatencyCounts` has more of them in the larger one). Run the view with a
-          named wait, an offer with a queued waiting entry, a move between inboxes that deletes old receipts, and the
-          triage read with a named unit.
-        - Check that each command decided what it was meant to, and that none starts Git more often or reads more
-          objects in the larger project, which has more finished units.
-        - The rows for today's commands keep their numbers. Raising one needs the Owner's approval, with both counts and
-          the reason.
-        - Bring `DEV-RULES.PROJECT.md` § Cost at scale in line, which says what this test covers.
+        - Each of the four does the same work at both sizes, and no recorded row changed. The small project has one
+          finished unit, since a store with none reads one directory fewer.
+        - The test also counts the objects read from Git, which `batch-read.ts` now reports to a listener.
 
     - `[ ]` **5.6.b Run the build before this one against these lists**
-        - In a disposable clone, build the CLI from this branch's merge base. Have it list, move, start and carry
-          entries from lists this build wrote.
-        - Each does what the design's table of older builds says. Record the result of each in the completion note.
+        - Run from the merge base, `c8cdf18f03`, against one store that both builds wrote. It listed, moved and started
+          entries, and its Errands and ours opened each other's.
+        - The five fields: kept as ordinary lines, and `Created` was reset on a move.
+        - A late edit: its text, labels and `Reviewed` replaced the current ones. `Created` kept the current date, which
+          is better than the design's table says.
+        - Removals: it ignored the recorded reason, and its own removal recorded none.
+        - Receipts: it worked with none, and it read those it met.
 
 ### `[ ]` **5.7 One entry from capture to review** — validate exit criterion at segment scope
 
