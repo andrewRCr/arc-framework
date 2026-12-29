@@ -32,9 +32,9 @@ requests outside the 70, so the binding decisions move no verdict. Writing an en
 to commit and go on to review, and one question of the session's own. 36 of the 70 merge with no ask, and 40 as review
 runs today.
 
-Three reads still load every file of every finished item, so the step is switched on only once they are narrowed
-(project inbox `725e88ea` and `f9354e0e`). That is a condition for switching on and not for building: the step ships
-switched off and writes no log until then.
+Three known reads still load every file of every finished item, so the step is switched on only once they are narrowed
+(project inbox `725e88ea` and `f9354e0e`) and the cost test finds no other. That is a condition for switching on and not
+for building: the step ships switched off and writes no log until then.
 
 The merge's own record is the ending the merge command writes to the log as it admits the merge, so a merge made this
 way adds no second record to the archive. An older build lays no file for an Errand's log, so no word can be written
