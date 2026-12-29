@@ -392,7 +392,8 @@ finding warrants withdrawal, the design unit reopens and the ordinary rules appl
 subject; the delta form is for member re-records. On a design unit without a delivery plan, how much of the walk and of
 the criteria read is done again follows the launch: every criterion after a read of a moved head, and only the criteria
 this amendment changed where the head stayed put ([`validate-criteria` § The walk a launch binds][criteria-walk]). The
-code read stands at an unmoved head, and the ask says it was given the earlier text.
+code read stands at an unmoved head. The ask says that a local one was given the earlier text, and for one on the pull
+request only what is known about the copy there.
 
 The check request's selection decides which checks re-run. Under a delivery plan, once a Candidate exists, whether prior
 review, verification, and merge evidence still holds — and at what scope — is settled by the review-applicability
