@@ -92,9 +92,9 @@ at the cost of a second ask after a base merge.
 ### A6 to A8. What the review of the amended spec changed
 
 **A6.** A1's text had the merge ask say that nobody reviewed a change wherever review is switched off. Review still
-credits a look made before the switch (`creditedClosureLook`), so the ask names that look. A5's criterion 25 promised
-one ask for any base merge, which a base that moves after the answer breaks: a new head always asks again. What they
-replaced:
+credits a look made before the switch (`creditedClosureLook`), so the ask names that look, and criterion 26 takes the
+place of A1's criterion 21, which asked for the first statement in every case. A5's criterion 25 promised one ask for
+any base merge, which a base that moves after the answer breaks: a new head always asks again. What they replaced:
 
 > opens by saying, in plain words, that nobody has reviewed the change, and why
 >
@@ -106,9 +106,10 @@ commit command ships before its push command. This rule had drawn two earlier fi
 half ends and adds no case. It replaced "Whichever of the two changes lands second applies the rule in place of the
 interim."
 
-**A8.** An end in the log ended a grant whichever copy a sync kept, and nothing said the same of a merge taken back
-alone. The merge method joins the terms because a merge approval covers it, and the queue's text named none. It replaced
-"the paths and the size limit the project sets are the ones the confirmation showed."
+**A8.** An end in the log ended a grant whichever copy a sync kept, and nothing covered a merge taken back alone. It is
+compared as a stop is: one that was not in the log when the merge was given brings the merge ask, so a late one costs an
+ask and never revives an approval. The merge method joins the terms because a merge approval covers it, and the queue's
+text named none. It replaced "the paths and the size limit the project sets are the ones the confirmation showed."
 
 ## The review of the amended spec, in progress
 
@@ -116,10 +117,14 @@ Loop 3, pass 1 of 3, against `c347b88f4a`: 16 findings, graded after verificatio
 are fixed (F3, F7 to F15), each a local correction. F1, F2, F4, F5 and F6 are declined, and each is under § Risks
 accepted or § What was tried and did not work. F16, the archive readers' rescan of a quarter for each folder, is outside
 this unit: its home is project inbox entry `3f4ee1e2`, an Errand for after `archive-read-bounds`, and this unit does not
-wait for it. A check of the fixes is agreed and has not run.
+wait for it. A check of the fixes found 8 gaps, graded 3 major and 5 minor: six are repaired (F1, F4 to F8), F2 repeats
+the declined point on file names, and F3, a pending hosted review that a moved base strands during a handoff, is
+review's own behavior and the project manager is asked where it goes. A second check is agreed, and the review ends
+there if it finds nothing serious.
 
-- **One cause behind F8 to F11:** this design described review's behavior in its own words, and the words drifted from
-  the code. The repairs point to what review itself returns or shows.
+- **One cause behind F8 to F11, and behind the check's F4 and F6:** this design described review's behavior in its own
+  words, and the words drifted from the code. The repairs name no result where they can avoid it: a run follows the
+  remedy a result carries, and the confirmation shows the change gate's own terms.
 
 ## What was cut from the first aim
 
