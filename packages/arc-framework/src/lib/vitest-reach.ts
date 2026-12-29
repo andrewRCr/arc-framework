@@ -20,12 +20,16 @@ export const ReachDeclarationSchema = z.strictObject({
   check: z.strictObject({ id: z.string().min(1), declaration: z.string().min(1) }),
   // An ARC_ variable the check declares as an environment input, as it does each environment entry's variable.
   ask: z.string().regex(/^ARC_[A-Z0-9_]+$/u),
+  // the test tier whose Vitest projects hold the suites, which leaves them to this check
+  tier: z.enum(["store", "e2e"]).default("store"),
   suites: z.array(z.string().min(1)).min(1),
   fullOnly: z.array(z.string().min(1)).default([]),
   environment: z.array(z.strictObject({
     suites: z.array(z.string().min(1)).min(1), variable: z.string().min(1), value: z.string(),
   })).default([]),
   scripts: z.array(z.string().regex(/\/$/u)).default([]),
+  // the only directories imports are followed into; without it, every import is followed
+  follows: z.array(z.string().regex(/\/$/u)).min(1).optional(),
   locating: z.array(z.strictObject({ module: z.string().min(1), finds: PathSetSchema })).default([]),
   widening: PathSetSchema.default([]),
   selection: z.array(z.string().min(1)).min(1),
@@ -215,11 +219,16 @@ class ReachGraph {
     const imports: string[] = [];
     if (isCode(module)) {
       for (const { fileName } of ts.preProcessFile(this.files.read(module), true, true).importedFiles) {
-        imports.push(...this.resolveImport(module, fileName));
+        imports.push(...this.resolveImport(module, fileName).filter(path => this.followed(path)));
       }
     }
     this.imports.set(module, imports);
     return imports;
+  }
+
+  private followed(path: string): boolean {
+    const { follows } = this.declaration;
+    return follows === undefined || follows.some(directory => path.startsWith(directory));
   }
 
   private locatedOf(module: string): LocatedFacts {

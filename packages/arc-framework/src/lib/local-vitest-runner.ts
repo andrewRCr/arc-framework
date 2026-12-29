@@ -38,7 +38,7 @@ export const ARC_CONTRACT_SUITES = [
  * Reach declarations, package-relative, whose suites run by reach in their own check rather than in the tiers that
  * would otherwise run them whole.
  */
-export const REACH_DECLARATIONS = ["__tests__/reach/store-suites.json"] as const;
+export const REACH_DECLARATIONS = ["__tests__/reach/store-suites.json", "__tests__/reach/landing-review-suites.json"] as const;
 
 /** Names the form of a portability run; a pull request's leaves its store suites to their own check. */
 const PORTABILITY_FORM_VARIABLE = "ARC_PORTABILITY_FORM";
@@ -139,16 +139,16 @@ export async function localVitestTierRunArguments(packageRoot: string, tier: Loc
 }
 
 /**
- * Leave the suites that run by reach out of the tiers that would run them whole: the integration tier, the lane that
- * contains it, and a pull request's portability run.
+ * Leave the suites that run by reach out of the tiers that would run them whole: the integration and E2E tiers, the
+ * lane that contains the integration tier, and a pull request's portability run.
  * @param tier - Logical package-script tier
  * @param env - The run's environment, which names a portability run's form
- * @param suites - Package-relative suite globs of every reach declaration
+ * @param suites - Package-relative suite globs of the reach declarations whose suites the tier would run
  * @returns Native exclusion arguments
  */
 export function reachSuiteExclusions(tier: LocalHeavyTestTier, env: Readonly<Record<string, string | undefined>>,
   suites: readonly string[]): string[] {
-  const excluded = tier === "integration" || tier === "lane"
+  const excluded = tier === "integration" || tier === "lane" || tier === "e2e"
     || (tier === "portability" && env[PORTABILITY_FORM_VARIABLE] === "pull-request");
   return excluded ? suites.flatMap((suite) => ["--exclude", suite]) : [];
 }
@@ -208,7 +208,8 @@ async function readReachDeclarations(packageRoot: string, tier: LocalHeavyTestTi
   const declarations: LocatedReachDeclaration[] = [];
   for (const path of REACH_DECLARATIONS) {
     const declaration = ReachDeclarationSchema.parse(JSON.parse(await readFile(resolve(packageRoot, path), "utf8")));
-    declarations.push({ path, declaration });
+    // the E2E tier holds only its own suites, and every other tier here only the store's
+    if ((declaration.tier === "e2e") === (tier === "e2e")) declarations.push({ path, declaration });
   }
   return declarations;
 }

@@ -796,16 +796,97 @@ jobs:
         --tier e2e --project-set e2e --workers "${VITEST_MAX_WORKERS:-native}"
         --ci-job "e2e-${{ matrix.shard }}" --started-at-seconds "$TEST_COST_STARTED_AT_SECONDS"
 
+  # The landing review tests, the longest of the E2E tier, run by reach across three shards balanced by the E2E durations.
+  # A pull request runs them only when its change reaches review or landing code. Every push to main, the weekly run and
+  # a dispatched run take them all, so a break from elsewhere shows on main after the merge. A push whose run a later
+  # push cancels leaves its tree to that later full run.
+  landing:
+    name: Landing Review Tests (${{ matrix.shard }})
+    permissions:
+      contents: read
+      actions: write # download runtime and upload writer durations
+    needs: [classify, setup, build]
+    if: ${{ !cancelled() && needs.setup.result == 'success' && needs.build.result == 'success' && ((github.event_name == 'pull_request' && (needs.classify.outputs.weight != 'light' || needs.classify.outputs.integration_target == 'true')) || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: ubuntu-latest
+    # About three times what a shard should take, so a hung run fails rather than holding a runner for hours.
+    timeout-minutes: 45
+    steps:
+    - name: Start test budget clock
+      run: echo "TEST_COST_STARTED_AT_SECONDS=$(date +%s)" >> "$GITHUB_ENV"
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 'lts/*'
+        cache: 'npm'
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      id: nm-cache
+      with:
+        path: |
+          node_modules
+          packages/arc-framework/node_modules
+        key: ${{ runner.os }}-${{ runner.arch }}-nm-${{ hashFiles('package-lock.json') }}
+    - if: ${{ steps.nm-cache.outputs.cache-hit != 'true' }}
+      run: npm ci
+    - name: Initialize approved dependency tools
+      run: npm run setup
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      with:
+        name: arc-framework-dist
+        path: packages/arc-framework/dist
+    - name: Download check forecast
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      with:
+        name: arc-check-forecast
+        path: .
+    - name: Download duration input
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      with:
+        name: test-duration-input
+        path: packages/arc-framework/.test-cost-runs/duration-input/
+    - id: runtime-preflight
+      run: node --import tsx packages/arc-framework/src/scripts/run-build.ts prepare
+      env:
+        ARC_E2E_SKIP_BUILD: ''
+    - name: Clear native test results
+      run: rm -rf packages/arc-framework/node_modules/.vite/vitest/
+    - name: Run landing review tests
+      id: test
+      run: node --import tsx scripts/run-ci-checks.mjs run landing test --shard ${{ matrix.shard }}
+      env:
+        ARC_TEST_DURATION_FILE: ${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/e2e.json
+        ARC_E2E_SKIP_BUILD: '1'
+        ARC_LANDING_CHECK: ${{ github.event_name != 'pull_request' && 'full' || '' }}
+    - name: Upload native durations
+      if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: duration-results-e2e-landing-${{ matrix.shard }}
+        path: packages/arc-framework/node_modules/.vite/vitest/**/results.json
+        include-hidden-files: true
+        if-no-files-found: error
+    - name: Report test budget
+      run: >-
+        npm run -s benchmark:test-cost:ci-budget -w packages/arc-framework --
+        --tier e2e --project-set e2e --workers "${VITEST_MAX_WORKERS:-native}"
+        --ci-job "landing-${{ matrix.shard }}" --started-at-seconds "$TEST_COST_STARTED_AT_SECONDS"
+
   merge-test-durations:
     name: Merge & save test durations
     permissions:
       contents: read
       actions: read
-    needs: [unit, integration, store, e2e]
-    # A dispatched or scheduled run replaces every tier. A push to main writes only the store suites, so their durations
-    # update the input that run was handed. A per-change store run leaves out suites a full run times, so its durations
-    # would drop theirs from the cache.
-    if: ${{ !cancelled() && needs.store.result == 'success' && (github.event_name == 'push' || ((github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.store_per_change && needs.unit.result == 'success' && needs.integration.result == 'success' && needs.e2e.result == 'success')) }}
+    needs: [unit, integration, store, e2e, landing]
+    # A dispatched or scheduled run replaces every tier. A push to main writes only the store suites and the landing
+    # review tests, so their durations update the input that run was handed. A per-change store run leaves out suites a
+    # full run times, so its durations would drop theirs from the cache.
+    if: ${{ !cancelled() && needs.store.result == 'success' && needs.landing.result == 'success' && (github.event_name == 'push' || ((github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !inputs.store_per_change && needs.unit.result == 'success' && needs.integration.result == 'success' && needs.e2e.result == 'success')) }}
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1524,7 +1605,7 @@ jobs:
   ci_ok:
     name: ci-ok
     permissions: {}
-    needs: [classify, setup, build, lint-typecheck, unit, integration, store, e2e, portability, portability-cross-platform, portability-timing]
+    needs: [classify, setup, build, lint-typecheck, unit, integration, store, e2e, landing, portability, portability-cross-platform, portability-timing]
     if: ${{ always() && !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
@@ -1556,8 +1637,8 @@ jobs:
   record-verified-tree:
     name: Record verified tree
     permissions: {}
-    needs: [classify, setup, build, lint-typecheck, unit, integration, store, e2e, portability]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.classify.outputs.weight == 'heavy' && needs.classify.outputs.tested_tree != '' && needs.setup.result == 'success' && needs.build.result == 'success' && needs.lint-typecheck.result == 'success' && needs.unit.result == 'success' && needs.integration.result == 'success' && needs.store.result == 'success' && needs.e2e.result == 'success' && needs.portability.result == 'success' }}
+    needs: [classify, setup, build, lint-typecheck, unit, integration, store, e2e, landing, portability]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.classify.outputs.weight == 'heavy' && needs.classify.outputs.tested_tree != '' && needs.setup.result == 'success' && needs.build.result == 'success' && needs.lint-typecheck.result == 'success' && needs.unit.result == 'success' && needs.integration.result == 'success' && needs.store.result == 'success' && needs.e2e.result == 'success' && needs.landing.result == 'success' && needs.portability.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
     - name: Write verified-tree marker
