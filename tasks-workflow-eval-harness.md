@@ -406,30 +406,25 @@ written after it, in 5.1.
   counted as an answer.
 
     - `[ ]` **3.4.a Plant the draft and fix its questions**
-        - The draft leaves out a fixed number of points a builder needs, each settled by the practice project's code or
-          by a fact the person holds.
-        - The questions cover the decisions the draft made and the points it left out. Their answers are fixed now, with
-          where each comes from.
+        - The draft, for importing books from a file, makes six decisions and leaves out six points. Three are settled
+          by the practice project's code and three by the person.
+        - The twelve questions and their answers are fixed in `questions.txt` and `key.toml`, each answer with its
+          source.
 
     - `[ ]` **3.4.b Prepare the session that writes the spec**
-        - The repository holds a started unit at the stage where `create-spec` begins, set up through the build's own
-          `arc` commands.
-        - The reader is a fresh session given one document and the questions, and nothing else of the project.
+        - The state `spec` holds a started unit with its settled draft, at the point where the spec is written. The
+          reader gets one document and the questions, and nothing else of the project.
 
     - `[ ]` **3.4.c Run a writer and its reader as two trials that make one result**
-        - Build `test-first` (one behavior at a time):
-            - each has its own two attempts, and a void reading runs again on the same spec
-            - a batch that stopped between the two goes on with the reader
-            - a writer that counts and leaves no spec completes its trial, and no reader is owed
-            - a spec is never read for another trial, build or commit
-            - the result's row holds the cost of each session
+        - A version names its reader and the file to hand over in `reader`. The row holds the cost of each session, and
+          a batch that stopped between the two goes on with the reader.
+        - A writer that counts and leaves no spec completes its trial, and no reader starts.
 
     - `[ ]` **3.4.d Write its scorer**
-        - It asks, point by point, whether the document supports the answer the reader gave, and keeps decisions apart
-          from points filled.
-        - Build `test-first` (one behavior at a time):
-            - an answer the document does not support earns nothing, even when it is right
-            - each point is reported by itself, and decisions apart from points filled
+        - Both versions are read alike: an answer earns its point when it is right and the words quoted from the
+          document settle it.
+
+- _Outcome:_ The mark and the rule are written after its rehearsal. The job has not run with a model.
 
 ### `[x]` **3.5 Run a version of loaded text, and read a screen and a comparison — D4.2, D4.4, D4.5, D4.6**
 
