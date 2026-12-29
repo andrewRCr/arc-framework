@@ -16,7 +16,8 @@ five decisions replaced it.
   fix interval, tell a clean base merge from a resolved one, and remember earlier stops. Comparing what two heads would
   land, as an accepted stop does, needs none of that. The cost is that a word given with fixes covers the whole change
   as it then stands, which the ask says.
-- **The word names the head committed for its answer,** written after the commit. Recording the content a gate showed
+- **The word names the head its answer left,** written once the answer is carried out: the commit it released, or the
+  head the ask was about where it released none. Recording the content a gate showed
   was the stricter option. It closes the gap between an answer and its commit at a gate only, since at an ask for fixes
   nothing exists yet to record, and it adds a second mechanism and a fresh ask whenever a commit gate changes anything.
   The gap is stated as a limit.
@@ -31,16 +32,31 @@ requests outside the 70, so the binding decisions move no verdict. Writing an en
 70 to an ask: four asks to approve a further review pass or its route, which an Errand's review no longer makes, and one
 question of the session's own. 37 of the 70 merge with no ask, and 41 as review runs today.
 
-Four costs that grow with finished Errands are known: three reads that load every file of every finished item (project
-inbox `725e88ea` and `f9354e0e`), and sync's scan of an archive quarter once for each folder (`3f4ee1e2`). The list grew
-by one three times, so the draft now states the project's cost rule and lets the build's test decide what breaks it, and
-the step is switched on only when that test finds nothing but the names themselves. That is a condition for switching on
-and not for building: the step ships switched off and writes no log until then.
+Three costs that grow with finished Errands are known by their project inbox entries: the reads that load every file of
+every finished item (`725e88ea` and `f9354e0e`), and the archive read that scans a quarter once for each folder
+(`3f4ee1e2`), which about fifteen callers reach. The list kept growing by one, so the draft states the project's cost
+rule and lets the build's test decide what breaks it, and the step is switched on only when that test finds nothing but
+the names themselves. That is a condition for switching on and not for building: the step ships switched off and writes
+no log until then.
 
-The merge's own record is the entry the merge command writes to the log for each attempt, so a merge made this way adds
-no second record to the archive. An attempt's entry ends nothing: making it an ending needed an exception for a retry of
-the same merge, and then a rule for which later ending barred the retry. Every run now reads the log for an ending and
-checks every condition afresh. An older build lays no file for an Errand's log, so no word can be written there by hand.
+The merge's record is the one `autonomy-levels` already gives a merge given ahead: the act entry written as the merge is
+admitted, naming the word and holding the evidence, and the close entry that names it once the landing is confirmed. So
+a merge made this way adds no second record to the archive, and this unit's entry type covers a word and its ending
+alone. Two shapes of this unit's own were tried and dropped. An ending written at admission needed an exception for a
+retry of the same merge, and then a rule for which later ending barred the retry. An entry of this unit's type for each
+admission left nothing to say which one landed after a retry or a merge made on the host, and would have had a granted
+merge write two entries at each admission. An admission ends nothing: every run reads the log for an ending and checks
+every condition afresh.
+
+Four more choices, each with what was measured. A word names no pull request, since what lands does not depend on which
+request carries it; how the request is found stays as it is. A word from a findings ask is honored only where review's
+own records show the set approved and the head its response left, and which record shows it on each path is the spec's:
+six archived hosted sets with no fix hold receipts and no performance record. The checks condition is two reads, that
+the host requires a check on the base branch and that every required check passed, because a green result can come from
+optional runs where none is required; a repository that requires none is outside the step, and this one requires
+`ci-ok`, which passed on all 37 merges the replay passes. Size is counted against the merge base with renames detected:
+that gives the replay's verdict at 400 lines on all 70 merges, and counting against the base branch's tip differs on 12.
+An older build lays no file for an Errand's log, so no word can be written there by hand.
 
 ## Review history
 
@@ -103,11 +119,13 @@ Approved dispositions:
   `12b76cedd960ddc34f1b6d3b8d3850440813463cd34f8714f6a5ecf3c1bcbd09`.
 - **Result:** 8 findings, all verified at source, none refuted: 7 major and 1 minor, at the reviewer's grades. Each
   major is a gap in one of the pass's repairs or a place a repaired rule did not reach.
-- **Status:** dispositions proposed, every one a fix, and not yet approved. Nothing is folded.
+- **Status:** the dispositions are approved, every one a fix: seven local corrections, and F4's as new design, with the
+  merge's record settled here as the act entry `autonomy-levels` defines and no return to shaping. The fixes are folded,
+  and round 2 of the fix check is approved and not yet back.
 
-Proposed dispositions:
+Approved dispositions:
 
-| Finding | Grade | Of pass finding | What it found                                                                                            | Proposed fix                                                                                |
+| Finding | Grade | Of pass finding | What it found                                                                                            | Fix                                                                                         |
 | ------- | ----- | --------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | F1      | major | F5              | a hosted findings answer with no fix writes no performance record                                        | state the rule; which record shows it on each path goes under For the spec                  |
 | F2      | major | F10             | green can come from optional runs where no check is required; a required check with no report is pending | two reads: the host requires a check, and every required check passed                       |
@@ -118,7 +136,5 @@ Proposed dispositions:
 | F7      | major | F9              | the size measure names no base endpoint, and it decides eligibility                                      | one sentence in the conditions: against the merge base, renames detected                    |
 | F8      | minor | F1              | admitting through the shared store would shorten the window, not close it                                | cut the sentence                                                                            |
 
-Measured for these: the base branch requires one check, `ci-ok`, and it passed on all 37 merges the replay passes.
-Counted against the merge base with renames detected, size gives the replay's verdict at 400 lines on all 70 merges;
-counted against the base branch's tip it differs on 12. The replay's 37 stands with a word written at the head an
-answer left: the five merges an ask sends back are #1451, #1472, #1516, #1528 and #1560.
+The replay's 37 stands with a word written at the head an answer left: the five merges an ask sends back are #1451,
+#1472, #1516, #1528 and #1560.
