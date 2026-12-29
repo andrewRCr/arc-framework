@@ -85,8 +85,21 @@ describe("a change to the entry after a removal's check", () => {
         content: makeMetaFixture(nameOf(unit), { state: "Planning", owner: "alice", currentWorkflow: "draft-design" }) }), provenance: testProvenance })) });
       const result = await removeEntries([await removalOf(h.context, nameOf(unit), four)], context);
       return { writes, assertRefused: async () => {
-        expect(leftIn(result)).toMatchObject({ code: "owner-required", reason: expect.stringContaining("alice") });
+        expect(leftIn(result)).toMatchObject({ code: "owner-required", reason: expect.stringContaining("alice"),
+          remedy: { text: expect.stringContaining("Ask alice to remove the entry") } });
         expect(await ids(h.context, nameOf(unit))).toEqual([four]);
+        const personal = await listed(h.context, "personal"), project = await listed(h.context, "project");
+        const queue = await listErrandQueue(h.context);
+        h.fixture.identity("alice");
+        const owner = { ...h.context, identity: "alice" };
+        expect(await removeEntries([await removalOf(owner, nameOf(unit), four)], owner)).toMatchObject({
+          state: "settled", entries: [{ id: four, outcome: "removed" }],
+        });
+        expect(await ids(owner, nameOf(unit))).toEqual([]);
+        h.fixture.identity(h.context.identity);
+        expect(await listed(h.context, "personal")).toEqual(personal);
+        expect(await listed(h.context, "project")).toEqual(project);
+        expect(await listErrandQueue(h.context)).toEqual(queue);
       } };
     });
   });

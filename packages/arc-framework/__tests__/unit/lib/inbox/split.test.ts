@@ -101,6 +101,13 @@ describe("parts that cannot all land", () => {
     const { h, content } = await project(), before = await content();
     expect(await splitEntry(await splitOf(h.context, "project", two, parts), h.context)).toMatchObject({ mode: "entry-split", state: "refused", code: "invalid-text", reason: expect.stringContaining(says) });
     expect(await content()).toBe(before);
+    const untouched = (await listed(h.context, "project")).filter(row => row.id !== two);
+    expect(partsOf(await splitEntry(await splitOf(h.context, "project", two), h.context)).map(row => row.title))
+      .toEqual(["First", "Second"]);
+    const after = await listed(h.context, "project");
+    expect(after.map(row => row.title)).toEqual(["One", "First", "Second", "Three"]);
+    expect(after.filter(row => row.id === one || row.id === three).map(({ id, raw, version }) => ({ id, raw, version })))
+      .toEqual(untouched.map(({ id, raw, version }) => ({ id, raw, version })));
   });
 
   it("are refused in a personal inbox when a heading is not a personal one", async () => {

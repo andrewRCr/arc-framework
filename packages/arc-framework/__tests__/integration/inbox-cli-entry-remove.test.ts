@@ -1,7 +1,9 @@
 /** the registered removal command passes every option on, reads a file or standard input, and says what it left */
-import { writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { resolveArcPath } from "../../src/lib/layout/projection.js";
 import { EntryRemoveResultSchema } from "../../src/lib/inbox/remove.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { keeping, recordedRemovals } from "../helpers/entry-removal.js";
@@ -9,6 +11,10 @@ import { entry } from "../helpers/inbox-harness.js";
 import { partialErrandMarker } from "../helpers/primary-checkout-markers.js";
 import { cliRows, repairCli, repairCliFixture, type RepairCliFixture } from "../helpers/repair-cli.js";
 import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
+import { createInboxRaceHarness } from "../helpers/inbox-race.js";
+import { parseInboxListing } from "../helpers/inbox-listing.js";
+import { saveList } from "../helpers/inbox-route.js";
+import { seedProjection } from "../helpers/store/projection/seeded-projection.js";
 
 const kept = "aaaaaaaa";
 
@@ -65,4 +71,42 @@ it("reads the marker of the checkout it runs in", async () => {
   expect(await remove(f, [...one, "--as", "declined", "--reason", "Not worth it", "--json"]))
     .toMatchObject({ exitCode: 1, result: { entries: [{ outcome: "left", code: "entry-in-flight", errand: "small-fix" }] } });
   expect(await cliRows(f, "project")).toHaveLength(1);
+}, 30000);
+
+
+it("saves the repaired comment and removes the freshly listed entry without losing the hidden one", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness(), store = h.context.store;
+  const id = "12345678", hidden = entry(kept, "Hidden entry", "Keep its prose");
+  const { reference } = await h.inbox("project", entry(id));
+  const blocked = await saveList(store, reference, text => `${text.trimEnd()} <!-- open comment\n\n${hidden}\n`);
+  const rows = async () => {
+    const output = await repairCli(f, ["inbox", "project", "--json"], { store });
+    const result = parseInboxListing("project", output.result);
+    if (result.state !== "listed") throw new Error(output.stdout + output.stderr);
+    return result.entries;
+  };
+  const [hiding] = await rows();
+  if (hiding === undefined) throw new Error("Expected the entry with the open comment");
+  const args = (version: string) => ["entry", "remove", id, "--from", "project", "--expected-version", version,
+    "--as", "done", "--reason", "Resolved already", "--json"];
+  expect(await repairCli(f, args(hiding.version), { store })).toMatchObject({ exitCode: 1, result: { entries: [{ id,
+    code: "invalid-text", remedy: { text: expect.stringContaining("run arc save, then list the entry again and retry") } }] } });
+  expect(await store.read({ reference: blocked.reference })).toMatchObject({ status: "ok", result: blocked });
+
+  const path = resolveArcPath({ kind: "inbox", scope: { kind: "project" } }), file = join(f.cwd, path);
+  await rm(file, { force: true });
+  await seedProjection({ store, checkout: f.cwd, identity: SlugSchema.parse("test-user"), files: [{ path, reference: blocked.reference }] });
+  const projected = await readFile(file, "utf8");
+  expect(projected).toContain("<!-- open comment");
+  expect(projected).toContain(hidden);
+  await writeFile(file, projected.replace("<!-- open comment", "<!-- open comment -->"));
+  const saved = await repairCli(f, ["save", "--json"], { store });
+  expect(saved, saved.stdout + saved.stderr).toMatchObject({ exitCode: 0, result: { status: "ok" } });
+  expect(await store.read({ reference: blocked.reference }), saved.stdout + saved.stderr)
+    .toMatchObject({ status: "ok", result: { content: expect.stringContaining("<!-- open comment -->") } });
+  const [fresh, sibling] = await rows();
+  expect(sibling).toMatchObject({ id: kept, raw: hidden });
+  if (fresh === undefined || sibling === undefined) throw new Error("Expected both entries after the repair");
+  expect(await repairCli(f, args(fresh.version), { store })).toMatchObject({ exitCode: 0, result: { entries: [{ id, outcome: "removed" }] } });
+  expect(await rows()).toMatchObject([{ id: kept, raw: sibling.raw, version: sibling.version }]);
 }, 30000);

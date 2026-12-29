@@ -7,7 +7,7 @@ import { openErrandHolding } from "./errand-home.js";
 import { leaveInFlight, unreadInFlight } from "./in-flight-check.js";
 import type { EntryVerdict, LeftVerdict } from "./left-entry.js";
 import { rowsInList } from "./listing.js";
-import type { ResolvedEntryList } from "./lists.js";
+import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { findNamedEntry } from "./named-entry.js";
 import { formatErrandOffer } from "./offer-reference.js";
 import { selectQueueExecutionOffer, type QueueExecutionOffer } from "./offer.js";
@@ -111,8 +111,16 @@ export async function judgeErrandStartEntry({ inbox, id, expectedVersion }: Star
   if (found.status === "refused") return found;
   const partial = await readings.partial(), warning = unreadInFlight(partial);
   if (warning !== null) writePullNotices([warning.reason], context.writeNotice);
-  return leaveInFlight(entry, { row: found.result, inbox }, partial)
-    ?? judgeCameBack(entry, found.result, source, context, readings.receipts, readings.home);
+  const inFlight = leaveInFlight(entry, { row: found.result, inbox }, partial);
+  if (inFlight !== null) return inFlight;
+  const judged = await judgeCameBack(entry, found.result, source, context, readings.receipts, readings.home);
+  if (judged.status === "ok" || (judged.refusal.code !== "entry-held" && judged.refusal.code !== "entry-moved")) return judged;
+  // a receipt can arrive after the inbox was read, so a survivor needs a reading after the receipt too
+  const current = await resolveEntryList(inbox, context);
+  if (current.status === "refused") return current;
+  if (current.result.saved?.version === source.saved?.version) return judged;
+  const fresh = await findNamedEntry(entry, current.result, context, readings.receipts, readings.home);
+  return fresh.status === "refused" ? fresh : judgeCameBack(entry, fresh.result, current.result, context, readings.receipts, readings.home);
 }
 
 /** retain the existing notice when an inbox survivor's former Errand can be named */

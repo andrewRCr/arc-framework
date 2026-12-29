@@ -82,6 +82,8 @@ describe("a queue that is not the one listed", () => {
         expect(result).toMatchObject({ state: "refused", code: "queue-changed" });
         expect(writes).toHaveLength(1);
         expect(await queueOf(h.context)).toEqual([`personal:${one}`, `personal:${two}`]);
+        expect(await setQueue(h.context, [...personal(one, two), ...project(three)])).toMatchObject({ state: "set" });
+        expect(await queueOf(h.context)).toEqual([`personal:${one}`, `personal:${two}`, `project:${three}`]);
       } };
     });
   });
@@ -99,6 +101,8 @@ describe("a queue that is not the one listed", () => {
         expect(result).toMatchObject({ state: "refused", code: "queue-changed" });
         expect(writes).toHaveLength(1);
         expect(await queueOf(h.context)).toEqual([`personal:${two}`]);
+        expect(await setQueue(h.context, [...personal(two), ...project(three)])).toMatchObject({ state: "set" });
+        expect(await queueOf(h.context)).toEqual([`personal:${two}`, `project:${three}`]);
       } };
     });
   });
@@ -187,6 +191,11 @@ describe("an entry that joins and is not as it was seen", () => {
       return { writes, assertRefused: async () => {
         expect(result).toMatchObject({ code: "entries-refused", left: [{ id: two, code: "entry-held", errand: slugOf(errand), remedy: { text: expect.stringContaining("leave it out") } }] });
         expect(await queueOf(h.context)).toEqual([`personal:${one}`]);
+        const held = await listed(h.context, slugOf(errand)), untouched = await listed(h.context, "personal");
+        expect(await setErrandQueue({ ...request, members: request.members.filter(member => member.id !== two) }, h.context))
+          .toMatchObject({ state: "set", members: [{ id: one }] });
+        expect(await listed(h.context, slugOf(errand))).toEqual(held);
+        expect(await listed(h.context, "personal")).toEqual(untouched);
       } };
     });
   });

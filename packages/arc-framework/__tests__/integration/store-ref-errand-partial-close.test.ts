@@ -76,11 +76,16 @@ it("refuses a damaged queue before removing the capture or releasing the marker"
   expect(success(await h.context.store.read({ reference: inbox.reference }))).toEqual(before);
   expect(await readWorktreeMarkerGeneration(f.cwd)).toEqual(marker);
   expect(await recordedRemovals(h.context, id)).toEqual([]);
+  const keeper = await listedEntry(h.context, "project", sibling);
   const repaired = await repairCli(f, ["errand", "queue", "set", "-"], { store: h.context.store,
-    stdin: JSON.stringify({ schemaVersion: 1, expectedVersion: damaged.version, members: [] }) });
+    stdin: JSON.stringify({ schemaVersion: 1, expectedVersion: damaged.version,
+      members: [{ id: sibling, inbox: "project", expectedVersion: keeper.version }] }) });
   expect(repaired, JSON.stringify(repaired)).toMatchObject({ exitCode: 0 });
+  const repairedQueue = await listErrandQueue(h.context);
+  expect(repairedQueue).toMatchObject({ state: "listed", members: [{ id: sibling, inbox: "project" }], conflicts: [] });
   expect(await repairCli(f, close, { store: h.context.store })).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
-  expect((await listed(h.context, "project")).map(row => row.id)).toEqual([sibling]);
+  expect(await listed(h.context, "project")).toMatchObject([{ id: sibling, raw: keeper.raw, version: keeper.version }]);
+  expect(await listErrandQueue(h.context)).toEqual(repairedQueue);
 }, 60000);
 
 it("warns about the list left by a successful close and gives no warning for a refused write", async () => {

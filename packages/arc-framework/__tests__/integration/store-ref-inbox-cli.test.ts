@@ -271,7 +271,11 @@ it("refuses a triage in its own shape when the store moved while it was read", a
     return { code: "store-moved", class: "recoverable", condition: "The store's location moved.", remedy: { text: "Run the command again." }, store: "elsewhere" };
   } }) });
   expect(exitCode).toBe(1);
-  expect(assertSchemaAccepts(InboxTriageResultSchema, JSON.parse(stdout))).toMatchObject({ mode: "inbox-triage", state: "refused", code: "store-moved" });
+  expect(assertSchemaAccepts(InboxTriageResultSchema, JSON.parse(stdout))).toMatchObject({ mode: "inbox-triage", state: "refused",
+    code: "store-moved", remedy: { text: "Run the command again." } });
+  const retried = await invoke(f, ["inbox", "personal", "--triage", "--json"]);
+  expect(retried.exitCode).toBe(0);
+  expect(assertSchemaAccepts(InboxTriageResultSchema, JSON.parse(retried.stdout))).toMatchObject({ state: "read" });
 });
 
 it("shows the project inbox with each wait looked up, narrowed by the labels given, through the registered command", async () => {

@@ -73,6 +73,10 @@ describe("a text that its list would not read as text", () => {
     const { h, content } = await project(), before = await content();
     expect(leftIn(await editListed(h.context, "project", two, { text }))).toMatchObject({ code: "invalid-text", reason: expect.stringContaining(says) });
     expect(await content()).toBe(before);
+    const repaired = "The resolved note.";
+    expect(await editListed(h.context, "project", two, { text: repaired })).toMatchObject({ state: "settled",
+      entries: [{ id: two, outcome: "edited" }] });
+    expect(await content()).toBe(before.replace(entry(two, "Two"), entry(two, "Two", repaired)));
   });
 
   it("leaves only its own entry in a set", async () => {

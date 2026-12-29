@@ -39,12 +39,22 @@ it("refuses a request that names one entry twice, adds one, goes with another op
   const { f, move } = await fixture(), one = [move.id, "--from", "project", "--expected-version", move.expectedVersion, "--to", "personal"];
   const refuse = async (args: readonly string[], stdin: string, code: string, says: string) => expect(await repairCli(f, ["route", ...args], { stdin }), `${args.join(" ")} ${stdin}`)
     .toMatchObject({ exitCode: 1, result: { mode: "route", state: "refused", code, reason: expect.stringContaining(says) } });
-  await refuse(["--file", "-"], request(move, { ...move, to: "personal", section: "Errand" }), "invalid-input", "twice");
+  const before = await cliRows(f, "project");
+  const duplicate = await repairCli(f, ["route", "--file", "-"], { stdin: request(move, { ...move, to: "personal", section: "Errand" }) });
+  expect(duplicate).toMatchObject({ exitCode: 1, result: { state: "refused", code: "invalid-input",
+    reason: expect.stringContaining("twice"), remedy: { text: expect.stringContaining("Name each entry once") } } });
+  expect(await cliRows(f, "project")).toEqual(before);
   await refuse(["--file", "-"], request({ to: "project", text: "### **New**" }), "invalid-input", "entries.0.id");
   await refuse(["--file", "-"], "not JSON", "invalid-input", "not JSON");
   await refuse(["--file", join(f.cwd, "missing.json")], "", "input-unavailable", "missing.json");
   for (const args of [[...one, "--file", "-"], ["--file", "-", "--to", "project"], ["--file", "-", "--kind", "Fix"], ["--file", "-", "--template"]]) await refuse(args, request(move), "invalid-input", "no other option");
-  expect(await cliRows(f, "project")).toMatchObject([{ version: move.expectedVersion }]);
+  expect(await cliRows(f, "project")).toEqual(before);
+  const [existing] = await cliRows(f, move.to);
+  if (existing === undefined) throw new Error("No unrelated entry in the destination");
+  expect(await repairCli(f, ["route", "--file", "-"], { stdin: request(move) }))
+    .toMatchObject({ exitCode: 0, result: { entries: [{ outcome: "routed", id: move.id }] } });
+  expect(await cliRows(f, "project")).toEqual([]);
+  expect(await cliRows(f, move.to)).toMatchObject([{ id: existing.id, raw: existing.raw, version: existing.version }, { id: move.id }]);
 }, 30000);
 
 it("still needs a destination without a request file, as the command line itself says", async () => {

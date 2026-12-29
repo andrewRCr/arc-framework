@@ -1,5 +1,6 @@
 /** the queue offer gives the exact capture version used by a full start */
 import { expect, it } from "vitest";
+import { ErrandNextResultSchema } from "../../src/commands/errand-next.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { seedQueue, setQueue } from "../helpers/inbox-queue.js";
 import { createInboxRaceHarness, expectObservationsToRefuse, raceWrites } from "../helpers/inbox-race.js";
@@ -33,6 +34,14 @@ it("prints and returns the exact offered entry version beside its key", async ()
 const open = (version: string, from = key, offer = true): string[] => ["errand", "open", "selected",
   "--from-inbox", from, "--expected-version", version, ...(offer ? ["--from-offer"] : []), "--json"];
 
+async function startCurrentOffer(f: Awaited<ReturnType<typeof repairCliFixture>>, store: Store) {
+  const listed = await repairCli(f, ["errand", "next", "--json"], { store });
+  expect(listed).toMatchObject({ exitCode: 0 });
+  const next = ErrandNextResultSchema.parse(listed.result);
+  if (next.state !== "available" || next.nextOffer.version === undefined) throw new Error(listed.stdout + listed.stderr);
+  return repairCli(f, open(next.nextOffer.version, next.nextOffer.key), { store });
+}
+
 it("goes again when the queue changes but still offers the same entry", async () => {
   const { f, h, version } = await offered();
   const race = raceWrites(h.context.store, { rival: () => seedQueue({ ...h.context, store: h.other }, members(one, three, two)) });
@@ -58,7 +67,13 @@ it("refuses when a queue change offers another entry at the write boundary", asy
         currentOffer: { key: `project:${two}`, version: current.version }, remedy: { text: expect.stringContaining("arc errand next") },
         recommendedPromptText: expect.stringContaining(`project:${two} (version ${current.version})`) } });
       expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: two }, { id: one }] });
-      expect((await listed(h.context, "project")).map(({ id }) => id)).toEqual([one, two, three]);
+      const unchanged = (await listed(h.context, "project")).filter(({ id }) => id !== two);
+      expect(unchanged.map(({ id }) => id)).toEqual([one, three]);
+      expect(await startCurrentOffer(f, h.context.store)).toMatchObject({ exitCode: 0, result: { outcome: "applied",
+        originEntry: `project:${two}` } });
+      expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: one }], conflicts: [] });
+      expect((await listed(h.context, "project")).map(({ id, raw, version }) => ({ id, raw, version })))
+        .toEqual(unchanged.map(({ id, raw, version }) => ({ id, raw, version })));
     } };
   });
 }, 30000);
@@ -94,10 +109,16 @@ it("refuses an offered entry when the start's pull brings its queue conflict", a
   expect(race.writes).toEqual([]);
   expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", version: before.state === "listed" ? before.version : null,
     conflicts: [{ entry: one }] });
-  const current = (await listedEntry(h.context, "project", two)).version;
-  expect(await repairCli(f, open(current, `project:${two}`), { store: h.context.store })).toMatchObject({
-    exitCode: 0, result: { outcome: "applied" },
+  const queued = await listErrandQueue(h.context);
+  if (queued.state !== "listed") throw new Error(JSON.stringify(queued));
+  const untouched = (await listed(h.context, "project")).filter(({ id }) => id !== two);
+  expect(await startCurrentOffer(f, h.context.store)).toMatchObject({
+    exitCode: 0, result: { outcome: "applied", originEntry: `project:${two}` },
   });
+  expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed",
+    members: queued.members.filter(({ id }) => id !== two), conflicts: queued.conflicts });
+  expect((await listed(h.context, "project")).map(({ id, raw, version }) => ({ id, raw, version })))
+    .toEqual(untouched.map(({ id, raw, version }) => ({ id, raw, version })));
 }, 30000);
 
 it("says when the queue no longer has any current offer", async () => {

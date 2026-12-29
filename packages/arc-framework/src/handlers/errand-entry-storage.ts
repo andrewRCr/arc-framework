@@ -77,7 +77,8 @@ export async function completePartialQueueDrop(result: ErrandOperationResult, pa
     problem = error instanceof Error ? error.message : String(error);
   }
   return { ...result, recommendedPromptText: `${result.recommendedPromptText} The Errand remains open. `
-    + `Queue cleanup failed. ${problem} Remove ${result.originEntry} from the queue with arc errand queue set.` };
+    + `Queue cleanup failed. ${problem} Remove ${result.originEntry} from the queue with arc errand queue set. `
+    + "If the queue has an open conflict, the set asks you to settle it by name." };
 }
 /** plan a return only once the owning transition has read the current Errand */
 export function planHandlerErrandReturn(slug: string, context: InboxContext,

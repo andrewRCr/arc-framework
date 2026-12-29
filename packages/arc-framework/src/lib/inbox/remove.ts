@@ -141,7 +141,8 @@ async function judgeRemoval(entry: NamedRemoval, request: readonly NamedRemoval[
   const found = await findNamedEntry(entry, list, context, receipts);
   if (found.status === "refused") return found;
   const row = found.result, may = mayRemoveEntry(list, context.identity);
-  if (may.status === "refused") return may;
+  if (may.status === "refused") return failure(may.refusal.code, may.refusal.condition,
+    `Ask ${list.owner ?? "the list's owner"} to remove the entry, or leave it in place.`);
   const inFlight = leaveInFlight(entry, { row, inbox: list.inbox }, partial);
   if (inFlight !== null) return inFlight;
   if (queue?.members.some(member => member.inbox === "personal" && member.id === row.id)) return entryQueued(entry);

@@ -1,14 +1,18 @@
 /** full starts take the capture that was read, across changes by another session */
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
+import { resolveArcPath } from "../../src/lib/layout/projection.js";
+import { formatConflictToken } from "../../src/lib/status/conflict-token.js";
+import { parseConflict } from "../../src/lib/inbox/conflicts.js";
 import { recordReferences, sameReference } from "../../src/lib/store/identity.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { createInboxRaceHarness, expectObservationsToRefuse, raceWrites } from "../helpers/inbox-race.js";
 import { listed, listedEntry, moveRequest, saveLateEdit, saveList } from "../helpers/inbox-route.js";
 import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { seedProjection } from "../helpers/store/projection/seeded-projection.js";
 import { prepareErrandAdoption } from "../../src/lib/inbox/errand-adoption.js";
 import { prepareErrandReturn } from "../../src/lib/inbox/errand-return.js";
 import { listErrandQueue } from "../../src/lib/inbox/queue.js";
@@ -108,6 +112,34 @@ it.each(["open", "closed"] as const)("refuses a capture taken by a rival Errand 
       expect((await listed(h.context, holder.reference.owner.name)).map(({ id }) => id)).toEqual([one]);
     } };
   });
+}, 30000);
+
+it("names a concurrent holder without reporting a survivor when the inbox read preceded the start", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  await h.inbox("project", `${entry(one)}\n\n${entry(two, "Keep this")}`);
+  const holder = await h.errand("rival"), sibling = await listedEntry(h.context, "project", two);
+  const holderName = holder.reference.owner.name;
+  let started = false;
+  const list: Store["list"] = async input => {
+    const result = await h.context.store.list(input);
+    if (!started && input.kind === "project-inbox/inbox") {
+      started = true;
+      await startRival(h, holder);
+    }
+    return result;
+  };
+  const store = new Proxy(h.context.store, { get(target, name) {
+    return name === "list" ? list : Reflect.get(target, name, target) as unknown;
+  } });
+  const refused = await repairCli(f, openArgs, { store });
+  expect(started).toBe(true);
+  expect(await listed(h.context, "project")).toMatchObject([{ id: two, version: sibling.version, raw: sibling.raw }]);
+  expect((await listed(h.context, holderName)).map(row => row.id)).toEqual([one]);
+  expect(refused, JSON.stringify(refused)).toMatchObject({ exitCode: 1, result: {
+    outcome: "refused", reason: "entry-held", errand: holderName,
+    condition: `Entry project:${one} is held by open Errand ${holderName}, owned by test-user.`,
+    remedy: { text: `Continue it in ${holderName}, or leave it out of the request.` },
+  } });
 }, 30000);
 
 it("opens after a rival Errand abandons the byte-identical capture it took", async () => {
@@ -228,6 +260,12 @@ it("stops after three stale batches and leaves the entry and the checkout where 
   expect(race.writes.map(({ landed }) => landed)).toEqual([false, false, false]);
   expect((await listed(h.context, "project")).map(({ id }) => id)).toEqual([one, two]);
   expect((await f.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe("main");
+  expect(opened.result).toMatchObject({ remedy: { text: expect.stringContaining("Run the same request again") } });
+  const sibling = await listedEntry(h.context, "project", two);
+  const queue = await listErrandQueue(h.context);
+  expect(await repairCli(f, openArgs, { store: h.context.store })).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+  expect(await listed(h.context, "project")).toMatchObject([{ id: sibling.id, raw: sibling.raw, version: sibling.version }]);
+  expect(await listErrandQueue(h.context)).toEqual(queue);
 }, 30000);
 
 it("reports an unreadable partial marker during a retry and starts in its isolated checkout", async () => {
@@ -279,19 +317,49 @@ it("rereads a queue created at its write boundary and removes the member that ju
   expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: two }] });
 }, 30000);
 
-it("prints and returns a capture's unresolved conflict with its remedy", async () => {
-  const f = await repairCliFixture(), h = await createInboxRaceHarness();
-  const original = await h.inbox("project", entry(one));
-  await saveList(h.context.store, original.reference, text => text.replace("Prose", "Local edit"));
-  await saveLateEdit(h.other, original, text => text.replace("Prose", "Rival edit"));
-  const race = raceWrites(h.context.store, { rival: async () => {} });
+it("prints the named conflict, then opens after saving its resolution beside a standing conflict", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness(), store = h.context.store;
+  const original = await h.inbox("project", `${entry(one)}\n\n${entry(two, "Other concern", "Other prose")}`);
+  await saveList(store, original.reference, text => text.replace("Prose", "Local edit").replace("Other prose", "Other local edit"));
+  await saveLateEdit(h.other, original, text => text.replace("Prose", "Rival edit").replace("Other prose", "Other rival edit"));
+  const clashed = success(await store.read({ reference: original.reference }));
+  const conflicts = await Promise.all(clashed.conflicts.map(async reference => {
+    const conflict = parseConflict(success(await store.read({ reference })));
+    return { reference, id: conflict?.location.kind === "entry" ? conflict.location.id : null };
+  }));
+  const named = conflicts.find(conflict => conflict.id === one)?.reference;
+  const standing = conflicts.find(conflict => conflict.id === two)?.reference;
+  if (named === undefined || standing === undefined || typeof named.key !== "string") throw new Error("Expected two entry conflicts");
+
+  const race = raceWrites(store, { rival: async () => {} });
   const opened = await repairCli(f, openArgs, { store: race.store });
   expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "entry-conflicted",
-    condition: expect.stringContaining("unresolved conflict"), remedy: { text: expect.stringContaining("Resolve") } } });
+    condition: expect.stringContaining(named.key), remedy: { text: expect.stringContaining("Resolve the named conflicts") } } });
   const human = await repairCli(f, openArgs.filter(arg => arg !== "--json"), { store: race.store });
   expect(human.stdout + human.stderr).toContain("Refused [entry-conflicted]");
   expect(human.stdout + human.stderr).toContain("Resolve the named conflicts");
   expect(race.writes).toEqual([]);
+
+  const path = resolveArcPath({ kind: "inbox", scope: { kind: "project" } }), file = join(f.cwd, path);
+  const token = formatConflictToken(named), other = formatConflictToken(standing);
+  await rm(file, { force: true });
+  await seedProjection({ store, checkout: f.cwd, identity: SlugSchema.parse("test-user"), files: [{ path, reference: original.reference }] });
+  const projected = await readFile(file, "utf8");
+  const resolved = projected.replace(/^<{7} .*\n([\s\S]*?)^={7}\n[\s\S]*?^>{7} .*\n/gmu, (marker, current: string) =>
+    marker.split("\n")[0]?.includes(JSON.stringify(token)) ? current : marker);
+  expect(projected).toContain(token);
+  expect(resolved).not.toContain(token);
+  expect(resolved).toContain(other);
+  await writeFile(file, resolved);
+  const saved = await repairCli(f, ["save", "--resolve", token, "--json"], { store });
+  expect(saved, saved.stdout + saved.stderr).toMatchObject({ exitCode: 0, result: { status: "ok" } });
+  const survivor = await listedEntry(h.context, "project", two);
+  const queue = await listErrandQueue(h.context);
+  expect(await repairCli(f, openArgs, { store })).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+  expect((await listedEntry(h.context, slug, one)).raw).toContain("Local edit");
+  expect(await listed(h.context, "project")).toMatchObject([{ id: two, raw: survivor.raw, version: survivor.version }]);
+  expect(success(await store.read({ reference: original.reference })).conflicts).toEqual([standing]);
+  expect(await listErrandQueue(h.context)).toEqual(queue);
 }, 30000);
 
 it("gives the entry's new home when it moved before the command began", async () => {
