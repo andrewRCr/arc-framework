@@ -14,8 +14,17 @@ import type { StoreResult } from "./refusal.js";
 import type { PullInput, PullResult, PushInput, PushResult, MaintainResult } from "./sync.js";
 import type { BatchInput, BatchResult, WriteInput, WriteResult } from "./write.js";
 
+/** the state a history read may stop at: a version, or the Git blob ID of the content a version held */
+export const HistoryEndSchema = z.union([z.strictObject({ version: RecordVersionSchema }), z.strictObject({ blob: z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u) })]);
+/** the state a history read may stop at */
+export type HistoryEnd = z.infer<typeof HistoryEndSchema>;
 /** Record history input. */
-export const HistoryInputSchema = z.strictObject({ reference: RecordReferenceSchema });
+export const HistoryInputSchema = z.strictObject({ reference: RecordReferenceSchema,
+  /**
+   * lets the backend leave out versions older than this state, for a caller that looks for it alone. the whole history
+   * still comes back when no version matches, so an answer without it means the record never held it.
+   */
+  through: HistoryEndSchema.optional() });
 /** Changes between saved states, optionally bound to named records. */
 export const ChangesInputSchema = z.strictObject({ from: StateVersionSchema, to: StateVersionSchema, references: z.array(RecordReferenceSchema).optional(),
   /**
@@ -32,6 +41,8 @@ export const HistoryEntrySchema = z.strictObject({ reference: RecordReferenceSch
     && entry.provenance.batchId === entry.creationReceipt.batchId), "Creation receipt must match structured provenance batchId");
 /** One history or change entry. */
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
+/** a record's versions, whole or from the newest through one state */
+export type HistoryInput = z.infer<typeof HistoryInputSchema>;
 /** A scoped state change query. */
 export type ChangesInput = z.infer<typeof ChangesInputSchema>;
 
@@ -52,7 +63,7 @@ export interface Store {
   /** Return the current saved state anchor. */
   version(): Promise<StoreResult<StateVersion>>;
   /** Return newest-first record versions with their exact content and provenance. */
-  history(input: { reference: RecordReference }): Promise<StoreResult<HistoryEntry[]>>;
+  history(input: HistoryInput): Promise<StoreResult<HistoryEntry[]>>;
   /** Return landed content, versions and provenance for records changed between two anchors. */
   changes(input: ChangesInput): Promise<StoreResult<HistoryEntry[]>>;
   /** Resolve human handles, lineage, claims, and code links. */

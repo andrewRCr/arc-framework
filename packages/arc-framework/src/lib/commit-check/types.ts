@@ -166,6 +166,8 @@ export interface CommitCheckValidatedOutcome {
   kind: "validated";
   verdict: CommitCheckVerdict;
   findings: readonly CommitCheckFinding[];
+  /** a message the same settings accept, given with a refusal when a built-in example passes them */
+  example?: string;
 }
 
 /** Public result returned by every commit-message validation consumer. */

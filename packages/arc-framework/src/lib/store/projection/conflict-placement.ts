@@ -20,7 +20,7 @@ export async function placeStoredConflict(input: {
   if (!("currentLines" in conflict)) return placeEntry(content, conflict, input.grammar);
   let base = "";
   if (conflict.baseVersion !== null) {
-    const history = await input.memo.read(conflict.record);
+    const history = await input.memo.read(conflict.record, { version: conflict.baseVersion });
     if (history.status === "refused") return null;
     const version = history.result.find(entry => entry.version === conflict.baseVersion);
     if (version?.content === null || version?.content === undefined) return null;

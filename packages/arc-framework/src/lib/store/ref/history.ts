@@ -3,7 +3,8 @@
 import { StoreCreationReceiptReader } from "../commit-creation-receipt.js";
 import { checkRefTip } from "./namespace-health.js";
 import { restartOnVanishedStore } from "./repository.js";
-import type { HistoryEntry } from "../contract.js";
+import type { HistoryEnd, HistoryEntry, HistoryInput } from "../contract.js";
+import { isHistoryEnd } from "../history-end.js";
 import type { RecordReference } from "../identity.js";
 import type { StoreResult } from "../refusal.js";
 import { expandStoredPath, type StoredRecordHome } from "../stored-path.js";
@@ -25,20 +26,20 @@ import { readHistorySnapshots, type HistoricalSnapshot } from "./history-snapsho
 export interface RefHistoryDetail { entry: HistoryEntry; revision: string }
 
 /** Resolve a record and read its newest-first landed states from its own ref. */
-export async function historyRefRecord(context: RefBackendContext, input: { reference: RecordReference }): Promise<StoreResult<HistoryEntry[]>> {
+export async function historyRefRecord(context: RefBackendContext, input: HistoryInput): Promise<StoreResult<HistoryEntry[]>> {
   const key = checkRefKey(input.reference, context.registry, false);
   if (key) return { status: "refused", refusal: key };
-  return restartOnVanishedStore(context, async (bound) => readCapturedRefHistory(bound, input.reference, await readRefTips(bound, { includeHistory: true })));
+  return restartOnVanishedStore(context, async (bound) => readCapturedRefHistory(bound, input.reference, await readRefTips(bound, { includeHistory: true }), input.through));
 }
 
 /** Resolve record history solely against the caller's immutable namespace capture. */
 export async function readCapturedRefHistory(context: RefBackendContext, requested: RecordReference,
-  tips: ReadonlyMap<string, string>): Promise<StoreResult<HistoryEntry[]>> {
+  tips: ReadonlyMap<string, string>, through?: HistoryEnd): Promise<StoreResult<HistoryEntry[]>> {
   const evidence = new StoreCreationReceiptReader();
   const located = await locateRecordHistory(context, requested, tips, evidence);
   if (located.status === "refused") return located;
   const { reference, home, tip } = located.result;
-  return tip ? readRefHistory({ ...context, replayObjects: true }, reference, home, tip, evidence, tips) : { status: "ok", result: [] };
+  return tip ? readRefHistory({ ...context, replayObjects: true }, reference, home, tip, evidence, tips, through) : { status: "ok", result: [] };
 }
 
 /** where a record's versions are: its resolved reference, and the ref that holds them, live or retained. a ref that does not exist has no tip. */
@@ -74,43 +75,65 @@ export async function locateRecordHistory(context: RefBackendContext, requested:
 
 /** Read a record log using the immutable metadata landed in every historical commit. */
 async function readRefHistory(context: RefBackendContext, reference: RecordReference,
-  home: StoredRecordHome, tip: string, evidence = new StoreCreationReceiptReader(), current?: ReadonlyMap<string, string>): Promise<StoreResult<HistoryEntry[]>> {
-  const history = await readRefHistoryDetails(context, reference, home, tip, evidence, undefined, current);
+  home: StoredRecordHome, tip: string, evidence = new StoreCreationReceiptReader(), current?: ReadonlyMap<string, string>,
+  through?: HistoryEnd): Promise<StoreResult<HistoryEntry[]>> {
+  const history = await readRefHistoryDetails(context, reference, home, tip, evidence, undefined, current, through ? [through] : []);
   return history.status === "refused" ? history : { status: "ok", result: history.result.map(({ entry }) => entry) };
 }
+
+/** how many of the newest commits a search for a state reads first, before each further step doubles it */
+const FIRST_SEARCH_COMMITS = 8;
 
 /**
  * Retain change-commit identities for merge bases and stored-side labels. Stale-base comparisons may supply the
  * captured endpoint's folder placement for its tip; ordinary history reads use landed metadata throughout.
+ * a caller that looks for `wanted` states gets the newest ones down to them, or every state when one is not there.
  */
 export async function readRefHistoryDetails(context: RefBackendContext, reference: RecordReference,
   home: StoredRecordHome, tip: string, evidence = new StoreCreationReceiptReader(), ended?: ReadPlacement,
-  current?: ReadonlyMap<string, string>): Promise<StoreResult<RefHistoryDetail[]>> {
+  current?: ReadonlyMap<string, string>, wanted: readonly HistoryEnd[] = []): Promise<StoreResult<RefHistoryDetail[]>> {
   const unhealthy = await checkRefTip(context, home.ref, tip, home, false, current);
   if (unhealthy) return { status: "refused", refusal: unhealthy };
   const paths = await readHistoryPaths(context, reference, home, tip);
   const graph = await readHistoricalGraph(context, ["rev-list", "--full-history", "--parents", "--topo-order", tip, "--",
     ...paths.map((path) => `:(literal)${path}`)], () => unavailableRefHistory(context, reference, home.ref, current));
   if (graph.status === "refused") return graph;
-  const rows = parseHistoryRows(graph.result);
-  const revisions = [...new Set(rows.flatMap((row) => [row.revision, ...row.parents]))];
-  const snapshots = await readHistorySnapshots(context, reference, home, revisions, paths, evidence, ended, tip, current);
-  if (snapshots.status === "refused") return snapshots;
-  return { status: "ok", result: historyDetails(rows, snapshots.result) };
+  const rows = orderHistoryCommits(parseHistoryRows(graph.result)), snapshots = new Map<string, HistoricalSnapshot>();
+  for (let count = wanted.length ? FIRST_SEARCH_COMMITS : rows.length; ; count *= 2) {
+    const newest = rows.slice(0, count), complete = newest.length === rows.length;
+    // a partial read compares a merge with the state before it in the list, so what the merge brought together stays unread
+    const needed = newest.flatMap((row) => complete || row.parents.length < 2 ? [row.revision, ...row.parents] : [row.revision]);
+    const unread = [...new Set(needed)].filter((revision) => !snapshots.has(revision));
+    const read = await readHistorySnapshots(context, reference, home, unread, paths, evidence, ended, tip, current);
+    if (read.status === "refused") return read;
+    for (const [revision, snapshot] of read.result) snapshots.set(revision, snapshot);
+    const details = historyDetails(newest, snapshots, complete);
+    if (complete || wanted.every((end) => details.some(({ entry }) => isHistoryEnd(entry, end)))) return { status: "ok", result: details };
+  }
 }
 
-function historyDetails(rows: readonly HistoryCommit[], snapshots: ReadonlyMap<string, HistoricalSnapshot>): RefHistoryDetail[] {
+function landedDetail(revision: string, after: HistoricalSnapshot, before: HistoricalSnapshot["state"] | undefined): RefHistoryDetail {
+  const reference = after.state.version === null ? before?.reference ?? after.state.reference : after.state.reference;
+  return { revision, entry: { ...after.state, reference, provenance: parseStoreCommitProvenance(after.message, reference),
+    ...(after.creationReceipt ? { creationReceipt: after.creationReceipt } : {}) } };
+}
+
+function historyDetails(newestFirst: readonly HistoryCommit[], snapshots: ReadonlyMap<string, HistoricalSnapshot>, complete: boolean): RefHistoryDetail[] {
   const entries: RefHistoryDetail[] = [];
-  for (const row of orderHistoryCommits(rows).reverse()) {
+  let last: HistoricalSnapshot["state"] | undefined;
+  for (const row of [...newestFirst].reverse()) {
+    const merge = row.parents.length > 1;
     const after = snapshots.get(row.revision);
     if (!after) throw new Error("A historical commit has no captured state");
     const parent = row.parents[0] ? snapshots.get(row.parents[0])?.state : undefined;
-    const before = row.parents.length > 1 ? entries.at(-1)?.entry ?? parent : parent;
-    if (after.state.version === (before?.version ?? null)) continue;
-    const selected = after.state.version === null ? before?.reference ?? after.state.reference : after.state.reference;
-    entries.push({ revision: row.revision,
-      entry: { ...after.state, reference: selected, provenance: parseStoreCommitProvenance(after.message, selected),
-        ...(after.creationReceipt ? { creationReceipt: after.creationReceipt } : {}) } });
+    const before = merge ? last ?? parent : parent;
+    // what a merge changed is unknown while a partial read has no state before it, but the next merge compares with it
+    if (merge && !complete && last === undefined) last = after.state;
+    else if (after.state.version !== (before?.version ?? null)) {
+      const detail = landedDetail(row.revision, after, before);
+      entries.push(detail);
+      last = detail.entry;
+    }
   }
   return entries.reverse();
 }

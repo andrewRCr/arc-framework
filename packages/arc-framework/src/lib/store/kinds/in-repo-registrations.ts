@@ -1,7 +1,7 @@
 /** Kind registrations used by the repository adapter without eager review codecs. */
 
 import { ENTRY_REGISTRATIONS, ROUTING_RECEIPT_REGISTRATIONS } from "./entry-registration.js";
-import { FAMILY_REGISTRY, KIND_MECHANISMS, type RegisteredKind } from "../registry.js";
+import { FAMILY_REGISTRY, KIND_MECHANISMS, UNLAID_LIST_KINDS, type RegisteredKind } from "../registry.js";
 import { familyOf, type KindId } from "../catalog.js";
 import { checkRecordLinks } from "./record-links.js";
 import { ERRAND_RECORD_REGISTRATION } from "./errand-record/registration.js";
@@ -15,7 +15,7 @@ import { CUT_MAP_REGISTRATION } from "./cut-map/registration.js";
 /** Projecting kinds whose stored Markdown receives the shared link checks. */
 export const RECORD_LINK_KINDS: readonly KindId[] = (Object.keys(KIND_MECHANISMS) as KindId[]).filter(kind =>
   KIND_MECHANISMS[kind].projection !== "never" && FAMILY_REGISTRY[familyOf(kind)].ref !== null
-  && kind !== "personal/errand-queue");
+  && !UNLAID_LIST_KINDS.includes(kind));
 
 function composeLinkChecks(registrations: readonly RegisteredKind[]): readonly RegisteredKind[] {
   const covered = new Set(RECORD_LINK_KINDS);

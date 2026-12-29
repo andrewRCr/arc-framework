@@ -9,6 +9,11 @@ import type {
 
 const PREVIEW_LIMIT = 80;
 
+const RULE_SOURCES = [
+  "The rules are in .arc/system/methods/commit-format.md and .arc/system/methods/commit-footer.md.",
+  "This project's settings for them are in .arc/system/arc-config.yml.",
+];
+
 function locationLabel(location: CommitCheckLocation): string {
   switch (location.kind) {
     case "message-line":
@@ -89,7 +94,10 @@ export function formatCommitCheckOutcome(outcome: CommitCheckOutcome): string {
   } else if (outcome.verdict === "pass-with-warnings") {
     lines.push(`Commit validation PASSED with ${errors} error(s) and ${warnings} warning(s)`);
   } else {
-    lines.push(`Commit validation FAILED with ${errors} error(s) and ${warnings} warning(s)`);
+    lines.push(`Commit validation FAILED with ${errors} error(s) and ${warnings} warning(s)`, "");
+    // unindented, since a copied message with leading spaces is refused
+    if (outcome.example !== undefined) lines.push("A message that would pass:", "", outcome.example, "");
+    lines.push(...RULE_SOURCES);
   }
   return lines.join("\n");
 }

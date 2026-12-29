@@ -8,7 +8,9 @@ import { writeLineageRecord } from "../../../src/lib/store/kinds/lineage/writer.
 import { writeMetaTitle } from "../../../src/lib/store/kinds/meta/writers.js";
 import { batchLifecycleWrites, recordPut } from "../../../src/lib/store/lifecycle-write.js";
 import type { LookupResult } from "../../../src/lib/store/lookup.js";
+import type { StoreRecord } from "../../../src/lib/store/read.js";
 import type { StoreResult } from "../../../src/lib/store/refusal.js";
+import { planReferenceReconcile } from "../../../src/lib/work-unit/reference-reconcile.js";
 import { createStoreReconcilePrepareContext } from "../../../src/lib/work-unit/store-reconcile-context.js";
 
 async function aliasFixture(content: string) {
@@ -35,11 +37,15 @@ function unreadableAlias(slug: string): StoreResult<LookupResult> {
     condition: `The holder of ${slug} is unreadable.`, remedy: { text: `Restore the holder of ${slug}.` } } };
 }
 
-async function retireFormerName(harness: ReturnType<typeof createLifecycleHarness>, former: string, retired: string) {
-  const prior = await harness.seedMeta(former);
-  const owner = OwnerIdentitySchema.parse({ ...prior.reference.owner, name: retired });
+async function renameUnit(harness: ReturnType<typeof createLifecycleHarness>, prior: StoreRecord, name: string) {
+  const owner = OwnerIdentitySchema.parse({ ...prior.reference.owner, name });
   const written = lifecycleSuccess(await harness.store.write({ ...recordPut(prior, { content: writeMetaTitle(prior.content, owner.name) }),
     reference: recordReferences["work-item/meta"](owner), provenance: { verb: "rename", lifecycleAction: "rename" } }));
+  return { owner, written };
+}
+
+async function retireFormerName(harness: ReturnType<typeof createLifecycleHarness>, former: string, retired: string) {
+  const { owner, written } = await renameUnit(harness, await harness.seedMeta(former), retired);
   const renamed = lifecycleSuccess(await harness.store.read({ reference: written.reference }));
   lifecycleSuccess(await batchLifecycleWrites(harness.store, [
     { action: "remove", reference: renamed.reference, expected: renamed.version },
@@ -49,6 +55,19 @@ async function retireFormerName(harness: ReturnType<typeof createLifecycleHarnes
   ], { verb: "abandon", lifecycleAction: "abandon" }));
   return owner;
 }
+
+it.each(["_former-name_", "__former-name__", "_after former-name_", "former-name"])("finds the renamed unit mentioned as %s", async mention => {
+  const content = `Follows ${mention}.\n`;
+  const { harness, lookup, prepare } = await aliasFixture(content);
+  const prior = await harness.seedMeta("former-name");
+  await renameUnit(harness, prior, "latter-name");
+  const { context } = lifecycleSuccess(await prepare());
+
+  expect(context.additionalReferenceTransitions).toEqual([{ subject: "former-name", outcome: { kind: "rename", targetSlug: "latter-name" } }]);
+  expect(planReferenceReconcile({ transitions: context.additionalReferenceTransitions ?? [], artifacts: [{ path: "notes-current-unit.md", content }] }).advisories)
+    .toMatchObject([{ subject: "former-name", suggestedDisposition: "review-rename" }]);
+  expect(lookup).not.toHaveBeenCalledWith({ kind: "slug", slug: "ollows" });
+});
 
 it("keeps both terminal alias targets in prose while refusing only the ambiguous origin", async () => {
   const { harness, prepare } = await aliasFixture("Shared name: retired-alias\n");
