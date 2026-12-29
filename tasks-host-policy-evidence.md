@@ -70,6 +70,9 @@ GitHub shows for them.
     - `explainHostHold` in `scripts/review-gate/host-hold.ts` reads the checks, the host's review and the branch's rules
       together, then the open threads where the rules require them resolved. It returns every finding, what it could not
       read, and one effect: a stopping finding first, then a failed read's retry, then the wait.
+    - Where the branch requires no check, the pull request's own runs explain nothing and are left out, since the host
+      holds no merge over them. On a draft, or after the lock was lifted, an unfinished check still says to wait, and
+      adds what to do about one that runs only on a ready pull request.
     - With nothing found it pauses and reads the verdict once more. A verdict that has changed goes back to the caller to
       decide, since the explanation never permits a merge.
     - `hosts/github/open-threads.ts` reads the threads with the query and paging that `GhHostedReviewPort.readThreads`
