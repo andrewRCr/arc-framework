@@ -29,6 +29,8 @@ written, synced, conflicted, ended and archived in a test store, and one read an
         - Measure session start, `arc status`, `arc agenda`, `arc locus`, `arc inbox`, `arc save`, `arc sync`, a
           projection refresh after one more close, and a full rebuild. `store-cli-counts.e2e.test.ts` covers the first
           five only.
+        - Measure one log write as well, with two other checkouts and with four. Like any store write it starts a
+          refresh of each one (`withFanOut`), so its cost grows with the live checkouts and never with finished Errands.
         - Count the processes started, which `measureStoreCli` reports, and the objects and bytes read, which no channel
           in `lib/store/diagnostics.ts` reports today.
 
@@ -75,7 +77,7 @@ written, synced, conflicted, ended and archived in a test store, and one read an
           out
         - entries with their times shuffled give the same reading
         - an answer or a plan whose text looks like entry grammar stays text inside its entry
-        - no checkout has a file for the log, and a write to it refreshes no other checkout
+        - no checkout has a file for the log, and a write to it marks no file as changed
         - a log that holds only answers is no sign of a grant
         - a change to the grant and its entry land in one batch, and neither lands alone
 
