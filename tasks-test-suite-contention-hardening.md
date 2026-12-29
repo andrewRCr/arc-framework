@@ -842,34 +842,34 @@ behavior under test and their Git process starts counted, and each fix found is 
   The ranking, its method, what it leaves out and the cut, settled at review as the top seven families holding 49.6%,
   are in `notes-test-suite-contention-hardening.md` § Store-suite profile.
 
-### `[ ]` **7.2 Profile the top families and capture each fix — § 11**
+### `[x]` **7.2 Profile the top families and capture each fix — § 11**
 
 - _Goal:_ For each top family, setup is timed apart from the behavior under test and Git process starts are counted,
   and each fix found leaves as its own Errand capture.
 
-    - `[ ]` **7.2.a Profile `follow`**
+    - `[x]` **7.2.a Profile `follow`**
         - 62% of its Windows time is setup, 351 Git starts a case in setup and 209 in behavior: most cases rerun the
           move from a prepared source. The fix is captured as `a6342e3c`, and its acts' Git use, with `remote`'s, as
           `238b8663`.
 
-    - `[ ]` **7.2.b Profile `withdraw`**
+    - `[x]` **7.2.b Profile `withdraw`**
         - 51% is setup, almost all arranged in the case body, at 210 Git starts a case in setup and 207 in behavior.
           The fix is captured as `48e73963`.
 
-    - `[ ]` **7.2.c Profile `projection`**
+    - `[x]` **7.2.c Profile `projection`**
         - 63% is setup outside the burst suites, led by `projection-checkouts-fixture`'s per-case template builds at
           6,323 Git starts a case. The burst suites spend 65% in their per-case fixture, not the burst. The fixes are
           captured as `b045f914` and `202381fa`.
 
-    - `[ ]` **7.2.d Profile the conformance suite body for `separate` and `conformance`**
+    - `[x]` **7.2.d Profile the conformance suite body for `separate` and `conformance`**
         - 66% is setup against both stores, nearly all of it records seeded in the case, at 33 Git starts a case in
           setup and 18 in behavior. The fix is captured as `1b0d3e04`.
 
-    - `[ ]` **7.2.e Profile `remote`**
+    - `[x]` **7.2.e Profile `remote`**
         - 39% is setup, at 132 Git starts a case, and its acts start 214 a case, 476 in `remote-ended`. The fixes are
           captured as `6e01dc4d` and `238b8663`.
 
-    - `[ ]` **7.2.f Profile `cohort`**
+    - `[x]` **7.2.f Profile `cohort`**
         - At least 43% is setup in its fixture builders alone, at 48 Git starts a case and 168 in `cohort-missing-cli`.
           The fix is captured as `5fb4bad7`.
 
