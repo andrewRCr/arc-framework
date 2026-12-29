@@ -470,8 +470,19 @@ items hold.
 | the checkpoint plans before it reads closure             | `checkpointIntegration`, `checkpointSingleton`         |
 | no base merge needs the base's history explained         | `composeCheckpointMovementPlan`, `manualBaseReconcile` |
 
-**To check again** once that branch contains `main`: only what changed after this commit in the files named above and
-below, `checks-await.ts`, `status.ts`, `merge-method.ts`, and the workflows, methods and rules that D8 names.
+### Checked again on `main` at `c8cdf18f03`
+
+Right-sizing landed there as #1664. Since `ccbbeab67c`, the commit the task list was written against, none of the files
+that hold the six items changed: `errand-act-closure.ts`, `checks-await.ts`, `checkpoint.ts`, `checkpoint-reconcile.ts`,
+`merge.ts` and `errand-merge.ts`. All six still hold, and no decision moved. No test was run for this.
+
+- **Folded:** entry `55fa45ba` (`v1:a19b75471d692942`) from this unit's inbound list, into Tasks 2.1, 3.3 and 5.3. The
+  specification did not change.
+- **What the tasks took from it:** `blockedStatusRead` and `carryReviewStatusRetry` beside the reducer in Task 2.1, the
+  `review-closure-open` retry that `integrate-design-unit.md` already describes in Task 3.3, and the bytes left in that
+  file and in `code-review.md`.
+- **Tests that gained cases:** `integrate-base-movement.e2e.test.ts`, whose seed now records a skipped criteria read,
+  and `singleton-review-closure.e2e.test.ts`. The tasks name both.
 
 ### A1: review before an Errand's base merge
 
