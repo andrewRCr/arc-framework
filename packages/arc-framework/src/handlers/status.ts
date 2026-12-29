@@ -685,7 +685,7 @@ export async function composeSessionInitStatus(
     errandSweep: async (id) => {
       const resolved = await resolvedSettingsP;
       const thresholdDays = parsePositiveInteger(resolved.settings["inbox.remind_after_days"], 1);
-      const { entries } = extractReminderEntries({ content: await readUserInbox(id) });
+      const { entries } = extractReminderEntries({ content: await readUserInbox(id), stateOffBranch });
       return runErrandStalenessSweep({ entries, thresholdDays });
     },
     errandState: async (context, input) => {

@@ -78,7 +78,7 @@ describe("runInboxState", () => {
     expect(runInboxState({ content }).routableCount).toBe(1);
   });
 
-  it("excludes a held entry (`_Hold:_ `true``) from the routable count", () => {
+  it("excludes a held entry in a checkout file from the routable count", () => {
     const heldEntry = (title: string): string =>
       ["### `[ ]` **" + title + "**", "", "- _Hold:_ `true`", "- _Created:_ `2026-06-01`", "- A retained capture.", ""].join(
         "\n",
@@ -90,7 +90,7 @@ describe("runInboxState", () => {
     expect(runInboxState({ content }).routableCount).toBe(1);
   });
 
-  it("reports housekeepNeeded false when the only entry is held", () => {
+  it("reports housekeepNeeded false when the only entry in a checkout file is held", () => {
     const content = [
       "## Errand",
       "",
