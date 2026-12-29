@@ -869,3 +869,24 @@
   could name the one it replaces, as a local launch does, once the old one can no longer be resumed. If that waits,
   correct the refusal's advice first, so it names a step that clears the block.
 - _Captured during:_ the fix check on `autonomy-levels`' amended spec (finding F3).
+
+### `[ ]` **Make every printed review step one its command accepts**
+
+- _Shapes:_ `D4.4, no request may require a field the caller cannot produce`
+- _Created:_ `2026-12-29`
+- _Id:_ `7a3ba662`
+
+- _Observation:_ a few review results print a next step that its command refuses, or that leaves out what it needs. Each
+  needs an unusual sequence, nothing is lost, and another way on exists. Found in `review-orchestration-right-sizing`'s
+  second complete review (F numbers are that review's):
+    - F29: settling threads after every code finding was declined prints no step for an approved criteria fix.
+    - F30: after a stop on a published unit saves a criteria fix's answers, the printed launch for that fix is refused.
+      A launch with `criteriaFixWitness` and no `fixRound` is accepted.
+    - F37: the printed publish leaves out a clean criteria result when a later launch skipped its own criteria read.
+    - F42: a merge stopped by an open review prints only itself. The workflow says to finish the review first.
+    - F46: a conflict resolved on an Errand that never had a review prints a prepare with no launch.
+    - F51: a retry at a new head carries sizing, a launch or attempts bound to the old one.
+    - F52: a stored failed result prints a step that asks for a new result under the same operation, which is refused.
+    - F62: a GitHub failure while an Errand's request is opened prints a retry without its input.
+- _Approach:_ one test that feeds each printed step back to its command, then fix each case at the shared builder.
+- _Captured during:_ `review-orchestration-right-sizing`'s verification.
