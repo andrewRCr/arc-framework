@@ -593,8 +593,7 @@ area and any wait.
 - _Goal:_ This repository's own pool works with the shipped view, review and queue.
 
     - `[ ]` **6.4.a Set this repository's areas**
-        - Set `inbox.areas` in `.arc/system/arc-config.yml` to the design's nine, and bring the header of
-          `INBOX.PROJECT.md` in line with the shipped fields.
+        - `inbox.areas` holds the nine. The header of `INBOX.PROJECT.md` changes in the same save as its entries.
 
     - `[ ]` **6.4.b Bring every entry to the shipped form, in one save**
         - Draft the text first: each entry's opening sentence, its earliest kept date in `Created`, `Kind` and `Area` in
