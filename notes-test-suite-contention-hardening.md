@@ -2164,6 +2164,19 @@ declaration's stops as 1.7 states. The fixes are 5.R5 and lines in 5.5.a to 5.5.
   `gate-qualification.test.ts` needs a rung from 8,000 to 9,999 ms under its fixed 10,000 ms controller deadline; a
   ratio of 2 gives 6,400 then 12,800.
 
+- **The next base merge** brings the Errand `landing-review-tests-by-reach` from `main`, expected 2026-12-29. It gives
+  the `landing-review-*` E2E files their own check and job, and moves half the cases of four of them into
+  `*-two-reviewers.e2e.test.ts` files that share the same helper and limits. Two edits go with it:
+    - add `packages/arc-framework/__tests__/helpers/test-timeout-metadata.ts`, a Vitest setup file no import shows, to
+      the `widening` of the new `packages/arc-framework/__tests__/reach/landing-review-suites.json`, as in
+      `store-suites.json`;
+    - in `__tests__/integration/reach-check-shards.test.ts`, keep both tests, giving the new one's plain `180_000` this
+      branch's `timeLimit("interim180s")`.
+- **A local Windows reading for 5.5.c.** On the desktop's Windows runner, recording a stop's findings through
+  `arc review respond -` took 34.3, 31.8, 28.8 and 27.4 s in four cases of `landing-review-singleton-after-reads`.
+  Two of the four failed at the 30 s per-command limit; at 240 s all four passed. It is local evidence, not a hosted
+  sample, for an evidenced move should the runs read stop there.
+
 ### 5.R5's list, at `add563b3c9`
 
 Found by 5.R3's method over the 149 test files the merge added and the 282 it changed, with the source index for sites
