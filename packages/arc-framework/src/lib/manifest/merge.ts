@@ -34,7 +34,8 @@ export interface ContentMergeResult {
  * - `base === current` (no adopter changes): return `updated`
  * - `base === updated` (no framework changes): return `current`
  *
- * for the general case, delegates to the injected merge function.
+ * for the general case, delegates to the injected merge function. the texts are compared with plain line endings, and a
+ * merged file gets back the endings `current` had.
  *
  * @param merge - file-path-based merge function (e.g., bound `gitMergeFile`)
  * @param current - current file content (adopter's version)
@@ -48,25 +49,29 @@ export async function mergeFileContents(
   base: string,
   updated: string,
 ): Promise<ContentMergeResult> {
+  // where Git converted the file's line endings after its base was stored, every line would differ
+  const toLf = (text: string): string => text.replaceAll("\r\n", "\n");
+  const [local, start, incoming] = [toLf(current), toLf(base), toLf(updated)];
+
   // fast path: both sides identical (same change, or neither changed)
-  if (current === updated) {
+  if (local === incoming) {
     return { content: current, status: "unchanged" };
   }
 
   // fast path: no adopter changes — take the new framework version
-  if (base === current) {
+  if (start === local) {
     return { content: updated, status: "clean" };
   }
 
   // fast path: no framework changes — keep adopter's version
-  if (base === updated) {
+  if (start === incoming) {
     return { content: current, status: "unchanged" };
   }
 
   // general case: both sides changed differently — delegate to git merge-file
-  const { content, hasConflicts } = await merge(current, base, updated);
+  const { content, hasConflicts } = await merge(local, start, incoming);
   return {
-    content,
+    content: current.includes("\r\n") ? content.replaceAll("\n", "\r\n") : content,
     status: hasConflicts ? "conflict" : "clean",
   };
 }

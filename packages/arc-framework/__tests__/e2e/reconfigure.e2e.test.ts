@@ -75,6 +75,26 @@ describe("arc init --reconfigure", () => {
     expect(await readFile(configPath, "utf-8")).toContain("# Local note");
   });
 
+  it.each([
+    { name: "new settings", args: ["--pm-mode", "external"] },
+    { name: "a preview", args: ["--pm-mode", "external", "--dry-run"] },
+    { name: "the same settings", args: [] },
+  ])("refuses an installation newer than itself before it writes anything, given $name", async ({ args }) => {
+    const manifestPath = join(tmpDir, ".arc", "system", ".internal", "manifest.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf-8")) as Record<string, unknown>;
+    await writeFile(manifestPath, `${JSON.stringify({ ...manifest, framework_version: "99.0.0" }, null, 2)}\n`, "utf-8");
+    await commitAll(tmpDir);
+    const config = join(tmpDir, ".git", "config");
+    await execFileAsync("git", ["config", "--local", "--unset-all", "arc.role"], { cwd: tmpDir }).catch(() => {});
+    const before = await readFile(config, "utf-8");
+
+    const refused = await runArc(["init", "--reconfigure", "--yes", ...args], tmpDir);
+
+    expect(refused.exitCode, refused.stdout + refused.stderr).toBe(1);
+    expect(refused.stdout + refused.stderr).toContain("MANIFEST_VERSION_UNSUPPORTED");
+    expect(await readFile(config, "utf-8")).toBe(before);
+  });
+
   it("reconfigure pm.mode adds files, update preserves new config", async () => {
     // Reconfigure: none → external
     const reconf = await runArc(

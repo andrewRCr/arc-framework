@@ -749,6 +749,7 @@ describe("update integration — changeset advisory thresholds", () => {
       ...following,
     ].join("\n");
     const current = withThresholds.replace("changeset.advisory_threshold_lines: 0", "changeset.advisory_threshold_lines: 5000");
+    await makeGitExec(tempDir)("git", ["config", "core.autocrlf", "false"], { cwd: tempDir });
     const template = withThresholds.replace("# Exact-target changeset-size advisory thresholds for considering contract-cohesive review chunks.",
       "# Changeset-size advisory thresholds for considering review chunks.");
 
@@ -757,6 +758,14 @@ describe("update integration — changeset advisory thresholds", () => {
     const content = await readFile(join(tempDir, ".arc", configPath), "utf-8");
     expect(result.conflicts, content).toEqual([]);
     expect(content).toEqual(template.replace("changeset.advisory_threshold_lines: 0", "changeset.advisory_threshold_lines: 5000"));
+
+    // Git leaves the store alone where a project ignores it, as an install does
+    const store = await readPristineStore(tempDir);
+    await makeGitExec(tempDir)("git", ["checkout", "--", ".arc"], { cwd: tempDir });
+    await writePristineStore(tempDir, store);
+    expect(await runUpdate({ cwd: tempDir, io: makeIOContext(tempDir), templateDir: templateDir!, recipe: updateClaims([configPath]) }))
+      .toMatchObject({ updated: 1, conflicts: [] });
+    expect(await readFile(join(tempDir, ".arc", configPath), "utf-8")).toBe(content);
   });
 
   it("preserves changeset advisory threshold overrides", async () => {

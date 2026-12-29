@@ -272,7 +272,7 @@ export async function runReconfigure(
 }
 
 /** refuse to rewrite an installation with an older package, whose files would replace the newer ones it holds */
-function refuseOlderPackage(installedVersion: string): void {
+export function refuseOlderPackage(installedVersion: string): void {
   const packageVersion = getFrameworkVersion();
   if (!semverLt(packageVersion, installedVersion)) return;
   throw new UserFacingError({

@@ -50,6 +50,21 @@ function buildIO(opts: {
 describe("runDiff", () => {
   const CWD = resolve("/fake/project");
 
+  it("leaves out a file whose comparison finds no difference", async () => {
+    const converted = FILE_CONTENT.replaceAll("\n", "\r\n");
+    const path = "system/arc-config.yml";
+    const io = buildIO({
+      manifest: buildManifest({ files: { [path]: { classification: "Configurable", pristine_hash: FILE_HASH } } }),
+      files: {
+        [join(CWD, ".arc", path)]: converted,
+        [join(CWD, ".arc/system/.internal/pristine.json")]: JSON.stringify({ [path]: converted }),
+      },
+      diffOutput: "",
+    });
+
+    expect(await runDiff({ cwd: CWD, io })).toMatchObject({ totalChanged: 0, diffs: [], errors: [] });
+  });
+
   it("throws UserFacingError when manifest is missing", async () => {
     const io = buildIO({ manifest: null });
 

@@ -83,6 +83,24 @@ describe("an update undone with Git", () => {
   });
 });
 
+describe("an update undone where Git writes Windows line endings", () => {
+  const crlf = (text: string): string => text.replaceAll("\n", "\r\n");
+
+  it.each([
+    { name: "an unedited file", current: rules("one", "one"), merged: rules("one", "two") },
+    { name: "a customized file, keeping its endings", current: rules("ours", "one"), merged: crlf(rules("ours", "two")) },
+  ])("merges $name", async ({ current, merged }) => {
+    const p = await project(rules("one", "one"), current);
+    await p.update(rules("one", "two"));
+    await makeGitExec(p.cwd)("git", ["config", "core.autocrlf", "true"], { cwd: p.cwd });
+    await p.undo();
+    expect(await p.read()).toBe(crlf(current));
+
+    expect(await p.update(rules("one", "two"))).toMatchObject({ updated: 1, conflicts: [] });
+    expect(await p.read()).toBe(merged);
+  });
+});
+
 /** the command's own I/O, with its check for uncommitted changes always finding none */
 function ignoringUncommitted(cwd: string): UpdateOptions["io"] {
   const io = makeIOContext(cwd);

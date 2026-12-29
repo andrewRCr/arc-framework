@@ -165,6 +165,9 @@ export async function runDiff(options: DiffOptions): Promise<DiffResult> {
       await rm(tempDir, { recursive: true, force: true }).catch(() => {});
     }
 
+    // the file's line endings alone differ from what the manifest records
+    if (diffOutput === "") continue;
+
     result.diffs.push({ path: relativePath, diff: diffOutput });
     result.totalChanged++;
   }
