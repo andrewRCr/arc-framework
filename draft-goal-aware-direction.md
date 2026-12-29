@@ -219,9 +219,9 @@ Direction · `docs-site-refresh` is in no entry of the project's order.
 - **At a rename or a split:** one read of the same documents and one write, in the act's own batch.
 - **A save from a stale copy** reads every stored version of the document to find the copy's base
   (`readRefHistoryDetails`), as the store does for every entry list today. Each landing here adds a version, so that
-  would grow with finished work. The bound is a store fix, a base search that reads only the versions it needs (project
-  inbox entry `e2ed1249`), and this unit does not land before it (§ Scope boundary, Dependencies). The cost is small
-  today: the project inbox's list held 318 stored versions after four weeks, and reading every one took 0.07 s.
+  would grow with finished work. The bound is a store fix, a base search that reads only the versions it needs. It is
+  the Errand `stale-save-base-search`, and this unit does not land before it (§ Scope boundary, Dependencies). The cost
+  is small today: the project inbox's list held 318 stored versions after four weeks, and reading every one took 0.07 s.
 - **No one-time step.** The first entry's write creates the record, and nothing is migrated.
 - **The count test.** If the added read moves a row of the test that counts store reads for these commands, the raise
   goes to the Owner at build, with both counts.
@@ -470,8 +470,8 @@ to the Owner as a cut or a change, and agreed.
 | A kind and a reason on every removed entry                                                                                                                                                                      | CUT for an entry deleted by hand in the file | Nowhere: a file edit has no place to ask, as in the project inbox                                                                   | The reason for a hand deletion, and finding it in a search for past removals. Its text stays in history                                   |
 | ARC clearing a delivered entry from a personal document, whoever ships the work                                                                                                                                 | CUT to its owner's own acts                  | Nowhere: no one else's act can write a person's document (§ The personal document)                                                  | On a team, a personal entry for work someone else shipped stays until its owner's next housekeeping. A person working alone loses nothing |
 
-**Dependencies.** `shared-inbox-model` (§ Unknowns and Assumptions), and the store fix that bounds a stale save's base
-search (project inbox entry `e2ed1249`, § What ARC shows): this unit lands after both. `work-item-relations` and
+**Dependencies.** `shared-inbox-model` (§ Unknowns and Assumptions), and the Errand `stale-save-base-search`, which
+bounds a stale save's base search (§ What ARC shows): this unit lands after both. `work-item-relations` and
 `history-policy` are neighbors, not prerequisites.
 
 **Entries this unit sent,** each to the inbound list of the unit named:
