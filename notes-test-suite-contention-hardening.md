@@ -2180,6 +2180,12 @@ declaration's stops as 1.7 states. The fixes are 5.R5 and lines in 5.5.a to 5.5.
   Two of the four failed at the 30 s per-command limit; at 240 s all four passed. It is local evidence, not a hosted
   sample, for an evidenced move should the runs read stop there.
 
+- **The source index's memory.** After the base merge, the index over the whole test tree (29,762 registrations)
+  holds 1,147 MB once collected, and `time-limit-source-index.test.ts` crashes its worker at a 2,048 MB heap. It passes
+  at 4,192 MB. It has never run on hosted CI. Node takes a quarter of physical memory as its heap by default, so about
+  1.75 GB on hosted macOS's 7 GB machines and 4 GB on hosted Linux and Windows. Nothing sets a heap for the tests or
+  for `time-limits:derive`. Task 5.7 holds the index to 1.5 GB.
+
 ### 5.R5's list, at `add563b3c9`
 
 Found by 5.R3's method over the 149 test files the merge added and the 282 it changed, with the source index for sites
