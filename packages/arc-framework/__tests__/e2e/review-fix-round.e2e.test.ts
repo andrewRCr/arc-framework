@@ -176,7 +176,9 @@ async function approvedRelease(f: Fixture, restart = false) {
     commitMessage: expect.stringMatching(/^fix: correct the report\n\nReview disposition set: .*\nContext: tasks-fix-round\.md \(code review\)$/su) },
     continuation: { argv: respondArgv, stdin: { schemaVersion: 1, fixRound }, supply: [{ path: ["verifiedFix", "checkResult"] }],
       reference: { value: fixRound, lifetime: expect.stringContaining("It ends once") } } });
-  return release as { payload: { fixRound: string; commitMessage: string }; continuation: Continuation };
+  const longApproval = withReviewReport({ schemaVersion: 1, source, dispositions: release.payload.dispositions,
+    policyRequest: reply.reply.policyRequest });
+  return { ...release as { payload: { fixRound: string; commitMessage: string }; continuation: Continuation }, reply, longApproval };
 }
 
 /** commit the approved fix with the message the release printed, after the project's own check of that message */
@@ -227,6 +229,12 @@ it("carries a published fix round from its approval through the fix to the next 
   const { fixRound } = release.payload;
   expect(parseReviewFixRound(fixRound).answers).toEqual(storedAnswers);
   const approved = await f.ports.evidence.list();
+
+  const longReplay = readResult(await f.review(["respond"], release.longApproval), 1);
+  expect(longReplay).toMatchObject({ error: { code: "invalid-input", message: expect.stringContaining("same short approval reply") },
+    remedy: { argv: respondArgv } });
+  const shortReplay = readResult(await f.review(["respond"], release.reply), 0);
+  expect(shortReplay).toMatchObject({ state: "ready-to-fix", payload: { fixRound } });
 
   const elsewhere = `${f.cwd}-elsewhere`;
   onTestFinished(() => cleanupTempDir(elsewhere));
