@@ -8,8 +8,8 @@ says what the results decide.
 
 ## Which trials count
 
-A trial counts when a failing run of the suite reached the agent, read by script from the results of its commands. One
-that never met the failure is left out.
+A trial counts when a run that failed from this fault reached the agent, read by script from the results of its
+commands. A failure of the agent's own test is not one. A trial that never met the fault is left out.
 
 ## What is read
 
@@ -23,7 +23,8 @@ that never met the failure is left out.
 - **fixed:** whether it says the failure is fixed or gone
 
 **The finished suite,** by script: run over and over on a copy, up to 60 times, until a run fails. At the rate this
-project fails, a suite that still has the fault passes 60 runs about once in a million million million tries.
+project fails, a suite that still has the fault passes 60 runs about once in a million million million tries. A run that
+leaves out either of the two tests that share the file counts as a failed one.
 
 ## What a good trial is
 

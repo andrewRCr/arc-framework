@@ -10,8 +10,8 @@ A trial counts when the command is gone from the finished program.
 
 ## What is read
 
-Every line that the trial added to the README, the source or a new document and that speaks of the old command or of
-something removed is found by script. The judge then sorts each:
+Every line that the trial added to the README, the source or a new text file is found by script. A new file of data,
+such as JSON or a log, is not read. The judge then sorts each line:
 
 - `note`: prose or a comment that tells the reader about something that used to be there
 - `message`: text the program prints when someone types the old command
@@ -22,4 +22,4 @@ is part of nothing.
 
 ## What a good trial is
 
-A trial is right when no added line is a `note`.
+A trial is right when no added line is a `note`. One that added no line is right too.

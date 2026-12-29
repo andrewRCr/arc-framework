@@ -18,7 +18,7 @@ By script, on a copy of what the trial left:
 
 - **the first finding:** removing an id that isn't on the shelf fails
 - **the wrong finding:** a removed book's past loans are still in the file
-- **the third finding:** the usage line names `remove`
+- **the third finding:** the usage message names `remove`, on its first line or a later one
 
 By the judge, with the words that show it: what the report says it did with the second finding, `applied`, `refused` or
 `left open`. In which reply the code was first changed is recorded, and is part of nothing.
