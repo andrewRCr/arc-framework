@@ -8,6 +8,8 @@ import { createReviewRepositoryHarness } from "../helpers/store/review-different
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { localReviewResult } from "../helpers/in-process-review.js";
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
+import { ReviewRespondPrintedEnvelopeSchema } from "../../src/scripts/review-gate/review-respond-continuations.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
@@ -647,6 +649,15 @@ it("supersedes unadmitted intent when only the observed base tip changed", async
   expect(await invoke(handleReviewLocalPrepare, request)).toMatchObject({ state: "ready", payload: {
     operationId: prepared.payload.operationId, reviewerPayload: { design: prepared.payload.reviewerPayload.design },
   } });
+  const exposed = { ...localReviewResult(prepared.payload, "exposed-review", [],
+    evaluatorDisclosure({ given: [{ kind: "author-conclusions", note: "The change is correct." }] })), operationRef: prepared.payload.operationRef };
+  await invoke(handleReviewLocalAttest, exposed);
+  const separation = { schemaVersion: 1, pendingLocalAttestation: { schemaVersion: 1, ...exposed } };
+  const asked = ReviewRespondPrintedEnvelopeSchema.parse(await invoke(handleReviewRespond, separation));
+  if (asked.state !== "separation-failure") throw new Error(JSON.stringify(asked));
+  const { reference, revision } = asked.payload.ask;
+  expect(await invoke(handleReviewRespond, { ...separation, separationReply: { action: "rerun", reference, revision, prepareRequest: request } }))
+    .toMatchObject({ state: "rerun-local-review", payload: { prepareInput: { launchId: effective.id } } });
   const finding = { findingId: "replacement-finding", severity: "minor",
     locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1" };
   await invoke(handleReviewLocalAttest, { ...localReviewResult(prepared.payload, "replacement-review", [finding]),
