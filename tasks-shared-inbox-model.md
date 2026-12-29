@@ -517,15 +517,8 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
 
 - _Goal:_ No Errand opens on work that is already done, and a session whose start was refused knows its next step.
 
-    - In `run-errand.md`, check the entry against the code before the Errand opens, however it was chosen. Ask to remove
-      one that is already resolved, as `done`.
-    - Pass on `--from-offer` and the version for an offer, and the version alone for an entry picked from a listing.
-    - Bring the account of a start and a late link in line (§ Launch, steps 3 and 4). An edit made meanwhile refuses the
-      start, the Errand's own member comes off even when it was re-ranked, and a link takes the version.
-    - Bring `strategy-work-organization.md` § Entry path in line in the same way. An entry edited in another clone still
-      stays in its inbox, and a member re-ranked there still stays queued.
-    - Say what to do after each refusal: `offer-changed`, `changed-entry`, `entry-gone`, `entry-moved`, `entry-held` and
-      `entry-in-flight`; and after each of the three failed starts.
+- _Outcome:_ `run-errand.md` had to stay within the size one read returns, so text in it that repeated or explained other
+  rules went. The Errand a session has already agreed to run next is checked against the code too.
 
 ### `[ ]` **5.6 Work counts, and the build before this one**
 
