@@ -5,8 +5,9 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 
 ## Conditions still in force
 
-- **Task generation waits** for the review of the amended spec to end. Its complete pass and two checks of the fixes
-  have run, and a third has not. Until it ends, a fault in the fixes is an accepted risk.
+- **Task generation waits** for the review of the amended spec to end. A second complete pass is agreed. The review ends
+  once that pass's fixes have had one independent check that finds nothing serious. Until then a fault in the fixes is
+  an accepted risk.
 
 ## The amendments, A1 to A10
 
@@ -132,8 +133,10 @@ wait for it. A check of the fixes found 8 gaps, graded 3 major and 5 minor: six 
 the declined point on file names, and F3, a pending hosted review that a moved base strands during a handoff, is
 review's own behavior, held as entry `ba66a68d` of `review-request-contracts`, with no fix planned before the first
 public release. A second check found 6 gaps, graded 1 major and 5 minor, each in a part repaired twice before. All six
-are repaired by taking text out or pointing to a rule already there (A9, A10). A third check is agreed. How the review
-ends is not settled.
+are repaired by taking text out or pointing to a rule already there (A9, A10). A third check found 5 gaps, all graded
+minor: three are repaired in a few words (F2, F4, F5). F1, a hosted review requested twice when an Errand is resumed in
+another clone, is D2.11's first limit. F3, a publication the host cannot confirm, halts the run under either rule, and
+running the command again settles it.
 
 - **Two causes behind most of it.** This design described review's behavior in its own words, and the words drifted from
   the code: F8 to F11, the first check's F4 and F6, and the second's F2 to F4. And a merge given ahead gathered
