@@ -610,21 +610,17 @@
   the same pass. Planning text only.
 - _Captured during:_ the inbox drain that abandoned both units.
 
-### `[ ]` **Read JSON from anchored end-to-end runs without merged stderr**
+### `[ ]` **Remove the test filters for timing lines ARC no longer prints**
 
 - _Created:_ `2026-12-21`
 - _Id:_ `31cc051b`
 
-- _Observation:_ `runArcAnchored` returns stderr merged into its output: a pseudo-terminal on Linux and macOS, an
-  explicit merge on Windows. Every test that parses that output as JSON breaks when the CLI writes any notice to
-  stderr, such as the projection timing notice (`projection: … fan-out median … exceeds …`), which fires once a
-  checkout's nine-sample median passes its platform bound. Hosted Windows, at about six times Linux's time, reaches
-  it routinely in a test that makes many calls in one repository. Seen on desktop WSL on 2026-12-21 in
-  `errand-review-closure.e2e.test.ts`, and reproduced every time by setting Linux's bounds to zero.
-- _Approach:_ give the anchored helpers a JSON reader that drops `projection:` notice lines (or keeps stderr apart
-  where the platform allows), and move the anchored `--json` callers (`errand.e2e`, `errand-partial-push-recovery`,
-  `errand-check-live-branches`, the store Errand fixture and others) onto it. One test in
-  `review-orchestration-right-sizing` already filters these lines locally.
+- _Observation:_ three test filters and one pattern exist only to drop ARC's projection timing lines from a command's
+  output: `withoutProjectionNotices` in `helpers/review-result-reading.ts`, and the ones in `helpers/landing-driver.ts`,
+  `e2e/errand-review-fix-closure.e2e.test.ts` and `integration/store/projection/archive-correction-worktrees.test.ts`.
+  Commands stop printing those lines once `chore/drop-timing-lines-114542f9` lands, so nothing is left to filter.
+- _Approach:_ remove them once that lands. `test-suite-contention-hardening` is changing most of these files, so do it
+  there or after it.
 - _Captured during:_ `review-orchestration-right-sizing`, Task 5.4.a's full end-to-end run.
 
 ### `[ ]` **Find why a test-cost integration case once refused its own measurement**
