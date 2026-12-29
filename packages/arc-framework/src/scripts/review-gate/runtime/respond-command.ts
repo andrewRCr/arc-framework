@@ -26,7 +26,7 @@ import {
   withResponseStopDisclosure,
   readProposalCriteria,
   requireConcludedProposalCriteria,
-  verifyEarlierFindingReferences,
+  readEarlierFindingProducers,
   type ResponseApprovalRelease,
   type ResponseHostedFacts,
   type ResponseStopFacts,
@@ -2079,7 +2079,7 @@ async function prepareResponseProposal(
     if (refusal !== undefined) return refusal;
   }
   const criteriaFacts = await readProposalCriteria(source.result, request.criteria, dependencies);
-  await verifyEarlierFindingReferences(request.report.earlierFindings, source.result, dependencies.resultReader);
+  const earlierProducers = await readEarlierFindingProducers(request.report.earlierFindings, source.result, dependencies.resultReader);
   const proposal = prepareDispositionProposal(request, source);
   const { assessment: provisionalPassAssessment, standardFacts } = await readResponsePassAssessment(source.result, proposal, dependencies,
     { launched, ...readerJudgment(request), hasCriteriaFixes: proposedCriteriaFixIds(criteriaFacts.criteria).length > 0 });
@@ -2092,7 +2092,7 @@ async function prepareResponseProposal(
     ? withResponseStopDisclosure(await dependencies.readProposalStop?.(
       source.result, proposal, criteriaFacts.criteria, request.reply?.stopOfferReference)) : undefined;
   const report = readProposedResponseReport({ proposal, release, producerFindings: source.findings,
-    assessment: provisionalPassAssessment, report: request.report, standardFacts, closure, disclosure,
+    assessment: provisionalPassAssessment, report: request.report, earlierProducers, standardFacts, closure, disclosure,
     result: source.result, ...hosted, ...criteriaFacts, ...stop });
   const { earlierRejections } = standardFacts;
   const payload = {

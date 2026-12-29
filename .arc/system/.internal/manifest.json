@@ -406,7 +406,7 @@
     },
     "system/methods/disposition-report.md": {
       "classification": "Configurable",
-      "pristine_hash": "dceaae24b5259cd672007a310d55f15b3fa6b76fbeb6581503092e96149de46a"
+      "pristine_hash": "92b7d8653880b559d499da426871b0a6c94e798ecf7083c6c31d20650a17fdcb"
     },
     "system/methods/implementation-audit.md": {
       "classification": "Configurable",

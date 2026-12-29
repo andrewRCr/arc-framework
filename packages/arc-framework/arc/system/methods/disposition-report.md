@@ -132,7 +132,9 @@ normal use`, `unusual trigger`, or `contrived trigger`, and says nothing for an 
 - after the action, `` cause `<key>` `` for a finding the triage gave a shared cause;
 - last, `fails <anchor>`, naming the rubric item or success criterion the finding fails in the review's own terms. An
   anchor of `none` keeps its reason and drops `fails`;
-- after the anchor, `repeats an earlier finding` where the response cites one. The citation is in `payload.earlierFindings`.
+- after the anchor, name the cited finding by its report label and complete pass or fix-check round. When the look
+  has no known position, say `repeats an earlier finding` and give its finding ID. The citation is in
+  `payload.earlierFindings`.
 
 Never add `Confirmed`, the finding's gating, or a note that a tag is advisory. Separate the fields with a blank line:
 Finding states what is wrong and why it matters, Action gives the response and its boundaries, and Detail says how the
@@ -153,7 +155,9 @@ limit, and the origins, tags, and change signals behind the reading.
 pass, an offer, or a finding's open question. The first line names what follows the fixes, then gives the recommendation
 under `Recommended:`. Give one line to each other available choice in plain words. Say when another complete review
 goes past the limit and when clean local fix reads can close the lane. For a stop, say what it would leave unread, how
-many success criteria it would leave unconfirmed, and any extra review it would end. A recurring cause names the
+many success criteria it would leave unconfirmed, and any extra review it would end.
+The stop also gives the base branch and short comparison commit, says when it relies on the session's record of what
+the fixes changed, and excludes later pull-request findings. A recurring cause names the
 findings by their report labels and counts the looks in which it appeared. Where only one route is open, state that
 route.
 
@@ -165,10 +169,13 @@ approver answers it once using the reference and revision from the printed reply
   lane's. With no code findings the code read says `0 findings` or `skipped`, and the question covers the criteria
   dispositions alone;
 - any group headings the author supplied, by chunk or fix area;
-- the reviewer's disclosure line, whether a hosted reviewer's pull request held the design copy, whether a finished
-  pull-request review was refused and used a review without establishing coverage, and how many local reviews were
-  cancelled before returning a result;
+- the reviewer's disclosure line, whether an earlier local review was given an earlier version of the design,
+  whether a hosted reviewer's pull request held the design copy, and whether a finished pull-request review was
+  refused and used a review without establishing coverage. Name each local review cancelled before a result was
+  recorded by its short commit and use a short operation ID to distinguish reviews at the same commit;
 - the choices in Decisions and the recommendation from `successorRecommendation` where the request supplies one.
+  For a criteria-only fix, name the code reader or say there is none in the same sentence as the bounded criteria
+  read. Say when the complete pull-request review goes past the limit.
 
 Use the result's JSON for the rest. The joint or code response gives the fix reader and pass choices in
 `payload.provisionalPassAssessment`. A criteria-only response gives them in `payload.criteriaFixRead` and
@@ -225,7 +232,8 @@ extend a status or evidence line with fields its source supplies.
 - After the fix: fix check, round 1, where its chain is proven. Recommended: another complete pass once the fix is read,
   because this one found a major defect.
 - Run another complete review.
-- Or stop here: accept the change with its fixes unread.
+- Or stop here: accept the change with its fixes unread. The stop is measured from main at 29e0f0b2, relies on the
+  session's record of what the fixes changed, and excludes later pull-request findings.
 
 Approve: 1 fix → commit?
 ```

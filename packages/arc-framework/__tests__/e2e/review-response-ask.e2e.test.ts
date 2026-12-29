@@ -608,7 +608,8 @@ it.each(["clean", "skipped"] as const)("uses the criteria read as the ask source
     passBudget: { completePasses: code === "clean" ? 1 : 0, ceiling: 4 },
   } });
   expect(ask.payload.dispositionReportText).toContain(code === "clean" ? "**Code read** · 0 findings" : "**Code read** · skipped");
-  expect(ask.payload.dispositionReportText).toContain("**Decisions**\n- After the fix: a bounded criteria read.");
+  const codeFixRead = code === "clean" ? "a short local code read by the delegated agent" : "no code read";
+  expect(ask.payload.dispositionReportText).toContain(`**Decisions**\n- After the fix: a bounded criteria read and ${codeFixRead}.`);
   expect(ask.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
   const { reference, revision } = ask.payload.ask;
   const change = { read: "criteria", findingId: "coverage:F1", disposition: "fix", account: "Add the direct coverage check." };
@@ -663,6 +664,10 @@ it("keeps the offered base tip for a criteria stop when the fix needs a complete
     dispositionReportText: expect.stringContaining("Run another complete review past the limit."),
   } });
   const originalStop = ask.payload.stopPreview.offer;
+  expect(ask.payload.dispositionReportText).toContain(
+    "After the fix: a bounded criteria read and a complete pull-request review by Codex past the limit.");
+  expect(ask.payload.dispositionReportText).toContain(
+    `The stop is measured from ${originalStop.baseRef} at ${f.mergeBase.slice(0, 8)}, relies on the session's record of what the fixes changed, and excludes later pull-request findings.`);
   await f.advanceBase();
   const approved = readResult(await f.respond({ ...ask.continuation.stdin, reply: { ...ask.continuation.stdin.reply, groupIds: ["criteria"],
     approval: { approvedBy: hostedIdentity, approvedAt: "2026-11-01T18:00:00Z" },

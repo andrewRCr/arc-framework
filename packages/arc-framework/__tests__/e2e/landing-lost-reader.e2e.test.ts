@@ -134,7 +134,7 @@ it("carries that no local reader can run through a criteria fix alone, into the 
     criteriaFixRead: { criteria: "bounded", code: null },
     dispositionReportText: expect.stringContaining("**Code read** · owed on the pull request by codex-pr") });
   const report = (ask.payload as { dispositionReportText: string }).dispositionReportText;
-  expect(report).toContain("After the fix: a bounded criteria read.");
+  expect(report).toContain("After the fix: a bounded criteria read and no code read.");
   expect(report).not.toMatch(/local code read|accepted stop|skipped/i);
   expect(ask.payload).not.toHaveProperty("stopPreview");
   expect(ask.payload).not.toHaveProperty("stopOffer");
