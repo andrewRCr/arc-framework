@@ -51,7 +51,9 @@ grounding, with `## For the spec` as context only. Reviewed versions: `draft-goa
 `06eac9ade6aa8c5dbf29ef58cd4794e994c7d6866eca37304d0435c774c2eadd`; these notes as they stood at launch,
 `20616405e9c2628de0cddc0dd3470bcf94203ce7982de290628aacbff018a363`. The runner is headless, on a disposable clone, and
 was given the first loop's two reports as returned, as that loop's findings and as context only, with none of its
-answers. Prompt kept as `ccfde82f51ed5cf4c3b9b31f20823ef9515f5cde9a06b88dd6368df637e62e73.md`. Result: 25 findings, by the reviewer 6 critical, 16 major and 3 minor; verified at source as 8 major and 17 minor, none refuted. Report kept as `4f73b51df641e2fafb855a20db2ef12fe7503fff23809db0f559d565ded41d53.md`. Dispositions are proposed and not yet decided.
+answers. Prompt kept as `ccfde82f51ed5cf4c3b9b31f20823ef9515f5cde9a06b88dd6368df637e62e73.md`. Result: 25 findings, by
+the reviewer 6 critical, 16 major and 3 minor; verified at source as 8 major and 17 minor, none refuted. Report kept as
+`4f73b51df641e2fafb855a20db2ef12fe7503fff23809db0f559d565ded41d53.md`. Dispositions are proposed and not yet decided.
 
 **Kept files from the first loop,** under the unit's `adversarial-review/` scratch folder, each named by the sha256 of
 its content: the pass's prompt as sent, `17b3b67840b5178d51d449d97133211a0291fc42bd61f9d828dff7511299d0f8.md`, and its
