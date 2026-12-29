@@ -119,7 +119,7 @@ export type Fixture = Awaited<ReturnType<typeof singleton>>;
 
 /** run the local read an open pre-publication names, with the author's marks, to its clean end */
 export async function readPending(f: Fixture, d: LandingDriver, pending: Printed, coverage: "complete" | "incremental" = "complete",
-  runId = "clean-read") {
+  runId?: string) {
   expect(namedCommand(pending)?.argv, JSON.stringify(pending)).toEqual(["arc", "review", "local", "prepare", "-"]);
   return d.finishRead(await d.next(pending, await reads(f, d, [])(pending)) ?? {}, coverage, runId);
 }

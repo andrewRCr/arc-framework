@@ -586,7 +586,7 @@ async function attestOrderedRead(fixture: Awaited<ReturnType<typeof deletionAtFi
     schemaVersion: 1, ...continuation(prepared),
     result: {
       status: "complete", result: "clean", findings: [], applicabilityId: null,
-      disclosure: evaluatorDisclosure(), reviewRunId: "deletion-read",
+      disclosure: evaluatorDisclosure(), reviewRunId: `read-${prepared.operationId}`,
       targetId: target.targetId, headSha: target.headSha, headTree: target.headTree,
       rubricVersion: reviewerPayload.guidance.rubricVersion, rubricDigest: reviewerPayload.guidance.rubricDigest,
       sourceDigest: reviewerPayload.sourceDigest, guidanceDigest: reviewerPayload.guidanceDigest,

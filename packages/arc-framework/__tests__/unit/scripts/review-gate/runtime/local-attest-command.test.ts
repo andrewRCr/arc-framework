@@ -196,6 +196,7 @@ function fixture(vehicle: LocalReviewAuthority["vehicle"] = workUnitVehicle, ret
     status: result.status,
     result: result.result,
     evaluatorIdentity: result.evaluatorIdentity,
+    targetId: result.targetId,
     reviewRunId: result.reviewRunId,
     applicabilityId: result.applicabilityId,
     findings: result.findings,
@@ -1034,7 +1035,7 @@ describe("local attest command", () => {
     const outcome = await attestLocalReviewCommand({
       schemaVersion: 1,
       operationId: current.operation.operationId,
-      result: { ...current.evaluatorResult, status: "complete", disclosure: evaluatorDisclosure() },
+      result: { ...current.evaluatorResult, reviewRunId: "run-2", status: "complete", disclosure: evaluatorDisclosure() },
     }, {
       withLocalReviewLock,
       operationStore: {
