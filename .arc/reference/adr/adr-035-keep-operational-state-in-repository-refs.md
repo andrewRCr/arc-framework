@@ -410,7 +410,8 @@ versions that exist only on the machine.
 A move of the store deletes the store it leaves, which can hold the only copy of a lost save. So before it copies
 anything, `findUnsettledSaves` in the same file makes that comparison for every checkout of the clone, from the state
 each last recorded, and the move stops until every loss is settled. It leaves out a checkout whose record can't be read.
-A command's own check waits for a running move, as ARC's writes do, then looks at the store the move left.
+A command's own check that finds a possible loss waits for a running move, as ARC's writes do, then looks at the store
+the move left.
 
 The move checks once. Git commands a person types while it runs aren't covered: a forced fetch can still drop a save,
 and a printed command that restores a save or sets one aside can be undone, because the old store goes when the move
