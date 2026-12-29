@@ -60,6 +60,15 @@ describe("agenda Errand entry", () => {
       expect(agenda.steps.at(-1)).toMatchObject({ type: "offer", id: "errand:pick", choices: expect.arrayContaining([
         expect.objectContaining({ kind: "signal", label: `Captured concern (${key})`, value: key }),
       ]) });
+      const picker = agenda.steps.at(-1);
+      if (picker?.type !== "offer") throw new Error("Expected the Errand picker");
+      const project = picker.choices.find(choice => choice.label === "Pick from the project inbox");
+      expect(project).toMatchObject({ kind: "signal" });
+      if (project?.kind !== "signal") throw new Error("Expected the project inbox choice");
+      const chosen = await compile(project.recompile.slice(3));
+      const workflow = ".arc/system/workflows/arc/supplemental/choose-errands.md";
+      expect(chosen.steps.at(-1)).toEqual({ type: "fragment", target: { kind: "workflow", path: workflow }, args: { isolate: false } });
+      expect(await readFile(join(repository, workflow), "utf8")).toContain("# Workflow: Choose Errands");
     } else {
       expect(agenda.steps.at(-1), JSON.stringify(agenda.steps.filter(step => step.type === "render" && step.surface === "errand-next")))
         .toMatchObject({ type: "fragment", target: {

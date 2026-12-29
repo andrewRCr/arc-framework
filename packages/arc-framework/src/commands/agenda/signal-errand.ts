@@ -20,6 +20,7 @@ export async function compileErrandSignal(input: AgendaCompileInput): Promise<Se
   const seed = typeof input.signals.errand === "string" ? input.signals.errand : null;
   const orientation: AgendaOrientation = { shape: "subject", subject: { kind: "errand", key: seed } };
   if (input.signals.next) return compileQueueHead(input);
+  if (input.signals.projectInbox) return compileProjectInbox(input, orientation);
   const { entries, notes, warning } = await readCaptures(input);
   const capture = resolveErrandCapture(seed, entries, input.entry.store?.capabilities.stateOffBranch === true);
   const decision: AgendaStep = seed === null ? pickErrand(input, entries, warning) : { type: "fragment", target: {
@@ -59,10 +60,25 @@ function pickErrand(input: AgendaCompileInput, entries: ErrandCapture[], warning
       if (entry.version !== undefined) appendAgendaOption(recompile, "--expected-version", entry.version);
       return { kind: "signal", label: entry.label, signal: "errand", value: entry.key, recompile };
     }),
+    ...input.entry.store?.capabilities.stateOffBranch === true ? [projectInboxChoice(input)] : [],
     { kind: "elicit", label: "Describe a new concern", signal: "errand",
       recompile: buildAgendaArgv(input.signals, input.answers, { elicit: "errand" }) },
     { kind: "signal", label: "Continue without an Errand", signal: "errand", value: null, decline: true, recompile: argv(null) },
   ] };
+}
+
+function projectInboxChoice(input: AgendaCompileInput): OfferChoice {
+  return { kind: "signal", label: "Pick from the project inbox", signal: "errand", value: true,
+    recompile: buildAgendaArgv({ ...input.signals, projectInbox: true }, input.answers) };
+}
+
+async function compileProjectInbox(input: AgendaCompileInput, orientation: AgendaOrientation): Promise<SessionInitAgenda> {
+  return createSessionInitAgenda(input, orientation, carryAgendaAnswers(input, [
+    ...await compileUniversalReads(input),
+    ...orderOrientationSurfaces(compileCheckoutSessionOrientation(input, "none")),
+    { type: "fragment", target: { kind: "workflow", path: ".arc/system/workflows/arc/supplemental/choose-errands.md" },
+      args: { isolate: input.signals.isolate === true } },
+  ]));
 }
 
 async function compileQueueHead(input: AgendaCompileInput): Promise<SessionInitAgenda> {

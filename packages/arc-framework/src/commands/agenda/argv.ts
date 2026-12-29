@@ -30,6 +30,7 @@ export function buildAgendaArgv(
     if (value === true) argv.push(`--${name}`);
     else appendAgendaOption(argv, `--${name}`, value);
   }
+  if (next.projectInbox) argv.push("--project-inbox");
   if (next.expectedVersion !== undefined) appendAgendaOption(argv, "--expected-version", next.expectedVersion);
   appendAgendaDecisions(argv, answers, changes);
   if (next.seed?.startsWith("-")) argv.push("--", next.seed);
@@ -54,7 +55,10 @@ function changedSignals(signals: AgendaSignals, changes: AgendaArgvChanges): Age
   }
   // Elicitation inserts the missing signal later, retaining requested isolation.
   if (changes.elicit) Reflect.deleteProperty(next, changes.elicit);
-  if (changes.signal?.signal === "errand" || changes.elicit === "errand") delete next.expectedVersion;
+  if (changes.signal?.signal === "errand" || changes.elicit === "errand") {
+    delete next.expectedVersion;
+    delete next.projectInbox;
+  }
   if (changes.dropNext) delete next.next;
   if (changes.dropSeed) delete next.seed;
   return SessionInitAgendaSchema.shape.signals.parse(next);

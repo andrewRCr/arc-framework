@@ -344,6 +344,9 @@ arc entry removals --since <YYYY-MM-DD> [--json]
 # Compile the launch for an inbox entry at the version shown in its picker
 arc agenda session-init --errand personal:<id> --expected-version <version> --json
 
+# Compile project inbox selection
+arc agenda session-init --errand --project-inbox --json
+
 arc errand next [--json]
 # A start by name uses the entry's current version. Use --expected-version to require a version you saw.
 # For a versioned queue offer, pass its key and version from errand next along with --from-offer.

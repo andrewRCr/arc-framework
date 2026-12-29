@@ -38,11 +38,16 @@ describe("store-backed Errand captures", () => {
       { kind: "signal", label: "Unflagged (personal:33333333)", signal: "errand", value: "personal:33333333",
         recompile: ["arc", "agenda", "session-init", "--json", "--errand", "personal:33333333", ...(isolate ? ["--isolate"] : []),
           "--expected-version", expect.stringMatching(/^v1:[0-9a-f]{16}$/u)] },
+      { kind: "signal", label: "Pick from the project inbox", signal: "errand", value: true,
+        recompile: ["arc", "agenda", "session-init", "--json", "--errand", ...(isolate ? ["--isolate"] : []), "--project-inbox"] },
       { kind: "elicit", label: "Describe a new concern", signal: "errand",
         recompile: ["arc", "agenda", "session-init", "--json", ...(isolate ? ["--isolate"] : [])] },
       { kind: "signal", label: "Continue without an Errand", signal: "errand", value: null, decline: true,
         recompile: ["arc", "agenda", "session-init", "--json", "--answered", "errand:pick=decline"] },
     ]);
+    input.signals = { errand: true, projectInbox: true, ...(isolate ? { isolate: true } : {}) };
+    expect((await compile(input)).steps.at(-1)).toEqual({ type: "fragment", target: { kind: "workflow",
+      path: ".arc/system/workflows/arc/supplemental/choose-errands.md" }, args: { isolate } });
   });
 
   it("leaves out a late edit while its destination accepts entries and offers it when that unit ends", async () => {

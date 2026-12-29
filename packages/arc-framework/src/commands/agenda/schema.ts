@@ -96,7 +96,7 @@ export const SessionInitAgendaSchema = z.strictObject({
   signals: z.strictObject({
     seed: z.string().optional(), plan: z.union([z.string(), z.literal(true)]).optional(),
     errand: z.union([z.string(), z.literal(true)]).optional(),
-    expectedVersion: z.string().min(1).optional(), next: z.literal(true).optional(),
+    expectedVersion: z.string().min(1).optional(), projectInbox: z.literal(true).optional(), next: z.literal(true).optional(),
     isolate: z.literal(true).optional(), start: z.string().optional(), housekeep: z.literal(true).optional(),
     context: z.literal(true).optional(),
   }).describe("Signals received for this invocation, without inferring extra intent."),

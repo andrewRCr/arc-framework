@@ -600,6 +600,10 @@
       "classification": "Framework",
       "pristine_hash": "61ad4710ec4db27139c44de1943a729c0a252ec6188cdbd20cdd1dc7d72956d8"
     },
+    "system/workflows/arc/supplemental/choose-errands.md": {
+      "classification": "Framework",
+      "pristine_hash": "bc7a1450c1b6d314db023ab18658133983bd5765c7729d5577a105e7a19f9856"
+    },
     "system/workflows/arc/supplemental/clean-design-unit.md": {
       "classification": "Framework",
       "pristine_hash": "71bf3712d7c5fdaff0f8756092dff75452c8cc3ff16d57556e8c1ef9010e19ae"
