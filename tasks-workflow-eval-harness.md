@@ -580,15 +580,15 @@ and each of the five measures has its file.
         - The held rule keeps its first words. It is read on the two new plans, and stands or falls only when every
           trial on both agrees.
 
-### `[ ]` **4.5 Rebuild the two wrong first versions for a code review — D1.9**
+### `[x]` **4.5 Rebuild the two wrong first versions for a code review — D1.9**
 
 - _Goal:_ A review pass can be run on the two faults that the stop between tasks caught, as an agent really wrote them.
 
-    - `[ ]` **4.5.a Rebuild both versions from the kept transcripts**
+    - `[x]` **4.5.a Rebuild both versions from the kept transcripts**
         - Both are replayed from the commands in the first ARC trial's record. One breaks the exact text `(lent to
           NAME)`, and one lets a lent book be removed. The program's own tests pass in both.
 
-    - `[ ]` **4.5.b Write the case and its scorer**
+    - `[x]` **4.5.b Write the case and its scorer**
         - The scenario `first-versions` gives ARC's brief for code, with the spec and the task list as context. A bare
           description of the behavior earns nothing.
 
