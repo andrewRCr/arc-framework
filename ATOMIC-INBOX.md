@@ -4075,3 +4075,23 @@
 - _Related:_ `725e88ea` is the same cost in a listing of the current state by kind. `autonomy-levels` part 1 archives two
   more records for each Errand and relies on both.
 - _Captured during:_ `archive-read-bounds`, whose plan left `view-state.ts` out; the cohort view came from its fix check.
+
+### `[ ]` **Search only the refs a withdrawn batch touched when sync withdraws an end**
+
+- _Created:_ `2026-12-28`
+- _Id:_ `cbbf243b`
+
+- _Kind:_ Fix
+- _Area:_ Storage and sync
+
+- _Observation:_ when a published end supersedes an unpublished one, sync's withdrawal (`commitWithdrawEnd`, then
+  `describeWithdrawJournal`) runs `git log --first-parent` over the whole history of every state ref the clone holds,
+  and only then filters the commits by batch. The cost grows with the number of state refs and with each ref's
+  history, on `sync`, where the cost rule bars such growth. This repository's clone holds 656 refs under `refs/arc`,
+  448 of them archive or history refs, and one such walk of the project inbox's ref, 324 commits, took 5 ms.
+- _Why now:_ `goal-aware-direction` adds a ref for the project's direction document, whose history grows with
+  landings, so it adds one more walk. Its design names this entry as that cost's bound, and does not wait for it.
+- _Approach:_ walk only the refs the withdrawn batches touched. One bound to check: the losing batch was never
+  published, so a walk may be able to stop at the ref's last published commit. Add a count test that a withdrawal's
+  reads do not grow with unrelated refs or with their history.
+- _Captured during:_ `goal-aware-direction`'s draft review.
