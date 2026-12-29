@@ -240,6 +240,55 @@ describe("ADR numbers on other branches", () => {
     await rename(join(root, second), join(root, ".arc/reference/adr/adr-043-second.md"));
     expect(await check("numbers", [], await commitAt(3), base)).toEqual({ exitCode: 0, output: "" });
   });
+  it("takes no date from a merge that only edits an ADR one side had deleted", async () => {
+    await git(["checkout", "--quiet", "-b", "shared", base]);
+    await write(theirs, "Accepted.");
+    const shared = await commitAt(1);
+    await git(["checkout", "--quiet", "-b", "dropping"]);
+    await git(["rm", "--quiet", theirs]);
+    await commitAt(2);
+    await git(["checkout", "--quiet", "-b", "keeping", shared]);
+    await writeFile(join(root, "kept.txt"), "kept\n");
+    await commitAt(3);
+    await git(["merge", "--quiet", "--no-ff", "--no-commit", "dropping"]);
+    await write(theirs, "Superseded.");
+    await commitAt(4);
+    await git(["checkout", "--quiet", "-b", "renaming", shared]);
+    await rename(join(root, theirs), join(root, ours));
+    expect(await check("numbers", [], await commitAt(5), shared)).toEqual({ exitCode: 0, output: "" });
+  });
+  it("also settles the ADRs that keep a number when only a later one has to give it up", async () => {
+    const [first, second, third] = ["first", "second", "third"].map(name => `.arc/reference/adr/adr-041-${name}.md`) as [string, string, string];
+    await git(["checkout", "--quiet", "-b", "ours", base]);
+    await write(first, "Accepted.");
+    await write(second, "Accepted.");
+    await commitAt(1);
+    await branchAdding("theirs", theirs, 2);
+    await git(["checkout", "--quiet", "ours"]);
+    await write(third, "Accepted.");
+    const result = await check("numbers", [], await commitAt(3), base);
+    expect(result.output).toContain(`ADR-041 is shared by:\n  ${first}\n  ${second}\n`);
+    expect(result.output).toContain("Renumber either added path to ADR-042.");
+    expect(result.output).toContain(`Renumber ${third} to ADR-043.`);
+    await rename(join(root, second), join(root, ".arc/reference/adr/adr-042-second.md"));
+    await rename(join(root, third), join(root, ".arc/reference/adr/adr-043-third.md"));
+    expect(await check("numbers", [], await commitAt(4), base)).toEqual({ exitCode: 0, output: "" });
+  });
+  it.each(["LITERAL", "GLOB", "NOGLOB", "ICASE"])("matches an ADR's exact name when Git is told to use %s pathspecs", async (setting) => {
+    const plain = ".arc/reference/adr/adr-041-a.md", bracketed = ".arc/reference/adr/adr-041-[a].md";
+    await branchAdding("theirs", theirs, 2);
+    await git(["checkout", "--quiet", "-b", "ours", base]);
+    await write(plain, "Accepted.");
+    await commitAt(1);
+    await git(["rm", "--quiet", plain]);
+    await write(bracketed, "Accepted.");
+    const later = await commitAt(3);
+    for (const env of [{}, { [`GIT_${setting}_PATHSPECS`]: "1" }]) {
+      const result = await run(["numbers"], { ...environmentForGitCwd(root), ...env, ARC_CHECK_TREE: later, ARC_CHECK_BASE: base });
+      expect(result.exitCode, result.output).toBe(1);
+      expect(result.output).toContain(`Renumber ${bracketed} to ADR-042.`);
+    }
+  });
   it("judges only the ADRs a change adds", async () => {
     await branchAdding("theirs", ".arc/reference/adr/adr-020-theirs.md", 1);
     await git(["checkout", "--quiet", "-b", "ours", base]);

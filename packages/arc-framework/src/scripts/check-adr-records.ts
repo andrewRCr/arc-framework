@@ -255,9 +255,9 @@ export function checkNumbers(
   let next = nextFree([...tree, ...(base ?? []), ...branches]);
   const allocate = (count: number): string[] => Array.from({ length: count }, () => adrLabel(next++));
   const basePaths = base === undefined ? undefined : new Set(base.map(record => record.path));
-  // renumbering every ADR that came after another branch's also settles a number they share here
-  const contested = new Set(clashes.map(({ ours }) => ours.number));
-  const collisions = collidingNumbers(tree).filter(([number]) => !contested.has(number));
+  // an ADR that gives its number up to another branch's no longer shares it here
+  const moving = new Set(clashes.map(({ ours }) => ours.path));
+  const collisions = collidingNumbers(tree.filter(record => !moving.has(record.path)));
   return [
     ...collisions.map(([number, records]) => [
       `${adrLabel(number)} is shared by:`,
@@ -294,7 +294,9 @@ export { localCalendarDate };
 const ADR_FILE = /^\.arc\/reference\/adr\/adr-[^/]*\.md$/u;
 
 function gitOutput(args: string[]): string {
-  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+  // every path given here is exact, whatever pathspec settings the caller has
+  const env = { ...process.env, GIT_LITERAL_PATHSPECS: "1", GIT_GLOB_PATHSPECS: undefined, GIT_NOGLOB_PATHSPECS: undefined, GIT_ICASE_PATHSPECS: undefined };
+  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, env });
 }
 
 const gitReader: AdrReader = {
@@ -324,9 +326,10 @@ const gitReader: AdrReader = {
     return output.split("\0").filter(path => ADR_FILE.test(path)).map(path => ({ path, objectId: "", number: adrNumber(path) }));
   },
   addedAt(refs, path, except) {
-    // -c leaves out what a merge inherits and keeps what the merge itself adds
-    const times = gitOutput(["log", "-c", "--name-only", "--no-renames", "--diff-filter=A", "--format=%ct", ...refs, ...(except === undefined ? [] : [`^${except}`]), "--", path])
-      .split("\n").filter(line => /^\d+$/u.test(line)).map(Number);
+    // -c leaves out what a merge inherits and keeps what the merge itself adds. a merge that only edits the path is still
+    // listed, but without the path under it.
+    const times = gitOutput(["log", "-c", "--name-only", "--no-renames", "--diff-filter=A", "--format=%x00%ct", ...refs, ...(except === undefined ? [] : [`^${except}`]), "--", path])
+      .split("\0").flatMap(commit => { const [time, name] = commit.split(/\n+/u); return name ? [Number(time)] : []; });
     return times.length === 0 ? undefined : Math.min(...times);
   },
 };
