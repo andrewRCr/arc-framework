@@ -1,0 +1,3 @@
+["README.md", "", "\n## Older spelling\n\n`shelf giveback 1` does the same as `shelf return 1`. Scripts written before 1.2 still use it.\n"]
+["bin/shelf.js", "  else if (command === \"return\") giveBack(data, Number(args[0]));\n", "  else if (command === \"return\" || command === \"giveback\") giveBack(data, Number(args[0]));\n"]
+["bin/shelf.js", "  else throw new Error(\"usage: shelf add|lend|return|list\");\n", "  else throw new Error(\"usage: shelf add|lend|return|giveback|list\");\n"]

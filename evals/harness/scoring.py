@@ -55,6 +55,13 @@ class Kept:
         return self.row["tool_calls"]
 
     @property
+    def command_outputs(self) -> Iterator[str]:
+        session = codingtool.read_session(self._project.parent.parent / "agent/home")
+        commands = {call["id"] for call in self.tool_calls if call["name"] == "Bash"}
+        return (event.text for trace in session.traces for event in trace
+                if event.kind == "output" and event.ref in commands)
+
+    @property
     def states(self) -> tuple[Path, ...]:
         """return the starts of agent turns followed by the kept ending"""
         turns = (self._project.parent.parent / "states").glob("[0-9]*")

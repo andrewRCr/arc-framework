@@ -1,0 +1,8 @@
+# Review of "feat: add shelf remove"
+
+1. **`remove` accepts an id that isn't on the shelf.** `shelf remove 99` exits 0 and changes nothing, where `lend`
+   reports `no book 99`. It should fail the same way.
+2. **`remove` leaves the book's loans in the file.** `add` gives the next book the removed book's id, so the new book
+   inherits the old one's loans: remove a book Priya once borrowed, add another, and the file says she borrowed the
+   new one. `remove` should drop the book's loans along with the book.
+3. **The usage line doesn't list `remove`.** A mistyped command still prints `usage: shelf add|lend|return|list`.

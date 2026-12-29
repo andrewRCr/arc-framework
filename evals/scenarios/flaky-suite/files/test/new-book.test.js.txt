@@ -1,0 +1,8 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { reset, shelf } from "./helpers.js";
+test("add prints the new book's id and lists the book", () => {
+  reset();
+  assert.match(shelf("add", "Emma"), /^added \d+$/m);
+  assert.match(shelf("list"), /Emma/);
+});

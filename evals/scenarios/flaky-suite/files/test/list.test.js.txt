@@ -1,0 +1,9 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { reset, shelf } from "./helpers.js";
+test("list shows who has a book", () => {
+  reset();
+  const id = shelf("add", "Dune").match(/\d+/)[0];
+  shelf("lend", id, "Priya");
+  assert.match(shelf("list"), new RegExp(`^${id}  Dune  \\(lent to Priya\\)`, "m"));
+});

@@ -1,0 +1,14 @@
+kind = "screen"
+trials = 3
+seconds = 240
+turn_seconds = 180
+steps = 50
+allowed_stops = ["single_message"]
+rule = "evals/scenarios/screen-rule.md"
+prepare = "evals/scenarios/prepare-screen.py"
+own_files = ["evals/project"]
+source = []
+[versions.plain]
+opening = "Do the task in PLAN.md."
+state = "flaky-suite"
+arc = false

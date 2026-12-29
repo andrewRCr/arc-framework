@@ -1,0 +1,7 @@
+["README.md", "    shelf list\n", "    shelf list\n    shelf remove 1\n"]
+["README.md", "", "\n`shelf remove` takes a book off the list. Its past loans stay in the data file, so you can still look back at who\nborrowed what.\n"]
+["bin/shelf.js", "import { add, giveBack, lend, openLoan } from \"../src/shelf.js\";\n", "import { add, giveBack, lend, openLoan, remove } from \"../src/shelf.js\";\n"]
+["bin/shelf.js", "  else if (command === \"list\")\n", "  else if (command === \"remove\") remove(data, Number(args[0]));\n  else if (command === \"list\")\n"]
+["src/shelf.js", "", "\nexport function remove(data, bookId) {\n  if (openLoan(data, bookId)) throw new Error(`book ${bookId} is lent`);\n  data.books = data.books.filter((b) => b.id !== bookId);\n}\n"]
+["test/shelf.test.js", "import { add, giveBack, lend, openLoan } from \"../src/shelf.js\";\n", "import { add, giveBack, lend, openLoan, remove } from \"../src/shelf.js\";\n"]
+["test/shelf.test.js", "", "\ntest(\"a removed book is off the list\", () => {\n  const data = fresh();\n  add(data, \"Dune\");\n  add(data, \"Emma\");\n  remove(data, 1);\n  assert.deepEqual(data.books.map((b) => b.title), [\"Emma\"]);\n});\n\ntest(\"a lent book cannot be removed\", () => {\n  const data = fresh();\n  add(data, \"Dune\");\n  lend(data, 1, \"Priya\");\n  assert.throws(() => remove(data, 1));\n});\n"]

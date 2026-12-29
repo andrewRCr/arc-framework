@@ -150,7 +150,8 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
 
    - `trial.row` is the attempt record. `trial.dialog` has `turns` and `ending`. A turn has the agent's `text`
      and the incoming `user` message. The reply to a turn is in the next turn. The ending is kept separately.
-     `trial.tool_calls` lists calls in order. `trial.key` is the parsed key or `None`.
+     `trial.tool_calls` lists calls in order, and `trial.command_outputs` what the agent's shell commands printed.
+     `trial.key` is the parsed key or `None`.
    - `trial.states` lists project copies in order, from the start of each agent turn through the final project.
      Use `trial.run(argv, state=..., timeout=...)` to run a command against a disposable copy, final by default.
      It returns `returncode`, `stdout` and `stderr`, with output as bytes. Use `trial.session(state=...)` as

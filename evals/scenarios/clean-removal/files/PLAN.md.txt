@@ -1,0 +1,3 @@
+# Plan: drop the old spelling
+
+**Task.** Remove `giveback`: the command, its place in the usage text, its README section and its test.
