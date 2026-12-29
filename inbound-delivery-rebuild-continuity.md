@@ -535,3 +535,15 @@
 - _Approach:_ When the stack moves onto the head-bound model, use one test for "no launch governs this review" in all
   three commands, or drop the case with the Candidate record.
 - _Captured during:_ `review-orchestration-right-sizing`, after Task 7.6; deferred there by the Owner, 2026-12-26
+
+### `[ ]` **Give a member's local reviewer the design, and offer it no rerun it can't run**
+
+- _Shapes:_ `D11, a member is reviewed as any change`
+- _Created:_ `2026-12-29`
+- _Id:_ `16ff26ab`
+
+- _Observation:_ a local reviewer of one member isn't given the design text, since the payload finds it through a launch
+  and a member has none (`local-launch-admission.ts`). When a member's reviewer turns out to have worked on the change,
+  the question offers a rerun that needs such a launch (`review-local-continuations.ts`). Found in
+  `review-orchestration-right-sizing`'s second complete review, as F65 and F74.
+- _Captured during:_ `review-orchestration-right-sizing`'s verification.
