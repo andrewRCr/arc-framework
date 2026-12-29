@@ -680,7 +680,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - The competing-admission case limit and window take names, and `landing-review-matrix.ts`'s `beforeAll`
           takes `setupTimeout` at `caseTimeout`'s values (D1), each at its class today. The pair goes into the table in
           a second commit, recorded against the first, so both sides resolve at its revision. The source-index test
-          pins the pair.
+          pins the pair. Commits `b05ce5c514` and `c538e6679b`.
 
 - _Outcome:_ 5.R5 is narrower than the audit's O1. A table entry needs names only for what it names, since the
   derivation writes every other helper and hook limit at its own call site. A pair is recorded only where a class or
