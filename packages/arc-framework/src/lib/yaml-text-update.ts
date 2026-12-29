@@ -75,7 +75,8 @@ function differences(present: unknown, wanted: unknown, place = ""): string[] {
   if (isDeepStrictEqual(present, wanted)) return [];
   if (!isCollectionValue(present) || !isCollectionValue(wanted) || Array.isArray(present) !== Array.isArray(wanted)) return [place];
   const keys = new Set([...Object.keys(present), ...Object.keys(wanted)]);
-  return [...keys].flatMap((key) => differences(present[key], wanted[key], `${place}/${key}`));
+  const inside = [...keys].flatMap((key) => differences(present[key], wanted[key], `${place}/${JSON.stringify(key)}`));
+  return inside.length > 0 ? inside : [place];
 }
 
 /** every comment in the text, in order */
@@ -103,8 +104,9 @@ function emptyRootEdit(text: string, root: YAMLMap, wanted: YamlRecord): TextEdi
 function nodeEdit(text: string, node: unknown, present: unknown, wanted: unknown): TextEdit | null {
   if (isMap(node) && isRecord(present) && isRecord(wanted)) return mapEdit(text, node, present, wanted);
   if (isSeq(node) && Array.isArray(present) && Array.isArray(wanted)) return sequenceEdit(text, node, present, wanted);
-  // text in a block runs to the end of its line, where a comment can be and the next line starts
-  if (!isScalar(node) || !node.range || node.type?.startsWith("BLOCK") || typeof wanted === "object") return null;
+  if (!isScalar(node) || !node.range || typeof wanted === "object") return null;
+  // replacing text that spans lines would join what follows it to the line it starts on
+  if (text.slice(node.range[0], node.range[1]).includes("\n")) return null;
   return { start: node.range[0], end: node.range[1], text: dumpLines(wanted).join("\n") };
 }
 
