@@ -7,26 +7,28 @@
   its place, in a document ARC shows at `arc status --project` and at session start beside where each entry's work
   stands; and the same shape for one person's own order. ARC suggests no next work from it: that is
   `next-work-recommender`'s.
-- **State:** Draft. Readiness: **maturing**, back in shaping on one question (§ Continuity).
+- **State:** Draft. Readiness: **formalization-ready**, with a fresh review ahead (§ Continuity).
 
 ---
 
 ## Continuity
 
-- **Readiness:** maturing. The direction is settled with the Owner, this unit's inbound entries are settled (§ Inbound
-  dispositions), and the recommender has left for `next-work-recommender`. The first review loop ended with a return to
-  shaping on one question (Open, below). Its first pass's fixes are in this text. Its fix check's answers are not: the
-  unit's notes list them, and the rewrite that follows shaping carries them.
+- **Readiness:** formalization-ready. The direction is settled with the Owner, this unit's inbound entries are settled
+  (§ Inbound dispositions), and the recommender has left for `next-work-recommender`. A first review ended with a return
+  to shaping on one question, which is settled (§ When ARC changes a document by itself), and this text is rewritten
+  around its decisions. That review's findings are in the unit's notes, for the next review to take as context.
 - **Scope in work:** the goals half of what this unit was created for, which is the two documents and the places ARC
   shows them. The recommender is `next-work-recommender`'s (§ Scope boundary).
 - **Resolved:**
     - two documents in one shape, `DIRECTION.PROJECT` and `DIRECTION.USER`, the project one built and shown first (§
       What a person writes);
     - an entry is an ordered line for an outcome or a piece of work, with the reason for its place, and its `Work` names
-      are kept as typed (§ What `Work` means);
+      design units, kept as typed (§ What `Work` means);
     - outcomes are headings with their work in order beneath, and a last list holds what serves no outcome yet;
-    - a delivered entry is removed by ARC when the last unit or cohort it names ships, a dropped one by a person, and
-      the document keeps no log (§ How an entry leaves);
+    - ARC changes a document by itself in three cases and no others, and in doubt it changes nothing and flags it (§
+      When ARC changes a document by itself);
+    - a delivered entry is removed by ARC when the last unit it names ships, a dropped one by a person, and the document
+      keeps no log (§ How an entry leaves);
     - before the first entry nothing changes but one line (§ What ARC shows);
     - anyone who can push ARC's state can change the order (§ Who may change it);
     - three guards against drift, the last a housekeeping step with one confirmation of the whole order after 30 days (§
@@ -36,16 +38,12 @@
     - the purpose above, and every row of § Scope boundary;
     - order and reasons live here, waits and exclusions in `work-item-relations` (§ Boundary with
       `work-item-relations`);
-    - `Priority` stays as it is, and an entry names whole units and cohorts;
+    - `Priority` stays as it is, and an entry names whole units;
     - each document is stored where a build without this unit neither stops nor warns (§ Where the documents are
-      stored).
-- **Open:** when ARC changes a direction document by itself, and what it does when it cannot be sure (§ How an entry
-  leaves, § Keeping it true, § The personal document). Shaping starts from this rule: ARC changes a document only when
-  the records leave no doubt, in a write of its own after the act, and otherwise leaves the entry and flags it. What a
-  split does to an entry is the open part. Decided and not yet in this text: `Work` names design units only, so every
-  mention of a cohort name below is to be cut. What the spec settles is under § For the spec.
-- **Next:** settle that question, rewrite this draft to its decisions with how the code carries them out under § For the
-  spec, re-assess readiness, then a fresh review, then `create-spec`.
+      stored);
+    - two small costs that grow with history are accepted, each with its bound named (§ What ARC shows, Cost).
+- **Open:** nothing that would change a decision here. What the spec settles is under § For the spec.
+- **Next:** a fresh review of this draft, then `create-spec`.
 
 ---
 
@@ -91,7 +89,7 @@ One document for the project, `DIRECTION.PROJECT`, and one for each person who w
 shape.
 
 - **An entry is one thing the project wants:** an outcome, or a named piece of work. It has a title, the reason for its
-  place (`Why here`), and optionally the design units or cohorts that deliver it (`Work`, § What `Work` means).
+  place (`Why here`), and optionally the design units that deliver it (`Work`, § What `Work` means).
 - **The order of the document is the order of the project.** Nothing else ranks entries. There are no bands, and no rank
   a person types.
 - **An outcome is a heading** with its own reason, an optional date (`By`) and an optional test (`Done when`). The work
@@ -131,18 +129,18 @@ The mock showed what this entry gives up against the current plan:
 
 ## What `Work` means
 
-`Work` lists the design units and cohorts that deliver an entry, by name. Eight of the mock's 33 entries name more than
-one.
+`Work` lists the design units that deliver an entry, by name. Eight of the mock's 33 entries name more than one.
 
+- **A name is a design unit's.** A cohort cannot be named, and neither can an Errand: an outcome heading is what groups
+  work here (§ Scope boundary). A typed cohort name is flagged like any name that fits no unit, and the flag's command
+  says it is a cohort and lists its open units.
 - **A name is what a person typed.** ARC keeps no UID behind it, because the file is the record and a person can retype
-  a name. That departs from `strategy-storage-evolution.md`, Principle 12, as `Depends On` does. A rename rewrites the
-  name and a split adds or replaces names (§ Keeping it true); nothing else in ARC changes a `Work` line.
-- **A name is matched by current name** against the units and cohorts ARC lists. One that matches nothing is flagged and
-  never guessed at (§ Keeping it true), a former name typed by hand included. An Errand cannot be named.
+  a name. That departs from `strategy-storage-evolution.md`, Principle 12, as `Depends On` does. ARC changes a `Work`
+  line only at a rename or a split (§ When ARC changes a document by itself).
+- **A name is matched by current name** against the units ARC lists. One that fits no unit, or more than one open unit,
+  is flagged and never guessed at, a former name typed by hand included.
 - **Each name shows its own state.** The block prints one line for each name: an open unit's state and `Priority`, or
   that the unit has shipped.
-- **A cohort name** shows its open members counted by state, and counts as running while any member is. It counts as
-  shipped once the cohort closes, at the archive of its last member (`runStoreArchive`) or by `arc cohort close`.
 - **An entry is running when any name is.** § Distance's rule reads that. Session start's list between units takes an
   entry when any name is planned, not started and held by no dependency, and names that unit.
 - **A unit has shipped when it becomes `Shipped`,** at the archive step, which is also when a `Depends On` edge to it
@@ -181,10 +179,11 @@ aside: one name to an entry,** which would split those eight entries.
 - **Each entry carries Now, Next or Later,** and each outcome prints how many of each it holds (§ Distance).
 - **`Priority` is printed, not reconciled.** In the mock the first entry is a P3 and the fifth a P1. The block makes
   that visible and settles nothing.
-- **When the document cannot be used.** An entry with an unsettled conflict prints as conflicted, with the command that
-  settles it. Nothing is worked out for it, no landing removes it, and session start passes over it. A document that
-  cannot be read at all gets one line in the block and at session start, naming the repair. Neither stops anything: the
-  rest of `arc status --project`, session entry and a landing go on.
+- **When the document cannot be used.** While the document holds an unsettled conflict of any kind, ARC shows the order
+  as it reads and says so, with the command that settles it, and no landing removes anything from it (§ When ARC changes
+  a document by itself). A conflicted entry prints as conflicted: nothing is worked out for it, and session start passes
+  over it. A document that cannot be read at all gets one line in the block and at session start, naming the repair.
+  None of these stops anything: the rest of `arc status --project`, session entry and a landing go on.
 
 From the mock, an entry in the block and the two session-start lines:
 
@@ -203,31 +202,36 @@ Direction · `docs-site-refresh` is in no entry of the project's order.
   the same one or two records in each checkout's projection.
 - **What it grows with:** the entries in the document. Delivered entries leave (§ How an entry leaves), so that count
   follows what is ahead, not what is finished.
+- **What a landing does not remove:** outcomes, entries that name no unit, and work in Later that never starts. Those
+  leave by a person's act. Their number follows what people write, not what finishes, and the record's size cap
+  (`PROJECTED_RECORD_MAX_BYTES`, 1 MiB) is the hard bound.
 - **Where state comes from, in `arc status --project`:** the listing `readLifecycleView` returns, which the command
   already reads and which holds shipped units too (`StoreDependencyResolver` reads a shipped dependency's state from
   it). The block reads nothing more for a unit's name. A name that listing lacks is flagged with no lookup, and the
   command the flag names does its lookups on request.
-- **What a landing does not remove:** outcomes, entries that name no unit, and work in Later that never starts. Those
-  leave by a person's act. Their number follows what people write, not what finishes, and the record's size cap
-  (`PROJECTED_RECORD_MAX_BYTES`, 1 MiB) is the hard bound.
-- **A cohort name with no member in that listing** takes one read of the cohort's record, to tell a closed cohort from
-  one removed or mistyped. That grows with such names in the document.
 - **The task in hand:** one read of the task list for each unit that is building and named in the document
   (`readStoreTaskCursor`). It grows with units being built, not with finished work. When that record cannot be read, the
   block prints `building` and says the task is unknown; the meta's `Next Task` never stands in for it.
-- **Session start in a unit's checkout** reads the document and nothing else. Session start reads the lifecycle listing
-  only in a confirmed primary checkout (`probeDormantSessionState` gets no identity elsewhere), where `readPausedWork`
-  already calls `readLifecycleView`. The list between units uses that read and adds none. A dependency that listing
-  lacks counts as unmet there, and `arc status --project` says why.
-- **At a landing:** one read of the project document, and of the personal document of whoever lands the unit when they
-  have one; the state of each other name from the listing the archive step already reads (`readArchiveInventory`); and
-  one write for each document an entry leaves. None of it grows with finished work.
-- **At a rename or a split:** one read of the same documents and one write, in the act's own batch.
-- **A save from a stale copy** reads every stored version of the document to find the copy's base
-  (`readRefHistoryDetails`), as the store does for every entry list today. Each landing here adds a version, so that
-  would grow with finished work. The bound is a store fix, a base search that reads only the versions it needs. It is
-  the Errand `stale-save-base-search`, and this unit does not land before it (§ Scope boundary, Dependencies). The cost
-  is small today: the project inbox's list held 318 stored versions after four weeks, and reading every one took 0.07 s.
+- **Session start in a unit's checkout** reads the document and nothing else. The list between units appears only in a
+  confirmed primary checkout, where session start already reads the lifecycle listing (`readPausedWork` calls
+  `readLifecycleView`, and `probeDormantSessionState` gets no identity elsewhere), so it adds no read. A dependency that
+  listing lacks counts as unmet there, and `arc status --project` says why.
+- **At a landing, a rename or a split:** one read of each document the act may change, and at most one write to each. A
+  landing takes each name's state from the listing the archive step already reads (`readArchiveInventory`). None of it
+  grows with finished work.
+- **Two costs that grow with history are accepted,** each small, and each with its bound named:
+    - **A save from a stale copy.** The store finds the copy's base among the record's stored versions
+      (`readRefHistoryDetails`), as it does for every entry list, and each landing here adds a version. The Errand
+      `stale-save-base-search` bounds the search to how far the copy is behind, and this unit does not land before it (§
+      Scope boundary, Dependencies). What that leaves: Git still lists every version, at about 4 microseconds each, and
+      a base the store cannot find costs one read of the whole history, with the edit kept. For the project inbox's
+      list, at 324 versions after four weeks, the Errand measured 2 ms for the listing and 0.56 s for the full read.
+    - **A sync that withdraws an archive.** When two clones archive the same unit and one of them was offline, sync's
+      withdrawal reads the whole first-parent history of every state ref the clone holds (`describeWithdrawJournal`).
+      The project document's ref adds one such walk, and it grows with the document's versions. Its bound is project
+      inbox entry `cbbf243b`, which limits that search to the refs the withdrawn batches touched; this unit does not
+      wait for it. This repository's clone holds 656 refs under `refs/arc` today, and the walk of the project inbox's
+      ref, 324 commits, takes 5 ms.
 - **No one-time step.** The first entry's write creates the record, and nothing is migrated.
 - **The count test.** If the added read moves a row of the test that counts store reads for these commands, the raise
   goes to the Owner at build, with both counts.
@@ -264,34 +268,72 @@ stored in no document, so changing one rewrites nothing a person wrote.
 
 ## How an entry leaves, and where its past goes
 
-- **Delivered.** When the last unit or cohort an entry names ships, ARC removes the entry in the same act and records it
-  as done, with those names as the reason. Nobody is asked. `shared-inbox-model` does the same for the entry a partial
-  Errand closes (`spec-shared-inbox-model.md` § D1.7). If the write is refused, the archive still completes, and the
-  block flags the entry as all over (§ Keeping it true).
+- **Delivered.** When the last unit an entry names ships, ARC removes the entry and records it as done. Nobody is asked.
+  `shared-inbox-model` does the same for the entry a partial Errand closes (`spec-shared-inbox-model.md` § D1.7).
+- **A landing never waits on the document.** If the removal cannot be made, the landing stands, nothing tries again by
+  itself, and the block flags the entry as all shipped (§ Keeping it true). The flag's command, or housekeeping, then
+  removes it from the document as it reads at that time.
 - **An outcome is never removed that way.** When no work is left beneath it, the block asks whether it is done, and a
   person answers.
 - **Removing an outcome that still has work.** By command, the work beneath it moves to the last list, in order and with
-  its reasons, and the result says how many moved. In the file, what a person wrote stands: with the heading gone, its
-  entries read under the heading above. A merge that would leave entries without their heading restores it, as
-  `retainEntrySections` does for today's sections.
+  its reasons, and the result says how many moved. In the file, what a person wrote stands: with a heading gone, its
+  entries read under the heading above, and entries above the first heading serve no outcome.
 - **Dropped or merged.** A person removes the entry with a kind and a one-line reason, through the removal that
   `shared-inbox-model` adds for entry lists: declined, folded into another entry, a duplicate, or done. An entry deleted
   by hand in the file has neither, as in the project inbox, and a search for past removals does not find it.
 - **No log in the document.** It holds what is ahead, each entry with its current reason.
 - **The past stays in the store.** This unit adds its two lists to `shared-inbox-model`'s removal search, which gives a
-  removed entry's title, kind, reason, date and people. It also adds one small reader for an entry's history. For each
-  stored version that changed the entry, the reader prints the date, the author the store recorded, and what changed
-  from the version before, with the text, a removed entry's included. A change of place is reported for every entry
-  whose place changed, under that version's author; the reader does not guess which of two swapped entries a person
-  meant to move. A merge shows as a merge, after the two versions it joined. The store's history read gains the date and
-  author its commits already hold (`readStoredMergeLabel` reads them for one commit today). The reader runs only on
-  request. Its cost grows with the document's history and falls on none of the commands the cost rule names.
+  removed entry's title, kind, reason, date and people. It also adds one small reader for an entry's history: for each
+  stored version that changed the entry, the date, the author the store recorded, and what changed from the version it
+  was made from, a removed entry's text included. It reports what the store recorded and guesses at no one's intent, so
+  a swap shows as two entries that changed place. It runs only on request. Its cost grows with the document's history
+  and falls on none of the commands the cost rule names.
 
 **Why removal is ARC's act and not a prompt.** It is the bound on the cost above. A document that waits for a person to
 clear delivered entries grows with finished work wherever people stop tidying.
 
 **What is lost.** An entry titled for more than its units deliver, such as "in use", leaves when they land. Its text and
 reason can still be found, and a person who wants the larger thing kept in view writes it as an outcome.
+
+## When ARC changes a document by itself
+
+A person writes these documents, so each change ARC makes to one by itself is named here, and there are no others.
+
+1. **Three changes.** ARC removes an entry when every unit it names has shipped. It rewrites a name when its unit is
+   renamed. At a split it adds every unit the work went to, new or existing, to each entry that names the origin, and
+   puts them in the origin's place when the split retires it. The split's preview shows the change.
+2. **A landing never waits on the document; a rename or a split does.** A removal that cannot be made leaves the landing
+   standing and a flag in the block (§ How an entry leaves). A rename or a split updates the document as part of the
+   act, as each updates `Depends On` today (`planRenameReferences`, `registerDestinations`), and is refused with a
+   remedy when it cannot. An update missed at an extraction could not be found later, and one rule serves both acts.
+3. **A personal document changes only by its owner's own acts,** and nothing about one of its entries is written
+   anywhere shared (§ The personal document).
+4. **In doubt, ARC changes nothing and flags it** (§ Keeping it true). Doubt is a name that fits no unit or more than
+   one; any conflict in the document that is not yet settled, during which no landing removes anything; an order that
+   both copies of a merge changed, of entries or of outcomes; and an outcome that one copy removed while another added
+   work under it. In the last two the merge keeps every entry and marks the order unconfirmed, and a person's
+   confirmation clears the mark.
+
+**Why a split adds names and does not only flag.** What the store records decides it. A rename, and a split that retires
+its origin, each leave a record ARC reads again later (`LineageRecordSchema`'s `rename` and `decompose` kinds, read by
+`readStoreUserReferenceTransitions`). An extraction, where the origin lives on, leaves none: `prepareDecomposeLineage`
+runs only for a retirement. So nothing later shows that an entry's unit was extracted from, and the entry would be
+removed as delivered when the origin shipped, with the extracted work still open. Adding every unit the work went to
+never drops work, and a person can trim the names.
+
+**Limits.**
+
+- **Someone else's extraction, in a personal document.** A split updates the project document and the splitter's own.
+  Another person's document still names only the origin, so their entry leaves when the origin ships. The extracted work
+  stays in view in the project document.
+- **An outcome that a merge brings back** returns as its heading alone, without its reason, date or test, as
+  `retainEntrySections` restores a section today. The order is marked unconfirmed, and a person retypes them from the
+  entry's history.
+
+**Set aside.** ARC changing nothing by itself, with a person clearing delivered entries: it gives up the third success
+signal (§ Alternatives). A flag at a split in place of the added names: it leaves the extraction case open. A reader of
+split history for housekeeping, which would close the first limit: the case is unusual, and the document is one person's
+own.
 
 ## Keeping it true
 
@@ -301,26 +343,20 @@ Three guards, the first two of which need nobody to do anything:
    entry is shown. This is what failed in the hand-kept file.
 2. **ARC flags what it can detect, where it shows the document.** Each flag in the Direction block names the command
    that fixes it:
-    - listed work that has all shipped, which reaches the block when the removal at landing could not run, when the
-      entry was added afterwards, or when a merge brought back an entry that another copy had edited (`chooseEntries`);
-    - a name that is no open unit's or cohort's and has not shipped: the work was abandoned, the name was mistyped or is
-      a former one, or a rename or split could not rewrite this document. The flag's command says which, on request, and
-      offers the edit;
+    - listed work that has all shipped, which reaches the block when the removal at landing could not be made, when the
+      entry was added afterwards, or when a merge or a withdrawn sync brought back an entry that had been removed
+      (`chooseEntries`);
+    - a name that fits no open unit and has not shipped, or that fits more than one: the work was abandoned, the name
+      was mistyped, is a former one or is a cohort's, or two units hold it. The flag's command says which, on request,
+      and offers the edit;
     - a `By` date that has passed;
     - work running that no entry names;
-    - an order that a merge joined from two copies' moves (§ Unknowns and Assumptions).
+    - an order marked unconfirmed, or a conflict not yet settled (§ When ARC changes a document by itself).
 3. **Housekeeping asks about what only a person knows.** After the project-inbox review that `shared-inbox-model` adds,
    a third step puts the flagged entries to the person in one ask, each with a recommendation. Then, when no person has
-   changed or confirmed the order in 30 days, it shows the whole order once and asks whether it still holds. The 30 is
-   fixed, with no setting until there is a case for one: the confirmation can be asked for at any time by its command,
-   so only a longer interval is out of reach.
-
-**Renames and splits.** `arc rename` rewrites the name in the project document, and in the personal document of whoever
-renames, as `planRenameReferences` rewrites `Depends On` today, so a rename needs no flag there. A split does the same
-in its own act. In the batch that applies it (`applyDecomposeExtraction`, `applyDecomposeRetirement`), and shown in its
-preview, a split adds the new units' names to every entry that names the origin, or puts them in the origin's place when
-the origin is retired. So an entry that named only the origin is not removed as delivered while extracted work is still
-open. Nothing replaces an abandoned unit: its name is flagged, and the flag's command says it was abandoned.
+   changed or confirmed the order in 30 days, or the order is marked unconfirmed, it shows the whole order once and asks
+   whether it still holds. The 30 is fixed, with no setting until there is a case for one: the confirmation can be asked
+   for at any time by its command, so only a longer interval is out of reach.
 
 **Not caught.** An order that changed in someone's head before anything started. No record contradicts the document, so
 it stays wrong until the confirmation comes round. The nearer guard is the session-start line: a session that starts a
@@ -358,10 +394,13 @@ The project inbox's rule applies: anyone who can push ARC's state can change the
   are, by the one path they all use: `publishableRef` admits the person's whole personal ref, which holds the document.
   Its template opens with: "Once ARC publishes this, anyone who can read the place it publishes to can read it, earlier
   versions included."
-- **It changes only by its owner's acts.** Their own landing, rename or split updates it. For work someone else ships,
-  renames or splits, their next housekeeping removes the entries whose work has all shipped, without asking, and flags a
-  name it no longer finds. Until then such an entry stays, and session start, which lists only open work, passes over
-  it. The store reads another person's records as absent (`otherIdentityRef`), so no one else's act can do this.
+- **It changes only by its owner's own acts.** Their own landing, rename or split updates it, as it updates the
+  project's (§ When ARC changes a document by itself). For work someone else ships or renames, their next housekeeping
+  removes the entries whose work has all shipped, without asking, and flags a name it no longer finds; someone else's
+  split is a stated limit there. Until then such an entry stays, and session start, which lists only open work, passes
+  over it. The store reads another person's records as absent (`otherIdentityRef`), so no one else's act can do this.
+- **Nothing about a personal entry is written anywhere shared.** Its title, and the reason it left, stay in the person's
+  own records.
 - **In a unit's checkout,** the personal document's entry for that unit gets a line of its own at session start.
 - **A commitment others rely on** belongs in the project document.
 - **It does not restate the Errand queue,** which stays the one ordered list of a person's Errands.
@@ -378,15 +417,19 @@ store (ADR-047), so the first entry reaches older builds at once.
   document (`personal/document`). A newer build reads that path as direction, as the personal inbox's fixed path is read
   against the same pattern today.
 - **Nothing is stored at a path older builds do not admit.**
-- **An older build shows no direction and leaves both documents intact.** It does not publish the project document's
+- **An older build shows no direction and leaves the project document as it is.** It does not publish that document's
   ref, and does not disturb it on a remote. This unit adds that row to the storage-coupling register.
+- **A limit for the personal document.** To an older build it is an ordinary personal document. When that build syncs
+  two copies that both changed, it merges them by lines, without the entry and order rules (`chooseRecord`), and
+  publishes the result with the person's other records. A newer build reads the result as a hand edit.
 - **ADR-047's way back needs nothing more.** No older build stops or freezes, and removing a document with a current
   build undoes the write.
 
-A probe of the build at `49137131f9`, on a disposable copy of this repository, showed each of these, and the build keeps
-it as a test. With both refs present, `arc status`, session start and the project view were unchanged, and sync
-published neither ref. With the personal document's path present, nothing was reported, no file was projected, and that
-build's own save kept the document.
+A probe of the build at `49137131f9`, on a disposable copy of this repository, showed each of these but that limit,
+which is read from the code, and the build keeps the probe as a test. With both refs present, `arc status`, session
+start and the project view were unchanged, and sync published neither ref. With the personal document's path present,
+nothing was reported, no file was projected, and that build's own save kept the document. The probe covered that build's
+save and its sync of one changed side, not a sync of two.
 
 **Set aside: a ref of its own for the personal document.** An older build would not publish it, and it would need a line
 of its own in `publishableRef`, against § The personal document.
@@ -435,11 +478,10 @@ of its own in `publishableRef`, against § The personal document.
   reorder made by command is checked against the list first and goes again, so this reaches only edits saved from a
   stale copy and reorders made in two clones. The design uses the Errand queue's fractional ranks
   (`strategy-storage-evolution.md`, Principle 7), kept by ARC so that a person still reorders by moving an entry in the
-  file. Every moved entry then keeps the place its mover gave it among entries nobody moved, so no move is dropped. Two
-  moves placed against each other can still merge into an order neither person wrote. So when a merge finds that both
-  sides moved entries under one heading, it marks the order unconfirmed: the block says the order there was changed in
-  two copies, and the next housekeeping shows the whole order and asks, without waiting for the 30 days. A person's
-  confirmation clears the mark.
+  file and a merge can keep both sides' moves. Two moves placed against each other can still merge into an order neither
+  person wrote. So a merge that finds both sides changed the order marks it unconfirmed (§ When ARC changes a document
+  by itself): the block says the order was changed in two copies, and the next housekeeping shows the whole order and
+  asks, without waiting for the 30 days.
 - **The past depends on the store's history.** The removal search and the reader both read it, and nothing trims it
   today (`strategy-storage-evolution.md`, Principle 11). `history-policy` lets code branches be rewritten and plans to
   keep the store's own history as it is (its inbound entry `560411d8`), so this unit sends it nothing.
@@ -475,10 +517,12 @@ to the Owner as a cut or a change, and agreed.
 | Any change to `Priority`                                                                                                                                                                                        | Non-goal                                     | Nowhere here. Whether a direction signal should weaken `Priority` is `next-work-recommender`'s (its draft, § Priority interaction)  | The block prints both and reconciles neither                                                                                              |
 | A kind and a reason on every removed entry                                                                                                                                                                      | CUT for an entry deleted by hand in the file | Nowhere: a file edit has no place to ask, as in the project inbox                                                                   | The reason for a hand deletion, and finding it in a search for past removals. Its text stays in history                                   |
 | ARC clearing a delivered entry from a personal document, whoever ships the work                                                                                                                                 | CUT to its owner's own acts                  | Nowhere: no one else's act can write a person's document (§ The personal document)                                                  | On a team, a personal entry for work someone else shipped stays until its owner's next housekeeping. A person working alone loses nothing |
+| Naming a cohort in an entry's `Work` | CUT | `next-work-recommender`'s planning pass decides, from the document in use, whether an entry may name one (its inbound entry `fca2f91f`). Until then an outcome heading groups work, and an entry that lists a cohort's members by name leaves when those ship, even if a unit that joined later is still open |
 
 **Dependencies.** `shared-inbox-model` (§ Unknowns and Assumptions), and the Errand `stale-save-base-search`, which
-bounds a stale save's base search (§ What ARC shows): this unit lands after both. `work-item-relations` and
-`history-policy` are neighbors, not prerequisites.
+bounds a stale save's base search (§ What ARC shows, Cost): this unit lands after both. Project inbox entry `cbbf243b`
+bounds a cost this unit accepts and is not a prerequisite. `work-item-relations` and `history-policy` are neighbors, not
+prerequisites.
 
 **Entries this unit sent,** each to the inbound list of the unit named:
 
@@ -487,6 +531,7 @@ bounds a stale save's base search (§ What ARC shows): this unit lands after bot
 - `roadmap-tooling`: `25680869`, the document's shape, the rule for Now, Next and Later, and that no cohort is planned.
   It replaces what that list held from this unit on where direction lives and on a cohort;
 - `external-pm-composition`: `6f2232d4`, goals among what a tracker maps;
+- `next-work-recommender`: `fca2f91f`, whether an entry may name a cohort;
 - `arc-coordination-service`: `53840ab9`, the rule in § Who may change it.
 
 What `next-work-recommender` takes on is in its draft, § What this unit takes on.
@@ -495,18 +540,20 @@ What `next-work-recommender` takes on is in its draft, § What this unit takes o
 
 - **One new ADR, ADR-059, delivered by this unit:** direction is an authored order, and everything shown beside it is
   worked out. It records these decisions together, since each rests on the others: two documents in one shape as stored
-  records; an entry as an ordered line for an outcome or a piece of work, its `Work` names kept as typed with no UID
-  behind them; state, waits and the Now, Next and Later labels read from the records and never typed; an entry leaving
-  when delivered or dropped, with no log in the document; the whole order confirmed at housekeeping and nowhere else;
-  anyone who can push ARC's state changing the order; and order and reasons here, with waits in `work-item-relations`,
-  which also holds the open question of exclusions.
+  records; an entry as an ordered line for an outcome or a piece of work, its `Work` naming design units as typed with
+  no UID behind them; state, waits and the Now, Next and Later labels read from the records and never typed; the three
+  changes ARC makes to a document by itself, and that in doubt it changes nothing and flags it; an entry leaving when
+  delivered or dropped, with no log in the document; the whole order confirmed by a person, asked at housekeeping or by
+  its command and never at session start; anyone who can push ARC's state changing the order; and order and reasons
+  here, with waits in `work-item-relations`, which also holds the open question of exclusions.
 - **`none`, as first settings expected to change** (a temporary or experimental choice): the by-outcome rule for the
   labels, the 30 days, how much of the order the block prints, which entries session start lists between units, and what
   the last list is called.
 - **`none`, as tactical choices:** using `shared-inbox-model`'s entry commands in place of a command family, where each
   document is stored, where the confirmation date is kept, and how order survives a merge.
 - **`none`, meeting none of the criteria:** the personal document is stored and published as a person's other records
-  are, which adds no rule; the cost statement is an analysis, not a decision.
+  are, which adds no rule; the cost statement is an analysis, and the two costs it accepts are limits of today's store
+  that this unit names and does not decide.
 
 ## Inbound dispositions
 
@@ -538,6 +585,9 @@ The read returns a cut, then one unit.
   block and the session-start line; writes, placement and the removal at landing; the housekeeping step and the reader;
   the shipped text. That is under the phase mark, and the spec and change-set marks are read when a spec exists. No part
   is useful to a user without the first two.
+- **Read again after the first review, with the same result.** The personal document drew findings in both of that
+  review's looks. It shares the project document's shape, grammar and commands and is too small to stand as a unit of
+  its own, so it stays a later phase here.
 
 ## Class
 
@@ -551,9 +601,18 @@ the project view, session orientation and housekeeping. Nothing in it is invente
 - The list name the commands take, and where each file is projected.
 - Placement on the entry commands (before, after, under an outcome), and adding an entry through `arc route --to`.
 - The project document's ref and family name, and the personal document's path.
-- The name of the command a flag points to, and what it prints for each kind of name.
+- The name of the command a flag points to, and what it prints for each kind of name: a former name, an abandoned unit,
+  a cohort, two holders.
 - How many entries an outcome prints before "N more", and the block's JSON form.
 - Where the Direction line sits in `ORIENTATION_SURFACE_ORDER`.
 - Where the confirmation date and the unconfirmed mark are kept: on the document, or `Reviewed` on each entry.
-- Whether the removal at landing goes again when its write is refused as changed.
+- How each of ARC's own changes is written. A landing's removal must not be able to stop the archive, and a batch gives
+  one provenance to every ref it changes (`prepareRefCommits`), so a personal entry's removal is a write to the personal
+  ref alone.
+- What the reason on a delivered entry's removal holds: a removal reason takes at most 300 characters
+  (`RemovalReasonSchema`, on `shared-inbox-model`'s branch).
+- How the reader shows a merge and a change of place, and the date and author the store's history read must return
+  (`readStoredMergeLabel` reads them for one commit today).
+- How an outcome's fields are kept, or come back, when a merge restores its heading.
+- What a split's preview shows for each entry it changes.
 - The text of the day-one line, and of both templates, including the personal one's note on who can read it.
