@@ -155,6 +155,33 @@ continuations. The missing commands were ordinary status actions. The ask, dispa
 `spec.md`. An old Candidate path could still return `decided-at-fixed-head` after a minor-only fix. Meeting the bar
 had no automatic effect in that path.
 
+### Code review evidence
+
+Three looks followed the author check: two complete passes over the whole build, and a fix check between them over what
+the first one's fixes changed. Each ran locally, in eleven chunks cut by contract, with a separate read of the seams
+between them and a fresh aggregate over both. A model that did not write the change ran every part. Each finding was
+checked at source, and many were run, before the Owner decided it.
+
+| Look                | Commit       | Findings | Fixed | Deferred | Declined |
+| ------------------- | ------------ | -------- | ----- | -------- | -------- |
+| Complete pass 1     | `b2a802bcaa` | 75       | 40    | 0        | 35       |
+| Fix check, round 1  | `ccbbeab67c` | 49       | 17    | 0        | 32       |
+| Complete pass 2     | `fa261a4aa7` | 76       | 16    | 20       | 40       |
+
+The independent criteria read ran beside each look. It returned four gaps, six and four, and three of the six were
+declined. The rest were fixed.
+
+Three causes drew findings in all three looks: marks owed after a fix, printed steps, and what status says once a unit
+is published. Repairing cases one at a time kept turning up rarer ones, so the printed steps left over go to one unit
+with one test for all of them. The mark fix removes a special case. The Owner restarted the first two causes for the
+four fixes that carry them.
+
+The Owner then ended review with an accepted stop at `fa261a4aa7`. The last 20 fixes have no formal read, and the 34
+criteria marks are unconfirmed for them. Each code fix has a test that fails without it. A second model looked at those
+fixes four times before they were committed. It found a failed lookup that could hold a ready merge, a refused reviewer
+repeated in a corrected command, and two routes that still dropped the Owner's choice of another review, all corrected.
+Two edits came after its last look, one line with its own test and one sentence.
+
 ## Execution and command behavior
 
 The frontline removal (`f45e768a37`) and launch registration (`337420f130`) were merged before the head-bound writers
@@ -532,7 +559,7 @@ scenario ran again after the fixes. The vehicle matrix and 93 shipped-text test 
   one refusal is the ordinary one that asks for the criteria read's result.
 - **Sizes.** The installed files measured 30,593 bytes for `verify-design-unit.md`, 36,863 for
   `integrate-design-unit.md` and 37,983 for `run-errand.md`. The fixes after the author check and the criteria read
-  brought them to 31,031, 37,368 and 38,466.
+  brought them to 31,031, 37,368 and 38,466, and the code review's fixes to 31,328, 37,713 and 38,811.
 
 Amendment evidence from the installed walk and supporting tests:
 
@@ -877,10 +904,10 @@ Reviews and their answers:
 
 Landing and Errands:
 
-- The merge prints itself again when the base removes reviewed content after approval. Its message names the read.
+- The merge prints itself again when the base removes reviewed content after approval. Its message names the read, and
+  the workflow says to finish that review first.
 - Equal timeout and polling settings keep a pull request with no checks from reaching the merge question.
-- The merge question can call a retired review unfinished, and the landing report can count one second approval too many
-  when the base can't be read.
+- The landing report can count one second approval too many when the base can't be read.
 - The merge compares a repository name exactly, so one typed in another case is refused.
 - Promotion leaves an Errand's pull request open where its branch has no tracking ref, and a resumed promotion can
   report a request as closed after someone merged it.
@@ -889,6 +916,81 @@ Landing and Errands:
 - Reopening looks up a pull request by branch name and base, so a fork's closed request with both can be reopened. ARC
   then refuses to go on.
 - An automatic close doesn't say how to restore a branch another checkout switched to as it was deleted.
+
+The fix check on December 28 and the second complete review on December 29 added the limits below, with the same
+reading. One of them can let a change merge without its full review: F45, among the deferred findings.
+
+Reviews and their answers:
+
+- A criterion added while a criteria fix is being checked can have every mark taken as made after the check. The check
+  still has to finish.
+- Where a pull-request review and a criteria read run together, the printed step asks about the code findings alone.
+  The merge stays closed.
+- Publication is offered while the criteria are owed new marks. Its question says so, and the merge refuses until they
+  exist.
+- The long form of an approval, written by hand, skips the question about a recurring cause. The printed reply asks it.
+- A criteria fix recorded with the direct command on a unit reopened with its draft skips the two questions about what
+  ships.
+- An extra review that has to run on the pull request counts as a choice to review the change whole.
+- A unit published with no pull-request review booked can't start an extra one there, nor can one where a stop came
+  first. The choice stays recorded and the merge waits. A new stop goes on.
+- With two pull-request reviewers and the first rate-limited, the second has to be named by hand.
+- A review stops counting when the base's history was rewritten and its old tip is gone. A new review or a stop goes
+  on.
+- After a review past the limit is cancelled, the same approval covers a different reviewer. It still buys one finished
+  review.
+- Two sessions preparing an extra review in the same moment can start one too many.
+- A crash between recording a launch and starting it leaves that launch open at its commit once another reviewer is
+  used. A new commit or a stop goes on.
+- A request whose reply from the host was lost can be sent twice. The merge waits for the first until a stop or a new
+  commit settles it.
+- Retrying a cancelled review by hand after a newer one finished clean runs it again.
+- A conflict read on an Errand's pull request takes the strictest terms, so a serious finding there costs one more
+  complete review.
+- Removing the project's local reviewer after a fix was approved with a local read sends that read to the pull request.
+- With no reviewer able to run, a joint question asks for a stop where a question about criteria alone says that no
+  code read runs. After a criteria-only approval, a lost local reviewer leads to a stop or a pull-request review
+  without asking which.
+- Finding names over 512 characters, or outside Unicode's composed form, are not accepted. One stop carries the answers
+  of one approval.
+- After a cancelled local review and review turned off, the printed step for new marks is refused each time. A full
+  criteria read goes on.
+
+Status, publication and landing:
+
+- On an Errand, status can say settled right after saving an extra review once review was turned off, name a reviewer
+  from settings changed after the launch, name a local reviewer reported missing, miss a pull-request review that
+  outlives a stop and that setting, and leave out that a stop or a choice of reviewer is needed. The merge stays closed
+  in each.
+- A status retry for one part of a delivery plan drops the extra review it was given. A retry elsewhere can leave out
+  an extra review that is already saved, which the merge still waits for.
+- The active-work list doesn't say when a unit's task list is missing or in conflict. The session start refuses it.
+- The checkpoint can commit its base merge before review threads are closed, or beside a review started in the seconds
+  it takes to fetch the base. The next checkpoint sees both.
+- A unit reopened with its draft kept before the first pull-request review prints the same step again. Closing the
+  draft goes on.
+- Running a finished reopen again without its option closes the draft it kept.
+- A verification task edited back to open between merge approval and merge does not stop the merge. A reopen does.
+- Opening can change a fork's pull request from a branch of the same name, where no request of the project's own
+  exists.
+- The review copy of a design is committed with plain Git, and the retry printed after that commit leaves out `--json`.
+- A criteria result that isn't valid JSON gives a plain error at publication.
+- A rejected publication step can leave the extra review out of its command. Its text says where to give it.
+
+### Deferred review findings
+
+The second complete review deferred 20 findings. Each keeps its behavior until the unit or entry named here takes it
+up.
+
+- `history-policy`, entry `f7eb0f6a`, an addition to its scope: F2, F5, F15, F16, F25, F27, F38, F39, F43 and F45. All
+  need the base to take in some of the change's own content, which none of 266 merges from November 20 to December 28
+  did. Building on an unmerged branch makes it ordinary, so until that unit lands, finish no pull-request review on
+  such a branch before the lower one lands. F45 is the one that can merge a conflict with a file left out of its
+  review, and the Owner approves the hand-made resolution first.
+- `review-request-contracts`, entry `7a3ba662`: F29, F30, F37, F46, F51, F52 and F62, printed steps that their command
+  refuses or that leave something out. The merge's repeated retry (F42) is with them. Its text was fixed here.
+- `delivery-rebuild-continuity`, entry `16ff26ab`: F65 and F74, both about one part of a delivery plan.
+- The project inbox, entry `5b2f45db`: F57, a retry that reads a failed conversion to draft as done.
 
 ## Landing and follow-up work
 
