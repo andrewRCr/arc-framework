@@ -45,7 +45,8 @@ task.
   no grant, so it works at every level and in today's flow, under `branch.protection: full`. The word is written to the
   Errand's record by a verb when it is given and is never carried in the session's memory, so a compaction can neither
   lose it into a merge nor invent it. Any later ask in the run ends it unless the person repeats it there: a findings
-  ask can carry it for after the fixes.
+  ask can carry it for after the fixes. The same verb writes each such reply before the run goes on, and a look with
+  findings that no reply names fails the conditions below.
 - **The conditions, checked by the CLI at the exact head.** A code review settled at that head with no finding open, as
   review itself answers for that head from the looks it credits with coverage (`spec-autonomy-levels.md`, D3.10): never
   the session's statement, never a recorded outcome alone, and never the obligation's state, which reads settled when
