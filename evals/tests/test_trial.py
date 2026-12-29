@@ -163,13 +163,14 @@ class AttemptTests(unittest.TestCase):
         self.assertEqual(len(codingtool.read_session(self.folder / "agent/home").calls), 4)
 
     def test_time_limit(self):
-        tool = support.ToolCall("Bash", {"command": "sleep 15", "description": "Wait"})
+        # the limit also covers the start, which takes several seconds on a busy machine
+        tool = support.ToolCall("Bash", {"command": "sleep 40", "description": "Wait"})
         with support.serve({"default": [tool]}) as server:
-            row = self.play(server, limits=runner.Limits(4, 10, 20))
+            row = self.play(server, limits=runner.Limits(12, 30, 20))
             self.assertEqual(len([request for request in server.requests if request.message]), 1)
         self.assertEqual(row["ended_early"], runner.TRIAL_TIMEOUT)
-        self.assertGreaterEqual(row["seconds"], 4)
-        self.assertLess(row["seconds"], 6)
+        self.assertGreaterEqual(row["seconds"], 12)
+        self.assertLess(row["seconds"], 14)
         self.assertEqual(row["tokens"]["agent"]["new_input"], 10)
 
     def test_usage_limit_does_not_retry(self):
