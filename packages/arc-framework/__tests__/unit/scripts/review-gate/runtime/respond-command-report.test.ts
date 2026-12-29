@@ -429,18 +429,29 @@ it("leaves out the write-up of a decline the lane records, and refuses one it do
   const deps: RespondCommandDependencies = dependencies(records);
   const resultReader = deps.resultReader;
   const current = await resultReader.readResult(records.operation.operationId);
-  const earlier = { ...current, producerId: "earlier-look", findings: [{ ...records.finding, findingId: "pass-1-F4" }] };
-  deps.resultReader = { readResult: id => id === earlier.producerId ? Promise.resolve(earlier) : resultReader.readResult(id) };
+  const looks = ["earlier-look", "other-look"].map(producerId => ({ ...current, producerId,
+    findings: ["pass-1-F4", "pass-1-F9"].map(findingId => ({ ...records.finding, findingId })) }));
+  deps.resultReader = { readResult: id => {
+    const look = looks.find(({ producerId }) => producerId === id);
+    return look === undefined ? resultReader.readResult(id) : Promise.resolve(look);
+  } };
   const base = proposalRequest(records);
   const request = { ...base, proposal: { ...base.proposal, findings: base.proposal.findings.map(finding => ({ ...finding,
     disposition: "reject", recommendation: "Won't fix: the reason given before still holds.", openQuestions: [] })) },
-  report: { ...base.report, tags: [], earlierFindings: [{ findingId: records.finding.findingId, producerId: earlier.producerId,
-    earlierFindingId: "pass-1-F4", declineHolds: true }] } };
+  report: { ...base.report, tags: [], earlierFindings: [
+    { findingId: records.finding.findingId, producerId: "earlier-look", earlierFindingId: "pass-1-F4", declineHolds: true },
+    { findingId: records.finding.findingId, producerId: "other-look", earlierFindingId: "pass-1-F9" },
+  ] } };
   await expect(respondToReviewCommand(request, deps)).rejects.toThrow(/records no decline of pass-1-F4.*Remove that citation's declineHolds.*retry/su);
 
   const readFacts = deps.readProvisionalPassFacts;
-  deps.readProvisionalPassFacts = async input => ({ ...await readFacts(input), earlierRejections: [{ lane: "standard",
-    findingId: "pass-1-F4", locus: "src/index.ts:7", reason: "Nothing reaches the branch.", sourceVerification: "verified" }] });
+  const recordDecline = (producerId: string) => {
+    deps.readProvisionalPassFacts = async input => ({ ...await readFacts(input), earlierRejections: [{ lane: "standard", producerId,
+      findingId: "pass-1-F4", locus: "src/index.ts:7", reason: "Nothing reaches the branch.", sourceVerification: "verified" }] });
+  };
+  recordDecline("other-look");
+  await expect(respondToReviewCommand(request, deps)).rejects.toThrow(/records no decline of pass-1-F4/u);
+  recordDecline("earlier-look");
   const response = await respondToReviewCommand(request, deps);
   if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
   const report = response.payload.dispositionReportText;

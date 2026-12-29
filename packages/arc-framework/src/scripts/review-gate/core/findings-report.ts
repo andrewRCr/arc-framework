@@ -217,11 +217,17 @@ function bullet(value: string): string {
 
 /** the recommended action in bold on a line of its own, so a reader finds it at a glance, then its reasons */
 function renderRecommendation(value: string, style: ReportStyle): string {
-  const [{ segment: lead } = { segment: value }] = new Intl.Segmenter("en", { granularity: "sentence" }).segment(value.trim());
-  const reasons = value.trim().slice(lead.length).trim();
+  const [{ segment } = { segment: value }] = new Intl.Segmenter("en", { granularity: "sentence" }).segment(value.trim());
+  const lead = segment.trimEnd();
+  const rest = value.trim().slice(lead.length);
   // bold inside the bold line would end it early, and a code span holds none
-  const action = style.text(lead.trim()).replace(/(`+)[\s\S]*?\1|\*\*/gu, match => match === "**" ? "" : match);
-  return `**Recommended: ${action}**${reasons === "" ? "" : ` ${style.text(reasons)}`}`;
+  const action = style.text(lead).replace(/(`+)[\s\S]*?\1|\*\*/gu, match => match === "**" ? "" : match);
+  // bold that runs on past the action lost its opening mark there, so its closing one goes too
+  const runsOn = lead.replace(/(`+)[\s\S]*?\1/gu, "").split("**").length % 2 === 0;
+  const reasons = style.text((runsOn ? rest.replace("**", "") : rest).trim());
+  // a list or table reads as one only at the start of a line
+  const gap = style.markdown && startsWithBlock(reasons) ? "\n\n" : " ";
+  return `**Recommended: ${action}**${reasons === "" ? "" : `${gap}${reasons}`}`;
 }
 
 /** the recommendation, then each other choice and open question as a bullet, or nothing when no decision remains */

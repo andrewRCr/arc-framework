@@ -45,11 +45,10 @@ findings:          # in the reviewer's order, each with:
                    #   a nit, reported or verified, only for kind: code
 trend:             # from the second look on: reading, rationale, and earlierLooks, one { pass, counts } per pass, its
                    #   count and then each fix check's, with null for a count no note holds
-recommendation:    # what to do next, as a first sentence of its own, then why; required when a planning or criteria
-                   #   set carries a fix
+recommendation:    # in every report: what to do next, as a first sentence of its own, then why
 decisions:         # anything else left to decide, each with its recommendation
 releases:          # the steps approval releases, in order; never the next round or pass
-writeUps:          # only to print sections the approver asks for: finding labels or IDs, group IDs, or all
+writeUps:          # only to print sections the approver asks for: finding labels or IDs, or all
 ```
 
 `arc review report --schema` prints the exact fields, and a refusal names each one to correct. The command counts this
@@ -91,9 +90,9 @@ Critical and major findings, those sharing a cause key counted once, each full p
 - <review kind> pass <N>: <its looks' counts>
 No critical or major findings at any look.                  [none found]
 
-**Decisions**                                               [something left to decide]
+**Decisions**
 
-**Recommended: <the action>.** <why>                        [when supplied]
+**Recommended: <the action>.** <why>
 
 - After the fix: <the looks the lane admits>.               [a fix]
 - <one line per other available choice>
@@ -168,8 +167,7 @@ each bullet, since a line may be quoted alone, and mark the current look: `Stand
 `No critical or major findings at any look.` Leave out minor findings, which the header counts for this look, the pass
 limit, and the origins, tags, and change signals behind the reading.
 
-**Decisions.** Render the block only when something is left to decide: the decision a fix creates about the next
-pass, an offer, or a finding's open question. The recommendation leads on a line of its own, and its first sentence is
+**Decisions.** Every proposal has this block. The recommendation leads on a line of its own, and its first sentence is
 in bold, because the approver looks for it first. Make that sentence the action, and give the reasons after it. Then one
 line names what follows the fixes, and one line gives each other available choice in plain words. Say when another
 complete review goes past the limit and when clean local fix reads can close the lane. For a stop, say what it would
@@ -214,9 +212,9 @@ names the dispositions alone, as in `Approve: 2 fixes, 1 defer?`.
 State each fact once. Do not repeat the header's counts, restate an ask, or label the agent's judgments as advisory.
 
 An approved or replay report uses the reduced shape: a header naming the approved set and any verification scope, then
-the tagged table and sections, with no Trigger column, trigger in the status line, rubric anchor, Trend, Decisions, or
-closing question. A valid finding's **Action** still names its trigger and class. Omit missing source fields rather than
-invent them.
+the tagged table and, in a look of 25 findings or fewer, the sections. It has no Trigger column, trigger in the status
+line, rubric anchor, Trend, Decisions, or closing question. A valid finding's **Action** still names its trigger and
+class. Omit missing source fields rather than invent them.
 
 Hold each finding's locus and source-verification references outside the report. Give the command's
 `dispositionEvidenceText` when asked; it keeps the same labels and display order:

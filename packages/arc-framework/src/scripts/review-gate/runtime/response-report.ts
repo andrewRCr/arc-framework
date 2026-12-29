@@ -330,7 +330,9 @@ export function renderEarlierCodeInput({ earlierCodePasses }: ResponseCriteriaFa
 function earlierFindingNotes({ report, earlierProducers, standardFacts }: ReviewedFindingsInput): ReadonlyMap<string, string> | undefined {
   if (report.earlierFindings === undefined) return undefined;
   const looks = standardFacts === undefined ? [] : trendLooks(standardFacts.facts);
-  return new Map(report.earlierFindings.map(({ findingId, producerId, earlierFindingId }) => {
+  // where a finding has several citations, the decline that spares its write-up is the one to name
+  const cited = [...report.earlierFindings].sort((left, right) => Number(left.declineHolds === true) - Number(right.declineHolds === true));
+  return new Map(cited.map(({ findingId, producerId, earlierFindingId }) => {
     const producer = earlierProducers?.get(producerId);
     const look = looks.find(entry => entry.producerId === producerId);
     const admittedPass = producer?.admission.effectiveCoverage === "complete" ? `complete pass ${producer.admission.logicalPass}` : undefined;
@@ -354,10 +356,11 @@ function codeReportInput(input: ReviewedFindingsInput) {
 /** the repeats of a recorded decline, which the report need not write up again */
 function heldDeclines({ report, standardFacts }: ReviewedFindingsInput): ReadonlySet<string> {
   const held = report.earlierFindings?.filter(({ declineHolds }) => declineHolds === true) ?? [];
-  const declined = new Set(standardFacts?.earlierRejections?.map(({ findingId }) => findingId));
-  const unknown = held.find(({ earlierFindingId }) => !declined.has(earlierFindingId));
+  // reviewers number their findings from one each time, so two looks can use the same ID
+  const unknown = held.find(cited => standardFacts?.earlierRejections?.some(({ producerId, findingId }) =>
+    producerId === cited.producerId && findingId === cited.earlierFindingId) !== true);
   if (unknown !== undefined) {
-    throw new ReviewReportInputError(`This lane records no decline of ${unknown.earlierFindingId}, which ${unknown.findingId} cites. `
+    throw new ReviewReportInputError(`The look ${unknown.findingId} cites records no decline of ${unknown.earlierFindingId}. `
       + "Remove that citation's declineHolds, so the report writes the finding up, and retry.");
   }
   return new Set(held.map(({ findingId }) => findingId));

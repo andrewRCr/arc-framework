@@ -131,6 +131,13 @@ Approve: 2 fixes, 1 reject?`);
       .toContain("**Decisions**\n\n**Recommended: Run the fix check over `src/**/a.ts`.** The fixes touch it only.\n\n- It is cheap.\n\n- After the fix: ");
   });
 
+  it.each([
+    ["Fix the two findings.\n\n- F1 first\n- F2 next", "**Recommended: Fix the two findings.**\n\n- F1 first\n- F2 next\n\n- After"],
+    ["Run **only the fix check.** It is `a**b` and **local**.", "**Recommended: Run only the fix check.** It is `a**b` and **local**.\n\n- After"],
+  ])("keeps what follows the recommended action as %j has it", async (recommendation, shown) => {
+    expect(await report(request({ recommendation }))).toContain(shown);
+  });
+
   it("leaves out a long look's write-ups and prints the ones a request names", async () => {
     const findings = (count: number) => Array.from({ length: count }, (_, index) => verified(`F${index + 1}`));
     expect((await report(request({ findings: findings(25) }))).match(/^### /gmu)).toHaveLength(25);
@@ -163,11 +170,10 @@ Approve: 2 fixes, 1 reject?`);
     void _tag; void _graded;
     const written = await report({ schemaVersion: 1, review: { kind: "code", run: "author-self-review" },
       findings: [ungraded, verified("F2", { tag: undefined, reportedSeverity: "minor" })],
-      releases: ["focused verification", "commit"] });
+      recommendation: "Fix both.", releases: ["focused verification", "commit"] });
     expect(written).toContain("\n\n🟠 major · triggered in normal use · FIX · fails Grounding\n");
     expect(written).toContain("\n\n🟠 major · first graded 🟡 minor · triggered in normal use · FIX · fails Grounding\n");
-    expect(written).not.toMatch(/Decisions|After the fix/u);
-    expect(written.endsWith("\n\n---\n\nApprove: 2 fixes → focused verification → commit?")).toBe(true);
+    expect(written.endsWith("\n\n---\n\n**Decisions**\n\n**Recommended: Fix both.**\n\nApprove: 2 fixes → focused verification → commit?")).toBe(true);
   });
 
   it("shows the session's Markdown as written, inside its own field, row or list item", async () => {
@@ -229,7 +235,7 @@ Approve: 2 fixes, 1 reject?`);
   });
 
   it("shows a code review's nit, and a `none` anchor with its reason", async () => {
-    const written = await report(request({ review: { kind: "code", run: "author-run" }, recommendation: undefined,
+    const written = await report(request({ review: { kind: "code", run: "author-run" },
       findings: [verified("F1", { tag: undefined, reportedSeverity: "minor", reportedNit: true, verifiedSeverity: "minor", verifiedNit: true,
         fails: "none: wording only" })] }));
     expect(written).toContain("🟡 minor nit · triggered in normal use · FIX · none: wording only\n");
@@ -263,6 +269,8 @@ Approve: 2 fixes, 1 reject?`);
     ["an earlier criteria pass has more than one count", { review: pass({ kind: "criteria", pass: 2 }), trend: trend([2, 1]) },
       "pass 1 with 1 count"],
     ["a fix has no recommendation", { recommendation: undefined }, "say which you recommend and why"],
+    ["a code report has no recommendation", { review: { kind: "code", run: "author-run" }, recommendation: undefined,
+      findings: [verified("F1", { tag: undefined })] }, "say which you recommend and why"],
   ])("refuses when %s, naming the correction and the retry", async (_case, over, message) => {
     const { envelope, exitCode } = await run(request(over));
     expect(exitCode).toBe(1);

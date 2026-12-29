@@ -174,8 +174,8 @@ function checkTrend({ review, trend }: ReviewReportRequest, refuse: Refuse): voi
     + "null for a count no note holds");
 }
 
-function checkRecommendation({ review, findings, recommendation }: ReviewReportRequest, refuse: Refuse): void {
-  if (recommendation === undefined && leavesNextLook(review, findings)) refuse(["recommendation"], "a fix leaves the next look to decide; say which you recommend and why");
+function checkRecommendation({ recommendation }: ReviewReportRequest, refuse: Refuse): void {
+  if (recommendation === undefined) refuse(["recommendation"], "the approver looks for the next step first; say which you recommend and why");
 }
 
 export const ReviewReportRequestSchema = ReviewReportFieldsSchema.superRefine((request, context) => {

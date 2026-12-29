@@ -283,7 +283,7 @@ it("carries a published fix round from its approval through the fix to the next 
   await attestRead(f.review, prepared, "fix-read", [later]);
   const laterSource = await reduceToSource(f, prepared);
   const laterOffer = readResult(await f.review(["respond"], proposal(laterSource, [{ finding: later, disposition: "fix" }])), 0);
-  expect(laterOffer.payload.earlierRejections).toEqual([{ lane: "standard", findingId: rejected.findingId, locus: rejected.locus,
+  expect(laterOffer.payload.earlierRejections).toEqual([{ lane: "standard", producerId: expect.any(String), findingId: rejected.findingId, locus: rejected.locus,
     title: "Keep the report name", reason: "The source confirms the wrong default.", sourceVerification: "verified" }]);
 }, caseLimitMs);
 
