@@ -175,9 +175,9 @@ task.
   stand at the merge and cannot be replayed from records; a fault only the nightly Windows and macOS run finds, and a
   change that is wrong yet passes its review and checks, which the merge ask does not catch today either.
 - **Before it is switched on,** the test § Success Signal names passes, the repairs to today's overlap read have landed
-  (project inbox `eaf24b5e`), and the three reads that still load every finished item's files are narrowed (project
-  inbox `725e88ea` and `f9354e0e`; cost, below). The replay is rerun weekly as merges are added. The first merge made
-  this way also waits for a repair to how review records a result, which the project manager names when it lands.
+  (project inbox `eaf24b5e`), and no command the project's cost rule names still reads a finished item's files it does
+  not need (cost, below). The replay is rerun weekly as merges are added. The first merge made this way also waits for a
+  repair to how review records a result, which the project manager names when it lands.
 - **Not built: one answer for a list of merges.** The project manager counts the first 30 merges where the word could
   have been given, with the reason for each that fell back to an ask. The list is built if at least a third fell back
   and they tend to wait in groups. Lost until then: each fallback takes its own ask, as today. The count reads merges
@@ -186,16 +186,18 @@ task.
   its merge. At the merge: one comparison of two heads; one check over one head's review state, checks and diff; and the
   overlap read, which is the one `arc errand check` makes today (`runStoreErrandOverlap`) with a fetch before it, and
   grows with the work items in flight and their checkouts. None of that runs at session start, in status or in a
-  projection refresh. What grows with finished Errands is the archive: a log archives with its Errand. Three reads still
-  load every file of every finished item: a listing by kind (`listCapturedRecords`; project inbox `725e88ea`), and the
-  two that load the whole saved state (`captureRefViewState`; project inbox `f9354e0e`), a full rebuild and a refresh
-  where the checkout's view is `cohort` or its owner listing came back incomplete. Each would read every archived log.
-  So the step is not switched on, and no log is written outside a test store, until all three are narrowed. What remains
-  after that is one file name and one format entry for each finished Errand that held a word, in listings and folder
-  metadata those commands already read. That is about half of the 250 bytes `spec-autonomy-levels.md` D2.10 accepts for
-  a granted Errand's grant and log, reached here by Errands with no grant, and it is accepted on the same terms. The
-  build shows the bound with a test that seeds finished Errands holding a log, for one set and for twice as many, over
-  the commands the project's cost rule names.
+  projection refresh. What grows with finished Errands is the archive: a log archives with its Errand. A command the
+  project's cost rule names must not read a finished item's files it does not need, and three known reads still do: a
+  listing by kind (`listCapturedRecords`; project inbox `725e88ea`), and the two that load the whole saved state
+  (`captureRefViewState`; project inbox `f9354e0e`), a full rebuild and a refresh where the checkout's view is `cohort`
+  or its owner listing came back incomplete. Each would read every archived log. So the step is not switched on, and no
+  log is written outside a test store, until none is left. What remains after that is one file name and one format entry
+  for each finished Errand that held a word, in listings and folder metadata those commands already read. That is about
+  half of the 250 bytes `spec-autonomy-levels.md` D2.10 accepts for a granted Errand's grant and log, reached here by
+  Errands with no grant, and it is accepted on the same terms. The build shows the bound with a test that seeds finished
+  Errands holding a log, for one set and for twice as many, over the commands the project's cost rule names. It finds
+  any read not listed here, names the known ones as its only growth until they are narrowed, and passes with no
+  exception before the step is switched on.
 
 ## The decision record
 
