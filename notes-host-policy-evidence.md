@@ -400,6 +400,45 @@ and these five changes read by no independent reader.
 - **Stored records:** `spec-finalization` numbers 1 (pass 1) and 3 (pass 2). Number 2 is an earlier copy of 3 that gives
   some findings the wrong origin.
 
+### The task list's review, pass 1
+
+One independent reader (Codex) read the task list and the design, and returned 10 findings. Verified grades: 3 major, 6
+minor, 1 not supported. Nine were fixed. The source was right-sizing's branch at `ccbbeab67c`, for every look below.
+
+- **Majors (F3, F5, F8):** a base merge after the approval asks again, so "a retry keeps the approval" needed that
+  exception; `run-errand.md` resolves the merge method before its merge act, or an Errand on a branch with a merge queue
+  never hears of the queue; and the scripted hosts answer the new reads from Task 1.6 on, or the end-to-end tests fail
+  before anything updates them.
+- **Not changed (F1):** a merge command's base merge comes ahead of an open review. Pass 2 raised it again.
+- **Fix check round 1:** 4 findings, 1 major and 3 minor. The major was four more tests updated one task too late. Not
+  changed (F2): a moved head together with a lock that cannot be put back, whose loss is one attempt.
+- **Fix check round 2:** 3 minor. The count lagged in the same way as the tests, so Phase 1 now has a rule for every
+  task: a change to a result also changes what states that result. The design's D5 says that a run restarted by lifting
+  the lock does not stop a merge on a branch that names no required check, and why.
+
+### The task list's review, pass 2
+
+The same kind of reader, on the corrected list and design, returned 10 findings, nine reported as major. Verified grades:
+2 major, 8 minor. Nine were fixed.
+
+- **Majors (F1, F9):** an Errand's base merge that failed early printed a request to merge the Errand, which nobody had
+  approved; and a failed wait named the check but not the other findings.
+- **A rule instead of single repairs (F1, F6, F9):** a printed retry repeats the operation that failed, with its input
+  and options. Pass 1 had fixed two such commands and missed these.
+- **F6, turned around:** `arc review merge-method resolve` reads the branch's rules only with `--base`. A default would
+  have changed what a delivery's printed command does.
+- **Stated in the design (F2, F3, F4, F5):** a failure before the checkpoint is read, the order after the approval, and
+  what a change in the middle of an attempt costs. F3 had been turned down in pass 1 because every review is closed by
+  the approval. That is not always so: a base that moves can open one (`errand-review-comparison.e2e.test.ts`). The
+  order stands, because the merged head is reviewed before the new ask.
+- **Not changed (F7):** an explanation of a late hold can also name an optional run. It costs one line of text.
+- **Fix check round 1:** 6 minor, all reported as major, all in what pass 2's fixes had written or left. All were fixed.
+  What a failed lock means for an approval had now come up in three looks, so it was cut back to one rule: the next
+  attempt decides, and only it counts.
+- **Why it stopped:** Owner-accepted at its pass limit. Pass 2 confirmed major findings, so it did not converge. No
+  independent reader has seen the last six edits. The list is compared with right-sizing's final code before the build.
+- **Stored records:** `task-generation` numbers 1 (pass 1) and 2 (pass 2).
+
 ### Coupling to GitHub
 
 - **The rule:** ADR-005 keeps shared code in host-neutral words, and ARC's host reads follow it as ports with one
