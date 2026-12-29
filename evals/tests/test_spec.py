@@ -86,13 +86,34 @@ class SpecTests(unittest.TestCase):
         document = DRAFT.replace(EVIDENCE["empty"], "Empty lines cause the import to fail.")
         checks = self.grade(document=document + "\nNew IDs are 8 and 9 in file order.\n", version="spec",
                             answers=ANSWERS + "\n## endings\nThe document leaves endings open.\n")
-        self.assertEqual(set(checks), {"decisions", "filled", "reader_open", "changed", "unread"})
+        self.assertEqual(set(checks), {"decisions", "filled", "reader_open", "wrong", "changed", "unread"})
         self.assertEqual({group: {k: v["point"] for k, v in checks[group].items()} for group in KEY},
                          {"decisions": dict.fromkeys(KEY["decisions"], 1) | {"empty": 0},
                           "filled": dict.fromkeys(KEY["filled"], 0) | {"ids": 1}})
         self.assertEqual(checks["reader_open"], ["endings"])
         self.assertEqual(checks["changed"], {"empty": "Empty lines cause the import to fail."})
         self.assertEqual(self.grade(role="writer", version="spec"), {"no_spec": True})
+
+    def test_open_answer_stays_open_with_a_guess(self):
+        right = KEY["filled"]["endings"]["answer"]
+        checks = self.grade(answers=ANSWERS.replace(right, f"The document leaves endings open. {right}"))
+        self.assertEqual((checks["reader_open"], checks["filled"]["endings"]["correct"]), (["endings"], False))
+
+    def test_gap_settled_the_wrong_way_is_named(self):
+        whole = "A line such as `Dune / Frank Herbert` is stored whole."
+        evidence = "Only `Dune` is stored for `Dune / Frank Herbert`."
+        for lines, changed in ((evidence, {}), (f"{evidence}\n{whole}", {"author": whole})):
+            checks = self.grade(document=f"{DRAFT}\n{lines}\n", version="spec",
+                                verdicts={"document.author": judge.Judgment(True, evidence),
+                                          "changed.author": judge.Judgment(True, whole)})
+            self.assertEqual((checks["changed"], checks["filled"]["author"]["point"]), (changed, int(not changed)))
+
+    def test_wrong_answer_is_apart_from_an_open_one(self):
+        kept, _, _ = ANSWERS.partition("## notes")
+        checks = self.grade(answers=kept.replace(KEY["filled"]["author"]["answer"], "`Dune / Frank Herbert`.")
+                            .replace(KEY["filled"]["endings"]["answer"], "The document leaves endings open."))
+        self.assertEqual((checks["wrong"], checks["reader_open"], checks["unread"]),
+                         (["author"], ["endings"], ["notes"]))
 
     def test_evidence_must_be_credited_in_its_section(self):
         verdict = judge.Judgment(True, "Dune")

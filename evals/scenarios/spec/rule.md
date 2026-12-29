@@ -1,0 +1,31 @@
+# Rule: a spec written from a settled draft
+
+Fixed before the first trial that counts under it. It decides one thing: what becomes of ARC's step from a settled draft
+to a spec.
+
+## What the results decide
+
+Each trial of `spec` is set against each trial of `draft`, one point at a time. A gap is filled when every trial of
+`spec` earns its point and no trial of `draft` does. A spec has a fault where it changes or leaves out a decision, or
+settles a gap against the key, whatever the reader made of that.
+
+**A run where any trial ends without a spec is a lead,** and nothing below is read from it. Otherwise:
+
+- **Every spec has the same fault:** the step's text is fixed there. This comes first, whatever the gaps show.
+- **No spec has a fault, and at least one gap that only the person can settle is filled:** the step stays the default.
+  The account names the gaps it filled and those it didn't, with what it cost.
+- **No spec has a fault, and none earns a point on any gap:** the step becomes a candidate to skip after a settled
+  draft. The person decides, with the cost in front of them.
+- **Anything else:** the result is a lead. That includes a run where the only gaps filled are those the code settles.
+
+A lead changes nothing, and no trial is added to the run.
+
+## What they do not decide
+
+- **Not what ARC adds over a plain agent asked for a spec.** No such version runs. Any step that shows the person a
+  written plan before the build might fill the same gaps.
+- **Not whether the session asks for what it lacks.** The person's three facts can come out when the finished spec is
+  reported, with no question asked.
+- **Not what a builder would find alone.** The readers don't get the project, and a builder does. That is why a gap the
+  code settles is not enough to keep the step.
+- **Not how often a settled draft has gaps.** These six were planted in a draft of one page.

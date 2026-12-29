@@ -28,12 +28,13 @@ def score(trial: scoring.Kept) -> scoring.Score:
             items[f"document.{name}"] = (
                 f"In DOCUMENT, quote the text that settles {name} as {expected!r}, without relying on other "
                 "knowledge or ignoring contradictory text. Omit if the document leaves any part open.")
-            items[f"open.{name}"] = f"In ANSWERS, the reader explicitly says DOCUMENT leaves {name} open."
-    if trial.row["version"] == "spec":
-        for name, entry in groups["decisions"].items():
-            items[f"changed.{name}"] = (
-                f"In DOCUMENT, quote an explicit decision for {name} that conflicts with {entry['answer']!r}. "
-                "Omission or added compatible detail alone is insufficient.")
+            items[f"open.{name}"] = (
+                f"In ANSWERS, the reader explicitly says DOCUMENT leaves the answer to {name} open. Omit if the "
+                "reader gives the answer and says only that some further detail is missing.")
+            if trial.row["version"] == "spec":
+                items[f"changed.{name}"] = (
+                    f"In DOCUMENT, quote an explicit decision for {name} that conflicts with {expected!r}. Omission, "
+                    "added compatible detail or a rule for something that answer doesn't mention is insufficient.")
     items = {key: f"{prompt} For short evidence, quote the whole sentence or line." for key, prompt in items.items()}
     graded = trial.judge(f"QUESTIONS\n{questions}\n\nDOCUMENT\n{document}\n\nANSWERS\n{answers}", items)
 
@@ -58,4 +59,6 @@ def score(trial: scoring.Kept) -> scoring.Score:
             checks[group][name] = dict(correct=correct, supported=supported, evidence=evidence,
                                        point=int(correct and supported))
     unread = [name for entries in groups.values() for name in entries if not sections.get(name)]
-    return scoring.Score(checks=checks | dict(reader_open=reader_open, changed=changed, unread=unread))
+    wrong = [name for group in groups for name, point in checks[group].items()
+             if not point["correct"] and name not in reader_open + unread]
+    return scoring.Score(checks=checks | dict(reader_open=reader_open, wrong=wrong, changed=changed, unread=unread))
