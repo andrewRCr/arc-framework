@@ -3355,7 +3355,8 @@
 
 - _Skill copies a switch deletes:_ `arc join --reconfigure` clears the folder of a tool this clone recorded by name,
   edited copies included, without saying so. ARC keeps no record of what join last wrote, so it can't tell an edit from
-  a copy another version installed. Reproduced on 2026-12-28.
+  a copy another version installed. It also clears a folder the tool gained after joining, such as a `.codex/skills`
+  someone made by hand, where ARC never wrote anything. Reproduced on 2026-12-28.
 
 - _Ignored files:_ edits to an installed ARC file that Git ignores pass the update's check for uncommitted changes
   (`findUncommittedPaths` runs without `--ignored`) and are replaced or merged in place.
