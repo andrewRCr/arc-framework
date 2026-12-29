@@ -132,6 +132,27 @@ describe("the entry that stays", () => {
     expect(await ids(h.context, "personal")).toEqual([one, two]);
   });
 
+  it("cannot be a personal one for a removal from a list that others read, until it is moved there", async () => {
+    const { h } = await inboxes(), name = nameOf(await h.workUnit("target", "test-user", "active", entry(four, "Four")));
+    const kept = await keeping(h.context, "personal", one), refusal = { outcome: "left", code: "kept-private", reason: expect.stringContaining(`personal:${one}`) };
+    const own = await removalOf(h.context, "project", three, { ...same, ...kept });
+    expect(await removeEntries([own], h.context)).toMatchObject({ entries: [{ id: three, ...refusal, remedy: { text: expect.stringContaining(`arc route ${one} --from personal`) } }] });
+    expect(await removeListed(h.context, name, four, { as: "folded", reason: "Merged", ...kept })).toMatchObject({ entries: [{ id: four, ...refusal }] });
+    expect([await ids(h.context, "personal"), await ids(h.context, "project"), await ids(h.context, name)]).toEqual([[one, two], [three], [four]]);
+    expect(await recordedRemovals(h.context, three, four)).toEqual([]);
+
+    expect(await routeEntry(await moveRequest(h.context, "personal", one, "project"), h.context)).toMatchObject({ state: "routed" });
+    expect(await removeListed(h.context, "project", three, { ...same, ...await keeping(h.context, "project", one) })).toMatchObject({ entries: [{ outcome: "removed" }] });
+    expect([await ids(h.context, "personal"), await ids(h.context, "project")]).toEqual([[two], [one]]);
+  });
+
+  it("does not hold up the other removals in its request when it is a personal one", async () => {
+    const { h, project } = await inboxes(), kept = await keeping(h.context, "personal", one);
+    await saveList(h.context.store, project, text => `${text}\n${entry(four, "Four")}\n`);
+    const set = [await removalOf(h.context, "project", three, { ...same, ...kept }), await removalOf(h.context, "project", four)];
+    expect(await removeEntries(set, h.context)).toMatchObject({ state: "settled", entries: [{ id: three, code: "kept-private" }, { id: four, outcome: "removed" }] });
+  });
+
   it("leaves the other entry, with the reason, when its list cannot be read", async () => {
     const { h } = await inboxes(), kept = await keeping(h.context, "project", three), read = h.context.store.list.bind(h.context.store);
     const removals = [await removalOf(h.context, "personal", one, { ...same, ...kept }), await removalOf(h.context, "personal", two)];

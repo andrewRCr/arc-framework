@@ -13,7 +13,7 @@ import { LeftEntryResultSchema, leftEntryResult, NamedEntrySchema, refusedReques
 import { withoutEntry } from "./entry-text.js";
 import { leaveInFlight, readInFlight, unreadInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
-import { changedEntry, entryQueued, keptGone, type EntryName, type EntryVerdict } from "./left-entry.js";
+import { changedEntry, entryQueued, keptGone, keptPrivate, type EntryName, type EntryVerdict } from "./left-entry.js";
 import { readBackLists } from "./list-readback.js";
 import type { ResolvedEntryList } from "./lists.js";
 import { findNamedEntry, type ReceiptReader } from "./named-entry.js";
@@ -154,11 +154,12 @@ async function judgeRemoval(entry: NamedRemoval, request: readonly NamedRemoval[
 }
 
 /** judge the entry that is to stay: in its list at the version compared, and not named for removal by the same request.
- * whoever holds it may, since only its text has to outlast this removal.
+ * whoever holds it may, since only its text has to outlast this removal, but those who read the list must be able to see it.
  * @returns the list it stays in, or why the other entry is left
  */
 async function judgeKept(kept: EntryName & { expectedVersion: string }, request: readonly NamedRemoval[],
   { list, kept: lists, receipts }: RemovalRecords, context: InboxContext): Promise<EntryVerdict<ResolvedEntryList>> {
+  if (kept.list === "personal" && list.inbox !== "personal") return keptPrivate(kept);
   const home = lists.get(kept.list);
   if (home === undefined) throw new Error(`${kept.list} was not read with the request that names it`);
   // a list that never was, or that went with its design unit, holds the entry no more than an emptied one does

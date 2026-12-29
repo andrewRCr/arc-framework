@@ -101,6 +101,14 @@ export function keptGone(kept: EntryName, gone: EntryRefusal | null): LeftVerdic
     { ...(gone.home === undefined ? {} : { home: gone.home }), ...(gone.errand === undefined ? {} : { errand: gone.errand }) });
 }
 
+/** leave an entry of a list that others read, when the entry that would stay is one only its owner sees
+ * @param kept - the personal entry that was to stay, at the version compared
+ */
+export function keptPrivate(kept: EntryName & { expectedVersion: string }): LeftVerdict {
+  return left("kept-private", `Entry ${named(kept)} is in your personal inbox, where the others who read this list cannot see that it covers this entry.`,
+    `Move it with \`arc route ${kept.id} --from personal --expected-version ${kept.expectedVersion} --to project\` and name it there as the one that stays, or remove the personal entry instead.`);
+}
+
 function left(code: string, condition: string, remedy: string, found: Pick<EntryRefusal, "foundVersion" | "home" | "errand"> = {}): LeftVerdict {
   return { status: "refused", refusal: { ...failure(code, condition, remedy).refusal, ...found } };
 }

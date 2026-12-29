@@ -149,16 +149,17 @@ describe("a change to the entry after a removal's check", () => {
 });
 
 describe("a change to the entry that stays, after a removal's check", () => {
-  it.each([["one list", "personal", two], ["two lists", "project", three]] as const)("lets only the first of two sessions land that each keep the entry the other removes, in %s", async (_where, list, id) => {
+  it.each([["one list", "personal", one, two], ["two lists", "target", four, three]] as const)("lets only the first of two sessions land that each keep the entry the other removes, in %s", async (_where, from, kept, id) => {
     await expectObservationsToRefuse(async observations => {
-      const { h } = await inboxes();
-      const mine = await removalOf(h.context, "personal", one, { ...same, ...await keeping(h.context, list, id) });
-      const theirs = await removalOf(h.context, list, id, { ...same, ...await keeping(h.context, "personal", one) });
+      const { h } = await inboxes(), unit = nameOf(await h.workUnit("target", "test-user", "active", entry(four, "Four")));
+      const [home, list] = from === "personal" ? [from, from] : [unit, "project"];
+      const mine = await removalOf(h.context, home, kept, { ...same, ...await keeping(h.context, list, id) });
+      const theirs = await removalOf(h.context, list, id, { ...same, ...await keeping(h.context, home, kept) });
       const { context, writes } = raced(h, { observations, rival: async () => expect(await removeEntries([theirs], other(h))).toMatchObject({ entries: [{ outcome: "removed" }] }) });
       const result = await removeEntries([mine], context);
       return { writes, assertRefused: async () => {
         expect(leftIn(result)).toMatchObject({ code: "kept-gone", reason: expect.stringContaining(`${list}:${id}`) });
-        expect(await ids(h.context, "personal")).toContain(one);
+        expect(await ids(h.context, home)).toContain(kept);
         expect(await ids(h.context, list)).not.toContain(id);
       } };
     });
