@@ -103,9 +103,9 @@ Without a prescribed template, omit each section whose gate does not hold, with 
    `- _topic_ — what landed`, never a file inventory. A visible change may include a before-and-after capture.
 3. **Notes for Reviewers — when a decision qualifies, a design link applies, or specific feedback is wanted.**
    Follow the guide below; the section may also direct attention and ask for feedback.
-4. **Test Plan — when verification went beyond the visible checks.** Plain bullets naming what actually ran and
-   what was observed: a manual scenario, real environment or host run, measurement, or reproducible reviewer steps.
-   Do not restate CI or local quality gates; passing them is a publication precondition. No checkboxes.
+4. **Test Plan — when verification went beyond the visible checks.** Plain bullets naming what actually ran and what was
+   observed: a manual scenario, real environment or host run, measurement, or reproducible reviewer steps. Do not
+   restate local quality gates, which pass before publication, or CI, which reports on the pull request. No checkboxes.
 5. **Out of Scope — when a reader would expect something left out.** Give an issue link for a tracked deferral;
    no separate Follow-Up Work section. An Errand may defer work here, but a deliberate exclusion that must stay out
    makes the change spec-worthy under the record test and therefore a design unit.

@@ -1,14 +1,18 @@
 /** CLI adapter for typed integration procedures. */
+import { readReviewWorkUnitByRef } from "../lib/store/review-work-unit.js";
+import { readCheckedOutHeadTree } from "../lib/checks/head-merge-gate.js";
+
 
 import { z } from "zod";
 
 import type { CommandInputDeclaration } from "../lib/command-input/declaration.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
+import { GitReplacementRefError, requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
+import { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
 import { createGitExec } from "../lib/io-context.js";
 import { resolveArcRoot } from "../lib/paths.js";
 import {
-  checkpointIntegration,
   checkpointInputRefusal,
   checkpointOperationRefusal,
   IntegrationCheckpointRequestSchema,
@@ -16,12 +20,17 @@ import {
   type IntegrationCheckpointResult,
 } from "../scripts/integration/checkpoint.js";
 import { createIntegrationCheckpointDependencies } from "../scripts/integration/checkpoint-composition.js";
+import { runIntegrationCheckpoint } from "../scripts/integration/checkpoint-reconcile.js";
+import { continueCheckpoint, IntegrationCheckpointPrintedResultSchema } from "../scripts/integration/checkpoint-continuation.js";
 import { createIntegrationMergeDependencies } from "../scripts/integration/merge-composition.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationOptions } from "../scripts/review-gate/runtime/invocation.js";
 import { resolveNamedReviewWorkUnitInvocation } from "../scripts/review-gate/runtime/review-work-unit.js";
 import { ProjectIdentityError } from "../lib/store/project-identity.js";
 import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
-import { spineRemedy } from "../scripts/integration/spine-refusal.js";
+import { SpineRemedySchema, spineRemedy } from "../scripts/integration/spine-refusal.js";
+import { CheckpointReviewFactsSchema } from "../scripts/integration/checkpoint-review-facts.js";
+import { AcceptedReviewRiskSchema, describeAcceptedReviewRisk } from "../lib/store/kinds/review/decision/accepted-stop-schema.js";
+import { commandLine, writeCommandResult, type ReadingFacts } from "./command-result-reading.js";
 import {
   IntegrationMergeResultSchema,
   mergeIntegration,
@@ -29,6 +38,29 @@ import {
   mergeOperationRefusal,
   type IntegrationMergeResult,
 } from "../scripts/integration/merge.js";
+
+/** the review facts a checkpoint states, which the Owner's merge ask shows */
+const checkpointFacts: ReadingFacts = (result) => {
+  const facts = CheckpointReviewFactsSchema.safeParse(result.reviewFacts);
+  if (!facts.success) return [];
+  const { closure, comparison, heldPass, hostReview } = facts.data;
+  const verdict = comparison.state === "read" ? comparison.verdict : comparison.state;
+  const lines = [`Review: closure ${closure.state}; comparison ${verdict}; held pass ${heldPass.state}; host review ${hostReview.state}.`];
+  if (result.state !== "ready" && (closure.state !== "unevaluated" || hostReview.state !== "unevaluated")) {
+    const coordinates = z.object({ observedBaseOid: z.string(), observedHeadOid: z.string() }).safeParse(result.coordinates);
+    if (coordinates.success) lines.push(`Head ${coordinates.data.observedHeadOid} on observed base ${coordinates.data.observedBaseOid}.`);
+  }
+  return lines;
+};
+
+/** a merge that waits on its checks names the retry in its payload */
+const mergeFacts: ReadingFacts = (result) => {
+  const payload = typeof result.payload === "object" && result.payload !== null ? result.payload as Record<string, unknown> : {};
+  const retry = SpineRemedySchema.safeParse(payload.retry);
+  const risk = AcceptedReviewRiskSchema.safeParse(payload.acceptedRisk);
+  return [...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []),
+    ...(retry.success ? [`Retry: ${commandLine(retry.data)}`] : [])];
+};
 
 export const IntegrationCheckpointCommandInputSchema = z.strictObject({
   name: IntegrationCheckpointRequestSchema.shape.workUnit,
@@ -99,10 +131,15 @@ function stableOperationFailureDetail(error: unknown): string {
   return (detail || "The integration operation failed without diagnostic detail.").slice(0, 4_096);
 }
 
-async function resolveIntegrationReviewInvocation(options: ReviewInvocationInput, workUnit: string): Promise<ReviewInvocationInput> {
+async function resolveIntegrationReviewInvocation(options: ReviewInvocationInput, workUnit: string): Promise<ReviewInvocationInput & ReturnType<typeof resolveReviewInvocation>> {
   const input = { ...options, ...resolveReviewInvocation(options) };
   if (!input.store.capabilities.stateOffBranch) return input;
   await input.projectId();
+  if (input.workItem === undefined) {
+    const branch = (await input.exec("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: input.cwd })).stdout.trim();
+    const linked = await readReviewWorkUnitByRef(input, branch);
+    if (linked?.name === workUnit) return { ...input, workItem: linked.record.reference.owner };
+  }
   const selected = await resolveNamedReviewWorkUnitInvocation(input, workUnit);
   if (selected.workItem === undefined) {
     throw new Error(`No stored design unit is named \`${workUnit}\`. Name the design unit to integrate, then retry.`);
@@ -119,13 +156,19 @@ export async function handleIntegrationCheckpoint(
   invocation: ReviewInvocationOptions = {},
 ): Promise<void> {
   const exec = createGitExec(interaction?.subprocess);
+  const commandReads = interaction?.reviewReads ?? new ReviewCommandReads(exec);
   const dependencies: IntegrationCheckpointHandlerDependencies = {
     resolveRoot: () => resolveArcRoot(),
-    checkpoint: async (root, workUnit) => checkpointIntegration(
-      { schemaVersion: 1, workUnit },
-      createIntegrationCheckpointDependencies(await resolveIntegrationReviewInvocation({ ...invocation, cwd: root, exec }, workUnit)),
-    ),
-    write: (text) => process.stdout.write(text),
+    checkpoint: (root, workUnit) => commandReads.run(async () => {
+      await requireUnreplacedGitObjects(exec, root, "checkpoint");
+      const bound = await resolveIntegrationReviewInvocation({ ...invocation, commandReads, cwd: root, exec }, workUnit);
+      return runIntegrationCheckpoint({ schemaVersion: 1, workUnit }, {
+        ...createIntegrationCheckpointDependencies(bound),
+        mergeGate: { run: async () => (await import("./check/run-cli.js")).runMergeGate(root), readHeadTree: (head, tree) => readCheckedOutHeadTree(bound.exec, root, head, tree) },
+        verification: bound,
+      });
+    }),
+    write: (text) => { writeCommandResult(text, checkpointFacts); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };
@@ -147,9 +190,9 @@ export async function handleIntegrationCheckpoint(
     return;
   }
   try {
-    const result = IntegrationCheckpointResultSchema.parse(
+    const result = IntegrationCheckpointPrintedResultSchema.parse(continueCheckpoint(IntegrationCheckpointResultSchema.parse(
       await dependencies.checkpoint(cwd, parsed.data.name),
-    );
+    )));
     dependencies.write(`${JSON.stringify(result)}\n`);
   } catch (error) {
     dependencies.write(`${JSON.stringify(checkpointOperationRefusal(
@@ -169,13 +212,17 @@ export async function handleIntegrationMerge(
   invocation: ReviewInvocationOptions = {},
 ): Promise<void> {
   const exec = createGitExec(interaction?.subprocess);
+  const commandReads = interaction?.reviewReads ?? new ReviewCommandReads(exec);
   const dependencies: IntegrationMergeHandlerDependencies = {
     resolveRoot: () => resolveArcRoot(),
-    merge: async (root, workUnit, checkpoint) => mergeIntegration(
-      { schemaVersion: 1, workUnit, checkpointHandle: checkpoint },
-      createIntegrationMergeDependencies({ ...invocation, cwd: root, exec, workUnit }),
-    ),
-    write: (text) => process.stdout.write(text),
+    merge: (root, workUnit, checkpoint) => commandReads.run(async () => {
+      await requireUnreplacedGitObjects(exec, root, "integration merge");
+      return mergeIntegration(
+        { schemaVersion: 1, workUnit, checkpointHandle: checkpoint },
+        createIntegrationMergeDependencies({ ...invocation, commandReads, cwd: root, exec, workUnit }),
+      );
+    }),
+    write: (text) => { writeCommandResult(text, mergeFacts); },
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
   };
@@ -208,6 +255,10 @@ export async function handleIntegrationMerge(
       parsed.data.name,
       error instanceof FrontlineReviewWorkError ? error : stableOperationFailureDetail(error),
       parsed.data.checkpoint,
+      error instanceof GitReplacementRefError
+        ? spineRemedy("Integration merge requires the original Git objects.", error.message + " Run",
+          ["arc", "integrate", "merge", parsed.data.name, "--checkpoint", parsed.data.checkpoint])
+        : undefined,
     ))}\n`);
     dependencies.setExitCode(1);
   }

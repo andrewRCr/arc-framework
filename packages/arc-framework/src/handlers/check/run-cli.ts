@@ -26,6 +26,7 @@ import { renderDeclaredChecks, renderNonPassingCheck } from "./run-output.js";
 import { readMachineCheckRunner } from "../../lib/checks/runner/machine-config.js";
 import { createCheckRunnerRequestControl, type CheckRunnerRequestControl } from "../../lib/checks/runner/request-control.js";
 import { retainedRunnerRemedy } from "./runner-recovery.js";
+import { newHeadElapsed } from "./new-head-measure.js";
 
 import { CheckIncrementInputSchema, CheckPreCommitInputSchema, CheckPrePushInputSchema, CheckGateInputSchema, CheckRunInputSchema,
   CheckSegmentInputSchema, CheckNewHeadInputSchema, type CheckScopeOptions, type CheckIncrementOptions } from "./request-input.js";
@@ -211,6 +212,7 @@ function parseRequestOptions(options: CheckScopeOptions, form: CheckForm) {
 }
 
 async function handleDeclaredRequest(options: CheckScopeOptions, interaction: InteractionContext, form: CheckForm, overrides: Partial<CheckHandlerDependencies> = {}): Promise<void> {
+  const startedAt = performance.now();
   const control = createCheckRunnerRequestControl();
   const reported = new Set<DeclaredCheckResult>();
   const onCheckResult = options.json || options.ci || options.dryRun || isCheckHookForm(form)
@@ -220,8 +222,27 @@ async function handleDeclaredRequest(options: CheckScopeOptions, interaction: In
       process.stdout.write(row);
       reported.add(check);
     };
-  const outcome = await runDeclaredCliRequest(options, interaction, form, control, overrides, onCheckResult);
-  report(await finishRunnerRequest(control, outcome), options.json === true, reported);
+  const outcome = withNewHeadElapsed(form, options, await finishRunnerRequest(control,
+    await runDeclaredCliRequest(options, interaction, form, control, overrides, onCheckResult)), startedAt);
+  report(outcome, options.json === true, reported,
+    { form: form.kind === "gate" ? `gate-${form.gate}` : form.kind,
+      dryRun: options.dryRun === true, scoped: scopeRequest(options) !== undefined });
+}
+
+/** a new-head result names the time from the command's entry to its result, taken once the request has finished */
+function withNewHeadElapsed(form: CheckForm, options: CheckScopeOptions, outcome: RunDeclaredChecksResult,
+  startedAt: number): RunDeclaredChecksResult {
+  if (form.kind !== "new-head" || outcome.kind === "error") return outcome;
+  const elapsed = newHeadElapsed({ elapsedMs: performance.now() - startedAt, dryRun: options.dryRun === true, result: outcome.result });
+  return elapsed === undefined ? outcome : { ...outcome, result: { ...outcome.result, elapsed } };
+}
+
+/** Run the ordinary unforced merge gate without emitting a separate command result. */
+export async function runMergeGate(cwd: string): Promise<RunDeclaredChecksResult> {
+  const control = createCheckRunnerRequestControl();
+  const interaction = { subprocess: { terminalPrompts: "forbidden", presenters: "forbidden", ambientStdin: "closed" } } as const;
+  const outcome = await runDeclaredCliRequest({}, interaction, { kind: "gate", gate: "merge" }, control, {}, undefined, cwd);
+  return finishRunnerRequest(control, outcome);
 }
 
 async function finishRunnerRequest(control: CheckRunnerRequestControl, outcome: RunDeclaredChecksResult): Promise<RunDeclaredChecksResult> {
@@ -230,9 +251,9 @@ async function finishRunnerRequest(control: CheckRunnerRequestControl, outcome: 
     message: [outcome.error.message, ...retained.map(retainedRunnerRemedy)].join("\n") } } : outcome;
 }
 
-async function runDeclaredCliRequest(options: CheckScopeOptions, interaction: InteractionContext, form: CheckForm,
+async function runDeclaredCliRequest(options: CheckScopeOptions, interaction: Pick<InteractionContext, "subprocess">, form: CheckForm,
   control: CheckRunnerRequestControl, overrides: Partial<CheckHandlerDependencies> = {},
-  onCheckResult?: (check: DeclaredCheckResult) => void): Promise<RunDeclaredChecksResult> {
+  onCheckResult?: (check: DeclaredCheckResult) => void, cwd = process.cwd()): Promise<RunDeclaredChecksResult> {
   const parsed = parseRequestOptions(options, form);
   if (!parsed.success) {
     return { kind: "error", exitCode: 2, error: { kind: "usage", code: "input.invalid", message: parsed.error.message } };
@@ -241,7 +262,7 @@ async function runDeclaredCliRequest(options: CheckScopeOptions, interaction: In
   const git = createGitExec(interaction.subprocess);
   let outcome: RunDeclaredChecksResult;
   try {
-    const root = (await git("git", ["rev-parse", "--show-toplevel"], { cwd: process.cwd() })).stdout;
+    const root = (await git("git", ["rev-parse", "--show-toplevel"], { cwd })).stdout;
     const inheritedIndex = process.env.GIT_INDEX_FILE;
     const hookSkip = isCheckHookForm(form) ? process.env.ARC_SKIP?.split(",").map(id => id.trim()).filter(Boolean) : undefined;
     const hookFixesFail = form.kind === "pre-commit"
@@ -270,8 +291,9 @@ async function runDeclaredCliRequest(options: CheckScopeOptions, interaction: In
   return outcome;
 }
 
-function report(outcome: RunDeclaredChecksResult, json: boolean, reported?: ReadonlySet<DeclaredCheckResult>): void {
-  const rendered = renderDeclaredChecks(outcome, json, reported);
+function report(outcome: RunDeclaredChecksResult, json: boolean, reported?: ReadonlySet<DeclaredCheckResult>,
+  request?: Parameters<typeof renderDeclaredChecks>[3]): void {
+  const rendered = renderDeclaredChecks(outcome, json, reported, request);
   if (outcome.kind === "error" && !json) process.stderr.write(rendered);
   else process.stdout.write(rendered);
   process.exitCode = outcome.exitCode;

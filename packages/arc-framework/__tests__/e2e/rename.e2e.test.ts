@@ -25,7 +25,10 @@ import {
   writeSubmissionBoundary,
 } from "../../src/lib/work-unit/submission-boundary-store.js";
 import { projectCandidateReviewBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import { readStoreRecord } from "../helpers/store/seed-store.js";
+import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
+import { candidateFixture } from "../helpers/store/tracked-write-fixture.js";
+import { recordReferences } from "../../src/lib/store/identity.js";
+import { serializeCandidateManagedRecord } from "../../src/lib/work-unit/candidate-attestation.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { readWorktreeMarker, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
@@ -682,8 +685,10 @@ describe("arc rename on the store", () => {
     const fixture = await storeFixture();
     const h = await startedWorkUnit(fixture, { spawned: false,
       taskList: "# Task List: old-name\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verification complete**\n" });
-    const attested = await runArcNoTty(["attest", "old-name", "--json"], h.checkout);
-    expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
+    await seedStore(h.checkout, SlugSchema.parse("test-user"), [{
+      reference: recordReferences["review/candidate"](h.meta.reference.owner),
+      content: serializeCandidateManagedRecord(candidateFixture("old-name")),
+    }]);
 
     const renamed = await runArcNoTty(["rename", "old-name", "new-name"], fixture.repo);
 

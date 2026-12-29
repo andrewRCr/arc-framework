@@ -2,9 +2,10 @@
 
 import { canonicalDigest, canonicalize } from "../../../../lib/kernel/index.js";
 import {
-  ApprovedDispositionRecordSchema,
+  LocalApprovedDispositionRecordSchema,
   currentApprovedDispositionNode,
   isExactDeliveryMemberBindingAdvance,
+  pendingHeldPassRemedy,
   type ApprovedDispositionRecord,
 } from "../../core/advisory-records.js";
 import { parseApprovedDispositionRecord } from "../../core/approved-disposition-codec.js";
@@ -101,6 +102,7 @@ function isDispositionSuccessorAdvance(
 function isPolicyProjectionAdvance(
   existing: ApprovedDispositionRecord,
   next: ApprovedDispositionRecord,
+  heldPassSaved: true | undefined,
 ): boolean {
   if (existing.currentDispositionSetId !== next.currentDispositionSetId
     || existing.approvedDispositionLineage.length !== next.approvedDispositionLineage.length) return false;
@@ -114,11 +116,13 @@ function isPolicyProjectionAdvance(
     ...record,
     approvedDispositionLineage: record.approvedDispositionLineage.map((node) => (
       node.approvedDisposition.dispositionSet.dispositionSetId === record.currentDispositionSetId
-        ? { ...node, responsePolicyRequest: null, policyProjectionPending: null }
+        ? { ...node, responsePolicyRequest: null, policyProjectionPending: null, heldPassPending: null }
         : node
     )),
   });
-  return canonicalize(withoutProjection(existing)) === canonicalize(withoutProjection(next));
+  if (canonicalize(withoutProjection(existing)) !== canonicalize(withoutProjection(next))) return false;
+  if (oldCurrent.heldPassPending === true && heldPassSaved !== true) throw new Error(pendingHeldPassRemedy);
+  return true;
 }
 
 /**
@@ -168,14 +172,15 @@ implements ApprovedDispositionRecordStore, ApprovedDispositionRecordIndex {
 
   async appendDispositionRecord(
     recordInput: ApprovedDispositionRecord,
+    heldPassSaved?: true,
   ): Promise<{ dispositionRecordRef: string }> {
-    const structurallyParsed = ApprovedDispositionRecordSchema.parse(recordInput);
+    const structurallyParsed = LocalApprovedDispositionRecordSchema.parse(recordInput);
     const approvedDispositionLineage = structurallyParsed.approvedDispositionLineage.map((node) => {
       const approvedDisposition = validateDispositionState(node.approvedDisposition);
       if (approvedDisposition.state !== "approved") throw new Error("disposition record requires approval");
       return { ...node, approvedDisposition };
     });
-    const record = ApprovedDispositionRecordSchema.parse({
+    const record = LocalApprovedDispositionRecordSchema.parse({
       ...structurallyParsed,
       approvedDispositionLineage,
     });
@@ -186,7 +191,7 @@ implements ApprovedDispositionRecordStore, ApprovedDispositionRecordIndex {
         const fixResponseAdvance = isFixResponseAdvance(existing, record);
         const deliveryMemberBindingAdvance = isExactDeliveryMemberBindingAdvance(existing, record);
         const successorAdvance = isDispositionSuccessorAdvance(existing, record);
-        const policyProjectionAdvance = isPolicyProjectionAdvance(existing, record);
+        const policyProjectionAdvance = isPolicyProjectionAdvance(existing, record, heldPassSaved);
         if (canonicalize(existing) !== canonicalize(record)
           && !fixResponseAdvance && !deliveryMemberBindingAdvance
           && !successorAdvance && !policyProjectionAdvance) {

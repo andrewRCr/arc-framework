@@ -77,7 +77,7 @@ describe("files other than Markdown", () => {
       status: "ok", result: { kind: "edit", base: entry.base, replaces: entry.inProgress?.replaces },
     });
     expect(await readOf("x\ny\nz\nw\n")).toEqual({ status: "ok", result: { kind: "edit", base: entry.base, replaces: entry.inProgress?.replaces } });
-    expect(counting.count({ operation: "history", input: { reference: document } })).toBe(1);
+    expect(counting.observations()).toEqual([{ operation: "history", input: { reference: document, through: { version: entry.base.version } } }]);
   });
 
   it("recognizes the replaced version as a revert of a recorded take-in while the laid version is unedited", async () => {

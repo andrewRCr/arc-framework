@@ -1,5 +1,5 @@
 /** Approved-fix extra-pass authority is captured once as an immutable native decision. */
-import type { ReviewDecisionPort, ReviewEvidencePort, ReviewOutcomePort, ReviewResponsePort, StoredReviewFact } from "../core/ports.js";
+import type { NativeReviewFactPorts, ReviewDecisionPort, ReviewEvidencePort, ReviewOutcomePort, ReviewResponsePort, StoredReviewFact } from "../core/ports.js";
 import { ReviewDecisionSchema, type ReviewDecision } from "../../../lib/store/kinds/review/decision/schema.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
@@ -9,7 +9,7 @@ import { conditionalPassFollowsProducer } from "../core/operation-state-schema.j
 import type { captureConditionalNextPassAuthorization } from "../lane-progress-conditional.js";
 
 /** Producer-bound capture request and one invocation's selected native ports. */
-interface NativeConditionalPassCaptureInput {
+interface NativeConditionalPassCaptureInput extends Pick<NativeReviewFactPorts, "readLaunchedPassProgress"> {
   capture: Parameters<typeof captureConditionalNextPassAuthorization>[1];
   outcomes: ReviewOutcomePort;
   evidence: ReviewEvidencePort;
@@ -23,10 +23,14 @@ export async function publishNativeConditionalPass(input: NativeConditionalPassC
   const { capture } = input;
   const authority = await new StoredReviewResultReader(input).readAuthority(capture.producerId);
   const { result } = authority;
+  const launched = result.admission.lineage.kind === "delivery-member" ? undefined
+    : await input.readLaunchedPassProgress?.(result.producerId);
+  const passesMatch = launched === undefined ? conditionalPassFollowsProducer(capture, result.admission.logicalPass)
+    : capture.exhaustedPassCount === launched.completedPasses && capture.nextPass === launched.next;
   if (capture.repositoryId !== result.repositoryId || capture.headSha !== result.target.headSha
     || capture.lane !== "standard"
     || canonicalize(capture.lineage) !== canonicalize(result.admission.lineage)
-    || !conditionalPassFollowsProducer(capture, result.admission.logicalPass)) {
+    || !passesMatch) {
     throw new Error("Conditional pass capture does not match its terminal producer; restore its original admission and retry.");
   }
   const decision = ReviewDecisionSchema.parse(createApprovedFixReviewDecision({ ...capture,

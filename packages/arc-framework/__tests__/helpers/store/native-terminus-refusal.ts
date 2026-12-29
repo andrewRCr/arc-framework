@@ -2,7 +2,6 @@
 import { createNativePublishedDeliveryFixture, seedNativeClosedDeliveryTasks } from "./native-delivery-refusal.js";
 import { handleReviewStatus, handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewTerminusAccept } from "../../../src/handlers/review.js";
 import { ReviewStatusCommandResultSchema } from "../../../src/scripts/review-gate/status.js";
-import { LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema } from "../../../src/scripts/review-gate/core/review-command-envelope.js";
 import { localReviewResult } from "../in-process-review.js";
 import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { projectPublicationBoundary } from "../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
@@ -11,6 +10,7 @@ import { recordPut } from "../../../src/lib/store/lifecycle-write.js";
 import { writeMetaState, writeMetaCurrentWorkflow } from "../../../src/lib/store/kinds/meta/writers.js";
 import { ArchiveQuarterSchema } from "../../../src/lib/kernel/index.js";
 import type { Store } from "../../../src/lib/store/contract.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema } from "../../../src/scripts/review-gate/core/review-local-continuations.js";
 
 /** Finish both member reviews, obtain the producer's offer, then complete its generation without a branch link. */
 export async function createNativeCompletedTerminusFixture() {
@@ -41,13 +41,13 @@ export async function createNativeCompletedTerminusFixture() {
       routingFacts: { contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "ordinary",
         ownership: "self", surfaceAuthority: "ordinary" } }),
     write: text => { output += text; }, setExitCode: () => {} }, undefined, invocation);
-    const prepared = LocalPrepareEnvelopeSchema.parse(JSON.parse(output));
+    const prepared = LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output));
     if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
     output = "";
     await handleReviewLocalAttest("-", { resolveRoot: () => h.cwd, readText: async () => JSON.stringify({
       ...localReviewResult(prepared.payload, `completed-member-${member}`, []), operationRef: prepared.payload.operationRef }),
     write: text => { output += text; }, setExitCode: () => {} }, undefined, invocation);
-    const attested = LocalAttestEnvelopeSchema.parse(JSON.parse(output));
+    const attested = LocalAttestCommandEnvelopeSchema.parse(JSON.parse(output));
     if (attested.state !== "attested-current") throw new Error(JSON.stringify(attested));
     precedingProducerId = prepared.payload.operationId;
   }

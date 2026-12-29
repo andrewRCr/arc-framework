@@ -1,6 +1,6 @@
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
-import { ReviewResolveEnvelopeSchema, type ReviewAdditionalPassAuthorization } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
+import type { ReviewAdditionalPassAuthorization } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import type { ReviewCeilingOverride } from "../../src/scripts/review-gate/policy/review-ceiling-override.js";
 import type { StandardReviewObligationProjection } from "../../src/scripts/review-gate/policy/standard-review-projection-schema.js";
 import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
@@ -41,7 +41,7 @@ import { ApprovedDispositionRecordSchema } from "../../src/scripts/review-gate/c
 import { createDispositionSet, proposeDispositionSet, approveDispositionState } from
   "../../src/scripts/review-gate/core/dispositions.js";
 import { bindReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
-import { createHostedAdmission, HostedRequestHandleSchema, HostedRequestResultSchema, type HostedRequestHandle } from "../../src/scripts/review-gate/hosted/request.js";
+import { createHostedAdmission, HostedRequestHandleSchema, type HostedRequestHandle } from "../../src/scripts/review-gate/hosted/request.js";
 import type { IncrementalReviewScope } from "../../src/scripts/review-gate/core/incremental-review-scope.js";
 import {
   createReviewRequirement,
@@ -64,7 +64,6 @@ import {
   recordLaneResponsePerformance,
 } from "../../src/scripts/review-gate/lane-progress.js";
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
-import { ChangeRequestResolveResultSchema } from "../../src/scripts/review-gate/change-request.js";
 import { ReviewStatusCommandResultSchema } from "../../src/scripts/review-gate/status.js";
 import {
   readErrandRoutedObligation,
@@ -76,6 +75,10 @@ import { runHandlerAt } from "../helpers/handler.js";
 import { runWithPath } from "../helpers/process-path.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
+import { HostedRequestCommandResultSchema } from "../../src/scripts/review-gate/hosted/hosted-continuations.js";
+import { ReviewResolvePrintedEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-continuations.js";
+import { ChangeRequestResolvePrintedResultSchema } from "../../src/scripts/review-gate/change-request-continuations.js";
 
 // Every Errand here is an in-repo identity ref, its reviews in the repository's own operation stores.
 useInRepoStoreForEach();
@@ -157,6 +160,7 @@ async function fixedErrand(options: FixedErrandOptions = {}) {
   await git(root, ["commit", "-m", "identity snapshot"]);
   await git(root, ["update-ref", "refs/arc/user/andrew/errands", "HEAD"]);
   const base = await git(root, ["rev-parse", "HEAD"]);
+  await git(root, ["update-ref", "refs/remotes/origin/main", base]);
   const baseTree = await git(root, ["rev-parse", "HEAD^{tree}"]);
   if (options.hostedAdmission === true) {
     const checkout = `${root}-errand`;
@@ -379,7 +383,7 @@ async function prepareErrandLocal(errand: LocalErrandFixture, coverageAdmission?
 }) {
   const { output, exitCodes } = await runErrandLocalPrepare(errand, coverageAdmission);
   expect(exitCodes, output.join("")).toEqual([]);
-  return LocalPrepareEnvelopeSchema.parse(JSON.parse(output.join("")));
+  return LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
 }
 
 async function runErrandLocalPrepare(errand: LocalErrandFixture, coverageAdmission?: {
@@ -433,6 +437,7 @@ async function localFirstErrand(sources: readonly string[]) {
   await writeFile(join(primary, slug), serializeTransientIdentityRecord(record));
   await git(primary, ["add", "."]); await git(primary, ["commit", "-m", "identity"]);
   await git(primary, ["update-ref", "refs/arc/user/andrew/errands", "HEAD"]);
+  await git(primary, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
   const root = `${primary}-errand`; roots.push(root);
   await git(primary, ["worktree", "add", "-b", branch, root, "HEAD"]);
   await writeFile(join(await git(root, ["rev-parse", "--git-common-dir"]), "info", "exclude"),
@@ -514,7 +519,7 @@ async function withErrandHost<T>(errand: { root: string; statusTarget: { headRef
   const body = ['case "$1:$2" in',
     `repo:view) printf '%s\\n' '{"nameWithOwner":"owner/repo"}' ;;`,
     `pr:list) printf '%s\\n' '${JSON.stringify(open ? [candidate] : [])}' ;;`,
-    "pr:checks) echo 'no required checks reported' >&2; exit 1 ;;",
+    "pr:checks) printf '%s\\n' '[{\"name\":\"merge-ok\",\"state\":\"SUCCESS\",\"bucket\":\"pass\"}]' ;;",
     `api:user) printf '%s\\n' '{"id":1}' ;;`,
     `api:repos/owner/repo/pulls/42) printf '%s\\n' '${JSON.stringify(pull)}' ;;`,
     `api:repos/owner/repo/branches/main) printf '%s\\n' '{}' ;;`,
@@ -919,7 +924,7 @@ describe("ordinary resolve next-pass records", () => {
         remedy: { argv: ["arc", "review", "hosted", "request", "-"],
           text: expect.stringMatching(/Drop `invocation` and submit the action otherwise unchanged to `arc review hosted request -`/u) } });
 
-      const requested = HostedRequestResultSchema.parse(JSON.parse(retried.stdout));
+      const requested = HostedRequestCommandResultSchema.parse(JSON.parse(retried.stdout));
       if (requested.state !== "requested") throw new Error(retried.stdout);
       const awaitAction = { ...requested.action, timeoutSeconds: 1, initialPollIntervalSeconds: 1 };
       const wait = (action: unknown) => runHandlerAt(errand.root, () => handleReviewHostedAwait("-", {
@@ -968,7 +973,8 @@ describe("ordinary resolve next-pass records", () => {
       const predecessor = await createRepositoryReviewResultReader(errand.publisher).readResult(errand.firstAttemptId);
       expect(await resolveErrandReview(errand, predecessor, 42)).toMatchObject({ exitCodes: [], result: {
         state: "ready", nextAction: "hosted-request",
-        payload: { sourceId: "codex-pr", pass: 2, maxPasses: 2, coverage: "complete", ceilingOverrideApplied: false },
+        passBudget: { completePasses: 1, ceiling: 2 },
+        payload: { sourceId: "codex-pr", pass: 2, coverage: "complete", ceilingOverrideApplied: false },
       } });
     });
   });
@@ -992,7 +998,7 @@ describe("ordinary resolve next-pass records", () => {
         state: "approval-required", payload: { consequence: { exhaustedPassCount: 2, nextPass: 3 } },
       } });
       if (open) expect(await errand.readStatus()).toMatchObject({ state: "approval-required",
-        detail: expect.stringContaining("used 1 complete standard-review passes") });
+        detail: expect.stringContaining("used 1 of 1 complete standard-review passes") });
     });
   });
 
@@ -1037,6 +1043,7 @@ describe("ordinary resolve next-pass records", () => {
     await git(errand.root, ["switch", "main"]);
     await writeFile(join(errand.root, "base-change.ts"), "export const baseChange = true;\n");
     await git(errand.root, ["add", "."]); await git(errand.root, ["commit", "-m", "advance base"]);
+    await git(errand.root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     await git(errand.root, ["switch", errand.errand.branch]);
     await git(errand.root, ["merge", "--no-edit", "main"]);
     const predecessor = await createRepositoryReviewResultReader(errand.publisher).readResult(errand.firstAttemptId);
@@ -1201,19 +1208,19 @@ describe("full Errand cadence", () => {
         state: "awaiting-change-request", nextAction: "open-change-request", payload: { waitingSources: ["codex-pr"] },
         diagnostics: expect.arrayContaining([{
           code: "source-awaits-change-request",
-          message: expect.stringMatching(/requires a pull request\. Once the pull request is open, run `arc review change-request resolve --head-ref <branch> --head-sha <sha>`.*arc review status --target <targetRef>.*review-hosted-request.*action unchanged\.$/u),
+          message: expect.stringMatching(/requires a pull request\. Open it with `arc review change-request open --head-ref <branch> --head-sha [0-9a-f]{40} --title-file <title-file> --body-file <body-file> --source codex-pr`; an Errand adds `-` and gives it this review request on stdin\. Follow the result's continuation to the first hosted request\.$/u),
         }]),
       } });
-    const diagnostic = ReviewResolveEnvelopeSchema.parse(waiting.result).diagnostics
+    const diagnostic = ReviewResolvePrintedEnvelopeSchema.parse(waiting.result).diagnostics
       .find(entry => entry.code === "source-awaits-change-request");
-    const command = /`arc review status --target <targetRef>(?: --source ([\w-]+))?`/u.exec(diagnostic?.message ?? "");
-    if (command === null) throw new Error(`expected a status command in: ${diagnostic?.message}`);
+    const command = /`arc review change-request open [^`]*--source ([\w-]+)`/u.exec(diagnostic?.message ?? "");
+    if (command === null) throw new Error(`expected the opening verb in: ${diagnostic?.message}`);
     const source = command[1];
     await withErrandHost(errand, true, async () => {
       const { headRef, headSha } = errand.statusTarget;
       const resolved = await runHandlerAt(errand.root, () => handleReviewChangeRequestResolve({ headRef, headSha }));
       expect(resolved.exitCode, resolved.stderr || resolved.stdout).toBe(0);
-      const changeRequest = ChangeRequestResolveResultSchema.parse(JSON.parse(resolved.stdout));
+      const changeRequest = ChangeRequestResolvePrintedResultSchema.parse(JSON.parse(resolved.stdout));
       expect(changeRequest.state).toBe("open");
       const status = await runHandlerAt(errand.root, () => handleReviewStatus({
         target: JSON.stringify(changeRequest.targetRef), ...(source === undefined ? {} : { source }),
@@ -1222,7 +1229,7 @@ describe("full Errand cadence", () => {
       const review = ReviewStatusCommandResultSchema.parse(JSON.parse(status.stdout));
       expect(review, status.stdout).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
         action: { provider: "codex-pr", coverage: "complete", target: { headSha, pullRequest: 42 } } });
-      expect(source).toBe(forced ? "codex-pr" : undefined);
+      expect(source).toBe("codex-pr");
       if (review.state !== "review-required" || review.nextAction !== "review-hosted-request") {
         throw new Error("expected the hosted successor action");
       }

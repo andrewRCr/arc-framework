@@ -1,31 +1,36 @@
 /** Native hosted defaults retain their selected owner through the produced await action. */
-import { RespondEnvelopeSchema } from "../../../src/scripts/review-gate/core/review-command-envelope.js";
 import { approveDispositionState } from "../../../src/scripts/review-gate/core/dispositions.js";
 import { createReviewCompositionContext } from "../../../src/scripts/review-gate/runtime/composition-context.js";
 import { createReviewEvidencePort } from "../../../src/lib/store/kinds/review/evidence/access.js";
 import { scriptRawGitExec } from "../../helpers/git-exec-fake.js";
 import { withReviewReport } from "../../fixtures/review-report-input.js";
-import { HostedAwaitCommandResultSchema } from "../../../src/scripts/review-gate/hosted/await.js";
+import { HostedAwaitPrintedResultSchema, HostedRequestCommandResultSchema } from "../../../src/scripts/review-gate/hosted/hosted-continuations.js";
 import { appendFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { handleReviewHostedRequest, handleReviewHostedAwait, handleReviewRespond, handleReviewHostedSettle, handleReviewResolve, handleReviewPrePublication } from "../../../src/handlers/review.js";
 import { createCandidateAttestation, createCandidateSubjectSnapshot } from "../../../src/lib/work-unit/candidate-attestation.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
-import { createStandardReviewReservation } from "../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import type { OwnerIdentity } from "../../../src/lib/store/identity.js";
+import { createSingletonStandardReviewReservation, createStandardReviewReservation } from "../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { recordReferences, type OwnerIdentity } from "../../../src/lib/store/identity.js";
+import { deriveReviewReadinessBinding } from "../../../src/lib/store/kinds/review/integration-boundary/readiness.js";
 import type { Store } from "../../../src/lib/store/contract.js";
 import { createDefaultStorePorts } from "../../../src/lib/store/default-ports.js";
 import { lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { createProjectIdentityReader } from "../../../src/lib/store/project-identity.js";
 import { TransientIdentityRecordSchema } from "../../../src/lib/errand/identity-record.js";
 import { createReviewHarness } from "../../helpers/store/review-harness.js";
-import { createReviewCheckout } from "../../helpers/store/review-checkout.js";
+import { createReviewCheckout, reviewBaseTipScript } from "../../helpers/store/review-checkout.js";
+import { seedHostedReviewLaunch } from "../../helpers/store/review-launch.js";
+import { recordOlderHostedAdmission } from "../../helpers/store/hosted-admission.js";
+import { deriveLocalReviewTarget } from "../../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { singletonPublicationLineage } from "../../../src/scripts/review-gate/runtime/singleton-publication.js";
+import { createHostedHandleFixture } from "../../fixtures/hosted-review.js";
 import { resolveReviewRouting } from "../../../src/scripts/review-gate/policy/routing.js";
 import { projectStandardReviewObligation } from "../../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewPolicy, ReviewPolicyCommandRequestSchema, projectReviewPolicyAttempt } from "../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { withReviewNextPassContext } from "../../fixtures/review-next-pass.js";
-import { HostedRequestEnvelopeSchema, HostedRequestResultSchema, hostedLaneAttemptId } from "../../../src/scripts/review-gate/hosted/request.js";
+import { HostedRequestEnvelopeSchema, hostedLaneAttemptId } from "../../../src/scripts/review-gate/hosted/request.js";
 import { createReviewDecisionPort } from "../../../src/lib/store/kinds/review/decision/access.js";
 import { reviewDecisionKey } from "../../../src/lib/store/kinds/review/decision/key.js";
 import { canonicalDigest } from "../../../src/lib/kernel/index.js";
@@ -39,6 +44,7 @@ import { ArchiveQuarterSchema, SlugSchema } from "../../../src/lib/kernel/index.
 import { nativeListingRefusal } from "../../fixtures/native-refusal.js";
 import { resolveWorktreeMarkerPath } from "../../../src/lib/git/worktree-marker.js";
 import { inRepoStore } from "../../helpers/store/in-repo-ports.js";
+import { printedRespond } from "../../helpers/printed-respond.js";
 
 // The locus probe runs as itself unless a case makes one call meet a store refusal from another checkout's records.
 const mocks = vi.hoisted(() => ({
@@ -63,7 +69,7 @@ beforeEach(async () => {
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 const head = "a".repeat(40), base = "b".repeat(40), branch = "chore/repair";
 
-async function fixture(workUnit = false, findings = false, threaded = false) {
+async function fixture(workUnit = false, findings = false, threaded = false, olderBoundary = false) {
   const h = createReviewHarness();
   const projectRecord = await h.seedProject(projectId);
   const record = TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand", slug: "repair",
@@ -71,10 +77,12 @@ async function fixture(workUnit = false, findings = false, threaded = false) {
     branch, state: "open", savedHead: null, changeRequest: null,
     createdAt: "2026-10-19T12:00:00Z", updatedAt: "2026-10-19T12:00:00Z" });
   if (record.kind !== "errand") throw new Error("Expected ordinary Errand");
-  const primary = workUnit ? await h.seedMeta("example", { branch: null }, { kind: "active" }, {
+  const primary = workUnit ? await h.seedMeta("example", { branch: null, design: ["spec-example.md"], taskList: "tasks-example.md" }, { kind: "active" }, {
     branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
   }) : await h.seedErrand(record);
   const checkout = await createReviewCheckout(h, { script: [
+    ...reviewBaseTipScript(base, [head]),
+    { match: ["fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "HEAD"], responses: [{ stdout: head }] },
     { match: ["rev-parse", "--verify", "HEAD^{commit}"], responses: [{ stdout: head }] },
     { match: ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main"], responses: [{ stdout: base }] },
@@ -118,7 +126,21 @@ async function fixture(workUnit = false, findings = false, threaded = false) {
     maxPasses: 2, attempts: [], errandVehicle: true, invocation: { mode: "force", sourceId: "codex-pr" } });
   const policy = resolveReviewPolicy(policyRequest);
   if (policy.state !== "ready" || policy.nextAction !== "hosted-request") throw new Error(JSON.stringify(policy));
-  if (workUnit) {
+  if (workUnit && !olderBoundary) {
+    const owner = primary.reference.owner;
+    if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
+    await h.seed(recordReferences["work-item/spec"](owner), "# Design\n");
+    await h.seed(recordReferences["work-item/task-list"](owner), "# Task List\n\n## Success Criteria\n");
+    const readiness = deriveReviewReadinessBinding({ singletonFacts: [], inFlight: [],
+      subjectOwner: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid } });
+    if (readiness.status !== "complete") throw new Error(readiness.condition);
+    const reservation = createSingletonStandardReviewReservation({ ownerUid: owner.uid, headSha: head,
+      repository: target.repository, sourceId: "codex-pr", sources: ["codex-pr"], obligation: projectStandardReviewObligation(routing.decision) });
+    await h.seed(recordReferences["review/integration-boundary"](owner), JSON.stringify({ schemaVersion: 3,
+      mode: "integration-boundary", workUnit: owner.name, headSha: head, ownerUid: owner.uid,
+      locus: "publication-claimed", readinessBinding: readiness.digest, reservation,
+      nextAction: { kind: "continue-publication", command: `git push origin ${branch}`, interactionText: "Continue publication." } }));
+  } else if (workUnit) {
     const subject = createCandidateSubjectSnapshot([]);
     const candidate = { schemaVersion: 1 as const, semanticsVersion: "candidate-attestation/v1" as const, subject,
       attestation: createCandidateAttestation({ workUnit: "example", subject, baseRevision: head, attestedBy: "test-user",
@@ -136,10 +158,12 @@ async function fixture(workUnit = false, findings = false, threaded = false) {
   const request = HostedRequestEnvelopeSchema.parse(workUnit
     ? { schemaVersion: 1, target, provider: "codex-pr", coverage: "complete" } : policy.action);
   let complete = false, resolved = false, requestNumber = 0;
-  let reply: string | null = null;
+  let reply: string | null = null, checkReads = 0;
   const hostedRunner: HostedProcessRunner = { run: async args => {
     const endpoint = args[1];
     let value: unknown;
+    // the required checks' first read names the repository, which this host does not serve
+    if (args[0] === "repo") checkReads += 1;
     if (args[0] !== "api") throw new Error(`Unexpected hosted command: ${args.join(" ")}`);
     if (endpoint === "user") value = { id: 123 };
     else if (endpoint === "repos/owner/repository/pulls/42") value = { number: 42, state: "open", merged: false, draft: false,
@@ -197,7 +221,7 @@ Reclassify the changed target before continuing.`,
       let output = "";
       await handleReviewPrePublication("example", { selfReview: "settled" }, { resolveRoot: () => checkout.cwd,
         write: text => { output += text; }, setExitCode: () => {} }, undefined, checkout);
-      return JSON.parse(output) as { error: { code: string; message: string } };
+      return JSON.parse(output) as { remedy: { stdin: unknown } };
     },
     removeProject: async () => { lifecycleSuccess(await h.store.write({ action: "remove", reference: projectRecord.reference,
       expected: projectRecord.version, provenance: { verb: "remove", lifecycleAction: "remove" } })); },
@@ -212,18 +236,47 @@ Reclassify the changed target before continuing.`,
     run: (bound?: { workItem?: OwnerIdentity }) => invoke(handleReviewHostedRequest, request, bound),
     runRequest: (input: unknown, bound?: { workItem?: OwnerIdentity }) => invoke(handleReviewHostedRequest, input, bound),
     dispatchedRequests: () => requestNumber,
+    checkReads: () => checkReads,
     settle: (input: unknown, bound?: { workItem?: OwnerIdentity; store?: Store }) => invoke(handleReviewHostedSettle, input, bound),
     awaitResult: (input: unknown, bound?: { workItem?: OwnerIdentity; store?: Store }) => invoke(handleReviewHostedAwait, input, bound) };
 }
 
 
+async function startOlderSingletonRequest(h: Awaited<ReturnType<typeof fixture>>) {
+  const workItem = h.primary.reference.owner;
+  if (workItem.type !== "work-item" || workItem.uid === undefined) throw new Error("Expected a design-unit generation");
+  const reviewTarget = await deriveLocalReviewTarget({ ...h, baseRef: "main", observedBaseTipSha: base, repositoryId: projectId });
+  const { admission: { requirement, lineage } } = createHostedHandleFixture({
+    repositoryId: projectId, reviewTarget, target: h.request.target, provider: h.request.provider,
+    lineage: singletonPublicationLineage(workItem.uid, head), standardReview: h.policyRequest.standardReview,
+  });
+  const { family } = createReviewCompositionContext({ ...h, workItem });
+  await recordOlderHostedAdmission(family.ports.inFlight, h.index, workItem, {
+    repositoryId: projectId, request: h.request, lineage, reviewTarget, requirement, actorIdentity: "123",
+    now: "2026-10-19T12:00:00Z",
+  });
+  return h.run();
+}
+
+it("directs an older singleton hosted request to pre-publication before dispatch", async () => {
+  const h = await fixture(true, false, false, true);
+  const read = h.store.read.bind(h.store);
+  h.store.read = input => {
+    if (input.reference.kind === "review/candidate") throw new Error("Unexpected Candidate read");
+    return read(input);
+  };
+  expect(await h.run()).toMatchObject({ error: { code: "invalid-input" },
+    remedy: { argv: ["arc", "review", "pre-publication", "example"] } });
+  expect(h.dispatchedRequests()).toBe(0);
+});
+
 it("continues a hosted request using the exact native await input emitted by pre-publication", async () => {
   const h = await fixture(true);
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   const pending = await h.pending();
   expect(pending, JSON.stringify(pending)).toMatchObject({ error: { code: "review-in-progress" } });
-  const emitted: unknown = JSON.parse(pending.error.message.split("Exact stdin request: ")[1]!.slice(0, -1));
+  const emitted = pending.remedy.stdin;
   expect(emitted).toMatchObject({ schemaVersion: 1, handle: requested.handle, operationRef: requested.operationRef });
   h.complete();
   expect(await h.awaitResult(emitted)).toMatchObject({ state: "clean", nextAction: "complete", operationRef: requested.operationRef });
@@ -232,7 +285,7 @@ it("continues a hosted request using the exact native await input emitted by pre
 
 it("waits up to the hosted limits for an over-limit await and names them outside the sealed result", async () => {
   const h = await fixture(true);
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   h.complete();
   const limited = await h.awaitResult({ ...requested.action, timeoutSeconds: 2_700, initialPollIntervalSeconds: 90 });
@@ -269,24 +322,25 @@ it.each([false, true])("checks the fresh hosted owner before grants or dispatch 
 it.each([false, true])("normalizes a retained former name on fresh hosted admission (work unit: %s)", async workUnit => {
   const h = await fixture(workUnit), selected = h.primary.reference.owner;
   const raw = await h.run({ workItem: { ...selected, name: SlugSchema.parse("former-name") } });
-  const requested = HostedRequestResultSchema.parse(raw);
+  const requested = HostedRequestCommandResultSchema.parse(raw);
   if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(raw));
   expect(parseNativeReviewOperationReference(requested.operationRef).workItem).toEqual(selected);
 });
 
-async function completedHostedPass(workUnit = false) {
+async function completedHostedPass(workUnit = false, retainLaunch = false) {
   const h = await fixture(workUnit);
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(workUnit ? await startOlderSingletonRequest(h) : await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   h.complete();
   expect(await h.awaitResult(requested.action)).toMatchObject({ state: "clean" });
+  if (retainLaunch) await seedHostedReviewLaunch(h.store, h.primary.reference.owner, requested.handle.admission, "2026-10-19T12:00:00Z");
   const additionalPassAuthorization = { target: h.request.target, lane: "standard" as const,
     precedingProducerId: hostedLaneAttemptId(requested.handle), completedPasses: 1, nextPass: 2 };
   return { ...h, additionalPassAuthorization };
 }
 
 it("refuses a completed indexed owner's fresh pass after slug reuse and admits it after selected-owner repair", async () => {
-  const h = await completedHostedPass(true), store = h.store;
+  const h = await completedHostedPass(true, true), store = h.store;
   lifecycleSuccess(await store.write({ action: "put", reference: h.primary.reference, expected: h.primary.version,
     content: h.primary.content, placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") },
     provenance: { verb: "archive", lifecycleAction: "archive" } }));
@@ -319,8 +373,8 @@ it("refuses a completed indexed owner's fresh pass after slug reuse and admits i
 });
 
 it("normalizes a former-name locator before a completed index admits the same owner's next pass", async () => {
-  const h = await completedHostedPass(true);
-  const raw = HostedRequestResultSchema.parse(await h.runRequest({ ...h.request,
+  const h = await completedHostedPass(true, true);
+  const raw = HostedRequestCommandResultSchema.parse(await h.runRequest({ ...h.request,
     additionalPassAuthorization: h.additionalPassAuthorization },
   { workItem: { ...h.primary.reference.owner, name: SlugSchema.parse("former-example") } }));
   expect(raw.state).toBe("requested");
@@ -328,8 +382,8 @@ it("normalizes a former-name locator before a completed index admits the same ow
   expect(parseNativeReviewOperationReference(raw.operationRef).workItem).toEqual(h.primary.reference.owner);
 });
 
-it.each([false, true])("records a hosted additional grant with the active identity and relays its reference (work unit: %s)", async workUnit => {
-  const h = await completedHostedPass(workUnit);
+it("records a hosted additional grant with the active identity and relays its reference for a partial Errand", async () => {
+  const h = await completedHostedPass();
   const request = { ...h.request, additionalPassAuthorization: h.additionalPassAuthorization };
   const raw = await h.runRequest(request, { workItem: h.primary.reference.owner });
   expect(raw, JSON.stringify(raw)).toMatchObject({ state: "requested", handle: { admission: { logicalPass: 2, actorIdentity: "123" } } });
@@ -347,19 +401,14 @@ it.each([false, true])("records a hosted additional grant with the active identi
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
 });
 
-it("refuses a native work unit's plain hosted request after its completed pass, and admits the next pass with its "
-  + "owner's additional-pass grant", async () => {
+it("refuses a singleton hosted request carrying an additional grant from an older producer", async () => {
   const h = await completedHostedPass(true);
   const version = lifecycleSuccess(await h.store.version());
-  expect(await h.runRequest(h.request)).toMatchObject({ error: {
-    message: "Hosted Candidate request no longer matches the fresh discharge position." } });
+  const raw = await h.runRequest({ ...h.request,
+    additionalPassAuthorization: { ...h.additionalPassAuthorization, completedPasses: 0 } });
+  expect(raw, JSON.stringify(raw)).toMatchObject({ error: { message: expect.stringContaining("older review") },
+    remedy: { text: expect.stringContaining("fresh review") } });
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
-  const granted = await h.runRequest({ ...h.request, additionalPassAuthorization: h.additionalPassAuthorization });
-  expect(granted, JSON.stringify(granted)).toMatchObject({ state: "requested", handle: { admission: { logicalPass: 2 } } });
-  const decisions = await createReviewDecisionPort(h.store, h.primary.reference.owner).list();
-  if (decisions.status !== "complete") throw new Error(decisions.reason);
-  expect(decisions.records.map(({ value }) => value.choice)).toMatchObject([{ kind: "extra-pass",
-    precondition: { kind: "additional", precedingProducerId: h.additionalPassAuthorization.precedingProducerId } }]);
 });
 
 it("refuses a missing hosted grant reference before fresh capacity and accepts its repaired judgment", async () => {
@@ -375,7 +424,7 @@ it("retains the stored Errand owner from hosted request through its actual await
   const h = await fixture();
   const raw = await h.run();
   expect(raw, JSON.stringify(raw)).toMatchObject({ state: "requested", nextAction: "await" });
-  const requested = HostedRequestResultSchema.parse(raw);
+  const requested = HostedRequestCommandResultSchema.parse(raw);
   if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(requested));
   expect(requested.action.operationRef).toBe(requested.operationRef);
   expect(parseNativeReviewOperationReference(requested.operationRef)).toEqual({ repositoryId: projectId,
@@ -390,7 +439,7 @@ it("retains the stored Errand owner from hosted request through its actual await
 it.each(["missing", "foreign-project", "bound-owner", "pending-owner", "malformed", "wrong-id"] as const)(
   "refuses a %s hosted await reference and succeeds after correction", async invalid => {
     const h = await fixture();
-    const requested = HostedRequestResultSchema.parse(await h.run());
+    const requested = HostedRequestCommandResultSchema.parse(await h.run());
     if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(requested));
     const reference = parseNativeReviewOperationReference(requested.operationRef);
     const other = await h.seedMeta("other");
@@ -423,7 +472,7 @@ it.each(["missing", "foreign-project", "bound-owner", "pending-owner", "malforme
 
 it("rejects native hosted locators at a repository root", async () => {
   const h = await fixture();
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   const store = inRepoStore(createDefaultStorePorts({ checkoutRoot: h.cwd, exec: h.exec }));
   expect(await h.awaitResult(requested.action, { store })).toMatchObject({ error: {
@@ -433,7 +482,7 @@ it("rejects native hosted locators at a repository root", async () => {
 
 it("retains a bound internal hosted owner without an input locator and publishes its locator", async () => {
   const h = await fixture();
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   h.complete();
   expect(await h.awaitResult({ schemaVersion: 1, handle: requested.handle }, { workItem: h.primary.reference.owner }))
@@ -452,7 +501,7 @@ it("names the ways to give a hosted request a vehicle and requests once the chec
 
 it("preserves hosted project-identity recovery before reference selection", async () => {
   const h = await fixture();
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   await h.removeProject();
   const input = { schemaVersion: 1, handle: requested.handle };
@@ -465,7 +514,7 @@ it("preserves hosted project-identity recovery before reference selection", asyn
 
 it("checks the indexed owner during request replay and retries with the matching owner", async () => {
   const h = await fixture();
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   const other = await h.seedMeta("other");
   expect(await h.run({ workItem: other.reference.owner })).toMatchObject({ error: {
@@ -476,7 +525,7 @@ it("checks the indexed owner during request replay and retries with the matching
 
 it("refuses another indexed owner and replays after index repair", async () => {
   const h = await fixture();
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   const saved = await h.index.read(projectId, h.request);
   if (saved === null) throw new Error("Expected produced owner index");
@@ -494,7 +543,7 @@ it("refuses another indexed owner and replays after index repair", async () => {
 
 it("passes over an owner-index entry written before the flip and indexes the request under its native owner", async () => {
   const earlier = await fixture();
-  if (HostedRequestResultSchema.parse(await earlier.run()).state !== "requested") throw new Error("Expected a request");
+  if (HostedRequestCommandResultSchema.parse(await earlier.run()).state !== "requested") throw new Error("Expected a request");
   const saved = await earlier.index.read(projectId, earlier.request);
   if (saved === null) throw new Error("Expected produced owner index");
   const h = await fixture();
@@ -506,16 +555,16 @@ it("passes over an owner-index entry written before the flip and indexes the req
   expect(await h.index.read(projectId, h.request)).toEqual(leftover);
   const raw = await h.run();
   expect(raw, JSON.stringify(raw)).toMatchObject({ state: "requested" });
-  const requested = HostedRequestResultSchema.parse(raw);
+  const requested = HostedRequestCommandResultSchema.parse(raw);
   expect(await h.index.read(projectId, h.request)).toMatchObject({ workItem: h.primary.reference.owner });
   expect(await h.run()).toEqual(requested);
 });
 
 it("retains a branch-linked Work Unit UID through default hosted continuation after slug reuse", async () => {
   const h = await fixture(true);
-  const raw = await h.run();
+  const raw = await startOlderSingletonRequest(h);
   expect(raw, JSON.stringify(raw)).toMatchObject({ state: "requested", nextAction: "await" });
-  const requested = HostedRequestResultSchema.parse(raw);
+  const requested = HostedRequestCommandResultSchema.parse(raw);
   if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(requested));
   expect(parseNativeReviewOperationReference(requested.operationRef).workItem).toEqual(h.primary.reference.owner);
   lifecycleSuccess(await h.store.write({ action: "put", reference: h.primary.reference, expected: h.primary.version,
@@ -530,10 +579,10 @@ it("retains a branch-linked Work Unit UID through default hosted continuation af
 
 it("publishes a native hosted source reference outside the sealed result identity", async () => {
   const h = await fixture();
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(requested));
   h.complete();
-  const result = HostedAwaitCommandResultSchema.parse(await h.awaitResult(requested.action));
+  const result = HostedAwaitPrintedResultSchema.parse(await h.awaitResult(requested.action));
   if (result.state !== "clean" || result.responseSourceRef === undefined) throw new Error(JSON.stringify(result));
   const snapshot = await createReviewCompositionContext({ ...h, workItem: h.primary.reference.owner }).family.ports.inFlight.readOperationSnapshot();
   if (snapshot.status !== "complete") throw new Error(JSON.stringify(snapshot));
@@ -547,14 +596,44 @@ it("publishes a native hosted source reference outside the sealed result identit
   expect(replay).toMatchObject({ responseSourceRef: result.responseSourceRef, hostedResultId: result.hostedResultId });
 });
 
+it("reads the waited head's checks again on a replayed sealed result and says they are unavailable", async () => {
+  const h = await fixture();
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
+  if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
+  h.complete();
+  const unavailable = { requiredChecks: "unavailable", requiredChecksDetail: expect.stringContaining("repo view"),
+    hostReview: { state: "unavailable" } };
+  expect(await h.awaitResult(requested.action)).toMatchObject({ state: "clean", ...unavailable });
+  const reads = h.checkReads();
+  expect(reads).toBeGreaterThan(0);
+  const snapshot = await createReviewCompositionContext({ ...h, workItem: h.primary.reference.owner }).family.ports.inFlight
+    .readOperationSnapshot();
+  if (snapshot.status !== "complete") throw new Error(JSON.stringify(snapshot));
+  expect(JSON.stringify(snapshot.records)).not.toContain("requiredChecks");
+  expect(await h.awaitResult(requested.action)).toMatchObject({ state: "clean", ...unavailable });
+  expect(h.checkReads()).toBeGreaterThan(reads);
+});
+
+it("returns a native pending wait's deadline and standing in the action its rerun takes", async () => {
+  const h = await fixture();
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
+  if (requested.state !== "requested" || requested.operationRef === undefined) throw new Error(JSON.stringify(requested));
+  const pending = await h.awaitResult({ ...requested.action, timeoutSeconds: 1, initialPollIntervalSeconds: 1 });
+  expect(pending).toMatchObject({ state: "pending", operationRef: requested.operationRef,
+    action: { operationRef: requested.operationRef, deadline: expect.any(String) },
+    wait: { pullRequest: 42, headSha: requested.handle.target.headSha, rerun: expect.any(String) } });
+  const { action, wait } = pending as { action: { deadline: string }; wait: { deadline: string } };
+  expect(action.deadline).toBe(wait.deadline);
+});
+
 async function hostedProposalFixture(threaded = false) {
   const h = await fixture(false, true, threaded);
-  const requested = HostedRequestResultSchema.parse(await h.run());
+  const requested = HostedRequestCommandResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   h.complete();
   const raw = await h.awaitResult(requested.action);
   expect(raw, JSON.stringify(raw)).toMatchObject({ state: "findings" });
-  const result = HostedAwaitCommandResultSchema.parse(raw);
+  const result = HostedAwaitPrintedResultSchema.parse(raw);
   if (result.state !== "findings" || result.responseSourceRef === undefined) throw new Error(JSON.stringify(result));
   const request = withReviewReport({ schemaVersion: 1,
     source: { kind: "hosted", attemptRef: result.responseSourceRef },
@@ -633,7 +712,7 @@ it("reads an ended hosted source after its working state is pruned", async () =>
 
 async function approvedHostedResponseFixture(threaded: boolean) {
   const h = await hostedProposalFixture(threaded);
-  const proposal = RespondEnvelopeSchema.parse(await h.respond(h.request));
+  const proposal = printedRespond(await h.respond(h.request));
   if (proposal.state !== "awaiting-approval") throw new Error(JSON.stringify(proposal));
   const approved = approveDispositionState({ proposed: proposal.payload.proposal, approvedBy: "test-user",
     approvedAt: new Date().toISOString() });
@@ -667,6 +746,17 @@ async function hostedSettlementFixture() {
     reply: "The verified finding is deferred to a separate repair." };
   return { ...h, settlementRequest: request, approved };
 }
+
+it("refuses settlement from an older approval on a full Errand", async () => {
+  const h = await hostedSettlementFixture();
+  await appendFile(join(h.cwd, ".arc", "system", "arc-config.yml"), "branch.protection: full\n");
+  const evidence = createReviewEvidencePort(h.store, h.primary.reference.owner);
+  const before = await evidence.read(h.approved.dispositionSet.dispositionSetId);
+  const result = await h.settle(h.settlementRequest);
+  expect(result, JSON.stringify(result)).toMatchObject({ error: { message: expect.stringContaining("older review") },
+    remedy: { text: expect.stringContaining("fresh review") } });
+  expect(await evidence.read(h.approved.dispositionSet.dispositionSetId)).toEqual(before);
+}, 30_000);
 
 it("settles a produced native hosted source through the default handler and replays it", async () => {
   const h = await hostedSettlementFixture();

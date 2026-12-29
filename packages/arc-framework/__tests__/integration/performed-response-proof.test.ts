@@ -28,6 +28,7 @@ async function fixture() {
   await git("add", ".");
   await git("commit", "-m", "base");
   const base = await git("rev-parse", "HEAD");
+  await git("update-ref", "refs/remotes/origin/main", base);
   const baseTree = await git("rev-parse", "HEAD^{tree}");
   await git("checkout", "-b", "feat/example");
   await writeFile(join(cwd, "source.txt"), "unfixed contribution\n");

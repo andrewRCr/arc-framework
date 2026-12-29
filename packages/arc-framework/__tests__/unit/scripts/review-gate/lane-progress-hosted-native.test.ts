@@ -6,12 +6,15 @@ import { createHostedHandleFixture, createHostedTerminalAttemptFixture } from ".
 import { RepositoryGitCommonStatePublisher } from "../../../../src/lib/git-common-state.js";
 import { createReviewOutcomePort } from "../../../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewEvidencePort } from "../../../../src/lib/store/kinds/review/evidence/access.js";
+import { reviewLaunchRequestId } from "../../../../src/lib/store/kinds/review/launch/request-id.js";
 import { requestHostedReview, type HostedRequestOutcome } from "../../../../src/scripts/review-gate/hosted/request.js";
 import { awaitHostedReview } from "../../../../src/scripts/review-gate/hosted/await.js";
 import { recordHostedRequestAdmission, acknowledgeHostedRequest, resolveHostedAwaitResult, recordHostedAwaitAttempt } from
   "../../../../src/scripts/review-gate/lane-progress-hosted-request.js";
 import { HostedRequestOwnerIndex } from "../../../../src/scripts/review-gate/hosts/local/hosted-request-owner-index.js";
 import { readStandardPassCounts } from "../../../../src/scripts/review-gate/runtime/lane-pass-counts.js";
+import { selectHostedLaunchPolicyProgress } from "../../../../src/scripts/review-gate/runtime/hosted-launch-admission.js";
+import { firstAdmissibleHostedSource } from "../../../../src/scripts/review-gate/policy/hosted-reservation-admission.js";
 import { recordHostedRequestConclusion } from "../../../../src/scripts/review-gate/lane-progress-hosted-settlement.js";
 import { ReviewInFlightRecordSchema } from "../../../../src/scripts/review-gate/core/in-flight-state-schema.js";
 import { laneProgressOperationId } from "../../../../src/scripts/review-gate/lane-progress.js";
@@ -103,6 +106,28 @@ it("publishes a failed request's reason without a handle and replays that conclu
   expect(await h.outcomes.read(key)).toEqual(stored);
   expect(await h.publisher.list({ root: "review-gate", namespace: "operations" })).toEqual([]);
 });
+
+it.each(["rate-limited", "transient-unavailable"] as const)(
+  "admits the next launched reviewer on the same pass after %s", async kind => {
+    const h = await hostedReview();
+    const { template: first } = h;
+    const { repositoryId, lineage, logicalPass } = first.admission;
+    const unavailable = await h.dispatch({ kind });
+    expect(unavailable).toMatchObject({ state: kind, nextAction: "try-next-source" });
+    const requestId = reviewLaunchRequestId({ kind: "hosted", hostedAdmissionId: first.admission.admissionId,
+      logicalPass, retryGeneration: 0 });
+    const second = createHostedHandleFixture({ repositoryId, lineage, provider: "codex-pr", logicalPass });
+    const request = { schemaVersion: 1 as const, provider: second.provider, target: second.target, coverage: "complete" as const };
+    const admitted = await recordHostedRequestAdmission(h.operations, { repositoryId, lineage, request,
+      reviewTarget: second.admission.reviewTarget, requirement: second.admission.requirement,
+      actorIdentity: second.admission.actorIdentity, now: h.now(), authorizeCapacity: async ({ progress }) => {
+        if (progress === null) throw new Error("Expected retained lane progress");
+        const selected = selectHostedLaunchPolicyProgress(progress, new Set([requestId]));
+        expect(selected.completedPasses).toBe(0);
+        expect(firstAdmissibleHostedSource({ sources: [first.provider, second.provider] }, selected.attempts)).toBe(second.provider);
+      } });
+    expect(admitted).toMatchObject({ state: "admitted", admission: { sourceId: "codex-pr", logicalPass } });
+  });
 
 it("admits hosted logical pass three after a complete and incremental verdict while retaining one complete pass", async () => {
   const h = await hostedReview(), repositoryId = h.template.admission.repositoryId;

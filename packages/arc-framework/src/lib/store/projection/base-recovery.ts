@@ -1,6 +1,8 @@
 /** Base-stamp recovery: the base a file whose stamp was lost merges from, found by content, reading `history` sparingly. */
+import { isDeepStrictEqual } from "node:util";
 import { diffComm } from "node-diff3";
-import type { HistoryEntry, Store } from "../contract.js";
+import type { HistoryEnd, HistoryEntry, Store } from "../contract.js";
+import { isHistoryEnd } from "../history-end.js";
 import { sameReference, type RecordReference, type RecordVersion } from "../identity.js";
 import type { StoreResult } from "../refusal.js";
 import { gitBlobId, type ObjectFormat } from "./blob-id.js";
@@ -8,10 +10,10 @@ import type { RecordEntry } from "./index-schema.js";
 
 import { unfinishedRecordingRefusal } from "./recording-state.js";
 
-/** One command's `history` answers, one per record, shared with the worktrees its fan-out visits. */
+/** one command's `history` answers, whole or partial, shared with the worktrees its fan-out visits */
 export interface HistoryMemo {
-  /** The record's whole `history`, read once until its entry is dropped. */
-  read(reference: RecordReference): Promise<StoreResult<HistoryEntry[]>>;
+  /** the record's `history`, read once until its entry is dropped: whole, or down to the state the caller looks for */
+  read(reference: RecordReference, through?: HistoryEnd): Promise<StoreResult<HistoryEntry[]>>;
   /** Drop the record's entry, as a landed write's read-back does, so the next read takes its history afresh. */
   drop(reference: RecordReference): void;
 }
@@ -22,20 +24,30 @@ export interface HistoryMemo {
  * @returns An empty memo.
  */
 export function createHistoryMemo(store: Pick<Store, "history">): HistoryMemo {
-  // Each entry is the store's whole answer, never one patched with a later write, so a drop is the only update.
-  let answers: { reference: RecordReference; answer: Promise<StoreResult<HistoryEntry[]>> }[] = [];
+  // each entry is the store's own answer, never one patched with a later write, so a drop is the only update
+  let answers: HeldHistory[] = [];
   return {
-    read(reference) {
-      const held = answers.find((candidate) => sameReference(candidate.reference, reference));
-      if (held !== undefined) return held.answer;
-      const answer = store.history({ reference });
-      answers.push({ reference, answer });
+    async read(reference, through) {
+      for (const held of answers.filter((candidate) => sameReference(candidate.reference, reference))) {
+        const answer = await held.answer;
+        if (answer.status === "refused" ? isDeepStrictEqual(held.through, through) : servesHistoryRead(answer.result, held.through, through)) return answer;
+      }
+      const answer = store.history({ reference, ...through === undefined ? {} : { through } });
+      answers.push({ reference, through, answer });
       return answer;
     },
     drop(reference) {
       answers = answers.filter((held) => !sameReference(held.reference, reference));
     },
   };
+}
+
+interface HeldHistory { reference: RecordReference; through: HistoryEnd | undefined; answer: Promise<StoreResult<HistoryEntry[]>> }
+
+/** a whole history serves every read, and an answer that missed its own state is whole. a partial one serves a search it reaches. */
+function servesHistoryRead(entries: readonly HistoryEntry[], held: HistoryEnd | undefined, wanted: HistoryEnd | undefined): boolean {
+  const reaches = (end: HistoryEnd): boolean => entries.some((entry) => isHistoryEnd(entry, end));
+  return held === undefined || !reaches(held) || wanted !== undefined && reaches(wanted);
 }
 
 /** What recovery reads: the file's content and its entry, and how to reach what the entry names. */

@@ -252,7 +252,7 @@ describe("local review member preparation", () => {
       }));
     });
 
-    it("keeps the admitted rubric through receipt settlement and rechecks a changed diff base", async () => {
+    it("keeps the admitted rubric through settlement and observes the new base for an authorized pass", async () => {
       const context = fixture();
       const prepared = await prepareLocalReview(request, context.dependencies);
       if (prepared.state !== "ready") throw new Error("expected a prepared local review");
@@ -292,7 +292,9 @@ describe("local review member preparation", () => {
       });
       context.deriveTarget.mockResolvedValue(changedTarget);
       context.validatePolicyAdmission.mockResolvedValue({ state: "ready", pass: 2, coverageAdmission: { requestedCoverage: "complete" as const } });
-      const fresh = await prepareLocalReview(request, context.dependencies);
+      const fresh = await prepareLocalReview({ ...request, policyJudgment: { additionalPassAuthorization: {
+        headSha: state.target.headSha, precedingProducerId: state.operationId, completedPasses: 1, nextPass: 2,
+      } } }, context.dependencies);
       expect(fresh).toMatchObject({
         state: "ready",
         payload: { target: changedTarget },

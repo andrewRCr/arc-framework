@@ -26,7 +26,7 @@ import {
   rerunDevCommand,
 } from "./lib/dev-check.js";
 import { reviewRequestAction } from "./lib/command-input/review-request-action.js";
-import { withInteractionContext } from "./lib/command-input/interaction-context.js";
+import { bindReviewCommandCheckout, withInteractionContext } from "./lib/command-input/interaction-context.js";
 import { isDecomposeMachineReadableInvocation } from "./lib/work-unit/decompose-command-routing.js";
 import { throwCheckParserResult, writeCheckParserDiagnostic } from "./lib/checks/usage.js";
 import type { InitOptions } from "./handlers/init.js";
@@ -99,6 +99,7 @@ import type {
 } from "./handlers/integration.js";
 import type {
   ReviewPrePublicationOptions,
+  ReviewChangeRequestOpenOptions,
   ReviewChangeRequestResolveOptions,
   ReviewMergeMethodResolveOptions,
   ReviewChecksAwaitOptions,
@@ -113,6 +114,9 @@ import type {
   ReleaseSetupUninstallOptions,
   ReleaseSetupVerifyOptions,
 } from "./commands/release.js";
+
+/** a reading-first result's `--json` option: the same exit status, and its JSON on stdout even for a refusal */
+const RESULT_JSON_HELP = "Print the one JSON result in place of the reading";
 
 const program = new Command();
 configureArcHelp(program);
@@ -573,6 +577,7 @@ program
   .option("--action <action>", "Override meta `Next Action` (default: the publication boundary's own pointer)")
   .option("--allow-advisories", "Retain every surfaced advisory-only reconcile finding and enter review")
   .option("--json", "Emit the typed publication-resume boundary as JSON")
+  .option("--criteria-result <file | ->", "The publication ask's returned criteria result and the Owner's approval as JSON")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
     async (context, slug: string | undefined, opts: PublishOptions) => {
@@ -598,8 +603,9 @@ integrateCmd.action(() => {
 integrateCmd
   .command("checkpoint <name>")
   .description("Compose one typed integration-readiness verdict")
+  .option("--json", RESULT_JSON_HELP)
   .action(withInteractionContext(
-    { machineReadable: () => true },
+    { machineReadable: () => true, readsFirst: true },
     async (context, name: string, opts: IntegrationCheckpointOptions) => {
       await (await import("./handlers/integration.js")).handleIntegrationCheckpoint(name, opts, context);
     },
@@ -609,8 +615,9 @@ integrateCmd
   .command("merge <name>")
   .description("Execute one approved integration checkpoint and merge its exact head")
   .requiredOption("--checkpoint <handle>", "Opaque checkpoint handle returned by integrate checkpoint")
+  .option("--json", RESULT_JSON_HELP)
   .action(withInteractionContext(
-    { machineReadable: () => true },
+    { machineReadable: () => true, readsFirst: true },
     async (context, name: string, opts: IntegrationMergeOptions) => {
       await (await import("./handlers/integration.js")).handleIntegrationMerge(name, opts, context);
     },
@@ -622,7 +629,7 @@ program
     "Withdraw an Integrating design unit back to Active (defaults to the current design unit); closes its open PR",
   )
   .option("--keep-pr", "Convert the PR to a draft instead of closing it")
-  .option("--task <task>", "Return to an exact reopened task instead of Candidate preparation")
+  .option("--task <task>", "Return to an exact reopened task instead of the reads or Candidate preparation")
   .action(withInteractionContext(
     {},
     async (context, slug: string | undefined, opts: ReopenOptions) => {
@@ -929,7 +936,7 @@ errand
 errand
   .command("merge <slug> <input>")
   .description("Merge one exact approved Errand target through the typed terminal operation")
-  .option("--json", "Emit the typed terminal result")
+  .option("--json", RESULT_JSON_HELP)
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
     async (context, slug: string, input: string, opts: ErrandMergeOptions) => {
@@ -971,6 +978,8 @@ errand
   .option("--floor <floor>", "Which floor the errand crossed: derivation | scale (required)")
   .option("--priority <priority>", "Design unit priority for the minted meta")
   .option("--class <class>", "Design unit Class for the minted meta")
+  .option("--keep-fixes <ids>", "Keep the named approved fixes as work for the unit (JSON array)")
+  .option("--withdraw-fixes <ids>", "Withdraw the named approved fixes (JSON array)")
   .option("--confirm-foreign-generation <generation>", "Confirm the exact foreign Errand generation")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(
@@ -1000,8 +1009,9 @@ baseCmd
   .description("Merge one checkpointed base revision append-only")
   .requiredOption("--expected-base <oid>", "Exact base revision approved by the checkpoint")
   .requiredOption("--expected-head <oid>", "Exact Candidate head approved by the checkpoint")
+  .option("--json", RESULT_JSON_HELP)
   .action(withInteractionContext(
-    { machineReadable: () => true },
+    { machineReadable: () => true, readsFirst: true },
     async (context, opts: BaseMergeOptions) => {
       await (await import("./handlers/base.js")).handleBaseMerge(opts, context);
     },
@@ -1950,36 +1960,56 @@ const reviewCmd = program
   .command("review")
   .description("Resolve and execute review workflows");
 
-reviewCmd
+const changeRequestCmd = reviewCmd
   .command("change-request")
-  .description("Exact-head change-request operations")
+  .description("Exact-head change-request operations");
+
+changeRequestCmd
   .command("resolve")
-  .description("Resolve the host disposition for one exact head as JSON")
+  .description("Resolve the host disposition for one exact head")
   .requiredOption("--head-ref <branch>", "Proposed branch name")
   .requiredOption("--head-sha <oid>", "Exact Git object ID for the proposed head")
   .option("--require-remote", "Require the remote branch to match the exact head")
-  .addOption(new Option("--json").hideHelp())
-  .on("option:json", rejectUnsupportedReviewOutputJson)
+  .option("--json", RESULT_JSON_HELP)
   .action(withInteractionContext(
-    { machineReadable: () => true },
+    { machineReadable: () => true, readsFirst: true },
     async (context, options: ReviewChangeRequestResolveOptions) => {
       await (await import("./handlers/review.js")).handleReviewChangeRequestResolve(options, context);
     },
   ));
 
+changeRequestCmd
+  .command("open")
+  .description("Open, reopen or reuse the change request for one exact head")
+  .usage("--head-ref <branch> --head-sha <oid> --title-file <path> --body-file <path> [--source <id>...] [file | -]")
+  .argument("[input]", "An Errand's review request file, or - for stdin")
+  .requiredOption("--head-ref <branch>", "Proposed branch name")
+  .requiredOption("--head-sha <oid>", "Exact Git object ID for the proposed head")
+  .requiredOption("--title-file <path>", "File holding the one-line pull request title")
+  .requiredOption("--body-file <path>", "File holding the pull request body")
+  .option("--source <source-id>", "Reserved review source the opened request's first hosted review carries; repeatable",
+    (value: string, previous?: string[]) => [...(previous ?? []), value])
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext(
+    { machineReadable: () => true, readsFirst: true },
+    async (context, input: string | undefined, options: ReviewChangeRequestOpenOptions) => {
+      await (await import("./handlers/review.js")).handleReviewChangeRequestOpen(input, options, context);
+    },
+  ));
+
 reviewCmd
   .command("status")
-  .description("Resolve exact-target review, check, and base status as JSON")
+  .description("Resolve exact-target review, check, and base status")
   .option("--target <target-ref>", "JSON targetRef emitted by review change-request resolve")
   .option("--work-unit <slug>", "Resolve the live stacked-delivery review continuation")
   .option("--ceiling-override <override>", "Exact JSON consequence approving one additional review pass")
   .option("--additional-pass <authorization>", "Exact JSON Owner authorization for review after convergence")
   .option("--coverage <coverage>", "Requested review coverage (complete or incremental; hosted sources require complete)")
   .option("--source <source-id>", "Explicit standard-review source for this status invocation")
-  .addOption(new Option("--json").hideHelp())
-  .on("option:json", rejectUnsupportedReviewOutputJson)
+  .option("--local-code-reader-unavailable", "State that the local code reader cannot run a later read")
+  .option("--json", RESULT_JSON_HELP)
   .action(withInteractionContext(
-    { machineReadable: () => true },
+    { machineReadable: () => true, readsFirst: true },
     async (context, options: ReviewStatusOptions) => {
       await (await import("./handlers/review.js")).handleReviewStatus(options, context);
     },
@@ -2031,7 +2061,7 @@ reviewCmd
   .command("checks")
   .description("Required status-check operations")
   .command("await")
-  .description("Await required checks on one exact pull-request head as JSON")
+  .description("Await required checks on one exact pull-request head")
   .requiredOption("--repository <owner/repo>", "Exact repository coordinates")
   .requiredOption("--pull-request <number>", "Pull-request number")
   .requiredOption("--head-sha <oid>", "Exact 40-hex pull-request head")
@@ -2041,52 +2071,65 @@ reviewCmd
     "--poll-interval-ms <milliseconds>",
     "Initial polling interval; a longer one polls every 60000 (default: review.checks_await_initial_poll_interval_seconds)",
   )
-  .addOption(new Option("--json").hideHelp())
-  .on("option:json", rejectUnsupportedReviewOutputJson)
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, options: ReviewChecksAwaitOptions) => {
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, options: ReviewChecksAwaitOptions) => {
     await (await import("./handlers/review.js")).handleReviewChecksAwait(options, {}, context);
   }));
 
-reviewCmd.command("adversarial").description("Record approved adversarial passes").command("record")
-  .description("Record one approved adversarial pass as JSON")
+reviewCmd.command("stop")
+  .description("Offer or record an Owner-accepted review stop")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, reviewRequestAction("review-adversarial-record-request",
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, reviewRequestAction("review-stop-request",
+    async (input, context) => (await import("./handlers/review-stop.js")).handleReviewStop(input, {}, context))));
+
+reviewCmd.command("launch")
+  .description("Record the bound inputs of one review launch")
+  .usage("[file | -] [--schema]")
+  .argument("[input]", "Versioned JSON request file, or - for stdin")
+  .option("--schema", "Print the registered public request schema bundle")
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, reviewRequestAction("review-launch-request",
+    async (input, context) => (await import("./handlers/review-launch.js")).handleReviewLaunch(input, {}, context))));
+
+reviewCmd.command("adversarial").description("Record approved adversarial passes").command("record")
+  .description("Record one approved adversarial pass")
+  .usage("[file | -] [--schema]")
+  .argument("[input]", "Versioned JSON request file, or - for stdin")
+  .option("--schema", "Print the registered public request schema bundle")
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, reviewRequestAction("review-adversarial-record-request",
     async (input, context) => (await import("./handlers/review-adversarial.js")).handleReviewAdversarialRecord(input, {}, context))));
 
 reviewCmd.command("lane").description("Read review lineage history").command("read")
-  .description("Read lineage rejections and standard-lane facts as JSON")
+  .description("Read lineage rejections and standard-lane facts")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, reviewRequestAction("review-lane-read-request",
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, reviewRequestAction("review-lane-read-request",
     async (input, context) => (await import("./handlers/review.js")).handleReviewLaneRead(input, {}, context))));
 
 reviewCmd
   .command("readiness")
-  .description("Validate exact-head lifecycle readiness as JSON")
+  .description("Validate exact-head lifecycle readiness")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, reviewRequestAction("review-readiness-request",
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, reviewRequestAction("review-readiness-request",
     async (input, context) => (await import("./handlers/review.js")).handleReviewReadiness(input, {}, context))));
 
 reviewCmd
   .command("resolve")
-  .description("Resolve the next configured review-policy action as JSON")
+  .description("Resolve the next configured review-policy action")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin; required unless --schema is selected")
-  .option("--schema", "Print the request schema and referenced definitions; use without request input")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
+  .option("--schema", "Print the request and result schemas; use without request input")
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
     if (opts.schema === true) {
       (await import("./handlers/review.js")).handleReviewRequestSchema("review-resolve-request", input);
       return;
@@ -2100,7 +2143,7 @@ const hostedCmd = reviewCmd
 
 hostedCmd
   .command("request")
-  .description("Request one hosted pull-request review as JSON")
+  .description("Request one hosted pull-request review")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .addHelpText(
@@ -2108,9 +2151,8 @@ hostedCmd
     "\nContinuation:\n  Submit the emitted action unchanged to `arc review hosted await -`.\n",
   )
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
     if (opts.schema === true) {
       (await import("./handlers/review.js")).handleReviewRequestSchema("review-hosted-request-request", input);
       return;
@@ -2120,7 +2162,7 @@ hostedCmd
 
 hostedCmd
   .command("await")
-  .description("Await one requested hosted pull-request review as JSON")
+  .description("Await one requested hosted pull-request review")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .addHelpText(
@@ -2128,9 +2170,8 @@ hostedCmd
     "\nPending continuation:\n  Submit the emitted action unchanged to this command.\n",
   )
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
     if (opts.schema === true) {
       (await import("./handlers/review.js")).handleReviewRequestSchema("review-hosted-await-request", input);
       return;
@@ -2140,13 +2181,12 @@ hostedCmd
 
 hostedCmd
   .command("settle")
-  .description("Reply to and resolve one hosted review finding as JSON")
+  .description("Reply to and resolve one hosted review finding")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
     if (opts.schema === true) {
       (await import("./handlers/review.js")).handleReviewRequestSchema("review-hosted-settle-request", input);
       return;
@@ -2156,7 +2196,7 @@ hostedCmd
 
 hostedCmd
   .command("dismiss")
-  .description("Dismiss one review service's settled change-request review as JSON")
+  .description("Dismiss one review service's settled change-request review")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .addHelpText(
@@ -2164,9 +2204,8 @@ hostedCmd
     "\nInput:\n  The open pull request's exact head and one blocking review as `arc review status` reports it.\n",
   )
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, async (_context, input: string | undefined, opts: { schema?: boolean }) => {
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (_context, input: string | undefined, opts: { schema?: boolean }) => {
     if (opts.schema === true) {
       (await import("./handlers/review.js")).handleReviewRequestSchema("review-hosted-dismiss-request", input);
       return;
@@ -2193,13 +2232,12 @@ const localReviewCmd = reviewCmd
 
 localReviewCmd
   .command("prepare")
-  .description("Derive and prepare one immutable local review as JSON")
+  .description("Derive and prepare one immutable local review")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
     if (opts.schema === true) {
       (await import("./handlers/review.js")).handleReviewRequestSchema("review-local-prepare-request", input);
       return;
@@ -2209,13 +2247,12 @@ localReviewCmd
 
 localReviewCmd
   .command("attest")
-  .description("Attest one normalized local review result as JSON")
+  .description("Attest one normalized local review result")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
     if (opts.schema === true) {
       (await import("./handlers/review.js")).handleReviewRequestSchema("review-local-attest-request", input);
       return;
@@ -2229,9 +2266,8 @@ localReviewCmd
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
     if (opts.schema === true) {
       (await import("./handlers/review.js")).handleReviewRequestSchema("review-local-cancel-request", input);
       return;
@@ -2241,13 +2277,12 @@ localReviewCmd
 
 localReviewCmd
   .command("resume")
-  .description("Resume one durable local review as JSON")
+  .description("Resume one durable local review")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
     if (opts.schema === true) {
       (await import("./handlers/review.js")).handleReviewRequestSchema("review-local-resume-request", input);
       return;
@@ -2257,13 +2292,12 @@ localReviewCmd
 
 reviewCmd
   .command("respond")
-  .description("Prepare, persist, or withdraw one source-bound review disposition or continuation as JSON")
+  .description("Prepare, persist, or withdraw one source-bound review disposition or continuation")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
     if (opts.schema === true) {
       (await import("./handlers/review.js")).handleReviewRequestSchema("review-respond-request", input);
       return;
@@ -2282,13 +2316,12 @@ reviewCmd.command("report").description("Render a findings report from supplied 
 
 reviewCmd
   .command("reduce")
-  .description("Reduce one durable review operation as JSON")
+  .description("Reduce one durable review operation")
   .usage("[file | -] [--schema]")
   .argument("[input]", "Versioned JSON request file, or - for stdin")
   .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, input: string | undefined, opts: { schema?: boolean }) => {
     if (opts.schema === true) {
       (await import("./handlers/review.js")).handleReviewRequestSchema("review-reduce-request", input);
       return;
@@ -2298,7 +2331,7 @@ reviewCmd
 
 reviewCmd
   .command("pre-publication <name>")
-  .description("Resolve one design unit's typed pre-publication review procedure as JSON")
+  .description("Resolve one design unit's typed pre-publication review procedure")
   .option("--self-review <state>", "Report completed author self-review: settled")
   .option("--change-set <file | ->", "Change-set routing facts as JSON; omitted routes as unestablished")
   .option(
@@ -2306,10 +2339,10 @@ reviewCmd
     "Standard-lane scope, source invocation, pass grants, and Owner-accepted stop as JSON",
   )
   .option("--resume <token>", "Replay the exact prior pre-publication judgment inputs")
-  .addOption(new Option("--json").hideHelp())
-  .on("option:json", rejectUnsupportedReviewOutputJson)
+  .option("--criteria-result <file | ->", "A clean criteria read's returned result as JSON, recorded on publication's approval")
+  .option("--json", RESULT_JSON_HELP)
   .action(withInteractionContext(
-    { machineReadable: () => true },
+    { machineReadable: () => true, readsFirst: true },
     async (context, name: string, options: ReviewPrePublicationOptions) => {
       await (await import("./handlers/review.js")).handleReviewPrePublication(name, options, {}, context);
     },
@@ -2348,7 +2381,17 @@ program.hook("postAction", async () => {
   process.exitCode = 1;
 });
 
-registerProjectionHooks(program, { mint: async input => (await import("./handlers/projection-stub.js")).mintProjectionStub(input) });
+registerProjectionHooks(program, {
+  mint: async input => (await import("./handlers/projection-stub.js")).mintProjectionStub(input),
+  bindNativeStore: async (action, checkout) => {
+    const path = formatCommandPath(action).slice(program.name().length + 1);
+    if (!path.startsWith("review ") && path !== "publish" && !path.startsWith("integrate ") && path !== "errand merge") {
+      return undefined;
+    }
+    return bindReviewCommandCheckout(action, checkout,
+      path.startsWith("review ") || path.startsWith("integrate ") || action.opts<{ json?: boolean }>().json === true);
+  },
+});
 
 // --- Entry ---
 

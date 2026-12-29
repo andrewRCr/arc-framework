@@ -32,7 +32,7 @@ export const EMPTY_CONFIG_VALIDATION_PASS_LINES = [
   "PASS  session.init_pull.base: [absent, default: prompt]",
   "PASS  sync.auto_pull: [absent, default: false]",
   "PASS  archive.cadence: [absent, default: with-integration]",
-  "PASS  storage.track_design_docs: [absent, default: specs]",
+  "PASS  storage.track_design_docs: [absent, default: none]",
   "PASS  layout.active: [absent, default: nested]",
   "PASS  review.standard_sources entry is a standard source",
 ] as const;

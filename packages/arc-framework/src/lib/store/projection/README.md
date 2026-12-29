@@ -141,10 +141,11 @@ Otherwise the base is the candidate with the fewest lines changed in a line diff
 non-blank line with: the content the last persisted write-back took in, the index's version, and the five newest
 versions, a tie going to that content and then the newer version. Content sharing no non-blank line with any candidate
 takes an empty base. A stored version goes to the store as the expected version; a kept copy and the empty base merge in
-the checkout. `history` is read through a memo the command holds, one whole answer per record until a landed write
-drops it. Where `history` refuses `state-unresolvable`, recovery pulls nothing and chooses between the index's version
-and the content taken in alone: a kept copy where it shares a non-blank line with the file, a version the write landed,
-being the older base, and otherwise the index's version.
+the checkout. `history` is read through a memo the command holds. A search for one version, or for the content a stamp
+names, may read only the newest versions down to it; the memo keeps each answer, whole or partial, for the searches it
+can serve until a landed write drops them. Where `history` refuses `state-unresolvable`, recovery pulls nothing and
+chooses between the index's version and the content taken in alone: a kept copy where it shares a non-blank line with
+the file, a version the write landed, being the older base, and otherwise the index's version.
 
 `guardProjectionIgnores` also requires a regular `.arc/user/.npmignore` containing only blank/comment lines and at
 least one literal `*` line. Managed ignore setup creates it exclusively when absent, retains accepted contents and
@@ -437,12 +438,14 @@ that record, is installed and confirmed or withheld on that record's own basis. 
 a lease another checkout's command holds, leaving publication to that command.
 
 `desired-paths.ts` places each visible record at the path the layout addresses commands use, binding lifecycle
-placement to the checkout's own and in-flight folders under its claim, view, and `layout.active`; `selection-plan.ts`
-plans the paths its caller's filter governs from the complete active inventory. `settings.ts` records the destination
-settings a completed layout acknowledged. `reprojection.ts` reconciles a changed view setting, identity, claim, or
-`layout.active` under a durable retry flag, acknowledging the new settings only once every arrival they bring is
-confirmed. `inventory.ts` reads each projected family once at the materialization's state and reports an incomplete
-listing rather than reading its missing records as removed.
+placement to the checkout's own and in-flight folders under its claim, view, and `layout.active`. A checkout's own item
+is the one its marker names, by UID where the marker holds one and otherwise by slug and kind, so an Errand and a design
+unit that share a slug each keep to their own folder. `selection-plan.ts` plans the paths its caller's filter governs
+from the complete active inventory. `settings.ts` records the destination settings a completed layout acknowledged.
+`reprojection.ts` reconciles a changed view setting, identity, claim, or `layout.active` under a durable retry flag,
+acknowledging the new settings only once every arrival they bring is confirmed. `inventory.ts` reads each projected
+family once at the materialization's state and reports an incomplete listing rather than reading its missing records as
+removed.
 
 `path-holders.ts` settles a live path that several owners sharing a slug want. The owner the index binds there keeps it,
 unless a complete inventory shows that owner gone; with none bound, the lowest UID takes it, so every new checkout

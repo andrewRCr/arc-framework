@@ -5,27 +5,30 @@ import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifec
 import { createClashDouble } from "../helpers/store/clash-double.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
-import { attestStorePublication } from "../helpers/store/publication-fixture.js";
+import { seedReadySingletonPublication } from "../helpers/store/publication-fixture.js";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { renderMetaFile } from "../../src/lib/store/kinds/meta/writers.js";
+import { verificationTaskList } from "../fixtures/verification-task.js";
 
 async function fixture(second: boolean, verb = "") {
   const f = await repairCliFixture(), h = createLifecycleHarness();
   const repository = randomUUID();
   await h.seed(recordReferences["project-registry/identity"](OwnerIdentitySchema.parse({ type: "project", name: "project", uid: repository })), "{}");
   if (verb === "") { await h.seedMeta("first-dependency"); await h.seedMeta("other-dependency"); }
-  const first = await h.seedMeta("first", verb === "" ? { dependsOn: ["first-dependency"] } : {});
-  const other = await h.seedMeta("other", verb === "" ? { dependsOn: ["other-dependency"] } : {});
+  const first = await h.seedMeta(second || verb !== "publish" ? "first" : "example",
+    verb === "" ? { dependsOn: ["first-dependency"] } : verb === "publish" ? { taskList: "tasks-example.md" } : {});
+  const other = await h.seedMeta(!second || verb !== "publish" ? "other" : "example",
+    verb === "" ? { dependsOn: ["other-dependency"] } : verb === "publish" ? { taskList: "tasks-example.md" } : {});
   const primary = second ? other : first, owner = primary.reference.owner;
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected the checkout owner's UID");
   const store = createClashDouble(h.store, { slug: "example", holders: [first.reference, other.reference] });
   if (verb === "publish") {
-    const live = lifecycleSuccess(await store.read({ reference: primary.reference }));
-    await attestStorePublication({ ...f, ...h, store, live, name: "example", repository });
+    await h.seed(recordReferences["work-item/task-list"](owner), verificationTaskList("x"));
+    await seedReadySingletonPublication({ ...f, ...h, live: primary, name: "example", repository });
   }
   if (verb === "reopen") {
     lifecycleSuccess(await h.store.write({ ...recordPut(primary, { content: renderMetaFile(owner.name,

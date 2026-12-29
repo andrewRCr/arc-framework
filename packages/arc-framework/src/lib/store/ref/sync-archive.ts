@@ -2,7 +2,7 @@
 
 import { canonicalize } from "../../kernel/canonical/canonical-json.js";
 import type { StoreRefusal, StoreResult } from "../refusal.js";
-import { archivedFolders, type ArchivedFolder } from "./archive-read.js";
+import { archivedFolders, archiveMetadataObjects, type ArchivedFolder } from "./archive-read.js";
 import { findArchiveRootOccupant } from "./archive-root-occupancy.js";
 import { projectRefTreeEntry } from "./entry-path.js";
 import { ownerPrimaryReference } from "./archive-refresh.js";
@@ -22,7 +22,7 @@ export async function mergeArchiveTree(context: RefBackendContext, ref: string, 
   const base = await syncRefMergeBase(context, local, incoming);
   const tips = new Map([["local", local], ["incoming", incoming], ...base ? [["base", base] as const] : []]);
   const trees = await readRefTrees(context, tips);
-  const objects = await readBatchObjects(context, [...new Set([...trees.values()].flatMap((entries) => entries.map(({ oid }) => oid)))]);
+  const objects = await readBatchObjects(context, archiveMetadataObjects(trees.values()));
   const sides: ArchiveSides = { base: new Map(), local: new Map(), incoming: new Map() };
   for (const key of tips.keys()) {
     const entries = trees.get(key);

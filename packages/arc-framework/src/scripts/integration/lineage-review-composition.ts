@@ -9,6 +9,11 @@ import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { RepositoryGitCommonStatePublisher } from "../../lib/git-common-state.js";
 import { createRawGitExec } from "../../lib/io-context.js";
 import { FrontlineReviewWorkError, namesRetiredReviewWork } from "../../lib/store/kinds/review/stored-frontline.js";
+import { readStopsWithFixWithdrawals, stopNamesCodeFixSet } from "../../lib/store/kinds/review/decision/accepted-stop.js";
+import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../../lib/store/kinds/review/launch/access.js";
+import { reviewOutcomeLaunchRequestId } from "../../lib/store/kinds/review/launch/request-id.js";
+import { createReviewResponsePort } from "../../lib/store/kinds/review/evidence-root-selection/responses.js";
+import { composeReviewDispositionRecord } from "../../lib/store/kinds/review/evidence/composed-record.js";
 import { readCandidateRecord } from "../../lib/store/kinds/review/candidate/access.js";
 import { candidateReviewResponses } from "../../lib/work-unit/candidate-attestation.js";
 import {
@@ -165,7 +170,7 @@ function createLineageReviewContext(options: ReviewInvocationInput) {
  * operation is unavailable cannot be placed in any span and is left out when it is unrelated.
  *
  * @param options - The repository root and its Git boundary.
- * @returns A composer memoized per work unit, approved head, and checkpoint-validated base.
+ * @returns A composer for the work unit, approved head, and checkpoint-validated base
  */
 export function createLineageReviewComposer(options: ReviewInvocationInput): (
   workUnit: string,
@@ -174,9 +179,7 @@ export function createLineageReviewComposer(options: ReviewInvocationInput): (
 ) => Promise<LineageReviewComposition> {
   const { input, store: reviewRecordStore, publisher, dispositionIndex, operationStore, resultReader } =
     createLineageReviewContext(options);
-  const compositions = new Map<string, Promise<LineageReviewComposition>>();
-
-  const compose = async (
+  return async (
     workUnit: string,
     approvedHead: string,
     approvedBase: string,
@@ -192,7 +195,7 @@ export function createLineageReviewComposer(options: ReviewInvocationInput): (
       baseBranch,
       record,
       exec: input.exec,
-      rawExec: createRawGitExec(input.cwd),
+      rawExec: input.reads?.rawExec() ?? createRawGitExec(input.cwd),
       target: { revision: approvedHead, currentBase: approvedBase },
     });
     if (effective.state !== "current" || effective.recognizedTarget.revision !== approvedHead) {
@@ -246,14 +249,33 @@ export function createLineageReviewComposer(options: ReviewInvocationInput): (
       composeApprovedSettlementAction({ approved, source, origin, fixTarget }));
     return { dispositionIds: scoped.map(([dispositionId]) => dispositionId), actions };
   };
+}
 
-  return (workUnit, approvedHead, approvedBase) => {
-    const key = `${workUnit} ${approvedHead} ${approvedBase}`;
-    let value = compositions.get(key);
-    if (value === undefined) {
-      value = compose(workUnit, approvedHead, approvedBase);
-      compositions.set(key, value);
-    }
-    return value;
-  };
+/** compose the unit's responses to launched looks using the selected approval branch */
+export async function composeSingletonSettlement(options: ReviewInvocationInput, approvedHead: string):
+Promise<LineageReviewComposition> {
+  const { input, publisher, store, workItem } = createLineageReviewContext(options);
+  if (workItem?.type !== "work-item" || workItem.uid === undefined) throw new Error("Select the exact design unit.");
+  const [launches, responses] = await Promise.all([
+    listLiveReviewLaunches(store, workItem), createReviewResponsePort(store, workItem).list(),
+  ]);
+  const requestIds = reviewLaunchRequestIds(launches.map(launch => launch.value));
+  if (requestIds.size === 0) return { dispositionIds: [], actions: [] };
+  const withdrawals = await readStopsWithFixWithdrawals({ store, owner: workItem, repositoryId: await input.projectId() });
+  const approved = responses.outcomes.flatMap(({ value: outcome }) => {
+    if (!requestIds.has(reviewOutcomeLaunchRequestId(outcome) ?? "")) return [];
+    const evidence = responses.evidence.map(record => record.value).filter(record =>
+      record.dispositionSet.producerId === outcome.attemptId && record.binding?.kind === "singleton");
+    if (evidence.length === 0) return [];
+    const record = composeReviewDispositionRecord(outcome, evidence, workItem);
+    if (record.source.kind === "frontline") throw new FrontlineReviewWorkError("unit");
+    const { dispositionSet } = currentApprovedDispositionNode(record).approvedDisposition;
+    const fixes = dispositionSet.findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId);
+    if (withdrawals.some(stop => stopNamesCodeFixSet(stop, "withdrawals", dispositionSet.dispositionSetId, fixes))) return [];
+    return [{ approved: record, source: record.source, origin: outcome.target }];
+  }).sort((left, right) => left.approved.currentDispositionSetId.localeCompare(right.approved.currentDispositionSetId));
+  if (approved.length === 0) return { dispositionIds: [], actions: [] };
+  const fixTarget = await deriveApprovedSettledTarget(input, publisher, approvedHead);
+  return { dispositionIds: approved.map(({ approved }) => approved.currentDispositionSetId),
+    actions: approved.map(record => composeApprovedSettlementAction({ ...record, fixTarget })) };
 }

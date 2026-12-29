@@ -10,6 +10,7 @@ import type { ReviewScopeMode } from "../../src/scripts/review-gate/core/review-
 import { LocalForwardReviewReceiptStore } from "../../src/scripts/review-gate/hosts/local/receipt-store.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { readLocalReviewReceipts } from "../../src/scripts/review-gate/runtime/local-outcome-receipts.js";
+import { LocalPrepareRequestSchema } from "../../src/scripts/review-gate/runtime/local-prepare-request.js";
 import { resolveLocalReviewInvocation } from "../../src/scripts/review-gate/runtime/local-review-invocation.js";
 import { answeredStatements, evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
@@ -18,6 +19,8 @@ import {
   approvedRejection,
   continuation,
   invoke,
+  launchSizing,
+  localPrepareRequest,
   prepareLocal,
   seedReviewWorkUnit,
   type LocalPreparePayload,
@@ -27,7 +30,7 @@ import { cleanupTempDir, createTempRepo, git, runArcWithStdin } from "./helpers.
 
 const REVIEW_TIMEOUT_MS = 60_000;
 const ACCEPTED_AT = "2026-12-10T18:00:00Z";
-const ATTEST = ["review", "local", "attest", "-"];
+const ATTEST = ["review", "local", "attest", "-", "--json"];
 const FIX_NOTE = "Keep the retry loop around the read.";
 const PREFERRED_FIX = evaluatorDisclosure({ given: [{ kind: "preferred-fixes", note: FIX_NOTE }] });
 const FINDING = { findingId: "finding-1", severity: "major", locus: "reviewed.txt:1", evidenceUrlOrId: "review:finding-1" };
@@ -174,6 +177,64 @@ async function startReview(withIntermediateCommit = false, scopeMode?: ReviewSco
   return pendingReview(root, await prepareLocal(root, undefined, undefined, scopeMode), scopeMode);
 }
 
+it("requires contributor disclosures for a launch that selects chunks", async () => {
+  const root = await createTempRepo("arc-evaluator-launch-scope-");
+  onTestFinished(() => cleanupTempDir(root));
+  await seedReviewWorkUnit(root, false, true);
+  const sizing = await invoke(root, ["review", "changeset", "resolve", "-"],
+    { schemaVersion: 1, forLaunch: true, scopeSelection: { mode: "chunked" } });
+  const request = { ...localPrepareRequest(), launch: {
+    schemaVersion: 1, ...launchSizing(sizing), scope: "chunked", purpose: "follow-up", criteriaReaderUnavailable: true,
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:reviewed.txt", deviation: null }],
+  } };
+  const args = ["review", "local", "prepare", "-", "--json"];
+  const prepared = await invoke(root, args, request);
+  expect(prepared).toMatchObject({ state: "ready", nextAction: "launch-review" });
+  const replay = await prepareLocal(root);
+  expect(replay).toEqual(prepared.payload);
+  const review = await pendingReview(root, replay);
+  const stopped = await invoke(root, ATTEST, { ...operation(replay), result: report(replay, "aggregate", evaluatorDisclosure()) });
+  expect(stopped).toMatchObject({
+    state: "disclosure-missing", nextAction: "complete-disclosure",
+    payload: { condition: expect.stringContaining("the aggregate names no report of its own pass as assigned") },
+  });
+  await review.expectUnchanged();
+  await pendingReview(root, replay, "chunked");
+  await expectRecording(root, replay, report(replay, "aggregate", {
+    statements: answeredStatements({ otherReviews: [{ name: "chunk-report.md", origins: ["assigned"], samePassRunId: "chunk" }] }),
+    contributors: [{ reviewRunId: "chunk", statements: answeredStatements() }],
+  }), null);
+}, REVIEW_TIMEOUT_MS);
+
+it("refuses a launch scope that conflicts with the lane judgment", async () => {
+  const parsed = LocalPrepareRequestSchema.safeParse({ ...localPrepareRequest(),
+    launch: { schemaVersion: 1, purpose: "follow-up", marks: [], scope: "chunked" },
+    policyJudgment: { scopeMode: "whole-target" },
+  });
+  expect(parsed.success).toBe(false);
+});
+
+it("gives the same stop when either local prepare input reports the reader missing", async () => {
+  const root = await createTempRepo("arc-evaluator-unavailable-");
+  onTestFinished(() => cleanupTempDir(root));
+  await seedReviewWorkUnit(root, false, true);
+  const sized = await invoke(root, ["review", "changeset", "resolve", "-"], { schemaVersion: 1, forLaunch: true });
+  const launch = { schemaVersion: 1, ...launchSizing(sized), purpose: "follow-up", criteriaReaderUnavailable: true,
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:reviewed.txt", deviation: null }] };
+  const request = { ...localPrepareRequest(), launch };
+  const args = ["review", "local", "prepare", "-", "--json"];
+  for (const unavailable of [
+    { ...localPrepareRequest(), localCodeReaderUnavailable: true },
+    { ...request, localCodeReaderUnavailable: true },
+    { ...request, launch: { ...launch, localCodeReaderUnavailable: true } },
+  ]) {
+    expect(await invoke(root, args, unavailable)).toMatchObject({
+      state: "unavailable", payload: { laterRead: { kind: "accepted-stop" } },
+    });
+  }
+  expect(await invoke(root, args, request)).toMatchObject({ state: "ready" });
+}, REVIEW_TIMEOUT_MS);
+
 describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the %s", (route) => {
   if (route === "in-repo store") useInRepoStoreForEach();
 
@@ -259,7 +320,7 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
       `test-user accepted this result at ${ACCEPTED_AT}.`, accepted);
     expect(attested.disclosureLine).toContain(`the author's preferred fixes ("${FIX_NOTE}")`);
 
-    const reduced = await invoke(root, ["review", "reduce", "-"], operation(prepared));
+    const reduced = await invoke(root, ["review", "reduce", "-", "--json"], operation(prepared));
     expect(reduced).toMatchObject({
       state: "findings", nextAction: "respond",
       payload: { responseSource: { kind: "attested-local", receiptRef: attested.receiptRef } },
@@ -301,12 +362,12 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
     expect(attested.disclosureLine).toMatch(/^Contributor seam was directed to session-chunk-summary\.md /u);
 
     expect(await git(root, ["status", "--porcelain"])).toBe("");
-    await expect(invoke(root, ["review", "local", "resume", "-"], operation(prepared))).resolves.toMatchObject({
+    await expect(invoke(root, ["review", "local", "resume", "-", "--json"], operation(prepared))).resolves.toMatchObject({
       state: "review-complete", nextAction: "reduce",
       payload: { receiptRef: attested.receiptRef, disclosureLine: attested.disclosureLine },
     });
     expect(await git(root, ["status", "--porcelain"])).toBe("");
-    await expect(invoke(root, ["review", "reduce", "-"], operation(prepared))).resolves.toMatchObject({
+    await expect(invoke(root, ["review", "reduce", "-", "--json"], operation(prepared))).resolves.toMatchObject({
       state: "advisory-complete", nextAction: "none",
       payload: { disclosureLine: attested.disclosureLine },
     });
@@ -318,7 +379,7 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
     const result = report(prepared, "first-operation", PREFERRED_FIX);
     const accepted = acceptance(await separationStop(first, result));
 
-    await expect(invoke(root, ["review", "local", "cancel", "-"], operation(prepared)))
+    await expect(invoke(root, ["review", "local", "cancel", "-", "--json"], operation(prepared)))
       .resolves.toMatchObject({ state: "cancelled", nextAction: "rerun-review" });
     const replacement = await prepareLocal(root);
     expect(replacement.operationId).not.toBe(prepared.operationId);
@@ -340,45 +401,54 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
       acceptance(digest, "someone-else"));
   }, REVIEW_TIMEOUT_MS);
 
-  it.each(["a work branch commit", "the base branch advancing"] as const)(
-    "records nothing when the target moved by %s before acceptance", async (change) => {
-      const baseMoves = change === "the base branch advancing";
-      const review = await startReview(baseMoves);
-      const { root, prepared } = review;
-      const result = report(prepared, "stale-acceptance", PREFERRED_FIX);
-      const accepted = acceptance(await separationStop(review, result));
-      const { target } = prepared;
+  it("records nothing when the target moved by a work branch commit before acceptance", async () => {
+    const review = await startReview();
+    const { root, prepared } = review;
+    const result = report(prepared, "stale-acceptance", PREFERRED_FIX);
+    const accepted = acceptance(await separationStop(review, result));
+    const { target } = prepared;
 
-      if (baseMoves) {
-        const ancestor = await git(root, ["log", "-1", "--format=%H", "--", "common.txt"]);
-        await git(root, ["branch", "-f", target.baseRef, ancestor]);
-      } else {
-        await writeFile(join(root, "reviewed.txt"), "a later change\n");
-        await git(root, ["add", "reviewed.txt"]);
-        await git(root, ["commit", "-m", "advance work head"]);
-      }
-      const headSha = await git(root, ["rev-parse", "HEAD"]);
-      const diffBaseSha = await git(root, ["merge-base", target.baseRef, "HEAD"]);
-      if (baseMoves) {
-        expect(headSha).toBe(target.headSha);
-        expect(diffBaseSha).not.toBe(target.diffBaseSha);
-      } else {
-        expect(headSha).not.toBe(target.headSha);
-        expect(diffBaseSha).toBe(target.diffBaseSha);
-      }
+    await writeFile(join(root, "reviewed.txt"), "a later change\n");
+    await git(root, ["add", "reviewed.txt"]);
+    await git(root, ["commit", "-m", "advance work head"]);
+    const headSha = await git(root, ["rev-parse", "HEAD"]);
+    const diffBaseSha = await git(root, ["merge-base", target.baseRef, "HEAD"]);
+    expect(headSha).not.toBe(target.headSha);
+    expect(diffBaseSha).toBe(target.diffBaseSha);
 
-      const stale = await invoke(root, ATTEST, { ...operation(prepared), result, acceptance: accepted });
-      expect(stale).toMatchObject({
-        state: "stale-target", nextAction: "prepare-current-target",
-        payload: {
-          receiptRecorded: false, attemptedTarget: target,
-          currentTarget: { headSha, diffBaseSha, targetId: expect.any(String) },
-        },
-      });
-      expect(stale.payload).not.toHaveProperty("receiptRef");
-      expect(stale.payload).not.toHaveProperty("disclosureLine");
-      await review.expectUnchanged();
-    }, REVIEW_TIMEOUT_MS);
+    const stale = await invoke(root, ATTEST, { ...operation(prepared), result, acceptance: accepted });
+    expect(stale).toMatchObject({
+      state: "stale-target", nextAction: "prepare-current-target",
+      payload: {
+        receiptRecorded: false, attemptedTarget: target,
+        currentTarget: { headSha, diffBaseSha, targetId: expect.any(String) },
+      },
+    });
+    expect(stale.payload).not.toHaveProperty("receiptRef");
+    expect(stale.payload).not.toHaveProperty("disclosureLine");
+    await review.expectUnchanged();
+  }, REVIEW_TIMEOUT_MS);
+
+  it("records the current attestation when the remote base advances before acceptance", async () => {
+    const review = await startReview(true);
+    const { root, prepared } = review;
+    const result = report(prepared, "base-advance-acceptance", PREFERRED_FIX);
+    const accepted = acceptance(await separationStop(review, result));
+    const { target } = prepared;
+
+    const ancestor = await git(root, ["log", "-1", "--format=%H", "--", "common.txt"]);
+    const remote = await git(root, ["config", "--get", `branch.${target.baseRef}.remote`]);
+    const remoteUrl = await git(root, ["remote", "get-url", remote]);
+    const localBase = await git(root, ["rev-parse", `refs/heads/${target.baseRef}`]);
+    await git(root, ["push", remoteUrl, `${ancestor}:refs/heads/${target.baseRef}`]);
+    await git(root, ["fetch", remote, target.baseRef]);
+
+    expect(await git(root, ["rev-parse", "HEAD"])).toBe(target.headSha);
+    expect(await git(root, ["rev-parse", `refs/heads/${target.baseRef}`])).toBe(localBase);
+    const diffBaseSha = await git(root, ["merge-base", `refs/remotes/${remote}/${target.baseRef}`, "HEAD"]);
+    expect(diffBaseSha).not.toBe(target.diffBaseSha);
+    await expectRecording(root, prepared, result, FIX_NOTE, accepted);
+  }, REVIEW_TIMEOUT_MS);
 
   it("attests a fresh run by the same kind of evaluator on the pending review", async () => {
     const review = await startReview();
@@ -403,7 +473,7 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
     const result = { ...report(prepared, "other-kind", evaluatorDisclosure()), evaluatorIdentity: otherKind };
     await expectAttestRefusal(review, result, "local review result evaluator identity mismatch");
 
-    await expect(invoke(root, ["review", "local", "cancel", "-"], operation(prepared)))
+    await expect(invoke(root, ["review", "local", "cancel", "-", "--json"], operation(prepared)))
       .resolves.toMatchObject({ state: "cancelled", nextAction: "rerun-review" });
     const replacement = await prepareLocal(root, undefined, otherKind);
     expect(replacement.operationId).not.toBe(prepared.operationId);

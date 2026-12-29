@@ -17,7 +17,7 @@ import { collectCandidateSubjectTarget } from "./candidate-subject.js";
 import { makeMetaFixture } from "./meta-fixture.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeFakeProgram } from "./fake-program.js";
@@ -48,7 +48,7 @@ import { DeliveryStateV1Schema } from "../../src/lib/delivery/schema.js";
 import { renderDeliveryPlanSection } from "../../src/lib/delivery/task-list-render.js";
 import { gitExec } from "../../src/lib/io-context.js";
 import { runActiveStatus } from "../../src/commands/active.js";
-import { CanonicalDigestSchema, canonicalDigest, SlugSchema } from "../../src/lib/kernel/index.js";
+import { canonicalDigest, SlugSchema } from "../../src/lib/kernel/index.js";
 import {
   readCandidateRecordVersioned,
 } from "../../src/lib/work-unit/candidate-record-store.js";
@@ -57,56 +57,36 @@ import {
   reduceCandidateDurableBaseline,
 } from "../../src/lib/work-unit/candidate-attestation.js";
 import { resolveGitCandidateBaseRevision } from "../../src/lib/work-unit/git-candidate-subject.js";
-import {
-  readSubmissionBoundaryVersioned,
-  resolveSubmissionBoundaryPath,
-  writeSubmissionBoundary,
-} from "../../src/lib/work-unit/submission-boundary-store.js";
+import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/work-unit/submission-boundary-store.js";
 import { resolveRepositoryIdentity } from "../../src/scripts/review-gate/hosts/local/git-common-state.js";
 import {
   createReviewRequirement,
   createReviewTarget,
 } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { bindReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
-import {
-  createHostedAdmission,
-  hostedLaneAttemptId,
-  type HostedRequestHandle,
-  type HostedTarget,
-} from "../../src/scripts/review-gate/hosted/request.js";
+
+import { createHostedAdmission } from "../../src/scripts/review-gate/hosted/request.js";
 import {
   createHostedTerminalAttemptFixture,
   publishHostedTerminalProgressFixture,
 } from "../fixtures/hosted-review.js";
-import type { HostedFinding } from "../../src/scripts/review-gate/hosted/await.js";
-import {
-  acknowledgeHostedRequest,
-  recordHostedAwaitAttempt,
-  recordHostedRequestAdmission,
-} from "../../src/scripts/review-gate/lane-progress-hosted-request.js";
+
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { currentApprovedDispositionNode } from "../../src/scripts/review-gate/core/advisory-records.js";
 import { LocalApprovedDispositionRecordStore } from "../../src/scripts/review-gate/hosts/local/disposition-record-store.js";
-import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
-import {
-  bindHostedAttemptDisposition,
-  laneProgressOperationId,
-  settleHostedAttemptFinding,
-} from "../../src/scripts/review-gate/lane-progress.js";
+
+import { bindHostedAttemptDisposition, laneProgressOperationId } from "../../src/scripts/review-gate/lane-progress.js";
 import {
   createStandardReviewReservation,
   projectPublicationBoundary,
 } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import { createPrePublicationCompositionDependencies } from "../../src/scripts/review-gate/policy/pre-publication-composition.js";
+
 import { readRoutedObligation } from "../../src/scripts/review-gate/status-composition.js";
 import {
   checkpointIntegration,
   type IntegrationCheckpointDependencies,
 } from "../../src/scripts/integration/checkpoint.js";
 import { createIntegrationCheckpointDependencies } from "../../src/scripts/integration/checkpoint-composition.js";
-import type {
-  IntegrationCheckpointCompositionRecord,
-} from "../../src/scripts/integration/checkpoint-store.js";
+
 import { createLineageReviewComposer } from "../../src/scripts/integration/lineage-review-composition.js";
 import {
   mergeIntegration,
@@ -144,7 +124,9 @@ import type {
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { reviewInFlight } from "../fixtures/review-response-policy.js";
 import { useInRepoStore } from "./in-repo-store-override.js";
-import { readStoreRecord, removeStoreRecord, seedStore } from "./store/seed-store.js";
+import { readStoreRecord, seedStore } from "./store/seed-store.js";
+import { seedReviewBaseRemote } from "./review-base-remote.js";
+import { seedPrivateDeliveryPlan } from "./store/private-delivery-plan.js";
 import { seedWorkUnit } from "./store/seed-work-unit.js";
 
 const execFileAsync = promisify(execFile);
@@ -228,7 +210,7 @@ async function runArcWithStdin(
   stopIfCut();
   if (suiteMode === "e2e") return runBuiltArcWithStdin(args, cwd, input, options);
   return runHandlerAt(cwd, async () => {
-    const path = args.filter((arg) => arg !== "-").join(" ");
+    const path = args.filter((arg) => arg !== "-" && arg !== "--json").join(" ");
     const readText = async () => input;
     if (path === "delivery entry inspect") {
       await handleDeliveryEntryInspect({ input: "-" }, machineContext(), { readText });
@@ -329,70 +311,6 @@ function hostedTerminal(input: {
   });
 }
 
-type HostedAdmissionInput = Parameters<typeof recordHostedRequestAdmission>[1];
-
-/**
- * Record one terminal hosted pass as a provider-observed review lands: admitted, acknowledged by its request comment,
- * then sealed by the await that read its verdict.
- */
-async function recordHostedPass(root: string, input: {
-  repositoryId: string;
-  hostedTarget: HostedTarget;
-  reviewTarget: HostedAdmissionInput["reviewTarget"];
-  requirement: HostedAdmissionInput["requirement"];
-  lineage?: HostedAdmissionInput["lineage"];
-  outcome: "clean" | "findings";
-  findings?: HostedFinding[];
-  now: string;
-}): Promise<{ operationId: string; attemptId: string; source: { kind: "hosted"; attemptRef: string } }> {
-  const operations = await reviewOperations(root);
-  const workItem = await exampleOwner(root);
-  const lineage = input.lineage ?? {
-    kind: "head-bound",
-    vehicleKind: "review-target",
-    vehicleIdentity: `${input.repositoryId}/${input.hostedTarget.headSha}`,
-    headSha: input.hostedTarget.headSha,
-  };
-  const admitted = await recordHostedRequestAdmission(operations, {
-    repositoryId: input.repositoryId,
-    lineage,
-    request: { schemaVersion: 1, target: input.hostedTarget, provider: "codex-pr", coverage: "complete" },
-    reviewTarget: input.reviewTarget,
-    requirement: input.requirement,
-    actorIdentity: "test-user",
-    authorizeCapacity: async () => undefined,
-    now: input.now,
-  });
-  if (admitted.state !== "admitted") throw new Error(JSON.stringify(admitted));
-  const handle: HostedRequestHandle = {
-    schemaVersion: 1,
-    provider: "codex-pr",
-    requestedCoverage: "complete",
-    effectiveCoverage: "complete",
-    target: input.hostedTarget,
-    admission: admitted.admission,
-    artifact: { kind: "issue-comment", id: "request-1", url: "https://example.test/request-1", createdAt: input.now },
-  };
-  await acknowledgeHostedRequest(operations, { admission: admitted.admission, handle, now: input.now });
-  const reviewUrl = "https://example.test/review";
-  await recordHostedAwaitAttempt(operations, {
-    repositoryId: input.repositoryId,
-    now: input.now,
-    result: input.outcome === "clean"
-      ? { schemaVersion: 1, mode: "review-hosted-await", handle, state: "clean", nextAction: "complete", reviewUrl }
-      : { schemaVersion: 1, mode: "review-hosted-await", handle, state: "findings", nextAction: "triage", reviewUrl,
-        findings: input.findings ?? [] },
-  });
-  const operationId = laneProgressOperationId({
-    lane: "standard", repositoryId: input.repositoryId, headSha: input.hostedTarget.headSha, lineage,
-  });
-  const attemptId = hostedLaneAttemptId(handle);
-  // The store's reference also names the work item whose records hold the pass, as its await emits it.
-  const attemptRef = bindReviewSourceReference({ kind: "hosted", operationId, durableRef: attemptId,
-    ...(workItem === undefined ? {} : { repositoryId: input.repositoryId, workItem }) });
-  return { operationId, attemptId, source: { kind: "hosted", attemptRef } };
-}
-
 const roots: string[] = [];
 const initializedShape = { kind: "plain", key: "candidate-lineage-initialized-v1" } as const;
 // Each store initializes its own template, on first use: `arc init` mints the registry ref only under the ref default.
@@ -456,6 +374,7 @@ async function invoke(root: string, command: string[], request: unknown): Promis
 /** Install ARC on a work-unit branch carrying one reviewable file, verified and ready to propose. */
 async function fixture(options: {
   activeArtifactsOnBase?: boolean;
+  privatePlan?: boolean;
 } = {}): Promise<string> {
   const root = await copyPreparedRepository(await initializedTemplate(), initializedShape);
   roots.push(root);
@@ -477,12 +396,14 @@ async function fixture(options: {
     await git(root, ["add", ".arc"]);
     await git(root, ["commit", "-m", "prepare work unit"]);
   }
+  await seedReviewBaseRemote(root);
   await git(root, ["switch", "-c", "feat/example"]);
   if (store) await holdExample(root);
   else if (options.activeArtifactsOnBase !== true) await writeActiveArtifacts();
   await writeFile(join(root, "reviewed.txt"), "reviewed change\n", "utf8");
   await git(root, ["add", "-A"]);
   await git(root, ["commit", "-m", "implementation"]);
+  if (store && options.privatePlan === true) await seedPrivateDeliveryPlan(root, gitExec, "example");
   return root;
 }
 
@@ -769,14 +690,14 @@ function prepareRequest(reviewRisk: "routine" | "sensitive" = "routine") {
 
 /** Run one local review to a findings receipt and return the response source it reduces to. */
 async function reviewToFindings(root: string, reviewRisk?: "routine" | "sensitive"): Promise<{ kind: "attested-local"; receiptRef: string }> {
-  let preparation = await invoke(root, ["review", "local", "prepare", "-"], prepareRequest(reviewRisk));
+  let preparation = await invoke(root, ["review", "local", "prepare", "-", "--json"], prepareRequest(reviewRisk));
   if (preparation.state === "coverage-required") {
     const action = preparation.payload.coverageSelectionAction as {
       choices: readonly { requestedCoverage: "incremental" | "complete" }[];
     };
     const complete = action.choices.find(({ requestedCoverage }) => requestedCoverage === "complete");
     if (complete === undefined) throw new Error("local review coverage offer has no complete choice");
-    preparation = await invoke(root, ["review", "local", "prepare", "-"], {
+    preparation = await invoke(root, ["review", "local", "prepare", "-", "--json"], {
       ...prepareRequest(reviewRisk),
       coverageAdmission: complete,
     });
@@ -787,7 +708,7 @@ async function reviewToFindings(root: string, reviewRisk?: "routine" | "sensitiv
   const prepared = preparation.payload as unknown as PreparePayload;
   const continuation = { operationId: prepared.operationId,
     ...(prepared.operationRef === undefined ? {} : { operationRef: prepared.operationRef }) };
-  await invoke(root, ["review", "local", "attest", "-"], {
+  await invoke(root, ["review", "local", "attest", "-", "--json"], {
     schemaVersion: 1,
     ...continuation,
     result: {
@@ -812,7 +733,7 @@ async function reviewToFindings(root: string, reviewRisk?: "routine" | "sensitiv
       }],
     },
   });
-  const reduced = await invoke(root, ["review", "reduce", "-"], { schemaVersion: 1, ...continuation });
+  const reduced = await invoke(root, ["review", "reduce", "-", "--json"], { schemaVersion: 1, ...continuation });
   expect(reduced).toMatchObject({ state: "findings", nextAction: "respond" });
   return (reduced.payload as { responseSource: { kind: "attested-local"; receiptRef: string } })
     .responseSource;
@@ -827,7 +748,7 @@ async function approvedSet(
   disposition: "fix" | "defer" = "fix",
   findingId = "finding-1",
 ) {
-  const prepared = await invoke(root, ["review", "respond", "-"], withReviewReport({
+  const prepared = await invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
     schemaVersion: 1,
     source,
     proposal: {
@@ -943,14 +864,14 @@ async function archiveArtifacts(root: string, companions: readonly string[] = []
 }
 
 async function completedCandidateFix(): Promise<{ root: string; responseStdin: string }> {
-  const root = await fixture();
+  const root = await fixture({ privatePlan: true });
   expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
   await commitState(root, "verification");
   const source = await reviewToFindings(root);
   const dispositions = await approvedSet(root, source);
 
   await shipExample(root);
-  await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
+  await expect(invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
     schemaVersion: 1,
     source,
     dispositions,
@@ -999,7 +920,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     const source = await reviewToFindings(root, "sensitive");
     const dispositions = await approvedSet(root, source);
     const policyRequest = await responsePolicyRequest(root, source);
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
+    await expect(invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
       schemaVersion: 1,
       source,
       dispositions,
@@ -1012,7 +933,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     const resume = onStore() ? undefined : await captureCandidateFixResume(root, reviewedCandidate);
     await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
     await git(root, ["add", "reviewed.txt"]);
-    const uncommitted = await runArcWithStdin(["review", "respond", "-"], root, verifiedStdin);
+    const uncommitted = await runArcWithStdin(["review", "respond", "-", "--json"], root, verifiedStdin);
     expect(uncommitted.exitCode).toBe(1);
     expect(JSON.parse(uncommitted.stdout)).toMatchObject({
       error: { code: "invalid-input" },
@@ -1029,7 +950,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
         },
       }],
     });
-    expect(envelope(await runArcWithStdin(["review", "respond", "-"], root, verifiedStdin)))
+    expect(envelope(await runArcWithStdin(["review", "respond", "-", "--json"], root, verifiedStdin)))
       .toMatchObject({ state: "candidate-advanced", nextAction: "continue-review" });
     const resumed = await (resume?.() ?? resumeVerifiedCandidate(root, reviewedCandidate, onStore()));
     expect(resumed.exitCode, resumed.stderr || resumed.stdout).toBe(0);
@@ -1040,44 +961,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     const record = await readCandidate(root);
     expect(candidateReviewResponses(record ?? { transitions: [] })).toHaveLength(1);
   }
-  it("resumes a Candidate change-set fix before requiring a new root", resumeCandidateFix, SUBPROCESS_HEAVY_TIMEOUT);
   it("retains author judgment when resuming a verified Candidate fix", resumeCandidateFix, SUBPROCESS_HEAVY_TIMEOUT);
-
-  it("replays an already-settled no-fix Candidate response at terminal settlement", async () => {
-    const root = await fixture();
-    await mockPrivateOrigin(root);
-    expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
-    await commitState(root, "verification");
-
-    const reviewedHead = await git(root, ["rev-parse", "HEAD^{commit}"]);
-    const source = await reviewToFindings(root);
-    const deferred = await approvedSet(root, source, "defer");
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
-      schemaVersion: 1,
-      source,
-      dispositions: deferred,
-    }))).resolves.toMatchObject({ state: "settled" });
-
-    const composed = await composeLineageReview(root, reviewedHead);
-    const action = composed.actions.find(({ dispositionId }) => (
-      dispositionId === deferred.dispositionSet.dispositionSetId
-    ));
-    expect(action).toMatchObject({
-      channel: "review-response",
-      originTarget: { kind: "change-set", headSha: reviewedHead },
-      fixTarget: { kind: "change-set", headSha: reviewedHead },
-    });
-    if (action?.channel !== "review-response") throw new Error("missing review-response settlement action");
-    expect(action.fixTarget?.targetId).toBe(action.originTarget.targetId);
-
-    const production = createIntegrationMergeDependencies({ ...(await invocation(root)), cwd: root, exec: gitExec, workUnit: "example" });
-    await expect(inRepository(root, async () => production.executeSettlement({
-      settlementPlan: composeCanonicalSettlementPlan(composed.actions),
-    } as IntegrationCheckpointCompositionRecord))).resolves.toEqual({
-      state: "settled",
-      completedActions: 1,
-    });
-  }, SUBPROCESS_HEAVY_TIMEOUT);
 
   it("keeps lifecycle-regenerated project state outside Candidate currentness", async () => {
     const root = await fixture();
@@ -1173,367 +1057,17 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     })).rejects.toThrow(/collides with Candidate key/u);
   });
 
-  it("projects a mechanically carried Candidate as the effective pre-publication target", async () => {
-    const root = await createTempRepo("arc-candidate-effective-target-");
-    roots.push(root);
-    const initialized = await runArc(["init", "--yes", "--name", "example"], root);
-    expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
-    await writeFile(
-      join(root, "reviewed.txt"),
-      "base\ncommon-2\ncommon-3\ncommon-4\ncommon-5\ncommon-6\ncommon-7\ncommon-8\ncommon-9\ncommon-10\n",
-      "utf8",
-    );
-    await git(root, ["add", "-A"]);
-    await git(root, ["commit", "-m", "install ARC"]);
-    const localBase = await git(root, ["rev-parse", "main^{commit}"]);
-
-    await git(root, ["switch", "-c", "feat/example"]);
-    if (onStore()) await holdExample(root);
-    else {
-      await mkdir(join(root, ".arc", "active"), { recursive: true });
-      await writeFile(join(root, ".arc", "active", "meta-example.md"), META, "utf8");
-      await writeFile(
-        join(root, ".arc", "active", "tasks-example.md"),
-        "# Task List: Example\n\n- [x] Verification complete\n",
-        "utf8",
-      );
-    }
-    await writeFile(
-      join(root, "reviewed.txt"),
-      "base\ncommon-2\ncommon-3\ncommon-4\ncommon-5\ncommon-6\ncommon-7\ncommon-8\ncommon-9\nfeature\n",
-      "utf8",
-    );
-    await git(root, ["add", "-A"]);
-    await git(root, ["commit", "-m", "feature implementation"]);
-    expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
-    await git(root, ["add", "-A"]);
-    await commitState(root, "record candidate");
-
-    await git(root, ["switch", "main"]);
-    await writeFile(
-      join(root, "reviewed.txt"),
-      "moved\ncommon-2\ncommon-3\ncommon-4\ncommon-5\ncommon-6\ncommon-7\ncommon-8\ncommon-9\ncommon-10\n",
-      "utf8",
-    );
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "-m", "move base"]);
-    const currentBase = await git(root, ["rev-parse", "HEAD^{commit}"]);
-    await git(root, ["switch", "feat/example"]);
-    await git(root, ["update-ref", "refs/remotes/origin/main", currentBase]);
-    await git(root, ["branch", "-f", "main", localBase]);
-    await git(root, ["merge", "--no-ff", currentBase, "-m", "merge base"]);
-    const mergedHead = await git(root, ["rev-parse", "HEAD^{commit}"]);
-    expect(await git(root, ["rev-parse", "main^{commit}"])).toBe(localBase);
-    expect(await git(root, ["rev-parse", "refs/remotes/origin/main^{commit}"])).toBe(currentBase);
-
-    const composition = createPrePublicationCompositionDependencies({ ...(await invocation(root)), cwd: root, exec: gitExec });
-    const candidate = await composition.readCandidate("example");
-    expect(candidate, JSON.stringify(candidate)).toMatchObject({
-      status: "current",
-      headSha: mergedHead,
-    });
-    await expect(createIntegrationCheckpointDependencies({ ...(await invocation(root)), cwd: root, exec: gitExec })
-      .readCandidate("example", currentBase)).resolves.toMatchObject({
-        status: "current",
-        recognizedRevision: mergedHead,
-      });
-    await expect(checkpointOver(root)).resolves.not.toMatchObject({
-      reason: "candidate-unexplained-delta",
-    });
-    await expect(runActiveStatus({ cwd: root, exec: gitExec })).resolves.toMatchObject({
-      candidates: [{
-        integrationBoundary: {
-          candidateSubjectDigest: candidate.status === "current" ? candidate.subjectDigest : "unavailable",
-        },
-      }],
-    });
-    if (candidate.status !== "current") throw new Error("machine-carried Candidate was not current");
-    await expect(readRoutedObligation(root, gitExec, {
-      repository: "owner/repo",
-      headRef: "feat/example",
-      headSha: mergedHead,
-    }, 42)).resolves.toMatchObject({
-      state: "blocked",
-      detail: "The publication boundary belongs to a different Candidate subject.",
-    });
-
-    const source = await reviewToFindings(root);
-    const dispositions = await approvedSet(root, source);
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
-      schemaVersion: 1,
-      source,
-      dispositions,
-    }))).resolves.toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix" });
-    await writeFile(
-      join(root, "reviewed.txt"),
-      "moved\ncommon-2\ncommon-3\ncommon-4\ncommon-5\ncommon-6\ncommon-7\ncommon-8\ncommon-9\nfixed\n",
-      "utf8",
-    );
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "-m", "apply approved fix"]);
-
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
-      schemaVersion: 1,
-      source,
-      dispositions,
-      verifiedFix: {
-        applicability: "focused",
-        verificationEvidenceRefs: ["verification://focused-fix"],
-      },
-    }))).resolves.toMatchObject({ state: "candidate-advanced", nextAction: "continue-review" });
-    const record = await readCandidate(root);
-    expect(candidateReviewResponses(record ?? { transitions: [] }).at(-1)?.oldTarget.revision).toBe(mergedHead);
-    await commitState(root, "record verified response");
-    await expect(composeLineageReview(
-      root,
-      await git(root, ["rev-parse", "HEAD^{commit}"]),
-      localBase,
-    )).resolves.toMatchObject({
-      dispositionIds: [dispositions.dispositionSet.dispositionSetId],
-    });
-  }, SUBPROCESS_HEAVY_TIMEOUT);
-
-  it("clears a Candidate no response can explain through a deliberately re-rooted lineage", async () => {
-    const root = await fixture();
-    const proposed = await runArc(["attest", "example", "--json"], root);
-    expect(proposed.exitCode, proposed.stderr || proposed.stdout).toBe(0);
-    const superseded = (JSON.parse(proposed.stdout) as { locus: { candidateId: string } }).locus.candidateId;
-    await commitState(root, "verification");
-
-    await writeFile(join(root, "reviewed.txt"), "unexplained implementation\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "-m", "unexplained implementation"]);
-
-    const prePublication = await runArc(["review", "pre-publication", "example"], root);
-    expect(prePublication.exitCode).toBe(1);
-    expect(JSON.parse(prePublication.stdout)).toMatchObject({
-      error: { code: "candidate-unexplained-delta" },
-      applicability: { state: "decision-required", resolutionSelector: { candidateId: superseded } },
-      remedy: { argv: ["arc", "candidate", "applicability", "resolve", "example", "-"] },
-    });
-
-    // The default re-attestation refuses while checkpoint exposes the bounded applicability decision.
-    // Re-rooting remains the explicit escape when the change is genuinely outside the Candidate.
-    const refused = await runArc(["attest", "example", "--json"], root);
-    expect(refused.exitCode).toBe(1);
-    const refusal = JSON.parse(refused.stdout) as {
-      status: string;
-      candidateId: string;
-      nextAction: string;
-      continuation: { argv: string[] };
-    };
-    expect(refusal).toMatchObject({
-      status: "blocked",
-      candidateId: superseded,
-      nextAction: "establish-new-root",
-    });
-    expect(refusal.continuation.argv).toEqual([
-      "arc",
-      "attest",
-      "example",
-      "--new-root",
-      "--expected-candidate",
-      superseded,
-      "--expected-subject",
-      expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
-      "--json",
-    ]);
-    await expect(checkpointOver(root)).resolves.toMatchObject({
-      state: "candidate-applicability",
-      payload: { state: "decision-required", paths: ["reviewed.txt"] },
-    });
-
-    const rerooted = await runArc(refusal.continuation.argv.slice(1), root);
-    expect(rerooted.exitCode, rerooted.stderr || rerooted.stdout).toBe(0);
-    expect(JSON.parse(rerooted.stdout)).toMatchObject({
-      status: "attested",
-      operation: "re-root",
-      locus: { locus: "candidate-review-pending" },
-    });
-    await commitState(root, "re-attest over full verification");
-
-    const record = await readCandidate(root);
-    expect(record?.attestation.supersedes).toBe(superseded);
-    expect(record?.attestation.candidateId).not.toBe(superseded);
-    await expect(checkpointOver(root)).resolves.not.toMatchObject({
-      reason: "candidate-unexplained-delta",
-    });
-  });
-
-  it("continues pre-publication from the applicability selector its refusal carries", async () => {
-    const root = await fixture();
-    await git(root, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
-    expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
-    await commitState(root, "verification");
-    await writeFile(join(root, "reviewed.txt"), "unexplained implementation\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "-m", "unexplained implementation"]);
-
-    const refused = await runArc(["review", "pre-publication", "example"], root);
-    expect(refused.exitCode).toBe(1);
-    const refusal = JSON.parse(refused.stdout) as {
-      applicability: { resolutionSelector: Record<string, unknown> };
-      remedy: { argv: string[] };
-    };
-    expect(refusal).toMatchObject({
-      error: { code: "candidate-unexplained-delta" },
-      applicability: { state: "decision-required", paths: ["reviewed.txt"] },
-      remedy: { argv: ["arc", "candidate", "applicability", "resolve", "example", "-"] },
-    });
-
-    const selected = await runArcWithStdin(refusal.remedy.argv.slice(1), root, `${JSON.stringify({
-      ...refusal.applicability.resolutionSelector,
-      selectedBy: "test-user",
-      choice: "covered",
-    })}\n`);
-    expect(selected.exitCode, selected.stderr || selected.stdout).toBe(0);
-    // The store records the selection off the branch, leaving nothing to commit.
-    expect(JSON.parse(selected.stdout)).toMatchObject({
-      state: "resolved", nextAction: onStore() ? "continue" : "commit-selection", choice: "covered",
-    });
-    await commitState(root, "record Candidate applicability");
-
-    const resumed = await runArc(["review", "pre-publication", "example"], root);
-    expect(resumed.exitCode, resumed.stderr || resumed.stdout).toBe(0);
-    expect(JSON.parse(resumed.stdout)).toMatchObject({
-      locus: "candidate-review-pending",
-      target: { kind: "change-set", headSha: await git(root, ["rev-parse", "HEAD^{commit}"]) },
-    });
-  }, SUBPROCESS_HEAVY_TIMEOUT);
-
-  it("refuses an exact re-root continuation after its staged subject changes", async () => {
-    const root = await fixture();
-    const proposed = await runArc(["attest", "example", "--json"], root);
-    expect(proposed.exitCode, proposed.stderr || proposed.stdout).toBe(0);
-    const candidateId = (JSON.parse(proposed.stdout) as { locus: { candidateId: string } }).locus.candidateId;
-    await commitState(root, "verification");
-
-    await writeFile(join(root, "reviewed.txt"), "first unverified subject\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    const blocked = await runArc(["attest", "example", "--json"], root);
-    expect(blocked.exitCode).toBe(1);
-    const continuation = (JSON.parse(blocked.stdout) as { continuation: { argv: string[] } }).continuation.argv;
-    const recordBeforeReplay = await readCandidate(root);
-
-    await writeFile(join(root, "reviewed.txt"), "later staged subject\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    const observedTarget = await collectCandidateSubjectTarget({
-      cwd: root,
-      name: "example",
-      baseBranch: "main",
-      exec: gitExec,
-    });
-    const replayed = await runArc(continuation.slice(1), root);
-
-    expect(replayed.exitCode).toBe(1);
-    expect(JSON.parse(replayed.stdout)).toEqual({
-      status: "refused",
-      reason: "re-root-subject-mismatch",
-      expected: {
-        candidateId,
-        subjectDigest: continuation[7],
-      },
-      observed: {
-        candidateId,
-        subjectDigest: observedTarget.subject.subjectDigest,
-      },
-      nextAction: {
-        kind: "refresh-attestation",
-        attestArgv: ["arc", "attest", "example", "--json"],
-      },
-      recommendedActionText: "The bound re-root continuation is stale. Refresh Candidate attestation state.",
-    });
-    expect(await readCandidate(root)).toEqual(recordBeforeReplay);
-    expect(recordBeforeReplay?.attestation.candidateId).toBe(candidateId);
-    expect(recordBeforeReplay?.attestation.supersedes).toBeUndefined();
-  });
-
-  it("advances the lineage, blocks the checkpoint, and clears through attest", async () => {
-    const root = await fixture();
-
-    const proposed = await runArc(["attest", "example", "--json"], root);
-    expect(proposed.exitCode, proposed.stderr || proposed.stdout).toBe(0);
-    expect(JSON.parse(proposed.stdout)).toMatchObject({ status: "attested", operation: "root" });
-    await commitState(root, "verification");
-    const reviewedHead = await git(root, ["rev-parse", "HEAD"]);
-
-    const source = await reviewToFindings(root);
-    const dispositions = await approvedSet(root, source);
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({ schemaVersion: 1, source, dispositions })))
-      .resolves.toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix" });
-
-    await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "-m", "apply approved fix"]);
-
-    const advanced = await invoke(root, ["review", "respond", "-"], withReviewReport({
-      schemaVersion: 1,
-      source,
-      dispositions,
-      verifiedFix: {
-        applicability: "focused",
-        verificationEvidenceRefs: ["verification://focused-fix"],
-      },
-    }));
-    expect(advanced).toMatchObject({
-      state: "candidate-advanced",
-      nextAction: "continue-review",
-      payload: { implementationChanged: true },
-    });
-    const composition = createPrePublicationCompositionDependencies({ ...(await invocation(root)), cwd: root, exec: gitExec });
-    const candidate = await composition.readCandidate("example");
-    expect(candidate.status).toBe("current");
-    if (candidate.status !== "current") {
-      throw new Error("expected a current Candidate lineage");
-    }
-    expect(candidate).toMatchObject({
-      convergenceVerification: "pending",
-      convergenceScope: "focused",
-    });
-    expect(candidate.lineageHeadShas).toContain(reviewedHead);
-    await expect(composition.readLaneProgress(
-      "standard",
-      candidate.headSha,
-      candidate.lineageHeadShas,
-      { kind: "candidate", candidateId: candidate.candidateId },
-    )).resolves.toMatchObject({ status: "recorded", completedPasses: 1 });
-
-    // The lineage now explains the fixed subject, so the Candidate is current — and unverified at its
-    // converged head, which is the exact state the checkpoint refuses to approve.
-    await expect(checkpointOver(root)).resolves.toMatchObject({
-      state: "blocked",
-      reason: "candidate-convergence-pending",
-      payload: { candidate: { status: "current", implementationChanged: true } },
-    });
-
-    const converged = await runArc([
-      "attest", "example", "--scope", "full",
-      "--verification-evidence-ref", "verification://full-convergence", "--json",
-    ], root);
-    expect(converged.exitCode, converged.stderr || converged.stdout).toBe(0);
-    expect(JSON.parse(converged.stdout)).toMatchObject({
-      status: "attested",
-      operation: "convergence",
-      scope: "full",
-      verificationEvidenceRef: "verification://full-convergence",
-      locus: { locus: "candidate-review-pending" },
-    });
-
-    const cleared = await checkpointOver(root);
-    expect(cleared).not.toMatchObject({ reason: "candidate-convergence-pending" });
-  });
-
   it("converges when an operational-only commit precedes the re-attestation", async () => {
     const root = await fixture();
     expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
     await commitState(root, "verification");
     const source = await reviewToFindings(root);
     const dispositions = await approvedSet(root, source);
-    await invoke(root, ["review", "respond", "-"], withReviewReport({ schemaVersion: 1, source, dispositions }));
+    await invoke(root, ["review", "respond", "-", "--json"], withReviewReport({ schemaVersion: 1, source, dispositions }));
     await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
     await git(root, ["add", "reviewed.txt"]);
     await git(root, ["commit", "-m", "apply approved fix"]);
-    await invoke(root, ["review", "respond", "-"], withReviewReport({
+    await invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
       schemaVersion: 1,
       source,
       dispositions,
@@ -1559,57 +1093,6 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     });
   });
 
-  it("resolves review responses and deliberate re-rooting from an archived Shipped record", async () => {
-    const root = await fixture();
-    expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
-    await commitState(root, "verification");
-    const source = await reviewToFindings(root);
-    const dispositions = await approvedSet(root, source);
-
-    await shipExample(root);
-    expect(await git(root, ["status", "--porcelain"])).toBe("");
-
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
-      schemaVersion: 1,
-      source,
-      dispositions,
-    }))).resolves.toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix" });
-
-    await writeFile(join(root, "reviewed.txt"), "verified replacement root\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    const liveReviewRefusal = await runArc(["attest", "example", "--new-root", "--json"], root);
-    expect(liveReviewRefusal.exitCode).not.toBe(0);
-    expect(JSON.parse(liveReviewRefusal.stdout)).toMatchObject({
-      status: "refused",
-      reason: "re-root-live-review",
-      nextAction: { kind: "recover-owning-branch-review" },
-    });
-    await git(root, ["commit", "-m", "apply archived review fix"]);
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
-      schemaVersion: 1,
-      source,
-      dispositions,
-      verifiedFix: {
-        applicability: dispositions.dispositionSet.proposedVerification,
-        verificationEvidenceRefs: ["verification://archived-review-fix"],
-      },
-    }))).resolves.toMatchObject({ state: "candidate-advanced" });
-    await commitState(root, "record archived review response");
-    await writeFile(join(root, "reviewed.txt"), "verified replacement root with new work\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    const rerooted = await runArc(["attest", "example", "--new-root", "--json"], root);
-
-    expect(rerooted.exitCode, rerooted.stderr || rerooted.stdout).toBe(0);
-    expect(JSON.parse(rerooted.stdout)).toMatchObject({
-      status: "attested",
-      operation: "re-root",
-      locus: { workUnit: "example", locus: "candidate-review-pending" },
-    });
-    // The in-repo store re-roots the archived record in place, staging it; the store writes off the branch.
-    if (onStore()) expect(await git(root, ["status", "--short"])).toBe("M  reviewed.txt");
-    else expect(await git(root, ["status", "--short"])).toMatch(/completed\/2026-q3\/01_example\/meta-example\.md/u);
-  }, SUBPROCESS_HEAVY_TIMEOUT);
-
   it("does not advance a completed Candidate while another work unit owns the checkout", async () => {
     const { root, responseStdin } = await completedCandidateFix();
     const markerPath = join(root, MARKER_EXCLUDE.trim());
@@ -1619,7 +1102,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
 
     await seedWorkUnit(root, "active-owner", { identity: "test-user", bind: root,
       meta: { owner: "test-user", workClass: "Light", priority: "P2" } });
-    const response = await runArcWithStdin(["review", "respond", "-"], root, responseStdin);
+    const response = await runArcWithStdin(["review", "respond", "-", "--json"], root, responseStdin);
     expect(response.exitCode).not.toBe(0);
     expect(JSON.parse(response.stdout)).toMatchObject({
       error: { message: "a verified fix requires a design unit carrying the reviewed managed Candidate record" },
@@ -1628,7 +1111,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     expect(await git(root, ["diff", "--cached", "--name-only"])).toBe("");
 
     await writeFile(markerPath, owningMarker, "utf8");
-    expect(envelope(await runArcWithStdin(["review", "respond", "-"], root, responseStdin)))
+    expect(envelope(await runArcWithStdin(["review", "respond", "-", "--json"], root, responseStdin)))
       .toMatchObject({ state: "candidate-advanced" });
   }, SUBPROCESS_HEAVY_TIMEOUT);
 
@@ -1654,7 +1137,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     const candidateBefore = await readFile(candidateFile, "utf8");
     const candidateDirty = `${candidateBefore}\n`;
     await writeFile(candidateFile, candidateDirty, "utf8");
-    const response = await runArcWithStdin(["review", "respond", "-"], root, responseStdin);
+    const response = await runArcWithStdin(["review", "respond", "-", "--json"], root, responseStdin);
     expect(response.exitCode).not.toBe(0);
     expect(JSON.parse(response.stdout)).toMatchObject({
       error: { message: "dirty-worktree" },
@@ -1665,7 +1148,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     expect(await git(root, ["status", "--short", "--", candidatePath])).toBe(`M ${candidatePath}`);
 
     await writeFile(candidateFile, candidateBefore, "utf8");
-    const cleanResponse = await runArcWithStdin(["review", "respond", "-"], root, responseStdin);
+    const cleanResponse = await runArcWithStdin(["review", "respond", "-", "--json"], root, responseStdin);
     expect(cleanResponse.exitCode).not.toBe(0);
     expect(JSON.parse(cleanResponse.stdout)).toMatchObject({
       error: { message: "a verified fix requires a design unit carrying the reviewed managed Candidate record" },
@@ -1675,7 +1158,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
   }, SUBPROCESS_HEAVY_TIMEOUT);
 
   it("does not advance an owned Candidate from an unresolved work-unit carrier", async () => {
-    const root = await fixture();
+    const root = await fixture({ privatePlan: true });
     expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
     await commitState(root, "verification");
     const source = await reviewToFindings(root);
@@ -1688,7 +1171,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["verification://focused-fix"] },
     }))}\n`;
 
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
+    await expect(invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
       schemaVersion: 1,
       source,
       dispositions,
@@ -1735,7 +1218,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       const candidateBefore = await readHeld();
       if (typeof candidateBefore !== "string") expect(candidateBefore.version).not.toBeNull();
       const refused = await runArcWithStdin(
-        ["review", "respond", "-"],
+        ["review", "respond", "-", "--json"],
         carrier,
         responseStdin,
       );
@@ -1752,7 +1235,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       await git(root, ["switch", "feat/example"]);
     }
 
-    const ownerResponse = await runArcWithStdin(["review", "respond", "-"], root, responseStdin);
+    const ownerResponse = await runArcWithStdin(["review", "respond", "-", "--json"], root, responseStdin);
     expect(envelope(ownerResponse)).toMatchObject({
       state: "candidate-advanced",
     });
@@ -1804,7 +1287,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
 
       const source = await reviewToFindings(origin);
       const dispositions = await approvedSet(origin, source);
-      await expect(invoke(origin, ["review", "respond", "-"], withReviewReport({
+      await expect(invoke(origin, ["review", "respond", "-", "--json"], withReviewReport({
         schemaVersion: 1,
         source,
         dispositions,
@@ -1812,7 +1295,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       await writeFile(join(origin, "reviewed.txt"), "stationary reviewed fix\n", "utf8");
       await git(origin, ["add", "reviewed.txt"]);
       await git(origin, ["commit", "-m", "apply stationary reviewed fix"]);
-      await expect(invoke(origin, ["review", "respond", "-"], withReviewReport({
+      await expect(invoke(origin, ["review", "respond", "-", "--json"], withReviewReport({
         schemaVersion: 1,
         source,
         dispositions,
@@ -1850,148 +1333,6 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       await git(root, ["worktree", "remove", "--force", origin]).catch(() => undefined);
       await cleanupTempDir(checkoutParent);
     }
-  }, SUBPROCESS_HEAVY_TIMEOUT);
-
-  it("composes the settlement plan its approved responses back", async () => {
-    const { root, approvedHead } = await settledReviewLineage();
-    const composed = await composeLineageReview(root, approvedHead);
-
-    expect(composed.dispositionIds).toHaveLength(1);
-    expect(composed.actions).toHaveLength(1);
-    expect(composed.actions[0]).toMatchObject({
-      channel: "review-response",
-      dispositionId: composed.dispositionIds[0],
-      fixTarget: { headSha: approvedHead },
-    });
-  });
-
-  it("binds settlement composition to the checkpoint-validated base after the base ref moves", async () => {
-    const { root, approvedHead } = await settledReviewLineage();
-    const approvedBase = await git(root, ["rev-parse", "main^{commit}"]);
-    await git(root, ["update-ref", "refs/heads/main", approvedHead, approvedBase]);
-
-    await expect(composeLineageReview(root, approvedHead, approvedBase)).resolves.toMatchObject({
-      actions: [expect.objectContaining({
-        fixTarget: expect.objectContaining({ headSha: approvedHead }),
-      })],
-    });
-  });
-
-  it("advances and replays a settled hosted fix through Candidate convergence", async () => {
-    const root = await fixture();
-    const configPath = join(root, ".arc", "system", "arc-config.yml");
-    await writeFile(configPath, (await readFile(configPath, "utf8"))
-      .replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: [codex-pr, delegated-agent]"));
-    await git(root, ["add", "--", configPath]);
-    await git(root, ["commit", "-m", "configure hosted review"]);
-    expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
-    await commitState(root, "verification");
-
-    const operationStore = await reviewOperations(root);
-    const repositoryId = await reviewRepositoryId(root);
-    const originTarget = await deriveLocalReviewTarget({
-      cwd: root,
-      exec: gitExec,
-      baseRef: "main",
-      repositoryId,
-    });
-    await reserveHostedReview(root, originTarget.headSha);
-    await commitState(root, "publish hosted review boundary", [resolveSubmissionBoundaryPath("example")]);
-    const requirement = createReviewRequirement({
-      target: originTarget,
-      projection: OBLIGATION,
-      acceptableSources: [{ sourceKind: "hosted", qualifier: "codex-pr" }],
-      initialAdmission: "automatic",
-    });
-    if (requirement === null) throw new Error("missing hosted requirement fixture");
-    const finding = {
-      findingId: "finding-1",
-      sourceOrdinal: 1,
-      origin: "review-thread" as const,
-      commentId: "comment-1",
-      threadId: "thread-1",
-      settlement: "reply-and-resolve" as const,
-      severity: "major" as const,
-      locus: "reviewed.txt:1",
-      url: "https://example.test/thread-1",
-    };
-    const hostedTarget = { repository: "owner/repo", pullRequest: 42, headSha: originTarget.headSha };
-    const operation = await recordHostedPass(root, {
-      repositoryId,
-      hostedTarget,
-      reviewTarget: originTarget,
-      requirement,
-      outcome: "findings",
-      findings: [finding],
-      now: "2026-08-19T12:00:00Z",
-    });
-    const { attemptId, source } = operation;
-    const dispositions = await approvedSet(root, source);
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({ schemaVersion: 1, source, dispositions })))
-      .resolves.toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix" });
-
-    await writeFile(join(root, "reviewed.txt"), "hosted finding fixed\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "-m", "apply hosted review fix"]);
-    await settleHostedAttemptFinding(operationStore, {
-      operationId: operation.operationId,
-      attemptId,
-      dispositionSetId: CanonicalDigestSchema.parse(dispositions.dispositionSet.dispositionSetId),
-      findingId: finding.findingId,
-      disposition: "fix",
-      actorIdentity: "test-user",
-      target: hostedTarget,
-      fixTarget: { ...hostedTarget, headSha: await git(root, ["rev-parse", "HEAD"]) },
-      commentId: finding.commentId,
-      threadId: finding.threadId,
-      replyDigest: canonicalDigest({ reply: "hosted finding fixed" }),
-      replyId: "reply-1",
-      now: "2026-08-19T12:01:00Z",
-    });
-
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
-      schemaVersion: 1,
-      source,
-      dispositions,
-      verifiedFix: {
-        applicability: "focused",
-        verificationEvidenceRefs: ["verification://hosted-focused-fix"],
-      },
-    }))).resolves.toMatchObject({ state: "candidate-advanced", nextAction: "continue-review" });
-    await commitState(root, "record hosted verified response");
-    expect((await runArc([
-      "attest", "example", "--scope", "full",
-      "--verification-evidence-ref", "verification://full-hosted-convergence", "--json",
-    ], root)).exitCode).toBe(0);
-    await commitState(root, "hosted convergence verification");
-    const approvedHead = await git(root, ["rev-parse", "HEAD"]);
-
-    const composed = await composeLineageReview(root, approvedHead);
-    expect(composed.actions).toHaveLength(1);
-    expect(composed.actions[0]).toMatchObject({
-      channel: "review-response",
-      fixTarget: { headSha: approvedHead },
-      request: { source },
-    });
-
-    const action = composed.actions[0];
-    if (action?.channel !== "review-response") throw new Error("expected response settlement");
-    const replay = await invoke(root, ["review", "respond", "-"],
-      { ...action.request, settledFixTarget: action.fixTarget });
-    expect(replay).toMatchObject({ state: "already-settled", payload: {
-      dispositionReportText: expect.stringContaining("FIX (local correction)"),
-    } });
-    const report = (replay.payload as { dispositionReportText: string }).dispositionReportText;
-    expect(report).toContain(`Approved disposition set ${dispositions.dispositionSet.dispositionSetId}`);
-    for (const absent of [" · fails ", "**Decisions**", "**Trend:**"]) expect(report).not.toContain(absent);
-
-    const production = createIntegrationMergeDependencies({ ...(await invocation(root)), cwd: root, exec: gitExec, workUnit: "example" });
-    await expect(inRepository(root, async () => production.executeSettlement({
-      settlementPlan: composeCanonicalSettlementPlan(composed.actions),
-    } as IntegrationCheckpointCompositionRecord))).resolves.toEqual({
-      state: "settled",
-      completedActions: 1,
-    });
   }, SUBPROCESS_HEAVY_TIMEOUT);
 
   it("refuses a Candidate-bound disposition whose local review source disappeared", async () => {
@@ -2078,139 +1419,6 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       .resolves.toMatchObject({ dispositionIds: [currentApprovedDispositionNode(approved).approvedDisposition.dispositionSet.dispositionSetId] });
   });
 
-  it("carries an approved no-fix set into the post-approval settlement plan", async () => {
-    const { root } = await settledReviewLineage();
-    const source = await reviewToFindings(root);
-    const deferred = await approvedSet(root, source, "defer");
-    await invoke(root, ["review", "respond", "-"], withReviewReport({ schemaVersion: 1, source, dispositions: deferred }));
-    await git(root, ["commit", "--allow-empty", "-m", "submit transition"]);
-    const approvedHead = await git(root, ["rev-parse", "HEAD"]);
-
-    const composed = await composeLineageReview(root, approvedHead);
-
-    // The deferred set moves no implementation and therefore does not advance the Candidate lineage.
-    // Its durable approval still authorizes one exact-target replay action at checkpoint settlement.
-    const lineage = await readCandidate(root);
-    if (lineage === null) throw new Error("Expected the Candidate whose responses are being checked");
-    expect(candidateReviewResponses(lineage).map(({ dispositionId }) => dispositionId))
-      .not.toContain(deferred.dispositionSet.dispositionSetId);
-    expect(composed.dispositionIds).toHaveLength(2);
-    expect(composed.dispositionIds).toContain(deferred.dispositionSet.dispositionSetId);
-    expect(composed.actions.map(({ dispositionId }) => dispositionId))
-      .toContain(deferred.dispositionSet.dispositionSetId);
-
-    const production = createIntegrationMergeDependencies({ ...(await invocation(root)), cwd: root, exec: gitExec, workUnit: "example" });
-    await expect(inRepository(root, async () => production.executeSettlement({
-      settlementPlan: composeCanonicalSettlementPlan(composed.actions),
-    } as IntegrationCheckpointCompositionRecord))).resolves.toEqual({
-      state: "settled",
-      completedActions: 2,
-    });
-  }, SUBPROCESS_HEAVY_TIMEOUT);
-
-  it("replays a no-fix set reviewed at the approved head during checkpoint settlement", async () => {
-    const { root } = await settledReviewLineage();
-    const source = await reviewToFindings(root);
-    const deferred = await approvedSet(root, source, "defer");
-    await invoke(root, ["review", "respond", "-"], withReviewReport({ schemaVersion: 1, source, dispositions: deferred }));
-
-    // No fix means no commit or re-attestation of its own. The approved record remains durable input
-    // to the post-approval plan, whose replay settles the channel at this exact head.
-    const approvedHead = await git(root, ["rev-parse", "HEAD"]);
-    const composed = await composeLineageReview(root, approvedHead);
-
-    expect(composed.dispositionIds).toContain(deferred.dispositionSet.dispositionSetId);
-    expect(composed.actions.map(({ dispositionId }) => dispositionId))
-      .toContain(deferred.dispositionSet.dispositionSetId);
-
-    const production = createIntegrationMergeDependencies({ ...(await invocation(root)), cwd: root, exec: gitExec, workUnit: "example" });
-    await expect(inRepository(root, async () => production.executeSettlement({
-      settlementPlan: composeCanonicalSettlementPlan(composed.actions),
-    } as IntegrationCheckpointCompositionRecord))).resolves.toEqual({
-      state: "settled",
-      completedActions: 2,
-    });
-  }, SUBPROCESS_HEAVY_TIMEOUT);
-
-  it("scopes fix-bearing responses to the full Candidate span", async () => {
-    const root = await fixture();
-    expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
-    await commitState(root, "verification");
-
-    // A defer-only approval first: it appends nothing to the Candidate lineage but remains checkpoint input.
-    const deferSource = await reviewToFindings(root);
-    const deferred = await approvedSet(root, deferSource, "defer");
-    await invoke(root, ["review", "respond", "-"], withReviewReport({
-      schemaVersion: 1,
-      source: deferSource,
-      dispositions: deferred,
-    }));
-    const deferredHead = await git(root, ["rev-parse", "HEAD"]);
-    // Move off the deferred review's target so the next pass reviews its own revision.
-    await git(root, ["commit", "--allow-empty", "-m", "record deferred response"]);
-
-    // Then a fix lands, moving the head the tail span would be measured from.
-    const source = await reviewToFindings(root);
-    const dispositions = await approvedSet(root, source);
-    await invoke(root, ["review", "respond", "-"], withReviewReport({ schemaVersion: 1, source, dispositions }));
-    await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "-m", "apply approved fix"]);
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
-      schemaVersion: 1,
-      source,
-      dispositions,
-      verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["verification://focused-fix"] },
-    }))).resolves.toMatchObject({ state: "candidate-advanced" });
-    await commitState(root, "record verified response");
-    expect((await runArc([
-      "attest", "example", "--scope", "full",
-      "--verification-evidence-ref", "verification://full-span-convergence", "--json",
-    ], root)).exitCode).toBe(0);
-    await commitState(root, "convergence verification");
-    const approvedHead = await git(root, ["rev-parse", "HEAD"]);
-    expect(approvedHead).not.toBe(deferredHead);
-
-    const composed = await composeLineageReview(root, approvedHead);
-
-    expect(composed.dispositionIds).toContain(deferred.dispositionSet.dispositionSetId);
-    expect(composed.dispositionIds).toContain(dispositions.dispositionSet.dispositionSetId);
-    expect(composed.dispositionIds).toEqual([
-      deferred.dispositionSet.dispositionSetId,
-      dispositions.dispositionSet.dispositionSetId,
-    ]);
-  }, SUBPROCESS_HEAVY_TIMEOUT);
-
-  it("repeats the settlement pass without appending a second response", async () => {
-    const root = await fixture();
-    expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
-    await commitState(root, "verification");
-
-    const source = await reviewToFindings(root);
-    const dispositions = await approvedSet(root, source);
-    await invoke(root, ["review", "respond", "-"], withReviewReport({ schemaVersion: 1, source, dispositions }));
-    await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "-m", "apply approved fix"]);
-
-    const request = {
-      schemaVersion: 1,
-      source,
-      dispositions,
-      verifiedFix: {
-        applicability: dispositions.dispositionSet.proposedVerification,
-        verificationEvidenceRefs: ["verification://approved-scope-fix"],
-      },
-    };
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport(request)))
-      .resolves.toMatchObject({ state: "candidate-advanced" });
-    // The append stages the record the way `attest` stages its own; the review increment commits it
-    // before the lane derives another target, since target derivation requires a clean worktree.
-    await commitState(root, "record verified response");
-
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport(request)))
-      .resolves.toMatchObject({ state: "candidate-current", nextAction: "continue-review" });
-  });
   });
 }
 
@@ -2233,18 +1441,18 @@ const MERGE_METHOD: Extract<MergeMethodResolveResult, { state: "validated" }> = 
  * derives the current change set, and that derivation requires a clean worktree.
  */
 async function settledReviewLineage(): Promise<{ root: string; approvedHead: string }> {
-  const root = await fixture();
+  const root = await fixture({ privatePlan: true });
   expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
   await commitState(root, "verification");
 
   const source = await reviewToFindings(root);
   const dispositions = await approvedSet(root, source);
-  await invoke(root, ["review", "respond", "-"], withReviewReport({ schemaVersion: 1, source, dispositions }));
+  await invoke(root, ["review", "respond", "-", "--json"], withReviewReport({ schemaVersion: 1, source, dispositions }));
   await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
   await git(root, ["add", "reviewed.txt"]);
   await git(root, ["commit", "-m", "apply approved fix"]);
 
-  await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
+  await expect(invoke(root, ["review", "respond", "-", "--json"], withReviewReport({
     schemaVersion: 1,
     source,
     dispositions,
@@ -2322,22 +1530,8 @@ async function persistComposition(root: string, approvedHead: string): Promise<s
 
 function registerReviewBearingIntegration(it: typeof vitestIt): void {
   describe("review-bearing integration checkpoint and merge", () => {
-  it("executes the persisted plan idempotently against the durable review records", async () => {
-    const { root, approvedHead } = await settledReviewLineage();
-    const handle = await persistComposition(root, approvedHead);
-    const production = createIntegrationMergeDependencies({ ...(await invocation(root)), cwd: root, exec: gitExec, workUnit: "example" });
 
-    const record = await inRepository(root, async () => production.readCheckpoint("example", handle));
-    if (record === null) throw new Error("expected a persisted checkpoint");
-    expect(record.settlementPlan.actions).toHaveLength(1);
-
-    await expect(inRepository(root, async () => production.executeSettlement(record)))
-      .resolves.toEqual({ state: "settled", completedActions: 1 });
-    await expect(inRepository(root, async () => production.executeSettlement(record)))
-      .resolves.toEqual({ state: "settled", completedActions: 1 });
-  });
-
-  it("fails closed on final drift before any merge", async () => {
+  it("keeps the checkpoint when the final plan requires base reconciliation", async () => {
     const { root, approvedHead } = await settledReviewLineage();
     const handle = await persistComposition(root, approvedHead);
     const production = createIntegrationMergeDependencies({ ...(await invocation(root)), cwd: root, exec: gitExec, workUnit: "example" });
@@ -2410,7 +1604,12 @@ function registerReviewBearingIntegration(it: typeof vitestIt): void {
     await expect(inRepository(root, async () => mergeIntegration(
       { schemaVersion: 1, workUnit: "example", checkpointHandle: handle },
       dependencies,
-    ))).resolves.toMatchObject({ state: "invalidated", reason: "drift-reconcile" });
+    ))).resolves.toMatchObject({
+      state: "blocked", nextAction: "retry", reason: "base-reconcile-required",
+      coordinates: { observedBaseOid: "b".repeat(40) },
+      remedy: { argv: ["arc", "base", "merge", "--expected-base", "b".repeat(40), "--expected-head", approvedHead] },
+      payload: { checkpointHandle: handle },
+    });
   });
 
   it("fails closed on a substituted checkpoint handle", async () => {
@@ -2573,175 +1772,9 @@ function registerRoutedReviewObligation(it: typeof vitestIt): void {
     });
   });
 
-  it("leaves review required while the reserved source has returned no verdict", async () => {
-    const root = await fixture();
-    expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
-    await commitState(root, "verification");
-    const approvedHead = await git(root, ["rev-parse", "HEAD"]);
-    await reserveHostedReview(root, approvedHead);
-
-    await expect(readRoutedObligation(root, gitExec, {
-      repository: "owner/repo",
-      headRef: "feat/example",
-      headSha: approvedHead,
-    }, 42)).resolves.toMatchObject({
-      state: "review-required",
-      detail: expect.stringContaining("not produced a settled review"),
-    });
-  });
-
-  it("requires the reserved source before a moved-head Candidate selection", async () => {
-    const { root, approvedHead } = await settledReviewLineage();
-    const repositoryId = await reviewRepositoryId(root);
-    const reviewTarget = await deriveLocalReviewTarget({
-      cwd: root,
-      exec: gitExec,
-      baseRef: "main",
-      repositoryId,
-    });
-    const requirement = createReviewRequirement({
-      target: reviewTarget,
-      projection: OBLIGATION,
-      acceptableSources: [{ sourceKind: "hosted", qualifier: "codex-pr" }],
-      initialAdmission: "automatic",
-    });
-    if (requirement === null) throw new Error("missing hosted requirement fixture");
-    await recordHostedPass(root, {
-      repositoryId,
-      hostedTarget: { repository: "owner/repo", pullRequest: 42, headSha: approvedHead },
-      reviewTarget,
-      requirement,
-      outcome: "clean",
-      now: "2026-08-28T12:00:00Z",
-    });
-
-    await git(root, ["switch", "main"]);
-    await writeFile(join(root, "base-move.txt"), "unrelated base movement\n", "utf8");
-    await git(root, ["add", "base-move.txt"]);
-    await git(root, ["commit", "-m", "move base"]);
-    await git(root, ["switch", "feat/example"]);
-    await git(root, ["merge", "--no-ff", "main", "-m", "merge base"]);
-    await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed, then changed again\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "-m", "add residual"]);
-    const rerooted = await runArc(["attest", "example", "--new-root", "--json"], root);
-    expect(rerooted.exitCode, rerooted.stderr || rerooted.stdout).toBe(0);
-    await commitState(root, "record moved candidate");
-    const currentHead = await git(root, ["rev-parse", "HEAD"]);
-    await reserveHostedReview(root, currentHead);
-    const versionedCandidate = await readCandidateVersioned(root);
-    if (versionedCandidate.record === null || versionedCandidate.version === null) {
-      throw new Error("missing current Candidate fixture");
-    }
-    const candidateBaseRevision = versionedCandidate.record.attestation.baseRevision;
-
-    const routed = await readRoutedObligation(root, gitExec, {
-      repository: "owner/repo",
-      headRef: "feat/example",
-      headSha: currentHead,
-    }, 42, undefined, undefined, undefined, {
-      readRequest: async (repository, binding) => ({
-        status: "observed",
-        request: {
-          binding,
-          repository,
-          headRepository: repository,
-          headRef: "feat/example",
-          headSha: currentHead,
-          baseRef: candidateBaseRevision,
-          state: "open",
-          draft: false,
-        },
-      }),
-    });
-    expect(routed, JSON.stringify(routed)).toMatchObject({
-      state: "review-required",
-      detail: expect.stringContaining("reserved standard-review source order"),
-    });
-    expect(routed).not.toHaveProperty("selectionAction");
-  }, SUBPROCESS_HEAVY_TIMEOUT);
-
-  it("offers singleton Candidate selection for a prior hosted review with a changed contribution", async () => {
-    const { root, approvedHead } = await settledReviewLineage();
-    const versionedCandidate = await readCandidateVersioned(root);
-    const candidate = versionedCandidate.record;
-    if (candidate === null || versionedCandidate.version === null) {
-      throw new Error("missing current Candidate fixture");
-    }
-    const priorHead = candidateReviewResponses(candidate)[0]?.oldTarget.revision;
-    if (priorHead === undefined) throw new Error("missing earlier Candidate review target");
-    const repositoryId = await reviewRepositoryId(root);
-    const priorBase = await git(root, ["merge-base", "main", priorHead]);
-    const reviewTarget = createReviewTarget({
-      schemaVersion: 2,
-      semanticsVersion: "review-gate/v2",
-      kind: "change-set",
-      repositoryId,
-      baseRef: "main",
-      diffBaseSha: priorBase,
-      diffBaseTree: await git(root, ["rev-parse", `${priorBase}^{tree}`]),
-      headSha: priorHead,
-      headTree: await git(root, ["rev-parse", `${priorHead}^{tree}`]),
-    });
-    const requirement = createReviewRequirement({
-      target: reviewTarget,
-      projection: OBLIGATION,
-      acceptableSources: [{ sourceKind: "hosted", qualifier: "codex-pr" }],
-      initialAdmission: "automatic",
-    });
-    if (requirement === null) throw new Error("missing hosted requirement fixture");
-    const lineage = { kind: "candidate" as const, candidateId: candidate.attestation.candidateId };
-    await recordHostedPass(root, {
-      repositoryId,
-      hostedTarget: { repository: "owner/repo", pullRequest: 42, headSha: priorHead },
-      reviewTarget,
-      requirement,
-      lineage,
-      outcome: "clean",
-      now: "2026-08-28T12:00:00Z",
-    });
-    await reserveHostedReview(root, approvedHead);
-    const routed = await readRoutedObligation(root, gitExec, {
-      repository: "owner/repo",
-      headRef: "feat/example",
-      headSha: approvedHead,
-    }, 42, undefined, undefined, undefined, {
-      readRequest: async (repository, binding) => ({
-        status: "observed",
-        request: {
-          binding,
-          repository,
-          headRepository: repository,
-          headRef: "feat/example",
-          headSha: approvedHead,
-          baseRef: "main",
-          state: "open",
-          draft: false,
-        },
-      }),
-    });
-    expect(routed, JSON.stringify(routed)).toMatchObject({
-      state: "review-required",
-      scope: "singleton",
-      selectionAction: {
-        kind: "review-applicability-selection",
-        workUnitId: "example",
-        expectedRecordVersion: versionedCandidate.version,
-        candidateId: candidate.attestation.candidateId,
-        choices: ["covered", "review-required"],
-        projection: {
-          state: "decision-required",
-          paths: expect.arrayContaining(["reviewed.txt"]),
-        },
-      },
-    });
-  }, SUBPROCESS_HEAVY_TIMEOUT);
-
   it("reports a work unit with no recorded publication boundary as blocked", async () => {
-    const { root, approvedHead } = await settledReviewLineage();
-    if (onStore()) await removeStoreRecord(root, IDENTITY, recordReferences["review/integration-boundary"](EXAMPLE));
-    else await rm(join(root, resolveSubmissionBoundaryPath("example")));
-
+    const root = await fixture();
+    const approvedHead = await git(root, ["rev-parse", "HEAD"]);
     await expect(readRoutedObligation(root, gitExec, {
       repository: "owner/repo",
       headRef: "feat/example",

@@ -59,7 +59,8 @@ it.each(["immediate", "history", "read-back"])("uses the accepted entry version 
   const h = await createWriteBackFixture({ kind: "personal/inbox", content: base });
   fixtures.push(h);
   await h.edit(incoming);
-  let writes = 0, blocked = mode === "history", unreadable = mode === "read-back", landed = "";
+  let writes = 0, blocked = mode === "history", unreadable = mode === "read-back", landed = "", landedVersion = "";
+  const searched: unknown[] = [];
   const refusal: StoreRefusal = { code: "state-unresolvable", class: "recoverable", reference: h.entry.reference,
     historyRefs: [], condition: "Accepted history unavailable.", remedy: { text: "Restore history and retry." } };
   const store = overrideEngineStore(h.store, {
@@ -68,6 +69,7 @@ it.each(["immediate", "history", "read-back"])("uses the accepted entry version 
       const result = await h.store.batch(input);
       const accepted = result.status === "ok" ? result.result.writes[0] : undefined;
       if (accepted?.version !== undefined && writes === 1) {
+        landedVersion = accepted.version;
         landed = success(await h.store.read({ reference: h.entry.reference })).content;
         success(await h.store.write({ action: "put", reference: h.entry.reference, expected: accepted.version,
           content: base, provenance: { verb: "edit", lifecycleAction: "edit" } }));
@@ -78,7 +80,7 @@ it.each(["immediate", "history", "read-back"])("uses the accepted entry version 
       if (writes === 1 && unreadable) { unreadable = false; return Promise.resolve({ status: "refused" as const, refusal }); }
       return h.store.read(input);
     },
-    history: input => blocked ? Promise.resolve({ status: "refused", refusal }) : h.store.history(input),
+    history: input => (searched.push(input.through), blocked) ? Promise.resolve({ status: "refused", refusal }) : h.store.history(input),
   });
   const context = { ...h.context, store, memo: createHistoryMemo(store) };
   let result = await createWriteBackPort(context)(h.request);
@@ -99,6 +101,7 @@ it.each(["immediate", "history", "read-back"])("uses the accepted entry version 
   expect(kept).toBe(landed);
   expect(kept.match(/_Id:_/gu)).toHaveLength(2);
   expect(mapping.recording).toBeUndefined();
+  expect(searched.at(-1)).toEqual({ version: landedVersion });
 });
 
 it("keeps a missing ordinary retained copy pending without a second write, then continues after repair", async () => {

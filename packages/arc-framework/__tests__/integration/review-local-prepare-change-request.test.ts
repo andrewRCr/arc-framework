@@ -1,24 +1,27 @@
 /** Local preparation reports exact change-request observations from Git and GitHub processes */
 import { mkdir, writeFile } from "node:fs/promises";
+import { launchSizing } from "../helpers/review-protocol.js";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect, it, onTestFinished } from "vitest";
-import { handleReviewLaneRead, handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewResolve } from "../../src/handlers/review.js";
+import {
+  handleReviewChunkingResolve, handleReviewLaneRead, handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewResolve,
+} from "../../src/handlers/review.js";
 import type { ReviewHandlerBoundary } from "../../src/handlers/review-handler.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { isGitProcessError, type GitProcessError } from "../../src/lib/git/process-error.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
-import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
-import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
+import { recordReferences } from "../../src/lib/store/identity.js";
 import type { ChangeRequestCandidate } from "../../src/scripts/review-gate/change-request.js";
-import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { readLaneProgress } from "../../src/scripts/review-gate/lane-progress.js";
-import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
 import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { readReviewLane } from "../../src/scripts/review-gate/runtime/lane-read-composition.js";
+import { singletonPublicationLineage } from "../../src/scripts/review-gate/runtime/singleton-publication.js";
 import { localReviewResult } from "../helpers/in-process-review.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
+import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 const branch = "topic/exact-review";
@@ -39,7 +42,9 @@ async function fixture({ failAncestry = false } = {}) {
   await git("remote", "set-url", "origin", originUrl);
   await git("config", "arc.identity", "andrew");
   await harness.reference.seedProject(projectId);
-  const primary = await harness.reference.seedMeta("example", { owner: "andrew", branch: null, workClass: "Light" },
+  const primary = await harness.reference.seedMeta("example", {
+    owner: "andrew", branch: null, workClass: "Light", design: ["spec-example.md"], taskList: "tasks-example.md",
+  },
     { kind: "active" }, { branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }] });
   const config = join(cwd, ".arc/system/arc-config.yml");
   await mkdir(join(cwd, ".arc/system"), { recursive: true });
@@ -50,6 +55,7 @@ async function fixture({ failAncestry = false } = {}) {
   await git("add", ".");
   await git("commit", "-m", "Configure local review");
   const base = await git("rev-parse", "HEAD");
+  await git("push", "origin", "main");
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("add", "example.ts");
@@ -57,17 +63,8 @@ async function fixture({ failAncestry = false } = {}) {
   const head = await git("rev-parse", "HEAD");
   await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "andrew", createdAt: "2026-10-20T15:00:00Z",
     createdFor: { kind: "work-unit", name: "example" } });
-  const collected = await collectGitCandidateSubject({ cwd, name: "example", baseBranch: "main", exec: run });
-  if (collected.status !== "collected") throw new Error(collected.detail);
-  const attestation = createCandidateAttestation({ workUnit: "example", subject: collected.target.subject,
-    baseRevision: base, attestedBy: "andrew", attestedAt: "2026-10-20T15:00:00Z", verificationEvidenceRef: "test://verified" });
   const owner = primary.reference.owner;
-  await harness.reference.seedCandidate(owner, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
-    attestation, subject: collected.target.subject, transitions: [], lineageAttestations: [] });
-  await harness.reference.seedBoundary(owner, IntegrationBoundaryLocusV2Schema.parse({ schemaVersion: 2,
-    mode: "pre-publication-review", workUnit: attestation.workUnit, candidateId: attestation.candidateId,
-    candidateSubjectDigest: collected.target.subject.subjectDigest, locus: "candidate-review-pending", reservation: null,
-    nextAction: { kind: "run-self-review", command: "self-review", interactionText: "Review the Candidate." } }));
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a singleton generation");
   const gh = join(cwd, ".git", "gh.cjs");
   let ancestryFailure: GitProcessError | undefined;
   const exec: GitExec = async (command, args, options) => {
@@ -96,23 +93,39 @@ async function fixture({ failAncestry = false } = {}) {
   const readLane = () => invoke((source, boundary) => handleReviewLaneRead(source, {
     ...boundary, read: (request, root) => readReviewLane(request, { ...invocation, cwd: root }),
   }), { schemaVersion: 1 });
-  const hostScript = (body: string) => writeFile(gh, "const args = process.argv.slice(2);\n"
-    + "if (args[0] !== 'pr' || args[1] !== 'list' || !args.includes('owner/repository')) {\n"
-    + "  console.error('Unexpected GitHub invocation', args); process.exit(2);\n}\n" + body);
+  const hostScript = (body: string, fork?: ChangeRequestCandidate) => writeFile(gh, "const args = process.argv.slice(2);\n"
+    + "if (args[0] === 'pr' && args[1] === 'list' && args.includes('owner/repository')) {\n" + body
+    + (fork === undefined ? "" : `} else if (args[0] === 'pr' && args[1] === 'view' && args[2] === ${JSON.stringify(fork.url)}) {\n`
+      + `console.log(JSON.stringify(${JSON.stringify({ ...fork, isCrossRepository: true })}));\n`)
+    + "} else { console.error('Unexpected GitHub invocation', args); process.exit(2); }\n");
   const failHost = () => hostScript(`console.error(${JSON.stringify(hostDiagnostic)}); process.exitCode = 1;\n`);
-  const listPullRequests = (candidates: readonly ChangeRequestCandidate[]) =>
-    hostScript(`console.log(JSON.stringify(${JSON.stringify(candidates)}));\n`);
+  const listPullRequests = (candidates: readonly ChangeRequestCandidate[], fork?: ChangeRequestCandidate) =>
+    hostScript(`console.log(JSON.stringify(${JSON.stringify(candidates)}));\n`, fork);
   const { family } = createReviewCompositionContext({ ...invocation, workItem: owner });
   if (family.mode !== "stored") throw new Error("Expected native review records");
-  const lineage = { kind: "candidate", candidateId: attestation.candidateId } as const;
+  const lineage = singletonPublicationLineage(owner.uid, head);
   const progress = () => readLaneProgress(family.ports.inFlight, { lane: "standard", repositoryId: projectId, headSha: head, lineage });
   const recordExtraPass = () => family.ports.decisions.create({ schemaVersion: 1,
     subject: { lineage, headSha: head, subjectDigest: null }, lane: "standard",
     choice: { kind: "extra-pass", passCount: 4, precondition: { kind: "ceiling",
       targetBinding: { kind: "policy-target", repository: "owner/repository", pullRequest: null } } },
     decidedBy: "andrew", decidedAt: "2026-10-20T15:05:00Z", basis: null });
-  return { base, head, git, failHost, listPullRequests, setSources, progress, recordExtraPass, invoke, readLane,
-    ancestryFailure: () => ancestryFailure, prepare: () => invoke(handleReviewLocalPrepare, prepareRequest) };
+  const sizeLaunch = async () => {
+    await harness.reference.seed(recordReferences["work-item/spec"](owner), "# Example\n");
+    await harness.reference.seed(recordReferences["work-item/task-list"](owner),
+      "# Task List\n\n- **Design:** spec-example.md\n\n## Success Criteria\n\n- [x] The example exports its value.\n");
+    const sizing = await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true,
+      target: { kind: "change-set", headSha: head, diffBaseSha: base, baseRef: "main" } });
+    expect(sizing.exitCode).toBe(0);
+    return { schemaVersion: 1, ...launchSizing(sizing.value), purpose: "criteria-walk", criteriaReaderUnavailable: true,
+      marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:example.ts", deviation: null }] };
+  };
+  let launched: ReturnType<typeof sizeLaunch> | undefined;
+  const launch = () => launched ??= sizeLaunch();
+  const unbindHost = () => git("remote", "set-url", "origin", pathToFileURL(harness.origin).href);
+  return { base, head, git, failHost, listPullRequests, setSources, progress, recordExtraPass, invoke, readLane, unbindHost,
+    ancestryFailure: () => ancestryFailure,
+    prepare: async () => invoke(handleReviewLocalPrepare, { ...prepareRequest, launch: await launch() }) };
 }
 
 const hostChecks = /authenticated gh[\s\S]*origin is reachable[\s\S]*commits[\s\S]*local repository[\s\S]*review\.standard_sources: \[\][\s\S]*review under way[\s\S]*stop observes[\s\S]*stored hosted reservation/u;
@@ -151,6 +164,9 @@ it("reports a failed merge-base process after GitHub returned the open pull requ
   expect(failure).toMatchObject({ exitCode: 128, stderr: expect.stringContaining(review.head) });
   if (failure === undefined) throw new Error("Expected the merge-base process to fail");
   expectHostFailure(refusal, failure.message);
+  await review.git("push", "origin", branch);
+  await review.listPullRequests([pullRequest(review.head)]);
+  expect(await review.prepare()).toMatchObject({ exitCode: 0, value: { state: "ready", nextAction: "launch-review" } });
 }, 30_000);
 
 it("admits exactly one pass after repairing a host lookup with no open pull request", async () => {
@@ -161,7 +177,7 @@ it("admits exactly one pass after repairing a host lookup with no open pull requ
   await review.listPullRequests([]);
   const prepared = await review.prepare();
   expect(prepared).toMatchObject({ exitCode: 0, value: { state: "ready", nextAction: "launch-review" } });
-  const envelope = LocalPrepareEnvelopeSchema.parse(prepared.value);
+  const envelope = LocalPrepareCommandEnvelopeSchema.parse(prepared.value);
   if (envelope.state !== "ready") throw new Error("Expected a local admission");
   expect(await review.progress()).toMatchObject({ status: "recorded", completedPasses: 0,
     attempts: [{ attemptId: envelope.payload.operationId, outcome: "pending", logicalPass: 1 }] });
@@ -200,7 +216,7 @@ it("reports an ambiguous pull request and the lookup's instruction to wait for t
   const review = await fixture();
   await review.git("push", "origin", branch);
   const candidate = pullRequest(review.base);
-  await review.listPullRequests([candidate]);
+  await review.listPullRequests([candidate], candidate);
   const refusal = await review.prepare();
   expectInvalidInput(refusal);
   expect.soft(refusal.value).toHaveProperty("error.message", expect.stringContaining("ambiguous"));
@@ -208,6 +224,8 @@ it("reports an ambiguous pull request and the lookup's instruction to wait for t
   expect.soft(refusal.value).toHaveProperty("error.message",
     expect.stringContaining("Wait for the host to observe the pushed head, then re-run exact-head resolution"));
   expect(refusal.value).not.toHaveProperty("error.message", expect.stringMatching(anyHostChecks));
+  await review.listPullRequests([pullRequest(review.head)]);
+  expect(await review.prepare()).toMatchObject({ exitCode: 0, value: { state: "ready", nextAction: "launch-review" } });
 }, 30_000);
 
 it("reports every candidate when several pull requests make the lookup ambiguous", async () => {
@@ -224,18 +242,21 @@ it("reports every candidate when several pull requests make the lookup ambiguous
 
 it("prepares a local target when a failed lookup never binds a repository", async () => {
   const review = await fixture();
-  await review.git("remote", "remove", "origin");
+  await review.unbindHost();
+  expect(await review.git("rev-parse", "refs/remotes/origin/main")).toBe(review.base);
   expect(await review.prepare()).toMatchObject({ exitCode: 0, value: { state: "ready", nextAction: "launch-review",
     payload: { target: { repositoryId: projectId, headSha: review.head } } } });
 }, 30_000);
 
-it("reports a failed lookup when judging an extra pass before pending replay", async () => {
+it("names the pending review without a lookup, and reports a failed one when an extra pass has to be judged", async () => {
   const review = await fixture();
   await review.listPullRequests([]);
   const initial = await review.prepare();
   expect(initial).toMatchObject({ exitCode: 0, value: { state: "ready" } });
+  const { operationId } = (initial.value as { payload: { operationId: string } }).payload;
   await review.failHost();
-  expect(await review.prepare()).toMatchObject({ exitCode: 0, value: { state: "ready" } });
+  expect(await review.prepare()).toMatchObject({ exitCode: 1,
+    value: { error: { message: expect.stringContaining(`${operationId} holds the lane`) } } });
   await review.recordExtraPass();
   expectHostFailure(await review.prepare(), hostDiagnostic);
 }, 30_000);
@@ -243,7 +264,7 @@ it("reports a failed lookup when judging an extra pass before pending replay", a
 it("reports the lookup detail through the lane reader's existing refusal", async () => {
   const review = await fixture();
   await review.listPullRequests([]);
-  const prepared = LocalPrepareEnvelopeSchema.parse((await review.prepare()).value);
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse((await review.prepare()).value);
   if (prepared.state !== "ready") throw new Error("Expected a local admission");
   const attested = await review.invoke(handleReviewLocalAttest, {
     ...localReviewResult(prepared.payload, "local-review", []), operationRef: prepared.payload.operationRef,
@@ -254,4 +275,6 @@ it("reports the lookup detail through the lane reader's existing refusal", async
     value: { state: "refused", payload: { code: "lane-read-unavailable",
       detail: expect.stringContaining(hostDiagnostic), remedy: { argv: ["arc", "review", "lane", "read", "-"] } } },
   });
+  await review.listPullRequests([]);
+  expect(await review.readLane()).toMatchObject({ exitCode: 0, value: { state: "ready" } });
 }, 30_000);

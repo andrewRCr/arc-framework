@@ -14,6 +14,7 @@ import { confirmExactCurrentCorrectionPredecessor, incrementalApplicabilityFromE
 export function composeHostedCorrectionProof(input: {
   readonly cwd: string;
   readonly exec: GitExec;
+  readonly readObservedBaseTip?: () => Promise<string>;
 } & Pick<ReviewCorrectionLegInput, "dispositionStore" | "readResponsePerformance">,
 args: Pick<HostedReservationDischargeReaderArgs, "candidate" | "approvedHead" | "baseRevision" | "vehicle">,
 target: ReviewResult["target"]): Pick<ReviewCorrectionLegInput,
@@ -21,6 +22,7 @@ target: ReviewResult["target"]): Pick<ReviewCorrectionLegInput,
   return { dispositionStore: input.dispositionStore, readResponsePerformance: input.readResponsePerformance,
     ...(args.vehicle === undefined ? { rangeProof: input } : {}),
     candidateProof: { candidate: args.candidate ?? null, cwd: input.cwd, exec: input.exec, baseRef: target.baseRef,
+      readObservedBaseTip: input.readObservedBaseTip,
       observeTarget: () => deriveHostedReviewTarget({ ...input, currentRepositoryId: target.repositoryId,
         approvedHeadSha: args.approvedHead, baseRevision: args.baseRevision, vehicle: args.vehicle }) } };
 }

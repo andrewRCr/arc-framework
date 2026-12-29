@@ -392,6 +392,12 @@ returns a unit to Planning while retaining the existing branch and its store lin
 The Context's "storage evolution" is `strategy-storage-evolution.md` at commit `3e405898ff`, as the direction stood
 when this ADR was proposed.
 
+**Amendment (2026-12-26):** `storage.track_design_docs` now defaults to `none`, in place of the `specs` default the
+September 29 amendment to item 4 set. ARC gives each fresh local reviewer the stored design, so a copy on the branch is
+no longer how a design reaches a local review, and a landing without one has no commit that adds or removes the copy
+between its review and its merge. A hosted reviewer sees only the pull request, whose description carries the decisions.
+`specs` stays as an opt-in, and that amendment's rules for the copy still govern it.
+
 ---
 
 [storage-analysis]: ../supplemental/analysis/analysis-storage-substrate-direction.md

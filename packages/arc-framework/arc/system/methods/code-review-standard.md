@@ -31,9 +31,13 @@ override-active: false
 The baseline version is `standard-review/v1`. Its semantic identity is owned by the registered typed contract
 and derived digest; editorial guidance in this method is not a second identity authority.
 
-- **Coverage:** Review the complete exact requested change set, not a sample or only the latest fix. For an
-  incremental correction pass, that change set is the range from its predecessor head to its current head, together
-  with the material findings its correction scope carries; the earlier range is covered by the recorded coverage chain.
+- **Coverage:** Review the complete exact requested change set, not a sample or only the latest fix. On a design unit
+  without a delivery plan, or an Errand, a read after an earlier one is given the difference between two trees, what
+  would have landed at the earlier read and what would land now, with each path that conflicted. Review all of it, a
+  conflicted path that shows no difference included; the commits between the two heads are context, and earlier findings
+  outside it are not reported again. A complete pass there reads the whole change as well. For a delivery member's
+  incremental correction pass, the change set is the range from its predecessor head to its current head, together with
+  the material findings its correction scope carries; the earlier range is covered by the recorded coverage chain.
 - **Evaluator boundary:** Use a non-author evaluator with source and governing project context. Exclude author
   conclusions, suspected weak spots, preferred fixes, and self-verification claims from first-pass context.
 - **Rubric:** Apply the effective `implementation-audit` lens and consider all five rubric dimensions across the

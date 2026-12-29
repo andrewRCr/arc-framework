@@ -6,8 +6,9 @@ override-active: false
 
 # Method: assess-evidence-applicability
 
-> - **Workflow:** [integrate-design-unit], [deliver-stack], [run-errand]
-> - **When:** A typed evidence-applicability result explicitly requires judgment over a bounded residual
+> - **Workflow:** The private delivery plan route, in [prepare-design-unit] and [deliver-stack]
+> - **When:** At a stack member's moved target, where a typed evidence-applicability result explicitly requires
+>   judgment over a bounded residual
 >
 > - **Contract:** Recommend only `supplemental` or `fresh` for the supplied residual; deterministic results and
 >   merge-safety decisions remain code-owned.
@@ -17,6 +18,10 @@ override-active: false
 [No override configured]
 
 ## assess-evidence-applicability.default
+
+A design unit without a delivery plan and an Errand never reach this method for a moved head: the commands compare what
+would land and say whether the review carries or a read is owed. Take that answer, and don't offer to judge the
+movement.
 
 Apply this method only when the caller supplies a typed review or verification applicability result that:
 
@@ -66,10 +71,10 @@ merge, include its conflict resolution against Git's automatic merge (`git log -
 include its interdiff (`git range-diff`). Check dependencies such as a rename or removal that the other side still
 uses.
 
-The check is not a review pass: create no lane attempt, charge no ceiling, and store nothing beyond the stop's
-existing record. It is not offered at an Errand's merge step, on a verification residual, or at `residual-unbounded`;
-dispatch those callers' existing actions. When the driver already requires a local complete pass after an unchecked
-fix's base move, dispatch that pass instead.
+The check is not a review pass: create no lane attempt, charge no ceiling, and store nothing beyond the stop's existing
+record. It is not offered on a verification residual or at `residual-unbounded`; dispatch those callers' existing
+actions. When the driver already requires a local complete pass after an unchecked fix's base move, dispatch that pass
+instead.
 
 Show the check's findings as a complete disposition set beside a renewed recommendation; obtain disposition approval
 before applying any fix. Recommend `fresh` whenever the check finds a material defect in what the change does, or
@@ -123,5 +128,4 @@ state; the calling workflow owns the typed continuation and any fresh approval i
 
 [amend-design]: ../workflows/arc/supplemental/amend-design.md
 [deliver-stack]: ../workflows/arc/supplemental/deliver-stack.md
-[integrate-design-unit]: ../workflows/arc/design-unit-lifecycle/integrate-design-unit.md
-[run-errand]: ../workflows/arc/supplemental/run-errand.md
+[prepare-design-unit]: ../workflows/arc/design-unit-lifecycle/prepare-design-unit.md

@@ -3,6 +3,7 @@ import { StoreRefusalError } from "../../../lib/store/refusal-error.js";
 import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
 import { createPrePublicationRecordAccess } from "./pre-publication-record-access.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "../runtime/invocation.js";
+import { readLaunchedPolicyOwner } from "../runtime/hosted-launch-admission.js";
 
 import { confirmReviewCorrectionLeg } from "./review-next-pass.js";
 
@@ -28,13 +29,11 @@ import { RepositoryDeliveryPlanStore, RepositoryDeliveryStateStore } from "../..
 import { DeliveryPlanV1Codec } from "../../../lib/delivery/plan.js";
 import { RepositoryGitCommonStatePublisher } from "../../../lib/git-common-state.js";
 import type { RawGitExec } from "../../../lib/git/exec.js";
-import { resolveSoleMergeBase } from "../../../lib/git/base-overlap.js";
 import { analyzeRevisionOverlap, getCurrentBranch, type GitExec } from "../../../lib/git/index.js";
 import { createRawGitExec } from "../../../lib/io-context.js";
 import { SlugSchema, validateManagedPath, type CanonicalDigest } from "../../../lib/kernel/index.js";
 import { materializeArcPath, resolveArcPath } from "../../../lib/layout/index.js";
 import { resolveReviewActiveWu, resolveNamedReviewWorkUnitInvocation } from "../runtime/review-work-unit.js";
-import { resolveGitCommonDir } from "../../../lib/git/exec.js";
 import {
   CandidateConvergenceProjectionSchema,
   candidateReviewResponses,
@@ -57,6 +56,8 @@ import { readAncestry } from "../../../lib/work-unit/git-decomposition-object-re
 import { projectGitCandidateEffectiveTarget } from "../../../lib/work-unit/git-candidate-effective-target.js";
 import { resolveChangeRequest } from "../change-request.js";
 import { laneSubjectOwnerMatches } from "../core/lane-admission.js";
+import { createReviewCompositionContext } from "../runtime/composition-context.js";
+import { compareStandingReviewEvidence } from "../runtime/standing-review-comparison.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewResult } from "../core/review-result.js";
 import { bindNativeReviewOperationReference } from "../core/review-operation-reference.js";
@@ -69,11 +70,14 @@ import {
   createLocalReviewRubricBindingPort,
 } from "../hosts/local/method-files.js";
 import {
+  bindReviewBaseTip,
   composeDeliveryMemberTarget,
   deriveLocalReviewTargetFromCoordinates,
-  LocalTargetDerivationError,
+  readLocalReviewBaseTip,
+  resolveObservedReviewDiffBase,
 } from "../hosts/local/repository-target.js";
 import { createPrePublicationOwnerJudgments } from "./pre-publication-owner-judgments.js";
+import { readStandingAcceptedStop } from "../runtime/accepted-stop-policy.js";
 import {
   readLaneProgressAcrossLineage,
   readCandidateInheritedLaneProgress,
@@ -128,6 +132,28 @@ function sameLocalCandidateOwner(input: Pick<NoPullRequestCandidateApplicability
     && input.predecessor.repositoryId === input.currentTarget.repositoryId
     && laneSubjectOwnerMatches(input.predecessor.admission.lineage, input.currentLineage)
     && input.candidateId === input.currentLineage.candidateId;
+}
+
+async function confirmStoredSingletonProducer(input: ReviewInvocationInput & {
+  workUnit: string;
+  predecessor: ReviewResult;
+  currentTarget: ReviewTarget;
+  currentLineage: NoPullRequestCandidateApplicabilityInput["currentLineage"];
+  readBaseTip: () => Promise<string>;
+  observeTarget: () => Promise<ReviewTarget>;
+}): Promise<IncrementalPredecessorApplicability> {
+  const { workItem, currentTarget, currentLineage, predecessor } = input;
+  if (workItem === undefined || !laneSubjectOwnerMatches(predecessor.admission.lineage, currentLineage)
+    || predecessor.target.baseRef !== currentTarget.baseRef) return "unavailable";
+  const { family, store } = createReviewCompositionContext(input);
+  if (family.mode !== "stored" || (await input.observeTarget()).targetId !== currentTarget.targetId) return "unavailable";
+  const { comparison, credited } = await compareStandingReviewEvidence({
+    ...input, store, owner: workItem, repositoryId: currentTarget.repositoryId, outcomes: family.ports.outcomes,
+    currentHeadSha: currentTarget.headSha, treatmentContext: workUnitPathTreatmentContext(input.workUnit),
+  });
+  if (credited?.attemptId !== predecessor.producerId) return "unavailable";
+  return comparison.kind === "carries" ? "applicable"
+    : comparison.kind === "difference" || comparison.kind === "conflicted-reapplication" ? "review-required" : "unavailable";
 }
 
 /** Retain a local prior-head producer only when both exact heads carry one recognized Candidate subject. */
@@ -204,17 +230,10 @@ export async function confirmNoPullRequestCandidatePriorProducer(input: {
 export async function resolvePrePublicationDiffBase(input: {
   exec: GitExec;
   cwd: string;
-  baseRef: string;
+  baseTipSha: string;
   headSha: string;
 }): Promise<string> {
-  const base = await resolveSoleMergeBase({
-    exec: (command, args) => input.exec(command, args, { cwd: input.cwd }),
-    leftRevision: `refs/heads/${input.baseRef}`,
-    rightRevision: input.headSha,
-  });
-  if (base.status === "ambiguous") throw new LocalTargetDerivationError("ambiguous-merge-base");
-  if (base.status !== "resolved") throw new LocalTargetDerivationError("no-merge-base");
-  return base.mergeBase;
+  return resolveObservedReviewDiffBase(input);
 }
 
 /** The resolution selector composed for a bounded applicability decision, or why none could be. */
@@ -425,7 +444,7 @@ async function readAssuranceMeta(input: ReviewInvocationInput, workUnit: string)
  */
 export function createPreBindingDeliveryReviewTargetDependencies(options: ReviewInvocationInput): PreBindingDeliveryReviewTargetDependencies {
   const input = { ...options, ...resolveReviewInvocation(options) };
-  const publisher = new RepositoryGitCommonStatePublisher(input.exec, input.cwd);
+  const publisher = input.reads?.publisher ?? new RepositoryGitCommonStatePublisher(input.exec, input.cwd);
   const plans = new RepositoryDeliveryPlanStore(publisher, DeliveryPlanV1Codec);
   const states = new RepositoryDeliveryStateStore(publisher);
   const lookup = new RepositoryDeliveryMemberLookup(input);
@@ -439,7 +458,7 @@ export function createPreBindingDeliveryReviewTargetDependencies(options: Review
       workUnitId,
       { status: "established", ref: protectedBaseRef },
     ),
-    resolveGitCommonDir: () => resolveGitCommonDir(input.exec, input.cwd),
+    resolveGitCommonDir: () => publisher.resolveCommonDir(),
     resolveOriginatingTop: async (plan) => {
       const [active, branch] = await Promise.all([
         resolveReviewActiveWu(input),
@@ -603,6 +622,7 @@ function createPrivateMemberApplicability(input: {
 export function createPrePublicationCompositionDependencies(options: ReviewInvocationInput): PrePublicationCompositionDependencies {
   const input = { ...options, ...resolveReviewInvocation(options) };
   const reviewRecordStore = input.store;
+  const owner = input.workItem;
   const { publisher, operationStore: store, resultReader, dispositionStore } = createPrePublicationRecordAccess(input);
   let settingsPromise: ReturnType<typeof readConfigSettings> | null = null;
   const settings = async () => {
@@ -617,13 +637,12 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
     repositoryIdPromise ??= resolveRepositoryIdentity(publisher, undefined, input);
     return repositoryIdPromise;
   };
-  const observeTarget = async (): Promise<ReviewTarget> => {
+  const readBaseTip = bindReviewBaseTip(async () =>
+    readLocalReviewBaseTip({ ...input, baseRef: (await settings())["branch.base"].trim() }));
+  const deriveSingletonTarget = async (headSha: string, observedBaseTipSha?: string): Promise<ReviewTarget> => {
     const baseRef = (await settings())["branch.base"].trim();
-    const headSha = (await input.exec(
-      "git", ["rev-parse", "HEAD"], { cwd: input.cwd },
-    )).stdout.trim();
     const diffBaseSha = await resolvePrePublicationDiffBase({
-      exec: input.exec, cwd: input.cwd, baseRef, headSha,
+      exec: input.exec, cwd: input.cwd, baseTipSha: observedBaseTipSha ?? await readBaseTip(), headSha,
     });
     return deriveLocalReviewTargetFromCoordinates({
       exec: input.exec,
@@ -632,6 +651,10 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
       coordinates: { kind: "change-set", baseRef, diffBaseSha, headSha },
     });
   };
+  const observeTarget = async (observedBaseTipSha?: string): Promise<ReviewTarget> => deriveSingletonTarget(
+    (await input.exec("git", ["rev-parse", "HEAD"], { cwd: input.cwd })).stdout.trim(),
+    observedBaseTipSha,
+  );
   const { readDeliveryTargets, confirm: confirmPrivateMemberApplicability } = createPrivateMemberApplicability({
     settings, rawGit,
     targetDependencies: deliveryReviewTargetDependencies,
@@ -642,6 +665,10 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
     ) => {
       if (currentLineage.kind === "delivery-member") {
         return confirmPrivateMemberApplicability(workUnit, predecessor, currentTarget, currentLineage);
+      }
+      if (reviewRecordStore.capabilities.stateOffBranch && input.workItem !== undefined) {
+        return confirmStoredSingletonProducer({ ...input, workUnit, predecessor, currentTarget, currentLineage,
+          readBaseTip, observeTarget });
       }
       const candidate = await readCandidateRecord(input.cwd, SlugSchema.parse(workUnit), { store: reviewRecordStore, owner: input.workItem });
       if (policyTarget.pullRequest === null) {
@@ -687,7 +714,7 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
     readResponsePerformance: (predecessor) => readLaneResponsePerformance(store, predecessor),
     readCandidateCorrectionProof: async (workUnit) => ({
       candidate: await readCandidateRecord(input.cwd, SlugSchema.parse(workUnit), { store: reviewRecordStore, owner: input.workItem }),
-      cwd: input.cwd, exec: input.exec, baseRef: (await settings())["branch.base"], observeTarget,
+      cwd: input.cwd, exec: input.exec, baseRef: (await settings())["branch.base"], observeTarget, readObservedBaseTip: readBaseTip,
     }),
     confirmIncrementalApplicability: async (workUnit, predecessor, current, policyTarget) => {
       const candidate = await readCandidateRecord(input.cwd, SlugSchema.parse(workUnit), { store: reviewRecordStore, owner: input.workItem });
@@ -703,6 +730,7 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
             baseRef: (await settings())["branch.base"],
             exec: input.exec,
             observeTarget,
+            readObservedBaseTip: readBaseTip,
             readResponsePerformance: (result) => readLaneResponsePerformance(store, result),
           });
         }
@@ -714,7 +742,7 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
         currentLineage: current.admission.lineage, currentResult: current, dispositionStore,
         rangeProof: input,
         readResponsePerformance: result => readLaneResponsePerformance(store, result),
-        candidateProof: { candidate, ...input, baseRef: (await settings())["branch.base"], observeTarget },
+        candidateProof: { candidate, ...input, baseRef: (await settings())["branch.base"], observeTarget, readObservedBaseTip: readBaseTip },
         confirmGrounds });
     },
     confirmPriorProducerApplicability,
@@ -862,21 +890,8 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
 
     deriveImmutableTarget: async (headSha): Promise<ImmutableTargetRead> => {
       try {
-        const baseRef = (await settings())["branch.base"].trim();
-        // Publication may intentionally keep operational projections staged. Pin the immutable
-        // review target to the Candidate commit instead of requiring a clean checkout around it.
-        const diffBaseSha = await resolvePrePublicationDiffBase({
-          exec: input.exec, cwd: input.cwd, baseRef, headSha,
-        });
-        return {
-          status: "resolved",
-          target: await deriveLocalReviewTargetFromCoordinates({
-            exec: input.exec,
-            cwd: input.cwd,
-            repositoryId: await repositoryId(),
-            coordinates: { kind: "change-set", baseRef, diffBaseSha, headSha },
-          }),
-        };
+        // publication may intentionally keep operational projections staged
+        return { status: "resolved", target: await deriveSingletonTarget(headSha) };
       } catch (error) {
         rethrowNativeRefusal(error);
         return { status: "unavailable", reason: describe(error) };
@@ -884,16 +899,23 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
     },
 
     ...createPrePublicationOwnerJudgments(input, store),
+    ...(reviewRecordStore.capabilities.stateOffBranch && owner !== undefined ? {
+      readHeadBoundStop: async (headSha: string) => readStandingAcceptedStop({ ...input, store: reviewRecordStore,
+        owner, headSha, repositoryId: await repositoryId(), baseRef: (await settings())["branch.base"].trim(),
+        readObservedBaseTip: readBaseTip }),
+    } : {}),
 
     readLaneProgress: async (lane, headSha, lineageHeadShas, lineage, supersessionAncestors = []) => {
       const repository = await repositoryId();
+      const selectOwner = lineage?.kind === "candidate"
+        ? await readLaunchedPolicyOwner(input, repository) : undefined;
       const current = await readLaneProgressAcrossLineage(store, {
-        lane, repositoryId: repository, headSha, lineageHeadShas,
+        lane, repositoryId: repository, headSha, lineageHeadShas, selectOwner,
         ...(lineage === undefined ? {} : { lineage }),
       });
       if (lineage?.kind !== "candidate" || supersessionAncestors.length === 0) return current;
       const inherited = await readCandidateInheritedLaneProgress(store, {
-        lane, repositoryId: repository, headSha, ancestors: supersessionAncestors,
+        lane, repositoryId: repository, headSha, ancestors: supersessionAncestors, selectOwner,
       });
       if (current.status === "unrecorded") {
         return inherited.inheritedCompletedPasses === 0 && inherited.inheritedCompletePasses === 0

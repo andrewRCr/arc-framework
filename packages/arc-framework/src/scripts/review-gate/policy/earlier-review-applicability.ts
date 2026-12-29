@@ -87,6 +87,7 @@ export interface EarlierReviewApplicabilityInput {
     selector: Parameters<typeof projectGitReviewContributionApplicability>[0]["selector"],
   ) => Promise<{ readonly head: string; readonly base: string }>;
   readonly readDispositionRecord?: (attemptId: string) => Promise<ApprovedDispositionRecord | null>;
+  readonly comparedProducerId?: string | null;
   readonly projectApplicability?: (
     selector: Parameters<typeof projectGitReviewContributionApplicability>[0]["selector"],
   ) => Promise<ReviewContributionApplicabilityResult>;
@@ -203,6 +204,12 @@ export async function projectEarlierReviewApplicability(
     : gitCandidateRecordAtHead(input.exec, input.candidate.attestation.workUnit);
   const reviewCopyPath = resolveWorkUnitSpecExportPath(input.candidate.attestation.workUnit);
   const attempts = await Promise.all(queried.candidates.map(async (candidate) => {
+    if (input.comparedProducerId !== undefined) return {
+      ...earlierAttemptFacts(candidate, sourceOwner),
+      applicability: candidate.attemptId === input.comparedProducerId || !earlierAttemptRetainsReservationPosition(candidate.outcome)
+        || candidate.outcome === "rate-limited" || candidate.outcome === "transient-unavailable"
+        ? "retain-prior-attempt" as const : "request-review" as const,
+    };
     const dispositionRecord = candidate.outcome === "settled-findings"
       && input.readDispositionRecord !== undefined
       ? await input.readDispositionRecord(candidate.attemptId)
@@ -239,7 +246,8 @@ export async function projectEarlierReviewApplicability(
         ? {}
         : { priorVehicle, currentVehicle: query.currentVehicle }),
     };
-    const projection = retainedByFixResponse
+    const refused = candidate.hosted?.completionRefused === true;
+    const projection = refused || retainedByFixResponse
       ? undefined
       : input.projectApplicability === undefined
       ? await projectGitReviewContributionApplicability({
@@ -290,31 +298,45 @@ export async function projectEarlierReviewApplicability(
             carried,
           );
     return {
-      operationId: candidate.operationId,
-      attemptId: candidate.attemptId,
-      attemptIndex: candidate.attemptIndex,
-      logicalPass: candidate.logicalPass,
-      updatedAt: candidate.updatedAt,
-      sourceId: candidate.sourceId,
-      outcome: candidate.outcome,
-      requestedCoverage: candidate.requestedCoverage,
-      effectiveCoverage: candidate.effectiveCoverage,
-      scopeMode: candidate.scopeMode,
-      ...(candidate.chunkSeriesComplete === undefined
-        ? {}
-        : { chunkSeriesComplete: candidate.chunkSeriesComplete }),
-      producerTarget: candidate.reviewTarget,
-      ...(candidate.hosted === undefined ? {} : { hosted: candidate.hosted }),
-      applicability: authority === null
+      ...earlierAttemptFacts(candidate, sourceOwner),
+      applicability: refused ? "request-review" as const : authority === null
         ? "retain-prior-attempt" as const
         : reviewApplicabilityConsumerAction(authority),
       ...(retainedByFixResponse ? { retentionBasis: "verified-fix-response" as const } : {}),
       ...(authority === null ? {} : { projection: authority.projection }),
-      ...earlierResponseRoutes(candidate, sourceOwner),
       ...(authority !== null && (authority.state === "decision-required" || authority.state === "blocked")
         ? { authorityState: authority.state }
         : {}),
     };
   }));
   return { status: "complete", attempts };
+}
+
+function earlierAttemptFacts(candidate: EarlierReviewAttemptCandidate, sourceOwner?: ReviewSourceReferenceOwner) {
+  return {
+    operationId: candidate.operationId, attemptId: candidate.attemptId, attemptIndex: candidate.attemptIndex,
+    logicalPass: candidate.logicalPass, updatedAt: candidate.updatedAt, sourceId: candidate.sourceId, outcome: candidate.outcome,
+    requestedCoverage: candidate.requestedCoverage, effectiveCoverage: candidate.effectiveCoverage, scopeMode: candidate.scopeMode,
+    ...(candidate.chunkSeriesComplete === undefined ? {} : { chunkSeriesComplete: candidate.chunkSeriesComplete }),
+    producerTarget: candidate.reviewTarget,
+    ...(candidate.hosted === undefined ? {} : { hosted: candidate.hosted }),
+    ...earlierResponseRoutes(candidate, sourceOwner),
+  };
+}
+
+/** classify earlier singleton attempts using the producer credited by the head comparison */
+export function projectComparedEarlierReview(
+  input: Pick<EarlierReviewApplicabilityInput, "sourceOwner" | "query" | "snapshot"> & { comparedProducerId: string | null },
+): EarlierHostedAttemptApplicabilityRead {
+  const queried = queryEarlierReviewAttempts(EarlierReviewAttemptQuerySchema.parse(input.query), input.snapshot);
+  if (queried.status === "unavailable") {
+    return queried.reason === "no-matching-attempt" ? { status: "not-found" }
+      : { status: "unavailable", detail: queried.detail };
+  }
+  return { status: "complete", attempts: queried.candidates.map(candidate => ({
+    ...earlierAttemptFacts(candidate, input.sourceOwner),
+    applicability: candidate.attemptId === input.comparedProducerId || !earlierAttemptRetainsReservationPosition(candidate.outcome)
+      || candidate.outcome === "rate-limited" || candidate.outcome === "transient-unavailable"
+      ? "retain-prior-attempt" as const : "request-review" as const,
+  })) };
 }

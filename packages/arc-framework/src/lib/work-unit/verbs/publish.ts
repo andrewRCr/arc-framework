@@ -23,10 +23,13 @@
  */
 
 import type { ReviewIntegrationBoundary } from "../../store/kinds/review/integration-boundary/schema.js";
-import type { Mutation } from "../../store/write.js";
+import { HeadMergeGateRefusal, observeHeadMergeGate, type HeadMergeGateEvidence, type HeadMergeGatePort } from "../../checks/head-merge-gate.js";
+import { readNamedVerificationTask, requireClosedVerificationTask, VerificationTaskRefusal, type VerificationTaskEvidence } from "../verification-task.js";
+import type { Store } from "../../store/contract.js";
+import type { Mutation, RecordObservation } from "../../store/write.js";
 import type { ReviewReadinessBinding } from "../../store/kinds/review/integration-boundary/readiness.js";
 import { IntegrationBoundaryLocusV2Schema, type IntegrationBoundaryLocusV2 } from "../../../scripts/review-gate/policy/integration-boundary-locus-v2.js";
-import type { RecordReference } from "../../store/identity.js";
+import type { OwnerIdentity, RecordReference } from "../../store/identity.js";
 import { usesOffBranchState } from "../../store/lifecycle-write.js";
 import type { StoreRefusal } from "../../store/refusal.js";
 import { runStorePublish } from "./publish-store.js";
@@ -177,6 +180,9 @@ export interface PublishParams {
   preparePublicationClaim?(boundary: IntegrationBoundaryLocusV2): Promise<Mutation>;
   /** Version-check and persist the exact publication claim before lifecycle mutation begins. */
   claimPublicationBoundary(boundary: ReviewIntegrationBoundary): Promise<void>;
+  /** Normal merge gate and the commit being admitted to publication. */
+  mergeGate?: HeadMergeGatePort & { approvedHead: string };
+  requireClosedVerificationTask?: true;
   /** Explicit authority to retain advisory-only reconcile findings while entering review. */
   allowAdvisories?: boolean;
 }
@@ -218,15 +224,20 @@ const PUBLISH_RESUME_REMEDY = (name: string): SpineRemedy => spineRemedy(
 );
 
 /** The outcome of a `publish` attempt, including reconcile stops before phase mutation. */
-export type PublishResult =
+export type PublishResult<TBoundary = ReviewIntegrationBoundary> =
   | { status: "rejected"; reason: string; remedy: SpineRemedy; refusal?: StoreRefusal }
-  | { status: "unchanged"; boundary: ReviewIntegrationBoundary }
+  | { status: "unchanged"; boundary: TBoundary; mergeGate?: HeadMergeGateEvidence; verificationTask?: VerificationTaskEvidence;
+      continuation?: SpineRemedy }
   | {
       status: "published";
       outcome: TransitionOutcome;
       metaPath: string;
       reconcile: Extract<CurrentWuReconcileResult, { status: "clean" | "pending" | "applied" }>;
-      boundary: ReviewIntegrationBoundary;
+      boundary: TBoundary;
+      mergeGate?: HeadMergeGateEvidence;
+      verificationTask?: VerificationTaskEvidence;
+      /** the verb that opens the change request once the published head is pushed */
+      continuation?: SpineRemedy;
     }
   | {
       status: "reconcile-pending";
@@ -242,6 +253,48 @@ export type PublishResult =
       metaPath: string;
       reconcile: Extract<CurrentWuReconcileResult, { status: "conflict" }>;
     };
+
+type PublicationWitnessInput = Pick<PublishParams, "name" | "reference" | "mergeGate" | "requireClosedVerificationTask">;
+
+async function verifyPublicationMergeGate(params: PublicationWitnessInput): Promise<
+  { status: "ready"; mergeGate?: HeadMergeGateEvidence } | Extract<PublishResult, { status: "rejected" }>
+> {
+  if (params.mergeGate === undefined) return { status: "ready" };
+  try {
+    return { status: "ready", mergeGate: await observeHeadMergeGate(params.mergeGate, params.mergeGate.approvedHead) };
+  } catch (error) {
+    if (!(error instanceof HeadMergeGateRefusal)) throw error;
+    return { status: "rejected", reason: error.condition,
+      remedy: spineRemedy(error.condition, error.repair, ["arc", "publish", params.name]) };
+  }
+}
+
+async function verifyPublicationTask(params: PublicationWitnessInput, store: Store | undefined, owner = params.reference?.owner): Promise<
+  { status: "ready"; verificationTask?: VerificationTaskEvidence; taskObservation?: RecordObservation }
+    | Extract<PublishResult, { status: "rejected" }>
+> {
+  if (params.requireClosedVerificationTask !== true) return { status: "ready" };
+  try {
+    if (store === undefined) throw new VerificationTaskRefusal("The verification task cannot be read.", "Restore the task-list store");
+    const verified = requireClosedVerificationTask(await readNamedVerificationTask(store, params.name, owner));
+    return { status: "ready", verificationTask: verified.task, taskObservation: verified.observation };
+  } catch (error) {
+    if (!(error instanceof VerificationTaskRefusal)) throw error;
+    return { status: "rejected", reason: error.message, remedy: spineRemedy(error.message, error.repair, ["arc", "publish", params.name]) };
+  }
+}
+
+/** Observe the publication witnesses and retain the task record version for the write. */
+export async function verifyPublicationWitnesses(params: PublicationWitnessInput, store: Store | undefined, owner?: OwnerIdentity): Promise<
+  { status: "ready"; mergeGate?: HeadMergeGateEvidence; verificationTask?: VerificationTaskEvidence; taskObservation?: RecordObservation }
+    | Extract<PublishResult, { status: "rejected" }>
+> {
+  const gate = await verifyPublicationMergeGate(params);
+  if (gate.status === "rejected") return gate;
+  const task = await verifyPublicationTask(params, store, owner);
+  if (task.status === "rejected") return task;
+  return { ...gate, ...task };
+}
 
 /**
  * Read the work being published from the WU's own task list.
@@ -375,34 +428,7 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
         remedy: PRE_PUBLICATION_REMEDY(name),
       };
     }
-    if (currentWorkflow === "integrate-work-unit") {
-      return { status: "unchanged", boundary: IntegrationBoundaryLocusSchema.parse(boundary) };
-    }
-    const resolvedLastCompleted = lastCompleted ?? await readLastCompletedWork(ctx, metaPath, taskList);
-    if (resolvedLastCompleted === null) {
-      return {
-        status: "rejected",
-        reason: `Cannot publish \`${name}\`: no completed task is readable from the design unit's task list.`,
-        remedy: LAST_COMPLETED_REMEDY(name),
-      };
-    }
-    const resumed = await resumeTransitionFinalization(ctx, {
-      verb: "publish",
-      slug: name,
-      inputs: {
-        softFields: {
-          lastCompleted: resolvedLastCompleted,
-          nextAction: nextAction ?? boundary.nextAction.interactionText,
-        },
-      },
-    });
-    if (resumed === null) {
-      return { status: "rejected", reason: "Publication finalization could not be resumed.", remedy: PUBLISH_RESUME_REMEDY(name) };
-    }
-    if (resumed.status !== "ok") {
-      return { status: "rejected", reason: resumed.message, remedy: PUBLISH_RESUME_REMEDY(name) };
-    }
-    return { status: "unchanged", boundary: IntegrationBoundaryLocusSchema.parse(boundary) };
+    return resumeRepositoryPublication(ctx, params, { boundary, currentWorkflow, metaPath, taskList });
   }
   const authorization = authorizeActivePublication({
     candidateId,
@@ -430,37 +456,11 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
         : {}),
       changeRequest: null,
     }, 1);
-    if (currentWorkflow === "integrate-work-unit") {
-      return { status: "unchanged", boundary: publicationBoundary };
-    }
-    const resolvedLastCompleted = lastCompleted ?? await readLastCompletedWork(ctx, metaPath, taskList);
-    if (resolvedLastCompleted === null) {
-      return {
-        status: "rejected",
-        reason: `Cannot publish \`${name}\`: no completed task is readable from the design unit's task list.`,
-        remedy: LAST_COMPLETED_REMEDY(name),
-      };
-    }
-    const resumed = await resumeTransitionFinalization(ctx, {
-      verb: "publish",
-      slug: name,
-      inputs: {
-        softFields: {
-          lastCompleted: resolvedLastCompleted,
-          nextAction: nextAction ?? publicationBoundary.nextAction.interactionText,
-        },
-      },
-    });
-    if (resumed === null) {
-      return { status: "rejected", reason: "Publication finalization could not be resumed.", remedy: PUBLISH_RESUME_REMEDY(name) };
-    }
-    if (resumed.status !== "ok") {
-      return { status: "rejected", reason: resumed.message, remedy: PUBLISH_RESUME_REMEDY(name) };
-    }
-    return { status: "unchanged", boundary: publicationBoundary };
+    return resumeRepositoryPublication(ctx, params, { boundary: publicationBoundary, currentWorkflow, metaPath, taskList });
   }
-  const resolvedLastCompleted = lastCompleted
-    ?? await readLastCompletedWork(ctx, metaPath, taskList);
+  const observedTask = await verifyPublicationTask(params, ctx.store);
+  if (observedTask.status === "rejected") return observedTask;
+  const resolvedLastCompleted = lastCompleted ?? await publicationLastCompleted(ctx, metaPath, taskList, observedTask.verificationTask);
   if (resolvedLastCompleted === null) {
     return {
       status: "rejected",
@@ -537,6 +537,8 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
     changeRequest: null,
   }, 1);
 
+  const verified = await verifyPublicationWitnesses(params, ctx.store);
+  if (verified.status === "rejected") return verified;
   try {
     await params.claimPublicationBoundary(publicationBoundary);
   } catch (error) {
@@ -547,6 +549,8 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
     };
   }
 
+  const movedTask = await recheckRepositoryPublicationTask(ctx.store, params, verified.taskObservation);
+  if (movedTask !== null) return movedTask;
   const outcome = await executeTransition(ctx, {
     verb: "publish",
     slug: name,
@@ -567,5 +571,47 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
     metaPath,
     reconcile: applied,
     boundary: publicationBoundary,
+    mergeGate: verified.mergeGate,
+    verificationTask: verified.verificationTask,
+  };
+}
+
+
+async function publicationLastCompleted(ctx: ExecuteTransitionContext, metaPath: string, taskList: string | null,
+  verificationTask?: VerificationTaskEvidence): Promise<string | null> {
+  return verificationTask === undefined ? readLastCompletedWork(ctx, metaPath, taskList)
+    : `Task ${verificationTask.id} — ${verificationTask.title}`;
+}
+
+async function recheckRepositoryPublicationTask(store: Store | undefined, params: PublishParams, task?: RecordObservation):
+  Promise<Extract<PublishResult, { status: "rejected" }> | null> {
+  if (store === undefined || task === undefined) return null;
+  const current = await store.read({ reference: task.reference });
+  return current.status === "ok" && current.result.version === task.expected?.version && current.result.conflicts.length === 0 ? null
+    : { status: "rejected", reason: "The verification task record changed during publication.", remedy: PUBLISH_RESUME_REMEDY(params.name) };
+}
+
+async function resumeRepositoryPublication(ctx: ExecuteTransitionContext, params: PublishParams, resume: {
+  boundary: IntegrationBoundaryLocus;
+  currentWorkflow: string | null;
+  metaPath: string;
+  taskList: string | null;
+}): Promise<PublishResult> {
+  const { boundary, currentWorkflow, metaPath, taskList } = resume;
+  const unchanged = { status: "unchanged" as const, boundary: IntegrationBoundaryLocusSchema.parse(boundary) };
+  if (boundary.locus !== "publication-pending" && currentWorkflow === "integrate-work-unit") return unchanged;
+  const verified = await verifyPublicationWitnesses(params, ctx.store);
+  if (verified.status === "rejected") return verified;
+  const result = { ...unchanged, mergeGate: verified.mergeGate, verificationTask: verified.verificationTask };
+  if (currentWorkflow === "integrate-work-unit") return result;
+  const lastCompleted = params.lastCompleted ?? await publicationLastCompleted(ctx, metaPath, taskList, verified.verificationTask);
+  if (lastCompleted === null) return {
+    status: "rejected", reason: `Cannot publish \`${params.name}\`: no completed task is readable from the design unit's task list.`,
+    remedy: LAST_COMPLETED_REMEDY(params.name),
+  };
+  const resumed = await resumeTransitionFinalization(ctx, { verb: "publish", slug: params.name,
+    inputs: { softFields: { lastCompleted, nextAction: params.nextAction ?? boundary.nextAction.interactionText } } });
+  return resumed?.status === "ok" ? result : {
+    status: "rejected", reason: resumed?.message ?? "Publication finalization could not be resumed.", remedy: PUBLISH_RESUME_REMEDY(params.name),
   };
 }

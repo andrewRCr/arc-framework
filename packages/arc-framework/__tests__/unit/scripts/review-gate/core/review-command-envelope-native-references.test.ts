@@ -1,7 +1,7 @@
 /** Published continuation contracts carry native locators beside their existing identities. */
 import { describe, expect, it } from "vitest";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../../../helpers/schema-assertion.js";
-import { createHostedHandleFixture } from "../../../../fixtures/hosted-review.js";
+import { createHostedHandleFixture, hostedPendingWait } from "../../../../fixtures/hosted-review.js";
 import { localOutcome } from "../../../../fixtures/review-outcome.js";
 import { OwnerIdentitySchema } from "../../../../../src/lib/store/identity.js";
 import { ReviewOutcomeSchema } from "../../../../../src/lib/store/kinds/review/outcome/schema.js";
@@ -68,7 +68,7 @@ const nativeSchemaCases = [
     nextAction: "await", requestedCoverage: handle.requestedCoverage, attemptedProviders: [handle.provider],
     handle, operationRef: hostedRef, action: hostedAction }],
   ["hosted await result", HostedAwaitResultSchema, { ...hostedAction, mode: "review-hosted-await", state: "pending",
-    nextAction: "await", action: hostedAction, elapsedMs: 0 }],
+    nextAction: "await", action: hostedAction, elapsedMs: 0, wait: hostedPendingWait(handle) }],
 ] as const;
 
 describe("native continuation embeddings", () => {

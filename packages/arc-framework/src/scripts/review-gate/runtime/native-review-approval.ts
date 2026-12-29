@@ -2,7 +2,7 @@
 import { canonicalize } from "../../../lib/kernel/index.js";
 import { StoredReviewResultReader } from "../hosts/local/stored-result-reader.js";
 import { validateApprovedDispositionRecordForResult } from "../core/review-result-disposition.js";
-import { currentApprovedDispositionNode, type ApprovedDispositionLineageNode, type ApprovedDispositionRecord } from "../core/advisory-records.js";
+import { currentApprovedDispositionNode, pendingHeldPassRemedy, type ApprovedDispositionLineageNode, type ApprovedDispositionRecord } from "../core/advisory-records.js";
 import type { ReviewOutcomePort, ReviewEvidencePort, StoredReviewFact, ReviewResponsePort } from "../core/ports.js";
 import { reviewEvidenceBindingForRecord } from "../../../lib/store/kinds/review/evidence/binding.js";
 import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js";
@@ -12,6 +12,7 @@ import { ReviewEvidenceSchema, type ReviewEvidence } from "../../../lib/store/ki
 /** Existing native ports selected together by the invocation's composition root. */
 export interface NativeReviewApprovalInput {
   record: ApprovedDispositionRecord;
+  heldPassSaved?: true;
   outcomes: ReviewOutcomePort;
   evidence: ReviewEvidencePort;
   responses: ReviewResponsePort;
@@ -29,11 +30,11 @@ export async function publishNativeReviewApproval(input: NativeReviewApprovalInp
     || node.successorDispositionSetId !== null) throw new Error("Initial approval requires one unsuperseded response.");
   const id = node.approvedDisposition.dispositionSet.dispositionSetId;
   const prior = authority.evidence.find(record => record.value.dispositionSet.dispositionSetId === id);
-  if (prior !== undefined) return replayNativeReviewApproval(prior, node, input.evidence);
+  if (prior !== undefined) return replayNativeReviewApproval(prior, node, input.evidence, input.heldPassSaved);
   if (authority.evidence.length > 0) {
     throw new Error("Approve or replay only the current response in the selected branch; use its successor for another approval.");
   }
-  if (node.errandFixResponse !== null || node.deliveryMemberFixResponse !== null) {
+  if (node.errandFixResponse !== null || node.deliveryMemberFixResponse !== null || node.singletonFixResponse !== undefined) {
     throw new Error("Record approval before publishing a performed response.");
   }
   return input.evidence.create(createNativeReviewApprovalEvidence(record, node, outcome.value, input.now()));
@@ -50,6 +51,7 @@ export function createNativeReviewApprovalEvidence(record: ApprovedDispositionRe
     responsePolicyRequest: node.responsePolicyRequest,
     ...(node.advisoryFixTags === undefined ? {} : { advisoryFixTags: node.advisoryFixTags }),
     ...(node.policyProjectionPending === undefined ? {} : { policyProjectionPending: node.policyProjectionPending }),
+    ...(node.heldPassPending === undefined ? {} : { heldPassPending: node.heldPassPending }),
     ...(settlement === undefined ? {} : { settlement }) });
 }
 
@@ -67,7 +69,7 @@ function initialHostedSettlement(node: ApprovedDispositionLineageNode, outcome: 
 
 /** Replay a recorded approval or complete its one pending policy projection without changing its first binding. */
 export async function replayNativeReviewApproval(prior: StoredReviewFact<ReviewEvidence>, node: ApprovedDispositionLineageNode,
-  evidence: ReviewEvidencePort): Promise<StoredReviewFact<ReviewEvidence>> {
+  evidence: ReviewEvidencePort, heldPassSaved?: true): Promise<StoredReviewFact<ReviewEvidence>> {
   if (prior.value.successorDispositionSetId !== null) {
     throw new Error("Replay only the current approved response in the selected branch.");
   }
@@ -76,10 +78,12 @@ export async function replayNativeReviewApproval(prior: StoredReviewFact<ReviewE
     throw new Error("Approval conflicts with its recorded response; replay the original approval.");
   }
   if (prior.value.policyProjectionPending === true && node.policyProjectionPending === undefined) {
+    if (prior.value.heldPassPending === true && heldPassSaved !== true) throw new Error(pendingHeldPassRemedy);
     const next = { ...prior.value, responsePolicyRequest: {
       ...node.responsePolicyRequest, frontlineActive: prior.value.responsePolicyRequest.frontlineActive,
     } };
     delete next.policyProjectionPending;
+    delete next.heldPassPending;
     return evidence.advance(next, prior.version);
   }
   return prior;

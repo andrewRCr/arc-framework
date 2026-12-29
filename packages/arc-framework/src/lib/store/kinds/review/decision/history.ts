@@ -8,7 +8,7 @@ type DecisionCheckHistory<T> = { status: "known"; entries: readonly { key: strin
 
 /** Read every related record or retain an actionable refusal instead of inventing an empty history. */
 export async function readDecisionCheckHistory<T>(
-  input: WriteCheckInput, kind: "review/decision" | "review/outcome",
+  input: WriteCheckInput, kind: "review/decision" | "review/outcome" | "review/launch",
   decode: (content: string) => { success: true; data: T } | { success: false; error: string },
 ): Promise<DecisionCheckHistory<T>> {
   const refuse = (condition: string): DecisionCheckHistory<T> => ({ status: "unavailable",

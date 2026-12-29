@@ -463,6 +463,39 @@ describe("incremental coverage basis", () => {
     });
   });
 
+  it("connects disjoint repair briefs only through the exact middle read", async () => {
+    const root = result({ id: "complete", head: oid("a"), coverage: "complete" });
+    const firstRepair = instruction(root.producerId, "first");
+    const middle = result({ id: "middle", head: oid("b"), coverage: "incremental", predecessor: {
+      producerId: root.producerId, basisHead: root.target.headSha, requiredFindings: [firstRepair],
+    } });
+    const secondRepair = instruction(middle.producerId, "second");
+    const current = result({ id: "current", head: oid("c"), coverage: "incremental", predecessor: {
+      producerId: middle.producerId, predecessorHead: middle.target.headSha,
+      basisHead: root.target.headSha, requiredFindings: [secondRepair],
+    } });
+    function dependencies(results: ReviewResult[]) {
+      const readers = harness(results);
+      readers.readResponseEvidence.mockImplementation(async predecessor => ({
+        status: "performed", hasFix: true,
+        requiredFindings: predecessor.producerId === root.producerId ? [firstRepair] : [secondRepair],
+      }));
+      return { ...readers, boundedFindings: true as const };
+    }
+    await expect(resolveIncrementalCoverageBasis(current, dependencies([root, middle]))).resolves.toMatchObject({
+      status: "adequate", producerIds: [root.producerId, middle.producerId, current.producerId],
+    });
+    await expect(resolveIncrementalCoverageBasis(current, dependencies([root]))).resolves.toMatchObject({
+      status: "inadequate", reason: "predecessor-unavailable", producerId: middle.producerId,
+    });
+    const mismatched = result({ id: middle.producerId, head: oid("d"), coverage: "incremental", predecessor: {
+      producerId: root.producerId, basisHead: root.target.headSha, requiredFindings: [firstRepair],
+    } });
+    await expect(resolveIncrementalCoverageBasis(current, dependencies([root, mismatched]))).resolves.toMatchObject({
+      status: "inadequate", reason: "predecessor-target-mismatch", producerId: middle.producerId,
+    });
+  });
+
   it("does not collapse same-named material findings from different producers", async () => {
     const complete = result({ id: "complete", head: oid("a"), coverage: "complete" });
     const middle = result({

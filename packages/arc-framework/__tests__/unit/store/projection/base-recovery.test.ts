@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createCountingStore } from "../../../helpers/store/counting-store.js";
 import { createReferenceFixture } from "../../../helpers/store/reference-fixture.js";
-import type { RecordReference, RecordVersion } from "../../../../src/lib/store/identity.js";
+import { RecordVersionSchema, type RecordReference, type RecordVersion } from "../../../../src/lib/store/identity.js";
+import { isHistoryEnd } from "../../../../src/lib/store/history-end.js";
 import { gitBlobId } from "../../../../src/lib/store/projection/blob-id.js";
 import { createHistoryMemo, recoverBase } from "../../../../src/lib/store/projection/base-recovery.js";
 import type { RecordEntry } from "../../../../src/lib/store/projection/index-schema.js";
@@ -110,5 +111,61 @@ describe("base-stamp recovery", () => {
     memo.drop(reference);
     await recover("one\n");
     expect(historyReads()).toBe(2);
+  });
+});
+
+describe("a command's history memo", () => {
+  /** a store that stops where it may, as the ref store does, and counts what it was asked */
+  function stoppingStore() {
+    const counting = createCountingStore({ ...store, history: async input => {
+      const whole = await store.history({ reference: input.reference });
+      if (whole.status === "refused" || input.through === undefined) return whole;
+      const { through } = input, end = whole.result.findIndex(entry => isHistoryEnd(entry, through));
+      return end < 0 ? whole : { status: "ok", result: whole.result.slice(0, end + 1) };
+    } });
+    return { memo: createHistoryMemo(counting.store), reads: () => counting.observations().length };
+  }
+  const contents = (answer: Awaited<ReturnType<Store["history"]>>) => answer.status === "ok" ? answer.result.map(entry => entry.content) : answer;
+
+  it("serves a search from a partial answer that reaches it, and reads again for an older state or the whole", async () => {
+    const [first, second, third] = await versions("one\n", "two\n", "three\n");
+    if (first === undefined || second === undefined || third === undefined) throw new Error("expected three versions");
+    const { memo, reads } = stoppingStore();
+    expect(contents(await memo.read(reference, { blob: gitBlobId("two\n", "sha1") }))).toEqual(["three\n", "two\n"]);
+    await memo.read(reference, { version: second });
+    await memo.read(reference, { version: third });
+    expect(reads()).toBe(1);
+    expect(contents(await memo.read(reference, { version: first }))).toEqual(["three\n", "two\n", "one\n"]);
+    expect(reads()).toBe(2);
+    expect(contents(await memo.read(reference))).toEqual(["three\n", "two\n", "one\n"]);
+    expect(reads()).toBe(3);
+    await memo.read(reference, { version: first });
+    expect(reads()).toBe(3);
+  });
+
+  it("keeps the whole history that a missed search returned for every later read", async () => {
+    const [first] = await versions("one\n", "two\n");
+    if (first === undefined) throw new Error("expected two versions");
+    const { memo, reads } = stoppingStore();
+    expect(contents(await memo.read(reference, { version: RecordVersionSchema.parse("never-held") }))).toEqual(["two\n", "one\n"]);
+    await memo.read(reference);
+    await memo.read(reference, { version: first });
+    expect(reads()).toBe(1);
+  });
+
+  it("asks again for a state another search could not reach, and holds a refusal for the same search", async () => {
+    const [first, second] = await versions("one\n", "two\n");
+    if (first === undefined || second === undefined) throw new Error("expected two versions");
+    let reads = 0;
+    const memo = createHistoryMemo({ history: input => {
+      reads += 1;
+      return input.through !== undefined && "version" in input.through && input.through.version === second ? store.history({ reference })
+        : Promise.resolve({ status: "refused", refusal: { code: "state-unresolvable", class: "recoverable", reference, historyRefs: [],
+          condition: "An old version is unreadable.", remedy: { text: "Restore it." } } });
+    } });
+    expect(await memo.read(reference, { version: first })).toMatchObject({ status: "refused" });
+    expect(await memo.read(reference, { version: first })).toMatchObject({ status: "refused" });
+    expect(reads).toBe(1);
+    expect(await memo.read(reference, { version: second })).toMatchObject({ status: "ok" });
   });
 });

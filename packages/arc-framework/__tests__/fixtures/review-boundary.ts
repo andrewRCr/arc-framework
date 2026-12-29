@@ -4,6 +4,18 @@ import { IntegrationBoundaryLocusSchema, createStandardReviewReservation, create
   projectCandidateReviewBoundary, type IntegrationBoundaryLocus } from
   "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 
+import { SingletonPublicationBoundarySchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
+import type { OwnerIdentity } from "../../src/lib/store/identity.js";
+
+export function singletonPendingBoundary(owner: OwnerIdentity, headSha = "a".repeat(40)) {
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
+  return SingletonPublicationBoundarySchema.parse({
+    schemaVersion: 3, mode: "integration-boundary", workUnit: owner.name, ownerUid: owner.uid, headSha,
+    locus: "review-pending", readinessBinding: null, reservation: null,
+    nextAction: { kind: "continue-review", command: `arc review pre-publication ${owner.name}`, interactionText: "Continue review." },
+  });
+}
+
 export const boundaryLoci = ["candidate-review-pending", "candidate-fix-pending", "candidate-convergence-verification-pending",
   "candidate-publish-ready", "publication-pending", "hosted-review-pending", "delivery-status-required"] as const;
 export const boundaryContinuation = { reviewedHead: "a".repeat(40), nextAction: { kind: "continue-pre-publication-review" as const,

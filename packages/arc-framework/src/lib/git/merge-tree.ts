@@ -22,6 +22,7 @@ export interface ReadMergeTreeCompositionOptions {
   left: string;
   right: string;
   mergeBase?: string;
+  writeTreeCapability?: "supported";
 }
 
 function fields(bytes: Uint8Array): string[] | null {
@@ -61,7 +62,7 @@ function sanitizedFailureDetail(error: unknown): string {
 export async function readMergeTreeComposition(
   options: ReadMergeTreeCompositionOptions,
 ): Promise<MergeTreeCompositionResult> {
-  if (!await supportsMergeTreeWriteTree(options.exec, options.left)) {
+  if (options.writeTreeCapability !== "supported" && !await supportsMergeTreeWriteTree(options.exec, options.left)) {
     return {
       state: "unavailable",
       reason: "merge-tree-write-tree-unsupported",

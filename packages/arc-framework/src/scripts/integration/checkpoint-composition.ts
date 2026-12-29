@@ -1,8 +1,16 @@
 /** Production composition for the typed integration checkpoint. */
+import { recordedHostedScope } from "../review-gate/runtime/hosted-request-input.js";
+import { resolveConfiguredLanePolicy } from "../review-gate/policy/lane-policy-config.js";
 
 import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 import { resolve } from "node:path";
 import { readStoredLifecycleSummary } from "./lifecycle-record.js";
+import { createBaseMergePort } from "../base/merge-composition.js";
+import { readReviewWorkUnitByRef } from "../../lib/store/review-work-unit.js";
+import { ReviewOwnerSelectionError } from "../../lib/store/kinds/review/errors.js";
+import { sameOwner } from "../../lib/store/identity.js";
+import { readUnpublishedCheckpointMerge } from "./checkpoint-unpublished.js";
+import { observeHostRunTrees } from "./checkpoint-host-runs.js";
 
 import { resolveTaskListPath } from "../../commands/active/status.js";
 import { parseMetaRecord } from "../../lib/active/meta-reader.js";
@@ -19,6 +27,7 @@ import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { runBaseDrift } from "../../lib/git/base-distance.js";
 import {
   analyzeRevisionOverlap,
+  getCurrentBranch,
   observeGitMergeFeasibility,
   resolveIdentity,
   type GitExec,
@@ -63,7 +72,7 @@ import {
 } from "../../lib/delivery/terminal-integration.js";
 import { canonicalize, type CanonicalDigest } from "../../lib/kernel/index.js";
 import { resolveSlugQuery } from "../../lib/work-unit/lifecycle-query.js";
-import { readSubmissionBoundary } from "../../lib/store/kinds/review/integration-boundary/access.js";
+import { readSubmissionBoundary, readStoredSubmissionBoundaryVersioned } from "../../lib/store/kinds/review/integration-boundary/access.js";
 import { resolveSubmissionBoundaryPath } from "../../lib/store/kinds/review/paths.js";
 import { GhDeliveryHostPort } from "../delivery/hosts/github.js";
 import {
@@ -74,8 +83,7 @@ import { lifecycleArtifactFacts, type ReviewReadinessFact } from "../review-gate
 import { createGhChangeRequestResolutionPort } from "../review-gate/hosts/github/change-request.js";
 import { createGhChangeRequestMergeObservationPort } from
   "../review-gate/hosts/github/merge-observation.js";
-import { aggregateChecks } from "../review-gate/checks-await.js";
-import { createGhRequiredChecksPort } from "../review-gate/hosts/github/checks-await.js";
+import { observeGhVehicleChecks, observePublishedHead } from "../review-gate/hosts/github/published-check-observation.js";
 import { GitObjectIdSchema } from "../review-gate/core/gate-contract-v2-schema.js";
 import { resolveAcceptableDeliveryBaseRefs } from
   "../review-gate/core/delivery-member-lookup.js";
@@ -96,6 +104,9 @@ import {
   type HostedReservationDischargeReader,
 } from "../review-gate/policy/hosted-reservation-discharge.js";
 import { readStoredDeliveryReviewMemberTermini } from "../review-gate/runtime/native-member-terminus.js";
+import { readSingletonLandingClosure } from "../review-gate/runtime/review-closure.js";
+import { readMergeLandingReads } from "../review-gate/runtime/landing-reads.js";
+import { readQualifyingLandingFixes } from "../review-gate/readiness-completion.js";
 import type { ResolvedDeliveryReviewMemberTerminus } from
   "../review-gate/policy/review-terminus.js";
 import {
@@ -118,6 +129,8 @@ import {
   IntegrationLifecycleSummarySchema,
   ValidatedMergeMethodSchema,
   type IntegrationCheckpointDependencies,
+  type SingletonCheckpointPort,
+  type SingletonReadyComposition,
   type IntegrationLifecycleSummary,
   type DeliveryClassifierCommand,
   type DeliveryDriftClassificationEvidence,
@@ -125,10 +138,16 @@ import {
 import { requireReviewWorkItem } from "../../lib/store/kinds/review/access-shared.js";
 import { integrationCheckpointLocation, persistIntegrationCheckpointComposition,
   type IntegrationCheckpointCompositionInput } from "./checkpoint-store.js";
-import { createLineageReviewComposer } from "./lineage-review-composition.js";
+import { createLineageReviewComposer, composeSingletonSettlement } from "./lineage-review-composition.js";
 import { composeCanonicalSettlementPlan } from "./settlement-plan.js";
 import { composeDeliveryCheckpointArm } from "./delivery-checkpoint.js";
 import { rethrowNativeRefusal } from "../../lib/store/native-refusal.js";
+
+import { readSingletonPublicationOwner } from "../review-gate/runtime/singleton-publication.js";
+import { readSingletonPublicationReadiness } from "../review-gate/runtime/readiness-binding.js";
+import { readVerificationTask } from "../../lib/work-unit/verification-task.js";
+import type { SingletonPublicationBoundary } from "../../lib/store/kinds/review/integration-boundary/singleton.js";
+import { singletonHostedReviewRemedy } from "./checkpoint-hosted-remedy.js";
 
 function nativePublicationReadiness(boundary: ReviewIntegrationBoundary): { readinessBinding?: CanonicalDigest | null } {
   return boundary.schemaVersion === 1 ? {} : {
@@ -171,7 +190,6 @@ export function createCheckpointCandidateContext(input: {
   }>;
 }): CheckpointCandidateContext {
   const records = new Map<string, Promise<VersionedCandidateRecord>>();
-  const effective = new Map<string, Promise<CachedCandidate | null>>();
   const readRecord = (workUnit: string): Promise<VersionedCandidateRecord> => {
     let record = records.get(workUnit);
     if (record === undefined) {
@@ -182,28 +200,11 @@ export function createCheckpointCandidateContext(input: {
   };
   return {
     readRecord,
-    readEffective: (workUnit, baseRevision) => {
-      const cacheKey = `${workUnit}\0${baseRevision}`;
-      let value = effective.get(cacheKey);
-      if (value === undefined) {
-        value = (async () => {
-          const versioned = await readRecord(workUnit);
-          if (versioned.record === null || versioned.version === null) return null;
-          const projected = await input.project({
-            workUnit,
-            baseRevision,
-            record: versioned.record,
-            recordVersion: versioned.version,
-          });
-          return {
-            record: versioned.record,
-            recordVersion: versioned.version,
-            ...projected,
-          };
-        })();
-        effective.set(cacheKey, value);
-      }
-      return value;
+    readEffective: async (workUnit, baseRevision) => {
+      const { record, version } = await readRecord(workUnit);
+      if (record === null || version === null) return null;
+      const projected = await input.project({ workUnit, baseRevision, record, recordVersion: version });
+      return { record, recordVersion: version, ...projected };
     },
     assertRecordVersion: async (workUnit) => {
       const expected = await readRecord(workUnit);
@@ -399,8 +400,7 @@ async function readGitPaths(exec: GitExec, cwd: string, args: string[]): Promise
     .sort();
 }
 
-async function resolveOpenChangeRequest(exec: GitExec, cwd: string, store: Store) {
-  const target = await currentHead(exec, cwd);
+async function resolveHeadChangeRequest(exec: GitExec, cwd: string, store: Store, target: { branch: string; head: string }) {
   const baseRef = (await readConfigSettings(cwd)).settings["branch.base"];
   const memberLookup = new RepositoryDeliveryMemberLookup({ exec, cwd, store });
   const acceptableBaseRefs = await resolveAcceptableDeliveryBaseRefs(memberLookup, target.head);
@@ -413,6 +413,11 @@ async function resolveOpenChangeRequest(exec: GitExec, cwd: string, store: Store
     },
     createGhChangeRequestResolutionPort(exec, cwd),
   );
+  return { result, acceptableBaseRefs };
+}
+
+async function resolveOpenChangeRequest(exec: GitExec, cwd: string, store: Store) {
+  const { result, acceptableBaseRefs } = await resolveHeadChangeRequest(exec, cwd, store, await currentHead(exec, cwd));
   if (result.state !== "open") {
     throw new Error(`The exact integration head has no reusable open change request (${result.state}).`);
   }
@@ -481,6 +486,21 @@ export async function readLifecycleSummary(
   });
 }
 
+async function readCheckpointHostChecks(target: Parameters<typeof observeGhVehicleChecks>[0]["target"],
+  delivery: boolean, readSettings: Parameters<typeof observeGhVehicleChecks>[0]["readSettings"]) {
+  // a design unit's own head reads the host's review with its checks, as status does; a delivery's members have their own
+  const observed = delivery ? { checks: await observeGhVehicleChecks({ target, runner: hostedGhRunner, readSettings, delivery }) }
+    : await observePublishedHead({ target, runner: hostedGhRunner, readSettings, delivery });
+  const { checks } = observed;
+  if (checks.state === "stale-target" || checks.state === "target-mismatch") {
+    throw new Error("The required-check observation belongs to a different change request or head.");
+  }
+  return { requiredChecks: checks.state,
+    ...("detail" in checks && checks.detail !== undefined ? { requiredChecksDetail: checks.detail } : {}),
+    ...(!delivery ? { checkEvidence: checks.checks } : {}),
+    ...("hostReview" in observed ? { hostReview: observed.hostReview } : {}) };
+}
+
 /**
  * Bind canonical repository, lifecycle, Candidate, host, and policy reads to the checkpoint reducer.
  *
@@ -499,10 +519,10 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
     settingsPromise ??= readConfigSettings(input.cwd);
     return settingsPromise;
   };
-  const rawExec = input.rawExec ?? createRawGitExec(input.cwd);
+  const rawExec = input.reads?.rawExec(input.rawExec) ?? input.rawExec ?? createRawGitExec(input.cwd);
   const candidateContext = createCheckpointCandidateContext({
     readRecord: (workUnit) => readCandidateRecordVersioned(input.cwd, workUnit, { store: reviewRecordStore, owner: input.workItem }),
-    readVersion: (workUnit) => readCandidateRecordVersion(input.cwd, workUnit, { store: reviewRecordStore, owner: input.workItem }),
+    readVersion: (workUnit) => readCandidateRecordVersion(input.cwd, workUnit, { store: input.reads?.live ?? reviewRecordStore, owner: input.workItem }),
     project: async ({ workUnit, baseRevision, record }) => {
       const config = await settings();
       const effective = await projectGitCandidateEffectiveTarget({
@@ -522,11 +542,11 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
   });
   let identityPromise: ReturnType<typeof resolveIdentity> | null = null;
   const identity = () => {
-    identityPromise ??= resolveIdentity({ exec: input.exec });
+    identityPromise ??= input.reads?.identity() ?? resolveIdentity({ exec: input.exec });
     return identityPromise;
   };
   const composeLineageReview = createLineageReviewComposer({ ...input, store: reviewRecordStore });
-  const deliveryLookup = new RepositoryDeliveryMemberLookup({ exec: input.exec, cwd: input.cwd, store: reviewRecordStore });
+  const deliveryLookup = new RepositoryDeliveryMemberLookup(input);
   const deliveryHost = new GhDeliveryHostPort(hostedGhRunner);
   const readHostedReservationDischarge = createHostedReservationDischargeReader({
     ...input,
@@ -535,11 +555,7 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
   });
   const changeRequestPort = createGhChangeRequestResolutionPort(input.exec, input.cwd);
   const mergeObservationPort = createGhChangeRequestMergeObservationPort(hostedGhRunner);
-  let openChangeRequestPromise: ReturnType<typeof resolveOpenChangeRequest> | null = null;
-  const openChangeRequest = () => {
-    openChangeRequestPromise ??= resolveOpenChangeRequest(input.exec, input.cwd, reviewRecordStore);
-    return openChangeRequestPromise;
-  };
+  const openChangeRequest = () => resolveOpenChangeRequest(input.exec, input.cwd, reviewRecordStore);
   const lifecycleStorage = input.lifecycleStorage ?? createStoreLifecycleStorage({
     store: reviewRecordStore,
     checkoutRoot: input.cwd,
@@ -558,8 +574,96 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
     return value;
   };
 
+  const singletonVersions = new Map<string, { version: string; digest: CanonicalDigest }>();
+  const singletonBranches = new Map<string, string>();
+  const singletonSnapshot = (workUnit: string, store = reviewRecordStore) => readStoredSubmissionBoundaryVersioned(input.cwd, workUnit,
+    { store, owner: input.workItem });
+  const singletonReadiness = async (store = reviewRecordStore) => readSingletonPublicationReadiness({ store,
+    workItem: requireReviewWorkItem(input.workItem, "Singleton checkpoint"), repositoryId: await input.projectId(),
+    inFlight: context.family.ports.inFlight });
+  const readSingleton: IntegrationCheckpointDependencies["readSingleton"] = async (workUnit) => {
+    if (!reviewRecordStore.capabilities.stateOffBranch) return null;
+    const baseBranch = (await settings()).settings["branch.base"];
+    const owner = await readSingletonPublicationOwner(input, workUnit, baseBranch);
+    if (owner === null) return null;
+    const branch = await getCurrentBranch((command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd }));
+    const linked = branch === null ? null : await readReviewWorkUnitByRef({ ...input, store: reviewRecordStore }, branch);
+    if (linked === null || !sameOwner(linked.record.reference.owner, owner)) {
+      throw new ReviewOwnerSelectionError("invalid-input", `The current branch is not linked to design unit \`${workUnit}\`.`,
+        { text: `Run the checkpoint in \`${workUnit}\`'s own checkout, then retry.` });
+    }
+    singletonBranches.set(workUnit, linked.branch);
+    const { boundary: observed } = await singletonSnapshot(workUnit);
+    return { olderBoundary: observed !== null && observed.schemaVersion !== 3, readBoundary: async (headSha) => {
+      const { boundary, version } = await singletonSnapshot(workUnit);
+      if (boundary?.schemaVersion !== 3 || boundary.locus !== "publication-claimed"
+        || boundary.headSha !== headSha || version === null) return null;
+      const readiness = await singletonReadiness();
+      if (readiness.status !== "complete") throw new Error(readiness.condition);
+      singletonVersions.set(workUnit, { version, digest: readiness.digest });
+      return { composeReady: (lifecycle, baseRevision) => composeSingletonCheckpoint({
+        ...input, store: reviewRecordStore, approvedHead: headSha, boundary, baseBranch, baseRevision, lifecycle, resolved: openChangeRequest(),
+        readDischarge: readHostedReservationDischarge, cwd: input.cwd, exec: input.exec, settings,
+      }) };
+    } } satisfies SingletonCheckpointPort;
+  };
+  const singletonGuard = async (workUnit: string, verificationVersion?: string) => {
+    const expected = singletonVersions.get(workUnit);
+    if (expected === undefined) throw new Error("The singleton boundary was not observed.");
+    const live = input.reads?.live ?? reviewRecordStore;
+    const [snapshot, readiness, verification] = await Promise.all([singletonSnapshot(workUnit, live), singletonReadiness(live),
+      verificationVersion === undefined ? undefined : readVerificationTask(live,
+        requireReviewWorkItem(input.workItem, "Singleton checkpoint"))]);
+    const verificationUnchanged = verification === undefined || verification.task.version === verificationVersion;
+    return verificationUnchanged && snapshot.version === expected.version && readiness.status === "complete" && readiness.digest === expected.digest
+      ? { status: "current" as const }
+      : { status: "moved" as const, expectedRecordVersion: expected.version, observedRecordVersion: snapshot.version };
+  };
+
   return {
     boundarySchemaVersion: reviewRecordStore.capabilities.stateOffBranch ? 2 : 1,
+    readSingleton,
+    readDeliveryPlanPresent: async workUnit => {
+      const branch = (await settings()).settings["branch.base"].trim();
+      const plan = await deliveryLookup.resolveReservationRecords(workUnit, branch === ""
+        ? { status: "unestablished" } : { status: "established", ref: `refs/heads/${branch}` });
+      if (plan.status === "unavailable") throw new Error("Restore the design unit's delivery plan inventory, then retry the checkpoint.");
+      return plan.status !== "absent";
+    },
+    readOwedHostedRead: async workUnit => {
+      const { sources, maxPasses } = resolveConfiguredLanePolicy({ lane: "standard", settings: (await settings()).settings });
+      const passes = await context.family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
+      const headRef = singletonBranches.get(workUnit);
+      return { sources, ...(passes === undefined || passes.completePasses < maxPasses || headRef === undefined ? {} : { approvalAt: { headRef } }) };
+    },
+    readClosure: async (workUnit, baseTipSha, expectedHeadSha) => {
+      if (!reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined) return undefined;
+      return readSingletonLandingClosure({ ...input, owner: input.workItem, repositoryId: await input.projectId(),
+        workUnit, baseTipSha, expectedHeadSha, act: "merge" });
+    },
+    readLandingFixes: async () => !reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined ? null
+      : readQualifyingLandingFixes({ store: reviewRecordStore, owner: input.workItem, repositoryId: await input.projectId() }),
+    readLandingReads: async (closure) => {
+      if (!reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined) return null;
+      const [repositoryId, { boundary }] = await Promise.all([input.projectId(), singletonSnapshot(input.workItem.name)]);
+      const headSha = boundary?.schemaVersion === 3 ? boundary.headSha : undefined;
+      return readMergeLandingReads({ store: reviewRecordStore, owner: input.workItem, repositoryId, headSha, closure, checkout: input });
+    },
+    openBaseMerge: async workUnit => {
+      const expectedBranch = singletonBranches.get(workUnit);
+      if (expectedBranch === undefined) throw new Error("The design unit's checkout was not verified.");
+      return createBaseMergePort({ cwd: input.cwd, exec: input.exec, expectedBranch,
+        baseBranch: (await settings()).settings["branch.base"] });
+    },
+    readUnpublishedReconcile: async (workUnit, drift) => {
+      const expectedBranch = singletonBranches.get(workUnit);
+      if (expectedBranch === undefined || drift.baseOid === null || drift.headOid === null) return null;
+      return readUnpublishedCheckpointMerge({ exec: input.exec, cwd: input.cwd, expectedBranch,
+        baseBranch: (await settings()).settings["branch.base"],
+        baseOid: drift.baseOid, headOid: drift.headOid,
+        resolveRequest: async (branch, head) => (await resolveHeadChangeRequest(input.exec, input.cwd, reviewRecordStore,
+          { branch, head })).result });
+    },
     readDrift: async (workUnit) => {
       const config = await settings();
       return runBaseDrift({
@@ -793,7 +897,7 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       const snapshot = await lifecycleStorage.readSnapshot();
       if (reviewRecordStore.capabilities.stateOffBranch) {
         const observed = await readStoredLifecycleSummary({ cwd: input.cwd, store: reviewRecordStore, workUnit, owner: input.workItem,
-          archiveCadence: config.settings["archive.cadence"] === "manual" ? "manual" : "with-integration",
+          projectId: input.projectId, archiveCadence: config.settings["archive.cadence"] === "manual" ? "manual" : "with-integration",
           storageVersion: snapshot.version });
         lifecycleRecordVersions.set(JSON.stringify([workUnit, snapshot.version]), observed.recordVersion);
         return observed.summary;
@@ -1374,19 +1478,9 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       }
       const hostedReviewPending = publicationLocus.locus === "hosted-review-pending"
         && !discharge.discharged;
-      const checksPort = createGhRequiredChecksPort(hostedGhRunner);
-      const signal = new AbortController().signal;
-      const repository = await checksPort.resolveRepository(signal);
-      if (repository.toLowerCase() !== changeRequest.targetRef.repository.toLowerCase()) {
-        throw new Error("The required-check repository does not match the change request.");
-      }
-      const observedHead = await checksPort.readHead(repository, changeRequest.candidate.number, signal);
-      if (observedHead !== currentness.recognizedRevision) {
-        throw new Error("The required-check observation belongs to a different head.");
-      }
-      const checks = aggregateChecks(
-        await checksPort.readRequiredChecks(repository, changeRequest.candidate.number, signal),
-      );
+      const checks = await readCheckpointHostChecks({ repository: changeRequest.targetRef.repository,
+        pullRequest: changeRequest.candidate.number, headSha: currentness.recognizedRevision },
+      delivery.status === "ready", async () => (await settings()).settings);
       const fromRevision = value.effective.durableBaselineTarget.revision;
       return CheckpointReadyCompositionSchema.parse({
         approvedHead: currentness.recognizedRevision,
@@ -1420,53 +1514,96 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
             headSha: changeRequest.targetRef.headSha,
             state: "open",
           },
-          requiredChecks: checks,
+          ...checks,
         },
       });
     },
     composeSettlementPlan: async ({ workUnit, baseRevision, composition }) => composeCanonicalSettlementPlan(
-      (await composeLineageReview(workUnit, composition.approvedHead, baseRevision)).actions,
+      (composition.approvedBase === undefined
+        ? await composeLineageReview(workUnit, composition.approvedHead, baseRevision)
+        : await composeSingletonSettlement(input, composition.approvedHead)).actions,
     ),
-    createHandle: async ({ workUnit, approvedHead, statusSummary, settlementPlan, mergeMethod }) => {
-      const recordVersion = await candidateContext.assertRecordVersion(workUnit);
-      if (recordVersion.status === "moved") {
-        return {
-          status: "recompose-required",
-          expectedRecordVersion: recordVersion.expectedRecordVersion,
-          observedRecordVersion: recordVersion.observedRecordVersion,
-        };
-      }
-      const lifecycleVersion = lifecycleRecordVersions.get(JSON.stringify([workUnit, statusSummary.lifecycle.storageVersion]));
-      if (lifecycleVersion === undefined || lifecycleVersion === null) {
-        throw new Error("The design unit's lifecycle record version was not established."
-          + " Read its lifecycle snapshot and recompose the checkpoint before retrying.");
-      }
-      const resolvedIdentity = await identity();
-      if (resolvedIdentity === null) {
-        throw new Error("An ARC identity is required to persist the integration checkpoint.");
-      }
-      const nativeOwnership = await checkpointNativeOwnership(input);
-      const handle = await persistIntegrationCheckpointComposition(
-        await integrationCheckpointLocation({ cwd: input.cwd, identity: resolvedIdentity, workUnit, store: input.store, exec: input.exec }),
-        {
-          workUnit,
-          approvedHead,
-          target: {
-            repository: statusSummary.changeRequest.repository,
-            pullRequest: statusSummary.changeRequest.pullRequest,
-            baseRef: statusSummary.changeRequest.baseRef,
-            headRef: statusSummary.changeRequest.headRef,
-            headSha: statusSummary.changeRequest.headSha,
+    createHandle: async ({ workUnit, approvedHead, approvedBase, statusSummary, settlementPlan, mergeMethod, verificationVersion }) => {
+      const create = async (): ReturnType<IntegrationCheckpointDependencies["createHandle"]> => {
+        const recordVersion = approvedBase === undefined ? await candidateContext.assertRecordVersion(workUnit)
+          : await singletonGuard(workUnit, verificationVersion);
+        if (recordVersion.status === "moved") {
+          return {
+            status: "recompose-required",
+            expectedRecordVersion: recordVersion.expectedRecordVersion,
+            observedRecordVersion: recordVersion.observedRecordVersion,
+          };
+        }
+        const lifecycleVersion = lifecycleRecordVersions.get(JSON.stringify([workUnit, statusSummary.lifecycle.storageVersion]));
+        if (lifecycleVersion === undefined || lifecycleVersion === null) {
+          throw new Error("The design unit's lifecycle record version was not established."
+            + " Read its lifecycle snapshot and recompose the checkpoint before retrying.");
+        }
+        const resolvedIdentity = await identity();
+        if (resolvedIdentity === null) {
+          throw new Error("An ARC identity is required to persist the integration checkpoint.");
+        }
+        const nativeOwnership = await checkpointNativeOwnership(input);
+        const location = await integrationCheckpointLocation({
+          cwd: input.cwd, identity: resolvedIdentity, workUnit, store: input.store, exec: input.exec,
+        });
+        const handle = await persistIntegrationCheckpointComposition(location, {
+            workUnit,
+            approvedHead,
+            target: {
+              repository: statusSummary.changeRequest.repository,
+              pullRequest: statusSummary.changeRequest.pullRequest,
+              baseRef: statusSummary.changeRequest.baseRef,
+              headRef: statusSummary.changeRequest.headRef,
+              headSha: statusSummary.changeRequest.headSha,
+            },
+            lifecycleVersion,
+            ...(nativeOwnership === undefined ? {} : { nativeOwnership }),
+            settlementPlan,
+            mergeMethod: ValidatedMergeMethodSchema.parse(mergeMethod),
           },
-          lifecycleVersion,
-          ...(nativeOwnership === undefined ? {} : { nativeOwnership }),
-          settlementPlan,
-          mergeMethod: ValidatedMergeMethodSchema.parse(mergeMethod),
-        },
-      );
-      return { status: "created", handle };
+        );
+        return { status: "created", handle };
+      };
+      if (approvedBase === undefined) return create();
+      const lock = context.family.ports.inFlight.withReviewAdmissionLock;
+      if (lock === undefined) throw new Error("The singleton admission lock is unavailable.");
+      return lock(create);
     },
   };
+}
+
+async function composeSingletonCheckpoint(input: ReviewInvocationContext & {
+  approvedHead: string; boundary: SingletonPublicationBoundary; baseBranch: string; baseRevision: string;
+  lifecycle: IntegrationLifecycleSummary; resolved: ReturnType<typeof resolveOpenChangeRequest>;
+  cwd: string; exec: GitExec; readDischarge: HostedReservationDischargeReader; settings: () => ReturnType<typeof readConfigSettings>;
+}): Promise<SingletonReadyComposition> {
+  const { approvedHead, baseRevision, boundary, lifecycle } = input;
+  const { changeRequest } = await input.resolved;
+  const { targetRef, candidate: observed } = changeRequest;
+  if (targetRef.headSha !== approvedHead || observed.baseRefName !== input.baseBranch) {
+    throw new Error("The open change request does not match the approved head and configured base.");
+  }
+  const target = { repository: targetRef.repository, pullRequest: observed.number, headSha: approvedHead };
+  const [discharge, checks] = await Promise.all([
+    readSingletonCheckpointDischarge({ ...input, approvedHead, baseRevision, discharge: {
+      reservation: boundary.reservation, approvedHead, changeRequest: target, singletonOwnerUid: boundary.ownerUid,
+    } }),
+    readCheckpointHostChecks(target, false, async () => (await input.settings()).settings),
+  ]);
+  const hostRuns = await observeHostRunTrees({ exec: input.exec, cwd: input.cwd, headSha: approvedHead, checks: checks.checkEvidence ?? [] });
+  const launch = !discharge.discharged && input.store.capabilities.stateOffBranch && input.workItem !== undefined;
+  const hostedRemedy = singletonHostedReviewRemedy(discharge, target, { launch,
+    wholeTarget: launch && await recordedHostedScope(input, await input.projectId()),
+    sources: resolveConfiguredLanePolicy({ lane: "standard", settings: (await input.settings()).settings }).sources });
+  return { ...(hostedRemedy === undefined ? {} : { hostedRemedy }), ...CheckpointReadyCompositionSchema.parse({
+    approvedHead, approvedBase: baseRevision,
+    requirementSummary: { conclusion: discharge.discharged ? "satisfied" : "pending",
+      requirements: [{ id: HOSTED_REVIEW_REQUIREMENT_ID, state: discharge.discharged ? "satisfied" : "pending",
+        detail: discharge.detail }] },
+    statusSummary: { lifecycle, changeRequest: { ...target, baseRef: observed.baseRefName, headRef: targetRef.headRef, state: "open" }, ...checks,
+      ...(hostRuns.length === 0 ? {} : { hostRuns }) },
+  }) };
 }
 
 async function checkpointNativeOwnership(input: ReviewInvocationContext):

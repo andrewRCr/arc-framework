@@ -12,6 +12,7 @@ import type { StateVersion } from "../identity.js";
 import type { ReadPlacement } from "../placement.js";
 import { HistoryRefSchema, type HistoryRef, type StoreResult, type StoreRefusal } from "../refusal.js";
 import type { RefBackendContext } from "./context.js";
+import { archiveMetadataObjects, isArchiveRef } from "./archive-read.js";
 import { readBatchObjects, readRefTrees, type BatchObject, type RefTreeEntry } from "./batch-read.js";
 import { parseHistoryRows, orderHistoryCommits, type HistoryCommit } from "./history-order.js";
 import { captureHistoricalNamespaces } from "./historical-namespace.js";
@@ -63,7 +64,10 @@ async function captureChangeWindow(context: RefBackendContext, window: RefChange
   const revisions = [...new Set([...rows.flatMap(({ revision, parents }) => [revision, ...parents]), ...window.lower ? [window.lower] : []])];
   const trees = await readRefTrees(context, new Map(revisions.map((revision) => [revision, revision])), window.paths);
   if (revisions.some((revision) => !trees.has(revision))) return { status: "refused", refusal: missingChangeState(window, await missingHistoryRefs(context, [window.ref])) };
-  const objects = await readBatchObjects(context, [...new Set([...revisions, ...[...trees.values()].flatMap((entries) => entries.map(({ oid }) => oid))])]);
+  // a quarter's window only finds which folders changed, so their metadata is enough
+  const contents = isArchiveRef(window.ref) ? archiveMetadataObjects(trees.values())
+    : [...trees.values()].flatMap((entries) => entries.map(({ oid }) => oid));
+  const objects = await readBatchObjects(context, [...new Set([...revisions, ...contents])]);
   if (revisions.some((revision) => objects.get(revision)?.type !== "commit")) return { status: "refused", refusal: missingChangeState(window, await missingHistoryRefs(context, [window.ref])) };
   const receipts = captureCommitReceipts(objects, window.ref, evidence);
   if (receipts.status === "refused") return receipts;

@@ -1,12 +1,14 @@
 /** Generic native policy calculates without a vehicle until record evidence is required. */
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
-import { writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { projectPublicationBoundary, recoverAttestedOwnerTerminusBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
+import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
-import { handleReviewResolve } from "../../src/handlers/review.js";
+import { handleReviewPrePublication, handleReviewResolve } from "../../src/handlers/review.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
@@ -42,6 +44,7 @@ async function fixture(sources = "[delegated-agent]", project = true) {
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await git("add", ".");
   await git("commit", "-m", "Configure policy context");
+  await git("update-ref", "refs/remotes/origin/main", await git("rev-parse", "HEAD"));
   await git("switch", "-c", "topic/opaque");
   await writeFile(join(cwd, "example.ts"), "export const value = true;\n");
   await git("add", "example.ts");
@@ -92,6 +95,7 @@ async function producedContext(h: Awaited<ReturnType<typeof fixture>>, kind: "ru
   const outcome = ReviewOutcomeSchema.parse(kind === "terminal-frontline" ? frontlineOutcome({ target, lineage }) : local);
   const outcomes = createReviewOutcomePort(h.reference.store, primary.reference.owner);
   const stored = kind === "runnable-standard" ? null : await outcomes.create(outcome);
+  if (kind === "terminal-standard") await seedLocalReviewLaunch(h.reference.store, primary.reference.owner, outcome);
   const context = createReviewCompositionContext({ ...h.native, workItem: primary.reference.owner });
   const lane = kind === "terminal-frontline" ? "frontline" : "standard";
   const progress = await readLaneProgress(context.family.ports.inFlight, { lane, repositoryId: projectId, headSha: h.headSha, lineage });
@@ -108,22 +112,27 @@ it.each(["ceiling", "additional"] as const)("records and relays a native %s gran
   await h.git("switch", "-c", "topic/owner");
   const grant = kind === "ceiling" ? { ceilingOverride: { target: produced.request.target, lane: "standard",
     exhaustedPassCount: 1, nextPass: 2 } } : { additionalPassAuthorization: { target: produced.request.target,
-    lane: "standard", completedPasses: 1, nextPass: 2, precedingProducerId: produced.outcome.attemptId } };
+    lane: "standard", completedPasses: 1, nextPass: 2, basis: { kind: "producer", producerId: produced.outcome.attemptId } } };
   const resolved = await h.run({ ...produced.request, ...grant });
   expect(resolved.exits, JSON.stringify(resolved.value)).toEqual([]);
   const decisions = createReviewDecisionPort(h.reference.store, produced.primary.reference.owner);
   const listing = await decisions.list();
   expect(listing.status).toBe("complete");
   if (listing.status !== "complete") throw new Error(listing.reason);
-  expect(listing.records).toHaveLength(1);
-  const record = listing.records[0]!;
-  expect(record.value).toMatchObject({ decidedBy: "andrew", lane: "standard", choice: { kind: "extra-pass",
-    passCount: 1, precondition: { kind, targetBinding: { kind: "policy-target", repository: "owner/repo", pullRequest: null } } } });
+  const grants = listing.records.filter(({ value }) => value.choice.kind === "extra-pass" || value.choice.kind === "held-additional-pass");
+  expect(grants).toHaveLength(1);
+  const record = grants[0]!;
+  expect(record.value).toMatchObject({ decidedBy: "andrew", lane: "standard", choice: kind === "ceiling" ? {
+    kind: "extra-pass", passCount: 1,
+    precondition: { kind, targetBinding: { kind: "policy-target", repository: "owner/repo", pullRequest: null } },
+  } : { kind: "held-additional-pass", completedPasses: 1, basis: { kind: "producer", producerId: produced.outcome.attemptId } } });
   const key = reviewDecisionKey(record.value), version = lifecycleSuccess(await h.reference.store.version());
   await h.git("config", "arc.identity", "another-user");
   const field = kind === "ceiling" ? "ceilingOverride" : "additionalPassAuthorization";
   const relay = await h.run({ ...produced.request, [field]: { ...grant[field], decisionKey: key } });
   expect(relay.exits, JSON.stringify(relay.value)).toEqual([]);
+  if (kind === "additional") expect(relay.value).toMatchObject({ state: "closure-open",
+    closure: { blockers: [{ kind: "additional-pass-owed", decisionKey: key }] } });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
   expect(await decisions.read(key)).toEqual(record);
 }, 30_000);
@@ -180,8 +189,10 @@ it("retains an already selected generation when its slug is reused beside an unl
   expect(await produced.outcomes.read(produced.outcome.attemptId)).toEqual(produced.stored);
 }, 30_000);
 
-it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => ({ carried, author }))))(
-  "recomposes omitted native terminus authority with carry=$carried and author=$author", async ({ carried, author }) => {
+it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => ({ carried, author }))).concat(
+  [{ carried: true, author: "withdrawn-owner" }],
+))(
+  "resolves only the typed singleton stop with a legacy decision at carry=$carried and author=$author", async ({ carried, author }) => {
   const h = await fixture(), produced = await producedContext(h, "runnable-standard");
   await h.git("switch", "-c", "topic/owner");
   const candidate = await readCandidateRecord(h.cwd, "example", { store: h.reference.store, owner: produced.primary.reference.owner });
@@ -190,8 +201,12 @@ it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => 
   const recorded = await decisions.create({ schemaVersion: 1, subject: {
     lineage: { kind: "candidate", candidateId: candidate.attestation.candidateId }, headSha: null,
     subjectDigest: carried ? canonicalDigest({ priorSubject: true }) : candidate.subject.subjectDigest }, lane: "standard", choice: { kind: "terminus" },
-    decidedBy: author, decidedAt: null, basis: { passCount: 2 } });
+    decidedBy: author, decidedAt: null, basis: { passCount: 0 } });
   const decisionKey = reviewDecisionKey(recorded.value);
+  if (author === "withdrawn-owner") {
+    await decisions.create({ ...recorded.value, choice: { kind: "withdrawal", decisionKey },
+      decidedAt: "2026-10-20T15:01:00Z", basis: null });
+  }
   if (carried) {
     const published = projectPublicationBoundary({ workUnit: "example", branch: "topic/owner",
       candidateId: candidate.attestation.candidateId, candidateSubjectDigest: recorded.value.subject.subjectDigest,
@@ -201,12 +216,39 @@ it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => 
     if (recovered === null) throw new Error("Expected recovered singleton boundary");
     await writeSubmissionBoundary(h.cwd, recovered, null, { store: h.reference.store, owner: produced.primary.reference.owner });
   }
+  if (carried) {
+    const owner = produced.primary.reference.owner;
+    const options = { store: h.reference.store, owner };
+    const beforeRedo = await readStoredSubmissionBoundaryVersioned(h.cwd, "example", options);
+    expect(await h.run(produced.request)).toMatchObject({ exits: [1], value: {
+      remedy: { argv: ["arc", "review", "pre-publication", "example"] },
+    } });
+    const host = "https://github.com/owner/repo.git";
+    await h.git("config", `url.${h.origin}.insteadOf`, host);
+    await h.git("remote", "set-url", "origin", host);
+    const exec: typeof h.exec = (command, args, options) => command === "gh"
+      ? Promise.resolve({ stdout: args[0] === "pr" ? "[]" : '{"nameWithOwner":"owner/repo"}', stderr: "" })
+      : h.exec(command, args, options);
+    let output = "";
+    await handleReviewPrePublication("example", {}, { resolveRoot: () => h.cwd, readText: async () => "{}",
+      write: text => { output += text; }, setExitCode: () => {} }, undefined, { ...h.native, exec, workItem: owner });
+    expect(JSON.parse(output), output).toMatchObject({ schemaVersion: 3, locus: "review-pending" });
+    expect((await readStoredSubmissionBoundaryVersioned(h.cwd, "example", options)).version).not.toBe(beforeRedo.version);
+  }
+  await h.git("config", "arc.identity", "different-relayer");
+  const legacyVersion = lifecycleSuccess(await h.reference.store.version());
+  expect(await h.run(produced.request)).toMatchObject({ exits: [], value: { state: "ready" } });
+  expect(lifecycleSuccess(await h.reference.store.version())).toBe(legacyVersion);
+  await h.git("config", "arc.identity", "andrew");
+  const stop = await acceptReviewStop(h.cwd, { exec: h.exec, store: h.reference.store,
+    workItem: produced.primary.reference.owner });
   await h.git("config", "arc.identity", "different-relayer");
   const before = lifecycleSuccess(await h.reference.store.version());
   const result = await h.run(produced.request);
   expect(result.exits, JSON.stringify(result.value)).toEqual([]);
   expect(result.value).toMatchObject({ state: "owner-accepted", payload: { terminus: {
-    schemaVersion: 2, semanticsVersion: "review-terminus/v2", decisionKey, acceptedBy: author, completedPasses: 2 } } });
+    schemaVersion: 2, semanticsVersion: "review-terminus/v2", decisionKey: stop.reference.key,
+    acceptedBy: "andrew", completedPasses: 0 } } });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(before);
   expect(await decisions.read(decisionKey)).toEqual(recorded);
 }, 30_000);
