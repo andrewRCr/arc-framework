@@ -368,8 +368,9 @@ Two consequences:
 | `work-item/autonomy-log`   | work item | `autonomy-log-<uid>.md`                 | what happened under it (D2.5)                  |
 | `personal/autonomy-grant`  | person    | `<person>/autonomy-grants/<entry>.json` | a grant given for a queue entry not yet opened |
 
-- **No checkout lays any of the three as a file,** as none lays the Errand queue, so a level cannot be raised by editing
-  one. The CLI shows them (D2.9).
+- **On a build that has these kinds, no checkout lays any of the three as a file,** as none lays the Errand queue, so a
+  level cannot be raised by editing one. The CLI shows them (D2.9). § Rollout and compatibility says what an older build
+  does.
 - **The two grants are single-writer records, and the log is a list that merges entry by entry** (`KIND_MECHANISMS`), as
   an Errand's description is (`mergeEntryText`).
 - **The first two live with the work item,** under its UID, and archive with it. The third is in the giver's personal
@@ -395,7 +396,7 @@ Two consequences:
 | `confirmation` | the text the person answered, and its ID                                                            |
 | `plan`         | an approved plan's text, or none                                                                    |
 | `source`       | the inbox entries it was given for, with the versions approved, or none                             |
-| `spanStart`    | the commit the open span started from                                                               |
+| `spanStart`    | the commit the open span started from; none on an entry grant or one a start wrote                  |
 | `coordinates`  | the terms below whose change suspends it                                                            |
 | `id`           | its own ID, which every log entry about it names. Resuming keeps it, and a new raise draws another  |
 | `clone`        | the one clone that runs it (D2.3); none on an entry grant                                           |
@@ -432,6 +433,8 @@ ID covers every one (D2.8), and a start carries them over from an entry's grant,
   claim that replaces it inherits nothing, and a grant whose claim ID is not the live record's is no grant.
 - **An approved override of a rule is not a level.** It takes no rung, and a later design may add named waivers to this
   record in place of a second mechanism.
+- **A grant that came through a start names no starting commit.** Its claim is written before the branch exists, and the
+  base may be updated in between. Its first span starts where the Errand's branch does.
 - **It binds a claim and not a head.** Commits and approved fixes leave it standing. A review and a merge approval that
   bind an exact head stay exact under it.
 
@@ -465,8 +468,11 @@ A run moves in one of two ways:
   on. An Errand's record, grant and log are in one ref (`refs/arc/work/<uid>`), so a clone that sees the Errand left
   holds the whole log up to then.
 - **It was not left, and the person says that the first clone is finished with it.** That is a new raise with its own
-  confirmation, which names both clones, since what the first clone has not synced cannot be known. A merge given ahead
-  does not carry over. Log entries that arrive later are kept, and a stop among them is owed like any other (D2.5).
+  confirmation, which names both clones, since what the first clone has not synced cannot be known. The person asks for
+  it as a move, in the clone that takes the run over, and a plain raise there is refused and prints that move. `arc
+  errand open` re-enters the Errand there first. A branch the first clone pushed is fetched before that, since the open
+  otherwise starts a new one from the base (`recoverOpenIdentityBranch`). A merge given ahead does not carry over. Log
+  entries that arrive later are kept, and a stop among them is owed like any other (D2.5).
 
 **An end in the log ends the grant it names,** whichever version of the grant a sync keeps. A merge given ahead and then
 taken back stays back (D3.11). A new raise logs the end of the grant it replaces. So nothing brings an ended or a
@@ -488,7 +494,8 @@ cannot settle breaks out (D3.9; A3). A break-out leaves the grant in force and h
   comparison.
     - While a stop is unanswered it refuses (D2.5), apart from a commit call that carries that stop's own answer (D3.6).
       The merge command also refuses while a provisional decision has no answer, and refuses a merge given ahead that
-      D3.11 rules out.
+      D3.11 rules out. Once the log shows that an Errand has had a grant, its merge goes ahead only on the logged answer
+      to the merge ask for that exact head and merge method, or on a merge given ahead that D3.11 admits.
     - Given a generation, it refuses unless that is the generation of a grant in force that names this clone.
     - Given none, it refuses while a grant stands, usable or not (D2.3). Where none stands it runs on the person's
       approval for that act (D2.7).
@@ -784,7 +791,8 @@ approval of its entry, or the person's word once it is open. A `judgment` Errand
 decides two things: whether a plan comes before the build, and whether the merge can be given with the grant.
 
 A session that finds an approach to settle inside a `determinate` Errand stops and brings a plan. Approving a run on
-that plan is a new raise that replaces the grant. Nothing moves an Errand the other way.
+that plan is a new raise that replaces the grant. Approving the plan alone ends the grant, since that keeps today's
+stops. Nothing moves an Errand the other way.
 
 #### D3.2 — What an Errand's grant covers
 
@@ -956,9 +964,9 @@ is spent.
 - an act outside the checkout that is destructive or cannot be undone, and that the grant does not name.
 
 **What the overlap read could not settle is never read as no overlap.** It is read again at each boundary, shown in the
-merge ask while it stands, in D3.10's order, and does not stop the run. A start with a grant opens the Errand first and
-then makes this read, before anything is built, so an overlap found there has a log to stop in. With no grant the check
-at launch stays advice, and comes before the open as today.
+merge ask while it stands, in D3.10's order, and does not stop the run. The check at launch comes before the open for
+every start, as today. Where the Errand then opens with a grant, an overlap that check found breaks out before anything
+is built, so it has a log to stop in. With no grant it stays advice.
 
 An Errand has no task plan to name its paths, so overlap is the only path signal, and whether a path belongs to the
 concern is the agent's to classify and log.
@@ -1352,8 +1360,10 @@ Windows and macOS run the changed tests at each phase's close.
 - **An older build knows none of this, and nothing here guards against one.** The kinds are registered first, so a clone
   on that build syncs grants it does not use. If it takes over a granted Errand, it shows today's stops and logs none of
   them, so a merge given ahead can outlast a stop made there. That takes one Errand worked on two versions of ARC during
-  one run. Only updating the older one closes it, since it cannot record what it does not know. End the grant before
-  running a granted Errand on an older build. The state-storage register's rows for the new kinds say so.
+  one run. Only updating the older one closes it, since it cannot record what it does not know. It also lays the
+  Errand's grant and log as files of the work item (D2.1), and an edit to the grant's file there is saved into the
+  grant. End the grant before running a granted Errand on an older build. The state-storage register's rows for the new
+  kinds say so.
 - **Both new settings are optional.** `autonomy.ceiling` allows grants by default, since each still takes a person's
   confirmation. `arc.diffCommand` defaults to a plain `git diff`.
 
