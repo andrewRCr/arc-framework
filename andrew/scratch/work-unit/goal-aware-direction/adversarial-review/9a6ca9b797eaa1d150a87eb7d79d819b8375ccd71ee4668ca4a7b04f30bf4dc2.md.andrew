@@ -1,0 +1,139 @@
+findings:
+  - id: F1
+    title: The stale-save prerequisite leaves a full-history path on save and refresh
+    severity: critical
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:221–225,474–476"
+    evidence: "../review-input/errand-stale-save-base-search.md stops snapshot reads at the matching base. In ../packages/arc-framework/src/lib/store/ref/history.ts:70–83, readRefHistoryDetails first materializes the full path history. The save caller is write-merge.ts:20–28 in that directory. Refresh reaches the same history through ../packages/arc-framework/src/lib/store/projection/base-content.ts:42–53."
+    rationale: "Leave a projected edit open through many landings, or refresh a copy whose base is no longer reachable. Even if the Errand replaces full graph enumeration with an incremental walk, an arbitrarily old or missing base can still make it traverse the entire history. The prerequisite needs a bound on the search and a recovery path that preserves the edit on both save and refresh. The quoted inbox count and timing could not be remeasured here."
+    fails: "Pass-1 F3 closure and behavioral grounding. Engineering Standards Cost at scale and Recovery-complete refusals."
+
+  - id: F2
+    title: A cohort name sends project status through archive lookup
+    severity: critical
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:135–140,201–209,217–219"
+    evidence: "../packages/arc-framework/src/lib/store/lifecycle-index.ts:49–53 lists work-item metas. In ../packages/arc-framework/src/lib/store/ref/, reference-resolution.ts:67–79 sends a name-only cohort read through readCapturedLookupTrees. lookup-trees.ts:49–51,92–114,147–159 includes archive quarters and indexes completed work-item and cohort owners."
+    rationale: "Name an empty cohort, or leave a closed cohort on a multi-name entry whose other work is still open. On a project status run that has done no prior name lookup, the proposed extra read acquires and indexes archive data. That work grows with finished units and cohorts even for a one-entry plan. The read budget needs a bounded source or an on-demand fallback."
+    fails: "Pass-1 F1 and F7 closure and behavioral grounding. Engineering Standards Cost at scale."
+
+  - id: F3
+    title: Older builds can line-merge and publish personal direction
+    severity: critical
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:352–355,364–387"
+    evidence: "../packages/arc-framework/src/lib/store/registry.ts:71,117,173 classifies the admitted fallback as line-merged personal/document on the personal ref. In ../packages/arc-framework/src/lib/store/ref/, fetch.ts:32–39 fetches the configured identity's personal ref, sync-records.ts:96–113,146–155 applies the generic line merge, and push-listing.ts:54–68,78–82 publishes the changed personal ref for that identity."
+    rationale: "Edit personal direction in two clones under the same identity on the new build, then sync the divergent tips from a checkout still on the older build. The older build can apply its generic line merge and publish the result without the direction entry or order rules. Even one unpublished personal edit is eligible for old-build publication. The reported save probe leaves this sync path untested."
+    fails: "Pass-1 F12 closure, behavioral grounding and new failure under ADR-047. Propagation of F23's publication correction."
+
+  - id: F4
+    title: The history reader can assign branch differences to the wrong actor
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:276–283,339–340"
+    evidence: "In ../packages/arc-framework/src/lib/store/ref/, history.ts:59–99 returns an ordered traversal without parent links in the public entries. side-labels.ts:19–28 supplies the recorded actor and time for a revision."
+    rationale: "Two clones independently edit a plan from a common version, then a third syncs them. Printing the merge after both branches still leaves the siblings adjacent. Comparing the second sibling to the preceding displayed version attributes reversals of the first sibling's changes to the second actor. Comparing each revision to its own parent produces a different account. The reader needs a defined comparison basis for ordinary versions and merges."
+    fails: "Pass-1 F18 closure and propagation."
+
+  - id: F5
+    title: Concurrent rank repair can move an anchor neither person moved
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:428–437"
+    evidence: "../packages/arc-framework/src/lib/store/concurrency/rank.ts:20–31 reassigns tied successors. rank-probe/run.mjs ran the shared-inbox branch's queueRankAssignments against that arithmetic. From ABCDE with B and C tied, moving E between B and C reassigns C's rank. Moving A after C in the other copy gives A the same rank as E. Keeping both assignments sorts to BAECD."
+    rationale: "Two clones first create a rank tie by placing different entries in the same gap. From that merged order, one puts E before C and the other puts A after C. A ends up before C even though neither moved C. The same-heading confirmation can surface the result, but the unmoved-anchor guarantee fails. The confirmation rule also leaves simultaneous reorders of the outcome headings themselves without explicit coverage."
+    fails: "Pass-1 F10 closure, behavioral grounding and propagation."
+
+  - id: F6
+    title: Archive removal provenance can publish personal entry details on shared refs
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:217–219,262–265,348–359"
+    evidence: "../.arc/active/in-flight/design-units/shared-inbox-model/spec-shared-inbox-model.md:400–405 confines a removal request to one list to keep personal details out of project records. On origin/feat/shared-inbox-model, ../packages/arc-framework/src/lib/store/ref/write-commits.ts:23–43 passes the same provenance to every changed ref, and ../packages/arc-framework/src/lib/store/commit-provenance.ts:28 serializes the removals into Arc-Removals."
+    rationale: "An owner archives a unit that delivers an entry on their personal plan. Adding the personal done receipt through the inherited archive batch mechanism copies its title and reason into shared lifecycle history. This happens even if the personal ref is never published. The design needs to settle which refs may carry a personal removal receipt."
+    fails: "Pass-1 F5 and F11 propagation and new failure at the publication boundary."
+
+  - id: F7
+    title: An extraction by someone else can silently retire unfinished work in a personal plan
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:299–303,313–319,356–359"
+    evidence: "In ../packages/arc-framework/src/lib/decompose/, extraction.ts:29–54 keeps the origin live and landed-extraction.ts:10–29 recognizes the completed extraction through cut-map history. The draft rewrites only the acting person's personal direction and reconciles the other owner's copy by checking shipped and missing names."
+    rationale: "Alex names Sam's unit in personal direction. Sam extracts work that remains open, keeps the original unit and later ships it. Its name never goes missing. Alex's housekeeping removes the entry as delivered without asking while the extracted work is open. The missing-name flag cannot catch this case."
+    fails: "Pass-1 F5 and F8 closure and propagation."
+
+  - id: F8
+    title: Split substitution omits work transferred to existing design units
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:313–319"
+    evidence: "In ../packages/arc-framework/src/lib/decompose/, cut-map-cardinality-validation.ts:5–16 requires both a new member and an existing home for a heterogeneous split. lineage-plan.ts:76–91 distinguishes new successors from existing work-unit destinations. dependency-projection.ts:95–106 registers both as destinations."
+    rationale: "Split a unit so some work goes to a new unit and some to an already planned one. The stated new-names rule follows only the first destination. When the new unit ships, ARC can clear the entry while the existing destination still owes its share. Decide whether existing homes count and which substitutions need a person's judgment."
+    fails: "Pass-1 F8 closure and propagation."
+
+  - id: F9
+    title: Refused cleanup has no defined boundary between archive and retry
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:80,262–265,299–300,553"
+    evidence: "../packages/arc-framework/src/lib/work-unit/verbs/archive-store.ts:51–75 treats the transition and additional writes as one result. ../packages/arc-framework/src/lib/store/ref/write-current.ts:22–45 refuses the whole prepared batch. archive-store.ts:100–123 can close cohorts during later settlement, and ../packages/arc-framework/src/commands/cohort.ts:35–47 uses a separate atomic batch for explicit close."
+    rationale: "Edit an entry while its last unit is archiving so the checked cleanup refuses. The same-act rule points to a batch that cannot partially succeed, while the draft requires the archive to complete. The spec note leaves retry open. A retry that reuses the old decision and one that re-evaluates the newly authored Work can remove different entries. Settle what is rechecked, what is reported, and how the skipped cleanup is recovered across archive and explicit cohort close."
+    fails: "Pass-1 F13 closure. Engineering Standards Recovery-complete refusals and What a draft holds."
+
+  - id: F10
+    title: A readable direction record can carry a conflict with no entry ID
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:179–182,262–265,268–271"
+    evidence: "../packages/arc-framework/src/lib/store/ref/sync-records.ts:96–113,138–143 can keep a selected record and attach a whole-record conflict. ../packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:24–27,50–63 distinguishes prose hunk conflicts from entry-ID conflicts."
+    rationale: "Delete the plan in one clone while another edits it, or change an outcome's heading and fields differently in two clones. The selected version can remain readable while its scope or membership is disputed. The draft covers conflicted entries and unreadable documents, leaving open whether session start uses that order and whether archive may act on it."
+    fails: "Pass-1 F19 closure and propagation. Engineering Standards Stop routing and Recovery-complete refusals."
+
+  - id: F11
+    title: An ambiguous current name has no safe result for delivery
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:132–150,201–204,217–219,299–303"
+    evidence: "In ../packages/arc-framework/src/lib/store/, lifecycle-view.ts:13–21 exposes raw generations and a separate standing selection. lifecycle-standing.ts:21–34,47–58 records ties in current live names separately. ref/lookup-primary.ts:20–44 ranks cohorts and work items in the same namespace. ../packages/arc-framework/src/lib/work-unit/verbs/archive-store.ts:78–88 returns the raw entries."
+    rationale: "Create the same slug in two clones and sync, with an older shipped generation of that slug still in the store. The draft specifies one line for a match and a flag for no match. Selecting the completed generation could clear an entry for open work. Selecting a live holder could misstate which work it names. Define how ambiguity affects display, rewriting and delivery."
+    fails: "Pass-1 F4 and F6 closure and propagation."
+
+  - id: F12
+    title: Cohort coverage is undefined for session-start selection
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:139–148,166–173,213–216,360"
+    evidence: "../packages/arc-framework/src/lib/store/kinds/cohort/holdings.ts:35–76 resolves both segments of a member's Cohort path and can consult the child's Parent. ../packages/arc-framework/src/lib/session-init/paused-work.ts:54–81 reads work-unit metas and returns paused items without an expanded cohort-to-member view."
+    rationale: "Put a parent cohort in the first entry and name a ready unit in its child cohort directly in a later entry. The draft leaves open whether the cohort entry covers that unit, takes a between-units slot, wins the unit's checkout line or counts it as unlisted. Settle how direct and nested members count, including when one cohort contributes multiple ready units and a later entry repeats one."
+    fails: "Pass-1 F6, F7 and F15 closure and propagation."
+
+  - id: F13
+    title: Restoring a deleted heading can lose the outcome's authored fields
+    severity: major
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:92–95,268–271,424–427"
+    evidence: "In ../packages/arc-framework/src/lib/store/concurrency/, entry-merge.ts:18–27 merges the prose skeleton separately from entries. entry-sections.ts:30–43 restores the heading and whitespace. The helper has no rule for the outcome's reason, date or done test."
+    rationale: "Remove an outcome by command while another clone adds a child under it. The cited merge pattern can preserve the new child and reconstruct its heading without the outcome's fields. Restoring the outcome with its deadline and moving the late child to the last list preserve different decisions. A hand deletion of the first heading also has no preceding heading to receive its children under the stated rule."
+    fails: "Pass-1 F16 closure, behavioral grounding and new failure."
+
+  - id: F14
+    title: The automatic done reason can exceed the inherited removal limit
+    severity: minor
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:129–130,262–265,272–278"
+    evidence: "On origin/feat/shared-inbox-model, ../packages/arc-framework/src/lib/store/removal-record.ts:12–25 limits RemovalReasonSchema to 300 code points. The draft permits multiple Work names within the document cap and says the automatic receipt uses those names as its reason."
+    rationale: "Track enough design units in one entry that their joined names exceed 300 characters. The last archive can leave a delivered entry behind or produce a different receipt from the one promised. Define bounded receipt text or where the complete names go."
+    fails: "Pass-1 F11 new failure when reusing removal records for multi-name delivery."
+
+  - id: F15
+    title: The confirmation command and the ADR describe different confirmation boundaries
+    severity: minor
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:307–311,435–437,491–500"
+    evidence: "The draft justifies fixing the interval with a command that can ask for confirmation at any time. Its ADR-059 description says confirmation happens at housekeeping and nowhere else. ../.arc/active/in-flight/design-units/shared-inbox-model/spec-shared-inbox-model.md:782–796 provides a configurable interval for the neighboring housekeeping review."
+    rationale: "A team wants quarterly confirmation or invokes the command independently before a deadline. The draft leaves open whether the command enters housekeeping or provides a separate confirmation path. It explains how to ask sooner and gives no reason that a longer interval is unworkable."
+    fails: "Pass-1 F17 and F21 closure and propagation. Standing strong-default rule."
+
+  - id: F16
+    title: Competing archives add a full direction-history walk to sync
+    severity: critical
+    locus: "../.arc/active/current/draft-goal-aware-direction.md:217–225,262–265,299–300,369–377"
+    evidence: "In ../packages/arc-framework/src/lib/store/ref/, sync-end-withdrawal.ts:12–27 calls commitWithdrawEnd when a published end supersedes an unpublished one. sync-withdraw-commit.ts:31–38 calls describeWithdrawJournal. sync-withdraw-journal.ts:42–59 runs a full first-parent git log on every held state ref before filtering for batch IDs. manifest.ts:42–54 includes registered families in isStateRef."
+    rationale: "Archive a unit offline and have another clone publish its own archive of that unit. When the first clone reconnects, sync searches the new project ref's entire commit history even if that archive never touched Direction. Past direction removals increase the walk. The stale-save Errand addresses a different path. Withdrawal can also undo a removal written in the losing batch, so an all-shipped entry can return without a concurrent entry edit."
+    fails: "New failure in the storage and landing fixes for pass-1 F3, F9 and F13. Behavioral grounding, propagation and Engineering Standards Cost at scale."
+
+withstood:
+  - "For direct unit references, project status can reuse its lifecycle inventory and leave lineage diagnosis to an explicit command. The separate task-list read has an unknown fallback and avoids the meta cursor. See ../packages/arc-framework/src/lib/status/store-project-input.ts:25–43 and ../packages/arc-framework/src/lib/locus/subject-meta.ts:486–501."
+  - "The session-cost correction recognizes the confirmed-primary guard. Store-backed paused work already reads the lifecycle inventory there, and linked checkouts skip that probe. See ../packages/arc-framework/src/commands/status/run.ts:164–176,767–780 and ../packages/arc-framework/src/lib/session-init/paused-work.ts:49–61."
+  - "An unadmitted path with readable blob bytes in the project inbox ref is reported as malformed. Hand deletion leaves no removal trailer. See ../packages/arc-framework/src/lib/store/ref/read.ts:321–340 and ../.arc/active/in-flight/design-units/shared-inbox-model/spec-shared-inbox-model.md:400–419."
+  - "The corrected exclusions boundary agrees with D5 and its open inbound proposal. The revised size statement limits its conclusion to the estimated phase count. See ../.arc/backlog/planned/work-item-relations/draft-work-item-relations.md:135–139, ../.arc/backlog/planned/work-item-relations/inbound-work-item-relations.md:128–144, and ../.arc/system/methods/assess-boundary-fit.md:28–47."
+  - "The store, hand-kept plan and mock are absent from the clone. The live counts, trial figures and mock figures could not be remeasured."
+
+verdict: "Andrew, the fixes close several findings and leave material gaps in cost, mixed-build behavior and delivery. Source-grounding scope fold, runner independent, no session files loaded."
+
+Findings: 4 critical, 10 major, 2 minor
