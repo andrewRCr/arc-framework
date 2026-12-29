@@ -1,0 +1,123 @@
+You are performing one fresh adversarial-review pass.
+
+Your working directory is a disposable clone of the repository. Before anything else, run `pwd` and confirm that
+`review-probes/` exists there; if it does not, stop and say so. Work only inside that directory, give every path
+relative to it, and read nothing from any other checkout of this repository.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Do the work yourself; don't delegate. Advisor: none.
+
+Rubric:
+Gate question: is this specification correct and complete enough to generate a task list from, and does the design it
+formalizes hold?
+Run all three methods over the whole specification, each read whole from the file named:
+1. `.arc/system/methods/assess-design-proportionality.md`
+2. `.arc/system/methods/design-audit.md`: efficacy and fit, at the spec audit point.
+3. `.arc/system/methods/spec-review.md` at the `detailed` form, which includes
+   `.arc/system/methods/source-grounding.md` at `artifact` scope.
+Severity follows `.arc/system/methods/adversarial-review.md` § Severity model and each method's own severity section.
+Coverage the draft asks of this review: its storage claims (the specification's Part 3) and its cost claims (§ Cost) are
+each checked at source again.
+
+This project's standing rules for designs:
+- New designs prefer a strong default with an explicit override over a hard invariant. Where the specification makes
+  something absolute, it should say why an override is not workable.
+- `.arc/system/rules/DEV-RULES.PROJECT.md` § Engineering Standards binds every design here, including Cost at scale,
+  Recovery-complete refusals, Stop routing and the pre-public-release compatibility posture.
+- For each finding, say what has to happen in real use for the case to occur.
+
+Artifacts (paths — read them directly before forming any finding):
+- The specification under review: `.arc/active/current/spec-goal-aware-direction.md`
+- The approved draft it formalizes: `.arc/active/current/draft-goal-aware-direction.md`. One decision was changed with
+  approval after the draft: the order is kept by position and no rank is stored, where the draft has ranks ARC stores.
+  The draft's `## For the spec` section lists what the specification had to settle.
+- The design it builds on: `.arc/active/in-flight/design-units/shared-inbox-model/spec-shared-inbox-model.md`. That unit
+  is still being built. The checked-out commit is its branch, so what it has built so far is in the working tree, and
+  what it has not built is known from its specification only.
+- The change the specification cites as #1663 is on `origin/main` and not in the checked-out commit: read it with
+  `git show origin/main:<path>`.
+- The scripts that produced the figures in the specification's § D2.2, § D2.3 and § D3.2 and the new rows of § D3.5, in
+  `review-input/figures/`: `order4.mjs` (one list), `order5.mjs` (separate stretches), `order7.mjs` (whole documents),
+  `mixed2.sh` and `token3.sh` (older builds). The first three run with `node` as they stand. The last two need a copy of
+  this repository's ARC store, which is not here.
+- Key files, not necessarily complete, under `packages/arc-framework/`: `src/lib/store/registry.ts`, `catalog.ts`,
+  `contract.ts`, `removal-record.ts`, `commit-provenance.ts`, `lifecycle-view.ts`, `lifecycle-standing.ts` and
+  `limits.ts` in `src/lib/store/`; `src/lib/store/kinds/`; `src/lib/store/concurrency/`; `src/lib/store/ref/`;
+  `src/lib/store/projection/`; `src/lib/inbox/`; `src/lib/status/`; `src/lib/session-init/`; `src/lib/decompose/`;
+  `src/lib/work-unit/verbs/`; `src/lib/store/lifecycle-rename.ts`; `src/commands/agenda/`; `src/commands/status/`;
+  `src/handlers/`; `src/cli.ts`; `__tests__/e2e/store-cli-counts.e2e.test.ts`
+- Key documents, not necessarily complete: `.arc/reference/PROJECT-PRD.md`, `.arc/reference/TECHNICAL-OVERVIEW.md`,
+  `.arc/reference/strategies/project/strategy-storage-evolution.md`,
+  `.arc/reference/strategies/arc/strategy-adr-methodology.md`,
+  `.arc/reference/strategies/arc/strategy-state-storage.md`,
+  `.arc/reference/strategies/arc/strategy-planning-module.md`,
+  `.arc/system/workflows/arc/supplemental/drain-inbox.md`, and ADR-035, ADR-047, ADR-048 and ADR-049 in
+  `.arc/reference/adr/`
+
+The artifacts above that Git does not track were copied in, and so were the files under `review-input/`.
+The clone holds no ARC store (`refs/arc/*`), and the hand-kept order and the mock the specification cites are not in the
+repository, so figures measured from any of them cannot be measured again here; say so where one matters.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None on the specification. This is pass one. The draft had four earlier looks, and their reports are supplied as they
+were returned, as context and not as the search frontier: `review-input/draft-look-1-report.md` to
+`review-input/draft-look-4-report.md`, in order. Their loci are line numbers in earlier versions of the draft, which are
+not supplied. No fix, answer or disposition from those looks is supplied.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You may write only under `review-probes/`: put small, focused probes there if a behaviour claim is cheaper to run than to
+trace, and keep a running copy of your findings in `review-probes/findings.md` so a stopped run still leaves them. Run no
+whole test suites.
+
+This repository is public. If you come across a security or privacy weakness in code that has already shipped, write it
+only to `review-probes/disclosure.md`, and leave it out of the report and of `findings.md`. A flaw in the design under
+review goes in the report as usual.
+
+Return exactly this report shape, as your final message, with an `id` (F1, F2, ...) added to each finding:
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (source-grounding § Runner) and any session files
+                #   you loaded
+
+Findings: <n> critical, <n> major, <n> minor
