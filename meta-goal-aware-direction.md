@@ -8,15 +8,15 @@
 - **Depends On:** `shared-inbox-model`
 
 - **Origin:** [internal]
-- **Design:** `draft-goal-aware-direction.md`
+- **Design:** `spec-goal-aware-direction.md`
 - **Task List:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `generate-tasks`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** create-spec — begin at Resolve depth & Class, with `draft-goal-aware-direction.md` as the input
+- **Next Action:** [begin current workflow]
 
 - **State at Handoff:** `083182bff21f2d1e3cd001c2bea11d2fba2ddf46`
 - **Commit at Handoff:** `49137131f9bd3b41955603de71fb3f0ef9e039de`
