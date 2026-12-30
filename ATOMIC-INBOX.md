@@ -4727,3 +4727,24 @@ most of the pool comes due in March 2027.
   The goal is none. If there are any, say how many and how late, and whether the wait before a review, the number
   offered at a time or the triage itself should change.
 - _Scope:_ find out and report. A change to the review is its own entry.
+
+### `[ ]` **Check that Errands start and close safely during a triage**
+
+- _Created:_ `2026-12-30`
+- _Captured by:_ `andrew`
+- _Kind:_ `Find out`
+- _Area:_ `Errands and inbox`
+- _Waits on:_ `2027-01-15`
+- _Id:_ `fe214eaf`
+
+If an Errand starts or closes while someone is sorting the inbox, an entry could be lost or duplicated in real use in a way the tests didn't catch.
+
+Don't start this before January 15, 2027, or while any live checkout still runs a build from before the checked inbox
+commands. An older build moves entries without those checks, so its losses would say nothing about them.
+
+- _Observation:_ inbox commands now change an entry only while it is as the reader last saw it. Tests interleave a
+  triage, captures and Errand starts, but none of them is a real day of several sessions in one clone.
+- _Approach:_ first confirm that every live checkout has the change. Then take the triages since that day, and the
+  Errands that started or closed while each ran. Follow each entry through the store's history: it should be in one
+  place with its text whole, or have a removal with a reason. Report any that isn't, with the commands that led there.
+- _Scope:_ find out and report. A fault it finds is its own entry.
