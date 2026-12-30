@@ -1,0 +1,246 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The fire-point is draft readiness. Gate question: is this draft ready to formalize into a specification? Apply these
+four rubric methods to the draft, reading each whole first:
+
+- `.arc/system/methods/assess-draft-readiness.md`: its divergence test and the rest of its bar, the project override
+  included.
+- `.arc/system/methods/assess-design-proportionality.md`.
+- `.arc/system/methods/design-audit.md`.
+- `.arc/system/methods/source-grounding.md`, at `artifact` scope.
+
+The draft's `## For the spec` section is context only: do not grade its lines, except where one holds a decision that
+is still open. `.arc/system/workflows/arc/draft-design.md` § What a draft holds says what belongs in a draft.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `.arc/active/current/draft-errand-merge-release.md`: the draft under review. It is not tracked, and was copied into
+  this clone.
+- Its upstream chain, copied into this clone and not tracked:
+  - `review-inputs/spec-autonomy-levels.md`: the specification the draft cites by decision number;
+  - `review-inputs/cohort-approval-flow-refinement.md`: the record of the cohort the draft's unit belongs to;
+  - `review-inputs/draft-merge-confirmation.md`: a sibling unit's draft that the draft cites;
+  - `review-inputs/INBOX.PROJECT.md`: the project inbox, whose entries the draft cites by ID.
+- Key files, not necessarily complete:
+  - `.arc/system/workflows/arc/supplemental/run-errand.md`
+  - `.arc/system/methods/code-review.md`
+  - `.arc/system/rules/DEV-RULES.ARC.md`
+  - `.arc/system/rules/DEV-RULES.PROJECT.md`
+  - `.arc/reference/strategies/arc/strategy-integration.md`
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+  - `.arc/reference/adr/adr-051-land-changes-through-one-head-bound-sequence.md`
+  - `packages/arc-framework/src/scripts/integration/errand-merge.ts`
+  - `packages/arc-framework/src/scripts/integration/errand-merge-composition.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts`
+  - `packages/arc-framework/src/scripts/review-gate/review-closure-schema.ts`
+  - `packages/arc-framework/src/scripts/review-gate/status-errand.ts`
+  - `packages/arc-framework/src/scripts/review-gate/core/disposition-records.ts`
+  - `packages/arc-framework/src/scripts/review-gate/core/advisory-records.ts`
+  - `packages/arc-framework/src/scripts/review-gate/core/review-response-ask.ts`
+  - `packages/arc-framework/src/lib/git/review-comparison.ts`
+  - `packages/arc-framework/src/lib/git/accepted-stop-starting-point.ts`
+  - `packages/arc-framework/src/lib/evidence-applicability/path-treatment.ts`
+  - `packages/arc-framework/src/lib/store/registry.ts`
+  - `packages/arc-framework/src/lib/store/kinds/entry-configs.ts`
+  - `packages/arc-framework/src/lib/store/concurrency/entry-merge.ts`
+  - `packages/arc-framework/src/lib/store/concurrency/entry-order.ts`
+  - `packages/arc-framework/src/lib/store/projection/desired-paths.ts`
+  - `packages/arc-framework/src/lib/store/ref/path-decode.ts`
+  - `packages/arc-framework/src/lib/store/ref/read.ts`
+  - `packages/arc-framework/src/lib/store/ref/view-state.ts`
+  - `packages/arc-framework/src/lib/errand/store-overlap.ts`
+  - `packages/arc-framework/src/lib/git/foreign-artifact-detection.ts`
+  - `packages/arc-framework/src/lib/git/in-flight-store.ts`
+  - `packages/arc-framework/src/handlers/errand.ts`
+  - `packages/arc-framework/src/lib/change-stats.ts`
+  - `packages/arc-framework/src/lib/store/kinds/entry-list.ts`
+  - `packages/arc-framework/src/lib/store/ref/archive-read.ts`
+  - `packages/arc-framework/src/lib/store/kinds/review/outcome/settlement.ts`
+  - `packages/arc-framework/src/lib/store/kinds/review/evidence/schema.ts`
+  - `packages/arc-framework/src/scripts/integration/merge-composition.ts`
+  - `packages/arc-framework/src/scripts/review-gate/change-request.ts`
+  - `packages/arc-framework/src/scripts/review-gate/checks-await.ts`
+  - `packages/arc-framework/src/scripts/review-gate/hosts/github/checks-await.ts`
+  - `packages/arc-framework/src/scripts/review-gate/hosts/github/change-request.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/native-hosted-settlement.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts`
+- Stored records of archived Errands are in this clone under `refs/arc/history/work/*`. Each ref's tree holds the
+  Errand's `errand-*.json` and, where it was reviewed, `review/outcome-*.json`.
+- The raw records of the replay the draft cites, the Errand runner's session log among them, are not in this clone.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass two of this review loop. Three earlier looks read this draft, and their findings are in this clone exactly
+as their reviewers returned them:
+
+- `review-inputs/pass-1-report.md`: pass one, 12 findings, numbered here P1 to P12 in that file's order;
+- `review-inputs/fix-check-1-report.md`: a check of the changes made for pass one, 8 findings, numbered A1 to A8;
+- `review-inputs/fix-check-2-report.md`: a check of the changes made for that check, 5 findings, numbered B1 to B5.
+
+Every finding took the approved action `fix`. The draft as each look read it is `review-inputs/draft-at-pass-1.md`,
+`review-inputs/draft-at-fix-check-1.md` and `review-inputs/draft-at-fix-check-2.md`, and the draft under review is what
+the last fixes left. Each list below gives a fix's locus and what changed at the time, and later fixes changed some of
+the same text again. All of this is context, and not your search frontier.
+
+Changes made for pass one's findings:
+
+- P1. Locus: § The merge given ahead, "Stopping it" and "A limit: a withdrawal the merge command has not read".
+  Changed: the claim is narrowed to a withdrawal that the merge command's fetch brought in. The time from that fetch to
+  the merge is stated as a limit, with what is lost and what would close it.
+- P2. Locus: "What a word names and covers"; § The decision record, second paragraph. Changed: the word names the
+  Errand's branch and the base branch, and no pull request. The decision record's wording follows.
+- P3. Locus: "What a word names and covers"; "What ends it"; § Scope Boundary. Changed: restated on what would land. A
+  correction that was undone, or that the base also took, carries. A fix made with no ask ends the word where it changes
+  what would land.
+- P4. Locus: "What ends it"; "Where the word lives"; "The conditions", last sentence. Changed: a merge attempt's entry is
+  the merge's record and ends nothing. Every run of the merge command reads the log for an ending and checks every
+  condition afresh. The exception for a retry of the same request is removed.
+- P5. Locus: "Three asks can give it"; "What a word names and covers". Changed: a word names the head its answer left,
+  which is the head the ask was about where the answer released no commit. The check made for a findings ask covers a
+  set with no fix.
+- P6. Locus: "Where the word lives"; § Planning Continuity, Open. Changed: the upstream amendment names D2.5 for the
+  entry type, and D2.7, D3.11 and § Prerequisites for the three asks.
+- P7. Locus: § Success Signal, third line; "What it rests on". Changed: the third line was reworded. That section is
+  charter text, and its new wording was the unit Owner's decision. The overlap condition is shown on work items built
+  for the test.
+- P8. Locus: "Before it is switched on"; "Cost". Changed: the condition is stated as the project's cost rule, decided by
+  the build's test, which counts objects read and entries examined. Four known cases are listed, project inbox
+  `3f4ee1e2` among them.
+- P9. Locus: § For the spec. Changed: one line added on how size is measured.
+- P10. Locus: "The conditions". Changed: every condition passes only on what the CLI read at the exact head. A head
+  whose checks never report, or a repository that requires none, takes today's ask. The unit's Owner decided that a
+  repository that requires no checks does not use the merge given ahead.
+- P11. Locus: "The overlap read". Changed: the promise to name parked work is cut. Parked work is stated as outside the
+  read's inventory.
+- P12. Locus: § The decision record, last paragraph. Changed: the reason for the `none` disposition is added.
+
+Corrections the author made while grounding those changes, each with its locus and what changed:
+
+- "The conditions": the rule for every condition reads that a condition passes only on a result the CLI read at the
+  exact head. That a repository requiring no checks does not use the step is stated at the checks condition alone.
+- "What a word names and covers": the record named for a findings set with no fix is `ReviewEvidencePerformanceSchema`.
+- § Planning Continuity, Resolved, and § Scope Boundary: "the head committed for its answer" reads "the head its answer
+  left".
+- "What ends it": the merge command writes an ending where a failed condition ends the word.
+- "Where the word lives", "The conditions" and § For the spec: the merge's record is the entry the merge command writes
+  as it admits a merge.
+- "Before it is switched on" and "Cost": the one growth the draft accepts is named as what the cost test may find.
+- § Scope Boundary: a repository whose base branch requires no check is outside the step.
+
+Changes made for the first check's findings:
+
+- A1. Locus: § The merge given ahead, "What a word names and covers", "The conditions" and "What it rests on"; § For the
+  spec. Changed: the records named for each path left the body. The rule is stated once: a word given at a findings ask
+  is honored only where review's own records show that set approved and the head its response left, and otherwise the
+  word ends. Which record shows it on each path is listed under For the spec. In "What it rests on", the test writes
+  each word at the head its answer left.
+- A2. Locus: "The conditions"; § For the spec. Changed: the sentence on checks that never report is cut. The checks
+  condition is two reads: the host's rules require at least one check on the base branch, and every check they require
+  passed at the head. A repository that requires none does not use the step: no word is offered there, and a word that
+  reaches a merge there ends. A required check not yet reported is among the waits that halt with the word standing.
+- A3. Locus: "What a word names and covers"; "The conditions"; § For the spec. Changed: the claim about how the request is
+  found is cut. A word names no pull request, and how the merge command finds the request stays as it is today. Where
+  it finds none, or cannot tell which, the merge halts with the word standing.
+- A4. Locus: "Where the word lives"; "The conditions", last sentence; § Planning Continuity, Open; § For the spec.
+  Changed: this unit no longer adds an entry for an admitted merge. The merge's record is the act entry and the close
+  entry that `review-inputs/spec-autonomy-levels.md` defines, and this unit's entry type covers a word and its ending.
+  The list of what that specification takes as its own amendment gains two items: an act entry that names a word and
+  holds the merge's evidence, and what a close names after a retry or after a merge the command did not make. The
+  unit's Owner chose this over keeping this unit's own entry with an added rule, and chose to settle it in this review.
+- A5. Locus: "What the second step shares". Changed: the count of conditions set apart is replaced by a rule. Every
+  condition about the change and the host is shared, the settings among them, each compared with what the person was
+  shown. The conditions about the word itself are the first step's alone, and they are listed.
+- A6. Locus: "Cost". Changed: the known case names the function and no caller, and the count of known cases is cut.
+- A7. Locus: "The conditions"; § For the spec. Changed: the size measure is stated in the conditions, and its line under
+  For the spec is cut.
+- A8. Locus: "A limit: a withdrawal the merge command has not read". Changed: the sentence on admitting the merge
+  through the shared store is cut, and the limit says nothing closes the window.
+
+Changes made for the second check's findings:
+
+- B1. Locus: § The merge given ahead, "Where the word lives" and "A limit: which admission landed". Changed: what the
+  close entry names is stated in the draft, the landing and every act entry for that request and head. A new limit says
+  that the close attributes the landing to no act entry, and what the log then shows.
+- B2. Locus: "What a word names and covers"; "The conditions"; § For the spec. Changed: the sentence on how the merge
+  command finds the request is cut, with the clause that halted the merge where it found none and the line under For the
+  spec. The draft states that the word changes nothing about how the request is identified, and what follows where that
+  fails.
+- B3. Locus: "Where the word lives"; § Planning Continuity, Open. Changed: the list of passages that
+  `review-inputs/spec-autonomy-levels.md` amends is replaced by a rule.
+- B4. Locus: "The conditions"; § For the spec. Changed: the size count is named by the function that makes it, from the
+  merge base. That the offer counts the same way is cut, and how the offer counts is a line under For the spec.
+- B5. Locus: "Where the word lives"; § For the spec. Changed: which unit builds the shared entries moved from For the
+  spec into the body.
+
+Another change the unit's Owner approved with that set, outside any finding. Locus: "The conditions" and "Where the word
+lives". Changed: the merge command halts, with the word standing, on a log entry whose type or fields its build does not
+know, and the unit that lands first builds that halt.
+
+Other changes in that fold: § Planning Continuity was shortened, and two sentences were cut as restatements, the last of
+"The conditions" and the last of "Where the word lives".
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope (artifact), the runner
+                #   (author | separation-failure | independent, by source-grounding.md § Runner), and any
+                #   session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+How this run works:
+
+- You are in a disposable clone, detached at commit `007d0d88936b0acefea53c6faccff9886e5df314`. Change no file under
+  review. Write only under `review-probes/`, for probe scripts and working notes.
+- Give every path relative to the clone's root, never an absolute path.
+- Run focused probes only, such as reading stored records or tracing a code path. Run no test tier or suite.
+- Keep working notes in `review-probes/notes.md` as you go, so a stopped run still leaves findings. Your final message
+  is the report, in the shape above and nothing else.
+- Advisor: none. Do the work yourself; do not delegate.
