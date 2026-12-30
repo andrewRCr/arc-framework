@@ -252,6 +252,26 @@ and `e7694eb20ee4656d99dc2fd8826924a46c2ba02e040ca766fe0fe90a29f82079.md`.
 - **F2, F7, F8 and F9:** two copies with no version in common, a run that may ask nothing, the code behind a split's
   early refusal, and checks by a family's `scope` in place of its name.
 
+**Pass 2 of 2** read the whole list again and found 12 things, all real: 2 major and 10 minor. The approved answers are
+10 fixes and 2 left as they are, then one check of the fixes, and no third full review. Its brief and report are the
+look files `2299b21e6e57e8739d5ba0065025bf6c977212c3911f924f7f4dd5454bdb13ed.md` and
+`bf5106243a66d8fb42027ef2d6762c16a61f0c93ce166675897558da8b4a4bf9.md`.
+
+- **F1, major, a new rule:** an item whose heading changes level gets a new ID, so an outcome turned into an entry comes
+  back when the other copy added an entry under it. The spec's review had accepted that case as a limit, on the basis
+  that nothing would be lost, and nothing in the task list made sure of it.
+- **F8, major:** a sync's published copy is the current one when the history replays it.
+- **F2 to F7, F9 and F11, minor:** code blocks hide no heading, a rename follows `readRenameResolution`, a file saved
+  without items makes an empty document, housekeeping repairs names before it tidies, the short list can leave out a unit
+  the Direction block shows as ready, every add checks the document it read, who recorded a version comes from commits
+  already read, and a split's existing unit counts only when work went to it.
+- **Left:** F10, an Errand named after a shipped unit, which the spec's review had accepted; F12, since the first test of
+  an edit fails at once without it.
+- **Made while carrying these out:** a resumed rename asks `readRenameResolution` again, which answers the same after the
+  rename for an open unit. The test of a settled conflict covers only a settlement that changes the text.
+- **Why no third full review:** pass 1 found tasks out of order and tests that could not pass, and pass 2 found neither.
+  What was left is how existing code meets unusual cases, which the build's own tests and the code reviews also check.
+
 ## For whoever grounds the spec
 
 - **A name that exists is not a claim that holds.** The author's check before the second review confirmed that each
