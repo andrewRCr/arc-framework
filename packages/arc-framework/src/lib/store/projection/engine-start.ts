@@ -1,5 +1,5 @@
 /** Initialization performed inside the command's own projection lease. */
-import { saveUninstalledRenderings } from "./aside-copies.js";
+import { saveStoppedSwaps } from "./aside-copies.js";
 import { loadProjectionGroups } from "./index-memory.js";
 import { isDeepStrictEqual } from "node:util";
 import { createHistoryMemo } from "./base-recovery.js";
@@ -65,7 +65,7 @@ export async function startUnderLease(input: ProjectionStartInput, ports: Projec
         : { kind: "ready", version: saved.result, discovered: root.discovered, applied: "rebuilt" };
     }
     loadProjectionGroups(disk.index, "walked");
-    let index = await reconcileProjectionLinks(root, await saveUninstalledRenderings(root, disk.index));
+    let index = await reconcileProjectionLinks(root, await saveStoppedSwaps(root, disk.index));
     const beforeSweep = index;
     const swept = await sweepAsideFolder({ location, checkout: input.checkout, index, format: config.objectFormat,
       blockedByLink: root.blockedByLink,

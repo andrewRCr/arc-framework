@@ -1,9 +1,9 @@
 /** a conflict stays open, and is drawn, when a command stops before the file that would show it is in place */
-import { chmod, mkdir, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, link, mkdir, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
-import { asideFolderOf } from "../../../../src/lib/store/projection/aside.js";
+import { nameAsideFile } from "../../../../src/lib/store/projection/aside.js";
 import { projectionCommand } from "../../../helpers/store/projection/command.js";
 import { createFanOutFixture } from "../../../helpers/store/projection/fan-out-fixture.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
@@ -22,6 +22,10 @@ import type { SwapHooks } from "../../../../src/lib/store/projection/swap.js";
 const directories: string[] = [];
 beforeEach(() => { beginProjectionCommand(); deletion.stopsAfter = null; deletion.stopsBefore = null; });
 afterEach(async () => { beginProjectionCommand(); await removeGitBackedDirs(directories.splice(0)); });
+
+/** the folder that holds a projected file's copies and staged files */
+const asideFolderOf = (path: string) => dirname(nameAsideFile({ path, base: "0".repeat(40), role: "aside",
+  writer: { pid: 1, processInstance: "any", processScope: "any" } }));
 
 class Stop extends Error {}
 
@@ -133,11 +137,33 @@ describe.each(["Markdown file", "attachment", "archived Markdown file", "archive
     });
   });
 
-  it("is drawn though the file was edited since to hold a line that looks like a marker", async () => {
-    const h = await conflictedFile(kind), content = `${STORED}Summary\n=======\n`;
-    await h.stop("afterRecheck"); await h.edit(content);
+  it.each(["afterRecheck", "afterMove"] as const)("stays open where the file was saved with a line that looks like a marker after a stop at %s, and is drawn once the line is gone", async seam => {
+    const h = await conflictedFile(kind);
+    await h.stop(seam); await h.replace(`${STORED}Summary\n=======\n`);
+    await h.command();
+    expect(await h.stored()).toMatchObject({ content: STORED, conflicts: [expect.anything()] });
+    // an archived file edited without `arc edit` is left as it is, with nothing read from it to refuse
+    expect(await h.entry()).toMatchObject({ unshown: [expect.anything()],
+      refused: kind.startsWith("archived") ? null : { reason: expect.stringContaining("marker-malformed") } });
+    await h.replace(EDITED);
     await h.command(); await h.command();
-    await h.expectDrawn(content);
+    await h.expectDrawn(EDITED);
+  });
+
+  it("is drawn though a later save was given the identity of the version that never reached the path", async () => {
+    const h = await conflictedFile(kind), spare = join(h.input.checkout, "spare");
+    await h.stop("afterRecheck");
+    // a second name keeps the staged file's inode for the file that a file system could give it to
+    const local = join(h.input.checkout, ".arc/system/.local"), staged = (await readdir(local, { recursive: true })).filter(each => each.endsWith(".staged"));
+    expect(staged).toHaveLength(1);
+    await link(join(local, staged[0] ?? ""), spare);
+    await h.replace(`${STORED}Summary\n=======\n`);
+    await h.command();
+    await chmod(spare, 0o644);
+    await writeFile(spare, kind.endsWith("attachment") ? EDITED : renderStampedFile({ content: EDITED, stamp: (await h.entry()).base.blob }));
+    await rename(spare, h.file);
+    await h.command(); await h.command();
+    await h.expectDrawn(EDITED);
   });
 
   it("is drawn though the new version the stopped command had ready is gone", async () => {
@@ -177,25 +203,15 @@ describe.each(["Markdown file", "attachment", "archived Markdown file", "archive
     await h.expectDrawn(EDITED);
   });
 
-  it("is drawn once a link that replaced the file's folder is gone", async () => {
+  it.each(["afterRecheck", "afterMove"] as const)("is drawn once a link that replaced the file's folder after a stop at %s is gone", async seam => {
     const h = await conflictedFile(kind), folder = dirname(h.file), elsewhere = join(h.input.checkout, "elsewhere");
-    await h.stop("afterRecheck"); await h.edit(EDITED);
+    await h.stop(seam); await h.replace(EDITED);
     await rename(folder, elsewhere); await symlink(elsewhere, folder, "junction");
     await startProjection(h.input); await endProjection(h.input);
     expect(await h.stored()).toMatchObject({ content: STORED, conflicts: [expect.anything()] });
     await rm(folder); await rename(elsewhere, folder);
     await h.command(); await h.command();
     await h.expectDrawn(EDITED);
-  });
-
-  it("stays closed once settled by a save that replaced the drawn file", async () => {
-    const h = await conflictedFile(kind);
-    await h.stop("afterFirstCheck");
-    if (kind.startsWith("archived")) expect((await projectionCommand(h.input, ["edit", h.file])).result).toMatchObject({ status: "ok" });
-    await h.replace(STORED);
-    await h.command(); await h.command();
-    expect(await h.stored()).toMatchObject({ content: STORED, conflicts: [] });
-    expect(await h.entry()).toMatchObject({ pending: false, markers: null });
   });
 
   it.each(["a link to it", "a regular file", "a regular file above it"])("is drawn though %s took the place of the folder where the new version waits", async standsIn => {
@@ -263,10 +279,63 @@ describe.each(["Markdown file", "attachment", "archived Markdown file", "archive
 });
 
 describe.each(["Markdown file", "attachment"] as const)("a conflict settled by a save that replaced the drawn %s", kind => {
-  // the files left behind look the same as where the conflict was never drawn, so it is shown again
-  it.each(["the command stopped before deleting the version it had put in place", "the next command stopped after deleting the moved file"])("is shown once more where %s", async where => {
+  it("closes after a save that landed in a replacement was refused and the drawn file was put back", async () => {
+    const h = await conflictedFile(kind), native = createProjectionEnginePorts(h.input.checkout);
+    await h.command();
+    const { reference, version } = await h.stored();
+    success(await h.input.store.write({ action: "put", reference, expected: version, content: `${STORED}a later line\n`, provenance: { verb: "save", lifecycleAction: "save" } }));
+    const partly = (await readFile(h.file, "utf8")).replace(/^<{7}.*\n/mu, "");
+    beginProjectionCommand();
+    await startProjection({ ...h.input, ports: () => ({ ...native, hooks: { afterRecheck: async (at: string) => {
+      if (at !== h.path) return;
+      await writeFile(join(h.input.checkout, "editor.tmp"), partly); await rename(join(h.input.checkout, "editor.tmp"), h.file);
+    } } }) });
+    await endProjection(h.input);
+    expect(await readFile(h.file, "utf8")).toBe(partly);
+    expect(await h.entry()).toMatchObject({ refused: { reason: expect.stringContaining("marker-malformed") }, unshown: [] });
+    await writeFile(join(h.input.checkout, "editor.tmp"), partly.replace(/^=======\nincoming side\n>{7}.*\n/mu, "")); await rename(join(h.input.checkout, "editor.tmp"), h.file);
+    await h.command();
+    // an attachment carries no stamp, so its save can wait for its base to be chosen
+    expect((await h.stored()).conflicts).toHaveLength(kind === "attachment" ? 1 : 0);
+    expect(await h.entry()).toMatchObject({ unshown: [] });
+  });
+
+  it("closes where the save that settles it lands just as a command replaces the file", async () => {
+    const h = await conflictedFile(kind), native = createProjectionEnginePorts(h.input.checkout);
+    await h.command();
+    const { reference, version } = await h.stored();
+    success(await h.input.store.write({ action: "put", reference, expected: version, content: `${STORED}a later line\n`, provenance: { verb: "save", lifecycleAction: "save" } }));
+    // the save carries the stamp of the version its editor opened
+    const settled = kind === "attachment" ? STORED : renderStampedFile({ content: STORED, stamp: (await h.entry()).base.blob });
+    let landed = 0;
+    beginProjectionCommand();
+    await startProjection({ ...h.input, ports: () => ({ ...native, hooks: { afterRecheck: async (at: string) => {
+      if (at !== h.path || landed++ > 0) return;
+      await writeFile(join(h.input.checkout, "editor.tmp"), settled); await rename(join(h.input.checkout, "editor.tmp"), h.file);
+    } } }) });
+    await endProjection(h.input);
+    await h.command();
+    expect(landed).toBeGreaterThan(0);
+    expect(await h.stored()).toMatchObject({ content: `${STORED}a later line\n`, conflicts: [] });
+    expect(await readFile(h.file, "utf8")).not.toContain("incoming side");
+  });
+
+  it("closes when no command stopped, though an earlier save left one of its markers", async () => {
     const h = await conflictedFile(kind);
-    if (where.startsWith("the command")) { await h.stopBeforeDeletingStaged(); await h.replace(STORED); }
+    await h.command();
+    await h.replace(`${STORED}=======\n`);
+    await h.command();
+    expect(await h.entry()).toMatchObject({ refused: { reason: expect.stringContaining("marker-malformed") }, unshown: [] });
+    await h.replace(STORED);
+    await h.command();
+    expect(await h.stored()).toMatchObject({ content: STORED, conflicts: [] });
+  });
+
+  // no write recorded that the new version was in place, and the file no longer is that version
+  it.each(["the command stopped before deleting the version it had put in place", "the command stopped before its last write", "the next command stopped after deleting the moved file"])("is shown once more where %s", async where => {
+    const h = await conflictedFile(kind);
+    if (where.endsWith("in place")) { await h.stopBeforeDeletingStaged(); await h.replace(STORED); }
+    else if (where.endsWith("last write")) { await h.stop("afterFirstCheck"); await h.replace(STORED); }
     else { await h.stop("afterFirstCheck"); await h.replace(STORED); await h.stopAfterDeleting("aside"); }
     await h.command(); await h.command();
     await h.expectDrawn(STORED);
@@ -348,6 +417,29 @@ describe.each(["Markdown file", "attachment"] as const)("a save that replaces a 
     await h.expectDrawn(EDITED);
   });
 
+  it.each(["the save took the opening line", "a link hid the file from a command before the save"])("leaves the markers of a rebuilt file out of the record where %s", async how => {
+    const h = await conflictedFile(kind), folder = dirname(h.file), elsewhere = join(h.input.checkout, "elsewhere");
+    await rm(h.file); await h.stopBeforeDeletingStaged();
+    if (how.startsWith("a link")) {
+      await rename(folder, elsewhere); await symlink(elsewhere, folder, "junction");
+      await startProjection(h.input); await endProjection(h.input);
+      await rm(folder); await rename(elsewhere, folder);
+      await addLine(h);
+    } else await change(h, drawn => drawn.replace(/^<{7}.*\n/mu, ""));
+    await h.command(); await h.command();
+    const { content, conflicts } = await h.stored();
+    expect(conflicts).toEqual([expect.anything()]);
+    expect(content).not.toMatch(/^(?:<{7}|={7}|>{7})/mu);
+  });
+
+  it("leaves the rest of its markers out of the record where the save took their opening line and the next command stopped after deleting the moved file", async () => {
+    const h = await conflictedFile(kind);
+    await h.stopBeforeDeletingStaged(); await change(h, drawn => drawn.replace(/^<{7}.*\n/mu, ""));
+    await h.stopAfterDeleting("aside");
+    await h.command(); await h.command();
+    expect(await h.stored()).toMatchObject({ content: STORED, conflicts: [expect.anything()] });
+  });
+
   it.each([["opening line", /^<{7}.*\n/mu], ["opening line and separator", /^(?:<{7}.*|={7})\n/gmu], ["opening and closing lines", /^[<>]{7}.*\n/gmu]] as const)(
     "leaves the conflict open and the rest of its markers out of the record where the save removed their %s", async (_, removed) => {
       const h = await conflictedFile(kind);
@@ -383,6 +475,35 @@ describe.each(["Markdown file", "attachment"] as const)("a save that replaces a 
     expect(record.conflicts).toEqual([expect.anything()]);
     expect(record.content.replace("an edit\n", "")).toBe(content);
     expect(await readFile(h.file, "utf8")).toContain("an edit\n");
+  });
+
+  it("leaves the markers of an older, shorter drawing out of the record where a save put it back after a stop", async () => {
+    const h = await conflictedFile(kind), [unseen] = (await h.stored()).conflicts;
+    const lengthen = async (line: string) => {
+      const { reference, version } = await h.stored();
+      success(await h.input.store.write({ action: "put", reference, expected: version, content: `${STORED}Long\n${line}\n`, provenance: { verb: "save", lifecycleAction: "save" } }));
+    };
+    await lengthen("=".repeat(9)); await h.command();
+    const older = await readFile(h.file, "utf8");
+    expect(older).toMatch(/^<{13} /mu);
+    await lengthen("=".repeat(13)); await h.stop("afterMove");
+    const put = async (text: string) => { await writeFile(join(h.input.checkout, "editor.tmp"), text); await rename(join(h.input.checkout, "editor.tmp"), h.file); };
+    await put(older.replace("opening\n", "opening\nan edit\n")); await h.command();
+    await change(h, text => text.replace(/^<!-- arc-resolve-by-hand.*\n/gmu, ""));
+    await h.command(); await h.command();
+    const { content, conflicts } = await h.stored();
+    expect(conflicts).toContainEqual(unseen);
+    expect(content).not.toMatch(/^(?:<{7,}|>{7,}|={17})/mu);
+  });
+
+  it("leaves the markers out of the record where the conflict was closed elsewhere and the version without them never reached the path", async () => {
+    const h = await conflictedFile(kind);
+    await h.command();
+    const { reference, version, conflicts } = await h.stored();
+    success(await h.input.store.write({ action: "put", reference, expected: version, content: `${STORED}closed\n`, resolves: conflicts, provenance: { verb: "save", lifecycleAction: "save" } }));
+    await h.stop("afterRecheck"); await addLine(h);
+    await h.command(); await h.command();
+    expect((await h.stored()).content).not.toMatch(/^(?:<{7}|={7}|>{7})/mu);
   });
 
   it("leaves the markers out of the record where a regular file hides whether a later version waits", async () => {

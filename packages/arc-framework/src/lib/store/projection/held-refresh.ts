@@ -8,7 +8,7 @@ import { readReference } from "./change-detection.js";
 import { checkIgnores } from "./ignore-check.js";
 import { recordProjectionIgnoreCheck } from "./ignore-record.js";
 import { guardedProjectionRoots } from "./ignore-guard.js";
-import { saveUninstalledRenderings } from "./aside-copies.js";
+import { takeUpStoppedSwaps } from "./aside-copies.js";
 import { writableUnder } from "./sweep.js";
 import { loadProjectionGroups } from "./index-memory.js";
 import type { ProjectionProtectionEvidence } from "./protection-evidence.js";
@@ -41,7 +41,7 @@ export async function refreshHeldProjectionRoot(input: HeldProjectionRefresh): P
   root.writable = writableUnder(ignores, guardedProjectionRoots(root.identity).map(each => each.path));
   if (ignores.kind === "refused") input.refused(ignores.reason, ignores.remedy);
   loadProjectionGroups(index, "walked");
-  index = await saveUninstalledRenderings(root, index);
+  index = await takeUpStoppedSwaps(root.checkout, index);
   if (needsProjectionReprojection(root, index)) index = await root.reproject?.({ source, version, index, evidence }) ?? index;
   return await root.refresh?.({ source, version, index, evidence, publication: "caller", ...input.rebuild && { rebuild: true } }) ?? index;
 }

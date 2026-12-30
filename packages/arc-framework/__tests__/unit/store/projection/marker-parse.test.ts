@@ -338,6 +338,13 @@ describe("marker parse-back", () => {
     expect(result).toMatchObject({ kind: "held", mark: { reason: expect.stringContaining("marker-origin") } });
   });
 
+  it("closes a conflict whose set is gone, unless no file has shown it", async () => {
+    const fixture = await createMarkerFixture(), sets = [{ shows: "stored" as const, conflict: fixture.record.conflicts[0]! }];
+    const input = { content: "settled\n", markers: { length: 7, sets }, conflicts: fixture.conflicts, open: fixture.record.conflicts };
+    expect(parseMarkerContent(input)).toMatchObject({ kind: "ready", resolves: fixture.record.conflicts });
+    expect(parseMarkerContent({ ...input, unshown: fixture.record.conflicts })).toMatchObject({ kind: "ready", resolves: [] });
+  });
+
   it("keeps an untouched conflict open and sends its stored side in place of the set", async () => {
     const fixture = await createMarkerFixture();
     fixtures.push(fixture);

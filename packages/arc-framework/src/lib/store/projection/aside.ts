@@ -55,12 +55,7 @@ export function nameAsideFile(input: {
   }
   const writer = `${pid}-${processInstance}-${processScopeDigest(processScope)}`;
   const name = `${input.base}.${writer}.${randomBytes(8).toString("hex")}.${input.role}`;
-  return `${asideFolderOf(input.path)}/${name}`;
-}
-
-/** the folder that holds a projected file's copies and staged files */
-export function asideFolderOf(path: string): string {
-  return `${ASIDE_FILES_ROOT}/${path.slice(".arc/".length)}`;
+  return `${ASIDE_FILES_ROOT}/${input.path.slice(".arc/".length)}/${name}`;
 }
 
 /**

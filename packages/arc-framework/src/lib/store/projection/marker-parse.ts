@@ -21,6 +21,8 @@ export type MarkerParseResult = (
 interface MarkerInput {
   content: string; markers: NonNullable<RecordEntry["markers"]>; conflicts: readonly MarkerConflict[];
   open: readonly RecordReference[]; entries?: MarkerEntryPolicy; opened?: boolean;
+  /** the open conflicts the index says no file has shown, whose absence settles nothing */
+  unshown?: readonly RecordReference[];
   /** The live file's path and checkout for the `arc edit` remedy. An aside copy has no opening site. */
   site?: { readonly checkout: string; readonly path: string };
 }
@@ -62,7 +64,8 @@ function parseMarkers(input: MarkerInput): MarkerParseResult {
   if (malformed.length > 0) return partialEntries(input, malformed, scan.controls);
   const resolves = input.markers.sets.flatMap(set => set.shows === "stored"
     && input.open.some(reference => sameReference(reference, set.conflict))
-    && !shown.some(reference => sameReference(reference, set.conflict)) ? [set.conflict] : []);
+    && !shown.some(reference => sameReference(reference, set.conflict))
+    && input.unshown?.some(reference => sameReference(reference, set.conflict)) !== true ? [set.conflict] : []);
   return { kind: "ready", content: content + input.content.slice(cursor), resolves };
 }
 

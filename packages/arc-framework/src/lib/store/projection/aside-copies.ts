@@ -2,21 +2,22 @@
  * The rules every reader of an aside copy applies: what it holds, whether its path has moved on since its swap, and the
  * one step that checks a copy and deletes, keeps, or drops it.
  */
-import { mkdir, readdir, readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Remedy } from "../refusal.js";
-import { asideFolderOf, nameAsideFile, parseAsideFile, type AsideWriterInput } from "./aside.js";
+import { nameAsideFile, parseAsideFile, type AsideWriterInput } from "./aside.js";
 import { retriedMoves, type SwapMoves } from "./aside-moves.js";
 import { gitBlobId, type ObjectFormat } from "./blob-id.js";
 import { readStat, sameProjectionFile } from "./change-detection.js";
-import { readProjectionLinkBoundary, type ProjectionLinkBoundary } from "./discovery-links.js";
+import { readProjectionLinkBoundary } from "./discovery-links.js";
 import type { AsideCopyRecord, ProjectionIndex, RecordEntry } from "./index-schema.js";
 import { commitProjectionIndex } from "./index-file.js";
 import { withProjectionEntry } from "./index-memory.js";
 import type { ProjectionLocation } from "./location.js";
 import { gateRead, SYSTEM_READ_GATE, type ReadGateDependencies, type ReadGateVerdict } from "./read-gate.js";
-import { unshownConflicts } from "./held-conflicts.js";
-import { markerSource } from "./marker-render.js";
+import { drawnConflicts, onceDrawn, unshownConflicts } from "./held-conflicts.js";
+import { sameReference } from "../identity.js";
+import { markerSource, RESOLVE_BY_HAND_LINE } from "./marker-render.js";
 import { scanMarkers } from "./marker-scan.js";
 import { parseStampedFile } from "./stamp.js";
 import { deleteAsideCopy, finalizeAsideCopy } from "./stampless.js";
@@ -273,87 +274,61 @@ async function deleted(input: AsideCopySettling, entry: RecordEntry): Promise<Co
 }
 
 /**
- * give each entry back the rendering its file still shows where a stop kept a swap's new version out of its path: the
- * version was recorded but never installed, so what it would have shown, such as a conflict, has not been seen. a file that
- * is the staged one, or holds the opening line of a set only the new version draws, did show it. a staged file that waits
- * while nothing was moved aside proves that it did not, since a swap moves the old file first. where the old file has moved,
- * or something hides whether the staged file waits, the new version may have come and gone: a file that still holds a marker
- * line of it keeps its entry, so that the line is not saved as content, and any other conflict is shown again. nothing is
- * read through a link. every command that takes up an index does this before anything reads it
- * @returns the index with those renderings, or the same index where no swap was left so
+ * take up each swap a stop left unsettled, before anything reads its file. a file that is the staged one shows the new
+ * version, so that version's conflicts leave the entry's unshown list. any other file without a marker line of the new
+ * version gets the old rendering's mapping back, so that markers it still shows are read at their own length. a file with
+ * such a line keeps the entry, whose unshown list lets no save close those conflicts, and drops the staged file's identity,
+ * which a later file could be given once the staged one is deleted. nothing is read through a link
+ * @returns the index with those entries, or the same index where every swap settled
  */
-export async function restoreUninstalledRenderings(checkout: string, initial: ProjectionIndex, format: ObjectFormat): Promise<ProjectionIndex> {
+export async function takeUpStoppedSwaps(checkout: string, initial: ProjectionIndex): Promise<ProjectionIndex> {
   const swaps = Object.keys(initial.entries).flatMap(path => unsettledSwap(initial, path) ?? []);
   if (swaps.length === 0) return initial;
-  const blocked = await readProjectionLinkBoundary(checkout, swaps.flatMap(({ path }) => [path, asideFolderOf(path)]));
+  const blocked = await readProjectionLinkBoundary(checkout, swaps.map(({ path }) => path));
   let index = initial;
   for (const swap of swaps) {
-    if (!await wasNeverInstalled(checkout, swap, blocked, format)) continue;
-    index = withProjectionEntry(index, swap.path, { ...swap.entry, ...swap.shown });
+    if (blocked(swap.path) !== null) continue;
+    const file = join(checkout, swap.path), stat = await readStat(file), { entry } = swap;
+    if (stat !== null && stat.ino === entry.stat?.ino) index = withProjectionEntry(index, swap.path, onceDrawn(entry));
+    else index = withProjectionEntry(index, swap.path, await holdsNewMarkers(file, swap) ? { ...entry, stat: null, pending: true }
+      : { ...onceDrawn(entry), ...swap.shown, pending: true });
   }
   return index;
 }
 
-/** restore them and save the index at once, before the staged files that prove it can be deleted */
-export async function saveUninstalledRenderings(root: { readonly checkout: string; readonly location: ProjectionLocation;
-  readonly context: { readonly checkpoint?: () => Promise<void>; readonly format: ObjectFormat } }, initial: ProjectionIndex): Promise<ProjectionIndex> {
-  const index = await restoreUninstalledRenderings(root.checkout, initial, root.context.format);
+/** take them up and save the index before the sweep can delete a staged file and free its identity for another */
+export async function saveStoppedSwaps(root: { readonly checkout: string; readonly location: ProjectionLocation;
+  readonly context: { readonly checkpoint?: () => Promise<void> } }, initial: ProjectionIndex): Promise<ProjectionIndex> {
+  const index = await takeUpStoppedSwaps(root.checkout, initial);
   return index === initial ? initial : commitProjectionIndex({ checkout: root.checkout, location: root.location, index, checkpoint: root.context.checkpoint });
 }
 
-/** a path's last swap where its entry was never settled, with its staged file's identity and what the file showed before it */
-interface UnsettledSwap {
-  readonly path: string;
-  readonly entry: RecordEntry;
-  readonly staged: bigint;
-  /** the copy the swap was to make, null where it was laying a deleted file again, which showed nothing */
-  readonly copy: AsideCopyRecord | null;
-  readonly shown: AsideCopyRecord["rendering"];
-}
+/** a path's last swap where its entry was never settled, with what the file showed before it */
+interface UnsettledSwap { readonly path: string; readonly entry: RecordEntry; readonly shown: AsideCopyRecord["rendering"] }
 
+/** an entry that draws a conflict it lists as unshown was never settled. one that draws none is told by the copy its swap was to make */
 function unsettledSwap(index: ProjectionIndex, path: string): UnsettledSwap | undefined {
   const entry = index.entries[path];
-  if (entry?.kind !== "record" || !entry.pending || entry.stat === null) return undefined;
-  const last = entry.copies.at(-1), copy = last?.linked === entry.written ? last : null;
-  return { path, entry, staged: entry.stat.ino, copy, shown: copy?.rendering ?? { markers: null, notices: [] } };
+  if (entry?.kind !== "record") return undefined;
+  const last = entry.copies.at(-1), copy = last?.linked === entry.written ? last : null, drawn = drawnConflicts(entry);
+  const unsettled = drawn.length > 0 ? drawn.some(conflict => entry.unshown.some(each => sameReference(each, conflict)))
+    : entry.pending && entry.stat !== null && copy !== null;
+  return unsettled ? { path, entry, shown: copy?.rendering ?? { markers: null, notices: [] } } : undefined;
 }
 
-async function wasNeverInstalled(checkout: string, swap: UnsettledSwap, blocked: ProjectionLinkBoundary, format: ObjectFormat): Promise<boolean> {
-  const { path, staged, copy } = swap, file = join(checkout, path), folder = asideFolderOf(path), readable = blocked(path) === null;
-  const markers = readable ? await newMarkers(file, swap) : null;
-  if (markers === "a set" || readable && (await readStat(file))?.ino === staged) return false;
-  let nearest = folder, held = await readStat(join(checkout, nearest));
-  while (held === null) { nearest = dirname(nearest); held = await readStat(join(checkout, nearest)); }
-  const hidden = blocked(folder) !== null || held.type !== "other", waits = !hidden && nearest === folder && await waitsStaged(checkout, folder, staged);
-  const moved = !hidden && copy !== null && await readStat(join(checkout, copy.name)) !== null;
-  if (waits && !moved) return true;
-  if (!readable) return false;
-  if (waits || hidden) return markers === null;
-  if (copy === null || moved) return false;
-  const holding = await readPathHolding(file, format);
-  return holding.kind === "file" && holding.blob === copy.moving;
-}
-
-/** what a file holds of the markers only the swap's new version draws: the opening line of a set, or only lines of their length */
-async function newMarkers(file: string, { entry: { markers }, shown }: UnsettledSwap): Promise<"a set" | "a line" | null> {
-  if (markers === null || (await readStat(file))?.type !== "file") return null;
+/** whether a file holds a marker line only the swap's new version draws: the opening line of a new set, or any line of a new length */
+async function holdsNewMarkers(file: string, { entry: { markers }, shown }: UnsettledSwap): Promise<boolean> {
+  if (markers === null || (await readStat(file))?.type !== "file") return false;
   const content = (await readFile(file, "utf8")).replaceAll("\r\n", "\n"), sameLength = shown.markers?.length === markers.length;
-  const before = new Set(sameLength ? shown.markers?.sets.map(markerSource) : []), opening = `${"<".repeat(markers.length)} `;
+  if (!sameLength) return scanMarkers(content, markers.length).controls.some(({ start, end }) => (shown.markers?.length ?? 7) <= 7
+    || content.slice(start, end).trimEnd() !== RESOLVE_BY_HAND_LINE);
+  const before = new Set(shown.markers?.sets.map(markerSource)), opening = `${"<".repeat(markers.length)} `;
   const drawn = markers.sets.map(markerSource).filter(source => !before.has(source));
-  if (content.split("\n").some(line => line.startsWith(opening) && drawn.some(source => line.endsWith(source)))) return "a set";
-  return !sameLength && scanMarkers(content, markers.length).controls.length > 0 ? "a line" : null;
-}
-
-/** whether an aside folder holds the staged file with this identity */
-async function waitsStaged(checkout: string, folder: string, ino: bigint): Promise<boolean> {
-  for (const name of await readdir(join(checkout, folder))) {
-    if (parseAsideFile(`${folder}/${name}`)?.role === "staged" && (await readStat(join(checkout, folder, name)))?.ino === ino) return true;
-  }
-  return false;
+  return content.split("\n").some(line => line.startsWith(opening) && drawn.some(source => line.endsWith(source)));
 }
 
 /** Restore the mapping only when a copy's own bytes return to its path; current conflict evidence keeps advancing. */
 export function restoreCopyRendering(entry: RecordEntry, copy: AsideCopyRecord, open?: readonly import("../identity.js").RecordReference[]): RecordEntry {
-  const restored = { ...entry, ...copy.rendering };
+  const restored = onceDrawn({ ...entry, ...copy.rendering });
   return open === undefined ? restored : { ...restored, unshown: unshownConflicts(restored, open) };
 }

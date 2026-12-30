@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { nameAsideFile, type AsideWriterInput } from "./aside.js";
 import { checkAsideCopy, putBack } from "./aside-copies.js";
 import { retriedMoves, type ProjectionLinkResult, type ProjectionMoveResult, type RetriedMoves, type SwapMoves } from "./aside-moves.js";
+import { beforeDrawing, onceDrawn, onceShownBy } from "./held-conflicts.js";
 import { folderObstruction } from "./lay-folder.js";
 import type { Remedy } from "../refusal.js";
 import type { ObjectFormat } from "./blob-id.js";
@@ -129,12 +130,9 @@ export async function swapBatch(input: SwapBatchInput): Promise<SwapBatchResult>
   const removals = input.files.filter((file) => file.replace.staged === null && file.relaid !== true && !blocked.has(file.path))
     .map((file) => file.path);
   index = await dropRemovedEntries(index, input.checkout, removals);
-  const uninstalled = plans.flatMap(each => each.staged !== null && unreplaced.includes(each.path) ? [each.staged.file.location] : []);
-  if (input.settlementPublication !== "caller" || returned.length > 0 || uninstalled.length > 0) {
+  if (input.settlementPublication !== "caller" || returned.length > 0) {
     index = await commitReturnedCopies({ location: input.location, checkout: input.checkout, index, checkpoint: input.checkpoint, returned });
   }
-  // until the index says otherwise, a staged file is the only proof that its path never showed it
-  for (const staged of uninstalled) await removeProjectionAsideFile(input.checkout, staged, input.checkpoint);
   return { index, copies: remainingCopies(index, copies), removals, unreplaced, blocked,
     rebuilt: plans.filter(plan => plan.copy === null && plan.staged !== null && !unreplaced.includes(plan.path)).map(plan => plan.path) };
 }
@@ -166,7 +164,7 @@ async function settled(input: SwapBatchInput, swap: PlannedSwap, entry: RecordEn
   const holdsStaged = stat?.type === "file" && stat.ino === swap.staged.stat.ino;
   if (!holdsStaged) return { entry, installed: false };
   // A read-back lays what write-back took in, so a file already pending before it waits for the next refresh.
-  const placed = { ...entry,
+  const placed = { ...onceDrawn(entry),
     pending: swap.staged.file.rendering?.keepPending === true || input.readBack && swap.original.pending,
     refused: !input.readBack && entry.refused?.origin === "refresh-read" ? null : entry.refused,
   };
@@ -196,7 +194,7 @@ async function plan(input: SwapBatchInput, file: SwapFile): Promise<PlannedSwap>
   // A file other than Markdown carries no stamp, so its entry names what is being replaced until the swap settles.
   const inProgress = file.path.endsWith(".md") ? original.inProgress : { replaces: original.base, copy: copy?.name ?? null };
   const entry: RecordEntry = {
-    ...renderedEntry(original, staged), base: staged.base, written: staged.written, stat: stagedStat, pending: true, inProgress, copies,
+    ...beforeDrawing(renderedEntry(original, staged)), base: staged.base, written: staged.written, stat: stagedStat, pending: true, inProgress, copies,
   };
   return { path: file.path, original, entry, copy, staged: { file: staged, stat: stagedStat } };
 }
@@ -238,7 +236,7 @@ async function swapOne(input: SwapBatchInput, swap: PlannedSwap): Promise<SwapDo
   const linked = staged === null ? { entry: swap.entry } : await linkStagedIn(input, moves, swap, { staged, aside });
   if (linked.done) return linked;
   const settling = {
-    checkout, path: swap.path, entry: linked.entry, copy: swap.copy, format: input.format, takeIn: input.takeIn,
+    checkout, path: swap.path, entry: onceShownBy(swap.original, linked.entry), copy: swap.copy, format: input.format, takeIn: input.takeIn,
     writer: input.writer, fs: input.fs, retrySleep: input.retrySleep, gate: input.gate, checkpoint: input.checkpoint,
   };
   const checked = await checkAsideCopy(settling);
@@ -248,7 +246,8 @@ async function swapOne(input: SwapBatchInput, swap: PlannedSwap): Promise<SwapDo
     ? await putBack(settling, { ...checked, answer })
     : checked;
   await hooks?.afterFirstCheck?.(swap.path);
-  return { ...linked, entry: held.entry, returned: held.kind === "returned" ? [swap.copy.name] : [] };
+  return held.kind === "returned" ? { ...linked, entry: held.entry, returned: [swap.copy.name] }
+    : { ...linked, entry: staged === null || linked.yielded === true ? held.entry : beforeDrawing(held.entry), returned: [] };
 }
 
 /** Move the file aside, a link at its own path as itself, or say the system still refused the move past the bound. */
@@ -264,6 +263,7 @@ async function moveAside(moves: RetriedMoves, checkout: string, path: string, as
 async function unmoved(input: SwapBatchInput, swap: PlannedSwap, staged: string | null,
   moved: Exclude<Awaited<ReturnType<typeof moveAside>>, { kind: "moved" }>): Promise<SwapDone> {
   await input.checkpoint?.();
+  if (staged !== null) await removeProjectionAsideFile(input.checkout, staged, input.checkpoint);
   // A file standing in for the folder of a removed file leaves nothing there to remove.
   const obstruction = moved.kind === "blocked" ? moved.remedy : staged === null ? null : await folderObstruction(input.checkout, swap.path);
   return { entry: { ...swap.original, pending: true }, ...(obstruction === null ? {} : { blocked: obstruction }) };
@@ -274,7 +274,7 @@ async function rebuild(input: SwapBatchInput, swap: PlannedSwap, staged: string)
   await input.hooks?.beforeRebuildLink?.(swap.path);
   const linked = await retriedMoves(input).linkProjectionPath(staged, input.checkout, swap.path);
   await input.checkpoint?.();
-  if (linked.kind === "linked") await removeProjectionAsideFile(input.checkout, staged, input.checkpoint);
+  await removeProjectionAsideFile(input.checkout, staged, input.checkpoint);
   return { entry: linked.kind === "linked" ? swap.entry : yielded(swap),
     ...(linked.kind === "blocked" ? { blocked: linked.remedy } : {}) };
 }
@@ -285,18 +285,19 @@ async function rebuild(input: SwapBatchInput, swap: PlannedSwap, staged: string)
  */
 async function linkStagedIn(
   input: SwapBatchInput, moves: RetriedMoves, swap: PlannedSwap, at: { readonly staged: string; readonly aside: string },
-): Promise<SwapDone & { readonly done?: true }> {
+): Promise<SwapDone & { readonly done?: true; readonly yielded?: true }> {
   let link: ProjectionLinkResult;
   try {
     link = await moves.linkProjectionPath(at.staged, input.checkout, swap.path);
   } catch {
     await input.checkpoint?.();
+    await removeProjectionAsideFile(input.checkout, at.staged, input.checkpoint, false);
     return { ...await linkBack(input.checkout, moves, swap, at.aside), done: true };
   }
   await input.checkpoint?.();
-  if (link.kind === "linked") await removeProjectionAsideFile(input.checkout, at.staged, input.checkpoint, false);
-  return { entry: link.kind === "linked" ? swap.entry : yielded(swap),
-    ...(link.kind === "blocked" ? { blocked: link.remedy } : {}) };
+  await removeProjectionAsideFile(input.checkout, at.staged, input.checkpoint, false);
+  if (link.kind === "linked") return { entry: swap.entry };
+  return { entry: yielded(swap), yielded: true, ...(link.kind === "blocked" ? { blocked: link.remedy } : {}) };
 }
 
 /**

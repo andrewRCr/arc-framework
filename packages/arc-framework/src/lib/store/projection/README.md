@@ -356,16 +356,16 @@ Interrupted links are recovered by proving the copy and path share both device a
 A path on another inode keeps its own mapping and leaves the copy available. Current open-conflict knowledge advances
 independently of the displaced file's rendering snapshot.
 
-A stop after a swap's first write can leave an entry describing a version its path never showed. Each command that takes
-up an index gives such an entry back the rendering its aside record kept, before anything reads or deletes a file, so a
-conflict nobody has seen stays open and is drawn. The start, a held refresh, and a checkout's removal save the result at
-once, and the check before a removal only reads it. The path showed the new version where it holds the staged file's
-identity, or the opening line of a marker set only the new version draws. It never did where that staged file still
-waits and nothing was moved aside, since a swap moves the old file first, or where the swap made no copy and the path
-holds what the swap was to move. Where the old file has moved, or a link or a regular file in place of the aside folder
-hides whether the staged file waits, the new version may have come and gone. A file that then still holds a marker line
-of the new version keeps its entry, so that the line is not saved as content, and any other conflict is shown, which can
-be once more than needed. Nothing is read through a link. Without the evidence the entry stays as recorded.
+A swap's first write lists every conflict its new version draws as `unshown`, and the write that settles the swap takes
+them off once the path holds that version. A save closes no conflict on that list, so one that a stop kept from being
+drawn stays open. While the swap checks the file it moved aside, the conflicts that file showed are off the list, so an
+edit saved in it at the last moment can still settle them. Each command that takes up an index first looks at the swaps
+a stop left unsettled, reading nothing through a link. A file with the staged file's identity shows the new version, so
+its conflicts leave the list. Any other file without a marker line of the new version gets back the rendering its aside
+record kept, so markers it still shows are read at their own length. Otherwise the entry stays listed and gives up that
+identity: a leftover marker line holds the file, and once it is gone the conflict is drawn. The start and a checkout's
+removal save the result before a staged file can be deleted. A conflict settled in a file that was replaced before any
+command ran is shown once more.
 
 `aside-moves.ts` makes a swap's two moves, the rename into the aside folder and the link onto the path, inside the
 bounded retry, since a reader holding the file without sharing delete access refuses them for a moment on Windows. Each
@@ -396,9 +396,8 @@ no aside copy of its path remains, at the second write or the second check, so a
 still taken in against that record; where the projection now lays another record at the path, the entry stays, pending,
 as a deleted file's. The batch returns the copies it made that its index still records, and the paths it removed from,
 for the second check, and each path an obstruction stopped with its remedy, which a refresh, a full lay, and a read-back
-report. A staged file that reached no path is deleted only after the second write, since until then it is the proof that
-its version was never shown; such a batch makes that write itself. Hooks after the re-check, the move, and the first
-check, and before a rebuild's link, place a save in each interval for tests.
+report. Hooks after the re-check, the move, and the first check, and before a rebuild's link, place a save in each
+interval for tests.
 
 `second-check.ts` checks each aside copy a command's batches made once more at the command's end, under the projection
 lock again, since a save through a handle opened before the move can write after the first check. Each copy the index
