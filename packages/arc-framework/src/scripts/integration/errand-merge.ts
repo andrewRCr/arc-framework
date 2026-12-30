@@ -298,12 +298,15 @@ async function closeMergedGeneration(request: ErrandMergeRequest, providerMergeI
   if (dependencies.closeGeneration === undefined) return undefined;
   const retry = (invariant: string, correction: string) => spineRemedy(invariant, correction,
     ["arc", "errand", "merge", request.identity.slug, "-", "--json"], request);
+  // the close reads the landing from the host itself, so these stops don't need the merge run again
+  const closeApart = (invariant: string, correction: string) => spineRemedy(invariant, correction,
+    ["arc", "errand", "close", request.identity.slug, "--json"]);
   const landing = CommitShaSchema.safeParse(providerMergeId);
   if (!landing.success) {
     if (await dependencies.readGenerationClosed?.(request.identity).catch(() => false)) return { state: "closed", outcome: "idempotent" };
     return { state: "not-run", detail: confirmationDetail ?? "The host did not report the Errand's landing commit.",
-      remedy: retry("The Errand closes only after the host confirms its landing commit.",
-        "Resolve the reported confirmation condition, then re-run the same merge to confirm the landing and close the Errand") };
+      remedy: closeApart("The Errand closes only after the host confirms its landing commit.",
+        "The pull request has merged. Resolve the reported confirmation condition, then close the Errand from its own checkout") };
   }
   // a finalized Errand reads no current identity, and its close then answers idempotently
   const current = await dependencies.readCurrentIdentity().catch(() => null);
@@ -315,8 +318,8 @@ async function closeMergedGeneration(request: ErrandMergeRequest, providerMergeI
     { target: request.approvedTarget, mergeCommitSha: landing.data })
     .catch((error: unknown) => ({ outcome: "error" as const, detail: failureDetail(error) }));
   if (!("detail" in closed)) return { state: "closed", ...closed };
-  return { state: "blocked", detail: closed.detail, remedy: retry("The merged Errand closes after its landing.",
-    "Resolve the reported condition, then re-run the merge, which closes the merged generation without merging again") };
+  return { state: "blocked", detail: closed.detail, remedy: closeApart("The merged Errand closes after its landing.",
+    "The pull request has merged. Resolve the reported condition, then close the Errand from its own checkout") };
 }
 
 async function mergedResult(

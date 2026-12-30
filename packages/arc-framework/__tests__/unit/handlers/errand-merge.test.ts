@@ -9,7 +9,8 @@ import {
   type ErrandMergeHandlerDependencies,
 } from "../../../src/handlers/errand-merge.js";
 import { blockedBaseMergeResult } from "../../../src/scripts/base/merge.js";
-import { ErrandMergeRequestSchema } from "../../../src/scripts/integration/errand-merge.js";
+import { keepErrandLanding } from "../../../src/handlers/errand-merge-close.js";
+import { errandMergeOperationRefusal, ErrandMergeRequestSchema } from "../../../src/scripts/integration/errand-merge.js";
 
 const oid = (character: string): string => character.repeat(40);
 const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
@@ -103,6 +104,18 @@ describe("Errand merge handler", () => {
       detail: expect.stringContaining(detail),
     });
     expect(exitCodes).toEqual([64]);
+  });
+
+  it("keeps a confirmed landing when only the command's reads fail to end, and no other result", async () => {
+    const ending = { run: async <T>(action: () => Promise<T>): Promise<T> => {
+      await action();
+      throw new Error("The store location moved while the command was running.");
+    } };
+    await expect(keepErrandLanding(ending, async () => merged)).resolves.toBe(merged);
+    await expect(keepErrandLanding(ending, async () => errandMergeOperationRefusal(request, "The host refused.")))
+      .rejects.toThrow("The store location moved");
+    await expect(keepErrandLanding(ending, () => Promise.reject(new Error("The merge failed first."))))
+      .rejects.toThrow("The merge failed first.");
   });
 
   it("preserves adapter failure detail in the typed command result", async () => {

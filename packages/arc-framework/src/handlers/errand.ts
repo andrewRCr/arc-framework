@@ -29,6 +29,7 @@ import { preCutoverBuildSealed } from "./pre-cutover-seal.js";
 import { createProjectionRemovalSlots } from "../lib/store/projection/removal-slots.js";
 import { StoreImportedError } from "../lib/store/store-imported.js";
 import { readRuntimeErrand } from "../lib/store/errand-runtime-transactions.js";
+import type { StoreSyncPort } from "../lib/store/operational-sync.js";
 import { readFile, readdir } from "node:fs/promises";
 import { basename } from "node:path";
 
@@ -1356,7 +1357,7 @@ async function runErrandCloseHandler(
 export async function closeFullProtectionErrand(input: {
   cwd: string; base: string; identity: string; io: ReturnType<typeof createUserIOContext>; store: Store; execInput: GitExecInput;
   operand: string; selected: { slug: string; selectedRecord?: StoreRecord }; confirmForeignGeneration?: string;
-  landed?: ConfirmedCloseLanding; onNotice?: (notice: string) => void;
+  landed?: ConfirmedCloseLanding; onNotice?: (notice: string) => void; sync?: StoreSyncPort;
 }): Promise<ErrandTerminalResult> {
   const { cwd, base, identity, io, store, execInput, selected } = input;
   const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity });
@@ -1381,6 +1382,7 @@ export async function closeFullProtectionErrand(input: {
       readFrame: () => runDerivedLocusStateProbe({ cwd, identity, baseBranch: base, exec: io.exec, store }),
       confirmForeignGeneration: input.confirmForeignGeneration,
       ...(input.landed === undefined ? {} : { landed: input.landed }),
+      ...(input.sync === undefined ? {} : { sync: input.sync }),
       ...(input.onNotice === undefined ? {} : { onNotice: input.onNotice }),
       onAuthority: (authority) => { observedAuthority = authority; },
       ...(store.capabilities.stateOffBranch ? { prepareInbox: async (parentCheckoutPath: string | null) => {

@@ -1,13 +1,14 @@
 /** exercise review closure at the full Errand's push ask, merge ask and merge */
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { HEAD_CHECKS_UNREPORTED_NOTE as unreported } from "../../src/scripts/review-gate/checks-await.js";
 import { nativeReviewInFlightRecordPrefix } from "../../src/scripts/review-gate/hosts/local/in-flight-state-store.js";
 import { terminalFlightLocation } from "../../src/scripts/review-gate/runtime/terminal-review-records.js";
-import { branch, createCrisscross, pullRequest, repository, slug } from "../helpers/hosted-admission-e2e.js";
-import { additionalRead, attestRead, moveReviewBase, prepareRead, readResult, revertAdoptedReview } from "../helpers/review-closure-e2e.js";
+import { branch, createCrisscross, identity, pullRequest, repository, slug } from "../helpers/hosted-admission-e2e.js";
+import { additionalRead, attestRead, moveReviewBase, prepareRead, readResult, revertAdoptedReview, saveDuringHostMerge }
+  from "../helpers/review-closure-e2e.js";
 import { scenarioTimeout, adoptionTimeout, reviewedPath, reviewRequest, standardReview, resolveArgv, mergeArgv, errand, type Fixture,
   records, approval, merge, checkAsks, checkMergeBlocked, checkReady, finishMerge, reviewErrandHead, completeErrandHostedPass }
   from "../helpers/errand-review-closure-e2e.js";
@@ -48,6 +49,29 @@ it("passes on what the close it ran left behind", async () => {
   await writeFile(join(records, `${nativeReviewInFlightRecordPrefix(f.owner.uid)}damaged.json`), "{");
   const { close } = await finishMerge(f, approved, { close: { state: "closed", outcome: "applied" } });
   expect(close.notice).toContain(`Review cleanup left 1 clone-local review record(s) for ${slug}`);
+}, scenarioTimeout);
+
+it("reports the landing and closes the Errand when another session saves during the merge", async () => {
+  const f = await errand(false, undefined, undefined, false, 8, { reviewOff: true });
+  const approved = await approval(f);
+  const save = await saveDuringHostMerge(f.primary, identity);
+  const merged = readResult(await f.cli(mergeArgv, approved, save.env), 0);
+  expect(merged, JSON.stringify(merged)).toMatchObject({ state: "merged", nextAction: "complete", close: { state: "closed", outcome: "applied" } });
+  expect(await f.host.merges()).toHaveLength(1);
+  expect(await save.landed()).toBe(true);
+}, scenarioTimeout);
+
+it("finishes a stopped close with the command its landing prints", async () => {
+  const f = await errand(false, undefined, undefined, false, 8, { reviewOff: true });
+  const approved = await approval(f);
+  const unsaved = join(f.cwd, "unsaved.ts");
+  await writeFile(unsaved, "export const unsaved = true;\n");
+  const stopped = await finishMerge(f, approved, { nextAction: "retry", close: { state: "blocked" },
+    continuation: { argv: ["arc", "errand", "close", slug, "--json"] } });
+  await rm(unsaved);
+  const closed = readResult(await f.cli(stopped.continuation.argv.slice(1)), 0);
+  expect(closed, JSON.stringify(closed)).toMatchObject({ outcome: "applied", operation: "errand-close" });
+  expect(await f.host.merges()).toHaveLength(1);
 }, scenarioTimeout);
 
 /** read the Errand's merge ask and its waiter at one head, as the session does before and after approval */
