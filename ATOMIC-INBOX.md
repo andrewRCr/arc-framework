@@ -4736,6 +4736,11 @@ commands. An older build moves entries without those checks, so its losses would
 
 - _Created:_ `2026-12-30`
 - _Id:_ `c6f8af86`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+People merging an Errand after answering a hosted review can land it while the host's review threads are still
+unsettled.
 
 - _Observation:_ `arc errand merge` reads review through `readActReviewClosure` alone (`createErrandMergeDependencies`,
   `scripts/integration/errand-merge-composition.ts`). Its `responseBlockers`
@@ -4752,6 +4757,10 @@ commands. An older build moves entries without those checks, so its losses would
 
 - _Created:_ `2026-12-30`
 - _Id:_ `22c1f455`
+- _Kind:_ `Fix`
+- _Area:_ `Errands and inbox`
+
+People capturing work to the project inbox get two lint checks failing on lines that other entries wrote.
 
 - _Observation:_ `INBOX.PROJECT.md` fails the Markdown lint with 15 errors in entries already there: 10 lines over 120
   columns, one of them 1,691 characters long, 3 list items indented by 2 where 4 is expected, and 2 asterisk emphasis
