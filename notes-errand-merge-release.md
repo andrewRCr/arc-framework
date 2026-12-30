@@ -345,3 +345,24 @@ Approved dispositions:
 | F6      | major                    |                  | no behavior for a switch with no path list                   | new design: the step is on only with both, and no list ships                                                            |
 | F7      | minor, reported major    |                  | the close cannot list an admission it has not read           | local correction: the close names the landing                                                                           |
 | F8      | minor                    |                  | `none` with no qualifying reason                             | local correction: a tactical choice                                                                                     |
+
+### Draft review, loop 3, fix check, round 1 since pass 1 (2026-12-30)
+
+- **Reviewer:** independent, a fresh headless run on the same disposable clone at `0ca379f33e`. It is given the draft as
+  pass 1 read it and as it stands, the upstream chain, pass 1's report as returned, and the account of the eight fixes
+  and the corrections made while grounding them. These notes are not given to it. The base branch had gained six commits
+  since the pass, none touching code the draft cites.
+- **Kept files,** in the same folder: the prompt, `2149ba0ea5f3ff3d7107a127e8f8a7f0495bb8694efd8caad2a28b30a3977b57.md`,
+  and the report, `bea12867d1e79201f9db7450493bfdb19899443a0af177af2be1de06eb1a2288.md`.
+- **Reviewed versions,** kept until the loop ends: the draft as the pass read it,
+  `0155b2489fa84a01bb7f15b1859c7cfd9d309ea315c0e41237a418b80469a5d9`, and as settled,
+  `eab40d993895f0142f95088f745179e18c53f375951cbb89c6cdd4ce4933f3f5`; these notes as they stood at the launch.
+- **Result:** 5 findings, all verified at source, none refuted: 4 major and 1 minor, at the reviewer's grades. Two are
+  in the rule for a whole read of the log (the store's answer of no remote also covers a clone that only reads one; a
+  discarded conflict can drop an ending), one is the review condition's field test passing with review switched off, one
+  is the second step's path list left both shared and open, and one is the clone ID being kept for each identity. The
+  reviewer's count of archived Errands in its copy was 258 where the draft says 262; both counts found one writer.
+- **Status:** the findings are verified and their dispositions are proposed: four fixes and one won't fix, with the
+  review condition put to the unit's Owner as a design question, since it has drawn a finding at five looks running.
+  Nothing is approved or folded.
+
