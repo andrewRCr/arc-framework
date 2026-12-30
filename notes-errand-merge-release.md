@@ -131,7 +131,7 @@ from Gitea's advisory and Gerrit's classifier.
 - **Review's settled outcome is the second read.** The review condition named review's closure, which checks that
   findings are disposed and fixes performed and reads no hosted receipts. Today's merge ask has that gap too (project
   inbox `c6f8af86`). The condition adds review's own measure of a settled response. It names the closure's verdict, no
-  blocker and a credited look at the head, and describes nothing of how the closure credits one: a description of that
+  blocker and the bar it credits, and describes nothing of how the closure reaches that bar: a description of that
   reader was faulted at four looks running.
 - **A required check must have run.** The host and today's reader count a skipped or neutral check as passed. The step
   requires a check so that a machine's result stands where nobody is looking, so at least one required check must have
@@ -327,7 +327,7 @@ goes ahead while a hosted response awaits its receipts.
   disposition's reason.
 - **Status:** dispositions approved, eight fixes, and folded. A check of the fixes is next, then pass 2.
 - **Corrections made while grounding the fixes:** the review condition names the closure's verdict by its `blockers` and
-  `creditedLook`, with `codeBar` under For the spec; an Errand given a word or shown an ask in two clones is offered no
+  `codeBar`, the fields an Errand merge reads today; an Errand given a word or shown an ask in two clones is offered no
   further word; § Planning Continuity, § Scope Boundary and the decision record's list follow the fixes; and what the
   draft rests on says the replay's path list is this project's own.
 
