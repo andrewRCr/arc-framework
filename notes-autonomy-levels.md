@@ -374,8 +374,9 @@ Prerequisites) is one of them.
   stays this unit's: the act entry and the close entry.
 - **A word covers one exact head,** so any later commit ends its use, a base merge included. A merge given with a queue
   names no head and still stands after a base merge that the merge command makes (D3.11).
-- **A word counts only in the clone that wrote it,** and only while every word and ending in the log is that clone's own.
-  Each names its clone by the ID a grant uses (`getOrCreateMachineId`, D2.3). A word has nothing like the move of a run.
+- **A word counts only in the clone that wrote it,** and only while every word and ending in the log is that clone's
+  own. Each names its clone by the ID a grant uses (`getOrCreateMachineId`, D2.3). A word has nothing like the move of a
+  run.
 - **An act entry names a generation or a word, never both** (D2.4, D2.5; Tasks 1.3 and 3.1). For a merge given ahead it
   also holds the evidence, a verdict with one ID or count for each condition and never a list. Composed in full that is
   about 1,400 characters, and about 1,600 with a base branch name of 244, inside the limit of 2,000.
@@ -398,13 +399,14 @@ Prerequisites) is one of them.
   (`blockers`, `codeBar`), with the response to every look with findings settled (`reviewOutcomeIsSettled`). D3.11 is
   stricter, since any look with findings brings the merge ask. The conditions about the word itself are the first
   step's alone.
-- **The switch, the paths and the size limit are read from the base branch's copy of the settings,** as the remote holds it when the
-  merge runs. So the queue's confirmation shows what it shows of them from that copy too, and offers no merge where it
-  cannot be read (D2.8, D3.11; Task 5.5). Shown from a checkout behind the base, they would differ at the merge with nothing changed.
+- **The switch, the paths and the size limit are read from the base branch's copy of the settings,** as the remote holds
+  it when the merge runs. So the queue's confirmation shows what it shows of them from that copy too, and offers no
+  merge where it cannot be read (D2.8, D3.11; Task 5.5). Shown from a checkout behind the base, they would differ at the
+  merge with nothing changed.
 - **The host's rules must require a check on the base branch,** and every check they require has passed at the head by
   the host's verdict. At least one has run and succeeded there, so a change whose required checks were all skipped takes
-  the merge ask. So the queue's confirmation reads the host, and offers no merge where no check is required or the host cannot be read
-  (D2.8, D3.11). Both narrow what a merge given with a queue reaches, so they are asked as one cut.
+  the merge ask. So the queue's confirmation reads the host, and offers no merge where no check is required or the host
+  cannot be read (D2.8, D3.11). Both narrow what a merge given with a queue reaches, so they are asked as one cut.
 - **The size is counted one way everywhere:** what `resolveChangeStats` counts from the head's merge base with the base
   branch to the head. The merge's own count decides, whatever an ask or a confirmation showed.
 - **The merge command goes by the log only on a whole read, and halts otherwise.** The store reports this clone's log
