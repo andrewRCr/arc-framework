@@ -99,7 +99,7 @@ GitHub shows for them.
         - The rules it read for `main` match GitHub's: `ci-ok` required, review threads resolved, merge commits only, no
           merge queue, and nothing unread.
 
-### `[ ]` **1.6 The merge method follows the branch — D6**
+### `[x]` **1.6 The merge method follows the branch — D6**
 
 - _Goal:_ A merge method the target branch forbids is refused before anyone is asked, and a merge queue is named with
   what to do about it.
