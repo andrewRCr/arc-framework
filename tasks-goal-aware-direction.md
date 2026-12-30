@@ -184,20 +184,13 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
   each other's, while every write, lock, sync and check still treats the ref as state.
 
     - `[ ]` **2.2.a Two questions, two tests**
-        - `isManifestRef` answers both what the token covers and what is live state. It keeps the first. `isStateRef`,
-          the added-ref check in `checkPulledState` and the view of captured refs (`captureRefViewState`) ask the
-          second. A family is marked as outside the token in `FAMILY_REGISTRY`.
-        - The second gets a function of its own. The view asks that one and never `isStateRef`, which also admits the
-          history of every finished unit.
-        - Build `test-first` (one behavior at a time):
-            - `buildRefManifest` gives one value with and without the ref
-            - a direction ref added or moved during a command is still seen as the store having moved
-            - the check of a write to the document sees the document before the write and after it
-            - `Store.changes` between two tokens never names a direction record
+        - A family is outside the token by `outsideToken` in `FAMILY_REGISTRY`. `isLiveStateRef` asks whether a ref holds
+          state as it stands, and `isStateRef` builds on it. The ref store's README says which of the three to ask.
+        - `Store.changes` that names a direction record in `references` answers with nothing and is not refused.
 
     - `[ ]` **2.2.b A read at a past token**
-        - Reading a direction record at a saved token is refused as unsupported. The remedy says to read the document as
-          it stands.
+        - A listing at a token is refused as a read is. A listing of the document as it stands carries no token, because
+          it could not be read at one again.
 
 ### `[ ]` **2.3 Lay the document in each checkout by its own build — D3.3**
 
