@@ -254,7 +254,7 @@ one blocked pull request on this repository and for one that can merge.
     - A merge result that retries keeps the approval and runs the command it prints. `base-reconcile-required` is the
       exception, and `invalidated / checkpoint` ends the approval.
 
-### `[ ]` **3.4 A design unit's landing** — validate exit criterion at segment scope
+### `[x]` **3.4 A design unit's landing** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion is shown on this branch's build, with one run for each scenario it names.
 
