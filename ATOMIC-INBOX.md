@@ -2693,6 +2693,14 @@ of the remaining end-to-end failures is unresolved.
   its own process, which those fixes do not reach, so the `delivery-position.e2e` failure has no confirmed cause, and
   most of these cases still reach their time limits on hosted Windows.
 
+- _Also:_ `test-suite-contention-hardening`'s first time-limit derivation (2026-12-30) flags
+  `integration/candidate-lineage.test.ts`'s "review-bearing integration checkpoint and merge keeps the checkpoint when
+  the final plan requires base reconciliation" as a suspected hang on hosted Windows, held here: it stopped at its 30 s
+  limit in both runs that ran it, the locating dispatch `52632778017` and night `52719776381` (each
+  `full-portability-report-Windows-11-1`), with no Windows pass, beside Linux 11.7 s and macOS 20.4 s to 21.9 s. Its
+  known-failures entry (`windows`, kind `test`, text `Test timed out in`) lands with that unit and cites this capture;
+  its Windows limit there is 58,241 ms (`derived43790ms` times Windows' 1.33).
+
 - _Approach:_ compare the two runs case by case with `npm run -s portability:verdict`, dispatch the three files
   separately to tell contention from defects, then fix each case or list it under its own cause in
   `portability-known-failures.json` once that list is on `main`.
@@ -4756,6 +4764,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `98ef0f9c`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly never see 4 cases of `store-ref-withdraw-entry-encoding.test.ts` pass: each
+stops at its time limit in every run.
 
 - _Observation:_ the first time-limit derivation flags these 4 cases as suspected hangs on hosted Windows: each ended at
   its case limit in every run read that recorded it, and passed in none. Once `test-suite-contention-hardening` lands,
@@ -4785,6 +4799,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `65bd0bad`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly see 2 cases of `handoff-read-session-cli.test.ts` stop at their time limit on
+some nights, though they pass well inside it on the others.
 
 - _Observation:_ the first time-limit derivation flags these 2 cases as suspected hangs on hosted Windows: each ended at
   its case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
@@ -4807,6 +4827,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `bb5bc3b9`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly see a case of `inbox-cli-repair.test.ts` stop at its time limit on some
+nights, though it passes well inside it on the others.
 
 - _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
   case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
@@ -4827,6 +4853,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `f692bdcf`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly see a case of `init.e2e.test.ts` stop at its time limit on some nights, though
+it passes well inside it on the others.
 
 - _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
   case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
@@ -4847,6 +4879,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `cfddc710`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly see a case of `ref-metadata-read.test.ts` stop at its time limit on some
+nights, though it passes well inside it on the others.
 
 - _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
   case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
@@ -4867,6 +4905,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `bcba6d7f`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly never see 2 cases of `review-protocol.e2e.test.ts` pass: each stops at its
+time limit in every run.
 
 - _Observation:_ the first time-limit derivation flags these 2 cases as suspected hangs on hosted Windows: each ended at
   its case limit in every run read that recorded it, and passed in none. Once `test-suite-contention-hardening` lands,
@@ -4893,6 +4937,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `d972d182`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted macOS nightly see 2 cases of `selection-override.test.ts` stop at their time limit on some
+nights, though they pass well inside it on the others.
 
 - _Observation:_ the first time-limit derivation flags these 2 cases as suspected hangs on hosted macOS: each ended at
   its case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
@@ -4915,6 +4965,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `5e8c5943`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly never see this case of `singleton-owed-read.e2e.test.ts` pass: it stops at its
+time limit in every run.
 
 - _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
   case limit in every run read that recorded it, and passed in none. Once `test-suite-contention-hardening` lands, the
@@ -4936,6 +4992,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `6b45b609`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly see a case of `stale-build-guard.e2e.test.ts` stop at its time limit on some
+nights, though it passes well inside it on the others.
 
 - _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
   case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
@@ -4956,6 +5018,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `34e8a80a`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly see a case of `store-errand-inbox.e2e.test.ts` stop at its time limit on some
+nights, though it passes well inside it on the others.
 
 - _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
   case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
@@ -4976,6 +5044,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `b84a29ce`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly see 9 cases of `store-holder-reuse.test.ts` stop at their time limit on some
+nights, though they pass well inside it on the others.
 
 - _Observation:_ the first time-limit derivation flags these 9 cases as suspected hangs on hosted Windows: each ended at
   its case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
@@ -5021,6 +5095,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `34b590df`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly never see this case of `store-ref-follow-copy-layout.test.ts` pass: it stops
+at its time limit in every run.
 
 - _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
   case limit in every run read that recorded it, and passed in none. Once `test-suite-contention-hardening` lands, the
@@ -5044,6 +5124,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `9a9fe8fc`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly see a case of `store-ref-follow-restart.test.ts` stop at its time limit on
+some nights, though it passes well inside it on the others.
 
 - _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
   case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
@@ -5064,6 +5150,12 @@ People capturing work to the project inbox get two lint checks failing on lines 
 
 - _Created:_ `2026-12-30`
 - _Id:_ `5f3026c6`
+- _Kind:_ `Find out`
+- _Area:_ `Tests and CI`
+- _Waits on:_ test-suite-contention-hardening landing
+
+People reading the hosted Windows nightly see a case of `teardown.e2e.test.ts` stop at its time limit on some nights,
+though it passes well inside it on the others.
 
 - _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
   case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
