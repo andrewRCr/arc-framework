@@ -4754,3 +4754,19 @@ commands. An older build moves entries without those checks, so its losses would
   Errands that started or closed while each ran. Follow each entry through the store's history: it should be in one
   place with its text whole, or have a removal with a reason. Report any that isn't, with the commands that led there.
 - _Scope:_ find out and report. A fault it finds is its own entry.
+
+### `[ ]` **Hold an Errand's merge while a hosted review response awaits its settlement**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `c6f8af86`
+
+- _Observation:_ `arc errand merge` reads review through `readActReviewClosure` alone (`createErrandMergeDependencies`,
+  `scripts/integration/errand-merge-composition.ts`). Its `responseBlockers`
+  (`scripts/review-gate/runtime/review-closure.ts`) blocks on undisposed findings or an unperformed response and reads
+  no hosted settlement receipts, while review's stored outcome reads settled only with a receipt for every sealed hosted
+  finding (`reviewOutcomeIsSettled`, `lib/store/kinds/review/outcome/settlement.ts`). So the merge can go ahead while an
+  approved hosted response's findings are still open on the host. Found by reading the source in
+  `errand-merge-release`'s draft review, and not reproduced against a host.
+- _Approach:_ decide whether a merge waits for the receipts. If it does, have the closure take review's settled answer
+  from the stored outcome, and refuse with the settlement step as the remedy.
+- _Captured during:_ `errand-merge-release`'s draft review.
