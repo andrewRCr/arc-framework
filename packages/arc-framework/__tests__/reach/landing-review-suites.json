@@ -19,6 +19,7 @@
     "packages/arc-framework/src/**/*publication*",
     "packages/arc-framework/src/lib/git/merge-*",
     "packages/arc-framework/src/handlers/errand*",
+    "packages/arc-framework/src/handlers/base*",
     "packages/arc-framework/src/lib/work-unit/verbs/publish*",
     "packages/arc-framework/src/lib/work-unit/verbs/reopen*",
     "packages/arc-framework/src/lib/work-unit/verbs/archive*",
@@ -30,7 +31,10 @@
     "packages/arc-framework/tsup*.config.ts",
     "packages/arc-framework/build-compiler.config.ts",
     "packages/arc-framework/bin/arc.js",
+    ".github/workflows/ci.yml",
     "vitest.config.ts",
+    "packages/arc-framework/src/lib/local-vitest-runner.ts",
+    "packages/arc-framework/src/lib/vitest-*.ts",
     "packages/arc-framework/__tests__/fixtures/git/global.gitconfig",
     {
       "closureOf": [
@@ -40,6 +44,7 @@
       ]
     }
   ],
+  "helpersIn": ["packages/arc-framework/src/"],
   "selection": [
     "scripts/run-reach-check.mjs",
     "packages/arc-framework/src/lib/vitest-reach.ts",

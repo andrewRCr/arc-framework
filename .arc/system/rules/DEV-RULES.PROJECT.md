@@ -165,9 +165,9 @@ suite in its per-change form.
 CI's `test:e2e:landing` check runs the landing review tests, every `landing-review-*` E2E file, on the same terms: a pull
 request runs them all when it changes review or landing code, their own helpers, or build and test settings, and none
 otherwise. A push to `main` or a dispatch by hand always runs them all. The folders and file names that count are listed
-in `__tests__/reach/landing-review-suites.json`, not traced through imports, so a break in shared code, such as storage
-or Git handling, can fail first on `main`, after merge. The E2E tier leaves them out. `ARC_LANDING_CHECK=full` asks for
-them all.
+in `__tests__/reach/landing-review-suites.json`, and a source file only they use counts too. Code that other commands
+also use does not, so a break in storage or Git handling can fail first on `main`, after merge. The E2E tier leaves them
+out. `ARC_LANDING_CHECK=full` asks for them all.
 
 ## Testing Requirements
 

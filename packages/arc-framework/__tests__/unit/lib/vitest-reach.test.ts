@@ -1,6 +1,6 @@
 /** Suites run by reach: what a change reaches, which form a run takes, and what each tier leaves to the reach check. */
 import { readdir, readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { posix, resolve } from "node:path";
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 import { CheckDeclarationSchema } from "../../../src/lib/checks/declaration.js";
@@ -88,6 +88,27 @@ describe("selection by reach", () => {
     expect(reached("pkg/helpers/only-one.ts")).toEqual(["pkg/tests/probe-one.test.ts"]);
     expect(reached("pkg/tests/probe-one.test.ts")).toEqual(["pkg/tests/probe-one.test.ts"]);
     expect(reached("pkg/src/store.ts")).toEqual([]);
+  });
+
+  it("counts a module only counted modules use, however far down, and leaves one anything else uses", () => {
+    const files = { ...repository,
+      "pkg/src/review.ts": 'import "./review-only.js";\nimport "./shared.js";\n',
+      "pkg/src/review-only.ts": 'import "./deeper.js";\n',
+      "pkg/src/deeper.ts": 'import "./review-only.js";\n',
+      "pkg/src/shared.ts": 'import "./below-shared.js";\n',
+      "pkg/src/below-shared.ts": "",
+      "pkg/src/entry.ts": 'import "./review.js";\nimport "./shared.js";\n',
+    };
+    const counted = (helpersIn: string[]) => (path: string) => selectReachSuites(
+      declaration({ widening: ["pkg/src/review.ts"], helpersIn }), memoryFiles(files),
+      { form: "reach", changed: [path], environment: {} }).reachedBy;
+    for (const path of ["pkg/src/review.ts", "pkg/src/review-only.ts", "pkg/src/deeper.ts"]) {
+      expect(counted(["pkg/src/"])(path)).toEqual([path]);
+    }
+    for (const path of ["pkg/src/shared.ts", "pkg/src/below-shared.ts", "pkg/src/entry.ts"]) {
+      expect(counted(["pkg/src/"])(path)).toEqual([]);
+    }
+    expect(counted([])("pkg/src/review-only.ts")).toEqual([]);
   });
 
   it("passes a change reaching no suite with a report saying so", () => {
@@ -224,7 +245,7 @@ describe("the landing review tests' reach", () => {
     const reach = ReachDeclarationSchema.parse(JSON.parse(await readFile(
       resolve(repositoryRoot, "packages/arc-framework/__tests__/reach/landing-review-suites.json"), "utf8")));
     return selectReachSuites(reach, createReachFiles(repositoryRoot),
-      { form: "reach", changed: [`${packagePath}${changed}`], environment: {} });
+      { form: "reach", changed: [posix.join(packagePath, changed)], environment: {} });
   };
 
   it.each([
@@ -235,10 +256,17 @@ describe("the landing review tests' reach", () => {
     ["publication", "src/lib/work-unit/verbs/publish-store.ts"],
     ["how review commands take their input", "src/lib/command-input/review-request-action.ts"],
     ["the check that a merge is possible", "src/lib/git/merge-feasibility.ts"],
+    ["where an accepted stop starts", "src/lib/git/accepted-stop-starting-point.ts"],
+    ["where a local read starts", "src/lib/git/local-read-starting-point.ts"],
+    ["how review results read", "src/handlers/command-result-reading.ts"],
+    ["the base merge command", "src/handlers/base.ts"],
     ["the cases", "__tests__/helpers/landing-review-matrix-cases.ts"],
     ["a helper the cases import", "__tests__/helpers/landing-driver.ts"],
     ["the tier's setup", "__tests__/e2e/global-setup.ts"],
     ["the Git settings every test runs with", "__tests__/fixtures/git/global.gitconfig"],
+    ["the code that chooses a tier's files", "src/lib/local-vitest-runner.ts"],
+    ["the code that starts the tests", "src/lib/vitest-execution.ts"],
+    ["the CI workflow", "../../.github/workflows/ci.yml"],
   ])("takes every file for a change to %s", async (_, changed) => {
     const { suites, total } = await landing(changed);
     expect(total).toBeGreaterThan(0);
