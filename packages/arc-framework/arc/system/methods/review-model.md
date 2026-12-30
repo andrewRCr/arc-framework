@@ -159,14 +159,17 @@ non-convergence][exit-gate]. Where a look's findings are mostly the third or fou
 text, never shrinking the scope.
 
 The bar does not grow or shrink with an artifact's size, and a planning stage closes when its design holds, which need
-not wait for a complete pass to come back clean. Two recommendations end rounds in place of another look:
+not wait for a complete pass to come back clean. Two recommendations end the repair rounds on a cause, not the review:
 
 - **A cut-back** removes over-specified text, never capability. Reworking a design is not narrowing it. Dropping
   behavior the work's purpose names is a separate scope decision: put it to the Owner as one, and say where that
-  behavior goes.
+  behavior goes. While the last complete pass found something critical or major and the cap allows another, the next one
+  is still the recommendation, and it reads the cut text. With no pass left, recommend one fix check of that text. If
+  the next pass draws the same cause again, or finds as much as the pass before, stop and put the design to the Owner
+  instead of recommending another pass.
 - **A finding that only adds one more member to a list** a stated rule governs is fixed by naming the rule as what
-  decides membership, or by completing the list from a search for everything the rule covers. Recommend stopping there,
-  since each further round finds one more member.
+  decides membership, or by completing the list from a search for everything the rule covers. Recommend no further
+  round on the list, since each one finds one more member.
 
 Recommend on engineering grounds first, beside the last complete pass's critical and major count, then name any cost,
 time, or ceiling constraint separately for the Owner to weigh. Use your own judgment within this default: you may
@@ -247,8 +250,9 @@ agent's own reading. Neither a falling count nor a tag alone settles the trend r
 
 ### Recurrence
 
-**One cause that draws a finding in three consecutive looks stops the rounds,** at any grade and whatever was approved
-in between. This sits beside the trend, which counts every look with a material instance of a cause, consecutive or not.
+**One cause that draws a finding in three consecutive looks stops its repair rounds,** at any grade and whatever was
+approved in between. This sits beside the trend, which counts every look with a material instance of a cause,
+consecutive or not.
 
 - Approving a repair does not restart the count. Only the Owner's explicit decision on the cause does; in a code review
   the approval records each restarted cause in `restartCauses`.
@@ -258,7 +262,8 @@ in between. This sits beside the trend, which counts every look with a material 
   recognize late.
 
 At the stop, recommend cutting over-specified text back to what the code does, or putting the design question underneath
-to the Owner, and not another repair.
+to the Owner, and not another repair. It stops repairs of that cause, not the review: § Successor passes says which look
+follows a cut-back.
 
 ---
 
