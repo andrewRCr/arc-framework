@@ -674,7 +674,7 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
 ## **Phase 5:** The personal document and history
 
 _Purpose:_ Give each person an order of their own, and show how any item came to be where it is. The phase starts once
-the change to how personal records are first published is on `main`.
+this branch holds the question that ARC asks before it publishes a person's records (#1684).
 
 _Mode:_ `slice` through Phase 6 — closes on both documents kept, shown, housekept and explained, with this repository's
 own order in one of them.
@@ -685,8 +685,8 @@ own order in one of them.
   theirs.
 
     - `[ ]` **5.1.a Take in the publishing change first**
-        - Merge `main` once it carries that change, and hold § D3.4 against what it does before writing any code. If
-          they differ, the spec is corrected first.
+        - Merge `main`, unless this branch already holds #1684, and hold § D3.4 against what it does before writing any
+          code. If they differ, the spec is corrected first.
 
     - `[ ]` **5.1.b The second kind**
         - `user-vector/direction` and its conflict record take the ref `refs/arc/user/<id>/direction`, outside the state
@@ -709,8 +709,15 @@ own order in one of them.
 
     - Build `test-first` (one behavior at a time):
         - `publishableRef` admits it for its owner and for nobody else, and both fetch lists ask for it
-        - it is published exactly when the owner's other records are: the first time, at a later sync, and when the
-          state remote moves
+        - with no answer yet, an ordinary sync and the sync after a first pull each ask and leave it unpublished until
+          the person answers `publish`, also when it is their only change. The list of families that the question covers
+          gains it (`personalFamilyRefs`, `personalRefFamily`)
+        - `keep` holds it, where no one can be asked it is held too, and project state still publishes in both. What ARC
+          asks about and says it held back names it (`personalRecords`, `PersonalHeldSchema`, `formatPersonalHeld`)
+        - a move that copies the state to another remote sends nothing of it until the person confirms
+          (`confirmPersonalMove`)
+        - once the owner's answer is `publish`, it goes with their other records: the first time, at a later sync, and
+          when the state remote moves
         - the rows of 2.6 hold for it, with the stand-in and with the real build, and with a remote that an older build
           moved among them
 
