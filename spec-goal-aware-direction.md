@@ -286,11 +286,11 @@ An entry's outcome is decided first. When one copy changed it, that copy's is ta
 outcome goes before no outcome, the space above the first outcome goes before the last list, and between two outcomes
 the smaller ID is taken.
 
-The result does not depend on which copy is called current, and when only one copy moved anything, its order is kept
-exactly. **Two moves, one in each copy, both hold whenever an item that neither moved stands between them:** between the
-stretches of the list that each entry crossed. When the stretches touch or overlap, both entries are kept, a move can be
-disturbed, and § D2.3 marks the order unless both copies ended with the same one. A prototype of these rules bears this
-out:
+The order does not depend on which copy is called current. With the right base (§ D2.3), when only one copy moved
+anything, its order is kept exactly, and **two moves, one in each copy, both hold whenever an item that neither moved
+stands between them:** between the stretches of the list that each entry crossed. When the stretches touch or overlap,
+both entries are kept, a move can be disturbed, and § D2.3 marks the order unless both copies ended with the same one. A
+prototype of these rules bears this out:
 
 - Over 1.7 million random merges of whole documents, no item was lost or doubled, either side gave the same result, and
   when only one copy moved anything its order was kept.
@@ -797,10 +797,10 @@ what changed: added, removed, moved, its text or a field, with the text before a
 - **A change is reported once, under the version that made it.** That version is known by its commit, because the same
   text can come back later. A version made from one other is compared with it.
 - **A version a sync made from two copies** is compared with what § D2 gives for those two and the version they parted
-  from, and only a difference from that is reported. So a sync that only brings two copies together reports nothing of
-  its own, and one that settled something reports only that. A save from a stale file is not one of these: the store
-  records only the version it was written over (`prepareRefCommits`), so it is compared with that, and what it brought
-  is reported under it.
+  from, or an empty document when each copy was begun on its own. Only a difference from that is reported. So a sync
+  that only brings two copies together reports nothing of its own, and one that settled something reports only that. A
+  save from a stale file is not one of these: the store records only the version it was written over
+  (`prepareRefCommits`), so it is compared with that, and what it brought is reported under it.
 - **What moved** is decided by the longest runs of § D2.2. When several are equally long, an item counts as moved unless
   all of them hold it. So two neighbors that swapped both show as moved, because the store does not record which of them
   a person moved.
@@ -809,9 +809,9 @@ what changed: added, removed, moved, its text or a field, with the text before a
 
 The store's history read gains, for each version, who recorded it and when, which ARC reads for a single commit today
 (`readStoredMergeLabel`). A read that asks for it also gets each version's own commit and those it was made from, and
-for one made from two copies the version they parted from. It leaves out nothing that another version names, where
-today's read drops a merge that changed nothing (`historyDetails`). The command runs only on request, and its cost grows
-with that document's history.
+for one made from two copies the version they parted from, or that there is none. It leaves out nothing that another
+version names, where today's read drops a merge that changed nothing (`historyDetails`). The command runs only on
+request, and its cost grows with that document's history.
 
 #### D7.3 — Shipped text
 
@@ -1031,8 +1031,8 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
 - **ARC's own changes:** each of the three with the document absent, readable, conflicted, unreadable and changing
   throughout; in each the act succeeds and says what was not updated. Two units on one entry land from two sessions and
   from two clones, an archive is repeated, and a remote refuses the document's ref alone. A rename runs with another
-  open unit holding the old name. A split refuses that before it starts, as today, so its rule is tested on the
-  document's update alone.
+  open unit holding the old name. A split refuses that before it starts, as today (`acquireDecomposeOrigin`), so its
+  rule is tested on the document's update alone.
 - **Moving an entry out of its outcome:** `--under none` puts it in the last list, empty or not, with its ID and version
   unchanged.
 - **Going on after a refusal:** a tidy that wrote one document of two finishes the other when it is run again, and an
@@ -1059,10 +1059,11 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
    stays.
 4. **Session start in a unit's checkout names the entry it serves,** or says none does, when the project has a direction
    document. It never stops an automatic start.
-5. **Two copies that each move a different entry merge with both moves,** whenever an item that neither moved stands
-   between the two moves, and the order then reads `unconfirmed`.
-6. **No random merge** loses an item, depends on which copy is current, leaves an order that differs from both copies
-   unmarked, or leaves a date over an order or an item its own copy did not hold.
+5. **Two copies that each move a different entry merge with both moves,** when the merge has the version they parted
+   from and an item that neither moved stands between the two moves. The order then reads `unconfirmed`.
+6. **No random merge** loses an item, lets which copy is current decide the items, their order or the confirmation,
+   leaves an order that differs from both copies unmarked, or leaves a date over an order or an item its own copy did
+   not hold.
 7. **An outcome a merge brings back** keeps its ID, reason, date and test.
 8. **A landing, a rename and a split each succeed** with the document absent, conflicted, unreadable or changing
    throughout, and each says what it did not update.
