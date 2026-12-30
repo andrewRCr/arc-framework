@@ -397,10 +397,10 @@ shows every entry with its state, label and flags, and a session started on a na
     - `[ ]` **3.5.a Every unit that holds the name, or held it**
         - The lookup gathers the open units, the shipped ones, former names, retired units and their lineage, cohorts
           and Errands, and notes what this clone does not hold in full.
-        - A read that asks for it gets who recorded each version and when, as optional fields of `HistoryEntry` for a
-          store that can't give them. Both come from the commits that `readHistorySnapshots` already holds, by the rule
-          of `readStoredMergeLabel`. They take no read of their own, however long the history, and a test counts that.
-          No other read works them out, in a save and a refresh too.
+        - A read of the history can ask who recorded each version and when. `HistoryEntry` gains both as optional
+          fields, since a store may not have them. They come from the commits that `readHistorySnapshots` already holds,
+          by the rule of `readStoredMergeLabel`, and take no read of their own, however long the history. A test counts
+          that. A read that does not ask, such as a save's or a refresh's, does not work them out.
 
     - `[ ]` **3.5.b What each case says**
         - Build `test-first` (one behavior at a time):
@@ -753,8 +753,8 @@ own order in one of them.
 - _Goal:_ A reader of a record's history can say which versions each one was made from, and where two copies parted.
 
     - A read can also ask for each version's own commit and those it was made from, and for one made from two copies the
-      version they parted from, or that there is none. It leaves out nothing that another version names.
-      Every other reader gets what it gets now (`historyDetails`).
+      version they parted from, or that there is none. That read leaves out nothing that another version names. Every
+      other reader gets what it gets now (`historyDetails`).
     - Build `test-first` (one behavior at a time):
         - a version made from one other names it, and one a sync made from two copies names both and where they parted
         - two copies that each began the document parted from none, and a failed read is not taken for that
