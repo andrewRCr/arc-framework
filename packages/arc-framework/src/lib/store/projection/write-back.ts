@@ -27,6 +27,7 @@ import { readStamplessFile } from "./stampless.js";
 import type { StoreRecord } from "../read.js";
 import { createKindRegistry, type KindDefinition } from "../registry.js";
 import type { KindId } from "../catalog.js";
+import { checkRecordKind } from "../ref/path-admission.js";
 import { recordPendingWriteBack, recordWriteBack } from "./taken-in.js";
 import { restoreWriteBackIds } from "./write-back-ids.js";
 import { selectWriteBackBase, type WriteBackBaseDecision } from "./base-selection.js";
@@ -115,6 +116,8 @@ export async function prepareCapturedWriteBack(context: WriteBackContext, reques
   const held = refuseOwnershipHandoff(request.entry);
   if (held !== null) return { kind: "held", result: held, diagnostic: held.mark };
   request = observeProjectionEdit(request);
+  const unknown = checkRecordKind(request.entry.reference, context.registry ?? kinds);
+  if (unknown) return refusedPreparation(request.entry, unknown);
   if (request.resolution?.kind === "stored") {
     const checked = await checkStoredResolution(context.store, request.entry.reference, request.resolution.reference);
     if (checked.status === "refused") return refusedPreparation(request.entry, checked.refusal);

@@ -15,6 +15,8 @@ import { formatPushDestination, type PushDestination } from "../lib/store/sync.j
 import { access } from "node:fs/promises";
 import type { Store } from "../lib/store/contract.js";
 import { restoreSyncProjection } from "../lib/store/projection/sync-materialization.js";
+import { syncPersonalPromptSite, type SyncPersonalPorts } from "./sync-personal.js";
+import { formatPersonalHeld } from "../lib/store/personal-report.js";
 
 import type { UserIOContext } from "../commands/user.js";
 import { reconcileErrandPush, type ErrandPushOutcome } from "../lib/errand/index.js";
@@ -75,6 +77,7 @@ export const syncCommandInputPolicyDeclarations = [{
       mutationBoundary: "output selection", subprocess: "none",
     }),
     syncStoreDesignationSite,
+    syncPersonalPromptSite,
     storeDesignationRunSite,
   ],
 }] satisfies readonly CommandInputDeclaration[];
@@ -268,7 +271,7 @@ type ExecutedOutcome = Omit<
 export async function handleSync(
   opts: SyncOptions = {},
   output: SyncOutput = createSyncOutput(opts.json === true),
-  context: InteractionContext, store: Store, designationPorts: StoreDesignationPorts = {},
+  context: InteractionContext, store: Store, designationPorts: StoreDesignationPorts & SyncPersonalPorts = {},
 ): Promise<void> {
   output.intro("arc sync");
 
@@ -400,7 +403,7 @@ interface StoreSyncRun {
   recommendedSummaryLine: string | null;
   worktreeAction: WorktreeAction;
   baseBranch: string;
-  designationPorts: StoreDesignationPorts;
+  designationPorts: StoreDesignationPorts & SyncPersonalPorts;
   leg: BranchLegContext;
 }
 
@@ -451,7 +454,8 @@ function summarizeStoreSync(branchLine: string | null, state: StateLegOutcome | 
   const push = state?.push;
   const published = push?.remote && push.address
     ? [`**State:** published to ${formatPushDestination({ ...push, remote: push.remote })}.`] : [];
-  const lines = [...branchLine === null ? [] : [branchLine], ...published, ...setAside];
+  const held = push?.personalHeld?.reason === "unanswered" ? [formatPersonalHeld(push.personalHeld, push.personalVisibility)] : [];
+  const lines = [...branchLine === null ? [] : [branchLine], ...published, ...setAside, ...held];
   return lines.length === 0 ? null : lines.join(" ");
 }
 

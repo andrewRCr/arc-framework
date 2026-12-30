@@ -816,7 +816,8 @@ housekeep flow between design units — _not_ at the integration ceremony; desti
   codify a target, otherwise developer routes by judgment).
 
 **Scope across work items.** The personal inbox persists across work items and branches until drained. `arc save`
-persists projection edits, and `arc sync` exchanges saved state for the current identity. See § Session State Portability.
+persists projection edits, and `arc sync` exchanges saved state for the current identity once this clone has an answer
+about publishing it. See § Session State Portability.
 
 ---
 
@@ -927,7 +928,9 @@ merge rules, write checks, and conflict remedies.
 Store exchange includes project records and the current identity's personal records and claims. Design-unit records
 include the meta, task list, specs, notes, and inbound list. `arc status --project` renders project status from the
 store. Personal records include the inbox, working memory, and saved scratch documents. Each checkout projects
-the records it is eligible to see.
+the records it is eligible to see. The identity's own records and claims publish once this clone has an answer for the
+state remote's address, as [State Storage][state-storage] describes. A handoff's sync can't ask, so its summary names
+the records it left out and the command that answers.
 
 The release-wrapper setup marker and audit log under `.arc/user/<identity>/.internal/` are machine-local.
 Follow the per-machine setup in the [Interlock Release Wrappers Strategy][interlock-release-wrappers].

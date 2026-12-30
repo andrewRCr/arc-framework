@@ -1,4 +1,5 @@
 /** Literal rewritten transport preserves the intended receiver and native pre-push authority. */
+import { seedPersonalAnswer } from "../helpers/store/personal-answer.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -29,6 +30,7 @@ it.each(["default", "separate"] as const)("uses the authorized literal preimage 
   success(await store.write({ action: "put", reference, expected: null, content: "Intended receiver only.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
   // An upstream publisher creates its separate store on the first write, even from an initially default layout.
   await configure(h.a.git);
+  await seedPersonalAnswer(h.a.root, join(h.a.root, ".git"), "andrew", h.b.root);
   await h.a.git(["remote", "add", "arc-collision", decoy]);
   const tips = async (root: string) => (await h.a.exec("git", [`--git-dir=${root}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
   const before = await tips(join(h.b.root, ".git"));

@@ -21,5 +21,6 @@ test:integration: [{job: integration, step: test}, {job: git-floor-integration, 
 test:store: [{job: store, step: test}, {job: git-floor-store, step: store}]
 test:arc-contracts: [{job: lint-typecheck, step: arc-contracts}]
 test:e2e: [{job: e2e, step: test}]
+test:e2e:landing: [{job: landing, step: test}]
 test:portability: [{job: portability, step: test}, {job: portability-cross-platform, step: test}]
 test:portability:macos: [{job: portability-cross-platform, step: macos}]

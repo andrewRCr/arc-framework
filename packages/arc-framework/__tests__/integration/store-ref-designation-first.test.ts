@@ -1,5 +1,6 @@
 /** First state-remote choices exercised against real repositories. */
 
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
@@ -165,6 +166,7 @@ describe("first state designation", () => {
     await h.b.exec("git", ["init", "--bare", upstream]);
     await h.b.exec("git", ["remote", "add", "upstream", upstream]);
     await h.b.exec("git", ["config", "remote.upstream.arc-state", "push"]);
+    expect(await runStorePersonal(h.b.ports, { choice: "publish", to: upstream })).toMatchObject({ status: "ok" });
     success(await h.b.store.write({ action: "put", expected: null, content: "# User Inbox\n",
       reference: RecordReferenceSchema.parse({ kind: "personal/inbox", owner: { type: "person", name: "andrew" } }),
       provenance: { verb: "user", lifecycleAction: "seed" } }));

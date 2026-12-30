@@ -7,6 +7,7 @@ import { loadProjectionGroups } from "./index-memory.js";
 import type { ProjectionIndex, RecordEntry } from "./index-schema.js";
 import { readProjectionInventory } from "./inventory.js";
 import { isArchivedPath } from "./paths.js";
+import { markStoreRefusal } from "./refusal-mark.js";
 import type { ProjectionRefreshPlan, ProjectionRefreshPlanInput } from "./refresh-plan.js";
 
 /**
@@ -18,7 +19,13 @@ import type { ProjectionRefreshPlan, ProjectionRefreshPlanInput } from "./refres
 export async function planProjectionRebuild(input: Omit<ProjectionRefreshPlanInput, "changes">): Promise<ProjectionRefreshPlan> {
   const { root, index } = input;
   loadProjectionGroups(index, "all");
-  const inventory = await readProjectionInventory(input.source, root.identity, input.version);
+  // the command may have saved edits since its version was read; a listing of that version would lay the text before them
+  const current = await input.source.version();
+  if (current.status === "refused") {
+    root.context.report?.({ path: root.checkout, copy: null, mark: markStoreRefusal(current.refusal) });
+    return { paths: new Map(), removals: new Set(), unresolved: true, rebuild: true };
+  }
+  const inventory = await readProjectionInventory(input.source, root.identity, current.result);
   for (const mark of inventory.diagnostics) root.context.report?.({ path: root.checkout, copy: null, mark });
   const desired = await desiredProjectionPaths(root, inventory, index.entries);
   const paths = new Map([...desired.files].map(([path, record]) => [path, record.reference]));
@@ -33,7 +40,8 @@ export async function planProjectionRebuild(input: Omit<ProjectionRefreshPlanInp
   for (const [path, record] of desired.files) {
     if (isArchivedPath(path) && isCurrent(index.entries[path], record)) paths.delete(path);
   }
-  return { paths, removals, unresolved: inventory.diagnostics.length > 0 || desired.unresolved, rebuild: true };
+  return { paths, removals, unresolved: inventory.diagnostics.length > 0 || desired.unresolved, rebuild: true,
+    source: inventory.source };
 }
 
 /** Whether an unopened entry holds this version of its record and these open conflicts, with nothing left to retry. */

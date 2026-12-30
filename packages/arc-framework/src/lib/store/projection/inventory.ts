@@ -2,7 +2,7 @@
 import { familyOf, type FamilyId } from "../catalog.js";
 import type { StoreRecord, ListInput, ListingOutcome } from "../read.js";
 import type { StoreResult } from "../refusal.js";
-import { OwnerIdentitySchema, sameReference, sameOwner, type RecordReference, type StateVersion } from "../identity.js";
+import { OwnerIdentitySchema, logicalReferenceKey, sameOwner, type RecordReference, type StateVersion } from "../identity.js";
 import type { Slug } from "../../kernel/index.js";
 import type { RefusedMark } from "./index-schema.js";
 import { markStoreRefusal } from "./refusal-mark.js";
@@ -33,6 +33,11 @@ export async function readProjectionInventory(source: ProjectionSource, identity
     diagnostics.push(...projectionListingDiagnostics(listing));
     if (listing.status === "ok" && listing.result.status === "complete") records.push(...listing.result.records);
   }
+  const held = new Map<string, StoreRecord>();
+  for (const record of records) {
+    const key = logicalReferenceKey(record.reference);
+    if (!held.has(key)) held.set(key, record);
+  }
   const complete = (reference: RecordReference): boolean => reference.owner.type !== "person" || reference.owner.name === identity
     ? projectionListingComplete(listings.get(familyOf(reference.kind))) : false;
   const listed: ProjectionSource = {
@@ -42,15 +47,14 @@ export async function readProjectionInventory(source: ProjectionSource, identity
       if (input.reference.kind === "cohort/document" && input.reference.owner.type === "cohort" && input.reference.owner.uid === undefined) {
         return source.read({ ...input, asOf: version });
       }
-      const record = records.find(record => sameReference(record.reference, input.reference));
+      // an incomplete listing can hold a project record whose owner it could not settle, which the store refuses
+      const settled = complete(input.reference);
+      const record = settled || input.reference.owner.type !== "project" ? held.get(logicalReferenceKey(input.reference)) : undefined;
       if (record !== undefined) return { status: "ok", result: record };
-      if (options.includeCompleted === false && input.reference.owner.type === "work-item") return source.read(input);
-      return { status: "refused", refusal: complete(input.reference)
-        ? { code: "not-found", class: "recoverable", reference: input.reference, condition: "The projection inventory holds no such record.",
-          remedy: { text: "Restore the record through its owning command, then refresh." } }
-        : { code: "record-malformed", class: "recoverable", reference: input.reference, rule: "projection.inventory",
-          condition: "An incomplete projection inventory cannot establish this record.",
-          remedy: { text: "Repair the inventory's reported failures, then refresh again." } } };
+      // only the store can say what is wrong with a record an incomplete listing leaves out
+      if (!settled || options.includeCompleted === false && input.reference.owner.type === "work-item") return source.read(input);
+      return { status: "refused", refusal: { code: "not-found", class: "recoverable", reference: input.reference,
+        condition: "The projection inventory holds no such record.", remedy: { text: "Restore the record through its owning command, then refresh." } } };
     },
     list: async input => {
       if (options.includeCompleted === false && input.family === "work-item"
@@ -86,7 +90,7 @@ export function projectionListingDiagnostics(listing: StoreResult<ListingOutcome
   if (listing.result.status === "absent") return [];
   if (listing.result.status === "unreadable") return [{ reason: listing.result.condition, remedy: listing.result.remedy }];
   const diagnostics = listing.result.diagnostics.map(each => ({ reason: each.condition, remedy: each.remedy }));
-  if (listing.result.missed) diagnostics.push({ reason: "The projection inventory missed records.",
+  if (listing.result.missed && diagnostics.length === 0) diagnostics.push({ reason: "The projection inventory missed records.",
     remedy: { text: "Restore a complete readable inventory, then refresh; omitted files have been preserved." } });
   return diagnostics;
 }
