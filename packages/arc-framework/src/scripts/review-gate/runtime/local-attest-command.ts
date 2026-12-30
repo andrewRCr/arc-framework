@@ -161,14 +161,15 @@ function sameReceipt(recorded: ReviewReceiptV2, composed: ReturnType<typeof comp
 }
 
 /**
- * require a new result to name the target its reviewer was given, from a run not recorded for another of the same work
- * item's reviews
+ * require a new result to name the target its reviewer was given, from a run not recorded for another review: one of the
+ * same work item in ARC's store, or any in the repository's own ledger
  */
 function assertResultOfReview(request: AttestRequest, state: LocalReviewState, recorded: readonly ReviewReceiptV2[]): void {
   const { targetId, reviewRunId } = request.result;
   if (targetId === undefined) throw new LocalAttestCommandError("invalid-input",
-    "The result does not name the target its reviewer was given. Run arc review local prepare again with the same request, leaving "
-    + "out its launch, give the reviewer the instructions it returns, and attest the result with the targetId they name.");
+    "The result does not name the target its reviewer was given. Ask the reviewer for the targetId its instructions name, and attest "
+    + "the result again with it. If they name none, run arc review local prepare again with the same request, leaving out launch and "
+    + "retryOfLaunchId, and give the reviewer the instructions it returns.");
   if (recorded.some(receipt => receipt.reviewRunId === reviewRunId && receipt.requestId !== state.requestId)) {
     throw new LocalAttestCommandError("invalid-input", `Review run ${reviewRunId} is already recorded for another review. `
       + "Attest the result of a run made for this one, with a reviewRunId of its own.");
