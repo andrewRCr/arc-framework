@@ -197,7 +197,7 @@
     - The model and reasoning level that real reviews run at, since a brief may help one model and not another.
     - The brief as it stands then, any improvement included, beside the line.
 - _Also takes over:_ the first unit's code review of three real changes, with their audited keys and the rule as that
-  unit left it. This was decided once its plan reviews had been read. The three keys hold 3, 7 and 8 faults, too few to
+  unit left it. This was decided once its plan reviews had been read. The three keys hold 3, 4 and 7 faults, too few to
   tell two versions apart, so the run waits for the further cases above. It was priced at about 19 million tokens.
 - _What the plan reviews showed:_ on two more plans, at three trials a side, the known faults found don't tell the brief
   from the line. As written, the brief's reviews hold 39 findings and the line's 74, for about the same tokens.
