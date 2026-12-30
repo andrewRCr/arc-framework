@@ -4642,7 +4642,23 @@ the merge would go through.
 
 - _Created:_ `2026-12-30`
 - _Id:_ `14115948`
+- _Kind:_ `Fix`
+- _Area:_ `Design-unit lifecycle`
 
-- _Observation:_ a merge identifies its pull request in three places, and they disagree when a closed request sits beside the open one on the same branch and base. `checkActTarget` (`scripts/review-gate/runtime/errand-act-closure.ts`) resolves by branch, and `classifyCandidates` (`scripts/review-gate/change-request.ts`) answers `ambiguous` for more than one request on the accepted base before it looks at their state, since `listByHead` lists requests in every state, so an Errand's merge act is refused. `liveTarget` (`scripts/integration/merge-composition.ts`) finds the request by its number among the same list and passes. `readMerged`, in that file and used by both `arc integrate merge` and `arc errand merge`, resolves by branch again and answers not merged on `ambiguous`, so a run that re-enters after the pinned request landed does not recognize the landing. Reproduced by a probe in `errand-merge-release`'s draft review, in the second check of its corrections.
-- _Approach:_ decide one rule for which request is the work item's when a branch has more than one, such as the pinned number wherever the target already carries it and only open or merged requests where a branch is resolved, and apply it in all three places.
+People merging a work item whose branch also has a closed pull request can have the merge refused, or its landing go
+unrecognized.
+
+- _Observation:_ a merge identifies its pull request in three places, and they disagree when a closed request sits
+  beside the open one on the same branch and base. `checkActTarget`
+  (`scripts/review-gate/runtime/errand-act-closure.ts`) resolves by branch, and `classifyCandidates`
+  (`scripts/review-gate/change-request.ts`) answers `ambiguous` for more than one request on the accepted base before it
+  looks at their state, since `listByHead` lists requests in every state, so an Errand's merge act is refused.
+  `liveTarget` (`scripts/integration/merge-composition.ts`) finds the request by its number among the same list and
+  passes. `readMerged`, in that file and used by both `arc integrate merge` and `arc errand merge`, resolves by branch
+  again and answers not merged on `ambiguous`, so a run that re-enters after the pinned request landed does not
+  recognize the landing. Reproduced by a probe in `errand-merge-release`'s draft review, in the second check of its
+  corrections.
+- _Approach:_ decide one rule for which request is the work item's when a branch has more than one, such as the pinned
+  number wherever the target already carries it and only open or merged requests where a branch is resolved, and apply
+  it in all three places.
 - _Captured during:_ `errand-merge-release`'s draft review.
