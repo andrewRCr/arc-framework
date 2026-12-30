@@ -4751,3 +4751,32 @@ People capturing work to the project inbox get two lint checks failing on lines 
 - _Approach:_ find which write admits such an entry, and have it refuse or rewrap an entry the file's lint would fail.
   The personal inbox is outside the lint, so an entry moved from it is the likely source, which is not confirmed.
 - _Captured during:_ `errand-merge-release`'s draft review.
+
+### `[ ]` **Find why 4 cases in `store-ref-withdraw-entry-encoding.test.ts` never finish on hosted Windows**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `98ef0f9c`
+
+- _Observation:_ the first time-limit derivation flags these 4 cases as suspected hangs on hosted Windows: each ended at
+  its case limit in every run read that recorded it, and passed in none. Once `test-suite-contention-hardening` lands,
+  the Windows limit is 58,241 ms (`derived43790ms` times Windows' 1.33).
+- _Stops:_ every case at its limit in night `51927156129` (`full-portability-report-Windows-14-1`); night `52086982440`
+  (`full-portability-report-Windows-10-1`); night `52265229629` (`full-portability-report-Windows-11-1`); night
+  `52489873174` (`full-portability-report-Windows-12-1`); the locating dispatch `52632778017`
+  (`full-portability-report-Windows-4-1`); night `52719776381` (`full-portability-report-Windows-7-1`).
+- _Cases:_ each with the limit it stopped at, and its passes across the runs read:
+    - "withdrawal UTF-8 admission in default holds malformed ancestor evidence atomically and continues from a genuinely
+      readable basis": 30 s; no Windows pass; Linux 3.8 s to 6.6 s, macOS 6.9 s to 18.2 s.
+    - "withdrawal UTF-8 admission in separate holds malformed after evidence atomically and continues from a genuinely
+      readable basis": 30 s; no Windows pass; Linux 3.5 s to 6.6 s, macOS 6.6 s to 18.0 s.
+    - "withdrawal UTF-8 admission in separate holds malformed ancestor evidence atomically and continues from a
+      genuinely readable basis": 30 s; no Windows pass; Linux 3.8 s to 6.9 s, macOS 7.7 s to 18.9 s.
+    - "withdrawal UTF-8 admission in separate holds malformed published evidence atomically and continues from a
+      genuinely readable basis": 30 s; no Windows pass; Linux 3.2 s to 5.7 s, macOS 5.9 s to 16.0 s.
+- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
+  this capture.
+- _Approach:_ run the file on a Windows runner with its limits raised tenfold to tell a slow case from one that never
+  finishes, then fix the cause; the fix takes the entries off the list, with a named-file run on Windows and macOS as
+  proof.
+- _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
+  2026-12-30.
