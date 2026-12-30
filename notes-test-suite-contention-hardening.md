@@ -1695,15 +1695,15 @@ case and per-case hook cuts in each file's run order, and each cut's next case t
 Every platform below was counted: each run's shard records cover all 14 Windows and 9 macOS shards. All cuts are case
 cuts; no per-case hook cut appears.
 
-| Run                        | Head         | Windows cuts | next passed | next cut | next other error | none after | macOS cuts | next other error |
-| -------------------------- | ------------ | -----------: | ----------: | -------: | ---------------- | ---------: | ---------: | ---------------- |
-| `52632778017`, 5.5.a       | `c538e6679b` |          148 |          54 |       80 | 0                |         14 |          4 | 0                |
-| `51553991889`, `main`      | `6449b0b37e` |          185 |          66 |      101 | 2 ordinary       |         16 | not read   |                  |
-| `51761829993`, `main`      | `47ee7e5956` |          149 |          62 |       64 | 1 ordinary, 1 helper |     21 | not read   |                  |
-| `51927156129`, `main`      | `47ee7e5956` |          128 |          52 |       58 | 0                |         18 | not read   |                  |
-| `52086982440`, `main`      | `037c6ebed5` |          170 |          71 |       79 | 1 helper         |         19 |          6 | 0                |
-| `52265229629`, `main`      | `037c6ebed5` |          203 |          65 |      114 | 1 helper         |         23 |          4 | 0                |
-| `52489873174`, `main`      | `12fb57e26d` |          183 |          71 |       94 | 0                |         18 |          4 | 0                |
+| Run                   | Head         | Windows cuts | next passed | next cut | next other error     | none after | macOS cuts | next other error |
+| --------------------- | ------------ | -----------: | ----------: | -------: | -------------------- | ---------: | ---------: | ---------------- |
+| `52632778017`, 5.5.a  | `c538e6679b` |          148 |          54 |       80 | 0                    |         14 |          4 | 0                |
+| `51553991889`, `main` | `6449b0b37e` |          185 |          66 |      101 | 2 ordinary           |         16 |   not read |                  |
+| `51761829993`, `main` | `47ee7e5956` |          149 |          62 |       64 | 1 ordinary, 1 helper |         21 |   not read |                  |
+| `51927156129`, `main` | `47ee7e5956` |          128 |          52 |       58 | 0                    |         18 |   not read |                  |
+| `52086982440`, `main` | `037c6ebed5` |          170 |          71 |       79 | 1 helper             |         19 |          6 | 0                |
+| `52265229629`, `main` | `037c6ebed5` |          203 |          65 |      114 | 1 helper             |         23 |          4 | 0                |
+| `52489873174`, `main` | `12fb57e26d` |          183 |          71 |       94 | 0                    |         18 |          4 | 0                |
 
 - At 5.5.a's head, with 5.R's fixes, no case after a cut fails with an error that is not a time limit, on either
   platform, so no cause comes to § 15's remedies. The interim limits still cut 148 Windows cases.
