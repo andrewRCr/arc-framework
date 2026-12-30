@@ -2235,6 +2235,50 @@ declaration's stops as 1.7 states. The fixes are 5.R5 and lines in 5.5.a to 5.5.
   1.75 GB on hosted macOS's 7 GB machines and 4 GB on hosted Linux and Windows. Nothing sets a heap for the tests or
   for `time-limits:derive`. Task 5.7 holds the index to 1.5 GB.
 
+### 5.5.b's settings, measured at `c538e6679b`
+
+The window: `main`'s five newest nights, `51761829993` to `52489873174`, the four branch-head dispatches, 5.5.a's
+dispatch and the lifted run, each at attempt 1; the reading names the lifted run's 13 Windows archives. Every fit
+below ran the whole first derivation in memory, with the hook bound as a 900,000 ms Windows floor on each hook default,
+and wrote nothing.
+
+Windows runs much slower than Linux, against the cohort's premise of 2.6 times macOS. Of the cases above a 500 ms
+Linux floor, the median Windows ratio is 5.66 and the 90th percentile 8.81; macOS's are 1.81 and 3.02. The factors at
+other percentiles:
+
+| Percentile | Windows factor | macOS factor |
+| ---------: | -------------: | -----------: |
+|       0.02 |           1.31 |  0.84, kept 1 |
+|       0.05 |           1.87 |  0.97, kept 1 |
+|        0.1 |           2.49 |         1.09 |
+|        0.2 |           3.48 |         1.30 |
+|        0.5 |           5.66 |         1.81 |
+
+The first derivation lowers nothing (A11), so each class is at least today's limit on Linux and every Windows limit
+rises at least by the Windows factor. At the median, today's three longest limits leave the ceiling: the long-idle
+cases in `store-cli-counts.e2e.test.ts` (2,760,000 and 3,000,000 ms), `review-result-readings.e2e.test.ts`'s
+1,800,000 ms and the landing matrix's 1,200,000 ms Windows arm. A percentile of 0.1 or less fits, each case's class
+then sized mostly by its own Windows samples:
+
+| Percentile | Ratio | Margin | Ceiling share | Result   | Classes used | Windows rise, median | Linux rise, median | Default edits |
+| ---------: | ----: | -----: | ------------: | -------- | -----------: | -------------------: | -----------------: | ------------: |
+|       0.02 |   1.5 |    1.5 |           0.6 | ready    |           23 |                 1.61 |               1.30 |            20 |
+|       0.02 |   1.5 |      2 |           0.9 | ready    |           23 |                 1.63 |               1.39 |           114 |
+|       0.02 |   2.1 |    1.5 |           0.9 | ready    |           14 |                 1.73 |               1.32 |            27 |
+|       0.02 |     3 |    1.5 |           0.9 | ready    |           11 |                 2.39 |               1.82 |             0 |
+|       0.05 |   1.5 |    1.5 |           0.9 | ready    |           23 |                 2.30 |               1.25 |             2 |
+|       0.05 |   2.1 |    1.5 |           0.9 | ready    |           14 |                 2.48 |               1.32 |             9 |
+|        0.1 |   1.5 |    1.5 |           0.9 | stops    |              |                      |                    |               |
+|        0.1 |   2.1 |    1.5 |           0.9 | ready    |           14 |                 3.30 |               1.32 |             1 |
+
+- Each ready fit has no conflict and no interim class, keeps every pair in order, and lists 82 suspected hangs and 61
+  helper or hook stops. Its come-down list holds 1,231 to 1,611 declarations.
+- A rise is the new effective limit over today's on that platform. The default edits are cases inheriting a project
+  default that need a class of their own.
+- A class ratio of 2 cannot hold the Linux preparation poll under its 10,000 ms deadline; 1.5, 2.1 and 3 each give a
+  rung there (8,650, 8,577 and 8,100 ms).
+- The 0.1 fit at ratio 1.5 stops on the long-idle cases: 2,525,117 ms is the highest class within the ceiling there.
+
 ### 5.R5's list, at `add563b3c9`
 
 Found by 5.R3's method over the 149 test files the merge added and the 282 it changed, with the source index for sites
