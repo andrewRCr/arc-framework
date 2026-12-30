@@ -31,10 +31,10 @@ it("counts Git starts for changed, current and kept state during sync", async ()
     const current = await countSync(a, "current");
     success(await a.store.write({ action: "put", reference: saved.reference, expected: saved.version, content: "More notes.\n", provenance }));
     const kept = await countSync(a, "kept");
-    process.stderr.write(`Git starts (changed/current/kept): ${changed.length}/${current.length}/${kept.length}\n`);
     expect(changed.length).toBeGreaterThan(0);
     expect(current.length).toBeGreaterThan(0);
-    expect(kept.length).toBeGreaterThan(0);
+    // reading the answer and the changed refs is all that a kept change adds
+    expect(kept.length - current.length).toBeLessThanOrEqual(4);
     expect(kept.some(args => args.includes("get-url") && args.includes("--push"))).toBe(false);
   } finally {
     process.chdir(cwd);

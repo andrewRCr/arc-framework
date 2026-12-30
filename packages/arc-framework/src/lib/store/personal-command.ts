@@ -36,7 +36,7 @@ export async function runStorePersonal(ports: RefStorePorts, input: unknown = {}
 async function inspectOrAnswer(ports: RefStorePorts, input: StorePersonalInput, expectedIdentity?: string): Promise<StorePersonalResult> {
   const source = createRefBackendContext(ports);
   const identity = await source.identity();
-  if (identity === null) return personalRefusal("Set arc.identity before answering for personal publication.");
+  if (identity === null) return personalRefusal("No arc.identity is configured to answer for.", "Configure arc.identity, then answer again.");
   if (expectedIdentity !== undefined && expectedIdentity !== identity) return personalRefusal("The identity changed before the answer was saved.");
   const physical = await readRefRepository(source);
   const commonDir = physical.repository?.commonDir;
@@ -54,12 +54,13 @@ async function inspectOrAnswer(ports: RefStorePorts, input: StorePersonalInput, 
 async function answerForPublisher(physical: RefBackendContext, commonDir: string, identity: Slug,
   input: StorePersonalInput): Promise<StorePersonalResult> {
   const remote = statePublisher(await readRefDesignation(physical.repository?.source ?? physical, commonDir));
-  if (!remote) return personalRefusal("Designate one state publisher before answering for personal publication.");
+  if (!remote) return personalRefusal("This clone has no single state publisher to answer for.",
+    "Designate one with arc store remote <remote> push, then answer again. arc store personal keep needs no publisher.");
   let effective: Awaited<ReturnType<typeof personalPushAddress>>;
   try { effective = await personalPushAddress(physical, remote); }
   catch (error) {
     if (!(error instanceof EffectiveTransportError)) throw error;
-    return personalRefusal("The effective state push address is unavailable.");
+    return personalRefusal(`The push address of ${remote.name} can't be read.`, `Repair the push address of ${remote.name}, then answer again.`);
   }
   if (typeof effective !== "string") return { status: "refused", refusal: { code: "store", refusal: effective } };
   const address = normalizePersonalAddress(effective, physical.checkoutRoot);
@@ -71,7 +72,7 @@ async function answerForPublisher(physical: RefBackendContext, commonDir: string
   return { status: "ok", result: { identity, remote: remote.name, address: displayRemoteAddress(address), answer } };
 }
 
-function personalRefusal(condition: string): Extract<StorePersonalResult, { status: "refused" }> {
-  return { status: "refused", refusal: { code: "request-invalid", class: "terminal", condition,
-    remedy: { text: "Run arc store personal to see the current address, then answer for that address." } } };
+function personalRefusal(condition: string, remedy = "Run arc store personal to see the current address, then answer for that address."):
+  Extract<StorePersonalResult, { status: "refused" }> {
+  return { status: "refused", refusal: { code: "request-invalid", class: "terminal", condition, remedy: { text: remedy } } };
 }

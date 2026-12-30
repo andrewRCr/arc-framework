@@ -65,7 +65,8 @@ it("records and shows keep without a publisher and requires an address for publi
   ]);
   for (const input of [{ choice: "publish" }, { choice: "keep", to: h.origin }, { to: h.origin }]) {
     expect(await runStorePersonal(h.a.ports, input)).toMatchObject({ status: "refused",
-      refusal: { condition: "Designate one state publisher before answering for personal publication." } });
+      refusal: { condition: "This clone has no single state publisher to answer for.",
+        remedy: { text: expect.stringContaining("arc store remote <remote> push") } } });
   }
 }, personalTimeout);
 
