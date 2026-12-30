@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P1`         |
 
 - **Cohort:** `approval-flow-refinement`
-- **Depends On:** `review-orchestration-right-sizing`
+- **Depends On:** [none]
 
 - **Origin:** [internal] — autonomy-levels design discussion (2026-10-13)
 - **Design:** `draft-errand-merge-release.md`
