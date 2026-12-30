@@ -588,7 +588,7 @@ area and any wait.
 - _Outcome:_ The register gains three rows, for the entry fields, the removals trailer and the receipts, and its open row
   on moving an entry from an inbox to a design unit's list is closed. All four say that they hold from this unit's merge.
 
-### `[ ]` **6.4 This repository's areas and entries — D2.3, D3.6**
+### `[x]` **6.4 This repository's areas and entries — D2.3, D3.6**
 
 - _Goal:_ This repository's own pool works with the shipped view, review and queue.
 
@@ -599,7 +599,7 @@ area and any wait.
         - All 178 entries now open with a sentence the Owner read first, and 107 carry the earlier date they had kept.
         - An entry added on an older build before this lands arrives without a sentence. Those get theirs with 6.4.c.
 
-    - `[ ]` **6.4.c Hand over to the shipped rules**
+    - `[x]` **6.4.c Hand over to the shipped rules**
         - Delete the working-memory entry `a84df9d5`, on the Owner's word.
         - Add one project inbox entry for each of the two outcomes that show only in use, each waiting for a date. The
           first date is a month after reviews start coming due. The second is when every live checkout should have
