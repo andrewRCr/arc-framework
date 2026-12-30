@@ -258,9 +258,13 @@ one blocked pull request on this repository and for one that can merge.
 
 - _Goal:_ The exit criterion is shown on this branch's build, with one run for each scenario it names.
 
-    - Request `arc check segment`.
-    - For the live reading, run the checkpoint with recorded local facts and the production adapters for the verdict and
-      its findings, so nothing is written and no merge is sent.
+    - A new case in `integrate-base-movement.e2e.test.ts` walks one design unit through the whole criterion: no handle
+      while a required review is missing, one ask once it is given, and the same approval landing after a required check
+      failed and was run again.
+    - The live reading ran the checkpoint with recorded local facts and the production adapters, and wrote nothing. Pull
+      request 1676 at `5853cce23c`: GitHub `blocked`; the checkpoint `blocked / stop` with `host-rules-unmet`, naming
+      `ci-ok` as unfinished, and no handle. Pull request 1674 at `1e72b198c0`: GitHub `clean`; the checkpoint `ready /
+      request-approval`, with one handle.
 
 ## **Phase 4:** An Errand up to its ask
 
@@ -388,8 +392,12 @@ repository and for one that can merge.
 
 - _Goal:_ The exit criterion is shown on this branch's build, with one run for each scenario it names.
 
-    - Request `arc check segment`.
-    - The live reading uses the production adapters with recorded local facts, as Task 3.4's does.
+    - A new case in `errand-merge-act.e2e.test.ts` walks an Errand whose base moved: the base merged first, the check on
+      the new head waited for, one ask, and the merge sent under it. The case for a missing required review, which gets
+      no `act-ready`, is in the same file.
+    - The live reading sent the merge act for the same two pull requests as Task 3.4, with recorded local facts and the
+      production adapters. 1676: `merge-not-ready / await`, naming `ci-ok` as unfinished. 1674: `act-ready`, with the
+      verdict `allowed`.
 
 ## **Phase 6:** Verification
 
