@@ -94,10 +94,12 @@ decisions, and commands change inbox entries only while they are as the reader l
   entries at a time.
 - Starting an Errand from an inbox entry refuses when the entry changed, moved or is already being worked on, and says
   what to do next.
+- Starting or linking an Errand refuses when its entry is back in an inbox, and gives the command that returns it.
 - The Errand queue passes over an entry that still waits for something, and says so.
 - Setting the Errand queue refuses when it changed since it was read, and settles a conflict only when it is named.
 - The project inbox works in every planning mode except `external`.
 - The Errand picker lists every readable personal Errand entry, and can choose from the project inbox.
+- `arc errand merge` says which queued entries finished with the Errand.
 - A write that leaves a list nearly full says so.
 - A command leaves an entry as it is, and says why, when changing it could lose the entries that its unclosed comment
   hides.
@@ -111,6 +113,7 @@ decisions, and commands change inbox entries only while they are as the reader l
 
 - Two sessions working in the same clone no longer lose or duplicate an entry when both change it.
 - An abandoned Errand returns its entry with the edits made while it was open.
+- An Errand start that fails says where its entry is, even when the start cannot be undone.
 
 ### Breaking Changes
 
