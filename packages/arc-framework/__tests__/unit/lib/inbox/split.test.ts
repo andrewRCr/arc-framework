@@ -76,6 +76,12 @@ describe("a split", () => {
     expect((await listed(h.context, "project")).map(({ fields }) => Object.keys(fields))).toEqual([["Id"], ["Id"]]);
   });
 
+  it.each([{ was: "is not held", held: "", keeps: [false, false] }, { was: "is held", held: "- _Hold:_ `true`\n", keeps: [true, false] }])("holds no part that was not held before, when the entry $was", async ({ held, keeps }) => {
+    const h = createInboxHarness(); await h.inbox("personal", entry(one, "One").replace("- _Id:_", `${held}- _Id:_`));
+    partsOf(await splitEntry(await splitOf(h.context, "personal", one, PARTS.replaceAll("**\n\n", "**\n\n- _Hold:_ `true`\n\n")), h.context));
+    expect((await listed(h.context, "personal")).map(row => row.held)).toEqual(keeps);
+  });
+
   it("keeps the comments beside the parts, and leaves a queued entry's ID in the queue", async () => {
     const h = createInboxHarness(); await h.inbox("personal", entry(one, "One"));
     expect(await setQueue(h.context, [{ inbox: "personal", id: one }])).toMatchObject({ state: "set" });
@@ -108,6 +114,15 @@ describe("parts that cannot all land", () => {
     expect(after.map(row => row.title)).toEqual(["One", "First", "Second", "Three"]);
     expect(after.filter(row => row.id === one || row.id === three).map(({ id, raw, version }) => ({ id, raw, version })))
       .toEqual(untouched.map(({ id, raw, version }) => ({ id, raw, version })));
+  });
+
+  it("are refused while the entry's own open comment hides others, and take its place once that comment is closed", async () => {
+    const { h, saved, content } = await project(`## Inbox\n\n${entry(one, "One", "Prose <!-- never closed")}\n\n${entry(two, "Two")}\n`), before = await content();
+    expect(await splitEntry(await splitOf(h.context, "project", one), h.context)).toMatchObject({ state: "refused", code: "invalid-text", reason: expect.stringContaining(`project:${one} opens a comment and never closes it`) });
+    expect(await content()).toBe(before);
+    await saveList(h.context.store, saved.reference, text => text.replace("never closed", "now closed -->"));
+    partsOf(await splitEntry(await splitOf(h.context, "project", one), h.context));
+    expect((await listed(h.context, "project")).map(({ title }) => title)).toEqual(["First", "Second", "Two"]);
   });
 
   it("are refused in a personal inbox when a heading is not a personal one", async () => {

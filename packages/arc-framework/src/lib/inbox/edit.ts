@@ -14,6 +14,7 @@ import { unreadInFlight } from "./in-flight-check.js";
 import { judgeInPlace, readInPlace, writeInPlace, type EntryInPlace, type EntryRewrite, type InPlaceRecords } from "./in-place.js";
 import type { EntryVerdict } from "./left-entry.js";
 import { failure } from "./refusals.js";
+import { leaveHiding } from "./removal.js";
 import { InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxRefusal, type InboxRow, type InboxWarning } from "./types.js";
 import { warnOfWaits, type WrittenWait } from "./wait-warnings.js";
 
@@ -97,6 +98,8 @@ async function judgeEdit(entry: NamedEdit, records: InPlaceRecords, context: Inb
   const { row, list } = found.result, { options, cleared } = asked.result;
   const kept = keepsEntryOptions(options, list);
   if (kept.status === "refused") return kept;
+  const hiding = entry.edit.text === undefined ? null : leaveHiding(list, row, "replacing");
+  if (hiding !== null) return hiding;
   const fielded = changeEntryFields(row.raw, cleared), today = localCalendarDate(context.now());
   const texted = entry.edit.text === undefined ? { status: "ok" as const, result: fielded } : withEntryText({ id: row.id, raw: fielded }, entry.edit.text, list.kind);
   if (texted.status === "refused") return texted;

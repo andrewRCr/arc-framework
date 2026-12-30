@@ -19,11 +19,12 @@ export function removalRecord(list: ResolvedEntryList, row: InboxRow, why: Pick<
 
 /** leave an entry that would take others along: a comment it never closes hides what follows it, which its list then
  * reads as this entry's own text
- * @param list - the list the entry is to leave
+ * @param list - the list whose text the entry is to leave, whole or for a new text of its own
  * @param row - the entry as listed there
+ * @param change - what is to be done to the entry, as the reason says it
  * @returns why the entry is left, or null when it goes alone
  */
-export function leaveHiding({ selector }: ResolvedEntryList, row: InboxRow): LeftVerdict | null {
-  return openCommentAt(row.raw) === null ? null : failure("invalid-text", `Entry ${selector}:${row.id} opens a comment and never closes it, so removing it would also remove whatever that comment hides.`,
+export function leaveHiding({ selector }: Pick<ResolvedEntryList, "selector">, row: Pick<InboxRow, "id" | "raw">, change: "removing" | "replacing" = "removing"): LeftVerdict | null {
+  return openCommentAt(row.raw) === null ? null : failure("invalid-text", `Entry ${selector}:${row.id} opens a comment and never closes it, so ${change} it would also remove whatever that comment hides.`,
     "Close that comment in the projected list and run arc save, then list the entry again and retry.");
 }

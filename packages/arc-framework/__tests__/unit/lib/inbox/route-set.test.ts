@@ -135,6 +135,26 @@ describe("a set of moves", () => {
   });
 });
 
+describe("a repeat beside a move of the same entry from where it went", () => {
+  it.each([["before", [0, 1]], ["after", [1, 0]]] as const)("is left with the entry's home once that move takes the entry on, listed %s it", async (_where, order) => {
+    const { h, unit, context } = await lists(), first = await moveOf(context, "personal", one, "project");
+    expect(outcomes(await routeEntries([first], context))).toEqual(["routed"]);
+    const moves = [first, await moveOf(context, "project", one, unit)], result = settledEntries(await routeEntries(order.map(index => moves[index]!), context));
+    expect(order.map((_index, at) => result[order.indexOf(at as 0 | 1)])).toMatchObject([{ list: "personal", outcome: "left", code: "entry-gone", home: { list: "project" } }, { list: "project", outcome: "routed" }]);
+    expect([await ids(h.context, "project"), await ids(h.context, unit)]).toEqual([[three], [four, one]]);
+  });
+
+  it("is judged by the entry as that move leaves it", async () => {
+    const { h, context } = await lists(), first = await moveOf(context, "personal", one, "project", { options: { kind: "Fix" } });
+    expect(outcomes(await routeEntries([first], context))).toEqual(["routed"]);
+    const again = await moveOf(context, "project", one, "project", { options: { area: "Storage" } });
+    const [, repeated] = settledEntries(await routeEntries([again, first], context));
+    expect(repeated).toMatchObject({ outcome: "already-home", version: (await listedEntry(h.context, "project", one)).version });
+    const changed = await moveOf(context, "project", one, "project", { options: { kind: "Improve" } });
+    expect(outcomes(await routeEntries([changed, first], context))).toEqual(["routed", "entry-gone"]);
+  });
+});
+
 describe("an entry that leaves only itself", () => {
   it("is one whose list, value or place the request gets wrong", async () => {
     const { h, unit, context } = await lists(), move = await moveOf(context, "personal", one, "project");
@@ -277,7 +297,7 @@ describe("the records a set reads and deletes", () => {
     const { h, unit, personal } = await lists(), many = Array.from({ length: 12 }, (_value, index) => `${index + 10}aaaaaa`);
     await saveList(h.context.store, personal.reference, text => `${text}\n${many.map(id => entry(id, `Entry ${id}`)).join("\n\n")}\n`);
     await plant(h, "project", "old", gone);
-    const moves: MoveRequest[] = [await moveOf(h.context, "project", three, unit), await moveOf(h.context, unit, four, "project")];
+    const moves: MoveRequest[] = [await moveOf(h.context, "project", three, unit), await moveOf(h.context, unit, four, "project", { options: { waitsOn: `\`${unit}\`` } })];
     for (const id of many) moves.push(await moveOf(h.context, "personal", id, id < "15" ? "project" : unit));
     let openWork = 0;
     const counting = createCountingStore(new Proxy(h.fixture.store, { get(target, key) {

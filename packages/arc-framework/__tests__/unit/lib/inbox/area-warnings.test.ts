@@ -11,7 +11,7 @@ import { listed, listedEntry, moveOf, moveRequest } from "../../../helpers/inbox
 
 const A = "aaaaaaaa", B = "bbbbbbbb";
 const LISTED = "inbox.areas: [Tests and CI, Review]\n";
-const NEW = "### `[ ]` **New**\n\nProse.\n", withArea = (area: string, title = "New"): string => `### \`[ ]\` **${title}**\n\n- _Area:_ \`${area}\`\n\nProse.\n`;
+const NEW = "### `[ ]` **New**\n\nProse.\n", withArea = (area: string, title = "New", between = " "): string => `### \`[ ]\` **${title}**\n\n- _Area:_${between}\`${area}\`\n\nProse.\n`;
 
 async function project(config?: string): Promise<InboxContext> {
   const h = createInboxHarness();
@@ -24,11 +24,14 @@ const warned = (...areas: string[]) => [{ code: "area-not-listed", reason: `${ar
 it.each<{ write: string; run: (context: InboxContext, area: string) => Promise<unknown> }>([
   { write: "an insertion's option", run: (context, area) => routeEntry({ to: "project", content: NEW, options: { area } }, context) },
   { write: "an insertion's own text", run: (context, area) => routeEntry({ to: "project", content: withArea(area) }, context) },
+  { write: "an insertion that wraps it onto the next line", run: (context, area) => routeEntry({ to: "project", content: withArea(area, "New", "\n  ") }, context) },
   { write: "a move", run: async (context, area) => routeEntry(await moveRequest(context, "personal", A, "project", { options: { area } }), context) },
   { write: "a move in a set", run: async (context, area) => routeEntries([await moveOf(context, "personal", A, "project", { options: { area } }), await moveOf(context, "personal", B, "project")], context) },
   { write: "an edit", run: async (context, area) => editEntries([await editOf(context, "project", "cccccccc", { area })], context) },
   { write: "a split", run: async (context, area) => splitEntry({ list: "project", id: "cccccccc", expectedVersion: (await listedEntry(context, "project", "cccccccc")).version,
     parts: `${withArea(area, "One")}\n${withArea("Review", "Two")}` }, context) },
+  { write: "a split whose parts wrap theirs", run: async (context, area) => splitEntry({ list: "project", id: "cccccccc", expectedVersion: (await listedEntry(context, "project", "cccccccc")).version,
+    parts: `${withArea("Review", "One", "\n  ")}\n${withArea(area, "Two", "\n  ")}` }, context) },
 ])("warns with the list for $write, once it landed", async ({ run }) => {
   const context = await project(LISTED);
   expect(await run(context, "Storage")).toMatchObject({ warnings: warned("Storage") });

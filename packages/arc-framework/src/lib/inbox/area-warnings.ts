@@ -1,15 +1,14 @@
 /** the warning for a write that names an area the project's own list does not have. it lands all the same, so that a new
  * area costs nobody a refusal. */
-import { maskComments } from "../store/concurrency/entries.js";
-import { readEntryField } from "../store/kinds/entry-fields.js";
+import { managedFieldLine, maskComments } from "../store/concurrency/entries.js";
 import { readAreas } from "./settings.js";
 import type { InboxContext, InboxWarning } from "./types.js";
 
-/** read every area that entries name in their own text
+/** read every area that entries name in their own text, on the field's line or the next
  * @param markdown - one entry or several
  */
 export function areasIn(markdown: string): string[] {
-  return maskComments(markdown).split("\n").flatMap(line => readEntryField(line, "Area") ?? []);
+  return [...maskComments(markdown).matchAll(new RegExp(managedFieldLine("Area"), "gmu"))].flatMap(([, area]) => area ?? []);
 }
 
 /** warn about the areas that a write names and the project does not list. the configuration is read only when it names one.

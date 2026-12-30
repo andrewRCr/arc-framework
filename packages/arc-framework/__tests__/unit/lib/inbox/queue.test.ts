@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
 import { asSeen, personal, queueVersion as listedVersion, seedQueue, setQueue } from "../../../helpers/inbox-queue.js";
+import { createCountingStore } from "../../../helpers/store/counting-store.js";
 import { success } from "../../../helpers/store/suite-tools.js";
 import { listErrandQueue, setErrandQueue } from "../../../../src/lib/inbox/queue.js";
 import { recordReferences, OwnerIdentitySchema } from "../../../../src/lib/store/identity.js";
@@ -88,6 +89,15 @@ describe("identity Errand queue", () => {
     const after = success(await h.context.store.read({ reference: ref }));
     expect(after.content).toContain(before.content.trim());
   });
+});
+
+it("reads the receipts once, however many entries join", async () => {
+  const h = createInboxHarness(), ids = ["11111111", "22222222", "33333333"];
+  await h.inbox("personal", ids.map(id => entry(id, id)).join("\n\n"));
+  const members = await asSeen(h.context, personal(...ids)), counting = createCountingStore(h.context.store);
+  expect(await setErrandQueue({ schemaVersion: 1, members, expectedVersion: null }, { ...h.context, store: counting.store })).toMatchObject({ state: "set" });
+  const listed = counting.observations().flatMap(({ operation, input }) => operation === "list" ? [input.kind] : []);
+  expect(listed.filter(kind => kind?.endsWith("routing-receipt")).sort()).toEqual(["personal/routing-receipt", "project-inbox/routing-receipt"]);
 });
 
 it("lands one of two sets built from one listing and refuses the other whole, though they move different members", async () => {

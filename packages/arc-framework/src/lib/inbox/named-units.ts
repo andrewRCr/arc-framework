@@ -35,9 +35,10 @@ export type NamedUnit = z.infer<typeof NamedUnitSchema>;
  * @param reader - the caller's reader of open work, which is not asked while no entry names anything
  * @returns each name once, in the order the entries give them, and a warning for open work that could not be read
  */
-export async function readNamedUnits(rows: readonly Pick<InboxRow, "id" | "raw">[], reader: OpenWorkReader): Promise<InboxOutcome<{ units: NamedUnit[]; warnings: InboxWarning[] }>> {
+export async function readNamedUnits(rows: readonly Pick<InboxRow, "id" | "raw" | "fields">[], reader: OpenWorkReader): Promise<InboxOutcome<{ units: NamedUnit[]; warnings: InboxWarning[] }>> {
   const names = new Map<string, Set<string>>();
-  for (const { id, raw } of rows) for (const line of maskComments(raw).split("\n")) {
+  // a target can wrap onto a line of its own, which only the entry's field shows, and an older entry can have several lines
+  for (const { id, raw, fields } of rows) for (const line of [...fields.WU_Target === undefined ? [] : [`- _WU_Target:_ \`${fields.WU_Target}\``], ...maskComments(raw).split("\n")]) {
     const name = targetNamedByLine(line);
     if (name !== undefined) names.set(name, (names.get(name) ?? new Set()).add(id));
   }

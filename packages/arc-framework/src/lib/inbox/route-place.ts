@@ -30,8 +30,10 @@ export interface ReadyMove { request: MoveRequest; source: ResolvedEntryList; de
 /** an entry at its destination, under the ID and at the version it has there */
 export interface PlacedEntry { entryId: string; version: string; destination: RoutingCoordinate; carried?: "replaced" | "cited" }
 
-/** every write of the moves that land, and why each other one is left. a move that is left has no part in the writes. */
-export interface PlacedMoves { writes: Mutation[]; placed: ReadonlyMap<ReadyMove, PlacedEntry>; left: { move: ReadyMove; refusal: LeftVerdict["refusal"] }[] }
+/** every write of the moves that land, and why each other one is left. a move that is left has no part in the writes.
+ * `rowsIn` gives what a list that the request read holds once they have landed. */
+export interface PlacedMoves { writes: Mutation[]; placed: ReadonlyMap<ReadyMove, PlacedEntry>; left: { move: ReadyMove; refusal: LeftVerdict["refusal"] }[];
+  rowsIn: (list: ResolvedEntryList) => DraftRow[] }
 
 /** what only trying the moves together shows, which the next try starts from: a move that its lists would not read back
  * with, and the moves that would bring one ID to one list */
@@ -57,7 +59,7 @@ export async function placeMoves(moves: readonly ReadyMove[], receipts: readonly
       if (verdict.status === "refused") left.push({ move, refusal: verdict.refusal });
     }
     const writes = findings.shared.size > known ? null : finishTrial(trial, findings);
-    if (writes !== null) return { writes: [...writes, ...trial.receipts], placed: placedEntries(trial), left };
+    if (writes !== null) return { writes: [...writes, ...trial.receipts], placed: placedEntries(trial), left, rowsIn: list => [...draftOf(trial, list).rows.values()] };
   }
 }
 

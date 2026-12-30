@@ -9,6 +9,7 @@ import type { DraftRow } from "./list-draft.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 import { failure } from "./refusals.js";
+import { leaveHiding } from "./removal.js";
 
 /** write an edit as it lands beside the copy at its new home: over that copy's text, or as a new entry that cites it
  * where the carrier may not replace it
@@ -22,7 +23,7 @@ export async function carriedEntry(input: EntryMoveInput, copy: DraftRow, taken:
   if (input.section !== copy.section) return failure("section-mismatch", `Entry ${copy.id} is already held in ${copy.section}, not ${input.section}.`,
     `Retry the survivor carry with --section ${JSON.stringify(copy.section)}.`);
   const { destination } = input, now = context.now();
-  if (mayReplaceEntry(destination, context.identity)) return { status: "ok", result: { id: copy.id, raw: replacing(input, copy, localCalendarDate(now)), carried: "replaced" } };
+  if (mayReplaceEntry(destination, context.identity)) return leaveHiding(destination, copy, "replacing") ?? { status: "ok", result: { id: copy.id, raw: replacing(input, copy, localCalendarDate(now)), carried: "replaced" } };
   const id = drawEntryId(taken, context.random ?? Math.random);
   const conflict = await entryConflictRefusal(destination, id, context);
   return conflict ?? { status: "ok", result: { id, raw: writeEntryFields(movedEntry(input, context.identity, now), { Id: id, Cites: copy.id }), carried: "cited" } };

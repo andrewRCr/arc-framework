@@ -10,6 +10,7 @@ import { judgeInPlace, readInPlace, writeInPlace, type EntryInPlace, type InPlac
 import type { EntryRefusal } from "./left-entry.js";
 import type { ResolvedEntryList } from "./lists.js";
 import { failure } from "./refusals.js";
+import { leaveHiding } from "./removal.js";
 import { readParts } from "./split-parts.js";
 import { InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxRow, type InboxWarning } from "./types.js";
 import { warnOfWaits } from "./wait-warnings.js";
@@ -50,7 +51,10 @@ function splitDecision(split: EntrySplit, context: InboxContext): InboxDecision<
   return {
     entries: [split], whenLeft: "write-nothing",
     read: () => readInPlace([split], context),
-    judge: (entry, records) => judgeInPlace(entry, records, context),
+    async judge(entry, records) {
+      const found = await judgeInPlace(entry, records, context);
+      return found.status === "refused" ? found : leaveHiding(found.result.list, found.result.row, "replacing") ?? found;
+    },
     async plan([found], { partial }) {
       if (found === undefined) throw new Error("a split is planned only for an entry that passed");
       const { row, list } = found, parts = readParts(split.parts, row, list, context.random ?? Math.random);

@@ -11,6 +11,7 @@ import { leftIn } from "../../../helpers/entry-in-place.js";
 import { keeping, recordedRemovals, removalOf, removeListed } from "../../../helpers/entry-removal.js";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
 import { listed, listedEntry, moveRequest, saveLateEdit, saveList } from "../../../helpers/inbox-route.js";
+import { createCountingStore } from "../../../helpers/store/counting-store.js";
 import { success } from "../../../helpers/store/suite-tools.js";
 
 type Harness = ReturnType<typeof createInboxHarness>;
@@ -146,11 +147,13 @@ describe("the entry that stays", () => {
     expect([await ids(h.context, "personal"), await ids(h.context, "project")]).toEqual([[two], [one]]);
   });
 
-  it("does not hold up the other removals in its request when it is a personal one", async () => {
+  it("is not looked for when it is a personal one, and does not hold up the other removals in its request", async () => {
     const { h, project } = await inboxes(), kept = await keeping(h.context, "personal", one);
     await saveList(h.context.store, project, text => `${text}\n${entry(four, "Four")}\n`);
     const set = [await removalOf(h.context, "project", three, { ...same, ...kept }), await removalOf(h.context, "project", four)];
-    expect(await removeEntries(set, h.context)).toMatchObject({ state: "settled", entries: [{ id: three, code: "kept-private" }, { id: four, outcome: "removed" }] });
+    const counting = createCountingStore(h.context.store);
+    expect(await removeEntries(set, { ...h.context, store: counting.store })).toMatchObject({ state: "settled", entries: [{ id: three, code: "kept-private" }, { id: four, outcome: "removed" }] });
+    expect(counting.observations().filter(({ operation, input }) => operation === "read" && input.reference.kind === "personal/inbox")).toEqual([]);
   });
 
   it("leaves the other entry, with the reason, when its list cannot be read", async () => {

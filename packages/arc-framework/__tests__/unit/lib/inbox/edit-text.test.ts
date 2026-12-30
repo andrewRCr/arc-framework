@@ -50,6 +50,16 @@ _Created:_ \`2026-01-01\`
   });
 });
 
+it("does not take the place of a text whose open comment hides other entries, until that comment is closed", async () => {
+  const { h, content } = await project(`## Inbox\n\n${entry(one, "One", "Prose <!-- never closed")}\n\n${entry(two, "Two")}\n`), before = await content();
+  expect((await listed(h.context, "project")).map(({ id }) => id)).toEqual([one]);
+  expect(leftIn(await editListed(h.context, "project", one, { text: "New text." }))).toMatchObject({ code: "invalid-text", reason: expect.stringContaining(`project:${one} opens a comment and never closes it`) });
+  expect(await content()).toBe(before);
+  await saveList(h.context.store, h.fixture.reference("project-inbox/inbox"), text => text.replace("never closed", "now closed --> here."));
+  expect(await editListed(h.context, "project", one, { text: "New text." })).toMatchObject({ entries: [{ outcome: "edited" }] });
+  expect(await content()).toBe(before.replace("Prose <!-- never closed", "New text."));
+});
+
 describe("a text that its list would not read as text", () => {
   const refused = [
     { name: "is empty", text: "", says: "empty" },

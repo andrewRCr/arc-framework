@@ -130,6 +130,16 @@ describe("the printed view", () => {
     expect(stdout).toMatch(new RegExp(`${A} v1:\\S+ {2}No kind, Docs, 31 days`, "u"));
   });
 
+  it.each([["lists none", undefined], ["lists them", "inbox.areas: [No area, Not on the list, All]\n"]])("keeps an area apart from the view's own group of that name when the project %s", async (_how, config) => {
+    const h = createInboxHarness();
+    await h.inbox("project", [labelled(A, "First", { Kind: "Fix", Area: "No area" }), labelled(B, "Second", { Kind: "Fix" }), labelled(C, "Third", { Kind: "Fix", Area: "Not on the list" }),
+      labelled(D, "Fourth", { Kind: "Fix", Area: "All" })].join("\n\n"));
+    const { stdout } = await run(h.context, {}, config);
+    for (const id of [A, B, C, D]) expect(stdout.split(id), id).toHaveLength(2);
+    const rows = stdout.split("\n\n")[1]?.split("\n").slice(2).map(line => line.trim().replace(/ {2,}/gu, " | "));
+    expect(rows?.sort()).toEqual(["\"All\" | 1 (31d) | 1 (31d)", "\"No area\" | 1 (31d) | 1 (31d)", "\"Not on the list\" | 1 (31d) | 1 (31d)", "All | 4 (31d) | 4 (31d)", "No area | 1 (31d) | 1 (31d)"].sort());
+  });
+
   it("groups by kind and by the areas entries carry when the project lists none", async () => {
     const h = createInboxHarness();
     await h.inbox("project", [labelled(A, "First", { Kind: "Improve", Area: "Storage" }), labelled(B, "Second", { Kind: "Spike" }), labelled(C, "Third"),

@@ -6,7 +6,7 @@ import { writeEntryFields } from "../store/kinds/entry-fields.js";
 import { maskComments, rejoinEntryList, splitEntryList, type ListEntry, type OutsideEntry } from "../store/concurrency/entries.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import type { StoreRecord } from "../store/read.js";
-import { appendEntry } from "./entry-text.js";
+import { appendEntry, openCommentAt } from "./entry-text.js";
 import { failure, withProvenance } from "./refusals.js";
 import { queueRankAssignments, type QueueReference } from "./queue-ranks.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
@@ -47,13 +47,16 @@ export async function readQueueState(context: InboxContext): Promise<InboxOutcom
 
 const REPAIR = "Read the queue with `arc errand queue --json`, then replace it with `arc errand queue set`, passing that refusal's `foundVersion` as `expectedVersion`. "
   + "No member of a damaged queue counts as already there, so give each one its entry's `version`, as `arc inbox <personal|project> --json` lists it, as the member's `expectedVersion`. "
-  + "If the refusal lists `conflicts`, name every one's `id` in `settles`.";
+  + "If the refusal lists `conflicts`, name in `settles` the `id` of each one that the queue's owner has settled. The set refuses while any other is open.";
 
-/** read the members a queue's text holds, in rank order
+/** read the members a queue's text holds, in rank order. a comment that is never closed hides whatever follows it, members
+ * included, so a text that has one gives none.
  * @param content - the whole document
  * @returns every member, or the first defect with its repair
  */
 export function parseQueueMembers(content: string): InboxOutcome<StoredQueueMember[]> {
+  const open = openCommentAt(content);
+  if (open !== null) return failure("record-malformed", `The queue opens a comment and never closes it, which hides what follows it: ${content.slice(open).split(/\r?\n/u)[0] ?? ""}`, REPAIR);
   const parsed = parseEntryList(content, "personal/errand-queue");
   if (!parsed.success) return failure("record-malformed", parsed.error, REPAIR);
   const members: StoredQueueMember[] = [];
@@ -67,7 +70,8 @@ export function parseQueueMembers(content: string): InboxOutcome<StoredQueueMemb
   return { status: "ok", result: members.sort(compareQueueMembers) };
 }
 
-/** reassign minimal ranks and render the requested set while retaining unmodified entry bytes
+/** reassign minimal ranks and render the requested set while retaining unmodified entry bytes. a comment that the text
+ * around the members never closes is closed at its end, so that it hides none of them.
  * @param state - existing queue at its observed record version
  * @param desired - requested whole-queue order
  * @param titles - titles to write, keyed by qualified inbox ID; a member without one keeps the title it has
@@ -92,6 +96,7 @@ export function renderQueueSet(state: QueueState, desired: readonly QueueReferen
     const selected = part.id === undefined || !previous.has(part.id) ? undefined : byId.get(part.id);
     return selected === undefined ? [] : [{ ...part, bytes: selected.raw }];
   }) });
+  if (openCommentAt(content) !== null) content = `${content.trimEnd()} -->\n`;
   for (const member of members) if (!previous.has(member.id)) content = appendEntry(content, "Queue", member.raw);
   return { content, members: members.sort(compareQueueMembers) };
 }

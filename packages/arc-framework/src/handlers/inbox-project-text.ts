@@ -6,7 +6,7 @@ import { describeAge, entryLines, NO_KIND, WIDTH, wrap } from "./inbox-entry-tex
 
 /** ARC's own kinds, in the order the view gives them */
 const KINDS = ["Fix", "Improve", "Find out", "Decide"];
-const OTHER_KIND = "Other kind", NO_AREA = "No area", UNLISTED = "Not on the list";
+const OTHER_KIND = "Other kind", NO_AREA = "No area", UNLISTED = "Not on the list", ALL = "All";
 
 interface Group { readonly label: string; readonly entries: readonly ProjectEntry[] }
 
@@ -61,13 +61,16 @@ function groupEntries(entries: readonly ProjectEntry[], areas: readonly string[]
     .map(group => ({ ...group, label: group.label === NO_AREA ? label : `${label}, ${group.label}` })));
 }
 
-/** the areas in the project's own order, or by name when it keeps no list, and then what has none on it */
+/** the areas in the project's own order, or by name when it keeps no list, and then what has none on it. an area with the
+ * name of one of the view's own rows is given in quotes, to tell the two apart. */
 function groupByArea(entries: readonly ProjectEntry[], areas: readonly string[]): Group[] {
   const carried = [...new Set(entries.flatMap(({ fields }) => fields.Area ?? []))];
   const known = areas.length > 0 ? areas : carried.sort((one, other) => one.localeCompare(other));
-  const labelOf = ({ fields: { Area } }: ProjectEntry): string => Area === undefined ? NO_AREA : known.includes(Area) ? Area : UNLISTED;
-  return groupsOf(entries, [...known, UNLISTED, NO_AREA], labelOf);
+  const labelOf = ({ fields: { Area } }: ProjectEntry): string => Area === undefined ? NO_AREA : known.includes(Area) ? areaLabel(Area) : UNLISTED;
+  return groupsOf(entries, [...known.map(areaLabel), UNLISTED, NO_AREA], labelOf);
 }
+
+function areaLabel(area: string): string { return [NO_AREA, UNLISTED, ALL].includes(area) ? `"${area}"` : area; }
 
 /** ARC's kinds first, then any other, then the entries without one */
 function kindsIn(entries: readonly ProjectEntry[], labelOf: (entry: ProjectEntry) => string): Group[] {
@@ -81,7 +84,7 @@ function groupsOf(entries: readonly ProjectEntry[], labels: readonly string[], l
 
 /** a row for each area and a column for each kind, every cell with its count and the age of its oldest entry */
 function countLines(entries: readonly ProjectEntry[], areas: readonly string[]): string[] {
-  const columns = [...kindsIn(entries, columnOf), { label: "All", entries }], rows = [...groupByArea(entries, areas), { label: "All", entries }];
+  const columns = [...kindsIn(entries, columnOf), { label: ALL, entries }], rows = [...groupByArea(entries, areas), { label: ALL, entries }];
   const cells = rows.map(row => columns.map(column => countCell(row.entries.filter(entry => column.entries.includes(entry)))));
   const widths = columns.map(({ label }, index) => Math.max(...[label, ...cells.map(row => row[index] ?? "")].map(displayWidth)) + 2);
   // the counts always fit, so a long area gives way to them

@@ -1,7 +1,9 @@
 /** Survivor carries preserve other writers, use citing entries where replacement is forbidden, and stay atomic. */
 import { describe, expect, it } from "vitest";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
-import { carryRequest } from "../../../helpers/inbox-route.js";
+import { carryRequest, listed, moveRequest, saveLateEdit, saveList } from "../../../helpers/inbox-route.js";
+import { inPrimaryCheckout } from "../../../helpers/inbox-triage.js";
+import { partialErrandMarker } from "../../../helpers/primary-checkout-markers.js";
 import { success } from "../../../helpers/store/suite-tools.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
@@ -90,6 +92,28 @@ describe("survivor carry boundaries", () => {
     const home = await listInbox({ list: "personal" }, h.context);
     expect(home).toMatchObject({ entries: [{ id: "12345678", title, held: true, fields: { Created: "2026-01-01" }, raw: expect.stringContaining(`### [x] **${title}**`) }] });
     if (home.state !== "refused") { expect(home.entries[0]?.raw).toContain("<!-- Keep this comment. -->"); expect(home.entries[0]?.raw).toContain("Surviving prose"); }
+  });
+  it("leaves a copy whose open comment hides other entries, and replaces it once that comment is closed", async () => {
+    const { h, target, input } = await racedSurvivor(), reference = recordReferences["work-item/inbound"](target.reference.owner), hidden = entry("87654321", "Hidden");
+    const before = await saveList(h.context.store, reference, content => `${content.trimEnd()} <!-- never closed\n\n${hidden}\n`);
+    expect(await routeEntry(await carryRequest(h.context, { ...input, entryId: "12345678" }), h.context)).toMatchObject({ state: "refused", code: "invalid-text",
+      reason: expect.stringContaining(`${input.to}:12345678 opens a comment and never closes it`) });
+    expect(success(await h.context.store.read({ reference })).content).toBe(before.content);
+    expect(await listed(h.context, "personal")).toMatchObject([{ raw: expect.stringContaining("New survivor prose") }]);
+    await saveList(h.context.store, reference, content => content.replace("never closed", "now closed -->"));
+    expect(await routeEntry(await carryRequest(h.context, { ...input, entryId: "12345678" }), h.context)).toMatchObject({ state: "routed", carried: "replaced" });
+    expect(await listed(h.context, input.to)).toMatchObject([{ id: "12345678", raw: expect.stringContaining("New survivor prose") }, { id: "87654321", raw: hidden }]);
+  });
+  it("leaves a copy that a partial Errand works on, with that Errand's name, until the Errand is gone", async () => {
+    const h = createInboxHarness(), saved = await h.inbox("personal"); await h.inbox("project", "");
+    expect(await routeEntry(await moveRequest(h.context, "personal", "12345678", "project"), h.context)).toMatchObject({ state: "routed" });
+    await saveLateEdit(h.context.store, saved, content => content.replace("Prose", "Late edit"));
+    const [copy] = await listed(h.context, "project"), carry = await carryRequest(h.context, { ...await moveRequest(h.context, "personal", "12345678", "project"), entryId: "12345678" });
+    const before = [await listed(h.context, "personal"), await listed(h.context, "project")];
+    const working = await inPrimaryCheckout(h.context, partialErrandMarker("small-fix", { originEntry: "project:12345678", originEntryVersion: copy?.version ?? "" }));
+    expect(await routeEntry(carry, working)).toMatchObject({ state: "refused", code: "entry-in-flight", errand: "small-fix", reason: expect.stringContaining("project:12345678") });
+    expect([await listed(h.context, "personal"), await listed(h.context, "project")]).toEqual(before);
+    expect(await routeEntry(carry, await inPrimaryCheckout(h.context))).toMatchObject({ state: "routed", carried: "replaced" });
   });
   it("inserts a citing entry into another person's started work unit", async () => {
     const { h, target, input, row } = await racedSurvivor("someone-else");

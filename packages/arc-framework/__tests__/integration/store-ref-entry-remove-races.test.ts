@@ -2,7 +2,7 @@
 import { rm, writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { editEntries } from "../../src/lib/inbox/edit.js";
-import { appendEntry } from "../../src/lib/inbox/entry-text.js";
+import { appendEntry, withoutEntry } from "../../src/lib/inbox/entry-text.js";
 import { prepareErrandAdoption } from "../../src/lib/inbox/errand-adoption.js";
 import { prepareErrandReturn } from "../../src/lib/inbox/errand-return.js";
 import { removePartialOrigin } from "../../src/lib/inbox/partial-origin.js";
@@ -12,7 +12,7 @@ import { routeEntry } from "../../src/lib/inbox/route.js";
 import type { InboxContext } from "../../src/lib/inbox/types.js";
 import { resolveWorktreeMarkerPath, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
-import { sameReference } from "../../src/lib/store/identity.js";
+import { recordReferences, sameReference } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
 import type { Store } from "../../src/lib/store/contract.js";
@@ -213,6 +213,41 @@ describe("a change to the entry that stays, after a removal's check", () => {
         expect(await removeEntries([{ ...removal, ...await keeping(h.context, "project", three) }], h.context), "named where it is now").toMatchObject({ entries: [{ outcome: "removed" }] });
       } };
     });
+  });
+});
+
+describe("an entry that stays, back in its list only while a removal reads its records", () => {
+  /** let another session write once the first reading of a list is in, before the command can read that list again */
+  function afterFirstReading(store: Store, kind: string, rival: () => Promise<unknown>): Store {
+    let read = false;
+    async function then<T>(asked: string | undefined, reading: Promise<T>): Promise<T> {
+      const result = await reading;
+      if (asked === kind && !read) { read = true; await rival(); }
+      return result;
+    }
+    return new Proxy(store, { get(target, key) {
+      if (key === "read") return (input: Parameters<Store["read"]>[0]) => then(input.reference.kind, target.read(input));
+      if (key === "list") return (input: Parameters<Store["list"]>[0]) => then(input.kind, target.list(input));
+      return Reflect.get(target, key, target) as unknown;
+    } });
+  }
+
+  it.each(["the project inbox", "a design unit's list under two names"])("is judged from the copy that the other entry is removed from, in %s", async where => {
+    const h = await createInboxRaceHarness(), entries = `${entry(one, "One")}\n\n${entry(two, "Two")}`;
+    const place = where === "the project inbox" ? { list: "project", keeper: "project", reference: (await h.inbox("project", entries)).reference } : await (async () => {
+      const { reference: { owner } } = await h.workUnit("target", "test-user", "active", entries);
+      if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design unit with a UID");
+      return { list: owner.name, keeper: owner.uid, reference: recordReferences["work-item/inbound"](owner) };
+    })(), { list, reference } = place;
+    const kind = reference.kind === "project-inbox/inbox" ? reference.kind : "work-item/inbound";
+    const removal = await removalOf(h.context, list, one, { ...same, ...await keeping(h.context, place.keeper, two) });
+    const both = success(await h.other.read({ reference })).content, alone = withoutEntry(both, kind, two);
+    await saveList(h.other, reference, () => alone);
+    const { writes, context } = raced(h, { rival: () => saveList(h.other, reference, () => alone) });
+    const store = afterFirstReading(context.store, kind, () => saveList(h.other, reference, () => both));
+    expect(leftIn(await removeEntries([removal], { ...context, store }))).toMatchObject({ id: one, code: "kept-gone" });
+    expect(writes).toEqual([]);
+    expect(await ids(h.context, list)).toContain(one);
   });
 });
 

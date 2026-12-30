@@ -13,6 +13,7 @@ import type { InboxOutcome, InboxRow } from "./types.js";
 
 /** read the parts and write on each what it keeps from the entry they replace: its dates, who captured it and the list it
  * came from. the entry's ID stays on the part that carries it, or on the first when none does, and the others get new ones.
+ * a part may say `Hold` only where it keeps the ID of an entry that did.
  * @param given - the parts' text. comments beside the parts are kept.
  * @param row - the entry to be split
  * @param list - its list, whose IDs the new ones must not repeat
@@ -64,8 +65,9 @@ function writeParts(parts: SplitEntryList["parts"], carrier: string | undefined,
   return { raw: rejoinEntryList({ parts: placed }).slice(start).replace(/(?:\r?\n[ \t]*)+$/u, ""), written };
 }
 
-function writePart(part: ListEntry, id: string, { raw, fields }: InboxRow, kind: EntryKind): string {
+function writePart(part: ListEntry, id: string, { id: original, raw, fields, held }: InboxRow, kind: EntryKind): string {
   const identified = part.id === undefined ? insertEntryId(part, ENTRY_CONFIGS[kind], id) : changeEntryFields(part.bytes, { Id: id });
-  const kept = changeEntryFields(identified, { Created: fields.Created, "Captured by": fields["Captured by"], Reviewed: fields.Reviewed });
+  const kept = changeEntryFields(identified, { Created: fields.Created, "Captured by": fields["Captured by"], Reviewed: fields.Reviewed,
+    ...(held && id === original ? {} : { Hold: undefined }) });
   return writeRoutedFrom(kept, readRoutedFrom(raw));
 }

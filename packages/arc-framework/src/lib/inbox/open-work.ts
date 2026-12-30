@@ -23,6 +23,15 @@ export interface OpenWorkInClone {
   readonly unread: readonly (UnreadWorkItem | UnreadPartialErrand)[];
 }
 
+/** let the checks of one request share a reading of open work, made when the first of them asks
+ * @param store - the store, which may not offer the read
+ */
+export function shareOpenWork<T extends Pick<Store, "openWork">>(store: T): T {
+  let read: ReturnType<NonNullable<Store["openWork"]>> | undefined;
+  return new Proxy(store, { get: (target, key): unknown => key !== "openWork" || target.openWork === undefined ? Reflect.get(target, key)
+    : () => read ??= target.openWork?.() });
+}
+
 /**
  * read all open work once, for a caller to ask about any number of names and IDs
  *

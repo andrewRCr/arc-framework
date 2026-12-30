@@ -6,6 +6,7 @@ import { ENTRY_FIELDS, changeEntryFields, invalidEntryFieldValue, joinEntryText,
 import { openCommentAt } from "./entry-text.js";
 import type { ResolvedEntryList } from "./lists.js";
 import { isSentenceLine } from "./opening.js";
+import { entryDate } from "./pending.js";
 import { failure } from "./refusals.js";
 import type { InboxOutcome } from "./types.js";
 
@@ -96,7 +97,8 @@ export function hasEntryOptions(raw: string, options: EntryOptions, since: strin
   const visible = maskComments(raw);
   if (LABELS.some(({ key, field }) => options[key] !== undefined && readEntryField(visible, field)?.trim() !== maskComments(options[key]).trim())) return false;
   if (options.opening !== undefined && firstSentence(visible) !== maskComments(options.opening).trim()) return false;
-  return options.decided !== true || (readEntryField(visible, "Reviewed") ?? "") >= since;
+  // the field takes any one line, and one that is no date records no day
+  return options.decided !== true || (entryDate({ Reviewed: readEntryField(visible, "Reviewed") ?? "" }) ?? "") >= since;
 }
 
 /** the first line of an entry's text, under its heading and fields */

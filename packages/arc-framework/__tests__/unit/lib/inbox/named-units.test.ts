@@ -53,6 +53,13 @@ it("finds a design unit by a former name, and under either mark, and gives its n
     { name, entries: ["22222222", "33333333", "44444444"], state: "open", items: [{ name }] }]);
 });
 
+it("finds each name that a target field gives, on its own line or the next, with its bullet or without", async () => {
+  const h = createInboxHarness(), { name } = (await unit(h, "target", { state: "Active" })).owner;
+  const lines = [`- _WU_Target:_ \`${name}\``, `- _WU_Target:_\n  \`${name}\``, `_WU_Target:_ \`${name} (planned)\``, `- WU_Target: ${name}\n- WU_Target: never-was`];
+  await h.inbox("personal", lines.map((line, index) => entry(String(index + 1).repeat(8), `Concern ${index}`).replace("- _Id:_", `${line}\n- _Id:_`)).join("\n\n"));
+  expect((await triage(h.context)).units).toMatchObject([{ name, entries: ["11111111", "22222222", "33333333", "44444444"], state: "open" }, { name: "never-was", entries: ["44444444"], state: "not-open" }]);
+});
+
 it("reports an ended design unit and a name nothing has as not open", async () => {
   const h = createInboxHarness();
   const ended = await unit(h, "ended", { state: "Shipped" }, { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q1") });

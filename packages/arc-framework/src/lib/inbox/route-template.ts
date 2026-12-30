@@ -59,7 +59,9 @@ function entryTemplate(kind: EntryKind, section: string): Omit<RouteTemplate, "d
   const target = kind === "personal/inbox" && section === "Work Unit";
   const sorted = kind === "project-inbox/inbox" ? SORTING_LINES.filter(({ field }) => admitted.includes(field)) : null;
   const uses: [EntryField, EntryTemplateField["use"]][] = [["Id", "stamped"]];
-  if (admitted.includes("Created") && kind !== "work-item/description") uses.push(["Created", "stamped"]);
+  if (admitted.includes("Created")) uses.push(["Created", "stamped"]);
+  // whose a personal inbox is already says who captured its entries
+  if (kind !== "personal/inbox" && admitted.includes("Captured by")) uses.push(["Captured by", "stamped"]);
   if (target) uses.push(["WU_Target", "required"]);
   if (errand) uses.push(["Remind", "optional"]);
   else if (admitted.includes("Shapes")) uses.push(["Shapes", "optional"]);

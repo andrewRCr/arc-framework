@@ -6,10 +6,11 @@ import { leaveInFlight, readInFlight, unreadInFlight } from "./in-flight-check.j
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import type { EntryVerdict, LeftVerdict } from "./left-entry.js";
 import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
-import { findNamedEntry } from "./named-entry.js";
+import { findNamedEntry, type ReceiptReader } from "./named-entry.js";
 import { readQueueConflicts, type QueueConflict } from "./queue-conflicts.js";
 import type { QueueReference } from "./queue-ranks.js";
 import { readQueueRecord, renderQueueSet, type QueueRecord, type QueueState, type StoredQueueMember } from "./queue-storage.js";
+import { readRoutingReceipts } from "./receipts.js";
 import { failure } from "./refusals.js";
 import type { InboxContext, InboxOutcome, InboxRefusal, InboxWarning } from "./types.js";
 
@@ -19,7 +20,7 @@ export interface JoiningReference extends QueueReference { expectedVersion?: str
 export interface QueueReplacement { members: readonly JoiningReference[]; expectedVersion: string | null; settles?: readonly string[] | undefined }
 
 /** every record a set is decided from; only the inboxes that members join from are read */
-interface QueueSetRecords { queue: QueueState; inboxes: ReadonlyMap<string, ResolvedEntryList>; partial: PartialErrandRead }
+interface QueueSetRecords { queue: QueueState; inboxes: ReadonlyMap<string, ResolvedEntryList>; partial: PartialErrandRead; receipts: ReceiptReader }
 /** a member that may be written, with its entry's title when it joins */
 interface JudgedMember { reference: QueueReference; title: string | null }
 interface PlannedQueue { members: StoredQueueMember[]; warnings: InboxWarning[] }
@@ -69,7 +70,8 @@ async function readSetRecords({ members, expectedVersion, settles = [] }: QueueR
     inboxes.set(inbox, list.result);
   }
   const partial: PartialErrandRead = joining.length === 0 ? { kind: "none" } : await readInFlight(context);
-  return { status: "ok", result: { records: { queue, inboxes, partial }, observed: [queue, ...[...inboxes.values()].flatMap(listRecords)] } };
+  let receipts: ReturnType<ReceiptReader> | undefined;
+  return { status: "ok", result: { records: { queue, inboxes, partial, receipts: () => receipts ??= readRoutingReceipts(context) }, observed: [queue, ...[...inboxes.values()].flatMap(listRecords)] } };
 }
 
 /** a set settles every open conflict, so it names each one, and each it names is still open and can be read */
@@ -94,17 +96,17 @@ function isMember({ members }: QueueState, { inbox, id }: QueueReference): boole
 }
 
 /** a member already there stays as it is, whatever has become of its entry; one that joins needs its entry as it was seen */
-async function judgeMember({ inbox, id, expectedVersion }: JoiningReference, { queue, inboxes, partial }: QueueSetRecords,
+async function judgeMember({ inbox, id, expectedVersion }: JoiningReference, { queue, inboxes, partial, receipts }: QueueSetRecords,
   context: InboxContext): Promise<EntryVerdict<JudgedMember>> {
   const reference = { inbox, id }, list = inboxes.get(inbox);
   if (isMember(queue, reference) || list === undefined) return { status: "ok", result: { reference, title: null } };
   if (expectedVersion === undefined) return failure("invalid-input", `Entry ${inbox}:${id} joins the queue without the version it was seen at.`,
     `List it with \`arc inbox ${inbox} --json\`, and give its \`version\` as the member's \`expectedVersion\`.`);
-  const entry = { list: inbox, id, expectedVersion }, found = await findNamedEntry(entry, list, context);
+  const entry = { list: inbox, id, expectedVersion }, found = await findNamedEntry(entry, list, context, receipts);
   if (found.status === "refused") return forQueue(found);
   const inFlight = leaveInFlight(entry, { row: found.result, inbox }, partial);
   if (inFlight !== null) return inFlight;
-  const settled = await judgeCameBack(entry, found.result, list, context);
+  const settled = await judgeCameBack(entry, found.result, list, context, receipts);
   return settled.status === "refused" ? settled : { status: "ok", result: { reference, title: settled.result.title } };
 }
 

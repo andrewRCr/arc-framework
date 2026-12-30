@@ -186,6 +186,16 @@ describe("a move that is asked for again", () => {
     expect((await listed(h.context, "project")).find(({ id }) => id === one)).not.toEqual(after.find(({ id }) => id === one));
   });
 
+  it.each(["never", "2026-99-99"])("leaves the entry with its home when it asks for a decision and the entry says it was reviewed on %s", async reviewed => {
+    const { h, personal } = await inboxes();
+    await saveList(h.context.store, personal.reference, content => content.replace(`- _Id:_ \`${one}\``, `- _Reviewed:_ \`${reviewed}\`\n- _Id:_ \`${one}\``));
+    const request = await moveRequest(h.context, "personal", one, "project");
+    expect(await routeEntry(request, h.context)).toMatchObject({ state: "routed" });
+    expect(await routeEntry({ ...request, options: { decided: true } }, h.context)).toMatchObject({ state: "refused", code: "entry-gone", home: { list: "project" } });
+    expect(await routeEntry(await moveRequest(h.context, "project", one, "project", { options: { decided: true } }), h.context)).toMatchObject({ state: "routed" });
+    expect(await routeEntry({ ...request, options: { decided: true } }, h.context), "once the answer is recorded").toMatchObject({ state: "already-home" });
+  });
+
   it("leaves the entry with its home when it asks for a decision the first run did not record, or for another section", async () => {
     const { h } = await inboxes(), plain = await moveRequest(h.context, "personal", one, "project");
     expect(await routeEntry(plain, h.context)).toMatchObject({ state: "routed" });

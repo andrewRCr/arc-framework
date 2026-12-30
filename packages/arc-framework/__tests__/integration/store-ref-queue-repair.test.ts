@@ -54,7 +54,12 @@ describe("a damaged queue", () => {
   it.each([["a rank that is none", (content: string) => content.replace(/- _Rank:_ `[^`]+`/u, "- _Rank:_ `bad rank`")],
     ["two members of one ID", (content: string) => content.replace(two, one)],
     ["a member of no inbox", (content: string) => content.replace("- _Inbox:_ `personal`\n", "")],
-    ["a member without an ID", (content: string) => content.replace(`- _Id:_ \`${two}\``, "")]] as const)("with %s is repaired by following its refusal as printed", async (_damage, change) => {
+    ["a member without an ID", (content: string) => content.replace(`- _Id:_ \`${two}\``, "")],
+    ["a comment that is never closed before its members", (content: string) => content.replace("## Queue\n", "## Queue\n\n<!-- unfinished\n")],
+    ["a comment that is never closed before its heading", (content: string) => `<!-- unfinished\n${content}`],
+    ["a comment that is never closed after a rank that is none", (content: string) => `${content.replace(/- _Rank:_ `[^`]+`/u, "- _Rank:_ `bad rank`")}\n<!-- unfinished\n`],
+    ["a comment that is never closed after its members", (content: string) => `${content}\n<!-- unfinished\n`],
+    ["a comment that is never closed in a section after it", (content: string) => `${content}\n## Notes\n\n<!-- unfinished\n`]] as const)("with %s is repaired by following its refusal as printed", async (_damage, change) => {
     const h = await threeQueued();
     await plantQueue(h, content => NOTE + change(content));
     const refused = await listedRefusal(h.context);

@@ -2,19 +2,22 @@
  * moves them */
 import { decomposeReadCache } from "../decompose/read-cache.js";
 import { localCalendarDate } from "../local-calendar-date.js";
+import { sameReference } from "../store/identity.js";
 import { acceptsEntries, destinationSection, mayRemoveEntry } from "./admission.js";
-import { findCameBack } from "./came-back.js";
+import { findCameBack, type CameBack } from "./came-back.js";
 import { entryConflictRefusal } from "./conflicts.js";
-import { listRecords, type InboxDecision } from "./decision.js";
+import { listRecords, type InboxDecision, type LeftEntry } from "./decision.js";
 import { hasEntryOptions, keepsEntryOptions, readEntryOptions, type EntryOptions } from "./entry-options.js";
 import { leaveInFlight, readInFlight, unreadInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import { entryGone, entryQueued, type EntryVerdict, type LeftVerdict } from "./left-entry.js";
+import type { DraftRow } from "./list-draft.js";
 import { rowsInList } from "./listing.js";
 import type { ResolvedEntryList } from "./lists.js";
 import { findEntryPlace, findNamedEntry, type ReceiptReader } from "./named-entry.js";
 import { listsRead, readNamedLists, refuseRepeatedEntry, type NamedLists } from "./named-lists.js";
 import { prepareReceiptRemovals } from "./old-receipts.js";
+import { shareOpenWork } from "./open-work.js";
 import { readQueueState, type QueueState } from "./queue-storage.js";
 import { latestReceiptFrom, listCoordinate, readSavedReceipts, sameRoutingList, type SavedReceipt } from "./receipts.js";
 import { placeMoves, type MoveRequest, type PlacedEntry, type ReadyMove } from "./route-place.js";
@@ -26,8 +29,11 @@ import { warnOfWaits } from "./wait-warnings.js";
 interface MoveRecords { lists: NamedLists; queue: InboxOutcome<QueueState> | null; partial: PartialErrandRead;
   receipts: ReceiptReader; savedReceipts: () => Promise<InboxOutcome<SavedReceipt[]>>; context: InboxContext }
 
-/** an entry that may leave its list, or one that an earlier run of the same request moved */
-type JudgedMove = { kind: "ready"; move: ReadyMove } | { kind: "already-home"; request: MoveRequest; entry: InboxRow; destination: ResolvedEntryList };
+/** a move that an earlier run of the same request made, on the day `movedOn`. it is left as `missing` says when its
+ * destination no longer holds the entry, and as `unlike` says when the entry there lacks something this request asks for. */
+interface RepeatedMove { kind: "repeat"; request: MoveRequest; options: EntryOptions; destination: ResolvedEntryList; movedOn: string; missing: LeftVerdict; unlike: LeftVerdict }
+/** an entry that may leave its list, or one that has left it already */
+type JudgedMove = { kind: "ready"; move: ReadyMove } | RepeatedMove;
 
 /** what became of an entry that was not left */
 export type MovedEntry = PlacedEntry & { state: "routed" | "already-home" };
@@ -48,25 +54,38 @@ export function moveDecision(requests: readonly MoveRequest[], context: InboxCon
       const receipts = moves.length === 0 ? { status: "ok" as const, result: [] } : await records.savedReceipts();
       if (receipts.status === "refused") return receipts;
       const now = context.now(), dated = { ...records.context, now: () => now };
-      const { writes, placed, left } = await placeMoves(moves, receipts.result.map(({ receipt }) => receipt), dated);
+      const { writes, placed, left, rowsIn } = await placeMoves(moves, receipts.result.map(({ receipt }) => receipt), dated);
       const old = await prepareReceiptRemovals(writes, receipts.result, dated), unread = unreadInFlight(records.partial);
       const moved = new Map<MoveRequest, MovedEntry>([...placed].map(([{ request }, entry]) => [request, { ...entry, state: "routed" }]));
       const waits = await warnOfWaits([...placed].map(([{ request, options }, { entryId }]) => ({ list: request.to, id: entryId, line: options.waitsOn })), dated);
-      for (const verdict of judged) if (verdict.kind === "already-home") moved.set(verdict.request, alreadyHome(verdict));
-      return { status: "ok", result: { writes: [...writes, ...old], left: left.map(({ move, refusal }) => ({ entry: move.request, refusal })),
+      const gone: LeftEntry<MoveRequest>[] = [];
+      for (const repeat of judged) {
+        if (repeat.kind === "ready") continue;
+        // another move of the request may have taken the entry on, or changed it
+        const settled = settleRepeat(repeat, rowsIn(repeat.destination));
+        if (settled.status === "refused") gone.push({ entry: repeat.request, refusal: settled.refusal });
+        else moved.set(repeat.request, settled.result);
+      }
+      return { status: "ok", result: { writes: [...writes, ...old], left: [...left.map(({ move, refusal }) => ({ entry: move.request, refusal })), ...gone],
         result: { moved, warnings: [...(writes.length === 0 || unread === null ? [] : [unread]), ...waits] } } };
     },
   };
 }
 
-function alreadyHome({ entry, destination }: Extract<JudgedMove, { kind: "already-home" }>): MovedEntry {
-  return { state: "already-home", entryId: entry.id, version: entry.version, destination: listCoordinate(destination, entry.section) };
+/** judge a repeat by what its destination holds: it is done only when the entry there, or one that joined it with an edit,
+ * has all that the request asks for */
+function settleRepeat({ request, options, destination, movedOn, missing, unlike }: RepeatedMove, there: readonly DraftRow[]): EntryVerdict<MovedEntry> {
+  const copy = there.find(({ id }) => id === request.id);
+  if (copy === undefined) return missing;
+  const done = [copy, ...there.filter(({ fields }) => fields.Cites === copy.id)]
+    .find(row => (request.section === undefined || row.section === request.section) && hasEntryOptions(row.raw, options, movedOn));
+  return done === undefined ? unlike : { status: "ok", result: { state: "already-home", entryId: done.id, version: done.version, destination: listCoordinate(destination, done.section) } };
 }
 
 /** read the lists the moves name, and refuse a request that names one entry twice. a list or a queue that cannot be read is
  * no refusal here: it leaves only its own entries. */
 async function readMoveRecords(requests: readonly MoveRequest[], context: InboxContext): ReturnType<InboxDecision<MoveRequest, MoveRecords, JudgedMove, MovedEntries>["read"]> {
-  const reading: InboxContext = { ...context, store: decomposeReadCache(context.store) };
+  const reading: InboxContext = { ...context, store: shareOpenWork(decomposeReadCache(context.store)) };
   const lists = await readNamedLists(requests.flatMap(({ list, to }) => [to, list]), reading);
   const repeated = refuseRepeatedEntry(requests, lists);
   if (repeated !== null) return repeated;
@@ -103,12 +122,19 @@ async function judgeMove(request: MoveRequest, records: MoveRecords): Promise<En
   const entry = found.result, stays = mayLeave(request, entry, source.result, { queue: held?.result ?? null, partial: records.partial, identity: context.identity });
   if (stays !== null) return stays;
   const back = await findCameBack(entry, source.result, context, receipts);
-  return back.status === "refused" ? back : { status: "ok", result: { kind: "ready",
+  if (back.status === "refused") return back;
+  const works = back.result === null ? null : leaveCopyInFlight(request, back.result, destination.result, place.result.there, records.partial);
+  return works ?? { status: "ok", result: { kind: "ready",
     move: { request, source: source.result, destination: destination.result, entry, section: place.result.section, options: options.result, back: back.result } } };
 }
 
-/** an entry that is gone from its source may be at its destination because an earlier run of this request moved it. it is
- * done only when the entry there, or one that joined it with an edit, has all that this request asks for. */
+/** why the copy that a late edit is to replace, at the version compared, may not be written now, or null when it may */
+function leaveCopyInFlight({ to, id, homeVersion }: MoveRequest, back: CameBack, destination: ResolvedEntryList, there: readonly InboxRow[], partial: PartialErrandRead): LeftVerdict | null {
+  const copy = sameReference(back.home.reference, destination.reference) ? there.find(row => row.id === id && row.version === homeVersion) : undefined;
+  return copy === undefined ? null : leaveInFlight({ list: to, id }, { row: copy, inbox: destination.inbox }, partial);
+}
+
+/** an entry that is gone from its source may be at its destination because an earlier run of this request moved it */
 async function judgeRepeat({ request, options, source, destination }: Pick<ReadyMove, "request" | "options" | "source" | "destination">, found: LeftVerdict,
   there: readonly InboxRow[], { receipts, context }: MoveRecords): Promise<EntryVerdict<JudgedMove>> {
   const copy = there.find(({ id }) => id === request.id);
@@ -117,11 +143,10 @@ async function judgeRepeat({ request, options, source, destination }: Pick<Ready
   if (read.status === "refused") return read;
   const from = listCoordinate(source), latest = latestReceiptFrom(read.result, copy.id, from);
   if (latest === null || !sameRoutingList(latest.source, from) || !sameRoutingList(latest.destination, listCoordinate(destination))) return found;
-  const movedOn = localCalendarDate(new Date(latest.time));
-  const done = [copy, ...there.filter(({ fields }) => fields.Cites === copy.id)]
-    .find(row => (request.section === undefined || row.section === request.section) && hasEntryOptions(row.raw, options, movedOn));
-  if (done !== undefined) return { status: "ok", result: { kind: "already-home", request, entry: done, destination } };
-  return entryGone(request, (await findEntryPlace(latest.destination, context, destination)).place);
+  const repeat: RepeatedMove = { kind: "repeat", request, options, destination, movedOn: localCalendarDate(new Date(latest.time)),
+    missing: found, unlike: entryGone(request, (await findEntryPlace(latest.destination, context, destination)).place) };
+  const settled = settleRepeat(repeat, there);
+  return settled.status === "refused" ? settled : { status: "ok", result: repeat };
 }
 
 /** whether the destination takes the entry now, with what is asked for, in which section, and what it holds already */
