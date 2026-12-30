@@ -4556,7 +4556,12 @@ On Windows, `arc health` can report nearly every ARC file as modified when nobod
 ### `[ ]` **Stop `arc update` from putting a conflict in a config installed before August 11**
 
 - _Created:_ `2026-12-29`
+- _Kind:_ `Decide`
+- _Area:_ `Setup and config`
 - _Id:_ `4fe047ab`
+
+Someone updating a project set up before August 11 gets a conflict marker in its ARC config, even if nobody edited that
+file.
 
 - _Observation:_ on August 11 two size settings, `changeset.advisory_threshold_lines` and
   `changeset.advisory_threshold_files`, joined `arc-config.yml`. For an older config, `arc update` adds them to its
@@ -4571,10 +4576,6 @@ On Windows, `arc health` can report nearly every ARC file as modified when nobod
 
 - _Files:_ `packages/arc-framework/src/commands/update.ts`,
   `packages/arc-framework/__tests__/integration/update.test.ts`
-
-- _Kind:_ Decide
-
-- _Area:_ Setup and config
 
 ### `[ ]` **Keep bash's own job-control message out of what the anchored test helpers read as JSON**
 
