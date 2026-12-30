@@ -376,9 +376,9 @@ Prerequisites) is one of them.
   names no head and still stands after a base merge that the merge command makes (D3.11).
 - **A word counts only in the clone that wrote it,** and only while every word and ending in the log is that clone's
   own. Each names its clone by the ID a grant uses (`getOrCreateMachineId`, D2.3). A word has nothing like the move of a
-  run. ARC keeps that ID for an identity in a clone and not for the clone alone (`machineIdPath`), so D2.3 and Task 1.6
-  are corrected to say so. Under another identity the same clone reads as another one, which refuses and offers the
-  move.
+  run. ARC keeps that ID for an identity in a clone and not for the clone alone (`machineIdPath`), and linked worktrees
+  share it for one identity. D2.3 and Task 1.6 leave the identity out, and the amendment adds it: under another identity
+  the same clone counts as another one, which refuses and offers the move.
 - **An act entry names a generation or a word, never both** (D2.4, D2.5; Tasks 1.3 and 3.1). For a merge given ahead it
   also holds the evidence, a verdict with one ID or count for each condition and never a list. Composed in full that is
   about 1,400 characters, and about 1,600 with a base branch name of 244, inside the limit of 2,000.
@@ -398,10 +398,11 @@ Prerequisites) is one of them.
   the host's merge policy, the paths and the size are each compared with what the person was shown. A path counts where
   the change adds, changes or removes a file, a rename at both ends, and a copy's unchanged source does not. The review
   condition is five things: review is on for the project, a complete pass covers the head, that pass's terms ask for no
-  further pass, the response to every look with findings is settled, and no accepted stop stands in place of a pass. The
-  closure's own answer is not enough, since with no review source configured it still credits a recorded pass and raises
-  no blocker (`owedPassBlockers`). D3.11 is stricter, since any look with findings brings the merge ask. The conditions
-  about the word itself are the first step's alone.
+  further pass, every look with findings that review counts for this merge is settled (`reviewOutcomeIsSettled`), and no
+  accepted stop stands in place of a pass. A look counts only where a launch names it. The closure's own answer is not
+  enough: with no review source configured it still credits a recorded pass and raises no blocker (`owedPassBlockers`),
+  and it asks less of a response than settlement does (`responseBlockers`). D3.11 is stricter, since any look with
+  findings brings the merge ask. The conditions about the word itself are the first step's alone.
 - **Where a project has named no path list, no merge given ahead passes,** with a queue or without. An empty list counts
   as named, and ARC ships none. So the queue's confirmation offers no merge there (D2.8, D3.11; Task 5.5), which is part
   of the cut below.
@@ -412,19 +413,25 @@ Prerequisites) is one of them.
 - **The host's rules must require a check on the base branch,** and every check they require has passed at the head by
   the host's verdict. At least one has run and succeeded there, so a change whose required checks were all skipped takes
   the merge ask. So the queue's confirmation reads the host, and offers no merge where no check is required or the host
-  cannot be read (D2.8, D3.11). These and the path list narrow what a merge given with a queue reaches, so they are
-  asked as one cut.
+  cannot be read (D2.8, D3.11). These, the path list and the rule on read sources narrow what a merge given with a queue
+  reaches, so they are asked as one cut.
 - **The size is counted one way everywhere:** what `resolveChangeStats` counts from the head's merge base with the base
   branch to the head. The merge's own count decides, whatever an ask or a confirmation showed.
 - **The merge command goes by the log only on a whole read, and halts otherwise.** This fetch reconciled the log with
-  the remote this clone publishes its state to, or the clone has neither that nor one it reads state from. A clone that
-  only reads one takes the merge ask and no halt, since nothing there reaches its log, and the store's `no-remote` does
-  not tell the two apart (`resolveFirstDesignation`). No conflict on the log is open. Every entry can be read
-  (`readEntryList` sets the others aside as malformed) and is of a type and fields this build knows. And every ending a
-  word lists is there, which is the first step's alone. It is this spec's own rule that an unreadable, missing or
-  conflicting state releases nothing (§ Authority and trust), so a merge given with a queue takes it too, as a stall
-  that ends nothing (D3.11). Its fetch narrows the window D2.11 states for a merge. Today's parser reports nothing about
-  an entry of an unknown type (`parseEntryList`), and Task 1.3's reader has no test yet for any of these.
+  the one remote this clone publishes its state to, or the clone uses no state remote. No conflict on the log is open.
+  Every entry can be read (`readEntryList` sets the others aside as malformed) and is of a type and fields this build
+  knows. And every ending a word lists is there, which is the first step's alone. It is this spec's own rule that an
+  unreadable, missing or conflicting state releases nothing (§ Authority and trust), so a merge given with a queue takes
+  it too, as a stall that ends nothing (D3.11). Its fetch narrows the window D2.11 states for a merge. Today's parser
+  reports nothing about an entry of an unknown type (`parseEntryList`), and Task 1.3's reader has no test yet for any of
+  these.
+- **A clone that reads state from anywhere but its own publisher takes no merge given ahead,** whether the read source
+  stands alone or beside a publisher. None is offered there, by a queue's confirmation either, and one that reaches a
+  merge there brings the merge ask and no halt (D2.8, D3.11). This is part of the same cut. The store's `no-remote` does
+  not tell such a clone from one with no state remote (`resolveFirstDesignation`).
+- **D2.11 gains a case.** What another clone writes to a log arrives only through a publisher both use. Where either
+  clone's publisher is switched off or replaced, an end or a stop written in the other is never seen here, where D2.11
+  says that a clone learns of it at its next sync.
 - **Build order.** Whichever unit lands first builds the merge command's act and close entries, their parser and those
   halts, and the second builds the check that a log shows a grant. Tasks 1.3, 3.1, 4.2, 4.3 and 5.5 then extend what
   exists.
