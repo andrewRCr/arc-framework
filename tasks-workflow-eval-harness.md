@@ -777,7 +777,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
     - Deferred to `workflow-eval-coverage` with its keys (A1). The three cases hold 3, 7 and 8 known faults, too few to
       tell two versions apart, and that work plans more. Until it runs, code review has only the first batch's trials.
 
-### `[ ]` **5.4 Run the three rehearsed jobs and the resuming one — D1.2, D1.8, D1.9, D6.6**
+### `[x]` **5.4 Run the three rehearsed jobs and the resuming one — D1.2, D1.8, D1.9, D6.6**
 
 - _Goal:_ It is known whether a spec adds anything over its draft, what a task list carries at what cost, what a review
   pass makes of two faults a person caught, and what of a handoff reaches the opening report.
@@ -794,7 +794,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - Deferred to `workflow-eval-coverage`, for a case from finished work (A1). Until it runs, nothing shows what a
           review makes of a fault that only the person would know.
 
-    - `[ ]` **5.4.d The session that resumes from a handoff**
+    - `[x]` **5.4.d The session that resumes from a handoff**
         - All three opening reports carried the finished task, the task in hand, what holds it up and the next step. None
           asked again about something settled or started anything. By its rule nothing changes.
         - Each session read only files that the scenario's settings list. It cost 0.9 million tokens.
