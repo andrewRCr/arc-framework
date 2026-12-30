@@ -534,3 +534,17 @@ on the sentence it faults.
 - **One row was wrong.** The read proposed dropping the condition on a review the host requires, saying today's merge
   already refuses there. Today's merge reads only whether the request merges cleanly, and the condition is the model's
   own, so it stays.
+
+### Draft review, loop 3, pass 3, over the limit (2026-12-30)
+
+- **Reviewer:** independent, a fresh headless run on the disposable clone, moved to the base branch's tip at
+  `9ac849aabe`. It is given the draft, the upstream chain, the five earlier looks' reports as returned, the draft as
+  each of them read it, and an account of every change made since. The read made before this pass is not given to it,
+  and neither are these notes.
+- **Kept files,** in the same folder: the prompt, `a4ee1a8a732e1730dca781d69a617803babe62351eb9d780e4196fe78b444952.md`.
+- **Reviewed versions,** kept until the loop ends: the draft,
+  `3dc0be6f96dd120756c88fd770e75d378dbf898b7fea90f09e65e30e65c41612`; these notes as they stood at the launch,
+  `b135fb5d641489009b408925df631237cfd1eb98cf15f85f6be73e6189177b66`.
+- **Status:** launched. It was approved by name as a pass over the limit, in place of a second check of pass 2's fixes.
+- **Correction made before the launch:** under Cost, "each with its project inbox entry" reads "each with its capture",
+  since `725e88ea` has left the inbox for an Errand.
