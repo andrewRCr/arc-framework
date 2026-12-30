@@ -1704,17 +1704,22 @@ cuts; no per-case hook cut appears.
 | `52086982440`, `main` | `037c6ebed5` |          170 |          71 |       79 | 1 helper             |         19 |          6 | 0                |
 | `52265229629`, `main` | `037c6ebed5` |          203 |          65 |      114 | 1 helper             |         23 |          4 | 0                |
 | `52489873174`, `main` | `12fb57e26d` |          183 |          71 |       94 | 0                    |         18 |          4 | 0                |
+| `52719776381`, `main` | `dc69946a76` |          148 |          59 |       74 | 0                    |         15 |          0 | 0                |
+| `52811966120`, 5.6    | `e562439cf2` |           12 |           4 |        8 | 0                    |          0 |          0 | 0                |
 
 - At 5.5.a's head, with 5.R's fixes, no case after a cut fails with an error that is not a time limit, on either
   platform, so no cause comes to § 15's remedies. The interim limits still cut 148 Windows cases.
-- On `main`, without 5.R's fixes, three such cases appear across the six nights:
+- 5.6's first dispatch of the derived limits, before any remedy or rerun, cuts 12 Windows cases and none on macOS.
+  Ten of the cuts are in `integration/local-vitest-related.test.ts`, and the eight cut cases that follow a cut are
+  all its own; no case after a cut fails with an error that is not a time limit, so no cause comes to § 15's
+  remedies.
+- On `main`, without 5.R's fixes, three such cases appear across the seven nights:
     - in `e2e/publication-spine.e2e.test.ts`, a record-version rejection;
     - in `e2e/session-envelope-compat.e2e.test.ts`, an envelope mismatch;
     - in `e2e/session-init.e2e.test.ts`, a missing reopen message.
 - The helper limits after a cut are all in `e2e/candidate-lineage-settlement.e2e.test.ts`, which `main` has since
   deleted, and in `e2e/review-candidate-supersession.e2e.test.ts`; both are CLI invocations at their own limit.
-- The macOS nights before `52086982440` were not downloaded for this count. 5.6's first dispatch is counted the same
-  way.
+- The macOS nights before `52086982440` were not downloaded for this count.
 
 ## Amendment A4: a case a hook hides in both lifted runs, 2026-12-24
 
