@@ -95,7 +95,7 @@ authorizing it.
 
 - _Observation:_ `integrate-work-unit` routes an explicit Owner decision for another named pass through
   `arc review status --additional-pass` on the same status scope, but delivery-member status composition applies the
-  authorization only to the first *outstanding* member (`status-composition.ts`, the `firstOutstandingIndex` block
+  authorization only to the first _outstanding_ member (`status-composition.ts`, the `firstOutstandingIndex` block
   around `resolveEvidenceBoundHostedReservationPolicy`). A converged member is already discharged, so the
   authorization never reaches it and status stays `settled / continue-reconcile`. Verified in the fan-out lifecycle
   harness: after a member's pass converged, status with an exact pass-2 authorization still reported the member
@@ -406,15 +406,13 @@ when the same checks just passed on identical files.
 
 - _Approach:_ diagnose first: record the requesting gate or verb on each run, or read it from the session logs, and
   attribute the repeats. Where a forced gate repeats a pass on identical content inside one flow, propose to the Owner
-  whether it may reuse that pass, since `--force` protects what the gate attests; a change to reuse semantics belongs
-  to `check-gate-semantics`. Reconcile two texts on `main` while there: #1350 (merged 2026-11-16) has
-  `code-review.md` run the commit and push gates between fix rounds, while `prepare-work-unit.md` still has a `full`
-  fix run `arc check gate merge --force`. Prior art: content-addressed task caches (Bazel, Nx, Turborepo) skip a task
-  whose inputs hash to an earlier pass. `cutover-flip` rewrites the lines just after that rule
-  (`prepare-work-unit.md`, its hunk at line 158), so an edit there lands after the flip or is agreed with its session
-  first. Neighbors: the held "Stop
-  convergence verification re-running a forced merge gate after a records-only change", and `handoff-optimization`'s
-  sync push gate.
+  whether it may reuse that pass, since `--force` protects what the gate attests; a change to reuse semantics belongs to
+  `check-gate-semantics`. Reconcile two texts on `main` while there: #1350 (merged 2026-11-16) has `code-review.md` run
+  the commit and push gates between fix rounds, while `prepare-work-unit.md` still has a `full` fix run `arc check gate
+  merge --force`. Prior art: content-addressed task caches (Bazel, Nx, Turborepo) skip a task whose inputs hash to an
+  earlier pass. `cutover-flip` rewrites the lines just after that rule (`prepare-work-unit.md`, its hunk at line 158),
+  so an edit there lands after the flip or is agreed with its session first. Neighbors: the held "Stop convergence
+  verification re-running a forced merge gate after a records-only change", and `handoff-optimization`'s sync push gate.
 
 - _Diagnosis (`primary.ARC`, 2026-11-16):_ matching each run's start to the session command that was running
   (both `projection-worktrees` transcripts and their subagents; 94% of runs matched) splits the 152 repeats of the six
@@ -787,11 +785,12 @@ Readers still need the storage evolution guide while three pending work units re
 - _Observation:_ the flip makes real the model this forward-compatibility check-doc guided work toward.
   `cutover-documentation` (its D7) cuts it to what still points forward and keeps the surviving principles' numbers.
 - _Approach:_ move each surviving rule to ADR-035 or `strategy-state-storage.md`, or drop it; search the repository and
-  the store for every remaining citation of the file and re-point or remove each (nineteen backlog drafts cited it on the
-  flip's branch on 2026-11-24; `cutover-documentation` re-points those that cite what its shrink removes). Treat those in ADRs (020, 022, 025, 027, and 035 that day) by `cutover-documentation`'s
-  D4 rules: ADR-022 item 8 and its Coordination still direct work to the file, and a historical link such as
-  ADR-035's is corrected to a commit that holds the cited version (`042066fadc`), its words unchanged. Take the check-doc set from four to three
-  where it is listed (`PROJECT-PRD.md`, `STRATEGY-INDEX.md`, the three siblings).
+  the store for every remaining citation of the file and re-point or remove each (nineteen backlog drafts cited it on
+  the flip's branch on 2026-11-24; `cutover-documentation` re-points those that cite what its shrink removes). Treat
+  those in ADRs (020, 022, 025, 027, and 035 that day) by `cutover-documentation`'s D4 rules: ADR-022 item 8 and its
+  Coordination still direct work to the file, and a historical link such as ADR-035's is corrected to a commit that
+  holds the cited version (`042066fadc`), its words unchanged. Take the check-doc set from four to three where it is
+  listed (`PROJECT-PRD.md`, `STRATEGY-INDEX.md`, the three siblings).
 - _Captured during:_ `cutover-documentation` draft planning review, fix check round 1.
 
 ### `[ ]` **Bind the archive re-lock's close to the file it checked**
@@ -1668,7 +1667,7 @@ leave the new Candidate paired with the old boundary.
 
 - _Captured during:_ the `shipped-publication-refresh` Errand's first complete review pass (deferred finding F1).
 
-### `[ ]` **Carry an archived checkout's generation through review and integration commands when a live unit reuses its slug**
+### `[ ]` **Carry an archived checkout's generation through review and integration when a live unit reuses its slug**
 
 - _Created:_ `2026-12-15`
 - _Id:_ `4ec9e4a5`
@@ -1886,11 +1885,11 @@ differently from ARC's own audit.
   `STRATEGY-INDEX` and the fourteen skill bodies, targeting the Opus model. Apply nothing. Compare its findings with
   the guidance audit's class table and report only the disagreements, each with the line and both readings. Read it
   with three limits in mind:
-  - it is tuned to one vendor's current models, so "the model no longer needs this" says nothing about a headless
-    run on another vendor's model or about other installations' models;
-  - its own keep list says never to cut for size alone, to keep reasons, exact scripts for fragile operations and
-    approval stops a person set on purpose;
-  - its proposed diff is a hypothesis to test, by its own Step 7, not a change to land.
+    - it is tuned to one vendor's current models, so "the model no longer needs this" says nothing about a headless run
+      on another vendor's model or about other installations' models;
+    - its own keep list says never to cut for size alone, to keep reasons, exact scripts for fragile operations and
+      approval stops a person set on purpose;
+    - its proposed diff is a hypothesis to test, by its own Step 7, not a change to land.
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction.
 
 ### `[ ]` **Write the store suites' backing pointers through the production writer**
@@ -2802,9 +2801,25 @@ runs by hand even when the failure is the same.
 If a close stops after deleting the branch of an Errand with no changes or a moved head, the session cannot finish
 closing it by retrying and has to repair it by hand.
 
-- _Observation:_ A close of an Errand with no change takes the unchanged-base route, which never records its close target in the identity (the merged route moves it to `awaiting-merge` with the change request before deleting anything). So when anything stops a zero-change close after it deletes the Errand branch and before it retires the identity, a re-run refuses with "The Errand branch is absent locally, so its merged head cannot be proven." and the Errand stays open. An `awaiting-merge` Errand whose head moved after it was recorded has the same gap: `retainCloseTarget` keeps no target for it either, and with the branch gone `resolveMovedRecordedHead` finds no head, so the re-run falls back to the recorded head, which no longer matches the merged change request (traced at source, 12-18). Ways in: an inbox or store error at that step, or a crash; `close-head-lock`'s second fix check (12-18, run `929677e3-4808-4cad-8f02-9d4437702964`) reproduced two, a one-time store conflict at retirement and a remote outage in the identity write, for both an unchanged-base and a moved awaiting-merge Errand, and that review deferred the finding here (Owner 2:08 pm 12-18). A checkout switching onto the branch within the delete no longer stops the close: since `close-head-lock`'s review, the close finishes and reports that checkout. First seen in `close-head-lock`'s end-to-end test of that switch race with a zero-change Errand (12-18); the remaining ways in are read from `resolveCloseChangeRequest` in `close-runtime.ts`. Trigger class: unusual. Loss: none to work, but the Errand needs a by-hand repair: recreate the branch at the head it carried and re-run the close, or abandon it.
+- _Observation:_ A close of an Errand with no change takes the unchanged-base route, which never records its close
+  target in the identity (the merged route moves it to `awaiting-merge` with the change request before deleting
+  anything). So when anything stops a zero-change close after it deletes the Errand branch and before it retires the
+  identity, a re-run refuses with "The Errand branch is absent locally, so its merged head cannot be proven." and the
+  Errand stays open. An `awaiting-merge` Errand whose head moved after it was recorded has the same gap:
+  `retainCloseTarget` keeps no target for it either, and with the branch gone `resolveMovedRecordedHead` finds no head,
+  so the re-run falls back to the recorded head, which no longer matches the merged change request (traced at source,
+  12-18). Ways in: an inbox or store error at that step, or a crash; `close-head-lock`'s second fix check (12-18, run
+  `929677e3-4808-4cad-8f02-9d4437702964`) reproduced two, a one-time store conflict at retirement and a remote outage in
+  the identity write, for both an unchanged-base and a moved awaiting-merge Errand, and that review deferred the finding
+  here (Owner 2:08 pm 12-18). A checkout switching onto the branch within the delete no longer stops the close: since
+  `close-head-lock`'s review, the close finishes and reports that checkout. First seen in `close-head-lock`'s end-to-end
+  test of that switch race with a zero-change Errand (12-18); the remaining ways in are read from
+  `resolveCloseChangeRequest` in `close-runtime.ts`. Trigger class: unusual. Loss: none to work, but the Errand needs a
+  by-hand repair: recreate the branch at the head it carried and re-run the close, or abandon it.
 
-- _Approach:_ Record the unchanged-base target and a moved awaiting-merge head (the head the branch carried) in the identity before the delete, as the merged route's retain does, so a re-run resolves from the record; or let a re-run accept an absent branch when the recorded generation proves the head.
+- _Approach:_ Record the unchanged-base target and a moved awaiting-merge head (the head the branch carried) in the
+  identity before the delete, as the merged route's retain does, so a re-run resolves from the record; or let a re-run
+  accept an absent branch when the recorded generation proves the head.
 
 - _Evidence:_ `~/dev/agents/arc-framework/runs/inbox/zero-change-close-replay-2026-12-18/` (the failing run's log).
 
@@ -3168,10 +3183,10 @@ When someone activates a unit from the wrong checkout, ARC can create its branch
 - _Observation:_ `arc activate <unit>` acts on the checkout it runs in, and nothing compares that checkout's marker with
   the named unit. From another unit's detached planning checkout, or from the base, it cuts the named unit's work branch
   there; on a branch no work item links, it renames that branch. A branch another item links is refused. Only the
-  workflow's first step checks today.
-  In the same function (`planActivationBranch`, `lib/work-unit/verbs/activation-branch-plan.ts`): a deactivated unit
-  activated again from the base or a detached checkout is told its own kept branch is "already taken; choose another
-  --type", which would cut a second branch without the earlier commits. Both read in the code, not reproduced.
+  workflow's first step checks today. In the same function (`planActivationBranch`,
+  `lib/work-unit/verbs/activation-branch-plan.ts`): a deactivated unit activated again from the base or a detached
+  checkout is told its own kept branch is "already taken; choose another --type", which would cut a second branch
+  without the earlier commits. Both read in the code, not reproduced.
 - _Approach:_ refuse when the checkout's marker names another item, with the right checkout's path. When the taken branch
   is linked to this unit, say to switch to it and activate again.
 - _Captured during:_ a read-through of the lifecycle commands.
@@ -4522,11 +4537,11 @@ temporary file paths.
 
 Someone settling a review whose findings were all declined is given a next command that ARC then refuses.
 
-- _Observation:_ When a local read's findings are all declined, `arc review respond -` returns `settled / reduce` and prints
-  the `arc review reduce -` request to run next. That request holds only `operationId`. In a repository that keeps its
-  state in refs, `reduce` refuses it with "native continuation requires operationRef", so the printed step can't be run as
-  printed. Seen twice in a row on an Errand's fix check. Nothing is lost: sending the request again with the
-  `operationRef` that `arc review local prepare` returned settles the read.
+- _Observation:_ When a local read's findings are all declined, `arc review respond -` returns `settled / reduce` and
+  prints the `arc review reduce -` request to run next. That request holds only `operationId`. In a repository that
+  keeps its state in refs, `reduce` refuses it with "native continuation requires operationRef", so the printed step
+  can't be run as printed. Seen twice in a row on an Errand's fix check. Nothing is lost: sending the request again with
+  the `operationRef` that `arc review local prepare` returned settles the read.
 - _Approach:_ Pass the operation's reference to `reduceContinuation` where respond builds this step
   (`review-respond-continuations.ts`); `operationRequest` already includes it when given one. Check the other steps that
   build a request from an operation the same way. The test runs the printed request as printed in a repository with native
@@ -4585,8 +4600,8 @@ file.
 - _Kind:_ `Fix`
 - _Area:_ `Review`
 
-Someone rerunning a local review follows ARC's own advice to prepare it again, and ARC refuses the second launch instead of
-returning the pending review.
+Someone rerunning a local review follows ARC's own advice to prepare it again, and ARC refuses the second launch instead
+of returning the pending review.
 
 - _Observation:_ Three messages in `runtime/local-attest-disclosure.ts` (the rerun advice for the same kind of evaluator,
   the one for missing answers, and the one for an author's run) and one sentence in `code-review.md` § Local operation say
@@ -4605,14 +4620,15 @@ returning the pending review.
 - _Kind:_ `Fix`
 - _Area:_ `Review`
 
-A session that reads `arc review status` before an Errand's merge is told to run another review, though nothing is owed and
-the merge would go through.
+A session that reads `arc review status` before an Errand's merge is told to run another review, though nothing is owed
+and the merge would go through.
 
 - _Observation:_ After an Errand's review findings are fixed and the fix's read is clean, `arc review status --target …`
-  answers `review-required / run-review` ("The exact Errand standard-review lane requires ready/local-prepare"). At the same
-  head, `arc review resolve -` with `errandAct: "merge"` answers `act-ready / request-approval`, and the merge lands. Status
-  asks whether the lane would admit another pass (`readUnreviewedErrandHead` in `review-gate/status-errand.ts`, reached when
-  the head has no attempts and passes have completed), not whether one is owed. Seen on #1673 before its merge.
+  answers `review-required / run-review` ("The exact Errand standard-review lane requires ready/local-prepare"). At the
+  same head, `arc review resolve -` with `errandAct: "merge"` answers `act-ready / request-approval`, and the merge
+  lands. Status asks whether the lane would admit another pass (`readUnreviewedErrandHead` in
+  `review-gate/status-errand.ts`, reached when the head has no attempts and passes have completed), not whether one is
+  owed. Seen on #1673 before its merge.
 - _Approach:_ have status answer from the same closure the merge reads, so a head that owes nothing reads as settled. Check
   both answers side by side at a head whose fix was read clean.
 - _Captured during:_ the merge ask for `drop-timing-lines` (#1673)
@@ -4753,7 +4769,7 @@ unsettled.
   from the stored outcome, and refuse with the settlement step as the remedy.
 - _Captured during:_ `errand-merge-release`'s draft review.
 
-### `[ ]` **Clear the project inbox's Markdown lint failures**
+### `[ ]` **Keep an entry that fails the Markdown lint out of the project inbox**
 
 - _Created:_ `2026-12-30`
 - _Id:_ `22c1f455`
@@ -4762,12 +4778,12 @@ unsettled.
 
 People capturing work to the project inbox get two lint checks failing on lines that other entries wrote.
 
-- _Observation:_ `INBOX.PROJECT.md` fails the Markdown lint with 15 errors in entries already there: 10 lines over 120
-  columns, one of them 1,691 characters long, 3 list items indented by 2 where 4 is expected, and 2 asterisk emphasis
-  marks. The underwrap check flags more. A session whose change includes the project inbox, as any capture routed there
-  does, then gets `lint:md:selection` and `lint:md:underwrap:selection` failing at `arc check increment` on lines it did
-  not write.
-- _Approach:_ correct the failing lines, then find which write admits them and have it refuse or rewrap an entry the
-  file's lint would fail. The personal inbox is outside the lint, so an entry moved from it is the likely source, which
-  is not confirmed.
+- _Observation:_ `INBOX.PROJECT.md` failed the Markdown lint with 15 errors, in nine entries: 10 lines over 120 columns,
+  one of them 1,691 characters long, 3 list items indented by 2 where 4 is expected, and 2 asterisk emphasis marks. The
+  underwrap check failed two more. A session whose change includes the project inbox, as any capture routed there does,
+  then got `lint:md:selection` and `lint:md:underwrap:selection` failing at `arc check increment` on lines it did not
+  write. Those lines were corrected on 2026-12-30, words unchanged except for one shortened title. Nothing stops the
+  next one.
+- _Approach:_ find which write admits such an entry, and have it refuse or rewrap an entry the file's lint would fail.
+  The personal inbox is outside the lint, so an entry moved from it is the likely source, which is not confirmed.
 - _Captured during:_ `errand-merge-release`'s draft review.
