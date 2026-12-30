@@ -165,8 +165,8 @@ not wait for a complete pass to come back clean. Two recommendations end the rep
   behavior the work's purpose names is a separate scope decision: put it to the Owner as one, and say where that
   behavior goes. While the last complete pass found something critical or major and the cap allows another, the next one
   is still the recommendation, and it reads the cut text. With no pass left, recommend one fix check of that text. If
-  the next pass draws the same cause again, or finds as much as the pass before, stop and put the design to the Owner
-  instead of recommending another pass.
+  that next pass or fix check draws the same cause again, or the pass finds as much as the one before, stop and put the
+  design to the Owner instead of recommending another look.
 - **A finding that only adds one more member to a list** a stated rule governs is fixed by naming the rule as what
   decides membership, or by completing the list from a search for everything the rule covers. Recommend no further
   round on the list, since each one finds one more member.

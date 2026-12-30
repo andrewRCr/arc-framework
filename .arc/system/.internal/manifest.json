@@ -338,7 +338,7 @@
     },
     "system/methods/adversarial-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "60dbd0c047d2c8e65a27733034414dcfc7df3e075a910c6d40907f5301431395"
+      "pristine_hash": "26241933347f37a8865d72a1206069364ce3a1b8b727763d264ce4e7c00de349"
     },
     "system/methods/assess-boundary-fit.md": {
       "classification": "Configurable",
@@ -442,7 +442,7 @@
     },
     "system/methods/review-model.md": {
       "classification": "Configurable",
-      "pristine_hash": "3ea252297845ffcd9a1b388fc289efa8184e799d7b2eb22331bf5dbbcd6d5c45"
+      "pristine_hash": "19232fdaad304e09875cc141f4f6d4242817c74321033f4abfb12ceb932aac37"
     },
     "system/methods/review-response.md": {
       "classification": "Configurable",
