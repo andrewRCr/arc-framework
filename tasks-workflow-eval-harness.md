@@ -788,7 +788,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - Deferred to `workflow-eval-coverage`, for a case from finished work (A1). Until it runs, nothing shows whether
           a spec adds anything over its draft.
 
-    - `[ ]` **5.4.b The task list from a settled spec**
+    - `[~]` **5.4.b The task list from a settled spec**
         - Deferred to `workflow-eval-coverage`, for a case from finished work (A1). Until it runs, nothing shows what a
           task list carries at what cost.
 
