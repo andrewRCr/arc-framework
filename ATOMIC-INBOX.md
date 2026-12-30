@@ -2773,7 +2773,10 @@ buffer.
   `RangeError: stdout maxBuffer length exceeded` on a host whose listing measured 737,088 bytes, long sandboxed command
   lines making most of it. Run alone, the file passed 7 of 7 on two runners, so the failure depends on what else the
   host runs, not on the change under test.
-- _Approach:_ Raise the listing's `maxBuffer`, or stream it and keep only the lines the test matches.
+- _Second test:_ `git-executor-cancellation-stdin.test.ts` lists processes the same way, at three places, and
+  `git-executor-cancellation.test.ts` at one. On 2026-12-30 the first failed with the same error in an integration run on
+  a busy runner, and passed alone on another.
+- _Approach:_ Raise the listing's `maxBuffer`, or stream it and keep only the lines the test matches, in all three files.
 - _Captured during:_ `store-cross-call-sharing` verification (7.1), approved for capture 2026-12-17.
 
 ### `[ ]` **Match failure texts that differ only in a random temp-directory name in `portability:verdict`**
