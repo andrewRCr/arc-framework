@@ -107,17 +107,15 @@ random-merge test passes, and every other entry list merges byte for byte as it 
 
 - _Goal:_ The merge's promises hold over documents that nobody thought to write a case for.
 
-    - A seeded test makes a base and two changed copies, with a new ID for every item added. It merges them with the
-      right base, an older one and none, and prints the seed of any failure. The run in the unit tier is short, and an
-      environment variable asks for more.
-    - With every base it checks that nothing is lost or doubled, that no order which differs from both copies goes
-      unmarked, and that no date stands over an order or an item its own copy did not hold.
-    - With every base, either side gives the same items, order and confirmation. A clash holds the same two versions,
-      with their sides exchanged.
-    - With the right base alone, it checks that one copy's order is kept exactly when only it moved anything, and that
-      both of two moves hold when an unmoved item stands between them. No other base shows which copy moved.
-    - Taking out the first, second or fourth rule of § D2.3 makes the test fail. The third and the fifth rest on their
-      cases in 1.5. A run of at least a million merges is made once, and its figures go in the outcome.
+    - `outcome-merge-random.test.ts` makes 2,000 merges in the unit tier, each both ways round, and holds 23 promises that
+      can be seen from the documents alone. `helpers/store/outcome-merge/` holds the generator and the checks, and its
+      README says how to ask for more merges or for one seed.
+    - A base is the right one in 60 of 100 merges, an older one in 25 and none in 15.
+    - Without the first, second or fourth rule of § D2.3 the test fails in 463, 30 and 174 of the 2,000 seeds.
+    - It found two faults in the merge, both fixed with a case of their own. A comment cut open could show a second
+      heading of the last list, and an empty base beside CRLF copies gave a clash that nobody made.
+    - _Outcome:_ A million merges broke no promise: 599,787 with the right base, 249,756 with an older one and 150,457
+      with none. In 109,100 of them both copies had changed a text that holds a comment over several lines.
 
 ## **Phase 2:** The project document in the store
 
