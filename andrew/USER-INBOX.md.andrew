@@ -1203,6 +1203,19 @@
 - _Files:_ `.arc/system/arc-checks.yml`, `packages/arc-framework/src/lib/local-vitest-runner.ts`
 - _Captured during:_ `landing-review-tests-by-reach` (#1675)
 
+### `[ ]` **Find out why `arc review respond` takes about 30 seconds on Windows**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `21993881`
+
+- _Observation:_ In a Windows run of `landing-review-singleton-after-reads`, two cases timed out because one
+  `arc review respond` call took 34.3 and 31.8 seconds against a 30-second limit. The nightly of 2026-12-30
+  (run 52719776381) passed all eight landing-review files, but that file alone took 60 minutes there. The file is now
+  split in two, which shortens the file and not the command.
+- _Approach:_ Measure where the command spends its time on Windows, such as Git processes and store reads, before
+  changing any limit.
+- _Captured during:_ `landing-review-windows-tar` (#1666) and `landing-review-tests-by-reach` (#1675)
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
