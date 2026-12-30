@@ -135,6 +135,7 @@ describe("integration target paths", () => {
     ".arc/backlog/ROADMAP.md",
     ".arc/backlog/planned/cohort/example/meta-example.md",
     ".arc/backlog/INBOX.PROJECT.md",
+    ".arc/backlog/DIRECTION.PROJECT.md",
     ".arc/completed/2026-q4/01_example/spec-example.md",
   ])("does not target the planning record %s", (path) => {
     expect(isIntegrationTargetPath(path)).toBe(false);

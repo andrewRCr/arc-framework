@@ -6,6 +6,7 @@ import { decodeWorktreeMarkerOwnership, readWorktreeMarker } from "../../git/wor
 import { SlugSchema, WorkUnitStateSchema, type Slug } from "../../kernel/index.js";
 import type { Store } from "../contract.js";
 import type { ProjectionAdmission } from "../projection-admission.js";
+import { projectDocumentPath } from "../target-classification.js";
 import { readFrozenProjectionClaim } from "./claim-evidence.js";
 import { recordReferences, sameOwner, type RecordReference } from "../identity.js";
 import type { Remedy, StoreResult } from "../refusal.js";
@@ -37,7 +38,7 @@ export type ProjectionEditRights = { readonly kind: "editable" } | {
 
 /** Decide edit rights from the exact record and the checkout holding its edit. */
 export async function readProjectionEditRights(input: ProjectionEditRightsInput): Promise<StoreResult<ProjectionEditRights>> {
-  if (input.reference.kind === "cohort/document" || input.reference.kind === "project-inbox/inbox") {
+  if (input.reference.kind === "cohort/document" || projectDocumentPath(input.reference.kind) !== null) {
     return { status: "ok", result: { kind: "editable" } };
   }
   if (input.reference.owner.type === "person") {

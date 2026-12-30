@@ -10,6 +10,7 @@ import { readRefManifest } from "./manifest-read.js";
 import { captureRefPointViewState, captureRefViewState, type RefViewState } from "./view-state.js";
 import { capturedRefView } from "./write-views.js";
 import { matchesFamilyRef, rootFamily } from "./codec.js";
+import { isProjectFamily, refOwnerType } from "./path-decode.js";
 import { refListingRefusal } from "./read.js";
 import { isArchiveRef } from "./archive-read.js";
 import { missingHistoryRefs } from "./missing-history.js";
@@ -53,7 +54,7 @@ export async function listSnapshotRecords(context: RefBackendContext, input: Lis
 async function snapshotView(context: RefBackendContext, version: StateVersion, input: ListInput): Promise<StoreResult<StoreView>> {
   const tips = await snapshotTips(context, version, input);
   if (tips.status === "refused") return tips;
-  const state = await captureRefViewState(context, tips.result, { identityOnly: rootFamily(input.family) === "project-inbox" });
+  const state = await captureRefViewState(context, tips.result, { identityOnly: isProjectFamily(input.family) && input.family !== "project-registry" });
   const unavailable = [...state.refs].filter(([, group]) => group.entries === undefined).map(([ref]) => ref);
   return unavailable.length ? unavailableSnapshot(context, version, unavailable) : { status: "ok", result: savedView(context, state) };
 }
@@ -109,7 +110,7 @@ function selectSnapshotTips(manifest: ReadonlyMap<string, string>, input: ListIn
       if (ref.split("/")[3] !== identity || input.owner && input.owner.name !== identity) return false;
     }
     if (input.family === "lineage" && input.owner?.type === "work-item" && !input.owner.uid && matchesFamilyRef(ref, "work-item")) return true;
-    if (ref === "refs/arc/project/registry" && ["project-inbox", "project-registry"].includes(root)) return true;
+    if (ref === "refs/arc/project/registry" && refOwnerType(input.family) === "project") return true;
     if (["work-item", "cohort"].includes(root) && isArchiveRef(ref)) return listingRefMatches(ref, input, manifest);
     if (!matchesFamilyRef(ref, input.family)) return false;
     return listingRefMatches(ref, input, manifest);

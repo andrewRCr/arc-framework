@@ -81,6 +81,8 @@ function projectAddress(address: ArcLayoutAddress): string {
       return `${EDITOR_DOCUMENT_ROOT}/${address.schema}.schema.json`;
     case "inbox":
       return projectInbox(address);
+    case "direction":
+      return ".arc/backlog/DIRECTION.PROJECT.md";
     case "arc-root":
       return ".arc";
     case "work-unit-export":

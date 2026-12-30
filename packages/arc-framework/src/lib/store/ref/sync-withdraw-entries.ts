@@ -1,11 +1,10 @@
 /** Reconcile complete entry documents with the original write removed. */
 
-import { mergeEntryText } from "../concurrency/index.js";
+import { mergeEntryText, type EntryListConfig } from "../concurrency/index.js";
 import { entryIdProblem } from "../concurrency/entry-ids.js";
 import type { RefBackendContext } from "./context.js";
 import type { BatchObject, RefTreeEntry } from "./batch-read.js";
 import type { RefMetadata } from "./metadata.js";
-import type { EntryConfig } from "../registry.js";
 import type { WithdrawJournalStep } from "./sync-withdraw-journal.js";
 import { readStoredMergeLabel } from "./side-labels.js";
 import { ConflictRecordValueSchema, type ConflictRecordValue, type ConflictRecord, type SideLabel } from "../conflict.js";
@@ -24,7 +23,7 @@ export interface WithdrawEntryResult {
   selected?: RefTreeEntry; conflicts: ConflictRecord[];
   retainedFormat: WithdrawRecordFormat;
 }
-interface EntryDefinition extends WithdrawRecordDefinition { grammar: EntryConfig }
+interface EntryDefinition extends WithdrawRecordDefinition { grammar: EntryListConfig }
 interface EntryDocument { entry: RefTreeEntry; content: string; metadata: RefMetadata; formatVersion: number; invalidIds: boolean }
 interface EntryStage { selected?: EntryDocument; conflicts: ConflictRecord[] }
 type EntrySource = "ancestor" | "before" | "after" | "current" | "published";

@@ -14,7 +14,8 @@ const paths: Partial<Record<KindId, string>> = {
   "work-item/spec": "spec-alpha.md", "work-item/notes": "notes-alpha.md",
   "work-item/companion": "extra-alpha.md", "work-item/description": "errand-alpha.md",
   "work-item/inbound": "inbound-alpha.md", "cohort/document": "cohort-alpha.md",
-  "project-inbox/inbox": "ATOMIC-INBOX.md", "review/candidate": `review/candidate-${uid}.json`,
+  "project-inbox/inbox": "ATOMIC-INBOX.md", "project-vector/direction": "DIRECTION.PROJECT.md",
+  "project-vector/conflict-record": "conflicts/event.json", "review/candidate": `review/candidate-${uid}.json`,
   "review/integration-boundary": `review/integration-boundary-${uid}.json`,
   "review/evidence": `review/evidence-event-${uid}.json`, "review/outcome": `review/outcome-event-${uid}.json`,
   "review/evidence-root-selection": `review/root-selection-event-${uid}.json`,
@@ -48,7 +49,8 @@ function expectedRef(kind: KindId): string {
   return family === "work-item" || family === "review" ? `refs/arc/work/${uid}`
     : family === "cohort" ? `refs/arc/cohort/${uid}`
       : family === "personal" || family === "claims" ? `refs/arc/user/andrew/${family}`
-        : family === "project-inbox" ? "refs/arc/project/inbox" : "refs/arc/project/registry";
+        : family === "project-inbox" ? "refs/arc/project/inbox"
+          : family === "project-vector" ? "refs/arc/project/direction" : "refs/arc/project/registry";
 }
 
 describe("stored record homes", () => {
@@ -66,6 +68,8 @@ describe("stored record homes", () => {
     ["cohort/document", "", `metadata-${uid}.json`, `state-${uid}/`],
     ["project-inbox/inbox", "", "metadata-inbox.json", "state-inbox/"],
     ["project-registry/identity", "", "metadata-registry.json", "state-registry/"],
+    ["project-vector/direction", "", "metadata-direction.json", "state-direction/"],
+    ["project-vector/conflict-record", "", "metadata-direction.json", "state-direction/"],
     ["lineage/transition", "lineage/", "metadata-registry.json", "state-registry/"],
     ["personal/inbox", "andrew/", "andrew/metadata-andrew.json", "andrew/state-andrew/"],
     ["claims/groom", "", "metadata-claims-andrew.json", "state-claims-andrew/"],
@@ -118,7 +122,7 @@ describe("stored record homes", () => {
     expect(new Set(homes.map((home) => `${home.ref}:${home.path}`)).size).toBe(homes.length);
     expect(new Set(homes.map((home) => home.path)).size).toBe(homes.length);
   });
-  it.each(["project-inbox/inbox", "project-registry/identity", "project-registry/counter"] as const)("keeps %s independent of a project UID", (kind) => {
+  it.each(["project-inbox/inbox", "project-vector/direction", "project-registry/identity", "project-registry/counter"] as const)("keeps %s independent of a project UID", (kind) => {
       const ref = reference(kind);
       const withoutUid = RecordReferenceSchema.parse({ ...ref, owner: { type: "project", name: "project" } });
       expect(expandStoredPath(withoutUid)).toEqual(expandStoredPath(ref));

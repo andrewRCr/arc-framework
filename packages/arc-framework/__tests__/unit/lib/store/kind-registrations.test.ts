@@ -1,6 +1,6 @@
 /** Production registrations: the meta codec's parse outcomes, and each projected kind's parser and entry grammar. */
 import { describe, expect, it } from "vitest";
-import { createKindRegistry, FAMILY_REGISTRY, KIND_MECHANISMS, UNLAID_LIST_KINDS, type EntryConfig, type KindMechanism, type RegisteredKind }
+import { createKindRegistry, FAMILY_REGISTRY, KIND_MECHANISMS, UNLAID_LIST_KINDS, type KindMechanism, type RegisteredKind }
   from "../../../../src/lib/store/registry.js";
 import { familyOf, type KindId } from "../../../../src/lib/store/catalog.js";
 import { PRODUCTION_REGISTRATIONS, RECORD_LINK_KINDS } from "../../../../src/lib/store/kinds/registrations.js";
@@ -11,6 +11,7 @@ import { ReferenceBackend } from "../../../helpers/store/reference-backend.js";
 import type { WriteCheckInput } from "../../../../src/lib/store/write-check.js";
 import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { ENTRY_CONFIGS } from "../../../../src/lib/store/kinds/entry-configs.js";
+import type { EntryListConfig } from "../../../../src/lib/store/concurrency/entries.js";
 import { COHORT_REGISTRATION } from "../../../../src/lib/store/kinds/cohort/registration.js";
 import { classifyStoreAddress } from "../../../../src/lib/store/target-classification.js";
 import { isExcludedProjectionPath } from "../../../../src/lib/store/projection/discovery-exclusions.js";
@@ -32,7 +33,7 @@ describe("production kind registrations", () => {
     expect(RECORD_LINK_KINDS).toEqual(derived);
     expect([...RECORD_LINK_KINDS].sort()).toEqual([
       "work-item/meta", "work-item/task-list", "work-item/draft", "work-item/spec", "work-item/notes",
-      "work-item/companion", "work-item/description", "work-item/inbound", "cohort/document", "project-inbox/inbox",
+      "work-item/companion", "work-item/description", "work-item/inbound", "cohort/document", "project-inbox/inbox", "project-vector/direction",
       "personal/inbox", "personal/working-memory", "personal/document", "personal/session-context",
     ].sort());
     expect(new Set(PRODUCTION_REGISTRATIONS.map(item => item.kind)).size).toBe(PRODUCTION_REGISTRATIONS.length);
@@ -100,6 +101,7 @@ const ADDRESS_SAMPLES: Readonly<Record<ArcLayoutAddress["kind"], readonly unknow
   "editor-document-root": [{ kind: "editor-document-root" }],
   "editor-document": [{ kind: "editor-document", schema: "tasks" }],
   inbox: [{ kind: "inbox", scope: { kind: "project" } }, { kind: "inbox", scope: { kind: "identity", identity: "alice" } }],
+  direction: [{ kind: "direction", scope: { kind: "project" } }],
   "placement-root": [{ kind: "placement-root", tier: "active" }],
   "work-unit-container": [{ kind: "work-unit-container", placement: active, slug: "demo" }],
   "work-unit-artifact": WorkUnitArtifactKindSchema.options.map(artifact =>
@@ -126,7 +128,7 @@ function kindsMissingParsers(registrations: readonly RegisteredKind[]): KindId[]
 
 /** The entry-merged kinds whose mechanism does not carry their declared entry grammar. */
 function kindsMissingEntryGrammars(mechanisms: Readonly<Record<KindId, KindMechanism>>): KindId[] {
-  const declared: Readonly<Partial<Record<KindId, EntryConfig>>> = ENTRY_CONFIGS;
+  const declared: Readonly<Partial<Record<KindId, EntryListConfig>>> = ENTRY_CONFIGS;
   return entryKinds(mechanisms).filter(kind => declared[kind] === undefined || mechanisms[kind].entry !== declared[kind]);
 }
 

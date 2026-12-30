@@ -56,8 +56,10 @@ function familyRoot(family: FamilyDefinition, owner: OwnerIdentity): string {
 function metadataStem(family: FamilyDefinition, reference: RecordReference): string {
   if (family.id === "work-item" || family.id === "cohort") return expandTemplate("<uid>", reference);
   if (family.id === "personal") return reference.owner.name;
-  if (family.id === "claims") return `claims-${reference.owner.name}`;
-  return family.id === "project-inbox" ? "inbox" : "registry";
+  // the owner of any other ref has several, so the ref's own last name tells its metadata apart
+  const name = family.ref && "pattern" in family.ref ? family.ref.pattern.split("/").at(-1) : undefined;
+  if (name === undefined) throw new Error(`No ref home for ${family.id}`);
+  return family.scope === "identity" ? `${name}-${reference.owner.name}` : name;
 }
 
 function archiveFolder(family: FamilyDefinition, reference: RecordReference, placement: ReadPlacement): string {

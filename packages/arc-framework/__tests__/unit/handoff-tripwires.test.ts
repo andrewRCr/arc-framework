@@ -18,8 +18,8 @@ it.each([
   expect(reportHandoffTripwires({ push: publish })).toEqual({ growth: [], contention: { ...exceeded,
     text: expect.stringMatching(/service backend.*per-record authorization.*very high write parallelism/u) } });
 });
-it("reports growth for exactly the four never-retiring ref families", () => {
-  const refs = ["refs/arc/user/alice/personal", "refs/arc/user/alice/claims", "refs/arc/project/inbox", "refs/arc/project/registry"];
+it("reports growth for exactly the refs that finished work never retires", () => {
+  const refs = ["refs/arc/user/alice/personal", "refs/arc/user/alice/claims", "refs/arc/project/inbox", "refs/arc/project/registry", "refs/arc/project/direction"];
   const measurements = [...refs, "refs/arc/work/123", "refs/arc/cohort/456"].map(ref => ({ ref, commits: 2001, diskBytes: 50_000_001 }));
   const report = reportHandoffTripwires({ maintenance: { measurements } });
   expect(report.growth.map(item => item.ref)).toEqual(refs);

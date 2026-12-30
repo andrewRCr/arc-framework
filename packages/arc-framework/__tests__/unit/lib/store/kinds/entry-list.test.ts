@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { parseEntryList, writeEntryList } from "../../../../../src/lib/store/kinds/entry-list.js";
-import { ENTRY_CONFIGS } from "../../../../../src/lib/store/kinds/entry-configs.js";
+import { ENTRY_CONFIGS, type EntryKind, type EntryListKind } from "../../../../../src/lib/store/kinds/entry-configs.js";
 import { stampEntryIds } from "../../../../../src/lib/store/concurrency/stamp.js";
 import { entryFrame } from "../../../../../src/lib/store/concurrency/entry-frame.js";
 import { parsePersonalInboxEntries } from "../../../../../src/lib/store/kinds/personal-inbox.js";
+
+const sectionKinds = (Object.keys(ENTRY_CONFIGS) as EntryListKind[]).filter((kind): kind is EntryKind => "sections" in ENTRY_CONFIGS[kind]);
 
 describe("production entry grammars", () => {
   it("reads complete bold titles in ID-based entries while retaining title-keyed compatibility", () => {
@@ -12,7 +14,7 @@ describe("production entry grammars", () => {
     expect(parsed).toMatchObject({ success: true, data: { entries: [{ title: "Plain **bold** concern" }] } });
     expect(parsePersonalInboxEntries(content)).toMatchObject([{ ok: true, entry: { key: "Plain" } }]);
   });
-  it.each(Object.keys(ENTRY_CONFIGS) as (keyof typeof ENTRY_CONFIGS)[])("decodes only admitted fields for %s while retaining bytes", (kind) => {
+  it.each(sectionKinds)("decodes only admitted fields for %s while retaining bytes", (kind) => {
     const config = ENTRY_CONFIGS[kind];
     const header = config.shape === "heading" ? "### **Example**" : "**Example:**\n_Remove when: done._";
     const raw = `${header}\n- _Id:_ \`12345678\`\n- _Created:_ \`2026-01-01\`\n- _Hold:_ \`true\`\n\n- _Why:_ body`;

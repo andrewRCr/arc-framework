@@ -20,7 +20,7 @@ export const referenceDeclarations: FixtureDeclarations = {
   liveListingStateVersion: true,
   syncFamilies: FAMILY_IDS,
   identitySyncFamilies: FAMILY_IDS.filter((family) => FAMILY_REGISTRY[family].scope === "identity"),
-  entryShapes: Object.fromEntries(["work-item/description", "work-item/inbound", "personal/errand-queue"].map((kind) => [kind, { shape: "heading", sections: ["Entries"] }])),
+  entryShapes: Object.fromEntries(["work-item/description", "work-item/inbound", "personal/errand-queue", "project-vector/direction"].map((kind) => [kind, { shape: "heading", sections: ["Entries"] }])),
   familyExclusions: Object.fromEntries(FAMILY_IDS.map((family) => [family, { items: {
     5: "Memory has one atomic substrate; only the in-repo backend refuses a cross-substrate batch.",
     8: "Memory state versions cover every record in the namespace.",
@@ -148,8 +148,10 @@ export function referenceContent(reference: RecordReference, registry: ReturnTyp
   if (registry[reference.kind].merge === "single-writer") return JSON.stringify({ value: variant === "changed-again" ? 3 : variant === "changed" ? 2 : 1, claimId: "1".repeat(32) });
   if (registry[reference.kind].merge === "entry") {
     const config = registry[reference.kind].entry ?? { shape: "heading", sections: ["Entries"] };
+    const word = variant === "changed-again" ? "another change" : variant === "changed" ? "changed" : "first";
+    if (config.shape === "outcomes") return `# Entries\n\n## ${config.lastList}\n\n### First\n\n- _Id:_ \`11111111\`\n\n${word}\n`;
     const header = config.shape === "heading" ? "### [ ] **First**\n\n" : "**First:**\n_Remove when:_ trigger satisfied\n";
-    return `# Entries\n\n## ${config.sections[0]}\n\n${header}${config.shape === "heading" ? "- " : ""}_Id:_ \`11111111\`\n\n${variant === "changed-again" ? "another change" : variant === "changed" ? "changed" : "first"}\n`;
+    return `# Entries\n\n## ${config.sections[0]}\n\n${header}${config.shape === "heading" ? "- " : ""}_Id:_ \`11111111\`\n\n${word}\n`;
   }
   return variant === "changed-again" ? "opening\nanother change\nclosing\n" : variant === "changed" ? "opening\nchanged\nclosing\n" : "opening\nbase\nclosing\n";
 }

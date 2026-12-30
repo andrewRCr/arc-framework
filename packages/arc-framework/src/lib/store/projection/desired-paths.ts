@@ -7,6 +7,7 @@ import { SlugSchema, type Slug } from "../../kernel/index.js";
 import { ParsedMetaRecordSchema } from "../../active/meta-schema.js";
 import { identifyArcFileAddress, resolveArcPath, type ActiveLayoutContext, type WorkUnitPlacement, type WorkUnitArtifactKind } from "../../layout/index.js";
 import type { KindId } from "../catalog.js";
+import { projectDocumentPath } from "../target-classification.js";
 import { KIND_REGISTRY, UNLAID_LIST_KINDS } from "../registry.js";
 import { isExcludedProjectionPath } from "./discovery-exclusions.js";
 import { recordReferences, OwnerIdentitySchema, sameOwner, type RecordReference, type OwnerIdentity } from "../identity.js";
@@ -208,9 +209,8 @@ export function projectionRecordPath(root: ProjectionRootState, record: StoreRec
   const personal = personalProjectionPath(root, record);
   if (personal !== null) return personal;
   if (record.reference.kind === "cohort/document") return cohortDocumentPath(record);
-  if (record.reference.kind === "project-inbox/inbox") {
-    return resolveArcPath({ kind: "inbox", scope: { kind: "project" } });
-  }
+  const document = projectDocumentPath(record.reference.kind);
+  if (document !== null) return document;
   const primary = primaries.find(primary => sameOwner(primary.reference.owner, record.reference.owner));
   if (primary === undefined) return null;
   if (!visibleActiveOwner(primary, own, selection)) return null;

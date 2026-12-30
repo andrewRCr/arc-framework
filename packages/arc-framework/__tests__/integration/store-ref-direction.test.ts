@@ -1,0 +1,83 @@
+/** the project's direction document in the ref store: one record on a ref of its own, whose items the store identifies */
+import { describe, expect, it } from "vitest";
+import { createKindRegistry } from "../../src/lib/store/registry.js";
+import { OwnerIdentitySchema, recordReferences, type StoreRecord, type WriteCheck } from "../../src/lib/store/index.js";
+import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
+import { makeGitExec } from "../helpers/integration.js";
+import { createRefFixture } from "../helpers/store/ref-fixture.js";
+import { removalRecord } from "../helpers/store/removal-writes.js";
+import { seed, success, testProvenance, update } from "../helpers/store/suite-tools.js";
+
+const REF = "refs/arc/project/direction";
+const DOCUMENT = "# Direction: the project's order\n\n## Ready by spring\n\n### A shared inbox\n\n- _Work:_ `shared-inbox`\n\n## No outcome\n\n### Tidy the help\n";
+
+async function fixture(check?: WriteCheck) {
+  const registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
+  const f = await createRefFixture(check ? { ...registry, "project-vector/direction": { ...registry["project-vector/direction"], check } } : registry), git = makeGitExec(f.root);
+  const project = await seed(f, f.reference("project-registry/identity"));
+  const document = await seed(f, f.reference("project-vector/direction"), DOCUMENT);
+  const lines = async (...args: string[]) => (await git("git", args)).stdout.split("\n").filter(Boolean);
+  return { ...f, project, document, lines };
+}
+
+const titles = ({ fields }: StoreRecord) => (fields as { entries: { title: string; id?: string }[] }).entries;
+
+describe("the project's direction document", () => {
+  it("is written and read back on a ref of its own, owned by the project, with an ID for every item", async () => {
+    const f = await fixture();
+    expect(f.document.reference).toEqual(recordReferences["project-vector/direction"](f.project.reference.owner));
+    expect(titles(f.document)).toMatchObject([{ title: "Ready by spring" }, { title: "A shared inbox" }, { title: "Tidy the help" }]
+      .map(item => ({ ...item, id: expect.stringMatching(/^[0-9a-f]{8}$/u) })));
+    expect(await f.lines("ls-tree", "--name-only", REF)).toEqual(["DIRECTION.PROJECT.md", "metadata-direction.json"]);
+    expect(await f.lines("for-each-ref", "--format=%(refname)", "refs/arc/project/")).toEqual([REF, "refs/arc/project/registry"]);
+  });
+
+  it("takes a write over the version it was read at, and keeps both versions", async () => {
+    const f = await fixture(), changed = f.document.content.replace("Tidy the help", "Tidy the command help");
+    success(await f.store.write(update(f, f.document, changed)));
+    expect(success(await f.store.read({ reference: f.document.reference })).content).toBe(changed);
+    expect(success(await f.store.history({ reference: f.document.reference })).map(({ content }) => content)).toEqual([changed, f.document.content]);
+  });
+
+  it("refuses a second creation and a removal over an older version, and leaves the document", async () => {
+    const f = await fixture(), changed = f.document.content.replace("Tidy the help", "Tidy the command help");
+    success(await f.store.write(update(f, f.document, changed)));
+    const refused = { status: "refused", refusal: { code: "version-conflict", records: [f.document.reference] } };
+    expect(await f.store.write({ ...update(f, f.document, DOCUMENT), expected: null })).toMatchObject(refused);
+    expect(await f.store.write({ action: "remove", reference: f.document.reference, expected: f.document.version, provenance: testProvenance })).toMatchObject(refused);
+    expect(success(await f.store.read({ reference: f.document.reference })).content).toBe(changed);
+  });
+
+  it("is listed as this project's own, by a reader and by the check of a write, and as no other project's", async () => {
+    const seen: unknown[] = [], other = { type: "project", name: "project", uid: "00000000-0000-4000-8000-000000000099" } as const;
+    const f = await fixture(async ({ before, after }) => {
+      for (const view of [before, after]) seen.push(await view.list({ family: "project-vector" }), await view.list({ family: "project-vector", owner: OwnerIdentitySchema.parse(other) }));
+      return [];
+    });
+    const listed = { status: "ok", result: { status: "complete", missed: false, diagnostics: [], records: [{ reference: f.document.reference }] } };
+    const refused = { status: "refused", refusal: { code: "identity-mismatch", expected: { kind: "project-vector/direction", owner: other } } };
+    expect(await f.store.list({ family: "project-vector" })).toMatchObject(listed);
+    expect(await f.store.list({ family: "project-vector", owner: OwnerIdentitySchema.parse(other) })).toMatchObject(refused);
+    seen.length = 0;
+    success(await f.store.write(update(f, f.document, f.document.content.replace("Tidy the help", "Tidy the command help"))));
+    expect(seen).toMatchObject([listed, refused, listed, refused]);
+  });
+
+  it("refuses a value that does not fit its field, naming the item and the field", async () => {
+    const f = await fixture();
+    expect(await f.store.write(update(f, f.document, f.document.content.replace("`shared-inbox`", "shared-inbox")))).toMatchObject({ status: "refused",
+      refusal: { code: "record-malformed", reference: f.document.reference, condition: expect.stringMatching(/A shared inbox|Ready by spring.*Work/u) } });
+  });
+
+  it("keeps the reason an item left with the write that removes it", async () => {
+    const f = await fixture(), { reference, version } = f.document, item = titles(f.document)[2];
+    if (item?.id === undefined) throw new Error("Expected an item with an ID");
+    const removal = removalRecord(reference, item.id, { title: item.title, kind: "done", reason: "It shipped" });
+    success(await f.store.batch({ writes: [{ action: "put", reference, expected: version, content: f.document.content.slice(0, f.document.content.indexOf("### Tidy")) }],
+      provenance: { verb: "entry-remove", lifecycleAction: "remove", removals: [removal] } }));
+    expect(success(await f.store.history({ reference }))[0]?.provenance).toMatchObject({ removals: [removal] });
+  });
+
+  it.todo("merges a stale write item by item when another write changed other items");
+  it.todo("stores a conflict on the document's own ref when both writes changed one item");
+});

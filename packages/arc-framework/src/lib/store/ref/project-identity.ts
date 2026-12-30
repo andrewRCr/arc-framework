@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { RecordReferenceSchema, OwnerIdentitySchema, StoredUidSchema, type RecordReference, type OwnerIdentity } from "../identity.js";
+import { KIND_SHAPES, familyOf, type KindId } from "../catalog.js";
 import type { ListInput, ListingDiagnostic } from "../read.js";
 import type { Mutation } from "../write.js";
 import type { RefBackendContext } from "./context.js";
@@ -139,8 +140,10 @@ function finalProjectOwner(writes: readonly Mutation[], before: OwnerIdentity): 
 /** Bind a project owner filter through the same identity admission as direct references. */
 export function projectListInput(input: ListInput, owner: OwnerIdentity): StoreResult<ListInput> {
   if (input.owner?.type !== "project") return { status: "ok", result: input };
-  const reference = RecordReferenceSchema.parse({ owner: input.owner,
-    kind: input.family === "project-inbox" ? "project-inbox/inbox" : "project-registry/identity" });
+  // a refusal names a record of the family listed; the registry stands in for a family with no singleton of the project's
+  const kind = (Object.keys(KIND_SHAPES) as KindId[]).find(id => familyOf(id) === input.family && KIND_SHAPES[id].owner === "project"
+    && KIND_SHAPES[id].key === null) ?? "project-registry/identity";
+  const reference = RecordReferenceSchema.parse({ owner: input.owner, kind });
   const admitted = admitProjectReference(reference, owner);
   return admitted.status === "refused" ? admitted : { status: "ok", result: { ...input, owner: admitted.result.owner } };
 }

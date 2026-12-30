@@ -1,6 +1,6 @@
 /** Translate layout file addresses to their declared store roles. */
 import { assertNever } from "../kernel/index.js";
-import type { ArcLayoutAddress } from "../layout/index.js";
+import { resolveArcPath, type ArcLayoutAddress } from "../layout/index.js";
 import type { KindId } from "./catalog.js";
 /** Logical target identity independent of a projected directory. */
 export interface ClassifiedStoreTarget { kind: KindId; key?: string; workItem?: string; cohort?: string; identity?: string; entryList: boolean }
@@ -18,6 +18,7 @@ export function classifyStoreAddress(address: ArcLayoutAddress): ClassifiedStore
     case "transition-record": return { kind: "lineage/transition", workItem: address.origin, entryList: false };
     case "inbox": return address.scope.kind === "project" ? { kind: "project-inbox/inbox", entryList: true }
       : { kind: "personal/inbox", identity: address.scope.identity, entryList: true };
+    case "direction": return { kind: "project-vector/direction", entryList: true };
     case "scratch-document": return { kind: "personal/document", identity: address.identity, key: address.key, entryList: false };
     case "user-document": return address.document.kind === "working-memory" ? { kind: "personal/working-memory", identity: address.identity, entryList: true }
       : { kind: "personal/session-context", key: address.document.workUnit, identity: address.identity, entryList: false };
@@ -27,4 +28,15 @@ export function classifyStoreAddress(address: ArcLayoutAddress): ClassifiedStore
     case "procedure-root": case "project-document": case "user-root": case "work-unit-export": return null;
     default: return assertNever(address);
   }
+}
+
+/** the addresses of the documents a project owns, each of which is one file of a checkout wherever the checkout works */
+const projectDocuments: Partial<Record<KindId, ArcLayoutAddress>> = {
+  "project-inbox/inbox": { kind: "inbox", scope: { kind: "project" } },
+  "project-vector/direction": { kind: "direction", scope: { kind: "project" } },
+};
+/** give the file that shows one of the project's own documents, which anyone may edit; null for every other record */
+export function projectDocumentPath(kind: KindId): string | null {
+  const address = projectDocuments[kind];
+  return address === undefined ? null : resolveArcPath(address);
 }

@@ -185,6 +185,7 @@ export const ArcLayoutAddressSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("editor-document-root") }),
   z.strictObject({ kind: z.literal("editor-document"), schema: SlugSchema }),
   z.strictObject({ kind: z.literal("inbox"), scope: z.discriminatedUnion("kind", [ProjectActiveScopeSchema, IdentityInboxScopeSchema]) }),
+  z.strictObject({ kind: z.literal("direction"), scope: ProjectActiveScopeSchema }),
   z.strictObject({ kind: z.literal("placement-root"), tier: ArcPlacementTierSchema }),
   z.strictObject({
     kind: z.literal("work-unit-container"),

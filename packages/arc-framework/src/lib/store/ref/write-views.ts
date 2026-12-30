@@ -23,7 +23,7 @@ import { projectOwnerFromEntries, admitProjectReference, projectListInput, proje
   type CapturedRegistry } from "./project-identity.js";
 import { archivedViewRecords } from "./archive-view.js";
 import { checkRefKey } from "./path-admission.js";
-import { rootFamily } from "./path-decode.js";
+import { isProjectFamily, rootFamily } from "./path-decode.js";
 import { readCapturedRefHistory } from "./history.js";
 import { captureArchivedFolders, selectEndedOwners } from "./ended-owners.js";
 import { refObjectFault, refDiagnosticRefusal, type RefFaultOptions } from "./object-fault.js";
@@ -118,7 +118,7 @@ async function listView(context: RefBackendContext, state: RefViewState, input: 
   const archived = archivedViewRecords(context, state, input);
   const archivedPresent = archived.records.length > 0 || archived.hasExcluded;
   if (refs.length === 0 && !archivedPresent && !archived.diagnostics.length) return { status: "ok", result: { status: "absent" } };
-  const project = input.family === "project-registry" || input.family === "project-inbox" ? projectListingBinding(viewRegistry(state), state.objects, state.saved) : undefined;
+  const project = isProjectFamily(input.family) ? projectListingBinding(viewRegistry(state), state.objects, state.saved) : undefined;
   if (project && !project.diagnostic) {
     const admitted = projectListInput(input, project.owner);
     if (admitted.status === "refused") return admitted;

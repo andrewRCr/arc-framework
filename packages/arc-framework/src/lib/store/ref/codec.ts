@@ -10,7 +10,7 @@ import type { BatchObject } from "./batch-read.js";
 import { storedKeyProblem } from "./path-admission.js";
 import type { RecordMetadata, RefMetadata } from "./metadata.js";
 import { readRefContent, recordDiagnostic, parsedOwnerProblem, type ContentReadStatus } from "./content-read.js";
-import { decodeStoredReference, rootFamily, type StoredPathMismatch } from "./path-decode.js";
+import { decodeStoredReference, refOwnerType, rootFamily, type StoredPathMismatch } from "./path-decode.js";
 export { rootFamily, lineageOwner } from "./path-decode.js";
 import { refRecordVersion } from "./record-version.js";
 import { refFormatKey } from "./format-key.js";
@@ -39,10 +39,15 @@ function matchesRefPattern(ref: string, pattern: string): boolean {
 
 /** Construct the ref's logical owner once its metadata supplies its current slug. */
 export function refOwner(ref: string, family: FamilyId, metadata: RefMetadata): OwnerIdentity {
-  const root = rootFamily(family);
-  if (root === "personal" || root === "claims") return OwnerIdentitySchema.parse({ type: "person", name: ref.split("/")[3] });
-  if (root === "project-inbox" || root === "project-registry") return OwnerIdentitySchema.parse({ type: "project", name: "project" });
-  return OwnerIdentitySchema.parse({ type: root, name: metadata.slug, uid: ref.split("/").at(-1) });
+  return refOwnerNamed(ref, family, metadata.slug);
+}
+
+/** construct the logical owner of a ref's records under a given name, which only a work item and a cohort take from outside the ref */
+export function refOwnerNamed(ref: string, family: FamilyId, name: string | undefined): OwnerIdentity {
+  const type = refOwnerType(family);
+  if (type === "person") return OwnerIdentitySchema.parse({ type, name: ref.split("/")[3] });
+  if (type === "project") return OwnerIdentitySchema.parse({ type, name: "project" });
+  return OwnerIdentitySchema.parse({ type, name, uid: ref.split("/").at(-1) });
 }
 
 /** Decode an admitted stored reference, preserving exact-path owner diagnostics. */

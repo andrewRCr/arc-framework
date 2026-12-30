@@ -35,7 +35,7 @@ export function refFamilyExclusions(families: readonly FamilyId[]): FixtureDecla
     if (target) (target.assertions ??= {})[name] = reason;
   };
   for (const kind of ["project-inbox/inbox", "project-inbox/routing-receipt", "project-registry/identity",
-    "project-registry/counter", "lineage/transition", "lineage/conflict-record"] as const) {
+    "project-registry/counter", "project-vector/direction", "lineage/transition", "lineage/conflict-record"] as const) {
     add(KIND_REGISTRY[kind].family, `diagnostic-key-mismatch:${kind}`, "The fixed-ref generic fixture has no admitted second owner coordinate for this kind.");
   }
   return exclusions;

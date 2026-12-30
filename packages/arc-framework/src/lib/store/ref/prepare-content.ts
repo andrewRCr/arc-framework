@@ -1,11 +1,11 @@
 /** Validate incoming ref store content and stamp entry IDs before a write. */
 import { checkProjectIdentity } from "./project-identity.js";
 import type { RecordReference, RecordVersion } from "../identity.js";
-import { UNLAID_LIST_KINDS, type KindDefinition, type EntryConfig } from "../registry.js";
+import { UNLAID_LIST_KINDS, type KindDefinition } from "../registry.js";
 import type { KindId } from "../catalog.js";
 import type { StoreResult, StoreRefusal } from "../refusal.js";
 import { createHash } from "node:crypto";
-import { stampEntryIds, splitEntryList } from "../concurrency/index.js";
+import { stampEntryIds, splitEntryList, type EntryListConfig } from "../concurrency/index.js";
 import { maskComments } from "../concurrency/entries.js";
 import { MALFORMED_ENTRY_REMEDY } from "../kinds/entry-list.js";
 
@@ -33,7 +33,7 @@ export function prepareRefPut(reference: RecordReference, expected: RecordVersio
 }
 
 /** Identify a duplicate entry ID or content on which stamping cannot place an ID. */
-function checkRefEntryProblem(reference: RecordReference, content: string, config: EntryConfig): StoreRefusal | undefined {
+function checkRefEntryProblem(reference: RecordReference, content: string, config: EntryListConfig): StoreRefusal | undefined {
   const seen = new Set<string>();
   for (const entry of splitEntryList(content, config).parts.filter((part) => part.kind === "entry")) {
     if (entry.id && seen.has(entry.id)) return { code: "record-malformed", class: "recoverable", reference, rule: `Entry ID ${entry.id} occurs more than once.`,

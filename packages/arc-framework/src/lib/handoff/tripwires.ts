@@ -1,6 +1,6 @@
 /** Bounded growth and publication contention reports over backend measurements. */
 import { z } from "zod";
-import { FAMILY_REGISTRY } from "../store/registry.js";
+import { PERMANENT_REF_PATTERNS } from "../store/registry.js";
 import type { MaintainResult, RefMeasurement } from "../store/operational-sync.js";
 /** Strict advisory bounds, independent of project preferences. */
 export const GROWTH_COMMIT_BOUND = 2_000;
@@ -35,10 +35,8 @@ function growthTripwire(measurement: RefMeasurement): HandoffTripwireReport["gro
 
 function isNeverRetiringRef(ref: string): boolean {
   const parts = ref.split("/");
-  return (["personal", "claims", "project-inbox", "project-registry"] as const).some(family => {
-    const placement = FAMILY_REGISTRY[family].ref;
-    if (placement === null || !("pattern" in placement)) return false;
-    const pattern = placement.pattern.split("/");
+  return PERMANENT_REF_PATTERNS.some(expected => {
+    const pattern = expected.split("/");
     return parts.length === pattern.length && pattern.every((part, index) => part === "<id>" ? (parts[index]?.length ?? 0) > 0 : part === parts[index]);
   });
 }

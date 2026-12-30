@@ -1,6 +1,7 @@
 /** Storage grouping and record mechanisms as role-based, backend-independent data. */
 
 import { ENTRY_CONFIGS } from "./kinds/entry-configs.js";
+import type { EntryListConfig } from "./concurrency/entries.js";
 import { FAMILY_IDS, KIND_SHAPES, familyOf, type FamilyId, type KindId } from "./catalog.js";
 import type { StateVersion } from "./identity.js";
 import type { WriteCheck } from "./write-check.js";
@@ -46,8 +47,6 @@ export type InRepoHome = {
   address?: LayoutRoleDescriptor;
   finder?: "companions" | "personal-documents" | "transient-records";
 };
-/** Pure generic entry shape and the sections in which entries live. */
-export interface EntryConfig { shape: "heading" | "field-header"; sections: readonly string[]; managedFields?: readonly string[] }
 /** Where the ref backend stores one kind's records inside its family's ref. */
 export interface RefHome {
   /** Path template; `<slug>`, `<uid>`, `<person>`, and `<key>` expand from the record's reference. */
@@ -61,7 +60,7 @@ export interface KindMechanism {
   projection: "never" | "projection-defined" | LayoutRoleDescriptor;
   inRepo: InRepoHome;
   ref?: RefHome;
-  entry?: EntryConfig;
+  entry?: EntryListConfig;
   interim?: true;
 }
 const unhomed = { substrate: "none" } as const;
@@ -74,7 +73,7 @@ const artifact = (role: string, merge: "single-writer" | "line"): KindMechanism 
   projection: { kind: "work-unit-artifact", artifact: role },
   inRepo: { substrate: "tracked", address: { kind: "work-unit-artifact", artifact: role } },
 });
-const entry = (inRepo: InRepoHome, config?: EntryConfig): KindMechanism => ({
+const entry = (inRepo: InRepoHome, config?: EntryListConfig): KindMechanism => ({
   merge: "entry", writerRule: "cas", projection: "projection-defined", inRepo,
   ...(config === undefined ? {} : { entry: config }),
 });
@@ -103,6 +102,7 @@ export const KIND_MECHANISMS = {
   "work-item/autonomy-log": atRef("autonomy-log-<uid>.md", entry(unhomed, ENTRY_CONFIGS["work-item/autonomy-log"])),
   "cohort/document": atRef("cohort-<slug>.md", prose({ substrate: "tracked", address: { kind: "cohort-document" } }, { kind: "cohort-document" })),
   "project-inbox/inbox": atRef("ATOMIC-INBOX.md", { ...entry({ substrate: "tracked", address: { kind: "inbox", scope: "project" } }, ENTRY_CONFIGS["project-inbox/inbox"]), projection: { kind: "inbox", scope: "project" } }),
+  "project-vector/direction": atRef("DIRECTION.PROJECT.md", { ...entry(unhomed, ENTRY_CONFIGS["project-vector/direction"]), projection: { kind: "direction", scope: "project" } }),
   "review/candidate": atRef("review/candidate-<uid>.json", machine({ substrate: "tracked", address: { kind: "candidate-record" } })),
   "review/integration-boundary": atRef("review/integration-boundary-<uid>.json", machine({ substrate: "tracked", address: { kind: "integration-boundary-record" } })),
   "review/evidence": atRef("review/evidence-<key>-<uid>.json", machine(unhomed)),
@@ -127,6 +127,7 @@ export const KIND_MECHANISMS = {
   "work-item/conflict-record": atRef("conflicts/<key>.json", once),
   "cohort/conflict-record": atRef("conflicts/<key>.json", once),
   "project-inbox/conflict-record": atRef("conflicts/<key>.json", once),
+  "project-vector/conflict-record": atRef("conflicts/<key>.json", once),
   "review/conflict-record": atRef("review/conflicts/<key>.json", once),
   "project-registry/conflict-record": atRef("conflicts/<key>.json", once),
   "lineage/conflict-record": atRef("lineage/conflicts/<key>.json", once),
@@ -177,12 +178,18 @@ export const FAMILY_REGISTRY: Readonly<Record<FamilyId, FamilyDefinition>> = {
   lineage: { ...project, id: "lineage", ref: { subtreeOf: "project-registry", path: "lineage" } },
   personal: { ...personal, id: "personal", ref: { pattern: "refs/arc/user/<id>/personal" } },
   claims: { ...personal, id: "claims", ref: { pattern: "refs/arc/user/<id>/claims" }, lifecycle: "claim" },
-  "project-vector": { ...project, id: "project-vector", ref: null, reserved: true },
+  "project-vector": { ...project, id: "project-vector", ref: { pattern: "refs/arc/project/direction" } },
   "user-vector": { ...personal, id: "user-vector", ref: null, reserved: true },
   "user-configuration": { ...personal, id: "user-configuration", ref: null, reserved: true },
   "project-machinery": { ...project, id: "project-machinery", ref: null, profiles: { standard: "tracked", ghost: "stored" } },
   constitution: { ...project, id: "constitution", ref: null, profiles: { standard: "tracked", ghost: "stored" } },
 };
+
+/** the refs that no finished work ever retires, each person's own first, where `<id>` stands for that person */
+export const PERMANENT_REF_PATTERNS: readonly string[] = (["identity", "project"] as const).flatMap(scope => FAMILY_IDS.flatMap(id => {
+  const { ref, retention, scope: held } = FAMILY_REGISTRY[id];
+  return held === scope && retention === "permanent" && ref && "pattern" in ref ? [ref.pattern] : [];
+}));
 
 /** Build an isolated registry from one registration per kind.
  * @param registrations - Kind parsers, checks, and anchor declarations.

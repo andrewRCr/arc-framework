@@ -1,6 +1,6 @@
 /** Production entry-list parsing, preserving unknown descriptors and surrounding bytes. */
 import { fieldHeaderSpans, itemFields, maskComments, rejoinEntryList, splitEntryList, type EntryListConfig, type ItemStanding, type ListEntry, type OutcomeListConfig, type SplitEntryList } from "../concurrency/entries.js";
-import { ENTRY_CONFIGS, type EntryKind } from "./entry-configs.js";
+import { ENTRY_CONFIGS, type EntryListKind } from "./entry-configs.js";
 import { entryVersion, fieldLines, invalidEntryFieldValue, matchInboxEntryTitle, readEntryField, readRemovalTrigger, readWorkNames, validEntryFieldValue } from "./entry-fields.js";
 
 /** A split entry with only its kind's admitted fields decoded. */
@@ -30,7 +30,7 @@ type ParseResult = { success: true; data: ParsedEntryList } | { success: false; 
  * @returns lossless parts and decoded rows, or a diagnostic; when only some entries are refused, the diagnostic names
  * each and carries the rest as `readable`
  */
-export function parseEntryList(content: string, kind: EntryKind): ParseResult { return parseListText(content, ENTRY_CONFIGS[kind]); }
+export function parseEntryList(content: string, kind: EntryListKind): ParseResult { return parseListText(content, ENTRY_CONFIGS[kind]); }
 
 /** parse a document by its grammar alone, as `parseEntryList` parses a stored kind's
  * @param content - entire document
@@ -62,7 +62,7 @@ export const MALFORMED_ENTRY_REMEDY = "Correct each named entry in the projected
  * @param kind - owning kind
  * @returns the readable entries with the refused ones named, or the whole-document diagnostic
  */
-export function readEntryList(content: string, kind: EntryKind): { success: true; data: ReadableEntryList } | { success: false; error: string } {
+export function readEntryList(content: string, kind: EntryListKind): { success: true; data: ReadableEntryList } | { success: false; error: string } {
   const parsed = parseEntryList(content, kind);
   if (parsed.success) return { success: true, data: { ...parsed.data, malformed: [] } };
   return parsed.readable === undefined ? { success: false, error: parsed.error } : { success: true, data: parsed.readable };

@@ -5,12 +5,11 @@ import type { StoreResult } from "../refusal.js";
 import type { RefBackendContext } from "./context.js";
 import type { ResolvedMutation } from "./write-resolution.js";
 import { readRefHistoryDetails } from "./history.js";
-import { mergeEntryText, mergeLineText } from "../concurrency/index.js";
+import { mergeEntryText, mergeLineText, type EntryListConfig } from "../concurrency/index.js";
 import type { RecordReference, RecordVersion } from "../identity.js";
 import { checkSerializationRules } from "../serialization.js";
 import { readMergeLabels } from "./side-labels.js";
 import { entryIdProblem } from "../concurrency/entry-ids.js";
-import type { EntryConfig } from "../registry.js";
 import type { ReadPlacement } from "../placement.js";
 
 /** Mutation bytes and the preserved clashes produced while merging them. */
@@ -50,7 +49,7 @@ export async function mergeRefMutation(context: RefBackendContext, write: Resolv
 }
 
 function historicalEntryProblem(reference: RecordReference, content: string, version: RecordVersion | null,
-  grammar: EntryConfig) {
+  grammar: EntryListConfig) {
   const problem = entryIdProblem(content, grammar);
   return problem ? { code: "record-malformed" as const, class: "recoverable" as const,
     reference, rule: "entry-id", condition: `Stored version ${version} has ${problem.kind === "duplicate" ? `repeated entry ID ${problem.id}` : "an entry without an ID"}.`,

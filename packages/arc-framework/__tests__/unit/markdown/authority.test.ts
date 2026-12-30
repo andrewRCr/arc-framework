@@ -366,6 +366,9 @@ describe("Markdown authority", () => {
       .toEqual({ action: "normalize-meta", path: ".arc/active/meta-widget.md" });
     expect(routeMarkdownFormatting(authority.classify(".arc/user/andrew/WORKING-MEMORY.md")))
       .toEqual({ action: "refuse", reason: "excluded" });
+    for (const path of [".arc/backlog/INBOX.PROJECT.md", ".arc/backlog/DIRECTION.PROJECT.md"]) {
+      expect(routeMarkdownFormatting(authority.classify(path))).toEqual({ action: "format-direct", writes: [path] });
+    }
   });
 
   it("fails closed on missing outputs and contradictory manifest evidence", () => {

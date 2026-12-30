@@ -22,6 +22,7 @@ export function identifyArcFileAddress(path: string, context: FileAddressContext
   if (errand !== null) return errand;
   const guesses = [...internalFiles(path), ...userFiles(path), ...cohortFiles(path)];
   if (path === ".arc/backlog/INBOX.PROJECT.md") guesses.push({ kind: "inbox", scope: { kind: "project" } });
+  if (path === ".arc/backlog/DIRECTION.PROJECT.md") guesses.push({ kind: "direction", scope: { kind: "project" } });
   if (path === ".arc/backlog/ROADMAP.md") guesses.push({ kind: "project-document", document: "roadmap" });
   for (const guess of guesses) {
     const parsed = ArcLayoutAddressSchema.safeParse(guess);

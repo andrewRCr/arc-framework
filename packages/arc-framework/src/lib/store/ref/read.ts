@@ -7,13 +7,14 @@ import type { ReadPlacement } from "../placement.js";
 import { archiveOwnerTrees, isArchiveRef, type ArchivedFolder } from "./archive-read.js";
 import { archiveStateFromCapture, captureArchivedFolders, selectEndedOwners } from "./ended-owners.js";
 import type { ListInput, ListingOutcome, ReadInput, StoreRecord } from "../read.js";
-import { RecordReferenceSchema, OwnerIdentitySchema, sameOwner, sameReference, type RecordReference, type OwnerIdentity, type StateVersion } from "../identity.js";
+import { RecordReferenceSchema, sameOwner, sameReference, type RecordReference, type OwnerIdentity, type StateVersion } from "../identity.js";
 import type { StoreResult, StoreRefusal } from "../refusal.js";
 import { expandStoredPath, holdsNoRecord, isManifestPath, type StoredRecordHome } from "../stored-path.js";
 import type { FamilyId } from "../catalog.js";
 import { FAMILY_REGISTRY } from "../registry.js";
 import { readBatchObjects, readRefTips, readRefTrees, type BatchObject, type RefTreeEntry } from "./batch-read.js";
-import { decodeRecord, decodeReference, matchesFamilyRef, recordPlacement, refOwner, rootFamily, validateRecord, type RefRecordDecodeOptions } from "./codec.js";
+import { decodeRecord, decodeReference, matchesFamilyRef, recordPlacement, refOwner, refOwnerNamed, rootFamily, validateRecord, type RefRecordDecodeOptions } from "./codec.js";
+import { isProjectFamily } from "./path-decode.js";
 import { canonicalPrimaryKind, parseRefMetadata, readRefMetadata, type RecordMetadata, type RefMetadata } from "./metadata.js";
 import type { RefBackendContext } from "./context.js";
 import { saveCapturedManifest } from "./manifest.js";
@@ -216,7 +217,7 @@ async function listCapturedRecords(context: RefBackendContext, input: ListInput)
   const tips = selectLiveListingTips(captured, input, identity);
   if (tips.size === 0) return { status: "ok", result: { status: "absent", asOf } };
   const trees = await readRefTrees(context, tips);
-  const projectFamily = input.family === "project-inbox" || input.family === "project-registry";
+  const projectFamily = isProjectFamily(input.family);
   // an owner's listing decodes only its own archive folders, so the rest of each quarter stays unread
   const owner = input.owner, wanted = [...trees].flatMap(([ref, entries]) => owner && isArchiveRef(ref)
     ? archiveOwnerTrees(new Map([[ref, entries]]), [owner]).get(ref) ?? [] : entries);
@@ -386,10 +387,7 @@ export function refPrototype(context: RefBackendContext, ref: string, family: Fa
   const root = rootFamily(family);
   const kind = Object.values(context.registry).find((candidate) => candidate.ref && candidate.family === root);
   if (!kind) throw new Error(`No ref home for ${family}`);
-  const person = root === "personal" || root === "claims";
-  const owner = OwnerIdentitySchema.parse(person ? { type: "person", name: ref.split("/")[3] }
-    : root === "work-item" || root === "cohort" ? { type: root, name: "unresolved", uid: ref.split("/").at(-1) }
-      : { type: "project", name: "project" });
+  const owner = refOwnerNamed(ref, family, "unresolved");
   return RecordReferenceSchema.parse({ owner, kind: kind.id, ...(kind.key === null ? {} : { key: "unresolved" }) });
 }
 

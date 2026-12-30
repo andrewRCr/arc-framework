@@ -5,6 +5,7 @@ import { isProjectedPath, resolveArcPath } from "../../layout/index.js";
 import type { RecordReference } from "../identity.js";
 import type { BrokenRule, WriteCheckInput } from "../write-check.js";
 import { familyOf } from "../catalog.js";
+import { projectDocumentPath } from "../target-classification.js";
 import { readMarkdownLinks, type MarkdownLinkOccurrence } from "./markdown-links.js";
 
 /** Stable shape rules for links carried by a stored record. */
@@ -24,8 +25,7 @@ function isMarkdownRecord(reference: RecordReference): boolean {
 }
 
 function fixedRecordPath(reference: RecordReference): string | undefined {
-  if (reference.kind === "project-inbox/inbox") return resolveArcPath({ kind: "inbox", scope: { kind: "project" } });
-  if (reference.owner.type !== "person") return undefined;
+  if (reference.owner.type !== "person") return projectDocumentPath(reference.kind) ?? undefined;
   const identity = reference.owner.name;
   if (reference.kind === "personal/inbox") return resolveArcPath({ kind: "inbox", scope: { kind: "identity", identity } });
   if (reference.kind === "personal/session-context") {

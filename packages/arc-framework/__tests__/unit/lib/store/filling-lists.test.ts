@@ -25,6 +25,13 @@ describe("a list that is filling up", () => {
         + "Make room before then: `arc inbox project` lists its entries, `arc route` moves one elsewhere, and `arc entry remove` removes one." }]);
   });
 
+  it("is told how to make room in the project's direction document by its file, which no inbox command lists", () => {
+    const direction = recordReferences["project-vector/direction"](project.owner);
+    expect(fillingListWarnings({ writes: [landed(direction, 900_000)] })).toEqual([{ code: "list-filling",
+      reason: `The project's direction document is 85% full: it holds 900000 of the ${full} bytes that one list can hold, and a write that would take it past that is refused. `
+        + "Make room before then: take the items it no longer needs out of `.arc/backlog/DIRECTION.PROJECT.md`, then run `arc save`." }]);
+  });
+
   it("goes by the name a command takes for it, which is the UID where a design unit shares an inbox's name", () => {
     const inbound = recordReferences["work-item/inbound"];
     expect(filling(landed(personal, full), landed(project, full), landed(inbound(unit("target")), full)).map(({ list }) => list)).toEqual(["personal", "project", "target"]);

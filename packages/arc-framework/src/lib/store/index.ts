@@ -25,7 +25,7 @@ export * from "./default-ports.js";
 export * from "./current-work-unit.js";
 export * from "./lifecycle-index.js";
 export * from "./lifecycle-storage.js";
-export { ENTRY_CONFIGS, type EntryKind } from "./kinds/entry-configs.js";
+export { ENTRY_CONFIGS, type EntryKind, type EntryListKind } from "./kinds/entry-configs.js";
 export { parseEntryList, writeEntryList, type ParsedEntryList, type ParsedListEntry } from "./kinds/entry-list.js";
 export {
   ENTRY_FIELDS, PERSONAL_FIELDS, managedFieldValue, readEntryField, validEntryFieldValue, writeEntryFields,

@@ -1,6 +1,6 @@
 /** Pure stored-path classification before key admission, shared by reads and validation. */
 import { FAMILY_REGISTRY, type KindDefinition } from "../registry.js";
-import type { KindId, FamilyId } from "../catalog.js";
+import type { KindId, FamilyId, OwnerType } from "../catalog.js";
 import { OwnerIdentitySchema, RecordReferenceSchema, STORED_UID_SOURCE, type OwnerIdentity, type RecordReference } from "../identity.js";
 import type { ListingDiagnostic } from "../read.js";
 import { isSlugSafe } from "../../kernel/schema/slug.js";
@@ -13,6 +13,18 @@ import { companionKeyForFile } from "../../layout/index.js";
 export function rootFamily(family: FamilyId): FamilyId {
   const placement = FAMILY_REGISTRY[family].ref;
   return placement && "subtreeOf" in placement ? placement.subtreeOf : family;
+}
+
+/** say who owns what a family's ref holds: one work item, one cohort, one person, or the project */
+export function refOwnerType(family: FamilyId): OwnerType {
+  const root = rootFamily(family);
+  if (root === "work-item" || root === "cohort") return root;
+  return FAMILY_REGISTRY[root].scope === "identity" ? "person" : "project";
+}
+
+/** whether every record of the family is the project's own, which leaves out the lineage of work items kept on its registry ref */
+export function isProjectFamily(family: FamilyId): boolean {
+  return refOwnerType(family) === "project" && rootFamily(family) === family;
 }
 
 /** Read an origin's canonical name from the registry's UID-keyed lineage map. */

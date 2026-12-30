@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { createReferenceFixture } from "../../../../helpers/store/reference-fixture.js";
 import { seed, success } from "../../../../helpers/store/suite-tools.js";
-import { ENTRY_CONFIGS, type EntryKind } from "../../../../../src/lib/store/kinds/entry-configs.js";
+import { ENTRY_CONFIGS, type EntryKind, type EntryListKind } from "../../../../../src/lib/store/kinds/entry-configs.js";
 import { parseEntryList, writeEntryList } from "../../../../../src/lib/store/kinds/entry-list.js";
 import { writeEntryFields } from "../../../../../src/lib/store/kinds/entry-fields.js";
 import { ENTRY_REGISTRATIONS } from "../../../../../src/lib/store/kinds/entry-registration.js";
@@ -21,8 +21,9 @@ function createFixture(overrides: Partial<Record<KindId, Partial<KindDefinition>
 }
 
 const provenance = { verb: "edit", lifecycleAction: "edit" };
+const sectionKinds = (Object.keys(ENTRY_CONFIGS) as EntryListKind[]).filter((kind): kind is EntryKind => "sections" in ENTRY_CONFIGS[kind]);
 describe("production entry reference writes", () => {
-  it.each(Object.keys(ENTRY_CONFIGS) as EntryKind[])("round-trips %s with its production parser", async (kind) => {
+  it.each(sectionKinds)("round-trips %s with its production parser", async (kind) => {
     const fixture = createFixture();
     const config = ENTRY_CONFIGS[kind];
     const values: Record<string, string> = { Created: "2026-01-01", Remind: "true", Hold: "true", WU_Target: "example (planned)", Shapes: "Section 2", Cites: "87654321", Inbox: "personal", Rank: "a0" };
@@ -35,6 +36,15 @@ describe("production entry reference writes", () => {
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
     expect(parsed.data.entries[0]?.fields).toMatchObject(fields);
+    expect(writeEntryList(parsed.data)).toBe(content);
+  });
+  it("round-trips the project's direction document, whose headings are its items, with its production parser", async () => {
+    const fixture = createFixture();
+    const content = "## Ready by spring\n\n- _Id:_ `11111111`\n\n### A shared inbox\n\n- _Work:_ `shared-inbox`\n- _Id:_ `22222222`\n\n## No outcome\n";
+    const saved = await seed(fixture, fixture.reference("project-vector/direction"), content);
+    const parsed = parseEntryList(saved.content, "project-vector/direction");
+    if (!parsed.success) throw new Error(parsed.error);
+    expect(parsed.data.entries).toMatchObject([{ title: "Ready by spring", id: "11111111" }, { title: "A shared inbox", id: "22222222", work: ["shared-inbox"] }]);
     expect(writeEntryList(parsed.data)).toBe(content);
   });
   it.each(["**Wrapped\n\nheader:**", "**Colonless**"])("refuses an invalid memory header before persistence: %s", async (header) => {
