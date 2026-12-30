@@ -4971,3 +4971,48 @@ People capturing work to the project inbox get two lint checks failing on lines 
   runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
+
+### `[ ]` **Find out whether `store-holder-reuse.test.ts`'s Windows time-limit stops are an intermittent hang**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `b84a29ce`
+
+- _Observation:_ the first time-limit derivation flags these 9 cases as suspected hangs on hosted Windows: each ended at
+  its case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
+  lands, the Windows limit is 58,241 ms (`derived43790ms` times Windows' 1.33).
+- _Cases:_ each with the limit it stopped at, its stops, and its passes across the runs read:
+    - "named release refuses two unbound matches and releases the remaining one after unnamed repair": 30 s in night
+      `52265229629` (`full-portability-report-Windows-6-1`); 9 Windows passes, 9.0 s to 18.6 s; Linux 1.6 s to 2.4 s,
+      macOS 2.4 s to 4.3 s.
+    - "named release requires binding an owned live marker before its normal pause-and-release path": 30 s in night
+      `52265229629` (`full-portability-report-Windows-6-1`); 9 Windows passes, 7.6 s to 18.5 s; Linux 1.8 s to 2.4 s,
+      macOS 2.2 s to 4.5 s.
+    - "named release selects an unbound creation residue beside a completed bound holder": 30 s in night `52265229629`
+      (`full-portability-report-Windows-6-1`); 9 Windows passes, 6.0 s to 13.0 s; Linux 1.3 s to 1.9 s, macOS 1.7 s to
+      3.3 s.
+    - "releases a free slug's marker and creates that slug afterward, named=false": 30 s in night `52265229629`
+      (`full-portability-report-Windows-6-1`); 9 Windows passes, 6.8 s to 16.4 s; Linux 1.4 s to 2.0 s, macOS 2.0 s to
+      3.6 s.
+    - "releases a free slug's marker and creates that slug afterward, named=true": 30 s in night `52265229629`
+      (`full-portability-report-Windows-6-1`); 9 Windows passes, 6.8 s to 18.4 s; Linux 1.4 s to 2.0 s, macOS 1.9 s to
+      3.9 s.
+    - "teardown refuses a incomplete UID selection and accepts an exact repaired operand": 30 s in night `52265229629`
+      (`full-portability-report-Windows-6-1`); night `52719776381` (`full-portability-report-Windows-11-1`); 8 Windows
+      passes, 6.5 s to 19.7 s; Linux 1.4 s to 2.0 s, macOS 1.9 s to 4.0 s.
+    - "teardown refuses a refused UID selection and accepts an exact repaired operand": 30 s in night `52265229629`
+      (`full-portability-report-Windows-6-1`); night `52719776381` (`full-portability-report-Windows-11-1`); 8 Windows
+      passes, 6.5 s to 19.4 s; Linux 1.4 s to 2.0 s, macOS 1.9 s to 3.9 s.
+    - "teardown refuses a unknown UID selection and accepts an exact repaired operand": 30 s in night `52265229629`
+      (`full-portability-report-Windows-6-1`); night `52719776381` (`full-portability-report-Windows-11-1`); 8 Windows
+      passes, 6.7 s to 19.7 s; Linux 1.4 s to 2.1 s, macOS 1.9 s to 3.8 s.
+    - "teardown resolves a retired origin's UID through lineage without selecting its archived namesake": 30 s in night
+      `52265229629` (`full-portability-report-Windows-6-1`); night `52719776381`
+      (`full-portability-report-Windows-11-1`); 8 Windows passes, 7.5 s to 16.1 s; Linux 1.5 s to 2.2 s, macOS 2.3 s to
+      4.5 s.
+- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
+  this capture.
+- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
+  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
+  runner and fix at its cause.
+- _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
+  2026-12-30.
