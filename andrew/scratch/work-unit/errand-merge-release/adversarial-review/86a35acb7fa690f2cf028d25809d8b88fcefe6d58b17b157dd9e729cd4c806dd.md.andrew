@@ -1,0 +1,43 @@
+findings:
+  - title: A pending required check can still hide the release-only choice needed to obtain a required review
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:166-178, Halts and asks
+    evidence: |
+      The draft sends a missing host approval to the merge ask but suppresses that ask while a required check is unfinished or unreported. .arc/system/workflows/arc/supplemental/run-errand.md:362-415 offers release-only at the integration ask before waiting for checks. .arc/reference/adr/adr-031-lock-merges-with-draft-state.md:77-78 says the ready flip requests reviewers, and .github/workflows/ci.yml:8-16 explicitly describes projects that gate CI on non-draft status. With a missing approval and an absent check that starts only after the ready flip, review-probes/fold.mjs reproduced `approval-required` and `awaiting-checks` on the same draft pull request. `runErrandMerge` returned before lock release.
+    rationale: |
+      In that state, retrying cannot start either the check or the review. The fallback must say how the person reaches the release-only choice while the required check still blocks the merge.
+    fails: closure and propagation and completeness. The new fallback resolves the missing-review case alone and leaves the same dead end when both conditions apply.
+
+  - title: The revised host-review condition drops the explicit treatment of a review requesting changes
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:150 and :166-178
+    evidence: |
+      review-inputs/draft-as-checked.md:169 explicitly said that a review requesting changes fails the condition. The settled version removes that clause and names only a missing review. `hostReviewStatus` in packages/arc-framework/src/scripts/review-gate/hosts/github/host-review.ts:63-76 distinguishes `changes-requested` from `approval-required`. review-probes/fold.mjs reproduced both verdicts. .arc/system/workflows/arc/supplemental/run-errand.md:349-358 obtains the Owner's direction on a blocking change request before the integration interlock.
+    rationale: |
+      A review requesting changes has been given, so a literal implementation can treat it as satisfying the table and reach draft-lock release before the host refuses the merge. An implementation that requires the host's `clear` verdict sends it to the ordinary workflow first. The draft needs to preserve the existing route for this distinct verdict.
+    fails: new failure and propagation and completeness. The edit removed the rule for a separate, readable host-review outcome.
+
+  - title: The project switch still has no stated cutoff for a merge already in progress
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:215-228, Turning it on, and stopping it
+    evidence: |
+      The new wording says every clone reads the same copy and calls the settings the project's hold. packages/arc-framework/src/scripts/integration/errand-merge.ts:696-825 reads the final plan before calling `mergePinned`. The host request in packages/arc-framework/src/scripts/integration/merge-composition.ts:511-521 pins the head and method and carries no base OID. review-probes/fold.mjs confirmed those arguments after a simulated switch-off advanced the base. .arc/reference/adr/adr-051-land-changes-through-one-head-bound-sequence.md:147-161 and .arc/reference/strategies/arc/strategy-integration.md:129-139 document the remaining base-movement window.
+    rationale: |
+      On a host that permits a behind branch, a switch-off or tighter exclusion can land after the command reads the base and before the approved head merges. The draft still needs to tie the settings to the last observed base and disclose that an in-progress merge may land under the earlier settings.
+    fails: closure and behavioral grounding. A common source for settings does not establish when their changes take effect for a running merge.
+
+  - title: The chosen-pass prerequisite leaves its existing storage precedent unnamed
+    severity: minor
+    locus: .arc/active/current/draft-errand-merge-release.md:277-281, Before it is switched on
+    evidence: |
+      The new prerequisite says review already stores the choice past the ceiling. `settleHoldingPass` in packages/arc-framework/src/scripts/review-gate/runtime/approved-held-pass.ts:67-74 passes the hold to settlement. `appendAndResolveApprovedPolicy` in packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts:2512-2542 makes it durable before releasing fixes. `answeredPassHold` in packages/arc-framework/src/scripts/review-gate/runtime/native-extra-pass.ts:323-335 invokes the writer.
+    rationale: |
+      The precedent holds. Naming the shipped writer would ground the comparison directly.
+    fails: behavioral grounding, specifically the source-grounding requirement to name the actor for shipped behavior.
+
+withstood:
+  - The chosen-pass prerequisite closes the activation gap. The probe confirmed that a credited complete pass with a performed minor fix can carry without a blocker when no further pass was stored, and that a stored hold gives the same closure an `additional-pass-owed` blocker. The draft waits for the persistence repair and leaves review in charge of the obligation.
+  - The ordinary merge ask already offers release-only when the missing host review is the sole blocker. The fallback preserves that route without granting draft-lock release on the early word.
+  - The text under `For the spec` is byte-for-byte unchanged. This fold moved no decision there.
+
+verdict: "Andrew, the fixes only partly hold at fold scope. Runner independent. No session files loaded."
