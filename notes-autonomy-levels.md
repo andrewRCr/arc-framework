@@ -377,8 +377,8 @@ Prerequisites) is one of them.
 - **A close names the landing and every act entry for it** (D3.12; Task 4.3). The landing is the request, the head and
   the merge commit the host reports. After a retry several act entries can name that request and head, and nothing says
   which attempt landed, since entry order after a sync carries no time (`orderEntries`). Where none does, as after a
-  merge made on the host, the close says so. It never says which one landed. The closing command writes one for any
-  Errand whose log holds a word or a grant.
+  merge made on the host, the close says so. It credits the landing to none of them. The closing command writes a close
+  entry for any Errand whose log holds a word or a grant.
 - **Three asks can give a word,** where the spec names the change gate alone (D2.7, D3.11, § Prerequisites): the change
   gate, a findings ask and the author check's ask. An Errand whose log shows a grant is offered none at any of them, and
   a word given before the grant stops counting.
