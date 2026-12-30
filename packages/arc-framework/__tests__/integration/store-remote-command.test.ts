@@ -23,7 +23,7 @@ it.each([true, false, "cancelled"] as const)("applies only an affirmative termin
   expect(result.result?.status, JSON.stringify(result)).toBe("ok");
   expect(result.exitCode).toBe(0);
   expect(displayed).toContain(h.origin);
-  expect(displayed).toContain("everything");
+  expect(displayed).toBe(`Publish this clone's project state on origin instead of ${h.origin}? This includes project state pulled from that repository.`);
   expect((await h.a.exec("git", ["config", "remote.origin.arc-state"])).stdout).toBe(answer === true ? "push" : "off");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout).toBe("");
 });

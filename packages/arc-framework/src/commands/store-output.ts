@@ -1,6 +1,7 @@
 /** Output and dependency binding for explicit ref-store commands. */
 
 import type { MigrateReport, StoreConflictResult, StoreMigrateResult, StoreRemoteResult, StoreRemoteView } from "../lib/store/commands.js";
+import type { PersonalVisibilityRequest } from "../lib/store/personal-visibility.js";
 import type { RefStorePorts } from "../lib/store/ports.js";
 import type { PromptRenderer } from "../lib/command-input/prompter.js";
 import { createExecaGitExec } from "../lib/git/process-executor.js";
@@ -13,6 +14,7 @@ export interface StoreCommandDependencies {
   write(text: string): void;
   setExitCode(code: number): void;
   promptRenderer?: PromptRenderer;
+  personalVisibilityRequest?: PersonalVisibilityRequest;
 }
 
 /** Bind one invocation's checkout and output streams. */

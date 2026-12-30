@@ -62,6 +62,7 @@ const expectedImplementationModules = [
   "./commands/release.js",
   "./commands/store-conflict.js",
   "./commands/store-migrate.js",
+  "./commands/store-personal.js",
   "./commands/store-remote.js",
   "./commands/store-review-root-repair.js",
   "./scripts/validate-frontmatter.js",

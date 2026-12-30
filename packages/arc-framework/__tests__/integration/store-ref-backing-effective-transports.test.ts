@@ -1,4 +1,5 @@
 /** Repoint and undo bind the effective receivers, including explicit push URLs and one-step Git rewrites. */
+import { seedPersonalAnswer } from "../helpers/store/personal-answer.js";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { switchFixture, createRemoteMover, personal, provenance } from "../helpers/store/remote-move.js";
@@ -25,6 +26,7 @@ it.each([
     await h.a.git(["config", `url.${h.origin}.insteadOf`, rawUrl]);
   }
   await h.a.git(["config", "remote.backing.pushurl", publication.origin]);
+  await seedPersonalAnswer(h.a.root, join(h.a.root, ".git"), "andrew", publication.origin);
   let hasPointer = pointer;
   const ports = { ...h.a.ports, backingRepository: async () => hasPointer ? rawUrl : null };
   const store = createRefStore(ports);
@@ -66,6 +68,7 @@ it.each(["literal", "source push URL", "rewrite carriage return"] as const)("ref
   if (damage === "source push URL") await h.a.git(["config", "remote.backing.pushurl", h.origin]);
   if (damage === "rewrite carriage return") vi.unstubAllEnvs();
   expect((await invokeStoreMigrate(["--to", h.to], h.ports)).status).toBe("ok");
+  await seedPersonalAnswer(h.a.root, join(h.a.root, ".git"), "andrew", h.destinationDirectory);
   success(await h.store.push());
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Pending local state.");
@@ -87,6 +90,7 @@ it("refuses an ambiguous source push receiver without changing its state and con
   await h.a.git(["config", "--unset-all", "remote.backing.pushurl"]);
   await h.a.git(["config", "remote.backing.pushurl", h.origin]);
   expect((await invokeStoreMigrate(["--to", h.to], h.ports)).status).toBe("ok");
+  await seedPersonalAnswer(h.a.root, join(h.a.root, ".git"), "andrew", h.destinationDirectory);
   success(await h.store.push());
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Pending local state.");
@@ -107,6 +111,7 @@ it.each(["code", "backing"] as const)("copies from %s through a raw alias withou
   expect((await h.a.git(["remote", "get-url", "--push", "--all", "backing"])).stdout.trim()).toBe(h.destinationDirectory);
   const reference = RecordReferenceSchema.parse({ ...personal, key: "one-rewrite.md" });
   success(await h.store.write({ action: "put", reference, expected: null, content: "One rewrite to intended receiver.\n", provenance }));
+  await seedPersonalAnswer(h.a.root, join(h.a.root, ".git"), "andrew", h.destinationDirectory);
   success(await h.store.push());
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "One rewrite to intended receiver.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("One rewrite to intended receiver.");
@@ -124,6 +129,7 @@ it.each([1, 2])("clears %i inherited push URLs before a repointed move grants pu
   const before = (await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
   const reference = RecordReferenceSchema.parse({ ...personal, key: "after-repoint.md" });
   success(await h.store.write({ action: "put", reference, expected: null, content: "Fresh destination publication.\n", provenance }));
+  await seedPersonalAnswer(h.a.root, join(h.a.root, ".git"), "andrew", h.destinationDirectory);
   expect(success(await h.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Fresh destination publication.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Fresh destination publication.");
@@ -141,6 +147,7 @@ it.each(["push", "read"] as const)("follows onto the actual destination with rol
   expect((await side.git(["config", "remote.backing.arc-state"])).stdout.trim()).toBe(role);
   const tips = () => side.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"]);
   const before = (await tips()).stdout;
+  if (role === "push") await seedPersonalAnswer(side.root, join(side.root, ".git"), "andrew", h.destinationDirectory);
   success(await side.store.push());
   if (role === "read") expect((await tips()).stdout).toBe(before);
   else expect((await side.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Unpublished follower data.", "refs/arc/user/andrew/personal"])).stdout)
@@ -152,11 +159,12 @@ it.each(["push", "read", "off"] as const)("repoints a direct backing setting wit
   const h = await refSyncFixture("separate"), destination = await refSyncFixture();
   await h.a.git(["config", "remote.backing.pushurl", h.origin]);
   const ports = { ...h.a.ports, backingRepository: async () => destination.origin };
-  await expect(invokeStoreRemote(["backing", role, "--json"], { cwd: h.a.root, ports: { ...ports, migrateStep: stop } }))
+  const args = ["backing", role, "--json", ...role === "push" ? ["--personal", "publish"] : []];
+  await expect(invokeStoreRemote(args, { cwd: h.a.root, ports: { ...ports, migrateStep: stop } }))
     .rejects.toThrow("Paused after repoint");
   expect((await h.a.git(["remote", "get-url", "--push", "--all", "backing"])).stdout.trim()).toBe(destination.origin);
   expect((await h.a.git(["config", "remote.backing.arc-state"])).stdout.trim()).toBe("off");
-  expect((await invokeStoreRemote(["backing", role, "--json"], { cwd: h.a.root, ports })).result.status).toBe("ok");
+  expect((await invokeStoreRemote(args, { cwd: h.a.root, ports })).result.status).toBe("ok");
   expect((await h.a.git(["config", "remote.backing.arc-state"])).stdout.trim()).toBe(role);
 });
 
@@ -173,6 +181,7 @@ it.each(["read", "off"] as const)("restores a recorded follow's transports at an
   expect((await side.git(["remote", "get-url", "--push", "--all", "backing"])).stdout.trim()).toBe(h.destinationDirectory);
   expect(success(await side.store.read({ reference: side.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: side.root, ports: side.ports })).result.status).toBe("ok");
+  await seedPersonalAnswer(side.root, join(side.root, ".git"), "andrew", h.destinationDirectory);
   success(await side.store.push());
   expect((await side.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Unpublished follower data.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Unpublished follower data.");
@@ -206,6 +215,7 @@ it.each([false, true])("restores distinct recorded source transports through an 
   expect((await h.a.git(["remote", "get-url", "--push", "--all", "backing"])).stdout.trim()).toBe(effective);
   const reference = RecordReferenceSchema.parse({ ...personal, key: "restored-source.md" });
   success(await h.store.write({ action: "put", reference, expected: null, content: "Restored source publication.\n", provenance }));
+  await seedPersonalAnswer(h.a.root, join(h.a.root, ".git"), "andrew", effective);
   success(await h.store.push());
   expect((await h.remote("git", ["grep", "-F", "Restored source publication.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Restored source publication.");

@@ -34,7 +34,7 @@ it.each(["between-work-units", "release-work-unit"] as const)("saves working mem
   const entry = "**Use the staging dataset:**";
   await appendFile(pathSet.value.workingMemory,
     `\n${entry}\n_Remove when: the migration finishes._\n\nRun validation against staging.\n`);
-  for (const args of [["check", "increment"], ["save"]]) {
+  for (const args of [["check", "increment"], ["save"], ["store", "personal", "publish"]]) {
     const result = await h.run(args, pathSet.value.workingMemoryCheckout);
     expect(result.exitCode, result.output).toBe(0);
   }

@@ -114,7 +114,8 @@ mechanism. QUICK-REFERENCE tool commands and harness-native lifecycle hooks reta
 The store keeps each identity's inbox, working memory, and saved personal documents under `refs/arc/user/<identity>/`.
 Eligible checkouts project them under `.arc/user/<identity>/`. `arc save` persists edits locally, and `arc sync`
 exchanges saved project records and the current identity's personal records with the designated publisher, and
-refreshes project records from any read sources, before its separate branch leg. Work-unit handoff travels with the
+refreshes project records from any read sources, before its separate branch leg. Personal records publish once the
+person has answered for the clone and the state remote's address. Work-unit handoff travels with the
 work unit's meta. `arc handoff write` records its Session Context and Next Action for the next session. See
 [State Storage][state-storage] for remote roles and edit rights.
 

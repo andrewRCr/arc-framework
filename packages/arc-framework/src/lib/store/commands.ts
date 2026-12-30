@@ -36,7 +36,7 @@ const finished = { report: MigrateReportSchema.optional() };
 /** Command refusals remain separate from the storage operation's closed refusal vocabulary. */
 export const StoreCommandRefusalSchema = z.discriminatedUnion("code", [
   z.strictObject({ code: z.enum(["unsupported", "request-invalid"]), class: z.literal("terminal"), ...explained, ...finished }),
-  z.strictObject({ code: z.enum(["no-state-remote", "role-conflict", "move-incomplete", "move-unfinished",
+  z.strictObject({ code: z.enum(["no-state-remote", "personal-answer-required", "role-conflict", "move-incomplete", "move-unfinished",
     "move-record-malformed", "move-report-malformed", "moved", "follow-refused"]), class: z.literal("recoverable"), ...explained, ...finished }),
   z.strictObject({ code: z.literal("store"), refusal: StoreRefusalSchema, ...finished }),
 ]);
@@ -47,13 +47,13 @@ export type StoreCommandResult<T> = { status: "ok"; result: T } | { status: "ref
 
 /** Migration inputs, also used by interrupted-move recovery. */
 export const StoreMigrateInputSchema = z.strictObject({
-  to: z.string().min(1).optional(), trial: z.boolean().optional(), leaveSource: z.boolean().optional(),
+  to: z.string().min(1).optional(), trial: z.boolean().optional(), leaveSource: z.boolean().optional(), personal: z.literal("publish").optional(),
 });
 /** Requested move or no-target reconciliation. */
 export type StoreMigrateInput = z.infer<typeof StoreMigrateInputSchema>;
 /** Roles may be inspected without selecting a remote or changed by one explicit setting. */
 export const StoreRemoteInputSchema = z.strictObject({
-  remote: z.string().min(1).optional(), role: z.enum(["push", "read", "off"]).optional(), ownState: z.boolean().optional(),
+  remote: z.string().min(1).optional(), role: z.enum(["push", "read", "off"]).optional(), ownState: z.boolean().optional(), personal: z.literal("publish").optional(),
 });
 /** A role inspection or setting. */
 export type StoreRemoteInput = z.infer<typeof StoreRemoteInputSchema>;

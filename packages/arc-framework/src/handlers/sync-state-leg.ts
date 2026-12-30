@@ -12,10 +12,15 @@ import { formatPushDestination, type PullNotice, type PushResult } from "../lib/
 import type { SyncOutput } from "../lib/sync-output.js";
 import { syncStoreDesignationSite } from "../prompts/sync-store-designation.js";
 import { offerStoreDesignation, type StoreDesignationPorts } from "./store-designation.js";
+import { formatPersonalHeld, type PersonalHeld, type UnansweredPersonalHold } from "../lib/store/personal-report.js";
+import { personalVisibility } from "../lib/store/personal-visibility.js";
+import { offerPersonalPublication, type SyncPersonalPorts } from "./sync-personal.js";
 import type { LegOutcomeRecord } from "./sync.js";
 
 /** the state leg's pull and push, with the notices their merges raised, when there are any */
-export interface StateLegOutcome { readonly pull: LegOutcomeRecord; readonly push: LegOutcomeRecord; readonly notices?: readonly PullNotice[] }
+export interface StateLegOutcome { readonly pull: LegOutcomeRecord; readonly push: StatePushRecord; readonly notices?: readonly PullNotice[] }
+
+interface StatePushRecord extends LegOutcomeRecord { personalHeld?: PersonalHeld; personalVisibility?: string }
 
 /** The leg's records, whether it failed, and the push's figures over their bounds, when any are. */
 export interface StateLegResult {
@@ -27,7 +32,7 @@ export interface StateLegResult {
 /** Pull and consume the store, ask for or report a remote's designation, then push and report the push's figures.
  * A stopping pull, a designation left unmade, or a failed push publishes no state, or none further, and fails the leg.
  */
-export async function runStateLeg(input: StateLegInput, ports: StoreDesignationPorts = {}): Promise<StateLegResult> {
+export async function runStateLeg(input: StateLegInput, ports: StoreDesignationPorts & SyncPersonalPorts = {}): Promise<StateLegResult> {
   const raised: PullNotice[] = [];
   const result = await pullThenPublish(input, ports, raised);
   const notices = uniquePullNotices(raised);
@@ -36,11 +41,13 @@ export async function runStateLeg(input: StateLegInput, ports: StoreDesignationP
 
 interface StateLegInput { readonly store: Store; readonly cwd: string; readonly context: InteractionContext; readonly output: SyncOutput }
 
-async function pullThenPublish(input: StateLegInput, ports: StoreDesignationPorts, raised: PullNotice[]): Promise<StateLegResult> {
+async function pullThenPublish(input: StateLegInput, ports: StoreDesignationPorts & SyncPersonalPorts, raised: PullNotice[]): Promise<StateLegResult> {
   const { output } = input;
-  let pulled: PullResult;
+  let pulled: PullResult, question: UnansweredPersonalHold | undefined;
+  const visibility = personalVisibility(ports.personalVisibilityRequest);
   try {
-    pulled = await pullSelectedStore(input.store);
+    pulled = await pullSelectedStore(input.store, undefined,
+      input.context.interaction === "allowed" ? held => { question = held; } : undefined);
   } catch (error) {
     return unpushed(operationError("pull", error, output), "pull-stopped");
   }
@@ -55,18 +62,22 @@ async function pullThenPublish(input: StateLegInput, ports: StoreDesignationPort
     return unpushed({ action: "pull", result: "failed", detail: consumed.reason }, "pull-stopped");
   }
   const pull = pullRecord(pulled);
-  if (designation !== undefined) {
-    const offered = await offerStoreDesignation(syncStoreDesignationSite, designation, input.cwd, input.context, ports);
-    if (offered.status !== "designated") {
-      const remedy = renderExplained([`Remote ${designation.remote} needs a store designation; no state was published.`], designation.remedy);
-      output.log.error(offered.status === "failed" ? `${offered.argv.join(" ")} ${offered.reason}. ${remedy}` : remedy);
-      return unpushed(pull, "designation-needed");
-    }
-  }
-  return publish(input.store, pull, output, raised);
+  if (designation && !await designateForSync(designation, input, ports)) return unpushed(pull, "designation-needed");
+  if (question) await offerPersonalPublication(question, input, visibility, ports);
+  return publish(input.store, pull, output, raised, visibility);
 }
 
-async function publish(store: Store, pull: LegOutcomeRecord, output: SyncOutput, raised: PullNotice[]): Promise<StateLegResult> {
+async function designateForSync(designation: NonNullable<ReturnType<typeof pullDesignation>>, input: StateLegInput,
+  ports: StoreDesignationPorts): Promise<boolean> {
+  const offered = await offerStoreDesignation(syncStoreDesignationSite, designation, input.cwd, input.context, ports);
+  if (offered.status === "designated") return true;
+  const remedy = renderExplained([`Remote ${designation.remote} needs a store designation; no state was published.`], designation.remedy);
+  input.output.log.error(offered.status === "failed" ? `${offered.argv.join(" ")} ${offered.reason}. ${remedy}` : remedy);
+  return false;
+}
+
+async function publish(store: Store, pull: LegOutcomeRecord, output: SyncOutput, raised: PullNotice[],
+  visibility: ReturnType<typeof personalVisibility>): Promise<StateLegResult> {
   let pushed: StoreResult<PushResult>;
   try {
     pushed = await store.push();
@@ -77,13 +88,17 @@ async function publish(store: Store, pull: LegOutcomeRecord, output: SyncOutput,
     raised.push(...pushed.result.pulls.flatMap(each => each.notices));
     for (const notice of pullOutcomeNotices(pushed.result.pulls)) output.log.warn(notice);
   }
-  const destination = pushed.status === "ok" ? pushed.result.destination : undefined;
+  const { destination, personalHeld } = pushed.status === "ok" ? pushed.result : {};
   const push = { ...pushRecord(pushed), ...destination };
   const failed = push.result === "failed" || push.result === "blocked";
   reportPush(output, push);
   const tripwires = pushed.status === "ok" ? contention(pushed.result) : undefined;
   if (tripwires?.contention) output.log.warn(tripwires.contention.text);
-  return { state: { pull, push }, failed, ...(tripwires === undefined ? {} : { tripwires }) };
+  const access = personalHeld?.reason === "unanswered" ? await visibility(personalHeld.address) : undefined;
+  if (personalHeld?.reason === "unanswered") output.log.warn(formatPersonalHeld(personalHeld, access));
+  if (personalHeld?.reason === "keep") output.log.info(formatPersonalHeld(personalHeld));
+  return { state: { pull, push: { ...push, ...(personalHeld ? { personalHeld } : {}), ...(access ? { personalVisibility: access } : {}) } },
+    failed, ...(tripwires === undefined ? {} : { tripwires }) };
 }
 
 function reportPush(output: SyncOutput, push: LegOutcomeRecord): void {

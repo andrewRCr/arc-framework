@@ -1,3 +1,4 @@
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import type { Socket } from "node:net";
@@ -53,6 +54,9 @@ describe.each(["default", "separate"] as const)("sync deadline in the %s layout"
       await h.a.exec("git", ["remote", "add", "aaa", url]);
       await h.a.exec("git", ["config", "remote.aaa.arc-state", "read"]);
     } else await h.a.git(["remote", "set-url", ...mode === "push" ? ["--push"] : [], h.remoteName, url]);
+    if (mode === "push" && !firstRead) {
+      expect(await runStorePersonal(h.a.ports, { choice: "publish", to: url })).toMatchObject({ status: "ok" });
+    }
     const rescue = new AbortController();
     const store = createRefStore({ ...h.a.ports, ...clock,
       exec: (command, args, options) => h.a.ports.exec(command, args, { ...options, signal: options?.signal ?? rescue.signal }),
@@ -83,6 +87,7 @@ describe.each(["default", "separate"] as const)("sync deadline in the %s layout"
       if (process.platform !== "win32") await expectEnded(pids);
       if (firstRead) await h.a.exec("git", ["remote", "remove", "aaa"]);
       else await h.a.git(["remote", "set-url", ...mode === "push" ? ["--push"] : [], h.remoteName, h.origin]);
+      expect(await runStorePersonal(h.a.ports, { choice: "publish", to: h.origin })).toMatchObject({ status: "ok" });
       success(await store.push()); success(await h.b.store.pull());
       expect(success(await h.b.store.read({ reference })).content).toBe("pending\n");
     } finally {
@@ -97,7 +102,9 @@ describe.each(["default", "separate"] as const)("sync deadline in the %s layout"
 it.each(["default", "separate"] as const)("names transport-setting placement for an unreachable push only where the layout isolates config (%s)", async (layout) => {
   const h = await refSyncFixture(layout);
   success(await h.a.store.write({ action: "put", reference, expected: null, content: "pending\n", provenance }));
-  await h.a.git(["remote", "set-url", "--push", h.remoteName, join(h.origin, "missing.git")]);
+  const missing = join(h.origin, "missing.git");
+  await h.a.git(["remote", "set-url", "--push", h.remoteName, missing]);
+  expect(await runStorePersonal(h.a.ports, { choice: "publish", to: missing })).toMatchObject({ status: "ok" });
   const result = success(await h.a.store.push());
   const failed = result.publishes.find((outcome) => outcome.status === "failed");
   expect(failed).toMatchObject({ status: "failed", failure: { code: "unreachable" } });
@@ -107,6 +114,7 @@ it.each(["default", "separate"] as const)("names transport-setting placement for
     expect(toForwardSlash(failed.failure.remedy.text)).toContain(toForwardSlash(join(h.a.root, ".git", "arc", "store", "config")));
   } else expect(failed.failure.remedy.text).not.toContain("global Git config");
   await h.a.git(["remote", "set-url", "--push", h.remoteName, h.origin]);
+  expect(await runStorePersonal(h.a.ports, { choice: "publish", to: h.origin })).toMatchObject({ status: "ok" });
   success(await h.a.store.push()); success(await h.b.store.pull());
   expect(success(await h.b.store.read({ reference })).content).toBe("pending\n");
 });
