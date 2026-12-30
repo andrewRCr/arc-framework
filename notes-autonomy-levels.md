@@ -20,7 +20,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A19
+## The amendments, A1 to A20
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -230,40 +230,61 @@ aside: field lines in the entry's own grammar, since the person's text would sti
 a type the store checks, since that would stop an older build from adding to a log that holds a newer entry. A1 to A18
 fit the spec to review's code, and this one does not.
 
+### A20. What a merge given ahead takes from its first step
+
+It fits the spec to `errand-merge-release`'s approved draft (entries `575956ef` and `b7dbb7a1`). Every passage that
+restates that step's asks, conditions or record now follows it. § Prerequisites holds the terms in full, so the build
+needs no other document for them. What was decided, and why:
+
+- **One rule says where a queue offers its merges:** where an Errand's own ask could offer a merge word. Off is that
+  step's default while it is unproven, and `autonomy.ceiling` allows grants by default (D1.5). With no such rule, a
+  project that left the step off could still take merges through a queue. The rule covers the switch, the path list,
+  the required check and the read source together, so there is no second list to keep in step.
+- **The confirmation shows the merge methods the host allows,** since a merge approval binds that list today (ADR-051;
+  `policyFingerprint`), and the comparison at the merge needs what the person was shown.
+- **A close names what landed and no act entry.** A merge can be tried more than once and can land with none of ARC's
+  attempts, and the close gets the same facts either way (`closeMergedGeneration`).
+- **A missing host review is a failed condition and no halt.** The merge command lifts the draft lock only after it has
+  read its conditions (`releaseMergeLock`), so a wait for a review that the host asks for after that would never end. A
+  required check that starts only then has the same trouble as a halt, and the way out is to take the merge back. This
+  repository's own workflow starts no check at that moment (`ci.yml`).
+- **Two clones that publish to different remotes never see each other's log,** which D2.11's second limit had not said.
+
 ## What was cut from the first aim
 
-The aim is one durable autonomy level for each work item. These 34 things were in it, or followed from it, and are not
+The aim is one durable autonomy level for each work item. These 35 things were in it, or followed from it, and are not
 in this design.
 
-| Cut                                                                    | Count | What became of it                                                                          |
-| ---------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------ |
-| The design-unit levels, `task` through `implementation`                | 1     | `unit-scoped-review`                                                                       |
-| The design-unit levels, `merge-ready` and above                        | 1     | `merge-ready-and-design-delegation`                                                        |
-| Relays and orchestration                                               | 1     | `execution-delegation-doctrine`                                                            |
-| The first step of a merge given ahead                                  | 1     | `errand-merge-release`                                                                     |
-| The release of a granted Errand's review rounds                        | 1     | `errand-review-release`                                                                    |
-| A person's confirmation before a merge                                 | 1     | `merge-confirmation`                                                                       |
-| One answer for a list of merges                                        | 1     | Not built (`draft-errand-merge-release.md`)                                                |
-| Parts of the release wrappers                                          | 8     | Not built (`draft-interlock-release-refinement.md`, "What goes, each a cut" and its table) |
-| A grant under partial protection                                       | 1     | Not built                                                                                  |
-| Named exceptions inside a run                                          | 1     | Possible later. A person withholds the grant or stops the run                              |
-| Commits released at settings nobody chose                              | 1     | Waits for the always-on commit command                                                     |
-| A personal default level, and advice on which to pick                  | 1     | `unit-scoped-review`                                                                       |
-| The level in the harness's own status line                             | 1     | Not built. ARC shows it in its own output                                                  |
-| A record that someone read an exact revision                           | 1     | Not built                                                                                  |
-| Taking publication or review alone out of a grant                      | 1     | Not built. A push setting holds publication                                                |
-| A grant for an Errand opened from several entries                      | 1     | `errand-queue-lists` settles how approvals combine                                         |
-| Resuming a grant after a sync conflict                                 | 1     | Not built. A new approval clears it                                                        |
-| The run's whole log in the recovery reading                            | 1     | Partly kept: the approved plan and the open span                                           |
-| A count of how often each limit happens                                | 1     | Not built. A sign says where to look                                                       |
-| Driving one granted run from two clones at once                        | 1     | Not built. A run can be moved                                                              |
-| Giving an Errand's merge ahead after one of its decisions was reversed | 1     | Not built. The merge takes its own ask                                                     |
-| A separate yes to merging with review switched off                     | 1     | Not built. The ask and the confirmation say it in words (A1)                               |
-| A run going on through a base merge made by hand                       | 1     | Not built. It stops for the person before the commit (A3)                                  |
-| Giving a merge ahead again under a grant that lost it                  | 1     | Not built. The merge takes its own ask, or a new grant gives it (A10)                      |
-| A change to how strict review is, suspending a grant                   | 1     | Not built. A change to the configured sources still suspends it (A12)                      |
-| A merge given ahead that survives a stop                               | 1     | Not built. A run that stops takes its own merge ask (A14)                                  |
-| A change of the reviewer the person chose, suspending a grant          | 1     | Not built. A change to the configured sources still suspends it (A17)                      |
+| Cut                                                                    | Count | What became of it                                                                            |
+| ---------------------------------------------------------------------- | ----- | -------------------------------------------------------------------------------------------- |
+| The design-unit levels, `task` through `implementation`                | 1     | `unit-scoped-review`                                                                         |
+| The design-unit levels, `merge-ready` and above                        | 1     | `merge-ready-and-design-delegation`                                                          |
+| Relays and orchestration                                               | 1     | `execution-delegation-doctrine`                                                              |
+| The first step of a merge given ahead                                  | 1     | `errand-merge-release`                                                                       |
+| The release of a granted Errand's review rounds                        | 1     | `errand-review-release`                                                                      |
+| A person's confirmation before a merge                                 | 1     | `merge-confirmation`                                                                         |
+| One answer for a list of merges                                        | 1     | Not built (`draft-errand-merge-release.md`)                                                  |
+| Parts of the release wrappers                                          | 8     | Not built (`draft-interlock-release-refinement.md`, "What goes, each a cut" and its table)   |
+| A grant under partial protection                                       | 1     | Not built                                                                                    |
+| Named exceptions inside a run                                          | 1     | Possible later. A person withholds the grant or stops the run                                |
+| Commits released at settings nobody chose                              | 1     | Waits for the always-on commit command                                                       |
+| A personal default level, and advice on which to pick                  | 1     | `unit-scoped-review`                                                                         |
+| The level in the harness's own status line                             | 1     | Not built. ARC shows it in its own output                                                    |
+| A record that someone read an exact revision                           | 1     | Not built                                                                                    |
+| Taking publication or review alone out of a grant                      | 1     | Not built. A push setting holds publication                                                  |
+| A grant for an Errand opened from several entries                      | 1     | `errand-queue-lists` settles how approvals combine                                           |
+| Resuming a grant after a sync conflict                                 | 1     | Not built. A new approval clears it                                                          |
+| The run's whole log in the recovery reading                            | 1     | Partly kept: the approved plan and the open span                                             |
+| A count of how often each limit happens                                | 1     | Not built. A sign says where to look                                                         |
+| Driving one granted run from two clones at once                        | 1     | Not built. A run can be moved                                                                |
+| Giving an Errand's merge ahead after one of its decisions was reversed | 1     | Not built. The merge takes its own ask                                                       |
+| A separate yes to merging with review switched off                     | 1     | Not built. The ask and the confirmation say it in words (A1)                                 |
+| A run going on through a base merge made by hand                       | 1     | Not built. It stops for the person before the commit (A3)                                    |
+| Giving a merge ahead again under a grant that lost it                  | 1     | Not built. The merge takes its own ask, or a new grant gives it (A10)                        |
+| A change to how strict review is, suspending a grant                   | 1     | Not built. A change to the configured sources still suspends it (A12)                        |
+| A merge given ahead that survives a stop                               | 1     | Not built. A run that stops takes its own merge ask (A14)                                    |
+| A change of the reviewer the person chose, suspending a grant          | 1     | Not built. A change to the configured sources still suspends it (A17)                        |
+| Giving merges with a queue wherever a grant is allowed                 | 1     | Not built. A queue offers them only where an Errand's own ask could offer a merge word (A20) |
 
 ## What was tried and did not work
 
@@ -345,14 +366,14 @@ The spec states four limits of its own (D2.11) and one for older builds. These a
 
 Repairs to sibling drafts that no independent reader has read. Each unit's own review reads them first.
 
-| Unit                                | What to read                                                                                                                                                                                    |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `errand-merge-release`              | The overlap condition as a rule, with its instances; its wait for the repairs to today's read; entries `b3c7b3a7`, `aa5a554c` and `c7e99aaa`, the last on an ask that still waits for its reply |
-| `errand-review-release`             | The Scope Boundary line on the merge ask's two answers; entry `2e05cd40`, on which looks with findings end a merge given ahead                                                                  |
-| `unit-scoped-review`                | Items 6 to 8 of entry `e965717d`; the two wider-level eval runs, held as entry `98515d27`; entry `a256c051`, on where `implementation` stops when its first review follows publication          |
-| `interlock-release-refinement`      | The condition that its commit command lands before the first public release; whether it can land alone (`35dda44c`); the addition to `9473b395`                                                 |
-| `merge-ready-and-design-delegation` | Entry `c970aa62`                                                                                                                                                                                |
-| `errand-queue-lists`                | How several approvals combine (`1a28da93`)                                                                                                                                                      |
+| Unit                                | What to read                                                                                                                                                                           |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `errand-merge-release`              | Nothing more. Its draft was approved after its own review, and took in the overlap condition and entries `b3c7b3a7`, `aa5a554c` and `c7e99aaa`                                         |
+| `errand-review-release`             | The Scope Boundary line on the merge ask's two answers; entry `2e05cd40`, on which looks with findings end a merge given ahead                                                         |
+| `unit-scoped-review`                | Items 6 to 8 of entry `e965717d`; the two wider-level eval runs, held as entry `98515d27`; entry `a256c051`, on where `implementation` stops when its first review follows publication |
+| `interlock-release-refinement`      | The condition that its commit command lands before the first public release; whether it can land alone (`35dda44c`); the addition to `9473b395`                                        |
+| `merge-ready-and-design-delegation` | Entry `c970aa62`                                                                                                                                                                       |
+| `errand-queue-lists`                | How several approvals combine (`1a28da93`)                                                                                                                                             |
 
 Faults this unit's review found in other work, each fixed where it is held:
 
@@ -367,111 +388,20 @@ Work the spec's prerequisites wait for, held outside this unit:
 - today's overlap read: project inbox `eaf24b5e`;
 - the archive reads: project inbox `baaa3168`, `14bc02d5`, `6b9c5287`, `725e88ea` (a listing by kind) and `f9354e0e` (a
   saved-state listing and a full rebuild). The last waits for `shared-inbox-model`, which changes the same file;
-- a chosen complete pass stored inside the ceiling: capture `05e567de`, which Task 3.2 waits for (A16);
+- a chosen complete pass stored inside the ceiling: capture `05e567de`, built by #1687, which Task 3.2 waits for (A16);
 - a sync that pushes a reopened unit's branch ahead of its read: capture `f25f79ad`, for after
   `review-orchestration-right-sizing` lands.
 
-## What the merge given ahead's first step asks of this unit
+## What this unit and `errand-merge-release` still owe each other
 
-`errand-merge-release`'s draft settles these as of 2026-12-30 and is not approved yet. None is in the spec or the task
-list. Once it is approved they arrive as an inbound entry and go in together as one amendment, read against the draft as
-it then stands. The draft lists none of this unit's passages: every one that restates its asks, its conditions or its
-record follows it, so the amendment looks for others besides those named here. The spec's own list of the conditions (§
-Prerequisites) is one of them.
+A19 and A20 hold what that unit's approved draft asks of this one. Three things stay open between them.
 
-- **The word is an entry type of its own in the log,** `merge-word` (D2.5; A19). It covers a word and its ending only.
-  A word lists, by ID, every ending its writer had read, and an ending names no word: any ending a word does not list
-  ends it. The merge's record stays this unit's: the act entry and the close entry.
-- **A word covers one exact head,** so any later commit ends its use, a base merge included. A merge given with a queue
-  names no head and still stands after a base merge that the merge command makes (D3.11).
-- **A word counts only in the clone that wrote it,** and only while every word and ending in the log is that clone's
-  own. Each names its clone by the ID a grant uses (`getOrCreateMachineId`, D2.3). A word has nothing like the move of a
-  run. ARC keeps that ID for an identity in a clone and not for the clone alone (`machineIdPath`), and linked worktrees
-  share it for one identity. D2.3 and Task 1.6 leave the identity out, and the amendment adds it: under another identity
-  the same clone counts as another one, which refuses and offers the move.
-- **An act entry names a generation or a word, never both** (D2.4, D2.5; Tasks 1.3 and 3.1). For a merge given ahead it
-  also holds the evidence, a verdict with one ID or count for each condition and never a list. Composed in full that is
-  about 1,400 characters, and about 1,600 with a base branch name of 244, inside the limit of 2,000.
-- **A close names the landing only** (D2.5, D3.11, D3.12; Tasks 4.3 and 5.5): the request, the head and the merge commit
-  the host reports. The spec has it name the merge's record. That record is now the act entries for the same request and
-  head, read from the log beside the close whenever they arrive. After a retry there can be several, and nothing says
-  which attempt landed, since entry order after a sync carries no time (`orderEntries`). The closing command writes a
-  close entry for any Errand whose log holds a word or a grant.
-- **Three asks can give a word,** where the spec names the change gate alone (D2.7, D3.11, § Prerequisites): the change
-  gate, a findings ask and the author check's ask. An Errand whose log shows a grant is offered none at any of them, and
-  a word given before the grant stops counting.
-- **A retry gets no exception** (D2.4, D3.11). An admission ends nothing. Each run of the merge command reads the log
-  for an ending and checks every condition afresh, and one that finds the merge landed only closes the Errand. On a word
-  that command writes no ending when a condition fails: the merge ask that follows ends the word. On a merge given with
-  a queue it logs the end, as D3.11 says.
-- **Every condition about the change and the host is shared** (D2.2, D2.8, D3.11). The base branch, the merge method,
-  the host's merge policy, the paths and the size are each compared with what the person was shown. A path counts
-  where the change adds, changes or removes a file, a rename at both ends, and a copy's unchanged source does not. The
-  conditions about the word itself are the first step's alone.
-- **The review condition is review's own closure for a merge at the head** (`readActReviewClosure`, as D3.10 reads
-  it). It passes where four things hold: review is on for the project, the closure holds nothing against the merge, it
-  credits a complete pass as covering the head, and no accepted stop stands in place of a pass. The first is read
-  apart, since with no review source configured the closure still credits a recorded pass and raises no blocker
-  (`owedPassBlockers`). Which looks count, what settles a response and what a further pass owes are review's rules,
-  and the amendment restates none of them. The stored-outcome rule (`reviewOutcomeIsSettled`) is no part of it: it
-  never reads a fix set withdrawn at an accepted stop as settled, where the closure lets the merge go once a later
-  pass replaces the stop. Where the closure holds something against the merge, the merge command halts and the merge
-  given ahead stands, as D3.11 has it for a review still open. Any other failure of this condition brings the merge
-  ask. D3.11 stays stricter, since any look with findings brings the merge ask.
-- **The overlap read covers the work this clone's store holds an active record of, and nothing else**
-  (`deriveStoreInFlight`; § Prerequisites, D3.9, D3.10). Parked work is not read. A fetched branch that no record
-  names is neither read nor a failure (`addResidue`), so the merge ask doesn't list it among what the read could not
-  settle. Where some of the records could not be read, the read is incomplete, as now. The spec says "every other
-  in-flight work item" with no such bound. The amendment states it with its limit: a run neither stops nor asks over
-  work that another machine has not pushed, or whose branch it pushed before its next `arc sync` published the record.
-  The ask that carries the amendment says so, since D3.9's stop and the merge ask rest on this read as the merge does.
-- **Where a project has named no path list, no merge given ahead passes,** with a queue or without. An empty list counts
-  as named, and ARC ships none. So the queue's confirmation offers no merge there (D2.8, D3.11; Task 5.5), which is part
-  of the cut below.
-- **The switch, the paths and the size limit are read from the base branch's copy of the settings,** as the remote holds
-  it when the merge runs. So the queue's confirmation shows what it shows of them from that copy too, and offers no
-  merge where it cannot be read (D2.8, D3.11; Task 5.5). Shown from a checkout behind the base, they would differ at the
-  merge with nothing changed.
-- **The host's rules must require a check on the base branch,** and every check they require has passed at the head by
-  the host's verdict. At least one has run and succeeded there, so a change whose required checks were all skipped takes
-  the merge ask. So the queue's confirmation reads the host, and offers no merge where no check is required or the host
-  cannot be read (D2.8, D3.11). These, the path list and the rule on read sources narrow what a merge given with a queue
-  reaches, so they are asked as one cut.
-- **A review the host requires and that is still missing is a failed condition** in both steps, and brings the merge
-  ask. D3.11 already reads that way and needs no change. A wait would never end under the draft lock: the merge command
-  lifts the lock itself (`releaseMergeLock`), and a host may ask for its review only once the request leaves draft. So
-  where a host requires a review, a merge given ahead will seldom go through, and the amendment says so where D3.11
-  states what it does not reach.
-- **The size is counted one way everywhere:** what `resolveChangeStats` counts from the head's merge base with the base
-  branch to the head. The merge's own count decides, whatever an ask or a confirmation showed.
-- **The merge command goes by the log only on a whole read, and halts otherwise.** This fetch reconciled the log with
-  the one remote this clone publishes its state to, or the clone uses no state remote. No conflict on the log is open.
-  Every entry can be read (`readEntryList` sets the others aside as malformed) and is of a type and fields this build
-  knows. And every ending a word lists is there, which is the first step's alone. It is this spec's own rule that an
-  unreadable, missing or conflicting state releases nothing (§ Authority and trust), so a merge given with a queue takes
-  it too, as a stall that ends nothing (D3.11). Its fetch narrows the window D2.11 states for a merge. Today's parser
-  reports nothing about an entry of an unknown type (`parseEntryList`), and Task 1.3's reader has no test yet for any of
-  these.
-- **A clone that reads state from anywhere but its own publisher takes no merge given ahead,** whether the read source
-  stands alone or beside a publisher. None is offered there, by a queue's confirmation either, and one that reaches a
-  merge there brings the merge ask and no halt (D2.8, D3.11). This is part of the same cut. The store's `no-remote` does
-  not tell such a clone from one with no state remote (`resolveFirstDesignation`).
-- **D2.11 gains a case.** What another clone writes to a log arrives only through a publisher both use. Where either
-  clone's publisher is switched off or replaced, an end or a stop written in the other is never seen here, where D2.11
-  says that a clone learns of it at its next sync.
-- **Build order.** Whichever unit lands first builds the merge command's act and close entries, their parser and those
-  halts. This unit builds the check that a log shows a grant in either order, since D2.4's merge rule needs it (Task
-  4.2). Task 5.5's note gives the rule about change gates to whichever unit lands second, so the amendment corrects it:
-  the check stays here, and where the first step lands second its offer reads that check. Where the first step lands
-  first, its build halts on a grant's entry as on any it does not know. Tasks 1.3, 3.1, 4.2, 4.3 and 5.5 then extend
-  what exists.
-- **On a log that shows a grant no ending is written,** since a run logs every ask as a stop (A11) and no word counts
-  there.
-- **One more question for the Owner, with the three the handoff lists:** whether a queue's approval offers the merge
-  only where the project has turned the first step's switch on. Absent means off while that step is unproven, and the
-  draft leaves the second step to this unit. A project that named its paths and left the switch off could still take a
-  merge from a queue, since `autonomy.ceiling` allows grants by default (D1.5). Recommended: the same switch for both
-  steps, asked as a cut, since a queue then offers no merge where it is off.
+- **A change to D2.5's wording goes to that unit's session.** Its spec builds on how a log entry states its type and on
+  what the `act` and `close` entries hold. If this unit's last full review changes either, its session is told then.
+- **Its spec settles** the fields of `merge-word`, the names of the switch and of the path and size settings, and the
+  reader of the base branch's copy. Task 5.5 uses that reader.
+- **Its switch-on waits, as Task 3.2 does, for review to store a chosen complete pass** inside the ceiling. #1687
+  builds it, and was still open on 2026-12-30.
 
 ## Names set aside
 
