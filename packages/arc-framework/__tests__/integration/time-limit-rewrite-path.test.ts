@@ -5,21 +5,21 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { startVitest, type Reporter, type TestCase } from "vitest/node";
-import { compareText, type TimeLimitFitSettings } from "../../../../src/lib/time-limit-derivation/arithmetic.js";
-import { planRaises } from "../../../../src/lib/time-limit-derivation/raise.js";
-import { mapRows } from "../../../../src/lib/time-limit-derivation/row-mapping.js";
-import { planSourceEdits } from "../../../../src/lib/time-limit-derivation/source-edits.js";
+import { compareText, type TimeLimitFitSettings } from "../../src/lib/time-limit-derivation/arithmetic.js";
+import { planRaises } from "../../src/lib/time-limit-derivation/raise.js";
+import { mapRows } from "../../src/lib/time-limit-derivation/row-mapping.js";
+import { planSourceEdits } from "../../src/lib/time-limit-derivation/source-edits.js";
 import { indexTestSources, type Registration, type SourceIndexInput,
-  type TestSourceIndex } from "../../../../src/lib/time-limit-derivation/source-index.js";
-import { isModulePath } from "../../../../src/lib/time-limit-derivation/source-modules.js";
-import { packageSourceFiles } from "../../../../src/lib/time-limit-derivation/source-tree.js";
-import { writeSourceEdits } from "../../../../src/lib/time-limit-derivation/source-writes.js";
-import { packageSourcePort } from "../../../../src/lib/time-limit-derivation/test-sources.js";
-import { LOCATION_FIXTURES, readLocationReport, type LocationReport } from "../../../helpers/time-limit-locations.js";
-import { LINUX_REPORT, readNamedRun } from "../../../helpers/time-limit-runs.js";
-import { timeLimit } from "../../../helpers/time-limit.js";
+  type TestSourceIndex } from "../../src/lib/time-limit-derivation/source-index.js";
+import { isModulePath } from "../../src/lib/time-limit-derivation/source-modules.js";
+import { packageSourceFiles } from "../../src/lib/time-limit-derivation/source-tree.js";
+import { writeSourceEdits } from "../../src/lib/time-limit-derivation/source-writes.js";
+import { packageSourcePort } from "../../src/lib/time-limit-derivation/test-sources.js";
+import { LOCATION_FIXTURES, readLocationReport, type LocationReport } from "../helpers/time-limit-locations.js";
+import { LINUX_REPORT, readNamedRun } from "../helpers/time-limit-runs.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
-const packageRoot = fileURLToPath(new URL("../../../../", import.meta.url));
+const packageRoot = fileURLToPath(new URL("../../", import.meta.url));
 const fixture = (name: string): string => `${LOCATION_FIXTURES}/${name}`;
 
 // the copy's table, whose values are the checked-in table's, so the copy collects as the fixtures do
