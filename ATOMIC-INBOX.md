@@ -4888,3 +4888,25 @@ People capturing work to the project inbox get two lint checks failing on lines 
   proof.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
+
+### `[ ]` **Find out whether `selection-override.test.ts`'s macOS time-limit stops are an intermittent hang**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `d972d182`
+
+- _Observation:_ the first time-limit derivation flags these 2 cases as suspected hangs on hosted macOS: each ended at
+  its case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
+  lands, the macOS limit is 5,767 ms (`derived5767ms`).
+- _Stops:_ every case at its limit in the locating dispatch `52632778017` (`full-portability-report-macOS-9-1`).
+- _Cases:_ each with the limit it stopped at, and its passes across the runs read:
+    - "operational store selection builds the ref backend from the caller's ports with the override empty": 5 s; 9 macOS
+      passes, 1 ms to 2 ms; Linux 1 ms to 2 ms, Windows 1 ms to 2 ms.
+    - "operational store selection builds the ref backend from the caller's ports with the override unset": 5 s; 9 macOS
+      passes, 377 ms to 3.0 s; Linux 477 ms to 644 ms, Windows 541 ms to 3.8 s.
+- _Known failures:_ one `macos` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
+  this capture.
+- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
+  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a macOS
+  runner and fix at its cause.
+- _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
+  2026-12-30.
