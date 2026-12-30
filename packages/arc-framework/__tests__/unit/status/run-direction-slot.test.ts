@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import { runSessionInitStatus, type SessionInitProbes } from "../../../src/commands/status.js";
 import { SessionInitProbeResultSchema } from "../../../src/commands/status/schema.js";
 import type { SessionDirection } from "../../../src/lib/direction/session.js";
+import { baseFrame, frameWithRow, selectedRow } from "../../helpers/agenda-fixtures.js";
 import { assertSchemaAccepts } from "../../helpers/schema-assertion.js";
 import { activeSessionInit, sessionInitProbes, worktreeIdentity, type SessionInitProbeOverrides } from "../../helpers/session-init-fixtures.js";
 
-const unnamed = (unit: string): SessionDirection => ({ lines: [{ kind: "unnamed", document: "project", unit }] });
+const unnamed = (unit: string): SessionDirection => ({ lines: [{ kind: "unnamed", document: "project", unit }], first: [] });
 const onUnit: SessionInitProbeOverrides = {
   active: async () => activeSessionInit({ resolution: "single", path: ".arc/active/meta-demo.md", sessionType: "execution" }) };
 const linked: SessionInitProbeOverrides = { worktreeIdentity: async () => worktreeIdentity({ kind: "linked", path: "/wt/demo" }) };
@@ -36,6 +37,23 @@ describe("the order's slot in a session's envelope", () => {
 
   it("is left out of a linked checkout with no unit, which asks nothing of the order", async () => {
     const { envelope, asked } = await start(linked);
+    expect(envelope).not.toHaveProperty("direction");
+    expect(asked).toEqual([]);
+  });
+
+  it("holds what the order puts first in a primary checkout with nothing in hand, asked once the sweep is done", async () => {
+    const order: string[] = [], first: SessionDirection = { lines: [], first: [{ unit: "next", place: 1, title: "Work", reason: null }] };
+    const { sweep } = sessionInitProbes();
+    const { envelope, asked } = await start({ direction: async () => { order.push("direction"); return first; },
+      sweep: async (...input) => { const swept = await sweep(...input); order.push("sweep"); return swept; } });
+    expect(envelope.direction).toEqual({ ok: true, value: first });
+    expect(asked).toEqual([null]);
+    expect(order).toEqual(["sweep", "direction"]);
+  });
+
+  it("is left out of a primary checkout that an Errand has, which asks nothing of the order", async () => {
+    const frame = baseFrame(), row = selectedRow(frame);
+    const { envelope, asked } = await start({ derivedLocusState: async () => frameWithRow({ ...row, kind: "transient", subject: { kind: "errand", key: "tidy", claimId: "claim" } }) });
     expect(envelope).not.toHaveProperty("direction");
     expect(asked).toEqual([]);
   });

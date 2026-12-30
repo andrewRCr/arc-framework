@@ -11,17 +11,24 @@ import type { StoreHandle } from "../../src/lib/store/create.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
-import { createCountingStore, type StoreReadObservation } from "../helpers/store/counting-store.js";
+import { createCountingStore } from "../helpers/store/counting-store.js";
 import { readSessionCli, readSessionFixture } from "../helpers/store/read-session-cli.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { seed } from "../helpers/store/suite-tools.js";
 
-const binding = vi.hoisted(() => ({ wrap: undefined as ((handle: StoreHandle) => StoreHandle) | undefined }));
+const binding = vi.hoisted(() => ({ wrap: undefined as ((handle: StoreHandle) => StoreHandle) | undefined, orderless: false }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
   return { ...original, createStoreHandle: (...args: Parameters<typeof original.createStoreHandle>) => {
     const handle = original.createStoreHandle(...args);
     return binding.wrap?.(handle) ?? handle;
+  } };
+});
+vi.mock("../../src/commands/status/run.js", async importOriginal => {
+  const original = await importOriginal<typeof import("../../src/commands/status/run.js")>();
+  return { ...original, runSessionInitStatus: (options: Parameters<typeof original.runSessionInitStatus>[0]) => {
+    const { direction, ...others } = options.probes;
+    return original.runSessionInitStatus({ ...options, probes: binding.orderless || direction === undefined ? others : { ...others, direction } });
   } };
 });
 
@@ -69,6 +76,14 @@ async function fixture() {
   return { ...f, enter, order: (content = DOCUMENT) => seed(f, DIRECTION, content) };
 }
 
+/** change one stored file under the checks that a write meets, as damage or another build may */
+async function damage(f: Fixture, ref: string, path: string, change: (content: string) => string): Promise<void> {
+  const paths = (await f.exec("git", ["ls-tree", "-r", "--name-only", ref])).stdout.trim().split("\n");
+  const entries = await Promise.all(paths.map(async name => ({ path: name, content: (await f.exec("git", ["show", `${ref}:${name}`])).stdout })));
+  if (!entries.some(entry => entry.path === path && change(entry.content) !== entry.content)) throw new Error(`Nothing to change in ${path}`);
+  await plantRef(f.root, ref, entries.map(entry => entry.path === path ? { path, content: change(entry.content) } : entry));
+}
+
 /** run a session's start and hold it to exit 0 */
 async function run(cwd: string, args: readonly string[]): Promise<unknown> {
   const output = await readSessionCli(cwd, [...args, "--json"]);
@@ -82,16 +97,24 @@ async function agenda(cwd: string, ...signals: readonly string[]) {
   return { said: steps.flatMap(step => step.type === "render" && step.surface.startsWith("direction") ? [step.text] : []), gate: steps.at(-1) };
 }
 
-/** start a session and list every query it makes of the store */
-async function queries(cwd: string): Promise<readonly StoreReadObservation[]> {
-  let made: ReturnType<typeof createCountingStore> | undefined;
-  binding.wrap = handle => { made = createCountingStore(handle.store); return { ...handle, store: made.store }; };
-  await run(cwd, ["status", "--session-init"]).finally(() => { binding.wrap = undefined; });
-  if (made === undefined) throw new Error("The session opened no store");
-  return made.observations();
+/** start a session and list every query it makes of the store, with the order's probe or as if there were none */
+async function queries(cwd: string, orderless = false): Promise<readonly string[]> {
+  const made: ReturnType<typeof createCountingStore>[] = [];
+  binding.wrap = handle => { const counted = createCountingStore(handle.store); made.push(counted); return { ...handle, store: counted.store }; };
+  binding.orderless = orderless;
+  await run(cwd, ["status", "--session-init"]).finally(() => { binding.wrap = undefined; binding.orderless = false; });
+  return made.flatMap(counted => counted.observations()).map(query => JSON.stringify(query)).sort();
 }
-const sorted = (made: readonly StoreReadObservation[]) => made.map(query => JSON.stringify(query)).sort();
-const ofDirection = (made: readonly StoreReadObservation[]) => made.filter(query => JSON.stringify(query).includes("project-vector/"));
+/** hold a start to one read for the order, of the document, whether or not anyone has written it */
+async function expectOneRead(f: Awaited<ReturnType<typeof fixture>>, cwd: string): Promise<void> {
+  const others = await queries(cwd, true), expected = [...others, JSON.stringify({ operation: "read", input: { reference: DIRECTION } })].sort();
+  expect(others.length).toBeGreaterThan(0);
+  expect(await queries(cwd)).toEqual(expected);
+  await f.order();
+  expect(await queries(cwd)).toEqual(expected);
+}
+const planned = (f: Fixture, name: string, dependsOn: readonly string[] = []) =>
+  seedUnit(f, name, { state: "Planning", currentWorkflow: null, dependsOn: [...dependsOn] }, { kind: "backlog", commitment: "planned" });
 
 it("names the entry that a checkout's unit serves, or says that none does, and leaves the start as it was", async () => {
   const f = await fixture(), named = await f.enter("named"), unnamed = await f.enter("elsewhere");
@@ -107,8 +130,7 @@ it("names the entry that a checkout's unit serves, or says that none does, and l
 it("gives the repair of a document that cannot be read, and starts all the same", async () => {
   const f = await fixture(), named = await f.enter("named"), { gate } = await agenda(named, "--next");
   await f.order();
-  const { stdout: metadata } = await f.exec("git", ["show", `${REF}:metadata-direction.json`]);
-  await plantRef(f.root, REF, [{ path: "metadata-direction.json", content: metadata }, { path: "DIRECTION.PROJECT.md", content: DOCUMENT.replace("`named`, `waiting`", "named") }]);
+  await damage(f, REF, "DIRECTION.PROJECT.md", content => content.replace("`named`, `waiting`", "named"));
   const read = await readDirection(f.store, { document: "project" });
   if (read.kind !== "unreadable") throw new Error("Expected an unreadable document");
   const damaged = await agenda(named, "--next");
@@ -117,8 +139,40 @@ it("gives the repair of a document that cannot be read, and starts all the same"
 });
 
 it("reads the document once at a start on a unit, and nothing more whether or not there is one", async () => {
-  const f = await fixture(), named = await f.enter("named"), without = await queries(named);
-  expect(ofDirection(without)).toEqual([{ operation: "read", input: { reference: DIRECTION } }]);
+  const f = await fixture();
+  await expectOneRead(f, await f.enter("named"));
+});
+
+it("lists what the order puts first in the primary checkout, with no unit active anywhere, and nowhere else", async () => {
+  const f = await fixture(), before = await agenda(f.root);
+  for (const name of ["first", "second", "waiting"]) await planned(f, name, name === "waiting" ? ["first"] : []);
   await f.order();
-  expect(sorted(await queries(named))).toEqual(sorted(without));
+  const between = await agenda(f.root);
+  expect(between.said).toEqual(["**First in the order, not started:**\n- `second` · #2 · Settled commands\n- `first` · #3 · Tidy the help"]);
+  expect(between.gate).toEqual(before.gate);
+  const linked = join(f.root, ".arc-checkouts", "free");
+  await f.exec("git", ["worktree", "add", "--detach", linked, "main"]);
+  expect((await agenda(linked)).said).toEqual([]);
+  expect((await agenda(f.root, "--start", "waiting")).said).toEqual([]);
+  await planned(f, "extra");
+  expect((await agenda(f.root, "--start", "extra")).said)
+    .toEqual(["Direction · `extra` is in no entry of the project's order, and `arc route --to project-direction` adds one."]);
+});
+
+it("leaves the list out, and still says what is wrong with the document, when a unit's record cannot be read", async () => {
+  const f = await fixture();
+  await planned(f, "first");
+  await f.order();
+  expect((await agenda(f.root)).said).toHaveLength(1);
+  const { uid } = boundWorkUnitSubject(await planned(f, "second"));
+  await damage(f, `refs/arc/work/${uid}`, "meta-second.md", content => content.replace("`Planning`", "`Lost`"));
+  expect((await agenda(f.root)).said).toEqual([]);
+  await damage(f, REF, "DIRECTION.PROJECT.md", content => content.replace("`named`, `waiting`", "named"));
+  expect((await agenda(f.root)).said).toEqual([expect.stringMatching(/^Direction · /u)]);
+});
+
+it("reads the document once at a start with nothing in hand, and lists the units no second time", async () => {
+  const f = await fixture();
+  await planned(f, "first");
+  await expectOneRead(f, f.root);
 });

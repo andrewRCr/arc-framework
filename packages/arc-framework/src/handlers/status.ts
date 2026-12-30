@@ -7,6 +7,7 @@ import { openDefaultStore } from "./lifecycle-shared.js";
 import { createSessionDeliveryPositionProbe } from "./status/delivery-position.js";
 import { createStoreSessionProbes } from "./status/store-session.js";
 import { createProjectIdentityReader } from "../lib/store/project-identity.js";
+import type { LifecycleEntry } from "../lib/store/lifecycle-index.js";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { z } from "zod";
@@ -396,6 +397,8 @@ export async function composeSessionInitStatus(
     })();
     return oraclePromise;
   };
+  // the sweep hands on the listing it reads, so that what the order puts first takes no listing of its own
+  let listedUnits: readonly LifecycleEntry[] | undefined;
   const probes: SessionInitProbes = {
     derivedLocusState: async (id) => {
       return getDerivedLocusState(id);
@@ -656,6 +659,7 @@ export async function composeSessionInitStatus(
         readBlob: (ref, path) => readGitBlobBytes(cwd, ref, path, { objectAccess: "local-only" }),
         derivedRoster, store, projectId,
         projectionRemovalSlots,
+        onUnitsListed: units => { listedUnits = units; },
       });
     },
     orphanBranchSweep: async (context, worktreeIdentity) => {
@@ -814,7 +818,7 @@ export async function composeSessionInitStatus(
     inboxState: async (id) => operational !== null ? operational.inboxState(id) : runInboxState({ content: await readUserInbox(id) }),
     pausedWork: () => operational !== null ? operational.pausedWork() : Promise.resolve(runPausedWork()),
     inboundBackPressure: () => operational !== null ? operational.inboundBackPressure() : Promise.resolve(runInboundBackPressure()),
-    ...(operational === null ? {} : { direction: operational.direction }),
+    ...(operational === null ? {} : { direction: (workUnitId: string | null) => operational.direction(workUnitId, listedUnits) }),
   };
   const workingMemoryPath = identity === null
     ? null

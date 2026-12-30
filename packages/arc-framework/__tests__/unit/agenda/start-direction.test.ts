@@ -20,7 +20,7 @@ async function start(content?: string, wrap: (store: Store) => Store = store => 
   await h.seedMeta("target", { state: "Planning", currentWorkflow: null }, { kind: "backlog", commitment: "planned" });
   if (content !== undefined) await h.seed(DOCUMENT, content);
   const counted = createCountingStore(wrap(h.store)), { input } = await createSignalAgendaFixture(undefined, {
-    direction: async () => ({ lines: [{ kind: "unnamed", document: "project", unit: "current" }] }) });
+    direction: async () => ({ lines: [{ kind: "unnamed", document: "project", unit: "current" }], first: [] }) });
   input.entry = await createTestStatusContext({ store: counted.store, identity: "test-user", cwd: "/repo" });
   input.signals = { start: "target" };
   const compile = async () => {

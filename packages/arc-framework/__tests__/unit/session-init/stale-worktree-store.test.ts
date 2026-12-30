@@ -9,12 +9,13 @@ import { createDefaultLocusPorts } from "../../../src/lib/work-unit/locus-ports.
 import { createUserIOContext } from "../../../src/lib/io-context.js";
 import { expect, it } from "vitest";
 import { createLifecycleHarness, lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
+import { createCountingStore } from "../../helpers/store/counting-store.js";
 import { createMemoryRemote } from "../../helpers/store/sync.js";
 import { ReferenceBackend } from "../../helpers/store/reference-backend.js";
 import { renderMetaFile } from "../../../src/lib/store/kinds/meta/writers.js";
 import { recordReferences } from "../../../src/lib/store/identity.js";
 import { LineageRecordSchema } from "../../../src/lib/store/kinds/lineage/index.js";
-import { listLifecycleIndex } from "../../../src/lib/store/lifecycle-index.js";
+import { listLifecycleIndex, type LifecycleEntry } from "../../../src/lib/store/lifecycle-index.js";
 import { requireCompleteInventory } from "../../../src/lib/store/lifecycle-storage.js";
 import { selectStoreWorktreeCleanup } from "../../../src/lib/session-init/store-worktree-selection.js";
 import { ArchiveQuarterSchema, digestBytes } from "../../../src/lib/kernel/index.js";
@@ -484,4 +485,30 @@ it.each([
   };
   const result = await runStaleWorktreeSweep({ ...input, exec });
   expect(result.worktrees).toMatchObject([{ kind: "detached", worktreePath: checkout.path, decision }]);
+});
+
+it("hands on the complete listing it read, with no unit active, and reads no second one for it", async () => {
+  const h = createLifecycleHarness(), counted = createCountingStore(h.store);
+  await h.seedMeta("waiting", { state: "Planning", currentWorkflow: null }, { kind: "backlog", commitment: "planned" });
+  const base = await options(counted.store, undefined), listed: string[][] = [];
+  const input = { ...base, derivedRoster: [], scanWorktrees: async () => ({ ok: true as const, worktrees: [] }) };
+  const sweep = async (extra: Pick<RunStaleWorktreeSweepOptions, "onUnitsListed"> = {}) => {
+    counted.reset();
+    const result = await runStaleWorktreeSweep({ ...input, ...extra });
+    return { result, observations: counted.observations() };
+  };
+  const alone = await sweep();
+  const observed = await sweep({ onUnitsListed: (units: readonly LifecycleEntry[]) => { listed.push(units.map(unit => unit.reference.owner.name)); } });
+  expect(listed).toEqual([["waiting"]]);
+  expect(observed).toEqual(alone);
+});
+
+it("hands on no listing that missed a record, until it is repaired", async () => {
+  const h = await conflictedPrimary(), listed: string[][] = [];
+  const onUnitsListed = (units: readonly LifecycleEntry[]) => { listed.push(units.map(unit => unit.reference.owner.name)); };
+  await runStaleWorktreeSweep({ ...await options(h.store, boundWorkUnitSubject(h.initial)), onUnitsListed });
+  expect(listed).toEqual([]);
+  await h.resolve();
+  await runStaleWorktreeSweep({ ...await options(h.store, boundWorkUnitSubject(h.initial)), onUnitsListed });
+  expect(listed).toEqual([["done"]]);
 });

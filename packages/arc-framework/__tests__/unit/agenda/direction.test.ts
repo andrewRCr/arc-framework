@@ -24,7 +24,7 @@ async function resume(direction?: SessionInitProbeOverrides["direction"], signal
   return compiled.agenda;
 }
 
-const resumeWith = (line: DirectionLine) => resume(async () => ({ lines: [line] }));
+const resumeWith = (line: DirectionLine) => resume(async () => ({ lines: [line], first: [] }));
 const rendered = ({ steps }: Awaited<ReturnType<typeof resume>>) => steps.flatMap(step => step.type === "render" && step.surface === "direction" ? [step.text] : []);
 const entry = { kind: "entry", document: "project", place: 9, entries: 33, title: "ARC says what the project is steering toward",
   reason: "So an order has a reason.", others: 0 } as const;
@@ -46,7 +46,7 @@ describe("the entry that a session's design unit serves", () => {
   });
 
   it("stands after the locus and ahead of what the checkout needs", () => {
-    const [direction] = compileDirectionOrientation({ ok: true, value: { lines: [entry] } });
+    const [direction] = compileDirectionOrientation({ ok: true, value: { lines: [entry], first: [] } });
     if (direction === undefined) throw new Error("Expected a surface");
     const beside = ["dirty", "worktree-diverged", "locus", "header"].map(id => ({ id, steps: [{ type: "render" as const, surface: id, text: id }] }));
     expect(orderOrientationSurfaces([direction, ...beside]).map(step => step.type === "render" && step.surface))
@@ -69,5 +69,27 @@ describe("the entry that a session's design unit serves", () => {
     const agenda = await resume();
     expect(rendered(agenda)).toEqual([]);
     expect(agenda.steps.at(-1)).toEqual({ type: "gate", kind: "proceed", autoProceed: true });
+  });
+});
+
+describe("the units that the order puts first", () => {
+  const first = [{ unit: "docs-site-refresh", place: 4, title: "The docs read well", reason: "New people start there." },
+    { unit: "command-help", place: 7, title: "Tidy the command help", reason: null }];
+
+  it("are a list under one heading, each with the entry it serves, in a session with nothing in hand", async () => {
+    const compiled = await compileSessionInitAgenda(createAgendaFixtureInput(await sessionInitFixture({ direction: async () => ({ lines: [], first }) }), {
+      read: { exists: async () => true, size: async () => 1000, read: async () => "", git: async () => "" } }));
+    if (!compiled.ok) throw new Error(compiled.refusal.remedy);
+    expect(compiled.agenda.steps).toContainEqual({ type: "render", surface: "direction-first", text: "**First in the order, not started:**\n"
+      + "- `docs-site-refresh` · #4 · The docs read well · New people start there.\n- `command-help` · #7 · Tidy the command help" });
+    expect(rendered(compiled.agenda)).toEqual([]);
+  });
+
+  it("stand ahead of the units in flight, and stop nothing", () => {
+    const surfaces = compileDirectionOrientation({ ok: true, value: { lines: [failed], first } });
+    expect(surfaces.map(({ id, informational }) => ({ id, informational }))).toEqual([{ id: "direction", informational: true }, { id: "direction-first", informational: true }]);
+    const beside = ["housekeep", "in-flight-work-units", "reminder", "locus"].map(id => ({ id, steps: [{ type: "render" as const, surface: id, text: id }] }));
+    expect(orderOrientationSurfaces([...surfaces, ...beside]).map(step => step.type === "render" && step.surface))
+      .toEqual(["locus", "direction", "reminder", "direction-first", "in-flight-work-units", "housekeep"]);
   });
 });

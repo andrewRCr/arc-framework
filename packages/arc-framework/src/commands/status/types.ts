@@ -206,7 +206,8 @@ export interface SessionInitProbeResult {
   pausedWork?: Probe<PausedWorkResult>;
   /** Current work unit's inbound figures; dormant until off-branch state is active. */
   inboundBackPressure?: Probe<InboundBackPressureResult>;
-  /** what the project's order says of the session's design unit. absent when it says nothing, as with no order written. */
+  /** what the project's order says of the session's design unit, or puts first in a primary checkout with nothing in hand.
+   * absent when it says nothing, as with no order written. */
   direction?: Probe<SessionDirection>;
   mode: "session-init";
   identity: StatusIdentity;
@@ -540,8 +541,9 @@ export interface SessionInitProbes {
   pausedWork?: (identity: string) => Promise<PausedWorkResult>;
   /** Independently probe the current work unit's inbound figures. */
   inboundBackPressure?: (workUnitId: string) => Promise<InboundBackPressureResult>;
-  /** read what the project's order says of the current design unit, or null when that is nothing */
-  direction?: (workUnitId: string) => Promise<SessionDirection | null>;
+  /** read what the project's order says of the current design unit, or puts first when that is null. it answers null for
+   * nothing to say, and is asked once `sweep` is done, whose listing of the units it uses. */
+  direction?: (workUnitId: string | null) => Promise<SessionDirection | null>;
   user: (identity: string) => Promise<SessionInitUserProbeValue>;
   dirty: () => Promise<DirtyStateResult>;
   releaseRouting: () => Promise<ReleaseRoutingValue>;

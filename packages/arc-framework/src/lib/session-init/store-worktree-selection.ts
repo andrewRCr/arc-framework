@@ -2,7 +2,7 @@
 import { ParsedMetaRecordSchema } from "../active/meta-schema.js";
 import type { OwnerIdentity } from "../store/identity.js";
 import type { Store } from "../store/contract.js";
-import { listLifecycleIndex } from "../store/lifecycle-index.js";
+import { listLifecycleIndex, type LifecycleEntry } from "../store/lifecycle-index.js";
 import { LineageRecordSchema } from "../store/kinds/lineage/index.js";
 import { workUnitCheckoutClaim } from "../store/work-unit-claim.js";
 import { decodeWorktreeMarkerOwnership, type WorktreeMarker, type WorktreeMarkerReadResult } from "../git/worktree-marker.js";
@@ -12,7 +12,8 @@ import type { StaleWorktreeReport } from "./stale-worktree-sweep.js";
 import type { SessionAction } from "./actions.js";
 import { classifyUnboundMarker } from "../locus/unbound-marker.js";
 type SelectionInput = { store: Store; topology: readonly RegisteredWorktree[]; derivedRoster: readonly DerivedCheckoutRow[];
-  readMarker: (path: string) => Promise<WorktreeMarkerReadResult>; identity?: string | null; excludeWorktreePath?: string };
+  readMarker: (path: string) => Promise<WorktreeMarkerReadResult>; identity?: string | null; excludeWorktreePath?: string;
+  onUnitsListed?: (units: readonly LifecycleEntry[]) => void };
 /** a checkout whose design unit has ended, with the commit recorded as landing it */
 export interface EndedCheckout { checkout: RegisteredWorktree; owner: OwnerIdentity; landing?: string }
 type Selected = { kind: "ended"; owner: OwnerIdentity; landing?: string } | { kind: "release"; name: string; actions?: readonly SessionAction[] } | null;
@@ -25,6 +26,7 @@ export async function selectStoreWorktreeCleanup(input: SelectionInput): Promise
     result.warnings.push(incompleteInventoryMessage(listing));
     return result;
   }
+  input.onUnitsListed?.(listing.result.status === "complete" ? listing.result.index.entries() : []);
   for (const checkout of input.topology) {
     if (checkout.path === input.excludeWorktreePath) continue;
     try {

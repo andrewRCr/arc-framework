@@ -1,6 +1,7 @@
 /** Store-backed session slots sharing invocation-scoped identity and checkout evidence. */
 import type { LocusPorts } from "../../lib/work-unit/locus-ports.js";
 import type { Store } from "../../lib/store/contract.js";
+import type { LifecycleEntry } from "../../lib/store/lifecycle-index.js";
 import type { StoreSyncPort } from "../../lib/store/operational-sync.js";
 import type { GitExec } from "../../lib/git/exec.js";
 import type { DerivedLocusFrame } from "../../lib/locus/derived-reader.js";
@@ -98,7 +99,7 @@ export function createStoreSessionProbes(context: StoreSessionContext) {
         countThreshold: positive(settings["inbound.retriage_after_entries"], 10),
         ageThresholdDays: positive(settings["inbound.retriage_after_days"], 30) });
     },
-    direction: (unit: string) => readSessionDirection(context.store, unit),
+    direction: (unit: string | null, units?: readonly LifecycleEntry[]) => readSessionDirection(context.store, unit, units),
     user: async () => probeStoreUserPull({ store: context.store, sync: context.sync,
       remoteSyncEnabled: (await context.readSettings())["session.remote_sync"] === "enabled" }),
   };

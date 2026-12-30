@@ -18,6 +18,7 @@ import type { z } from "zod";
 import { StaleWorktreeSweepResultSchema, type TeardownCommand } from "./stale-worktree-sweep-schema.js";
 import { teardownOperand } from "../work-unit/store-retirement-evidence.js";
 import type { Store } from "../store/contract.js";
+import type { LifecycleEntry } from "../store/lifecycle-index.js";
 import { readStoreCompletedEvidence } from "../store/lifecycle-completed.js";
 import { selectStoreCleanupTopology, selectStoreWorktreeCleanup, type EndedCheckout } from "./store-worktree-selection.js";
 import type { GitExec } from "../git/exec.js";
@@ -186,6 +187,9 @@ export interface RunStaleWorktreeSweepOptions {
   ) => Promise<boolean>;
   /** Complete derived checkout roster; null suppresses cleanup offers. */
   derivedRoster: readonly DerivedCheckoutRow[] | null;
+  /** takes every design unit from the listing that the sweep reads, for a caller that would read the same one again. it is
+   * called only when that listing is complete. */
+  onUnitsListed?: (units: readonly LifecycleEntry[]) => void;
 }
 
 /**

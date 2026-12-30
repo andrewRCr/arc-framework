@@ -174,7 +174,6 @@ export async function runSessionInitStatus(
   // the user's inbox, stale Errands, paused work and personal references are primary-only too, and need a known user
   const primaryIdentity = primaryCheckout === null ? null : identity;
   const dormantState = await probeDormantSessionState(probes, primaryIdentity, owningWorkUnitId);
-  const direction = await probeDirection(probes, owningWorkUnitId);
   const deliveryPositionProbe = probes.deliveryPosition;
   const deliveryPosition = owningWorkUnitId === null
     ? undefined
@@ -325,6 +324,9 @@ export async function runSessionInitStatus(
         (context) => probes.sweep(context, roster.value, primaryCheckout),
       )
       : undefined;
+
+  const direction = owningWorkUnitId !== null || (primaryCheckout !== null && hasNothingInHand(derivedLocusState))
+    ? await probeDirection(probes, owningWorkUnitId) : undefined;
 
   // Orphan-branch sweep — local branch hygiene from the primary worktree only.
   // It consumes no roster and performs no network operation.
@@ -783,11 +785,17 @@ async function probeDormantSessionState(
   };
 }
 
-/** the order's slot, or undefined when nothing asks for it or the order says nothing. an empty slot would tell a project
- * that keeps no order about one. */
+/** whether a session's checkout has no design unit and no Errand as its subject */
+function hasNothingInHand(slot: SessionResult<DerivedLocusFrame>): boolean {
+  const entering = slot.ok ? slot.value.entering : null;
+  return entering?.kind === "selected" && ["free-primary", "unmanaged-checkout", "retired"].includes(entering.row.kind);
+}
+
+/** the order's slot, or undefined when the order says nothing. an empty slot would tell a project that keeps no order about
+ * one. */
 async function probeDirection(probes: SessionInitProbes, workUnitId: string | null): Promise<SessionInitProbeResult["direction"]> {
   const probe = probes.direction;
-  if (probe === undefined || workUnitId === null) return undefined;
+  if (probe === undefined) return undefined;
   const slot = await safeProbe("direction", () => probe(workUnitId));
   if (!slot.ok) return toProbe(slot);
   return slot.value === null ? undefined : { ok: true, value: slot.value };
