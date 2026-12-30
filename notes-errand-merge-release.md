@@ -114,7 +114,17 @@ from Gitea's advisory and Gerrit's classifier.
   clone cannot see the rule it breaks and a lease needs an issuer the store does not have. This test needs neither,
   since it only reads which clone wrote each entry, and `autonomy-levels` holds a granted Errand to one clone by the
   same ID. Two sessions in one clone are not told apart, since linked worktrees share the clone's ID, and that case is a
-  stated limit.
+  stated limit. Clone means that ID, which ARC keeps for an identity in a clone, so a second identity in the same
+  directory counts as another clone.
+- **Which clones use the step, and what it cannot see.** A rule for a whole read of the log that named store
+  arrangements drew a finding at three looks running: a clone that only reads a state remote, a publisher switched off,
+  and a publisher replaced with the former one kept as a read source. Whether an ending is missed also depends on the
+  other clone's arrangement, which no check in this clone can see, so the arrangements are not listed. Two rules stand
+  in their place. The step is used only where a clone fetches state from nowhere but its own publisher, so that whatever
+  it fetches is reconciled into the log it reads; a clone with a read source takes the ask. And an entry another clone
+  writes reaches this clone only through a publisher both publish to, which is stated once as the limit. A doubled entry
+  ID whose conflict is then discarded stays unfixed: it takes an Errand worked in two clones, a one-in-four-billion draw
+  and a discard.
 - **An ending before every ask, from the first offer.** With endings naming no word, one rule covers an ask shown before
   a word is written and an ask in a clone that has not read the word. Writing an ending only where a word stands needed
   a second rule for the first case. The merge command writes none: a failed condition brings the merge ask, whose own
@@ -136,7 +146,10 @@ from Gitea's advisory and Gerrit's classifier.
   with review switched off. What counts as no further pass owed is review's own terms: under `full-final` a pass that
   found something critical or major owes another, and under `incremental` it closes on clean reads of its fixes. Over
   the 25 stored looks of the 10 archived Errands that hold review records, 22 ran under `full-final` and the 3 under
-  `incremental` were clean, so a stricter reading would have changed none of them.
+  `incremental` were clean, so a stricter reading would have changed none of them. Which looks count is review's rule, a
+  look that a launch names (ADR-051), and the settled rule is kept whole: today's merge checks only that an approval
+  exists and that approved fixes have a record, where review's settled outcome also asks that the approval is current
+  and the record matches its look.
 - **A required check must have run.** The host and today's reader count a skipped or neutral check as passed. The step
   requires a check so that a machine's result stands where nobody is looking, so at least one required check must have
   run and succeeded. Here that changes nothing: the one required check runs on every pull request, and passes when the
@@ -398,6 +411,15 @@ Approved dispositions:
   reconciled log lacks; the rewrite of the review condition says every look with findings where the checked version, and
   ADR-051, count only looks a launch names; and the limit on two sessions in one clone still speaks of a clone's ID
   without the identity.
-- **Status:** the findings are verified and their dispositions are proposed, three fixes. What a whole read of the log
-  means has now drawn a finding at three looks running, and the review condition again at the look after its last
-  decision, so both go to the unit's Owner as questions. Nothing is approved or folded.
+- **Status:** dispositions approved, three fixes, and folded. No third check was run: the fixes state a rule in place of
+  a list, put back a dropped scope and add a sentence. Pass 2 is next.
+- **Corrections made while grounding the fixes:** § Planning Continuity's Readiness and Next lines follow; § Scope
+  Boundary names the clones that use the step beside the repositories that do.
+
+Approved dispositions:
+
+| Finding | Grade | Cause            | What it found                                                             | Approved action                                                                                                                   |
+| ------- | ----- | ---------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | major | `log-read`       | a read source beside a publisher holds an ending the reconciled log lacks | new design: the step is used only where a clone fetches state from nowhere but its own publisher; the limit is stated as one rule |
+| F2      | major | `review-records` | the rewrite counted every look with findings                              | local correction: the scope is put back, a look a launch names                                                                    |
+| F3      | minor |                  | the limit spoke of a clone's ID without the identity                      | local correction: clone means that ID                                                                                             |
