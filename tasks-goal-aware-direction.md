@@ -279,18 +279,18 @@ at session start.
 _Exit criterion:_ In a clone with two checkouts, a person writes the document in one, then saves and syncs it. The other
 shows every entry with its state, label and flags, and a session started on a named unit prints the entry it serves.
 
-### `[ ]` **3.1 Say where each name stands — D1.4, D4.1**
+### `[x]` **3.1 Say where each name stands — D1.4, D4.1**
 
 - _Goal:_ Every name on a `Work` line reads as one state taken from the records, or as a flag when they don't settle
   which unit it means.
 
-    - `[ ]` **3.1.a Match the names**
+    - `[x]` **3.1.a Match the names**
         - `readNames` in `lib/direction/names.ts` matches against the standing selection and says why a name has no
           state: `unmatched`, `ambiguous` or `unreadable`.
         - A unit whose stored record cannot be decoded is known there by its path alone, so its name reads as fitting no
           unit, or as shipped when an older unit had it. Whatever removes an entry has to allow for that.
 
-    - `[ ]` **3.1.b Say the state**
+    - `[x]` **3.1.b Say the state**
         - `UnitStateSchema` holds each state with the facts it needs, and `describeUnitState` is the one place that puts
           them in words. The task in hand prints with its ID and title, and a list with none left as `no open task`.
         - A pause wins over every state but `shipped`.
