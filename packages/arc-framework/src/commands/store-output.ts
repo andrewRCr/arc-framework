@@ -1,6 +1,6 @@
 /** Output and dependency binding for explicit ref-store commands. */
 
-import type { MigrateReport, StoreConflictResult, StoreMigrateResult, StoreRemoteResult } from "../lib/store/commands.js";
+import type { MigrateReport, StoreConflictResult, StoreMigrateResult, StoreRemoteResult, StoreRemoteView } from "../lib/store/commands.js";
 import type { RefStorePorts } from "../lib/store/ports.js";
 import type { PromptRenderer } from "../lib/command-input/prompter.js";
 import { createExecaGitExec } from "../lib/git/process-executor.js";
@@ -42,9 +42,7 @@ export function renderStoreCommand(result: StoreRemoteResult | StoreMigrateResul
     writeReport(io, result.report);
   } else if (result.status === "designation-needed") io.write(`Choose a state role for ${result.remote}.\n${result.remedy.text}\n`);
   else if ("remotes" in result.result) {
-    io.write(`Layout: ${result.result.layout}\n`);
-    for (const remote of result.result.remotes) io.write(`${remote.name} (${remote.repository}): ${remote.role ?? "undesignated"} ${remote.url}\n`);
-    writeReport(io, result.result.report);
+    writeRemoteView(io, result.result);
   } else io.write(`${JSON.stringify(result.result, null, 2)}\n`);
   io.setExitCode(result.status === "ok" ? 0 : 1);
 }
@@ -52,4 +50,15 @@ export function renderStoreCommand(result: StoreRemoteResult | StoreMigrateResul
 /** A move's report, whether the command finished it and succeeded or then stopped. */
 function writeReport(io: Pick<StoreCommandDependencies, "write">, report: MigrateReport | undefined): void {
   if (report) io.write(`${JSON.stringify(report, null, 2)}\n`);
+}
+
+function writeRemoteView(io: Pick<StoreCommandDependencies, "write">, view: StoreRemoteView): void {
+  io.write(`Layout: ${view.layout}\n`);
+  const mismatch = view.pointerMismatch;
+  for (const remote of view.remotes) {
+    const clause = mismatch?.remote === remote.name && mismatch.repository === remote.repository
+      ? `, with tracked backing repository ${mismatch.pointer}` : "";
+    io.write(`${remote.name} (${remote.repository}): ${remote.role ?? "undesignated"} ${remote.url}${clause}\n`);
+  }
+  writeReport(io, view.report);
 }

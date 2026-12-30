@@ -116,6 +116,10 @@ checkout roster and uses a successful roster to report recovery and the person's
 - On macOS a command that gets slower shows only in the timing run's log, until its bounds account for how fast the
   runner is.
 
+**Amendment (2026-12-29):** Commands no longer print the checkout's fan-out notice, or those for command start and full
+materialization, since a person can do nothing with them. `arc status --json` still reports each recent median that
+exceeds its threshold. The latency bar and the thresholds are unchanged.
+
 ---
 
 [latency-bounds]: ../../../packages/arc-framework/src/lib/store/projection/latency-bounds.ts

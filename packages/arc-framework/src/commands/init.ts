@@ -129,6 +129,7 @@ export interface InitOptions extends PersonalIdentitySetupOptions {
 
 /** Result from a successful init run. */
 export interface InitResult {
+  stateOffBranch?: boolean;
   hookSetupMessages?: string[];
   zedSettingsMessage?: string;
   filesWritten: string[];
@@ -155,9 +156,7 @@ export interface InitResult {
  * @throws UserFacingError with code 'init.state-remote' if, on the store path, the state remote cannot be designated or a
  *   designated one pulled
  */
-export async function runInit(
-  options: InitOptions,
-): Promise<InitResult | null> {
+export async function runInit(options: InitOptions): Promise<InitResult | null> {
   const { cwd, io, templateDir, internalTemplateDir, recipe, prompts, identityResult, signal } = options;
 
   if (!prompts) return null;
@@ -278,6 +277,7 @@ export async function runInit(
 
     return {
       ...(hookSetupMessages.length > 0 ? { hookSetupMessages } : {}),
+      ...(store.capabilities.stateOffBranch ? { stateOffBranch: true } : {}),
       ...(stateOffBranch ? { zedSettingsMessage: zedProjectionSettingsMessage() } : {}),
       filesWritten,
       tools: prompts.tools,

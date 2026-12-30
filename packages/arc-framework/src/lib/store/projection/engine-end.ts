@@ -12,7 +12,7 @@ import { readProjectionLinkBoundary } from "./discovery-links.js";
 import { loadProjectionGroups } from "./index-memory.js";
 import { reconcileProjectionHandoffs } from "./ownership-handoff.js";
 import { hasProjectionEndWork } from "./end-work.js";
-import { recordProjectionTiming, reportProjectionTripwires } from "./timings.js";
+import { recordProjectionTiming } from "./timings.js";
 import { pruneRemovedProjectionFolders } from "./removal-empty-folders.js";
 
 /** Settle only this command's copies and collect unreferenced kept content under the same lease. */
@@ -31,7 +31,7 @@ export async function finishProjectionRoot(root: ProjectionRootState): Promise<v
       const blockedByLink = await readProjectionLinkBoundary(root.checkout,
         [...root.copies.map(copy => copy.path), ...root.removals], root.ports.linkFs);
       const checked = await runSecondCheck({ location: root.location, checkout: root.checkout, index,
-        onPublished: published => { root.fanOutTimes?.splice(0, timings.length); reportProjectionTripwires(root, published); },
+        onPublished: () => { root.fanOutTimes?.splice(0, timings.length); },
         blockedByLink,
         copies: root.copies, removals: root.removals, format: root.context.format, takeIn: root.takeIn,
         writer: root.context.writer, checkpoint: root.context.checkpoint });
