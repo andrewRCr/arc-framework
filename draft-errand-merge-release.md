@@ -161,16 +161,16 @@ when that work reaches the second step, the step moves here as this unit's last 
   copy does not count. Size is what `resolveChangeStats` counts over that range, where a binary file counts as no lines,
   so the size condition does not bound one.
 - **Review's own answer.** The condition passes where review's closure, read for a merge at this head, returns no
-  blocker and credits a look there (`readActReviewClosure`, which `createErrandMergeDependencies` calls before every
-  Errand merge; its `blockers` and `creditedLook`; `spec-autonomy-levels.md`, D3.10), and where the response of every
-  look with findings that the closure checks (`responseBlockers`) is settled as review's stored outcome defines
+  blocker and the bar it credits (`readActReviewClosure`, which `createErrandMergeDependencies` calls before every
+  Errand merge; its `blockers` and `codeBar`; `spec-autonomy-levels.md`, D3.10), and where the response of every look
+  with findings that the closure checks (`responseBlockers`) is settled as review's stored outcome defines
   (`reviewOutcomeIsSettled`): a current approval of its dispositions, the performance of any fix, and a receipt for
-  every finding a hosted look returned, which the closure does not read. Which looks the closure credits is review's to
-  say, and this draft does not restate it (`review-model`, § Convergence and permission). A word given at a findings ask
-  needs no other witness. The merge's own refusal is not that answer: it does not come where review is switched off,
-  where an accepted stop holds, or where the store keeps no state off the branch, and none of those is a settled review,
-  so each brings the merge ask. The condition never takes the session's statement, or the obligation's state, which
-  reads settled when review is switched off (`readErrandRoutedObligation`).
+  every finding a hosted look returned, which the closure does not read. What meets that bar is review's to say, and
+  this draft does not restate it (`review-model`, § Convergence and permission). A word given at a findings ask needs no
+  other witness. The merge's own refusal is not that answer: it does not come where review is switched off, where an
+  accepted stop holds, or where the store keeps no state off the branch, and none of those is a settled review, so each
+  brings the merge ask. The condition never takes the session's statement, or the obligation's state, which reads
+  settled when review is switched off (`readErrandRoutedObligation`).
 - **Halts and asks.** Where a condition in the table cannot be read yet, the word stands and no ask comes: the merge
   command halts and names what to repair. That holds while review is still open, a hosted response awaiting its receipts
   included; while a wait for checks has ended with a required check unfinished or not yet reported; while the host, the
@@ -370,9 +370,9 @@ once the step is on.
   (`cohort-state-storage.md`);
 - the parser of each entry type reaches the base branch before any build writes an entry of it;
 - how the merge command reads each look's settlement beside the closure (`reviewOutcomeIsSettled`), how it reads the
-  review state from the store, and how the closure credits a look, which this draft leaves to review: after a fix the
-  credited look is a read of that fix, reached from a complete look through the chain of fix reads
-  (`creditedClosureLook`, `readCreditedCodeBar`, `codeBar`);
+  review state from the store, and how the closure reaches its bar, which this draft leaves to review: after a fix the
+  credited look is a read of that fix, and the bar runs from it back through the chain of fix reads to a complete look
+  (`creditedClosureLook`, `readCreditedCodeBar`);
 - where the read that the base branch requires a check comes from (`readConfiguredContexts`), since a green result can
   come from the request's own runs where none is required (`projectPublishedHeadRuns`), and how it tells a check that
   ran and succeeded from a skipped or neutral one, which `checkState` reads as green alike;
