@@ -22,7 +22,7 @@ import { reconcileProjectionHandoffs } from "./ownership-handoff.js";
 import type { ProjectionRefreshApplied, ProjectionRefreshRequest } from "./refresh.js";
 import type { FileStat, ProjectionIndex } from "./index-schema.js";
 import { recordProjectionSweep } from "./end-work.js";
-import { projectionTimingNow, recordProjectionTiming, reportProjectionTripwires } from "./timings.js";
+import { projectionTimingNow, recordProjectionTiming } from "./timings.js";
 
 /** The writable command input retains its original rendering source beside any history-retry wrapper. */
 export interface ProjectionStartInput extends ProjectionCommandInput { readonly source: import("./record-source.js").ProjectionSource }
@@ -90,7 +90,6 @@ export async function startUnderLease(input: ProjectionStartInput, ports: Projec
     index = await commitProjectionIndex({ location, checkout: input.checkout,
       index: recordProjectionTiming(index, "start", projectionTimingNow(ports) - startedAt), checkpoint: root.context.checkpoint });
     await session.step();
-    reportProjectionTripwires(root, index);
     root.ready = true;
     return { kind: "ready", version: saved.result, discovered: root.discovered, applied: updated.applied };
   } finally {

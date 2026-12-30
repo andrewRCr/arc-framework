@@ -1,4 +1,4 @@
-/** Projection timing notices come from recent measurements in this worktree's native index. */
+/** Projection timing figures come from recent measurements in this worktree's native index, and only status shows them. */
 import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -47,7 +47,7 @@ async function warmFixture() {
   return h;
 }
 
-it("shows each crossed recent median in structured status and its human summary", async () => {
+it("shows each crossed recent median in structured status and none in its human summary", async () => {
   const h = await createEngineFixture(directories);
   await withProjectionLock(h.location, session => commitProjectionIndex({ location: h.location, checkout: h.checkout,
     index: { ...h.index, tripwires: { start: Array(9).fill(10_000), "fan-out": Array(9).fill(10_000), materialization: Array(9).fill(10_000) } },
@@ -61,16 +61,14 @@ it("shows each crossed recent median in structured status and its human summary"
     { key: "fan-out", medianMs: 10_000, boundMs: bounds.fanOut },
     { key: "materialization", medianMs: 10_000, boundMs: bounds.materialization },
   ] });
-  const summary = buildProjectionStatusSummary(status);
-  expect(summary).toContain("command start"); expect(summary).toContain("fan-out"); expect(summary).toContain("full materialization");
-  expect(summary).toContain("10000.0 ms");
+  expect(buildProjectionStatusSummary(status)).toBe("Clean.");
 });
 
 it.each([
   ["linux", { start: 60, "fan-out": 750, materialization: 1500 }],
   ["win32", { start: 200, "fan-out": 6000, materialization: 8000 }],
   ["darwin", { start: 60, "fan-out": 2800, materialization: 4000 }],
-] satisfies [NodeJS.Platform, Record<"start" | "fan-out" | "materialization", number>][])("uses %s raw notice boundary without discounting or reporting equality", (platform, bounds) => {
+] satisfies [NodeJS.Platform, Record<"start" | "fan-out" | "materialization", number>][])("uses %s raw boundary without discounting or reporting equality", (platform, bounds) => {
   const at = { start: Array(9).fill(bounds.start), "fan-out": Array(9).fill(bounds["fan-out"]), materialization: Array(9).fill(bounds.materialization) };
   expect(projectionTripwires(at, platform)).toEqual([]);
   const above = { start: Array(9).fill(bounds.start + 1), "fan-out": Array(9).fill(bounds["fan-out"] + 1), materialization: Array(9).fill(bounds.materialization + 1) };
@@ -153,7 +151,7 @@ it.each([
   expect(status).not.toHaveProperty("tripwires");
 });
 
-it("reports the ninth high start through the command reporter and clears status after eviction changes the median", async () => {
+it("shows the ninth high start in status, prints nothing after the command, and clears status after eviction changes the median", async () => {
   const h = await warmFixture();
   await withProjectionLock(h.location, async session => commitProjectionIndex({ location: h.location, checkout: h.checkout,
     index: { ...await h.disk(), tripwires: { start: Array(8).fill(10_000) } }, checkpoint: session.step }));
@@ -163,7 +161,9 @@ it("reports the ninth high start through the command reporter and clears status 
   await startProjection({ store, checkout: h.checkout, ports: () => ({ ...native, now: () => clock }) });
   let report = "";
   createProjectionReporter(store, message => { report += message; })();
-  expect(report).toContain("command start median 10000.0 ms");
+  expect(report).toBe("");
+  expect(await readProjectionStatus({ store, checkout: h.checkout, location: h.location })).toMatchObject({
+    tripwires: [{ key: "start", medianMs: 10_000 }] });
   await withProjectionLock(h.location, async session => commitProjectionIndex({ location: h.location, checkout: h.checkout,
     index: { ...await h.disk(), tripwires: { start: [...Array(5).fill(10_000), ...Array(4).fill(0)] } }, checkpoint: session.step }));
   expect(await readProjectionStatus({ store, checkout: h.checkout, location: h.location })).toHaveProperty("tripwires");
@@ -198,12 +198,11 @@ it.each(["publication", "cleanup"])("retains exact timing history after an end %
   else faults.cleanup = join(h.h.location.stateDir, TAKEN_IN_FOLDER);
   await expect(endProjection(h.input)).rejects.toThrow(`timing ${failure} denied`);
   expect((await h.h.disk()).tripwires["fan-out"]).toHaveLength(failure === "publication" ? 8 : 9);
-  const announced = () => projectionProcessState().notices.filter(message => message.includes("fan-out median"));
-  expect(announced()).toHaveLength(failure === "publication" ? 0 : 1);
+  expect(projectionProcessState().notices).toEqual([]);
   faults.header = ""; faults.cleanup = "";
   await endProjection(h.input);
   expect((await h.h.disk()).tripwires["fan-out"]).toEqual([...history, sample]);
-  expect(announced()).toHaveLength(1);
+  expect(projectionProcessState().notices).toEqual([]);
 });
 
 it("takes the end lease for a timed pull even when it changed no file and sent no edit", async () => {

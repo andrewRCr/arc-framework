@@ -46,6 +46,7 @@ export const PublishFailureSchema = z.discriminatedUnion("code", [
   z.strictObject({ code: z.literal("unreachable"), ...recoverable, cause: RemoteFailureReasonSchema }),
   z.strictObject({ code: z.literal("refused"), ...terminal, message: z.string().min(1) }),
   z.strictObject({ code: z.literal("command-line-capacity"), ...recoverable }),
+  z.strictObject({ code: z.literal("multiple-push-addresses"), ...recoverable }),
 ]);
 /** A local refusal, including the interim backend's narrowly assigned unsupported cases. */
 export const LocalRefusalSchema = z.discriminatedUnion("code", [
