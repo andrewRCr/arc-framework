@@ -22,6 +22,7 @@ import { listErrandQueue } from "../../lib/inbox/queue.js";
 import { runPausedWork } from "../../lib/session-init/paused-work.js";
 import { runInboundBackPressure } from "../../lib/session-init/inbound-back-pressure.js";
 import { probeStoreUserPull } from "../../lib/session-init/store-user-pull.js";
+import { readSessionDirection } from "../../lib/direction/session.js";
 
 /** One selected store and cached frame supply the operational session slots. */
 export interface StoreSessionContext {
@@ -97,6 +98,7 @@ export function createStoreSessionProbes(context: StoreSessionContext) {
         countThreshold: positive(settings["inbound.retriage_after_entries"], 10),
         ageThresholdDays: positive(settings["inbound.retriage_after_days"], 30) });
     },
+    direction: (unit: string) => readSessionDirection(context.store, unit),
     user: async () => probeStoreUserPull({ store: context.store, sync: context.sync,
       remoteSyncEnabled: (await context.readSettings())["session.remote_sync"] === "enabled" }),
   };

@@ -3,6 +3,7 @@
 import { compileAdvisoryOrientation } from "./advisories.js";
 import { compileCheckoutOrientation } from "./checkout.js";
 import { compileCleanupOrientation } from "./cleanup.js";
+import { compileDirectionOrientation } from "./direction.js";
 import { quoteShellArgument } from "../../lib/release/commit-message-retry.js";
 import type { SessionAction } from "../../lib/session-init/actions.js";
 import { pullResultNotices } from "../../lib/store/operational-sync.js";
@@ -22,7 +23,7 @@ type Narration = Extract<AgendaStep, { type: "render" | "note" }>;
 
 /** Stable surface order shared by every orientation-producing row. */
 export const ORIENTATION_SURFACE_ORDER = [
-  "header", "delivery-position", "locus", "degraded-slot", "worktree-diverged", "superseded", "branch-gone",
+  "header", "delivery-position", "locus", "direction", "degraded-slot", "worktree-diverged", "superseded", "branch-gone",
   "local-ahead", "worktree-behind", "worktree-remote-unavailable", "base-drift", "stale-base", "current-wu-reconcile",
   "user-references", "hooks-path", "store-sync", "no-upstream", "husk", "detached-head", "no-remote", "dirty",
   "retirements", "rename-moves", "stale-worktrees", "missing-folders", "branch-orphans", "reminder",
@@ -44,7 +45,7 @@ export function orderOrientationSurfaces(surfaces: OrientationSurface[]): Agenda
 /** Compile the shared orientation surfaces without selecting synchronization or a terminal gate. */
 export function compileSessionOrientation(input: AgendaCompileInput, findings: Extract<AgendaStep, { type: "render" | "note" }>[], sync: AgendaSyncState = compileSyncState(input), consumed: { seed?: boolean; next?: boolean; start?: boolean } = { next: true }): OrientationSurface[] {
   return [...compileCoreOrientation(input, findings, sync, consumed), ...compileCheckoutOrientation(input, sync),
-    ...compileCleanupOrientation(input), ...compileAdvisoryOrientation(input)];
+    ...compileDirectionOrientation(input.envelope.direction), ...compileCleanupOrientation(input), ...compileAdvisoryOrientation(input)];
 }
 
 /** Frame an explicit entry on checkout-local facts without work-unit or discovery surfaces. */

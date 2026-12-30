@@ -174,6 +174,7 @@ export async function runSessionInitStatus(
   // the user's inbox, stale Errands, paused work and personal references are primary-only too, and need a known user
   const primaryIdentity = primaryCheckout === null ? null : identity;
   const dormantState = await probeDormantSessionState(probes, primaryIdentity, owningWorkUnitId);
+  const direction = await probeDirection(probes, owningWorkUnitId);
   const deliveryPositionProbe = probes.deliveryPosition;
   const deliveryPosition = owningWorkUnitId === null
     ? undefined
@@ -439,6 +440,7 @@ export async function runSessionInitStatus(
       : {}),
     ...(inboxState !== undefined ? { inboxState: toProbe(inboxState) } : {}),
     ...dormantState,
+    ...(direction !== undefined ? { direction } : {}),
     ...(inFlightComposition !== undefined ? { inFlightComposition } : {}),
     ...(cohortDocPath !== null ? { cohortDocPath } : {}),
     loadSet: toProbe(loadSet),
@@ -779,4 +781,14 @@ async function probeDormantSessionState(
     ...(pausedWork !== undefined ? { pausedWork: toProbe(pausedWork) } : {}),
     ...(inboundBackPressure !== undefined ? { inboundBackPressure: toProbe(inboundBackPressure) } : {}),
   };
+}
+
+/** the order's slot, or undefined when nothing asks for it or the order says nothing. an empty slot would tell a project
+ * that keeps no order about one. */
+async function probeDirection(probes: SessionInitProbes, workUnitId: string | null): Promise<SessionInitProbeResult["direction"]> {
+  const probe = probes.direction;
+  if (probe === undefined || workUnitId === null) return undefined;
+  const slot = await safeProbe("direction", () => probe(workUnitId));
+  if (!slot.ok) return toProbe(slot);
+  return slot.value === null ? undefined : { ok: true, value: slot.value };
 }

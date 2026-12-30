@@ -7,6 +7,7 @@
 
 import { PausedWorkResultSchema } from "../../lib/session-init/paused-work.js";
 import { InboundBackPressureResultSchema } from "../../lib/session-init/inbound-back-pressure.js";
+import { SessionDirectionSchema } from "../../lib/direction/session.js";
 import { CurrentWuReconcileSessionResultSchema } from "../../lib/session-init/current-wu-reconcile-schema.js";
 import { UserReferenceReconcileSessionResultSchema } from "../../lib/user-reference-reconcile-schema.js";
 import { WorkUnitStateResultSchema } from "../../lib/session-init/work-unit-state-schema.js";
@@ -336,6 +337,7 @@ const SessionInitEnvelopeObjectSchema = z.strictObject({
   inboxState: probe(InboxStateResultSchema).optional(),
   pausedWork: probe(PausedWorkResultSchema).optional(),
   inboundBackPressure: probe(InboundBackPressureResultSchema).optional(),
+  direction: probe(SessionDirectionSchema).optional(),
   inFlightComposition: ClassCompositionSchema.optional(),
   cohortDocPath: LoadSetPathSchema.optional(),
   loadSet: probe(LoadSetManifestSchema),

@@ -814,6 +814,7 @@ export async function composeSessionInitStatus(
     inboxState: async (id) => operational !== null ? operational.inboxState(id) : runInboxState({ content: await readUserInbox(id) }),
     pausedWork: () => operational !== null ? operational.pausedWork() : Promise.resolve(runPausedWork()),
     inboundBackPressure: () => operational !== null ? operational.inboundBackPressure() : Promise.resolve(runInboundBackPressure()),
+    ...(operational === null ? {} : { direction: operational.direction }),
   };
   const workingMemoryPath = identity === null
     ? null

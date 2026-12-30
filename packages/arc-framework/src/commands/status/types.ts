@@ -65,6 +65,7 @@ import type {
 } from "../../lib/session-init/materializable-work-units.js";
 import type { WorkUnitStateResult } from "../../lib/session-init/work-unit-state.js";
 import type { InboxStateResult } from "../../lib/session-init/inbox-state.js";
+import type { SessionDirection } from "../../lib/direction/session.js";
 import type { ClassComposition } from "../../lib/status/class-composition.js";
 import type { RestateCandidatesResult } from "../../lib/handoff/restate-candidates.js";
 import type { HandoffLocusPlan } from "../../lib/handoff/locus-plan.js";
@@ -205,6 +206,8 @@ export interface SessionInitProbeResult {
   pausedWork?: Probe<PausedWorkResult>;
   /** Current work unit's inbound figures; dormant until off-branch state is active. */
   inboundBackPressure?: Probe<InboundBackPressureResult>;
+  /** what the project's order says of the session's design unit. absent when it says nothing, as with no order written. */
+  direction?: Probe<SessionDirection>;
   mode: "session-init";
   identity: StatusIdentity;
   /** Worktree-derived entering-checkout frame selected for session-init consumers. */
@@ -537,6 +540,8 @@ export interface SessionInitProbes {
   pausedWork?: (identity: string) => Promise<PausedWorkResult>;
   /** Independently probe the current work unit's inbound figures. */
   inboundBackPressure?: (workUnitId: string) => Promise<InboundBackPressureResult>;
+  /** read what the project's order says of the current design unit, or null when that is nothing */
+  direction?: (workUnitId: string) => Promise<SessionDirection | null>;
   user: (identity: string) => Promise<SessionInitUserProbeValue>;
   dirty: () => Promise<DirtyStateResult>;
   releaseRouting: () => Promise<ReleaseRoutingValue>;
