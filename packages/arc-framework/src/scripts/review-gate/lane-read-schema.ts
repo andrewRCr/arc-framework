@@ -14,7 +14,7 @@ export const ReviewLaneReadRequestSchema = z.strictObject({
 export type ReviewLaneReadRequest = z.infer<typeof ReviewLaneReadRequestSchema>;
 /** one finding a lineage's approved response rejected */
 export const ReviewLaneRejectionSchema = z.strictObject({
-  lane: z.literal("standard"), findingId: ReviewFindingIdentitySchema,
+  lane: z.literal("standard"), producerId: z.string().min(1), findingId: ReviewFindingIdentitySchema,
   locus: z.string().min(1), title: DispositionTitleSchema.optional(), reason: z.string().min(1),
   sourceVerification: z.enum(["verified", "not-supported"]),
 });

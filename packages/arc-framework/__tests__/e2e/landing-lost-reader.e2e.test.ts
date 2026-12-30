@@ -1,6 +1,7 @@
 /** a fix whose approved local reader is lost before its read returns to the Owner, never to a hosted pass on its own */
 import { expect, it } from "vitest";
 
+import { criteriaFinding } from "../fixtures/review-report-input.js";
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { commitsErrandFix, errandPath, errandRoutingFacts, fullErrand, type LaneProgress } from "../helpers/landing-errand.js";
 import { follow, ownerApproval, suppliedValues } from "../helpers/landing-reads.js";
@@ -128,7 +129,7 @@ it("carries that no local reader can run through a criteria fix alone, into the 
   const unfinished = await d.again(pending, {}, 1) ?? {};
   const ask = await d.take(unfinished.findingsRemedy as Continuation, { ...lost,
     "source.record": { ...cleanCriteriaValues(), report: "Major C1: the empty case is not landed." },
-    "source.dispositions": [{ findingId: "coverage:F1", action: "fix", account: "Land the empty case." }],
+    "source.findings": [criteriaFinding("coverage:F1", "Land the empty case.")],
     groups: [{ groupId: "coverage", read: "criteria", title: "Coverage", findingIds: ["coverage:F1"] }] }) ?? {};
   expect(ask.payload, JSON.stringify(ask)).toMatchObject({ codeRead: { kind: "owed", sources: ["codex-pr"] },
     criteriaFixRead: { criteria: "bounded", code: null },

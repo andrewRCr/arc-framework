@@ -2,6 +2,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
+import { criteriaFinding } from "../fixtures/review-report-input.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { createProductionSchemaRegistry } from "../../src/production-schema-registry.js";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
@@ -119,10 +120,10 @@ async function codeAndCriteria(f: Fixture, first: Read,
     return output;
   }
   const { rubric, pass, report } = adversarialPassFixture("criteria");
-  const dispositions = first === "criteria" ? [] : [{ findingId: criteriaFindingId, action: "fix", account: "Exercise the missing condition." }];
+  const findings = first === "criteria" ? [] : [criteriaFinding(criteriaFindingId, "Exercise the missing condition.")];
   const code = run("code", () => attestRead(f.review, prepared, "code-findings", [codeFinding]));
   const criteria = run("criteria", () => Promise.resolve({
-    launchId: launch.id, dispositions, record: { rubric, pass, report, stopReason: null },
+    launchId: launch.id, findings, record: { rubric, pass, report, stopReason: null },
   }));
   await Promise.all([started.code.promise, started.criteria.promise]);
   expect(arrived).toEqual([]);
@@ -199,7 +200,7 @@ it.each([
   const firstCall = printedRespond(printed);
   if (firstCall.state !== "awaiting-approval" || firstCall.payload.ask === undefined) throw new Error("Expected a single ask");
   expect(printed).toMatchObject({ continuation: { awaits: "owner-decision", reference: { value: firstCall.payload.ask.reference } } });
-  expect(firstCall.payload.dispositionReportText).toContain(`**Criteria read** · ${criteria.dispositions.length}`);
+  expect(firstCall.payload.dispositionReportText).toContain(`**Criteria read** · ${criteria.findings.length}`);
   expect(firstCall.payload.dispositionReportText).toContain("1 minor");
   expect(firstCall.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
   const { reference, revision, groups } = firstCall.payload.ask;
@@ -218,7 +219,7 @@ it.each([
   const release = printedRespond(released);
   if (release.state !== "ready-to-fix" || release.payload.dispositions === undefined) throw new Error("Expected a single fix release");
   expect(release.payload.criteriaRecord?.key.number).toBe(1);
-  expect(release.payload.criteriaFixFindingIds ?? []).toEqual(criteria.dispositions.map(row => row.findingId));
+  expect(release.payload.criteriaFixFindingIds ?? []).toEqual(criteria.findings.map(row => row.findingId));
   const resumed = printedRespond(readResult(await f.review(["respond"], approved), 0));
   expect(resumed).toEqual(release);
   expect(await criteriaRecords()).toHaveLength(1);
@@ -247,7 +248,7 @@ it.each([
     expect(readResult(await f.cli(withResultJson(argv.slice(1)), stdin), 0)).toMatchObject({
       state: "offered", payload: { offer: { fixes: expect.arrayContaining([
         expect.objectContaining({ kind: "code", findingIds: [finding.findingId] }),
-        { kind: "criteria", pass: 1, findingIds: criteria.dispositions.map(row => row.findingId) },
+        { kind: "criteria", pass: 1, findingIds: criteria.findings.map(row => row.findingId) },
       ]) } },
     });
   }
@@ -374,14 +375,14 @@ it("requires a distinct answer for each published repair and carries the answers
   const { criteria, source } = await codeAndCriteria(f, "code", finding, finding.findingId);
   const request = jointProposal(source, criteria);
   const refused = readResult(await f.review(["respond"], request), 1);
-  expect(refused.error.message).toContain("Give the criteria finding its own ID in criteria.dispositions and propose again.");
+  expect(refused.error.message).toContain("Give the criteria finding its own ID in criteria.findings and propose again.");
   expect(refused.remedy).toMatchObject({ argv: ["arc", "review", "respond", "-"], stdin: request });
   expect(await listAdversarialPasses(f.store, f.owner, "criteria")).toEqual([]);
   expect(await f.ports.evidence.list()).toMatchObject({ status: "complete", records: [] });
 
   const criteriaId = "coverage:repair";
   const repaired = { ...request, criteria: {
-    ...criteria, dispositions: criteria.dispositions.map(disposition => ({ ...disposition, findingId: criteriaId })),
+    ...criteria, findings: criteria.findings.map(row => ({ ...row, findingId: criteriaId })),
   } };
   const offer = printedRespond(readResult(await f.review(["respond"], repaired), 0));
   if (offer.state !== "awaiting-approval" || offer.payload.ask === undefined) throw new Error("Expected a single ask");
@@ -594,7 +595,7 @@ async function criteriaOnlyLook(f: Fixture, code: "clean" | "skipped") {
   const { rubric, pass, report } = adversarialPassFixture("criteria");
   const request = {
     schemaVersion: 1, source: { kind: "criteria", launchId: launched.id,
-      dispositions: [{ findingId: "coverage:F1", action: "fix", account: "Exercise the missing condition." }],
+      findings: [criteriaFinding("coverage:F1", "Exercise the missing condition.")],
       record: { rubric, pass, report, stopReason: null } },
     groups: [{ groupId: "coverage", read: "criteria", title: "Coverage", findingIds: ["coverage:F1"] }],
   };
@@ -613,7 +614,7 @@ it.each(["clean", "skipped"] as const)("uses the criteria read as the ask source
   expect(publicSchema.exitCode, publicSchema.stdout + publicSchema.stderr).toBe(0);
   const ask = readResult(await f.review(["respond"], request), 0);
   expect(ask).toMatchObject({ state: "awaiting-approval", nextAction: "obtain-approval", payload: {
-    criteria: { launchId: request.source.launchId, dispositions: request.source.dispositions },
+    criteria: { launchId: request.source.launchId, findings: request.source.findings },
     ask: { groups: [{ groupId: "coverage", read: "criteria", readId: request.source.launchId,
       findings: [{ findingId: "coverage:F1", label: "coverage:F1" }] }] },
     dispositionReportText: expect.stringContaining("**Criteria read** · 1 finding"),
@@ -622,10 +623,22 @@ it.each(["clean", "skipped"] as const)("uses the criteria read as the ask source
   } });
   expect(ask.payload.dispositionReportText).toContain(code === "clean" ? "**Code read** · 0 findings" : "**Code read** · skipped");
   const codeFixRead = code === "clean" ? "a short local code read by the delegated agent" : "no code read";
-  expect(ask.payload.dispositionReportText).toContain(`**Decisions**\n- After the fix: a bounded criteria read and ${codeFixRead}.`);
+  expect(ask.payload.dispositionReportText).toContain(
+    `**Decisions**\n\n**Recommended: Read the fixes.**\n\n- After the fix: a bounded criteria read and ${codeFixRead}.`);
   expect(ask.payload.dispositionReportText).not.toMatch(reviewReportIdentity);
+  const written = readResult(await f.review(["respond"], { ...request, writeUps: ["coverage"] }), 0);
+  expect(written).toMatchObject({ state: "write-ups-rendered", nextAction: "none" });
+  expect(written.payload.writeUpText).toMatch(/^### coverage:F1 — [\s\S]*\*\*Action:\*\* Exercise the missing condition\./u);
+  expect(ask.payload.dispositionReportText).toContain(written.payload.writeUpText);
+  const long = { ...request, groups: undefined, source: { ...request.source,
+    findings: Array.from({ length: 26 }, (_, index) => criteriaFinding(`C${index + 1}`, "Leave it.", { disposition: "reject", trigger: "contrived" })) } };
+  const { dispositionReportText: tables } = readResult(await f.review(["respond"], long), 0).payload;
+  expect(tables.match(/^\| C\d+ \| /gmu)).toHaveLength(26);
+  expect(tables).not.toMatch(/^### /mu);
+  expect(tables).toContain("This look has 26 findings, so their write-ups are left out. Ask for any of them by number, or all of them.\n\n");
+  expect(tables).toContain("**Decisions**\n\n**Recommended: Approve these answers.** None asks for a fix, so no fix needs a read.");
   const { reference, revision } = ask.payload.ask;
-  const change = { read: "criteria", findingId: "coverage:F1", disposition: "fix", account: "Add the direct coverage check." };
+  const change = { read: "criteria", findingId: "coverage:F1", disposition: "fix", recommendation: "Add the direct coverage check." };
   const edit = readResult(await f.review(["respond"], { ...request, reply: { action: "revise", reference, revision, change } }), 0);
   expect(edit.payload.ask).toMatchObject({ reference, edits: [change] });
   expect(edit.payload.ask.revision).not.toBe(revision);
@@ -644,7 +657,7 @@ it.each(["clean", "skipped"] as const)("uses the criteria read as the ask source
   expect(interrupted.stdout + interrupted.stderr).toContain("Interrupted after review/adversarial-pass");
   const records = await listAdversarialPasses(f.store, f.owner, "criteria");
   expect(records).toMatchObject([{ pass: { launchId: request.source.launchId, dispositions: [
-    { findingId: "coverage:F1", action: "fix", account: change.account },
+    { findingId: "coverage:F1", action: "fix", account: expect.stringContaining(change.recommendation) },
   ] } }]);
   const release = readResult(await f.review(["respond"], approved), 0);
   expect(release).toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix", payload: {
@@ -664,7 +677,7 @@ it("keeps the offered base tip for a criteria stop when the fix needs a complete
   if (launch === undefined || !("criteria" in launch)) throw new Error("Expected the joined criteria launch");
   const { rubric, pass, report } = adversarialPassFixture("criteria");
   const request = { schemaVersion: 1, source: { kind: "criteria", launchId: launch.id,
-    dispositions: [{ findingId: "coverage:F1", action: "fix", account: "Exercise the missing condition." }],
+    findings: [criteriaFinding("coverage:F1", "Exercise the missing condition.")],
     record: { rubric, pass, report, stopReason: null } } };
   const ask = readResult(await f.respond(request), 0);
   expect(ask).toMatchObject({ state: "awaiting-approval", payload: {
@@ -724,7 +737,7 @@ it("joins hosted and criteria findings from the same launch in one question", as
   if (launch === undefined) throw new Error("Expected the joined launch");
   const { rubric, pass, report } = adversarialPassFixture("criteria");
   const criteria = { launchId: launch.id, record: { rubric, pass, report, stopReason: null },
-    dispositions: [{ findingId: "missing-coverage", action: "fix", account: "Exercise the missing case." }] };
+    findings: [criteriaFinding("missing-coverage", "Exercise the missing case.")] };
   const criteriaOnly = readResult(await f.respond({ schemaVersion: 1, source: { kind: "criteria", ...criteria } }), 1);
   expect(criteriaOnly.error.message).toContain("joint proposal");
   const proposal = jointProposal({ kind: "hosted", attemptRef: hosted.responseSourceRef }, criteria, "major", codeFinding);

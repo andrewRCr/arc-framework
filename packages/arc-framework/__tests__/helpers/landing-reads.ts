@@ -126,7 +126,7 @@ export function suppliedValues(d: LandingDriver, script: ReadScript) {
         supplied[path] = outcome === "clean" ? cleanResult(payload, `read-${String(prepared)}`)
           : findingsResult(payload, `read-${String(prepared)}`, script.path, script.severity);
       } else if (path === "criteria.record") supplied[path] = cleanCriteriaValues();
-      else if (path === "criteria.dispositions") supplied[path] = [];
+      else if (path === "criteria.findings") supplied[path] = [];
       else if (/^(?:launch\.)?localCodeReaderUnavailable$/u.test(path)) supplied[path] = script.localCodeReaderUnavailable;
       else if (path === "proposal" || path === "report") Object.assign(supplied, responseFor(result, script.path, script.severity));
       else if (path === "reply.groupIds") {

@@ -502,7 +502,7 @@ export function buildUpdateSummary(result: UpdateResult): string {
   }
 
   details("Skill warnings:", result.skillWarnings);
-  details("Hook configurations upgraded (YAML comments are not preserved):", result.hookUpgrade.files);
+  details("Hook configurations upgraded:", result.hookUpgrade.files);
   details("Hook upgrade warnings:", result.hookUpgrade.warnings);
   lines.push(...result.hookUpgrade.instructions);
   const classificationLines = formatReclassificationReport(result);

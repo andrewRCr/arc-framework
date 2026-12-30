@@ -2,6 +2,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
+import { criteriaFinding } from "../fixtures/review-report-input.js";
 import { canonicalize } from "../../src/lib/kernel/index.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
@@ -120,7 +121,7 @@ it("owes completion notes for a fix given with a stop until they are composed", 
   const findingId = "source-repair";
   const proposal = { schemaVersion: 1, source: { kind: "criteria", launchId: walk.id,
     record: { rubric, pass, stopReason, overCapApproval, report },
-    dispositions: [{ findingId, action: "fix", account: "Correct the source." }] } };
+    findings: [criteriaFinding(findingId, "Correct the source.")] } };
   const question = ReviewRespondPrintedEnvelopeSchema.parse(await f.run(handleReviewRespond, proposal));
   if (question.state !== "awaiting-approval" || question.payload.ask === undefined) throw new Error("Expected the findings question");
   const { reference, revision } = question.payload.ask;

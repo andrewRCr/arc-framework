@@ -9,6 +9,7 @@ import { ReviewLaunchArtifactsSchema } from "../../../lib/store/kinds/review/lau
 import { ReviewCommandHeaderShape, reviewCommandEnvelopeVariant } from "./review-command-envelope-base.js";
 import { GitObjectIdSchema } from "./gate-contract-v2-schema.js";
 import { ReviewCopyInDiffSchema } from "./review-primitives.js";
+import { refineCriteriaFindings, ReportedFindingSchema } from "./review-report-command-schema.js";
 
 export const ReviewAdversarialRecordRequestSchema = z.strictObject({
   ...ReviewAdversarialPassHeaderShape, workUnit: SlugSchema, activity: ReviewAdversarialActivitySchema,
@@ -21,7 +22,7 @@ export const ReviewAdversarialRecordRequestSchema = z.strictObject({
 export type ReviewAdversarialRecordRequest = z.infer<typeof ReviewAdversarialRecordRequestSchema>;
 export const CriteriaResponseProposalSchema = z.strictObject({
   launchId: z.uuid(),
-  dispositions: ReviewAdversarialPassHeaderShape.dispositions,
+  findings: z.array(ReportedFindingSchema),
   record: z.strictObject({
     rubric: ReviewAdversarialPassHeaderShape.rubric,
     pass: ReviewAdversarialPassHeaderShape.pass,
@@ -29,10 +30,16 @@ export const CriteriaResponseProposalSchema = z.strictObject({
     overCapApproval: ReviewAdversarialPassHeaderShape.overCapApproval,
     report: ReviewAdversarialPassHeaderShape.report,
   }),
-}).refine(({ dispositions }) => dispositions.length === new Set(dispositions.map(({ findingId }) => findingId)).size, {
-  path: ["dispositions"], message: "Supply one disposition per criteria finding identity, remove duplicates, then retry.",
+}).superRefine(({ findings }, context) => {
+  refineCriteriaFindings(findings, (path, message) => { context.addIssue({ code: "custom", path, message }); });
 });
 export type CriteriaResponseProposal = z.infer<typeof CriteriaResponseProposalSchema>;
+
+/** each criteria finding as its pass record keeps it: the decision, and one account of the fault, the answer and the evidence */
+export function criteriaPassDispositions({ findings }: Pick<CriteriaResponseProposal, "findings">): ReviewAdversarialRecordRequest["dispositions"] {
+  return findings.map(({ findingId, disposition, title, issue, recommendation, rationale }) =>
+    ({ findingId, action: disposition, account: [title, issue, recommendation, rationale].join("\n\n") }));
+}
 /** a clean criteria read's result returned to the ask after it, before that ask's approval writes its record */
 export const ReturnedCriteriaResultSchema = z.strictObject({
   schemaVersion: z.literal(1),
