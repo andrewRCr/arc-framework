@@ -1,6 +1,7 @@
 /** the exact-generation close a landed Errand merge runs, through the close verb's own runtime */
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
+import type { ErrandTerminalResult } from "../lib/errand/terminal-result.js";
 import { createUserIOContext } from "../lib/io-context.js";
 import type { ConfirmedErrandLanding, ErrandMergeDependencies, ErrandMergeRequest, ErrandMergeResult } from "../scripts/integration/errand-merge.js";
 import type { ReviewCheckoutReads, ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
@@ -9,6 +10,11 @@ import { bindStoreSyncPort, type StoreSyncPort } from "../lib/store/operational-
 import { selectErrandTerminalSubject } from "./errand-terminal-store.js";
 
 type CloseAnswer = Awaited<ReturnType<NonNullable<ErrandMergeDependencies["closeGeneration"]>>>;
+
+/** say what stopped a close: an error's prompt reads the same for every cause, so its own message names the cause */
+function closeStopDetail(result: ErrandTerminalResult): string {
+  return result.outcome === "error" ? result.error.message : result.recommendedPromptText;
+}
 
 /** read whether the approved claim has no live Errand left to close */
 export async function readErrandGenerationClosed(reads: Pick<ReviewCheckoutReads, "exec" | "live">, identity: string,
@@ -57,7 +63,7 @@ export async function closeMergedErrandGeneration(reads: Pick<ReviewCheckoutRead
   if (selected.kind === "stop") {
     // a finalized Errand no longer selects, so a replay after its close finds nothing left to close
     return selected.result.outcome === "refused" && selected.result.reason === "not-found" ? { outcome: "idempotent" }
-      : { outcome: selected.result.outcome === "error" ? "error" : "refused", detail: selected.result.recommendedPromptText };
+      : { outcome: selected.result.outcome === "error" ? "error" : "refused", detail: closeStopDetail(selected.result) };
   }
   const { closeFullProtectionErrand } = await import("./errand.js");
   let notice: string | undefined;
@@ -68,5 +74,5 @@ export async function closeMergedErrandGeneration(reads: Pick<ReviewCheckoutRead
   if (closed.outcome === "applied" || closed.outcome === "idempotent") {
     return { outcome: closed.outcome, ...(notice === undefined ? {} : { notice }) };
   }
-  return { outcome: closed.outcome, detail: closed.recommendedPromptText };
+  return { outcome: closed.outcome, detail: closeStopDetail(closed) };
 }

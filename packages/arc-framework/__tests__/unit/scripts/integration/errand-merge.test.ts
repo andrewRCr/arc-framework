@@ -302,7 +302,7 @@ function dependencies(): {
   };
 }
 
-const closeRemedy = { argv: ["arc", "errand", "close", request.identity.slug, "--json"] };
+const closeRemedy = { argv: ["arc", "errand", "close", request.identity.slug, "--confirm-foreign-generation", request.identity.generation, "--json"] };
 
 describe("Errand merge operation", () => {
   it.each([
@@ -411,7 +411,8 @@ describe("Errand merge operation", () => {
     expect(stopped).not.toHaveProperty("continuation.stdin");
     expect(formatErrandMergeResult(stopped, false)).toMatchObject({ stream: "stdout", exitCode: 0,
       text: expect.stringContaining("Next: retry\nRemedy: The pull request has merged. Resolve the reported confirmation condition, "
-        + "then close the Errand from its own checkout.\nRun: arc errand close example --json") });
+        + "then close the Errand from its own checkout, or from the primary one if it is gone.\n"
+        + `Run: arc errand close example --confirm-foreign-generation ${request.identity.generation} --json`) });
     // the approved request still confirms the landing where a session runs it again
     value.readMerged = async () => ({ merged: true, providerMergeId: oid("c") });
     await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged", close: { state: "closed" } });
@@ -428,7 +429,7 @@ describe("Errand merge operation", () => {
     expect(stopped).toMatchObject({ state: "merged", nextAction: "retry", close: { state: "blocked",
       detail: "The Errand checkout has uncommitted changes.", remedy: closeRemedy } });
     expect(formatErrandMergeResult(stopped, false)).toMatchObject({ stream: "stdout", exitCode: 0,
-      text: expect.stringMatching(/merged: Errand close: The Errand checkout has uncommitted changes\.\nNext: retry\nRemedy: The pull request has merged\. .*\nRun: arc errand close example --json/u) });
+      text: expect.stringMatching(/merged: Errand close: The Errand checkout has uncommitted changes\.\nNext: retry\nRemedy: The pull request has merged\. .*\nRun: arc errand close example --confirm-foreign-generation \S+ --json/u) });
     refused = false;
     const settled = await mergeErrand(request, value);
     expect(settled).toMatchObject({ state: "merged", nextAction: "complete", close: { state: "closed" } });

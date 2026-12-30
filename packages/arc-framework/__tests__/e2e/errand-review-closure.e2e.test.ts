@@ -7,11 +7,13 @@ import { HEAD_CHECKS_UNREPORTED_NOTE as unreported } from "../../src/scripts/rev
 import { nativeReviewInFlightRecordPrefix } from "../../src/scripts/review-gate/hosts/local/in-flight-state-store.js";
 import { terminalFlightLocation } from "../../src/scripts/review-gate/runtime/terminal-review-records.js";
 import { branch, createCrisscross, identity, pullRequest, repository, slug } from "../helpers/hosted-admission-e2e.js";
+import { makeGitExec } from "../helpers/integration.js";
 import { additionalRead, attestRead, moveReviewBase, prepareRead, readResult, revertAdoptedReview, saveDuringHostMerge }
   from "../helpers/review-closure-e2e.js";
 import { scenarioTimeout, adoptionTimeout, reviewedPath, reviewRequest, standardReview, resolveArgv, mergeArgv, errand, type Fixture,
   records, approval, merge, checkAsks, checkMergeBlocked, checkReady, finishMerge, reviewErrandHead, completeErrandHostedPass }
   from "../helpers/errand-review-closure-e2e.js";
+import { runArc } from "./helpers.js";
 
 it.each([false, true])("merges without an earlier look after disjoint base movement (during host merge: %s)",
   async duringHostMerge => {
@@ -40,6 +42,9 @@ it.each([false, true])("merges without an earlier look after disjoint base movem
     else expect(close).not.toHaveProperty("notice");
   }, scenarioTimeout);
 
+const closeArgv = ({ identity: landed }: Awaited<ReturnType<typeof approval>>) =>
+  ["arc", "errand", "close", slug, "--confirm-foreign-generation", landed.generation, "--json"];
+
 it("passes on what the close it ran left behind", async () => {
   const f = await errand(false, undefined, undefined, false, 8, { reviewOff: true });
   const approved = await approval(f);
@@ -67,9 +72,25 @@ it("finishes a stopped close with the command its landing prints", async () => {
   const unsaved = join(f.cwd, "unsaved.ts");
   await writeFile(unsaved, "export const unsaved = true;\n");
   const stopped = await finishMerge(f, approved, { nextAction: "retry", close: { state: "blocked" },
-    continuation: { argv: ["arc", "errand", "close", slug, "--json"] } });
+    continuation: { argv: closeArgv(approved) } });
   await rm(unsaved);
   const closed = readResult(await f.cli(stopped.continuation.argv.slice(1)), 0);
+  expect(closed, JSON.stringify(closed)).toMatchObject({ outcome: "applied", operation: "errand-close" });
+  expect(await f.host.merges()).toHaveLength(1);
+}, scenarioTimeout);
+
+it("finishes from the primary checkout a close that stopped after removing the Errand's own", async () => {
+  const f = await errand(false, undefined, undefined, false, 8, { reviewOff: true });
+  const approved = await approval(f);
+  // the branch is the last thing the close removes, so holding its ref stops the close once the checkout is gone
+  const held = join(f.primary, ".git", "refs", "heads", `${branch}.lock`);
+  await writeFile(held, "");
+  const stopped = await finishMerge(f, approved, { nextAction: "retry",
+    close: { state: "blocked", detail: expect.stringContaining("cannot lock ref") }, continuation: { argv: closeArgv(approved) } });
+  expect(existsSync(f.cwd)).toBe(false);
+  await rm(held);
+  await makeGitExec(f.primary)("git", ["pull", "--ff-only", "origin", "main"], { cwd: f.primary });
+  const closed = readResult(await runArc(stopped.continuation.argv.slice(1), f.primary, { timeout: 25_000, env: f.host.env }), 0);
   expect(closed, JSON.stringify(closed)).toMatchObject({ outcome: "applied", operation: "errand-close" });
   expect(await f.host.merges()).toHaveLength(1);
 }, scenarioTimeout);

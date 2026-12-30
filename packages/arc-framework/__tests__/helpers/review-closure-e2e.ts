@@ -72,7 +72,8 @@ const attempts = ${JSON.stringify(join(bin, "merge-attempts"))};
 const merged = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim() : "";
 const base = git("rev-parse", "refs/heads/main");
 const hasPr = fs.existsSync(${JSON.stringify(join(bin, "open"))});
-const head = hasPr ? git("rev-parse", "refs/heads/" + branch) : "";
+// a merged request keeps its head once its branch is deleted
+const head = hasPr ? git("rev-parse", merged ? merged + "^2" : "refs/heads/" + branch) : "";
 const testMerge = "a".repeat(40);
 const url = "https://github.com/" + repository + "/pull/${pull}";
 const closed = fs.existsSync(${JSON.stringify(join(bin, "closed"))});
