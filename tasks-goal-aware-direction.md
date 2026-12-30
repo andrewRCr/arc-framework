@@ -295,7 +295,7 @@ shows every entry with its state, label and flags, and a session started on a na
           them in words. The task in hand prints with its ID and title, and a list with none left as `no open task`.
         - A pause wins over every state but `shipped`.
 
-### `[ ]` **3.2 Label and flag each item — D4.2, D4.6**
+### `[x]` **3.2 Label and flag each item — D4.2, D4.6**
 
 - _Goal:_ Now, Next and Later, and everything ARC can detect as wrong, are worked out in one place that every display
   reads.
