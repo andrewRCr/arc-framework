@@ -5178,9 +5178,11 @@ People building on `main` can meet a break between two merged changes that no Li
 
 - _Created:_ `2026-12-29`
 - _Id:_ `e1a824e5`
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
 
-- _Kind:_ Fix
-- _Area:_ Storage and sync
+A command killed while it draws a conflict into a file can make the next command close that conflict, though nobody has
+seen it.
 
 - _Observation:_ when a conflict arrives for a file ARC projects, the swap records the conflict's markers in the index
   before it puts the marked file in place (`swapBatch` in `lib/store/projection/swap.ts`). If the command dies between
@@ -5189,9 +5191,20 @@ People building on `main` can meet a break between two merged changes that no Li
   ever saw it. The incoming side is left only in history. Reproduced on `main` at `7be440a8c2` by stopping a command at
   the swap's `afterRecheck` hook, for a Markdown file and an attachment, in the backlog and in the archive. It needs a
   crash or a kill in the moment between those two steps, while a conflict is being drawn.
-- _Approach:_ have `readUnchangedProjectionFile` (`lib/store/projection/unchanged-file.ts`) recognize a file the
-  interrupted swap left untouched. It gives up on any entry that has markers, so the untouched text goes on to be sent
-  as an edit. The next command should draw the markers, and a real edit made after the crash must still be kept and
-  must not close the conflict unseen. Once #1665 lands, an archived file in this state is reported as edited without
-  opening it instead; that message should go away with the same fix.
+- _Approach:_ fix only a file nobody has touched. One that still holds exactly the bytes it had before the update never
+  showed the new version, so the next command should draw the conflict. `main` already records those bytes' blob
+  (`moving` on the aside copy's record), and `readUnchangedProjectionFile` gives up on any entry that has markers. Not
+  built or tested. An edit made after the kill and before the next command isn't covered.
+- _Limit:_ one try. If its first complete review finds that it can still misjudge a file, close this as won't fix.
+- _Rules that failed_ at telling whether a file had shown the conflict:
+    - The new version still waits beside the file. It also waits when the command stops just after putting it in place.
+    - The file holds marker lines. A person's own `=======` line looks the same.
+    - The new version waits and nothing was moved aside. A rebuild moves nothing, and a stop during cleanup leaves the
+      same picture.
+    - The index lists the conflict as not shown until it is drawn. Taking it off the list still relies on the file's
+      identity on disk, which a later file can be given, and a version that draws no conflict has nothing to list.
+- _Earlier work:_ branch `chore/unseen-conflict-after-crash-d3c33b32`, last commit `af23c51626`; dropped after its fifth
+  review.
+- _Reopen as a design question_ (how ARC records what a file has shown) on one case seen in real use, or once several
+  clones share a store. `project:3c32925a` asks the same question about a held file's token, also in `aside-copies.ts`.
 - _Captured during:_ the first review of `archived-edit-refresh` (#1665), finding F2
