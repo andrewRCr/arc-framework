@@ -1,6 +1,6 @@
 /** a field or the text of an entry changes by itself, with every other byte as it was written */
 import { describe, expect, it } from "vitest";
-import { changeEntryFields, joinEntryText, splitEntryText, writeEntryFields } from "../../../../../src/lib/store/kinds/entry-fields.js";
+import { ENTRY_FIELDS, changeEntryFields, joinEntryText, splitEntryText, writeEntryFields } from "../../../../../src/lib/store/kinds/entry-fields.js";
 
 const id = "- _Id:_ `11111111`";
 const lines = (...text: string[]): string => text.join("\n");
@@ -37,6 +37,14 @@ describe.each(["\n", "\r\n"])("an entry whose lines end in %j", newline => {
   it("counts a field below the text as one of the fields", () => {
     expect(splitEntryText(crlf(lines("### T", "", "Text", "", id)))).toEqual({ head: crlf(lines("### T", id)), text: expect.stringMatching(/^Text\s*$/u) });
   });
+});
+
+it("leaves the lines that only an outcome list reads as fields, whatever is written or dropped beside them", () => {
+  const text = lines("- _Why here:_ it comes first,", "  and `soon`", "- _Work:_ `one`", "- _By:_ `2027-02-28`", "", "- _By:_ never", "- _Done when:_", "- _Order confirmed:_ `unconfirmed`");
+  const raw = lines("### T", "", id, "", text), dropped = Object.fromEntries(ENTRY_FIELDS.filter(field => field !== "Id").map(field => [field, undefined]));
+  expect(changeEntryFields(raw, { ...dropped, Kind: "Fix" })).toBe(lines("### T", "", "- _Kind:_ `Fix`", id, "", text));
+  expect(writeEntryFields(raw, { ...dropped, Kind: "Fix" })).toBe(lines("### T", "", "- _Kind:_ `Fix`", id, "", text));
+  expect(splitEntryText(raw)).toEqual({ head: lines("### T", "", id), text });
 });
 
 it("keeps an empty wait line when the fields are written anew, unless the wait is what changes", () => {

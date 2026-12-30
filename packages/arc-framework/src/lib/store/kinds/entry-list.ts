@@ -1,18 +1,25 @@
 /** Production entry-list parsing, preserving unknown descriptors and surrounding bytes. */
-import { fieldHeaderSpans, maskComments, rejoinEntryList, splitEntryList, type ListEntry, type SplitEntryList } from "../concurrency/entries.js";
+import { fieldHeaderSpans, itemFields, maskComments, rejoinEntryList, splitEntryList, type EntryListConfig, type ItemStanding, type ListEntry, type OutcomeListConfig, type SplitEntryList } from "../concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryKind } from "./entry-configs.js";
-import { entryVersion, invalidEntryFieldValue, matchInboxEntryTitle, readEntryField, readRemovalTrigger, validEntryFieldValue } from "./entry-fields.js";
+import { entryVersion, fieldLines, invalidEntryFieldValue, matchInboxEntryTitle, readEntryField, readRemovalTrigger, readWorkNames, validEntryFieldValue } from "./entry-fields.js";
 
 /** A split entry with only its kind's admitted fields decoded. */
 export interface ParsedListEntry extends ListEntry {
   title: string;
   fields: Readonly<Record<string, string>>;
   version: string;
+  /** only in an outcome list: the design units that the item's `Work` names, in order, none for an outcome */
+  work?: readonly string[];
+  /** only in an outcome list: the fields that the item holds and that belong to the other sort of item */
+  misplaced?: readonly MisplacedField[];
 }
+/** a field on an item it does not belong to: an outcome's on an entry, or an entry's on an outcome. it sets nothing, and
+ * `value` is what its line says, fit or not. */
+export interface MisplacedField { field: string; value: string }
 /** Full lossless document plus its interpreted entry rows. */
 export interface ParsedEntryList extends SplitEntryList { entries: readonly ParsedListEntry[] }
 /** one entry the kind's grammar refuses, kept in place and named for its reader */
-export interface MalformedListEntry { section: string; id?: string; title: string; reason: string; bytes: string }
+export interface MalformedListEntry { section: string; item?: ItemStanding; id?: string; title: string; reason: string; bytes: string }
 /** a document whose refused entries are set aside; every part, refused entries included, stays in place */
 export interface ReadableEntryList extends ParsedEntryList { malformed: readonly MalformedListEntry[] }
 type ParseResult = { success: true; data: ParsedEntryList } | { success: false; error: string; readable?: ReadableEntryList };
@@ -23,8 +30,14 @@ type ParseResult = { success: true; data: ParsedEntryList } | { success: false; 
  * @returns lossless parts and decoded rows, or a diagnostic; when only some entries are refused, the diagnostic names
  * each and carries the rest as `readable`
  */
-export function parseEntryList(content: string, kind: EntryKind): ParseResult {
-  const config = ENTRY_CONFIGS[kind];
+export function parseEntryList(content: string, kind: EntryKind): ParseResult { return parseListText(content, ENTRY_CONFIGS[kind]); }
+
+/** parse a document by its grammar alone, as `parseEntryList` parses a stored kind's
+ * @param content - entire document
+ * @param config - its grammar
+ * @returns what `parseEntryList` returns
+ */
+export function parseListText(content: string, config: EntryListConfig): ParseResult {
   const headerError = config.shape === "field-header" ? memoryHeaderError(content) : undefined;
   if (headerError !== undefined) return { success: false, error: headerError };
   const split = splitEntryList(content, config);
@@ -32,8 +45,8 @@ export function parseEntryList(content: string, kind: EntryKind): ParseResult {
   const malformed: MalformedListEntry[] = [];
   for (const part of split.parts) {
     if (part.kind !== "entry") continue;
-    const parsed = parseEntry(part, kind);
-    if (typeof parsed === "string") malformed.push(malformedEntry(part, kind, parsed));
+    const parsed = parseEntry(part, config);
+    if (typeof parsed === "string") malformed.push(malformedEntry(part, config, parsed));
     else entries.push(parsed);
   }
   if (malformed.length === 0) return { success: true, data: { ...split, entries } };
@@ -56,10 +69,12 @@ export function readEntryList(content: string, kind: EntryKind): { success: true
 }
 /** name a refused entry by its identity, or by its title when the identity is unreadable
  * @param entry - refused entry
- * @returns a short label naming the entry and its section
+ * @returns a short label naming the entry and its section. an outcome's own heading stands in place of a section, unless it
+ *   names the outcome already, and an entry above every outcome has neither.
  */
-export function describeMalformedEntry(entry: Pick<MalformedListEntry, "id" | "title" | "section">): string {
-  return `Entry ${entry.id ?? `"${entry.title}"`} (${entry.section})`;
+export function describeMalformedEntry(entry: Pick<MalformedListEntry, "id" | "title" | "section" | "item">): string {
+  const outcome = entry.item?.role === "outcome", beside = outcome && entry.id === undefined ? "" : entry.section;
+  return `${outcome ? "Outcome" : "Entry"} ${entry.id ?? `"${entry.title}"`}${beside === "" ? "" : ` (${beside})`}`;
 }
 /** Round-trip a parsed document without dropping unrecognized descriptors or outside bytes.
  * @param document - Lossless production parser result.
@@ -78,27 +93,28 @@ function repeatedIdentity(parts: SplitEntryList["parts"]): string | undefined {
   return undefined;
 }
 
-function malformedEntry(part: ListEntry, kind: EntryKind, reason: string): MalformedListEntry {
+function malformedEntry(part: ListEntry, config: EntryListConfig, reason: string): MalformedListEntry {
   const visible = maskComments(part.bytes);
   const heading = visible.split("\n")[0] ?? "";
-  const title = entryTitle(visible, kind) ?? heading.replace(/^###\s*/u, "").trim();
-  return { section: part.section, ...(part.id === undefined ? {} : { id: part.id }), title, reason, bytes: part.bytes };
+  const title = entryTitle(visible, config) ?? heading.replace(/^###\s*/u, "").trim();
+  return { section: part.section, ...(part.item === undefined ? {} : { item: part.item }), ...(part.id === undefined ? {} : { id: part.id }), title, reason, bytes: part.bytes };
 }
 
-function entryTitle(visible: string, kind: EntryKind): string | null {
+function entryTitle(visible: string, config: EntryListConfig): string | null {
   const heading = visible.split("\n")[0] ?? "";
-  return ENTRY_CONFIGS[kind].shape === "heading" ? completeHeadingTitle(heading) : completeFieldHeaderTitle(visible);
+  if (config.shape === "outcomes") return heading.replace(/^###?\s+/u, "").trim();
+  return config.shape === "heading" ? completeHeadingTitle(heading) : completeFieldHeaderTitle(visible);
 }
 
-function parseEntry(part: ListEntry, kind: EntryKind): ParsedListEntry | string {
-  const config = ENTRY_CONFIGS[kind];
+function parseEntry(part: ListEntry, config: EntryListConfig): ParsedListEntry | string {
+  if (config.shape === "outcomes") return parseItem(part, config);
   const visible = maskComments(part.bytes);
   const heading = visible.split("\n")[0] ?? "";
-  const title = entryTitle(visible, kind);
+  const title = entryTitle(visible, config);
   // Project captures historically admit any H3 heading; personal captures retain their bold-title contract.
-  if (title === null && kind === "personal/inbox") return `${part.section} entry missing bold title: ${heading} — a personal entry's heading is ### \`[ ]\` **<title>**.`;
+  if (title === null && config.boldTitles === true) return `${part.section} entry missing bold title: ${heading} — a personal entry's heading is ### \`[ ]\` **<title>**.`;
   const fields: Record<string, string> = {};
-  for (const field of ["Id", ...config.managedFields]) {
+  for (const field of ["Id", ...(config.managedFields ?? [])]) {
     const value = field === "Remove when" ? readRemovalTrigger(visible) : readEntryField(visible, field);
     if (value !== undefined) {
       if (!validEntryFieldValue(field, value)) return invalidEntryFieldValue(field, value);
@@ -107,6 +123,21 @@ function parseEntry(part: ListEntry, kind: EntryKind): ParsedListEntry | string 
   }
   if (config.shape === "field-header" && fields["Remove when"] === undefined) return `Entry missing '_Remove when:_' trigger: ${title}`;
   return { ...part, title: title ?? heading.replace(/^###\s*/u, ""), fields, version: entryVersion(part) };
+}
+
+function parseItem(part: ListEntry, config: OutcomeListConfig): ParsedListEntry | string {
+  const visible = maskComments(part.bytes), fields: Record<string, string> = {};
+  const own = ["Id", ...(part.item?.role === "outcome" ? config.outcomeFields : config.entryFields)];
+  const held = fieldLines(visible, itemFields(config)).filter(({ written }) => written !== "");
+  for (const field of own) {
+    const read = readEntryField(visible, field), value = read ?? held.find(line => line.field === field)?.written;
+    if (value === undefined) continue;
+    // what a line says in a form its field does not take, as a date without its backticks, is refused rather than passed over
+    if (read === undefined || !validEntryFieldValue(field, value)) return invalidEntryFieldValue(field, value);
+    fields[field] = value;
+  }
+  return { ...part, title: entryTitle(visible, config) ?? "", fields, version: entryVersion(part), work: readWorkNames(fields.Work ?? "") ?? [],
+    misplaced: held.filter(({ field }) => !own.includes(field)).map(({ field, written }) => ({ field, value: written })) };
 }
 
 function completeHeadingTitle(heading: string): string | null {

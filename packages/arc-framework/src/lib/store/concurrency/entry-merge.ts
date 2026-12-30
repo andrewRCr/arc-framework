@@ -1,6 +1,6 @@
 /** Whole-entry observed-remove merge with independent three-way prose reconciliation. */
 import type { TextConflictRecord } from "../conflict.js";
-import type { EntryListConfig, ListEntry } from "./entries.js";
+import type { EntryListConfig, ListEntry, SectionListConfig } from "./entries.js";
 import { entryFrame, type EntryFrame } from "./entry-frame.js";
 import { orderEntries } from "./entry-order.js";
 import { entrySection, retainEntrySections } from "./entry-sections.js";
@@ -14,8 +14,10 @@ function same(left: ListEntry | undefined,right: ListEntry | undefined): boolean
  * @param input - Common base and labelled current and incoming documents.
  * @param config - Entry grammar and containing section names.
  * @returns The merged document and preserved whole-entry or prose conflicts.
+ * @throws for an outcome list, whose order these rules would lose
  */
 export function mergeEntryText(input: MergeTextInput, config: EntryListConfig): MergeTextResult {
+  if (config.shape === "outcomes") throw new Error("A list whose headings are its items cannot be merged yet");
   const base = entryFrame(input.base,config);
   const current = entryFrame(input.current,config);
   const incoming = entryFrame(input.incoming,config);
@@ -63,7 +65,7 @@ function mapConflicts(conflicts:TextConflictRecord[],origins:readonly number[]):
 }
 
 
-function renderEntries(config:EntryListConfig,selected:Map<string,ListEntry>,base:EntryFrame,current:EntryFrame,incoming:EntryFrame,prose:string,input:MergeTextInput,conflicts:TextConflictRecord[]): string {
+function renderEntries(config:SectionListConfig,selected:Map<string,ListEntry>,base:EntryFrame,current:EntryFrame,incoming:EntryFrame,prose:string,input:MergeTextInput,conflicts:TextConflictRecord[]): string {
   const chunks: {position:number;bytes:string;order:number}[] = [];
   for (const section of config.sections) {
     const order = orderEntries(base.entries,current.entries,incoming.entries,selected,section);

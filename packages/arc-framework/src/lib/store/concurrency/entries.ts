@@ -1,7 +1,31 @@
 /** Lossless generic Markdown entry splitting and stable managed identity stamping. */
 
-/** Role-based entry grammars; callers supply the sections that hold entries. */
-export interface EntryListConfig { readonly shape: "heading" | "field-header"; readonly sections: readonly string[]; readonly managedFields?: readonly string[] }
+/** the grammar of a list whose entries stand in sections that its caller names. `boldTitles` refuses an entry whose heading
+ * has no bold title. */
+export interface SectionListConfig {
+  readonly shape: "heading" | "field-header";
+  readonly sections: readonly string[];
+  readonly managedFields?: readonly string[];
+  readonly boldTitles?: true;
+}
+/** the grammar of a list whose headings are its items, in an order that means something. each second-level heading is an
+ * outcome and each third-level one an entry, except that the second-level heading `lastList` opens the last list, whose
+ * entries serve no outcome. the rest names the fields that an outcome, an entry and the text above the first item admit. */
+export interface OutcomeListConfig {
+  readonly shape: "outcomes";
+  readonly lastList: string;
+  readonly outcomeFields: readonly string[];
+  readonly entryFields: readonly string[];
+  readonly topFields: readonly string[];
+}
+/** how a list is split into entries, told apart by `shape` */
+export type EntryListConfig = SectionListConfig | OutcomeListConfig;
+/** what one item of an outcome list is and, for an entry, where it stands: under an outcome, known by an ID that is missing
+ * until that outcome has one, above every outcome, or in the last list. an entry in either of the last two serves none. */
+export type ItemStanding =
+  | { readonly role: "outcome" }
+  | { readonly role: "entry"; readonly place: "under-outcome"; readonly outcome: string | undefined }
+  | { readonly role: "entry"; readonly place: "above-outcomes" | "last-list" };
 /** A detected entry, with its trailing separator kept separately from its identity-bearing bytes. */
 export interface ListEntry {
   readonly kind: "entry";
@@ -9,6 +33,8 @@ export interface ListEntry {
   readonly id: string | undefined;
   readonly bytes: string;
   readonly separator: string;
+  /** set only in an outcome list, whose `section` is a heading to show a reader and never decides anything */
+  readonly item?: ItemStanding;
 }
 /** Bytes surrounding entries, including comments and section boundaries. */
 export interface OutsideEntry { readonly kind: "outside"; readonly bytes: string }
@@ -21,6 +47,7 @@ export interface SplitEntryList { readonly parts: readonly (ListEntry | OutsideE
  * @returns Ordered entries and surrounding bytes.
  */
 export function splitEntryList(content: string, config: EntryListConfig): SplitEntryList {
+  if (config.shape === "outcomes") return splitOutcomeList(content, config);
   const masked = maskComments(content);
   const parts: (ListEntry | OutsideEntry)[] = [];
   const lines = [...masked.matchAll(/[^\n]*(?:\n|$)/gu)].filter((line) => line[0].length > 0);
@@ -59,6 +86,60 @@ export function splitEntryList(content: string, config: EntryListConfig): SplitE
   return {parts};
 }
 
+/** the line end after a text's last line, with the blank lines below it */
+export const BLANK_END = /(?:\r?\n[ \t]*)+$/u;
+
+/** one stretch of an outcome list: the text above every heading, or a heading with everything below it to the next one */
+export interface OutcomeBlock {
+  readonly kind: "top" | "outcome" | "entry" | "last-list";
+  readonly title: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** find the stretches of an outcome list, which cover it whole
+ * @param content - the document's text
+ * @param config - its grammar
+ * @returns each stretch in the document's order, the text above the first heading always first, empty or not
+ */
+export function outcomeBlocks(content: string, config: OutcomeListConfig): readonly OutcomeBlock[] {
+  const starts: Omit<OutcomeBlock, "end">[] = [{ kind: "top", title: "", start: 0 }];
+  for (const line of maskComments(content).matchAll(/[^\n]+/gu)) {
+    const [, level, title] = /^(###?)\s+([\s\S]+)$/u.exec(line[0].trimEnd()) ?? [];
+    if (title === undefined) continue;
+    starts.push({ kind: level === "###" ? "entry" : title === config.lastList ? "last-list" : "outcome", title, start: line.index });
+  }
+  return starts.map((block, index) => ({ ...block, end: starts[index + 1]?.start ?? content.length }));
+}
+
+function splitOutcomeList(content: string, config: OutcomeListConfig): SplitEntryList {
+  const parts: (ListEntry | OutsideEntry)[] = [];
+  let entryAt: Pick<ListEntry, "section" | "item"> = { section: "", item: { role: "entry", place: "above-outcomes" } };
+  for (const { kind, title, start, end } of outcomeBlocks(content, config)) {
+    const text = content.slice(start, end);
+    if (kind === "last-list") entryAt = { section: title, item: { role: "entry", place: "last-list" } };
+    if (kind === "top" || kind === "last-list") {
+      if (text !== "") parts.push({ kind: "outside", bytes: text });
+      continue;
+    }
+    const separator = BLANK_END.exec(text)?.[0] ?? "", bytes = text.slice(0, text.length - separator.length), id = readEntryId(bytes);
+    if (kind === "entry") parts.push({ kind: "entry", ...entryAt, id, bytes, separator });
+    else {
+      parts.push({ kind: "entry", section: title, item: { role: "outcome" }, id, bytes, separator });
+      entryAt = { section: title, item: { role: "entry", place: "under-outcome", outcome: id } };
+    }
+  }
+  return { parts };
+}
+
+/** list the fields that an outcome list admits on its items, its outcomes' and its entries' alike
+ * @param config - the list's grammar
+ * @returns their labels, the ID's first
+ */
+export function itemFields(config: OutcomeListConfig): readonly string[] {
+  return [...new Set(["Id", ...config.outcomeFields, ...config.entryFields])];
+}
+
 /** Reassemble a lossless entry split.
  * @param split - Ordered parts produced by the splitter.
  * @returns The document bytes in original order.
@@ -68,7 +149,7 @@ export function rejoinEntryList(split: SplitEntryList): string {
 }
 
 
-function isEntryHeader(line: string, shape: EntryListConfig["shape"], fieldHeader: boolean): boolean {
+function isEntryHeader(line: string, shape: SectionListConfig["shape"], fieldHeader: boolean): boolean {
   return shape === "heading" ? /^###\s/u.test(line) : fieldHeader;
 }
 

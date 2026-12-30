@@ -93,6 +93,20 @@ describe("a target whose value runs over two lines", () => {
   });
 });
 
+describe("lines that only another sort of list reads as fields", () => {
+  const lines = ["- _Why here:_ it comes first,", "  and `soon`", "- _Work:_ `one`", "- _By:_ `2027-02-28`", "", "- _By:_ never", "- _Done when:_", "- _Order confirmed:_ `unconfirmed`"].join("\n");
+
+  it("are text of an inbox entry: they stay as they are through a change of its labels, and come and go with its text", async () => {
+    const { h, content } = await project(`## Inbox\n\n${entry(one, "One")}\n\n${entry(two, "Two", lines)}\n`), before = await content();
+    expect((await listed(h.context, "project")).map(({ fields }) => Object.keys(fields))).toEqual([["Id", "Created"], ["Id", "Created"]]);
+    await editListed(h.context, "project", two, { kind: "Fix", waitsOn: "the release", opening: "Settle this first." });
+    expect(await content()).toBe(before.replace(`- _Id:_ \`${two}\`\n\n`, `- _Kind:_ \`Fix\`\n- _Waits on:_ the release\n- _Id:_ \`${two}\`\n\nSettle this first.\n\n`));
+    expect(await editListed(h.context, "project", two, { text: "New text." })).toMatchObject({ entries: [{ outcome: "edited" }] });
+    expect(await editListed(h.context, "project", one, { text: lines })).toMatchObject({ entries: [{ outcome: "edited" }] });
+    expect((await listed(h.context, "project")).map(({ raw }) => raw.slice(raw.indexOf("\n\n", raw.indexOf("_Id:_")) + 2))).toEqual([lines, "New text."]);
+  });
+});
+
 describe("a text that its list would not read as text", () => {
   const refused = [
     { name: "is empty", text: "", says: "empty" },

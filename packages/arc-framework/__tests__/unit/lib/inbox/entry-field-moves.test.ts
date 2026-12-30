@@ -59,6 +59,18 @@ describe("labels on a move", () => {
   });
 });
 
+it("keeps in an entry's text the lines that only another sort of list reads as fields, on every move", async () => {
+  const lines = "- _Why here:_ it comes first,\n  and `soon`\n- _Work:_ `one`\n- _By:_ `2027-02-28`\n- _By:_ never\n- _Done when:_\n- _Order confirmed:_ `unconfirmed`";
+  const h = createInboxHarness(); await h.inbox("personal", entry().replace("Prose", lines));
+  const unit = await h.workUnit(), errand = await h.errand();
+  let from = "personal";
+  for (const to of ["project", errand.reference.owner.name, "personal", unit.reference.owner.name]) {
+    const { raw } = await move(h, from, to);
+    expect(raw.endsWith(`\n\n${lines}`)).toBe(true);
+    from = to;
+  }
+});
+
 const lists = ["personal", "project", "unit", "other unit", "errand", "other errand"] as const;
 /** seed one list with the entry and return the list's selector */
 async function seeded(h: Harness, list: (typeof lists)[number], entries: string): Promise<string> {

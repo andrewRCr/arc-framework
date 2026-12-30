@@ -1,5 +1,5 @@
 /** Stable managed entry IDs drawn only from a caller-provided random source. */
-import { maskComments, rejoinEntryList, splitEntryList, type EntryListConfig, type ListEntry } from "./entries.js";
+import { itemFields, maskComments, rejoinEntryList, splitEntryList, type EntryListConfig, type ListEntry } from "./entries.js";
 
 /** Stamp entries missing an identity without rewriting any other bytes.
  * @param content - Document to persist.
@@ -30,11 +30,11 @@ export function insertEntryId(entry: ListEntry, config: EntryListConfig, id: str
   const { shape } = config;
   const lines = [...entry.bytes.matchAll(/[^\n]*(?:\n|$)/gu)].filter((line)=>line[0].length > 0);
   const visible = [...maskComments(entry.bytes).matchAll(/[^\n]*(?:\n|$)/gu)].filter((line)=>line[0].length > 0);
-  const position = shape === "field-header" ? triggerEnd(visible.map((line) => line[0])) : headingFieldsEnd(visible.map((line) => line[0]), config.managedFields);
+  const position = shape === "field-header" ? triggerEnd(visible.map((line) => line[0])) : headingFieldsEnd(visible.map((line) => line[0]), config.shape === "outcomes" ? itemFields(config) : config.managedFields);
   const line = lines[position];
   if (line === undefined) throw new Error("Entry has no header");
   const newline = line[0].endsWith("\r\n") || (!line[0].endsWith("\n") && entry.bytes.includes("\r\n")) ? "\r\n" : "\n";
-  const idLine = `${shape === "heading" ? "- " : ""}_Id:_ \`${id}\``;
+  const idLine = `${shape === "field-header" ? "" : "- "}_Id:_ \`${id}\``;
   return insertOutsideComment(entry.bytes,line.index+line[0].length,idLine,newline);
 }
 

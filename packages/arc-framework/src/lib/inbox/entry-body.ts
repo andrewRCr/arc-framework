@@ -1,7 +1,7 @@
 /** a new text for an entry, under the heading and the fields it keeps */
 import { maskComments, splitEntryList } from "../store/concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryKind } from "../store/kinds/entry-configs.js";
-import { ENTRY_FIELDS, joinEntryText, readEntryField, splitEntryText, type EntryField } from "../store/kinds/entry-fields.js";
+import { SECTION_LIST_FIELDS, joinEntryText, readEntryField, splitEntryText, type EntryField } from "../store/kinds/entry-fields.js";
 import { openCommentAt } from "./entry-text.js";
 import { failure } from "./refusals.js";
 import type { InboxOutcome, InboxRow } from "./types.js";
@@ -14,7 +14,7 @@ import type { InboxOutcome, InboxRow } from "./types.js";
  */
 export function fieldsChangedUnasked(before: string, after: string, set: readonly EntryField[]): EntryField[] {
   const was = maskComments(before), is = maskComments(after);
-  return ENTRY_FIELDS.filter(field => !set.includes(field) && readEntryField(was, field) !== readEntryField(is, field));
+  return SECTION_LIST_FIELDS.filter(field => !set.includes(field) && readEntryField(was, field) !== readEntryField(is, field));
 }
 
 /** put a new text in place of everything below an entry's fields. its heading, its fields and the list it came from keep
