@@ -719,24 +719,24 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
   decisions. A real judge read the kept sheets, and made-up ones on both sides of the lines, three times each. All
   agreed. The three runs come to about 12 million tokens, against the 24 million guessed with their rehearsals.
 
-### `[ ]` **5.R Keep small-job results from cutting ARC — D1.4, D1.5, D1.11**
+### `[x]` **5.R Keep small-job results from cutting ARC — D1.4, D1.5, D1.11**
 
 - _Goal:_ No rule or guide in `evals/` lets a practice-project result cut, shorten or skip a part of ARC, or lets the
   plan and code reviews replace the reviewer brief, and each job that waits for a real case says so (A1).
 
-    - `[ ]` **5.R.a Change the rules of the two review jobs**
+    - `[x]` **5.R.a Change the rules of the two review jobs**
         - Both now list, for each known fault, how many trials of each version found it. They say when the brief is worth
           improving, and keep or replace nothing.
         - The plan review's rule says that it had fired against the brief before it was changed, by choice.
 
-    - `[ ]` **5.R.b Change the rules of the practice-project jobs that could cut**
+    - `[x]` **5.R.b Change the rules of the practice-project jobs that could cut**
         - In the two tasks, the spec, the task list and the two wrong first versions, a clean result is a lead. A fault
           in every trial can still call for a fix. The last three say that they haven't run and what they wait for.
         - The design rule says that it was set aside and why, above its text as it stood when the trials ran.
         - For the screens and the handoff comparison, the case for a cut now comes from records of real sessions.
         - Marks, keys, scorers and tests are unchanged.
 
-    - `[ ]` **5.R.c State the limit in the harness's README**
+    - `[x]` **5.R.c State the limit in the harness's README**
         - It says what the practice project can and cannot show, and which jobs wait for real cases. A first trial's
           reading now also finds the turn where the part under test was read, and the turn that settled what is marked.
 
