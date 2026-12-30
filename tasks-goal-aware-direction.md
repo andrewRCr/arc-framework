@@ -18,27 +18,34 @@ random-merge test passes, and every other entry list merges byte for byte as it 
 - _Goal:_ Any code that holds a direction document's text can say what its items are, what each one's fields read, and
   where each stands, and can write the text back unchanged.
 
-- _Context:_ `EntryListConfig` names fixed sections today, and `ENTRY_CONFIGS` is keyed by stored kinds. The new form is
-  a configuration that both documents share. It joins `ENTRY_CONFIGS` when each kind is registered (2.1, 5.1).
+- _Context:_ `EntryListConfig` names fixed sections today, and `parseEntryList` looks one up by a stored kind. The new
+  form is a configuration that both documents share, and the part that reads a text takes it directly, so this phase
+  needs no stored kind. It joins `ENTRY_CONFIGS` when each kind is registered (2.1, 5.1).
 
     - `[ ]` **1.1.a Headings as items**
         - `EntryListConfig` gains a form in which each second-level heading is an outcome, each third-level heading an
           entry, and one named heading the last list. `splitEntryList` and `parseEntryList` read it.
+        - Each item says which it is and which outcome stands above it. `section` holds that outcome's heading for
+          messages and conflict records, and nothing decides from it.
         - Build `test-first` (one behavior at a time):
-            - an outcome's own text runs to the next heading, and other text under an item stays with it
+            - everything from an item's heading to the next one is its own, a `---` line and a comment among it
             - an entry above the first outcome serves none, as does one in the last list
             - the last list reads as last wherever its heading stands, and is written at the end
             - headings inside a code block or a comment are no items
-            - text that belongs to no item, such as the note at the top, comes back as it was
+            - text that belongs to no item, above the first one or under the last list's heading, comes back as it was
 
     - `[ ]` **1.1.b Fields, by the item they belong to**
         - `Why here`, `Work`, `By`, `Done when` and `Order confirmed` join `ENTRY_FIELDS` and its grammar, and
-          `changeEntryFields` writes them on both kinds of item. No other list takes them.
+          `changeEntryFields` writes them on both kinds of item.
+        - A line is read as one of them only where the list's configuration admits it. `fieldOnLine` knows one set of
+          fields for every list, so a `- _By:_` line in an inbox entry's text would otherwise be taken for a field.
         - Build `test-first` (one behavior at a time):
-            - prose fields that wrap over several lines read as one value
+            - `Work` reads as separate names, and it and the prose fields may wrap over several lines
+            - an inbox entry whose text has a line with one of these labels comes through every edit as it was
             - a value that does not fit its field is refused, naming the item, the field and the value
             - `Work` on an outcome, or `By` or `Done when` on an entry, is kept as written and reported as misplaced
             - an item with a title and an ID alone is valid
+            - `Order confirmed` with any value but a date or `unconfirmed` reads as never confirmed
 
     - `[ ]` **1.1.c A version of the item alone**
         - `entryVersion` covers an item's own text for these lists and leaves out its place. Moving an entry, or
@@ -70,6 +77,7 @@ random-merge test passes, and every other entry list merges byte for byte as it 
             - a move in one copy and an edit in the other both hold
             - different edits of one item keep both versions as a conflict in that item
             - a removal wins over a move alone, and an edit survives a removal
+            - text that belongs to no item merges by lines, as in every list
 
     - `[ ]` **1.3.b An outcome that comes back**
         - Build `test-first` (one behavior at a time):
@@ -107,6 +115,7 @@ random-merge test passes, and every other entry list merges byte for byte as it 
     - `[ ]` **1.4.c Outcomes first, then the entries under each**
         - Build `test-first` (one behavior at a time):
             - an outcome moved in one copy takes along the entries the other copy left under it
+            - an item that moves has one blank line on each side wherever it lands, and the last list is written last
             - an entry moved to another outcome in one copy takes that place
             - both copies move one entry to different outcomes, or one of them to none
             - an outcome is removed in one copy while each copy moves one of its entries elsewhere
@@ -132,7 +141,7 @@ random-merge test passes, and every other entry list merges byte for byte as it 
         - Build `test-first` (one behavior at a time):
             - a change of text alone leaves the line as it was
             - a date typed over `unconfirmed` stands
-            - an entry left under no outcome because its heading was deleted counts as moved
+            - deleting an outcome's heading alone sets the day, because an item left
 
 ### `[ ]` **1.6 Merge whole documents at random — D2.1, D2.2, D2.3**
 
@@ -145,8 +154,8 @@ random-merge test passes, and every other entry list merges byte for byte as it 
       kept exactly when only it moved anything.
     - It checks that both of two moves hold when an unmoved item stands between them, that no order which differs from
       both copies goes unmarked, and that no date stands over an order or an item its own copy did not hold.
-    - Taking out any one rule of § D2.3 except the fifth makes the test fail. A run of at least a million merges is
-      made once, and its figures go in the outcome.
+    - Taking out the first, second or fourth rule of § D2.3 makes the test fail. The third and the fifth rest on their
+      cases in 1.5. A run of at least a million merges is made once, and its figures go in the outcome.
 
 ## **Phase 2:** The project document in the store
 
@@ -169,9 +178,11 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
 
     - `[ ]` **2.1.b Every fixed list that says whose a record is**
         - `refOwner` falls through to a work item's owner for a family it does not name, so a sync's merge would give
-          this one the wrong owner. It and each other place that decides from a fixed list of families or kinds learns
-          the new ones: `readProjectionEditRights`, `projectionRecordPath`, `classifyStoreAddress`, the notice of a
-          filling list, `record-links.ts` and the project's owner in `project-identity.ts`.
+          this one the wrong owner. It is one of many places that decide from a fixed list of families or kinds.
+        - In the store: `refOwner`, `metadataStem`, `projectListInput`, and the listings that bind a project's records
+          to the project (`ref/read.ts`, `ref/snapshot-read.ts`, `ref/write-views.ts`).
+        - In a checkout: `readProjectionEditRights`, `projectionRecordPath` and `classifyStoreAddress`. Elsewhere:
+          `fillingListWarnings`, `record-links.ts` and the handoff's check on growing refs (`isNeverRetiringRef`).
         - A test walks every registered family that has a ref, and fails when one of these does not answer for it.
 
     - `[ ]` **2.1.c The file's address**
@@ -184,12 +195,13 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
   each other's, while every write, lock, sync and check still treats the ref as state.
 
     - `[ ]` **2.2.a Two questions, two tests**
-        - `isManifestRef` answers both what the token covers and what is live state. It keeps the first. `isStateRef` and
-          the added-ref check in `checkPulledState` ask the second. A family is marked as outside the token in
-          `FAMILY_REGISTRY`.
+        - `isManifestRef` answers both what the token covers and what is live state. It keeps the first. `isStateRef`,
+          the added-ref check in `checkPulledState` and the view of captured refs (`captureRefViewState`) ask the
+          second. A family is marked as outside the token in `FAMILY_REGISTRY`.
         - Build `test-first` (one behavior at a time):
             - `buildRefManifest` gives one value with and without the ref
             - a direction ref added or moved during a command is still seen as the store having moved
+            - the check of a write to the document sees the document before the write and after it
             - `Store.changes` between two tokens never names a direction record
 
     - `[ ]` **2.2.b A read at a past token**
@@ -204,8 +216,10 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
 - _Context:_ A refresh ends early when the token has not moved (`refreshTarget`), and a direction change never moves it.
 
     - `[ ]` **2.3.a The tips beside the token**
-        - The read behind the store's version returns the tip of each document's ref with the token, from the listing
-          it already makes. No Git process is added to a command's start.
+        - The store gains a read that returns the token with the tip of each document's ref, from the one listing that
+          `version` makes. No Git process is added to a command's start.
+        - Each wrapper that passes `version` on passes this too, such as `withFanOut`, the session-bound store and the
+          read memo.
 
     - `[ ]` **2.3.b The checkout's own record of what it holds**
         - A file named `direction` beside the projection index holds the tip that each laid document reflects. It is
@@ -217,14 +231,18 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
 
     - `[ ]` **2.3.c At a command's start, after its own write, and after a sync**
         - Each compares the tips before the check that ends a refresh early, and lays only what differs.
+        - A full lay reads the documents as they stand. `readProjectionInventory` lists each family at a token, and no
+          token names a direction record.
         - Build `test-first` (one behavior at a time):
+            - a checkout with no projection yet holds the document by the end of its own first command
             - a document's first item gets its file by the end of the command that wrote it
             - a change by command and a sync that brings only a direction change each leave the file right
             - an edit not yet stored is still there after each of them
 
     - `[ ]` **2.3.d A refresh by another checkout**
-        - It lays every other file as before, leaves the direction file and the checkout's record of it alone, and the
-          checkout's own next command does both.
+        - It lays every other file as before, and leaves the direction file and the checkout's record of it alone. The
+          first lay of a worktree that a command creates does the same (`materializeSpawn`). The checkout's own next
+          command does both.
 
 ### `[ ]` **2.4 Save an edited or a new file — D1.1, D1.5, D2.4**
 
@@ -245,6 +263,8 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
             - a second save from an editor that was never reloaded, with an entry in conflict, shows the conflict
             - settling the conflict in the file and saving clears it
             - a file that already shows a conflict is still brought up to date by lines
+            - broken conflict markers in one item leave the others to save, as in every list. `restoreMalformedEntries`
+              finds a place by its section's name today, and needs this form's places
 
 ### `[ ]` **2.5 Publish, fetch and sync it — D2.4, D3.4**
 
@@ -255,8 +275,8 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
     - Build `test-first` (one behavior at a time):
         - a document written in one clone is laid in the other after each has synced
         - two clones that each move a different entry reach the same bytes, and `Order confirmed` reads `unconfirmed`
-        - different edits of one entry store a conflict on the document's own ref, `arc status --conflicts` lists it, and
-          settling it in the file ends it in both clones
+        - different edits of one entry store a conflict on the document's own ref, `arc status --conflicts` lists it,
+          and settling it in the file ends it in both clones
         - two stored items with one ID, or an entry stored without one, make the whole document conflict
           (`wholeRecordRequired`)
         - moving the state remote takes the document along
@@ -391,6 +411,7 @@ shows every entry with its state, label and flags, and a session started on a na
     - `[ ]` **3.6.c The offer when a unit starts**
         - A start with `--start` on a unit in no entry adds one sentence that offers to add it, naming
           `arc route --to project-direction`. It is no question of its own.
+        - The start reads the document itself, because the session's slot answers for the checkout it runs in.
 
 ### `[ ]` **3.7 List what stands first and has not started — D4.4**
 
@@ -398,7 +419,8 @@ shows every entry with its state, label and flags, and a session started on a na
   nothing recorded holds back.
 
     - The states come from the listing that `selectStoreWorktreeCleanup` reads at that start, handed on and not read
-      again. The surface stands before `in-flight-work-units` and is informational.
+      again. The envelope carries the units found and never the listing. The surface stands before
+      `in-flight-work-units` and is informational.
     - Build `test-first` (one behavior at a time):
         - each unit is listed once, under its first entry
         - a unit that is started, paused, provisional or waiting is passed over, and so is one whose dependency the
@@ -447,11 +469,12 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
             - an outcome goes beside an outcome, or after the last one
             - an entry beside an outcome, or an outcome beside an entry, is `invalid-input`
             - standard input that holds two items, or none, is refused
+            - a design unit whose slug is `project-direction` is still reached by its UID
             - `Order confirmed` stays as it was
 
     - `[ ]` **4.1.b While others write**
-        - An add that names a place checks the version of the document it read. An insertion today leaves its destination
-          out.
+        - An add that names a place checks the version of the document it read. An insertion today leaves its
+          destination out.
         - Build `test-first` (one behavior at a time):
             - a neighbor moved by another session is found where it stands now
             - a neighbor that is gone refuses the add as `place-gone`, and one beside an item that is there then lands
@@ -467,6 +490,8 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
         - An edit reads back whole before it lands, as in the other lists (`readBackLists`).
 
     - `[ ]` **4.2.b Places**
+        - A write that moves items is read back against the places asked for. `readBackLists` holds every other entry to
+          its old order, so a move here and an outcome's removal in 4.3 have a check of their own.
         - Build `test-first` (one behavior at a time):
             - an entry moves beside another, under an outcome and to the last list, and keeps its ID and version
             - an outcome moves with its entries
@@ -502,7 +527,8 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
 
     - `arc inbox`, `arc entry split` and a move into or out of the document are refused, each naming what to use.
     - An option that belongs to other lists is refused here, and these options there (`keepsEntryOptions`).
-    - A message about an entry of this list names `arc direction` where the shared ones name `arc inbox`.
+    - A message about this list or an entry of it names `arc direction` where the shared ones name `arc inbox`, the
+      warning that a list is filling up among them.
     - A test takes every command that a flag, a refusal or a printed line can name, and finds that the CLI accepts it.
 
 ### `[ ]` **4.5 Confirm the order — D5.5**
@@ -617,7 +643,8 @@ own order in one of them.
     - `[ ]` **5.1.b The second kind**
         - `user-vector/direction` and its conflict record take the ref `refs/arc/user/<id>/direction`, outside the state
           token. The test of 2.1.b over every registered family now covers it, `readProjectionEditRights` gives it to
-          its owner alone, and it gets a layout address at `.arc/user/<identity>/DIRECTION.USER.md`.
+          its owner alone, and it gets a layout address at `.arc/user/<identity>/DIRECTION.USER.md`. The Markdown
+          checks leave it out, as they do that person's other files (`isMarkdownPathExcluded`).
         - The checkout's own record of what it holds takes the second tip, and a save or a refresh of one document
           leaves the other alone.
         - The template's title and note are those of § D1.2.
@@ -687,7 +714,8 @@ own order in one of them.
             - the same text coming back later is a change of its own
 
     - `[ ]` **5.6.b What a sync settled**
-        - A version made from two copies is compared with what the merge gives for them and the version they parted from.
+        - A version made from two copies is compared with what the merge gives for them and the version they parted
+          from.
         - Build `test-first` (one behavior at a time):
             - a sync that only joins two copies reports nothing
             - one that settled a conflict reports that alone
@@ -756,7 +784,7 @@ makes each repair the records settle, and asks a person once about the rest.
 
     - `[ ]` **6.3.c The storage-coupling register**
         - `cohort-state-storage.md` gains the five rows that the spec names. The older row about these two documents
-          says what was built.
+          still expects a role gate or a check at the store. It is rewritten to say what was built.
 
 ### `[ ]` **6.4 This repository's order — D7.4**
 
@@ -813,14 +841,14 @@ makes each repair the records settle, and asks a person once about the rest.
 - `[ ]` A person can add, edit, move and remove entries and outcomes in the file and by command. An add or a move beside
   a neighbor that another session has moved lands beside it.
 
-- `[ ]` A confirmation is refused when the document has changed since the version it names. A command that adds, moves or
-  removes an item never confirms the order.
+- `[ ]` A confirmation is refused when the document has changed since the version it names. A command that adds, moves
+  or removes an item never confirms the order.
 
 - `[ ]` `arc direction check` returns a repair only when the records give exactly one answer: the current name for a
   former one, or a split's destinations for an origin it retired.
 
-- `[ ]` An older build beside this one runs status, session start, inbox, save and sync as before, moves neither ref, and
-  does not rebuild its files because a newer build saved.
+- `[ ]` An older build beside this one runs status, session start, inbox, save and sync as before, moves neither ref,
+  and does not rebuild its files because a newer build saved.
 
 - `[ ]` A personal document is published exactly when and where its owner's other records are. ARC never shows it to
   anyone else, and leaves no trace of it in a shared record.
