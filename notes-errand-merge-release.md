@@ -541,10 +541,18 @@ on the sentence it faults.
   `9ac849aabe`. It is given the draft, the upstream chain, the five earlier looks' reports as returned, the draft as
   each of them read it, and an account of every change made since. The read made before this pass is not given to it,
   and neither are these notes.
-- **Kept files,** in the same folder: the prompt, `a4ee1a8a732e1730dca781d69a617803babe62351eb9d780e4196fe78b444952.md`.
+- **Kept files,** in the same folder: the prompt, `a4ee1a8a732e1730dca781d69a617803babe62351eb9d780e4196fe78b444952.md`,
+  and the report, `ed51fedee271aa5cec4369b4fdc442bad88a291fd3a0f89c384938b2a8c21b89.md`.
 - **Reviewed versions,** kept until the loop ends: the draft,
   `3dc0be6f96dd120756c88fd770e75d378dbf898b7fea90f09e65e30e65c41612`; these notes as they stood at the launch,
   `b135fb5d641489009b408925df631237cfd1eb98cf15f85f6be73e6189177b66`.
-- **Status:** launched. It was approved by name as a pass over the limit, in place of a second check of pass 2's fixes.
+- **Result:** 3 findings, all verified at source, none refuted, each graded major by the reviewer. The halt added before
+  this pass for a required host review waits for a review that the draft lock keeps from being requested. A further
+  review pass chosen inside the ceiling is not stored by review, so a word given in the same answer can outlast it. And
+  one sentence promises that a settings change holds for every clone once it lands, which the seconds before the host's
+  merge do not bear out. The reviewer lists as withstood the one-clone rule and its publisher test, the path list, the
+  rule on required checks, the counts and the cost. Its verdict is that the draft is not ready to formalize.
+- **Status:** the findings are verified and their dispositions are proposed. Nothing is approved or folded. The pass was
+  approved by name as one over the limit, in place of a second check of pass 2's fixes.
 - **Correction made before the launch:** under Cost, "each with its project inbox entry" reads "each with its capture",
   since `725e88ea` has left the inbox for an Errand.
