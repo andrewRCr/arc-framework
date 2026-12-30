@@ -5095,3 +5095,20 @@ though it passes well inside it on the others.
   runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
+
+### `[ ]` **Count out a design unit's review left running at an earlier commit in `arc review status`**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `da08ff98`
+
+Someone checking a design unit's review is told to finish an old review that its merge would drop.
+
+- _Observation:_ A review is still running when the branch moves on. The merge drops that review and records it as
+  retired, but `arc review status` only reads, so it still names the review as an open step (`readPendingLook` in
+  `review-gate/runtime/review-closure-pending.ts`). The Errand `errand-status-next-step` corrects this for Errands only.
+  Read in the code, not yet reproduced for a design unit.
+- _Approach:_ First reproduce it for a design unit delivered as one change. Making every read-only reader count the
+  review out was tried and broke two cases of "counts the request from 'refused later difference' for a 'singleton'",
+  with and without a local reader, in `hosted-request-launch.e2e.test.ts`. So give status the rule by an input of its
+  own, as the Errand fix does, and leave the hosted request's reading alone.
+- _Captured during:_ the second full review of `errand-status-next-step`
