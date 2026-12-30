@@ -64,7 +64,9 @@ repaired, so they were cut instead.
   and it contradicted following the host. GitHub's merge state decides instead. A later fallback, which let ARC's own
   reading decide where the state was missing, was cut for the same reason.
 - **Keeping an approval across a clean base merge.** Two lists of what an approval covers had drifted apart, and the
-  rules for it could be separated from the rest. It is its own unit now, `merge-approval-carry`.
+  rules for it could be separated from the rest. It is its own unit now, `merge-approval-carry`. The review history
+  behind that is this unit's stored `draft-readiness` review number 1: F1 to F5, F7, F8, F16 and F17 of its full pass,
+  F1 to F4 of its first fix check, and F1, F3 and F4 of its second.
 - **Asking for a merge while a required review is missing, on the approver's word.** It was the last place where ARC's
   reading decided whether a merge is sent. A person who may bypass the rules can merge on GitHub.
 - **Lifting the draft lock early, so that a check tied to it can run.** ARC lifts the lock only for the merge itself.
