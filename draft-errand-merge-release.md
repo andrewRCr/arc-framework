@@ -354,11 +354,11 @@ once the step is on.
 
 ## Inbound dispositions
 
-| Entry                                            | Outcome | Fold location                                                                      |
-| ------------------------------------------------ | ------- | ---------------------------------------------------------------------------------- |
-| `b3c7b3a7`, what the overlap read must establish | fold    | § The merge given ahead, the overlap read; the shortfalls it lists, § For the spec |
-| `aa5a554c`, an older build's ask                 | fold    | § The merge given ahead, a limit: an older build                                   |
-| `c7e99aaa`, an ask waiting for its reply         | fold    | § The merge given ahead: what ends it; a limit: an ask the log does not show       |
+| Entry                                            | Outcome | Fold location                                                                                     |
+| ------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------- |
+| `b3c7b3a7`, what the overlap read must establish | fold    | § The merge given ahead, the overlap read; the shortfalls it lists, § For the spec                |
+| `aa5a554c`, an older build's ask                 | fold    | § The merge given ahead, a limit: an older build                                                  |
+| `c7e99aaa`, an ask waiting for its reply         | fold    | § The merge given ahead: what ends it; a limit: an ask the log does not show, or shows unanswered |
 
 ## For the spec
 
