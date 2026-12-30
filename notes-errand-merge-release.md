@@ -130,9 +130,13 @@ from Gitea's advisory and Gerrit's classifier.
   ships, since the replay's is this project's own.
 - **Review's settled outcome is the second read.** The review condition named review's closure, which checks that
   findings are disposed and fixes performed and reads no hosted receipts. Today's merge ask has that gap too (project
-  inbox `c6f8af86`). The condition adds review's own measure of a settled response. It names the closure's verdict, no
-  blocker and a complete pass credited at the head, and describes nothing of how the closure reaches that pass: a
-  description of that reader was faulted at four looks running.
+  inbox `c6f8af86`). The condition adds review's own measure of a settled response. The draft states the five things
+  review's answer must establish and names no field of the closure: a description of that reader, and then a test by two
+  of its fields, were faulted at five looks running, the last because the closure still credits a pass and asks for none
+  with review switched off. What counts as no further pass owed is review's own terms: under `full-final` a pass that
+  found something critical or major owes another, and under `incremental` it closes on clean reads of its fixes. Over
+  the 25 stored looks of the 10 archived Errands that hold review records, 22 ran under `full-final` and the 3 under
+  `incremental` were clean, so a stricter reading would have changed none of them.
 - **A required check must have run.** The host and today's reader count a skipped or neutral check as passed. The step
   requires a check so that a machine's result stands where nobody is looking, so at least one required check must have
   run and succeeded. Here that changes nothing: the one required check runs on every pull request, and passes when the
@@ -362,6 +366,19 @@ Approved dispositions:
   discarded conflict can drop an ending), one is the review condition's field test passing with review switched off, one
   is the second step's path list left both shared and open, and one is the clone ID being kept for each identity. The
   reviewer's count of archived Errands in its copy was 258 where the draft says 262; both counts found one writer.
-- **Status:** the findings are verified and their dispositions are proposed: four fixes and one won't fix, with the
-  review condition put to the unit's Owner as a design question, since it has drawn a finding at five looks running.
-  Nothing is approved or folded.
+- **Status:** dispositions approved, four fixes and one won't fix, and folded. A second check of the fixes is next, then
+  pass 2.
+- **Other approved change:** the count of archived Errands is cut from the draft; the claim stands on every stored
+  change naming one clone.
+- **Corrections made while grounding the fixes:** § Planning Continuity's Readiness and Next lines follow; the rule for
+  a whole read points to the sentence that puts a clone with a read source alone outside the step.
+
+Approved dispositions:
+
+| Finding | Grade | Cause            | What it found                                                           | Approved action                                                                                                                                                             |
+| ------- | ----- | ---------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | major | `log-read`       | the store's answer of no remote also covers a clone that only reads one | local correction: the rule is stated by a state remote's roles; a clone with a read source alone is outside the step; a publisher switched off mid-Errand is a stated limit |
+| F2      | major | `log-read`       | a discarded conflict can drop another clone's ending                    | won't fix: a doubled ID in an Errand worked in two clones, then a discard; the loss is a stated one                                                                         |
+| F3      | major | `review-records` | the field test passes with review switched off                          | new design: the five things review's answer must establish, with the fields under For the spec; review's own terms decide what is owed                                      |
+| F4      | major |                  | the second step's path list read as both shared and open                | new design: the path list is read by both steps; only the switch is left to `autonomy-levels`                                                                               |
+| F5      | minor |                  | the ID is kept for each identity in a clone                             | local correction: a phrase                                                                                                                                                  |
