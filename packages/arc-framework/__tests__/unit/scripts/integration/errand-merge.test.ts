@@ -968,6 +968,21 @@ describe("Errand merge operation", () => {
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
     });
 
+  it("reports a merge the host confirmed without a landing, and leaves the close to the command that reads one", async () => {
+    const { value, state } = dependencies();
+    const closeGeneration = vi.fn(value.closeGeneration);
+    value.closeGeneration = closeGeneration;
+    value.mergePinned = async (target) => {
+      state.mergeCalls += 1;
+      return { state: "merge-outcome-unknown", target, hostMerged: true, mutationDetail: "merged", confirmationDetail: "The read timed out." };
+    };
+
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged", providerMergeId: null, nextAction: "retry",
+      close: { state: "not-run", detail: "The read timed out.", remedy: closeRemedy }, continuation: closeRemedy });
+    expect(closeGeneration).not.toHaveBeenCalled();
+    expect(state.mergeCalls).toBe(1);
+  });
+
   it("preserves approval without re-locking when the merge outcome is unknown", async () => {
     const { value, state } = dependencies();
     value.mergePinned = async (target) => {

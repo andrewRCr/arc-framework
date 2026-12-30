@@ -288,7 +288,6 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
     } catch (error) {
       return {
         state: "unavailable" as const,
-        unread: true,
         detail: `Exact merged-state confirmation was unavailable: ${failureDetail(error)}`,
       };
     }
@@ -543,11 +542,10 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         };
       }
       if (confirmation.state === "unavailable") {
-        // the host has already answered that it merged this head, so a failed read back leaves nothing unknown
-        if (response?.merged === true && "unread" in confirmation) return { state: "merged", target, providerMergeId: response.sha ?? null };
         return {
           state: "merge-outcome-unknown",
           target,
+          ...(response?.merged === true ? { hostMerged: true as const } : {}),
           mutationDetail: mutationDetail ?? response?.message ?? "The mutating response was not conclusive.",
           confirmationDetail: confirmation.detail,
         };

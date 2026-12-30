@@ -862,6 +862,8 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
     }
   }
   if (merged.state === "merge-outcome-unknown") {
+    // the close this prints reads the landing, base included, from the host before it removes anything
+    if (merged.hostMerged) return mergedResult(request, null, dependencies, { acceptedRisk, confirmationDetail: merged.confirmationDetail });
     return ErrandMergeResultSchema.parse({
       schemaVersion: 1,
       mode: "errand-merge",

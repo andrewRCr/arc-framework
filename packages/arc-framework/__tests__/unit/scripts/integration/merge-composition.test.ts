@@ -211,21 +211,22 @@ describe("integration merge composition", () => {
   });
 
   it.each([
-    ["cannot be read back", null, { state: "merged", providerMergeId: oid("d") }],
-    ["reads back as another request", 43, { state: "merge-outcome-unknown", mutationDetail: "merged" }],
-  ] as const)("takes the host's own answer that it merged when the request %s", async (_case, readBack, expected) => {
+    ["cannot be read back", null, "The read timed out."],
+    ["reads back with another base", "release", "no longer identifies the exact approved change request and target"],
+  ] as const)("keeps the host's answer that it merged, without a landing, when the request %s", async (_case, readBack, detail) => {
     const target = { repository: "owner/repo", pullRequest: 42, baseRef: "main", headRef: "feat/example", headSha: oid("c") };
     const run = vi.fn()
       .mockResolvedValueOnce({ stdout: JSON.stringify({ merged: true, message: "merged", sha: oid("d") }), stderr: "" })
       .mockImplementationOnce(async () => {
         if (readBack === null) throw new Error("The read timed out.");
-        return { stdout: JSON.stringify({ number: readBack, merged: true, merge_commit_sha: oid("d"), base: { ref: "main" },
+        return { stdout: JSON.stringify({ number: 42, merged: true, merge_commit_sha: oid("d"), base: { ref: readBack },
           head: { ref: "feat/example", sha: oid("c") } }), stderr: "" };
       });
     const dependencies = createIntegrationMergeDependencies({ cwd: "/candidate", exec: vi.fn() as unknown as GitExec,
       workUnit: "example", changeRequestPort: port(target.headSha), hostedRunner: { run } });
 
-    await expect(dependencies.mergePinned(target, "merge")).resolves.toMatchObject({ target, ...expected });
+    await expect(dependencies.mergePinned(target, "merge")).resolves.toEqual({ state: "merge-outcome-unknown", target, hostMerged: true,
+      mutationDetail: "merged", confirmationDetail: expect.stringContaining(detail) });
     expect(run).toHaveBeenCalledTimes(2);
   });
 
