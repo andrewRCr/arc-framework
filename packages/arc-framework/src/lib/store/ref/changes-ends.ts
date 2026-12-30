@@ -3,7 +3,7 @@ import type { StoreResult } from "../refusal.js";
 import { RecordReferenceSchema, type OwnerIdentity } from "../identity.js";
 import { expandStoredPath } from "../stored-path.js";
 import type { RefBackendContext } from "./context.js";
-import { isArchiveRef, isArchiveMetadataPath, type ArchivedFolder } from "./archive-read.js";
+import { isArchiveRef, archiveMetadataObjects, type ArchivedFolder } from "./archive-read.js";
 import { captureArchivedFolders } from "./ended-owners.js";
 import { readBatchObjects, readRefTrees, type BatchObject, type RefTreeEntry } from "./batch-read.js";
 import { missingChangeState, type RefChangeInterval, type ChangeWindowReader, type CapturedChangeWindow } from "./changes-graph.js";
@@ -54,9 +54,7 @@ async function readEndSnapshots(context: RefBackendContext, interval: RefChangeI
   const endpointTips = new Map([...before].filter(([ref]) => isArchiveRef(ref)).map(([ref, tip]) => [`before|${ref}`, tip]));
   for (const [ref, tip] of after) if (isArchiveRef(ref)) endpointTips.set(`after|${ref}`, tip);
   const trees = endpointTips.size ? await readRefTrees(context, endpointTips) : new Map<string, RefTreeEntry[]>();
-  // Folders decode from their metadata files alone.
-  const objects = await readBatchObjects(context, [...new Set([...trees.values()].flatMap((entries) => entries
-    .flatMap(({ path, oid }) => isArchiveMetadataPath(path) ? [oid] : [])))]);
+  const objects = await readBatchObjects(context, archiveMetadataObjects(trees.values()));
   for (const key of endpointTips.keys()) {
     const boundary = key.indexOf("|"), side = key.slice(0, boundary), ref = key.slice(boundary + 1);
     const entries = trees.get(key);

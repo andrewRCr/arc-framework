@@ -26,6 +26,13 @@ describe("role-based storage registry", () => {
     }
     expect(KIND_REGISTRY["review/evidence"].writerRule).toBe("single-writer");
   });
+  it("keeps one writer for a grant and merges its log entry by entry", () => {
+    for (const id of ["work-item/autonomy-grant", "personal/autonomy-grant"] as const) {
+      expect(KIND_REGISTRY[id]).toMatchObject({ merge: "single-writer", writerRule: "single-writer", projection: "never" });
+    }
+    expect(KIND_REGISTRY["work-item/autonomy-log"]).toMatchObject({ merge: "entry", writerRule: "cas",
+      entry: { shape: "heading", sections: ["Log"] } });
+  });
   it("covers every declared kind once and leaves only reserved families empty", () => {
     expect(Object.keys(KIND_REGISTRY).sort()).toEqual(Object.keys(KIND_SHAPES).sort());
     for (const id of FAMILY_IDS) {
@@ -121,6 +128,8 @@ describe("role-based storage registry", () => {
   it("assigns the stored path for every kind with a ref", () => {
     const paths: Partial<Record<KindId, string>> = {
       "work-item/cut-map": "cut-map-<uid>.json",
+      "work-item/autonomy-grant": "autonomy-grant-<uid>.json",
+      "work-item/autonomy-log": "autonomy-log-<uid>.md",
       "work-item/meta": "meta-<slug>.md",
       "work-item/task-list": "tasks-<slug>.md",
       "work-item/record": "errand-<uid>.json",
@@ -148,6 +157,7 @@ describe("role-based storage registry", () => {
       "personal/document": "<person>/<key>.<person>",
       "personal/errand-queue": "<person>/errand-queue-<person>.md.<person>",
       "personal/session-context": "<person>/<key>/SESSION-NOTES.md.<person>",
+      "personal/autonomy-grant": "<person>/autonomy-grants/<key>.json",
       "claims/groom": "groom-<key>-<person>.json",
       "claims/housekeep": "housekeep-<key>-<person>.json",
       "work-item/conflict-record": "conflicts/<key>.json",
@@ -200,7 +210,7 @@ describe("role-based storage registry", () => {
     for (const source of sources) expect(readFileSync(source, "utf8")).not.toMatch(/(?:INBOX\.USER|WORKING-MEMORY|SESSION-NOTES|INBOX\.PROJECT|ROADMAP|STATUS\.USER)\.(?:md|json)/u);
   });
   it("records every interim family substrate explicitly", () => {
-    const unhomed: KindId[] = ["work-item/description", "work-item/inbound", "work-item/cut-map", "personal/errand-queue", "review/evidence", "review/evidence-root-selection", "review/outcome", "review/decision", "review/launch", "review/adversarial-pass", "project-registry/identity", "project-registry/counter", "project-machinery/prose", "constitution/prose"];
+    const unhomed: KindId[] = ["work-item/description", "work-item/inbound", "work-item/cut-map", "work-item/autonomy-grant", "work-item/autonomy-log", "personal/errand-queue", "personal/autonomy-grant", "review/evidence", "review/evidence-root-selection", "review/outcome", "review/decision", "review/launch", "review/adversarial-pass", "project-registry/identity", "project-registry/counter", "project-machinery/prose", "constitution/prose"];
     for (const id of unhomed) expect(KIND_REGISTRY[id].inRepo.substrate).toBe("none");
     expect(KIND_REGISTRY["work-item/record"].inRepo.substrate).toBe("transient-identity");
     expect(KIND_REGISTRY["claims/groom"].inRepo.substrate).toBe("transient-identity");

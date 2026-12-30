@@ -1529,6 +1529,7 @@ export async function handleArchive(
   }
   for (const warning of result.warnings) p.log.warn(warning);
   const lines = [`Design unit: ${target}`, `Archive:     ${result.destination.toDir}`];
+  if (result.published) lines.push(result.published);
   if (result.cohortSwept !== null) lines.push(`Cohort:      ${result.cohortSwept} (last member shipped)`);
   if (result.nestedParentSwept !== null) {
     lines.push(`Cohort:      ${result.nestedParentSwept} (nested parent — last member shipped)`);

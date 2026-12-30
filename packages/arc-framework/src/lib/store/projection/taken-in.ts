@@ -227,7 +227,7 @@ async function acceptedIdReference(input: WriteBackRecording, readBack: NonNulla
   const grammar = input.grammar;
   const needsIds = grammar !== undefined && entriesOf(splitEntryList(input.takenIn, grammar)).some(entry => entry.id === undefined);
   if (!needsIds || readBack.version === version) return { status: "ok", result: readBack.content };
-  const history = await input.memo.read(input.entry.reference);
+  const history = await input.memo.read(input.entry.reference, { version });
   if (history.status === "refused") return history;
   const landed = history.result.find(entry => entry.version === version && entry.content !== null);
   return landed?.content !== undefined && landed.content !== null ? { status: "ok", result: landed.content }

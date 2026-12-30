@@ -61,6 +61,7 @@ export type StoreRemoteInput = z.infer<typeof StoreRemoteInputSchema>;
 export interface StoreRemoteView {
   layout: "default" | "separate";
   remotes: { name: string; role?: "push" | "read" | "off"; url: string; repository: "code" | "backing" }[];
+  pointerMismatch?: { remote: string; repository: "code" | "backing"; pointer: string };
   report?: MigrateReport;
 }
 /** A follow asks about a destination without performing a synchronous prompt. */
