@@ -182,6 +182,18 @@ list that stops at 100 of its 172 files; read from Git, that merge touches a nam
 So the paths stop 24 and size 2 more, and the total of 37 is unchanged. Both readers of changed paths give the same set
 on all 70 merges, and none holds a copy.
 
+- **A review the host requires, not yet given, halts.** As the draft stood the condition failed, so the merge ask came
+  and ended the word, and where a host requires a review a word would seldom have reached a merge. The halt keeps the
+  word standing, as it does for a check not yet reported, and a review that asked for changes still fails the condition.
+  Rejected: leaving the ask; and dropping the condition, since today's merge does not read the host's review requirement
+  and an actor allowed past the base branch's rules could land past it.
+- **`autonomy-levels` builds the check that a log shows a grant, in either order.** Its own merge rule needs the check
+  (`spec-autonomy-levels.md`, D2.4). A build of this unit that lands first halts on a grant entry as on any entry it
+  does not know.
+- **The overlap read's limit is whatever another machine has not pushed.** Stated by the store's records alone it left
+  out commits not yet pushed on work the store does record, which the read cannot see either. The loss is the same as
+  for unrecorded work and is accepted on the same terms.
+
 ## Review history
 
 This heading holds the draft review's state while it runs, and is cut back to its decisions when it ends.
@@ -485,6 +497,40 @@ Approved dispositions:
   left undisposed with review off; a sentence saying every other ask writes an ending, against the rule that a held
   commit or push writes none; the limit's claim that an entry arrives only through a shared publisher; and the ask's
   account of when a fix is read.
-- **Status:** the four cuts (F2, F3, F4, F6) are approved and folded, with F1 proposed as left to the spec and F5 as not
-  fixed. No second check follows: a third complete pass, over the limit, is approved in its place. Before it, a read
-  outside the review looks for the sentences most likely to draw findings.
+- **Status:** dispositions approved and folded: four cuts, with F1 left to the spec and F5 not fixed. No second check
+  was run: a third complete pass, over the limit, was approved in its place.
+
+Approved dispositions. The reviewer graded F1, F2, F3 and F6 major; each is graded minor here because no decision rests
+on the sentence it faults.
+
+| Finding | Grade | Cause               | What it found                                                                                                         | Approved action                                                                                                                      |
+| ------- | ----- | ------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| F1      | minor | `overlap-inventory` | a promoted work item's retired branch link is neither read nor excluded                                               | left to the spec: which of a work item's branch links the read covers                                                                |
+| F2      | minor | `review-records`    | the reason given for a findings ask needing no other witness is wrong for a withdrawn fix set                         | local correction: the reason is cut and the rule kept                                                                                |
+| F3      | minor | `review-records`    | a sentence says no refusal comes with review off or a stop accepted, and one still does while findings are undisposed | local correction: the sentence is cut, and its one unstated detail moves under For the spec                                          |
+| F4      | major |                     | "every ask outside the three writes an ending" contradicts the rule that a held commit or push writes none            | local correction: the sentence says only that no other ask gives a word                                                              |
+| F5      | minor | `log-read`          | an entry can also arrive through a replacement publisher                                                              | won't fix: it takes a publisher replaced in the middle of an Errand worked in two copies, and the sentence errs toward saying unseen |
+| F6      | minor | `review-records`    | the ask's account of when a fix is read is wrong twice                                                                | local correction: the account is cut and the ask points to the review condition                                                      |
+
+### A read before pass 3, outside the review (2026-12-30)
+
+- **Reader:** a fresh subagent on the session's own model, read-only, on the disposable clone at `e0cb08e9fc`. It is
+  given the draft and the upstream chain, and neither the earlier reports nor these notes. It is not a pass: it takes no
+  record and does not count toward the limit.
+- **What it was asked:** two questions over the design sections, with no new text to propose. For each sentence that
+  describes today's code or restates a rule from elsewhere, would a decision change without it? And does each absolute
+  claim hold, and do the rules that bear on one state give the same next step?
+- **Kept files,** in the same folder: the brief, `d240032577c683eb80202bf669279760bf975f11ea6b37ea29817b9493a24479.md`,
+  and the report, `4ee0e92481b043eb81dc7fe6c7ef8c4ddd6f4c7803009a33a409219b8bc86419.md`.
+- **Result:** 22 sentences to cut or narrow, 21 absolute claims or rule pairs, and 4 open questions. About 40 code and
+  document claims were checked at source and hold as worded. The replay's counts and the live work refs were not
+  checked.
+- **Status:** approved and folded, 44 edits. The draft went from 7,345 words to 7,006 and cites five fewer code names.
+  Three edits change what the draft decides (below). Three remove a rule or a figure: no word at a head that conflicts
+  with the base, which gave the same outcome as the conflict's own resolution; two behaviors stated under For the spec;
+  and the figure of 41 merges, since an Errand's review can still ask once for another complete pass. Not taken: the
+  sentence that no checkout lays the log as a file, two code cites in the halt rule, and three build notes under For the
+  spec, all of which hold.
+- **One row was wrong.** The read proposed dropping the condition on a review the host requires, saying today's merge
+  already refuses there. Today's merge reads only whether the request merges cleanly, and the condition is the model's
+  own, so it stays.
