@@ -2433,16 +2433,16 @@ text `Test timed out in`, that cites its capture: 27 on Windows, 2 on macOS.
 
 - **No pass** marks a case that stopped at its limit in every run read that recorded it there: 9 cases in 5 files.
   `store-ref-withdraw-entry-encoding`'s four cases and `store-ref-follow-copy-layout`'s one stop at 30 s in all six
-  recorded Windows runs, while macOS passes them in 16 to 24 s and Linux in 6 to 8 s at the same limit.
+  recorded Windows runs, while their slowest macOS passes take 16 to 24 s and Linux's 6 to 8 s at the same limit.
 - **Intermittent** marks a case that stopped in one or two runs while its other passes there fit the limit with the
-  margin: 20 cases in 10 files, most of whose slowest Windows passes take a third to two thirds of the limit they
-  stopped at. Their limits now are each about twice the slowest pass. Once this unit lands, a case that passes three
+  margin: 20 cases in 10 files. One case apart, each one's slowest pass on its platform takes 43 to 67 percent of the
+  limit it stopped at, and its limit now is two to four times that pass. Once this unit lands, a case that passes three
   scheduled nightlies running turns the nightly red as cleanup until its entry comes off (§ 13). That is how § 10 keeps
   an intermittent suspect in view, so the first nightlies after landing should be expected to show that cleanup.
 - **Too slow to fit:** none. The ceiling holds every declaration's samples, so no case takes a too-slow capture and
   M2's check of a too-slow declaration's stops does not arise.
 - **Retired (S1):** the flags and listings on cases the head does not register take no capture or entry.
-  `e2e/candidate-lineage-settlement.e2e.test.ts`, which `main` deleted before the base merge `add563b3c9`, had two
+  `e2e/candidate-lineage-settlement.e2e.test.ts`, which `main` deleted and the base merge `add563b3c9` brought, had two
   suspected hangs at 120 s with no Windows pass (nights `51927156129`, `52086982440`, `52265229629`, `52489873174`) and
   two stops at the E2E helpers' 30 s CLI limit (`52086982440`, `52265229629`). The case
   `e2e/review-candidate-supersession.e2e.test.ts` › "Candidate review usage across supersession keeps two settled…",
@@ -2475,8 +2475,8 @@ already covers today's limit times Windows' 1.33, so every stop below is at a lo
   passes take 51 to 60 s. The file's two `per-file` entries hold other cases' refusal text, not this stop.
 - `markdown-file-lint`'s hook stays under its `per-file` entry and `project:a105b969`, P3b in the per-file queue
   (#1628).
-- The other Windows case the merge brought into view, `landing-grid-singleton`'s "reads a singleton's approved fix…",
-  now has 442,260 ms (`derived332526ms`) against Windows passes of 145 and 186 s.
+- `landing-grid-singleton`'s "reads a singleton's approved fix…", outside the lists, now has 442,260 ms
+  (`derived332526ms`) against its Windows passes of 145 and 186 s.
 
 ### 5.R5's list, at `add563b3c9`
 
