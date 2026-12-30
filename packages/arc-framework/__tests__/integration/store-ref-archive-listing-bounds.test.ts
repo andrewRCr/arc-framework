@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore } from "../../src/lib/store/create.js";
-import { RecordReferenceSchema, recordReferences, type ListInput, type StoreRecord } from "../../src/lib/store/index.js";
+import { RecordReferenceSchema, recordReferences, type ListInput, type RecordReference, type StoreRecord } from "../../src/lib/store/index.js";
+import { familyOf } from "../../src/lib/store/catalog.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { createRefFixture, type RefConformanceFixture } from "../helpers/store/ref-fixture.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
@@ -12,13 +13,23 @@ import { seed, success, update } from "../helpers/store/suite-tools.js";
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), archive = `refs/arc/archive/${quarter}`;
 type Fixture = RefConformanceFixture;
 
-/** finish one item of the kind, with notes and a companion beside its own record when it is a work item */
+const evidenceOf = (owner: RecordReference["owner"]) => RecordReferenceSchema.parse({ owner, kind: "review/evidence", key: "proof" });
+
+/** the stored content of an open conflict over one record */
+function conflictOver(record: RecordReference): string {
+  const side = (actor: string) => ({ content: `${actor}\n`, label: { actor, time: "2026-12-30T12:00:00.000Z" } });
+  return JSON.stringify({ record, base: "", current: side("one"), incoming: side("two"), location: { kind: "hunk", start: 0, end: 0 },
+    baseVersion: null, currentLines: 1, incomingLines: 1 });
+}
+
+/** finish one item of the kind, with notes, a companion and a review record beside its own record when it is a work item */
 async function finish(f: Fixture, kind: "work-item/meta" | "work-item/record" | "cohort/document", name: string): Promise<StoreRecord> {
   const active = await seed(f, f.reference(kind, name));
   const { owner } = active.reference;
   if (kind !== "cohort/document") for (const beside of [{ kind: "work-item/notes" }, { kind: "work-item/companion", key: "large.md" }]) {
     await seed(f, RecordReferenceSchema.parse({ ...beside, owner }), `Prose of ${name}, ${beside.kind}.\n`);
   }
+  if (kind !== "cohort/document") await seed(f, evidenceOf(owner), JSON.stringify({ reviewed: name }));
   success(await f.store.write({ ...update(f, active), placement: { kind: "completed", quarter } }));
   return success(await f.store.read({ reference: active.reference }));
 }
@@ -58,6 +69,7 @@ async function loadedBy(f: Fixture, input: ListInput): Promise<string[]> {
 describe.each(["default", "separate"] as const)("listing finished items in %s layout", (layout) => {
   it.each([
     ["work-item/meta", /^meta-/u], ["work-item/record", /^errand-/u], ["work-item/notes", /^notes-/u], ["cohort/document", /^cohort-/u],
+    ["review/evidence", /^review\/evidence-/u],
   ] as const)("loads only folder metadata and the %s of each", async (kind, listed) => {
     const f = await createRefFixture({}, layout);
     for (const name of ["first", "second"]) {
@@ -69,7 +81,7 @@ describe.each(["default", "separate"] as const)("listing finished items in %s la
     const expected = names.filter((name) => /^metadata-[0-9a-f-]{36}\.json$/u.test(name) || listed.test(name)).sort();
     expect(names.filter((name) => listed.test(name)).length).toBeGreaterThanOrEqual(2);
 
-    expect(await loadedBy(f, { family: kind === "cohort/document" ? "cohort" : "work-item", kind })).toEqual(expected);
+    expect(await loadedBy(f, { family: familyOf(kind), kind })).toEqual(expected);
   });
 
   it.each(["work-item/meta", "work-item/record"] as const)("loads only folder metadata for active items of %s", async (kind) => {
@@ -97,34 +109,58 @@ describe.each(["default", "separate"] as const)("listing finished items in %s la
 
   const unmapped = "review/unmapped-entry";
   it.each([
-    { damage: "a path that names no record", path: unmapped, content: "No kind lives here.\n", at: unmapped, reported: {
+    { damage: "a path that names no record", path: unmapped, content: "No kind lives here.\n", reported: {
       kind: "malformed", condition: "The stored path does not name an admitted record",
       remedy: (key: string) => `If a newer ARC build wrote ${key}, update this checkout's ARC CLI and retry. `
         + "If the record is damaged, restore a valid version and retry.",
     } },
-    { damage: "a missing file at such a path", path: unmapped, content: null, at: unmapped, reported: {
+    { damage: "a missing file at such a path", path: unmapped, content: null, reported: {
       kind: "unreadable", condition: "The stored blob is not available locally",
       remedy: (key: string) => key,
     } },
-    { damage: "a conflict that cannot be decoded", path: "conflicts/sibling.json", content: "broken", at: "meta", reported: {
-      kind: "unreadable", condition: "The sibling conflict at conflicts/sibling.json cannot be decoded; its target and the record's "
-        + "conflict set cannot be established.",
-      remedy: () => "Repair the sibling conflict forward with its original supported payload, or rebuild with support for its format, then retry.",
-    } },
-  ] as const)("reports $damage beside a finished item's listed record", async ({ path, content, at, reported }) => {
+  ] as const)("reports $damage beside a finished item's listed record", async ({ path, content, reported }) => {
     const f = await createRefFixture({}, layout);
     const healthy = await finish(f, "work-item/meta", "healthy"), damaged = await finish(f, "work-item/meta", "damaged");
     const folder = await plantBeside(f, damaged, { path, content: content ?? "Lost.\n" }, content === null);
 
     const listed = success(await f.store.list({ family: "work-item", kind: "work-item/meta" }));
 
-    const key = `${archive}:${folder}${at === "meta" ? expandStoredPath(damaged.reference).path : at}`;
+    const key = `${archive}:${folder}${path}`;
     expect(listed).toMatchObject({ status: "complete", missed: true, diagnostics: [
       { key, kind: reported.kind, condition: reported.condition, remedy: { text: expect.stringContaining(reported.remedy(key)) } },
     ] });
     if (listed.status !== "complete") throw new Error("The listing is incomplete");
     const names = listed.records.map(({ reference }) => reference.owner.name);
-    expect(names.sort()).toEqual((at === "meta" ? [healthy] : [damaged, healthy]).map(({ reference }) => reference.owner.name).sort());
+    expect(names.sort()).toEqual([damaged, healthy].map(({ reference }) => reference.owner.name).sort());
+  });
+
+  it.each([
+    { family: "work-item", kind: "work-item/meta", folder: "conflicts" }, { family: "review", kind: "review/evidence", folder: "review/conflicts" },
+  ] as const)("lists a finished item's $kind with the conflicts beside it", async ({ family, kind, folder }) => {
+    const f = await createRefFixture({}, layout);
+    const item = await finish(f, "work-item/meta", "clashed"), { owner } = item.reference;
+    const reference = kind === "work-item/meta" ? item.reference : evidenceOf(owner), path = `${folder}/open.json`;
+    const listWith = async (content: string, lost = false) => {
+      await plantBeside(f, item, { path, content }, lost);
+      return success(await f.store.list({ family, kind }));
+    };
+    const refused = (condition: string) => ({ status: "complete", missed: true, records: [], diagnostics: [{ kind: "unreadable", condition }] });
+
+    expect(await listWith(conflictOver(reference))).toMatchObject({ status: "complete", missed: false, diagnostics: [],
+      records: [{ reference, conflicts: [{ owner, kind: `${family}/conflict-record`, key: "open" }] }] });
+    expect(await listWith("broken")).toMatchObject(refused(`The sibling conflict at ${path} cannot be decoded; its target and the record's `
+      + "conflict set cannot be established."));
+    expect(await listWith("Lost.\n", true)).toMatchObject(refused(`The sibling conflict evidence at ${path} is unavailable; the record's `
+      + "conflict set cannot be established."));
+  });
+
+  it("leaves a finished item's conflicts unread where it has no record of the listed kind", async () => {
+    const f = await createRefFixture({}, layout);
+    const item = await finish(f, "work-item/meta", "clashed");
+    await plantBeside(f, item, { path: "conflicts/open.json", content: conflictOver(item.reference) }, false);
+
+    expect(await loadedBy(f, { family: "work-item", kind: "work-item/spec" })).toEqual([expect.stringMatching(/^metadata-/u)]);
+    expect(await loadedBy(f, { family: "work-item", kind: "work-item/meta" })).toContain("conflicts/open.json");
   });
 
   it("lists a finished item whose other files are missing", async () => {

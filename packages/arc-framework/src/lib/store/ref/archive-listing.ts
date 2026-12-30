@@ -1,7 +1,8 @@
 /** choose what a listing takes from a finished item's archive folder before any of it is loaded */
 
+import type { RecordReference } from "../identity.js";
 import type { ListInput } from "../read.js";
-import type { StoredRecordHome } from "../stored-path.js";
+import { expandStoredPath, isManifestPath, type StoredRecordHome } from "../stored-path.js";
 import type { ArchivedFolder } from "./archive-read.js";
 import type { RefTreeEntry } from "./batch-read.js";
 import { decodeReference } from "./codec.js";
@@ -13,15 +14,16 @@ import type { RefBackendContext } from "./context.js";
  */
 export function listedFolderEntries(context: Pick<RefBackendContext, "registry">, input: ListInput, folder: ArchivedFolder,
   home: StoredRecordHome): RefTreeEntry[] {
-  const conflicts = `${home.root}conflicts`;
-  return folder.entries.filter((entry) => entry.invalidName || entry.path === conflicts || entry.path.startsWith(`${conflicts}/`)
-    || holdsListedRecord(context, input, folder, entry.path));
-}
-
-function holdsListedRecord(context: Pick<RefBackendContext, "registry">, { family, kind }: ListInput, folder: ArchivedFolder,
-  path: string): boolean {
-  const reference = decodeReference(context, folder.owner, family, path, folder.metadata);
-  if (!reference) return true;
-  if (!("owner" in reference)) return kind === undefined || reference.recordKinds.includes(kind);
-  return kind === undefined ? context.registry[reference.kind].family === family : reference.kind === kind;
+  const { family, kind } = input;
+  const listed = (reference: RecordReference): boolean => kind === undefined
+    ? context.registry[reference.kind].family === family : reference.kind === kind;
+  const named = folder.entries.filter(({ path }) => path !== home.metadataPath && !isManifestPath(home, path)).map((entry) =>
+    ({ entry, reference: entry.invalidName ? null : decodeReference(context, folder.owner, family, entry.path, folder.metadata) }));
+  // each family keeps its conflicts in a folder of its own, and they matter only beside a record that is listed
+  const record = named.flatMap(({ reference }) => reference && "owner" in reference && listed(reference) ? [reference] : [])[0];
+  const conflicts = record && `${expandStoredPath(record, { registry: context.registry }).root}conflicts`;
+  return named.filter(({ entry: { path }, reference }) => {
+    if (!reference || conflicts !== undefined && (path === conflicts || path.startsWith(`${conflicts}/`))) return true;
+    return "owner" in reference ? listed(reference) : kind === undefined || reference.recordKinds.includes(kind);
+  }).map(({ entry }) => entry);
 }

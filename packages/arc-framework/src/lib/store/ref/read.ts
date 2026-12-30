@@ -261,10 +261,10 @@ function selectLiveListingTips(captured: ReadonlyMap<string, string>, input: Lis
 async function readArchivedListing(context: RefBackendContext, input: ListInput, state: RefViewState): Promise<DecodedRecords> {
   const ended = selectEndedOwners(state, captureArchivedFolders(state, input.family, input.owner ? [input.owner] : undefined));
   const listed = ended.folders.map(folder => {
-    const home = expandStoredPath(refPrototype(context, folder.liveRef, input.family), { registry: context.registry });
     // a finished item the filter leaves out stays unread, so only a listing that includes it reports damage in its records
-    const included = includesListingPlacement(input, recordPlacement(folder.metadata, folder.placement));
-    return { ...folder, entries: included ? listedFolderEntries(context, input, folder, home) : [] };
+    if (!includesListingPlacement(input, recordPlacement(folder.metadata, folder.placement))) return { ...folder, entries: [] };
+    const home = expandStoredPath(refPrototype(context, folder.liveRef, input.family), { registry: context.registry });
+    return { ...folder, entries: listedFolderEntries(context, input, folder, home) };
   });
   const unread = new Set(listed.flatMap(({ entries }) => entries.map(({ oid }) => oid)).filter(oid => !state.objects.has(oid)));
   const objects = new Map([...state.objects, ...await readBatchObjects(context, [...unread])]);
