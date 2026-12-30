@@ -143,14 +143,14 @@ when that work reaches the second step, the step moves here as this unit's last 
   counts where the change adds, changes or removes a file; a rename counts at both ends, and the unchanged source of a
   copy does not count. Size is what `resolveChangeStats` counts over that range.
 - **Review's own answer.** A look that review credits with complete coverage of what would land (`readActReviewClosure`,
-  which `createErrandMergeDependencies` calls before every Errand merge; `spec-autonomy-levels.md`, D3.10), with every
-  look it counts settled as review's stored outcome defines (`reviewOutcomeIsSettled`): a current approval of its
-  dispositions, the performance of any fix, and a receipt for every finding a hosted look returned, which the closure
-  does not read (`responseBlockers`). A word given at a findings ask needs no other witness. The merge's own refusal is
-  not that answer: it does not come where review is switched off, where an accepted stop holds, or where the store keeps
-  no state off the branch, and none of those is a settled review, so each brings the merge ask. The condition never
-  takes the session's statement, or the obligation's state, which reads settled when review is switched off
-  (`readErrandRoutedObligation`).
+  which `createErrandMergeDependencies` calls before every Errand merge; `spec-autonomy-levels.md`, D3.10), with the
+  response of every look the closure checks (`responseBlockers`) settled as review's stored outcome defines
+  (`reviewOutcomeIsSettled`): a current approval of its dispositions, the performance of any fix, and a receipt for
+  every finding a hosted look returned, which the closure does not read. A word given at a findings ask needs no other
+  witness. The merge's own refusal is not that answer: it does not come where review is switched off, where an accepted
+  stop holds, or where the store keeps no state off the branch, and none of those is a settled review, so each brings
+  the merge ask. The condition never takes the session's statement, or the obligation's state, which reads settled when
+  review is switched off (`readErrandRoutedObligation`).
 - **Halts and asks.** Where a condition cannot be read yet, the word stands and no ask comes: the merge command halts
   and names what to repair. That holds while review is still open, a hosted response awaiting its receipts included;
   while a wait for checks has ended with a required check unfinished or not yet reported; while the host, the remote or
@@ -187,10 +187,11 @@ when that work reaches the second step, the step moves here as this unit's last 
   it, from the base branch's copy as the remote holds it when the merge runs, where it reads its other settings from the
   checkout (`readConfigSettings`). So whoever may merge to the base branch decides them, a change to any of them holds
   for every clone once it lands, and no change loosens them for its own merge. While the step is off no word is offered
-  or written, and a merge that reaches it takes its ask. The default is looked at again with the count of the first 30
-  merges (capture `41e9d70b`), since `autonomy.ceiling` beside it allows grants by default (`spec-autonomy-levels.md`, §
-  Rollout and compatibility). The second step is held through its grant, which releases nothing while it is suspended
-  (`spec-autonomy-levels.md`, D2.3); this step has no grant, so the setting is its hold.
+  or written, and a merge that reaches it takes its ask. Off is the default while the step is unproven, and it is looked
+  at again with the count of the first 30 merges (capture `41e9d70b`): `autonomy.ceiling` beside it allows grants by
+  default (`spec-autonomy-levels.md`, § Rollout and compatibility). The second step is held through its grant, which
+  releases nothing while it is suspended (`spec-autonomy-levels.md`, D2.3); this step has no grant, so the setting is
+  its hold.
 - **Not built: a hold that needs no merge, and a switch of a person's own.** Turning the step off takes a merge to the
   base branch. What is lost: stopping every merge given ahead at once takes each person taking back their words, or the
   host's own controls on the base branch, which hold every merge. A person's own switch would add nothing, since giving
