@@ -226,6 +226,22 @@ kind of owner.
 only the author has read the last check's four. The cost section and the paragraph on conflicts drew a finding in nearly
 every look, so the task list's review and the code reviews are where both get checked against real code.
 
+## The task list's review, while it runs
+
+Pass 1 of 2 found 29 things in the task list. Checked against the code, 10 are major, 18 minor and one is not supported.
+The approved answers are 23 fixes and 6 left as they are, then one check of the fixes, then pass 2 once that check is
+settled. The brief and the report are the look files `7c24df80022536f022460f8e92365dcde38dbe8c10a95a2d724c0a8273afb451.md`
+and `1831c08e232012c7a99d0b6c6d30fd6353f95343edc84fcada711d1b9fc4524c.md` in the unit's `adversarial-review/` scratch
+folder.
+
+- **Fixed, each a local correction:** F3 to F5, F7 to F17, F19, F21 to F25 and F27 to F29.
+- **Left:** F1, F2 and F18, which the spec's review had already accepted; F20, whose text ARC never stores itself; F26,
+  which changes nothing that is built. F6 is not supported: equal text is the order the person saw.
+- **Three shared causes:** a task that needs what a later one builds (F8 to F11), a case the spec names and the tasks
+  left out (F13, F14, F22, F24, F25, F27), and lists of record families kept by hand in the source (F19, F21, F28).
+- **Made while carrying these out:** the spec's § Testing now counts reads for every row that success criterion 17
+  covers, as F25's tasks do.
+
 ## For whoever grounds the spec
 
 - **A name that exists is not a claim that holds.** The author's check before the second review confirmed that each
