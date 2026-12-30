@@ -193,20 +193,28 @@ class ReachGraph {
   }
 
   /**
-   * Add the modules under the declared directories that only counted modules use. What every other module uses is
-   * walked from the modules nothing imports, stopping at a counted one, and whatever that walk misses is a helper.
+   * Add the modules under the declared directories that only counted modules use. A module no counted one leads to
+   * belongs elsewhere, as does all it leads to without passing a counted one.
    */
   withHelpers(counted: PathMatcher): PathMatcher {
     const modules = this.declaration.helpersIn.flatMap(directory => this.files.list(directory)).filter(isCode);
-    const imported = new Set(modules.flatMap(module => this.allImportsOf(module)));
-    const used = new Set<string>();
-    const pending = modules.filter(module => !imported.has(module));
+    const candidates = this.uncountedFrom(modules.filter(module => counted.matches(module))
+      .flatMap(module => this.allImportsOf(module)), counted);
+    const elsewhere = this.uncountedFrom(modules.filter(module => !candidates.has(module)), counted);
+    const helpers = modules.filter(module => candidates.has(module) && !elsewhere.has(module));
+    return new PathMatcher(new Set([...counted.files, ...helpers]), counted.patterns);
+  }
+
+  /** The given modules and all they lead to, stopping at each counted one. */
+  private uncountedFrom(modules: readonly string[], counted: PathMatcher): ReadonlySet<string> {
+    const seen = new Set<string>();
+    const pending = [...modules];
     for (let module = pending.pop(); module !== undefined; module = pending.pop()) {
-      if (used.has(module) || counted.matches(module)) continue;
-      used.add(module);
+      if (seen.has(module) || counted.matches(module)) continue;
+      seen.add(module);
       pending.push(...this.allImportsOf(module));
     }
-    return new PathMatcher(new Set([...counted.files, ...modules.filter(module => !used.has(module))]), counted.patterns);
+    return seen;
   }
 
   /** Fail with every problem found so far. */

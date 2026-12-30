@@ -200,6 +200,18 @@ export async function unreachedPortabilityExclusions(packageRoot: string,
 /** A reach declaration and its package-relative path. */
 export interface LocatedReachDeclaration { readonly path: string; readonly declaration: ReachDeclaration }
 
+/**
+ * Name the suites a tier leaves to checks of their own.
+ * @param packageRoot - Package root holding the reach declarations
+ * @param tier - Logical test tier
+ * @param env - The run's environment, which names a portability run's form
+ * @returns Package-relative suite globs
+ */
+export async function suitesLeftToOwnChecks(packageRoot: string, tier: LocalHeavyTestTier,
+  env: Readonly<Record<string, string | undefined>>): Promise<string[]> {
+  return (await readReachDeclarations(packageRoot, tier, env)).flatMap(packageSuites);
+}
+
 async function readReachDeclarations(packageRoot: string, tier: LocalHeavyTestTier,
   env: Readonly<Record<string, string | undefined>>): Promise<LocatedReachDeclaration[]> {
   const leaves = reachSuiteExclusions(tier, env, ["any"]).length > 0;

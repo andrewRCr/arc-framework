@@ -98,6 +98,8 @@ describe("selection by reach", () => {
       "pkg/src/shared.ts": 'import "./below-shared.js";\n',
       "pkg/src/below-shared.ts": "",
       "pkg/src/entry.ts": 'import "./review.js";\nimport "./shared.js";\n',
+      "pkg/src/unrelated.ts": 'import "./unrelated-format.js";\n',
+      "pkg/src/unrelated-format.ts": 'import type { Input } from "./unrelated.js";\n',
     };
     const counted = (helpersIn: string[]) => (path: string) => selectReachSuites(
       declaration({ widening: ["pkg/src/review.ts"], helpersIn }), memoryFiles(files),
@@ -105,7 +107,8 @@ describe("selection by reach", () => {
     for (const path of ["pkg/src/review.ts", "pkg/src/review-only.ts", "pkg/src/deeper.ts"]) {
       expect(counted(["pkg/src/"])(path)).toEqual([path]);
     }
-    for (const path of ["pkg/src/shared.ts", "pkg/src/below-shared.ts", "pkg/src/entry.ts"]) {
+    for (const path of ["pkg/src/shared.ts", "pkg/src/below-shared.ts", "pkg/src/entry.ts", "pkg/src/unrelated.ts",
+      "pkg/src/unrelated-format.ts"]) {
       expect(counted(["pkg/src/"])(path)).toEqual([]);
     }
     expect(counted([])("pkg/src/review-only.ts")).toEqual([]);
