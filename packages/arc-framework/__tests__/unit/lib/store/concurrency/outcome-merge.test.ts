@@ -169,10 +169,12 @@ describe("text that belongs to no item", () => {
 describe("a comment that a merge by lines would cut open", () => {
   const texts = ["note\n\nmore", "more", "<!-- one\n\ntwo -->\n\n# D\n\nmore"].map((text, index) => index === 2 ? text : `# D\n\n${text}`) as [string, string, string];
   const hidden = ["<!--\na\nkept\n-->\nmore", "<!--\na\n### Not an entry\nkept\n-->\nmore", "a\nkept\nmore"] as [string, string, string];
+  const heading = ["<!-- a\nb -->\nkept\nc\nmore", "<!-- a\nB -->\nkept\nc\nmore", "<!-- a\nb\nkept\n## No outcome\nc\nmore -->"] as [string, string, string];
 
   it.each([
     { where: "above the first item", at: "top", texts }, { where: "in the last list", at: "last", texts },
     { where: "above the first item, showing what it hid", at: "top", texts: hidden }, { where: "in the last list, showing what it hid", at: "last", texts: hidden },
+    { where: "above the first item, showing a heading of the last list", at: "top", texts: heading }, { where: "in the last list, showing its heading again", at: "last", texts: heading },
   ])("is a clash over that whole text, which leaves every item to be read: $where", ({ at, texts }) => {
     const [base, one, other] = texts.map(text => doc("a 1 | last 2", { [at]: text })) as [string, string, string];
     const { content, conflicts } = merge(base, doc("a 1 3 | last 2", { [at]: texts[1] }), other);
@@ -203,6 +205,14 @@ describe("the last list's heading", () => {
     const removed = doc("a 1"), edited = doc("a 1 | last", { last: "Edited." });
     expect(merge(doc("a 1 | last", { last }), edited, removed)).toMatchObject({ content: edited, conflicts: [{ base: `\n${last}` }] });
     expect(mergeOnce(doc("a 1 | last", { last }), removed, edited).content).toBe(doc("a 1 | last"));
+  });
+});
+
+describe("the last list's text with no base", () => {
+  it.each(newlines)("is no clash when the other copy has only the heading, or no such list (line end %j)", newline => {
+    const last = "What waits.", written = (outline: string, texts?: Texts) => doc(outline, texts).replaceAll("\n", newline);
+    expect(merged("", written("top 1"), written("top 1 | last", { last }))).toBe(written("top 1 | last", { last }));
+    expect(merged("", written("top 1 | last"), written("top 1 | last", { last }))).toBe(written("top 1 | last", { last }));
   });
 });
 

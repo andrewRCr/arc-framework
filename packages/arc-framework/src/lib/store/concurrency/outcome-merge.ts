@@ -92,26 +92,31 @@ function mergeTopText(input: MergeTextInput, sides: Sides, config: OutcomeListCo
   const { confirmation } = config;
   const topOf = ({ texts }: OutcomeDocument) => texts.get(TOP) ?? "";
   const lines = { base: confirmation.take(topOf(sides.base)), current: confirmation.take(topOf(sides.current)), incoming: confirmation.take(topOf(sides.incoming)) };
-  const { content, conflicts } = mergeTexts(input, sides, config, { base: lines.base.rest, current: lines.current.rest, incoming: lines.incoming.rest });
+  const { content, conflicts } = mergeTexts(input, sides, { config, place: TOP }, { base: lines.base.rest, current: lines.current.rest, incoming: lines.incoming.rest });
   const { at, rest } = lines.base, isAtEnd = at === lineCount(rest), taken = lineCount(topOf(sides.base)) - lineCount(rest);
   return { content: confirmation.put(content, chooseConfirmation(sides, lines, chosen), lines, lineEnd(sides)),
     conflicts: mapConflicts(conflicts, line => line < at || isAtEnd ? line : line + taken) };
 }
 
+/** which of the two texts around the items one is, and the list's grammar */
+interface TextPlace { readonly config: OutcomeListConfig; readonly place: typeof TOP | typeof LAST }
+
 /** merge one text of the documents by lines, as every list merges the text around its entries. where that would cut a comment
  * open, whichever version of a clash is taken, the whole text is one clash instead: an item below an open comment is hidden
  * from every reader, and a heading let out of one is an item that nobody wrote. */
-function mergeTexts(input: MergeTextInput, sides: Sides, config: OutcomeListConfig, { base, current, incoming }: Copies<string>): MergeTextResult {
-  const written = (text: string, { newline = "\n" }: OutcomeDocument) => text === "" ? "" : `${text}${newline}`;
+function mergeTexts(input: MergeTextInput, sides: Sides, at: TextPlace, { base, current, incoming }: Copies<string>): MergeTextResult {
+  // a document with no line end takes the others', or its stand-in text would differ from theirs by the line end alone
+  const written = (text: string, { newline = lineEnd(sides) }: OutcomeDocument) => text === "" ? "" : `${text}${newline}`;
   const texts = { ...input, base: written(base, sides.base), current: written(current, sides.current), incoming: written(incoming, sides.incoming) };
   const merged = mergeLines(texts, sides), other = merged.conflicts.length === 0 ? merged : mergeLines({ ...texts, current: texts.incoming, incoming: texts.current }, sides);
-  const isCut = [merged, other].some(({ content }) => !isWhole(content, config)) && isWhole(current, config) && isWhole(incoming, config);
+  const isCut = [merged, other].some(({ content }) => !isWhole(content, at)) && isWhole(current, at) && isWhole(incoming, at);
   return isCut ? { content: current, conflicts: [textConflict(texts)] } : merged;
 }
 
-/** tell whether a text around the items leaves an item below it to be read, and holds none itself */
-function isWhole(text: string, config: OutcomeListConfig): boolean {
-  return outcomeBlocks(`${text}\n\n### Below`, config).filter(({ kind }) => kind === "entry" || kind === "outcome").length === 1;
+/** tell whether a text around the items leaves an item below it to be read, and shows no heading but the last list's own */
+function isWhole(text: string, { config, place }: TextPlace): boolean {
+  const kinds = outcomeBlocks(`${text}\n\n### Below`, config).map(({ kind }) => kind);
+  return kinds.join(" ") === (place === LAST ? "top last-list entry" : "top entry");
 }
 
 /** merge a text by lines, except that blank lines never clash: one stands where both copies left nothing else. the result has
@@ -133,7 +138,7 @@ function mergeLastText(input: MergeTextInput, sides: Sides, config: OutcomeListC
   const has = ({ texts }: OutcomeDocument) => texts.has(LAST), textOf = ({ texts }: OutcomeDocument) => texts.get(LAST) ?? `## ${config.lastList}`;
   if (![sides.base, sides.current, sides.incoming].some(has)) return { content: undefined, conflicts: [] };
   // a document without the list stands in with the bare heading, so that only what is written below it can clash
-  const { content, conflicts } = mergeTexts(input, sides, config, { base: textOf(sides.base), current: textOf(sides.current), incoming: textOf(sides.incoming) });
+  const { content, conflicts } = mergeTexts(input, sides, { config, place: LAST }, { base: textOf(sides.base), current: textOf(sides.current), incoming: textOf(sides.incoming) });
   const stays = hasEntries || conflicts.length > 0 || withoutHeading(content, config.lastList) !== "" || threeWay(has(sides.base), has(sides.current), has(sides.incoming));
   return { content: stays ? content : undefined, conflicts: inLastList(conflicts, input.base, config) };
 }
