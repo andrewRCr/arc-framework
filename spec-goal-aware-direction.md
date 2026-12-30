@@ -65,9 +65,9 @@ relies on it:
    steps until it holds the version a stale save came from. The search a projection refresh makes does the same
    (`readHistoricalBaseContent`).
 
-This design is built on the branch that carries the first two, and merges after `shared-inbox-model` does. The third is
-not built yet. Only § D7.1 needs it, and that part is built last. A fifth change, to how personal records are first
-published, comes before the part that stores the personal document (§ D3.4).
+This design is built on `shared-inbox-model`'s branch, which carries the first three, and merges after that unit does.
+Only § D7.1 needs the third, and that part is built last. A fifth change, to how personal records are first published,
+comes before the part that stores the personal document (§ D3.4).
 
 ## Goals
 
@@ -323,12 +323,14 @@ wrong base can also mark an order that needed no question, which costs one look 
 
 #### D2.4 — Conflicts
 
-Conflicts are kept, shown in the file and settled as the project inbox's are, with one difference: **nothing ARC stores
-for these two documents comes from a line-by-line merge.** Today a save whose entry merge finds a conflict is merged
-again by lines (`mergeCheckoutBase`), as when an editor that was never reloaded saves a second time. That can hide the
-conflict and pass over the rules above. For these two documents the conflict is shown in the file instead, and the
-person settles it. A file that already shows a conflict is still brought up to date by lines
-(`prepareConflictedRefresh`), because its markers hold one item twice.
+Conflicts are kept, shown in the file and settled as the project inbox's are, with one difference: **when a save of one
+of these two documents finds a conflict, ARC does not merge that save again by lines.** For other lists it does
+(`mergeCheckoutBase`), as when an editor that was never reloaded saves a second time, and that can hide the conflict and
+pass over the rules above. Here the conflict is shown in the file instead, and the person settles it.
+
+A file that already shows a conflict is brought up to date by lines, as every other list's is
+(`prepareConflictedRefresh`), because its markers hold one item twice. So while a conflict is open in the file, two
+people's edits to different lines of one entry can combine there.
 
 - **An item in conflict keeps both versions.** The block prints it as conflicted with no state worked out, and session
   start passes over it.
@@ -511,7 +513,7 @@ nobody paused reads Now.
   ready units are in none.
 - **With `--json`,** the result gains `direction`: whether the document is absent, readable or unreadable; its version
   and confirmation; every outcome and entry with its ID, version, place, fields, label and flags; each name with its
-  state; and what no entry names. It is never cut to ten.
+  state; and what no entry names, with the flag on each unit running in no entry. It is never cut to ten.
 - **The personal document is not in this command,** whose output people share. Its owner reads it with
   `arc direction --personal`.
 
@@ -549,7 +551,7 @@ Neither stops anything. The rest of `arc status --project`, the session's start 
 
 #### D4.6 — Flags
 
-A flag stands beside the item it is about and names the command or the edit that fixes it.
+A flag stands beside the item or the unit it is about and names the command or the edit that fixes it.
 
 | What is wrong                                              | What the flag names                              |
 | ---------------------------------------------------------- | ------------------------------------------------ |
@@ -584,8 +586,9 @@ commands have no counterpart for.
 Every command has a `--json` result with a registered schema. `arc inbox` refuses both list names and points to
 `arc direction`. `arc entry split`, and `arc route` with either document as a move's source or destination, are refused
 as unsupported for these lists. **Any message about one of these documents names a next step that works on that
-document.** To read an entry again that is `arc direction`, with `--personal` for the person's own, where the entry
-commands name `arc inbox` today (`changedEntry`).
+document.** To read an entry again that is `arc direction`, where the entry commands name `arc inbox` today
+(`changedEntry`). Each `arc direction` command that takes `--personal` is given it when the document is the person's
+own, wherever this spec writes the command short.
 
 #### D5.1 — Adding
 
@@ -638,9 +641,9 @@ commands name `arc inbox` today (`changedEntry`).
 #### D5.4 — Reading a whole document
 
 `arc direction` prints every outcome and entry as the block does and cuts nothing. It adds the document's version and
-each item's ID and version, which the commands above take. With `--json` it
-returns the same content as the block's `direction`, and also whether the order is due to be confirmed and why (§ D7.1).
-`--personal` reads the person's own document.
+each item's ID and version, which the commands above take. With `--json` it returns the same content as the block's
+`direction`, and also whether the order is due to be confirmed and why (§ D7.1). `--personal` reads the person's own
+document.
 
 #### D5.5 — Confirming
 
@@ -774,8 +777,8 @@ person's own, and skips a document that does not exist:
 
 1. **It runs `arc direction tidy`** and reports what left. It asks nothing.
 2. **It makes each repair that `arc direction check` returned** for a flagged name and reports it.
-3. **It puts every other flagged item to the person in one ask,** each with a recommendation. An outcome with no entry
-   beneath it is among them: is it done?
+3. **It puts every other flag to the person in one ask,** each with a recommendation. An outcome with no entry beneath
+   it is among them: is it done? So is a unit running in no entry: where does it go?
 4. **It asks whether the order still holds,** when `Order confirmed` is 30 days old or more, reads `unconfirmed`, or
    holds no date. It shows the whole order once. On a yes it runs `arc direction confirm` with the version it showed.
    When that refuses because the document changed, it shows the order again.
@@ -823,8 +826,8 @@ capacity stay outside until ARC holds them.
 
 ### Decision records
 
-The change delivers one new decision record, **ADR-059, "Keep direction as an authored order".** It records these
-decisions together, since each rests on the others:
+The change delivers one new decision record, **"Keep direction as an authored order",** numbered when its file is
+written. It records these decisions together, since each rests on the others:
 
 - two documents in one shape as stored records, each on a ref of its own that no build without this design reads, left
   out of the state token, and laid in each checkout only by that checkout's build (§ D1.1, § D3);
@@ -947,8 +950,8 @@ By the project's rule, a change must not add work that grows with a project's hi
 - **What bounds the entries.** Delivered entries leave. Outcomes, entries that name no unit and work that never starts
   leave by a person's act, so their number follows what people write. `PROJECTED_RECORD_MAX_BYTES`, 1 MiB, is the hard
   limit.
-- **An open conflict costs one more read** wherever its document is read or its file is written (`readRecordConflicts`,
-  `readConflicts`), in every row above.
+- **An open conflict costs at most one more read** wherever its document is read or its file is written
+  (`readRecordConflicts`, `readConflicts`), in every row above.
 - **Unit states cost nothing extra.** `arc status --project` already reads the listing they come from, shipped units
   included (`readLifecycleView`). A name that listing lacks is flagged with no lookup.
 - **There is no one-time step.**
@@ -956,8 +959,9 @@ By the project's rule, a change must not add work that grows with a project's hi
   the build brings both counts and the reason to the maintainer first.
 
 **One exception to that rule is accepted.** Each document is one more stored record. Whatever the store does for every
-record, write, sync or publish it does for these two as well, and some of that grows with a project's history, as it
-does for the project inbox. This design adds no such reading of its own. It adds to work that grows in three places:
+record, refresh, write, sync or publish it does for these two as well, and some of that grows with a project's history,
+as it does for the project inbox. That sentence decides what counts, and this design adds no such reading of its own.
+Three cases are worth naming, and they are not a full list:
 
 - **A write to a document,** by a person or by ARC, lists every stored ref, and finished units leave refs behind
   (`readRefTips`). In this repository 665 refs, 449 of them from finished units, took 4 to 5 ms. Editing any other
@@ -1070,7 +1074,7 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
 16. **An item's history** reports each change once, with its date and author, and a sync that only joins two copies
     reports none.
 17. **The reads this design makes do not grow with finished work** in any command of the cost table's first six rows.
-    What the store reads for every record, write, sync or publish is not counted (§ Cost).
+    What the store reads for every record, refresh, write, sync or publish is not counted (§ Cost).
 
 ## Open Questions
 
