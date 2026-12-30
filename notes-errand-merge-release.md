@@ -17,10 +17,9 @@ five decisions replaced it.
   would land replaced it and was dropped in turn (the word's binding, below). The cost of standing alone is that a word
   given with fixes covers the whole change as it then stands, which the ask says.
 - **The word names the head its answer left,** written once the answer is carried out: the commit it released, or the
-  head the ask was about where it released none. Recording the content a gate showed
-  was the stricter option. It closes the gap between an answer and its commit at a gate only, since at an ask for fixes
-  nothing exists yet to record, and it adds a second mechanism and a fresh ask whenever a commit gate changes anything.
-  The gap is stated as a limit.
+  head the ask was about where it released none. Recording the content a gate showed was the stricter option. It closes
+  the gap between an answer and its commit at a gate only, since at an ask for fixes nothing exists yet to record, and
+  it adds a second mechanism and a fresh ask whenever a commit gate changes anything. The gap is stated as a limit.
 - **An ending is written before the person is asked.** Letting an ask that changes nothing leave the word standing was
   simpler and passed five more of the replayed merges, but it reversed the rule that any other stop ends the word, and
   an ask that moves no head would then leave no trace for the merge command to read.
@@ -79,12 +78,12 @@ fields its build does not know. The log's kind manages no fields, so today's par
 (`parseEntryList`), and a build from between the two units' landings would otherwise merge on a word after a later build
 gave the Errand a grant. Stating that as a limit was the alternative; halting costs one refusal with a remedy.
 
-## The word's binding, settled after two reviews
+## The word's binding, as three reviews settled it
 
-Two rules drew a finding at every look of two review loops: what a word covers once the head moves, and what ends it.
-Each repair at the fault added text that the next look faulted, so both were cut back to a shape other tools already
-use. The survey of those tools was read from their documentation and source and not checked line by line, apart from
-Gitea's advisory and Gerrit's classifier.
+Two rules drew a finding at every complete pass of three review loops: what a word covers once the head moves, and what
+ends it. Each repair at the fault added text that the next look faulted, so both were cut back to a shape other tools
+already use. The survey of those tools was read from their documentation and source and not checked line by line, apart
+from Gitea's advisory and Gerrit's classifier.
 
 - **A word binds its exact head.** Carrying a word to a later head that would land the same content, by the comparison
   review makes for an accepted stop, was tried and dropped. That comparison composes a merge, and a host that lands by
@@ -99,25 +98,45 @@ Gitea's advisory and Gerrit's classifier.
   verdict. What the exact head costs is the merge ask after any base merge, which `merge-approval-carry` may take up.
 - **A word lists the endings its writer had read.** An ending that names its word cancels only what its writer had seen,
   so a word given in another clone survives it, and nothing can name a word not yet written. Modelled over the store's
-  own entry merge on eleven cases, that rule gives the wrong answer in seven. A count of endings in place of the list is
-  wrong in three, where an entry is missing or unreadable, and the list in one, where the unseen ending is itself
-  unreadable. So the merge also halts on an entry it cannot read and on a word that lists an ending the log lacks, and
-  then no case merges wrongly. This is the remove-wins shape of a replicated set, and its cost is that words given apart
-  in two clones end each other. A rule that one clone at a time runs the Errand was set aside: a stale clone cannot see
-  the rule it breaks, and a lease needs an issuer the store does not have.
+  own entry merge on thirteen cases, that rule gives the wrong answer in eight. A count of endings in place of the list
+  is wrong in four, and the list in two. The first of the two is an unseen ending that is itself unreadable, so the
+  merge also halts wherever it cannot show a whole read of the log. The second is a word given after its writer read an
+  ending whose ask is still open in another session. The same entries arise where that ask had been answered, so no rule
+  over a log of asks raised tells the two apart.
+- **A word counts in one clone.** For that second case the list is not enough, so a word counts only in the clone that
+  wrote it, and only while every word and ending in the log is that clone's own; anything else takes the merge ask. Run
+  in front of the listed endings over ten cases, the test differs from the list alone in two: it asks where the list
+  merged past the open question, and it asks needlessly where that question had been answered, which is its cost. A form
+  with no list, where the last entry decides, lets a word stand where a later ask is shown before the first answer's
+  word is written; dropping the list would rest on the log's order being the order of its writes, which is not
+  confirmed. No Errand in this project's record was written from two clones: every stored change under its ARC refs
+  names one clone. A lease, under which one clone at a time runs the Errand, was set aside earlier, because a stale
+  clone cannot see the rule it breaks and a lease needs an issuer the store does not have. This test needs neither,
+  since it only reads which clone wrote each entry, and `autonomy-levels` holds a granted Errand to one clone by the
+  same ID. Two sessions in one clone are not told apart, since linked worktrees share the clone's ID, and that case is a
+  stated limit.
 - **An ending before every ask, from the first offer.** With endings naming no word, one rule covers an ask shown before
   a word is written and an ask in a clone that has not read the word. Writing an ending only where a word stands needed
   a second rule for the first case. The merge command writes none: a failed condition brings the merge ask, whose own
   ending ends the word.
-- **One project setting, read from the base branch.** A hold that a person could change without a merge had no home,
+- **The project's settings, read from the base branch.** A hold that a person could change without a merge had no home,
   since project settings are tracked and personal ones are per clone. A switch of each person's own would let no project
   rule the step out, and no tool surveyed has one: GitHub's is a repository setting, off by default, with a person
   arming each pull request, which is what a word is. Reading the base branch's copy settles who may change the setting
   and when a change takes effect, and keeps a change from loosening the path and size settings for its own merge, as
   Mergify, Kodiak and CODEOWNERS read policy from the base. What is not kept is a hold that takes effect with no merge.
+  Turning the step on takes the switch and a named list of paths, an empty one included: with the switch alone, three
+  builders could exclude nothing, wait for a list, or ship one, and paths stopped 24 of the 70 replayed merges. No list
+  ships, since the replay's is this project's own.
 - **Review's settled outcome is the second read.** The review condition named review's closure, which checks that
   findings are disposed and fixes performed and reads no hosted receipts. Today's merge ask has that gap too (project
-  inbox `c6f8af86`). The condition adds review's own measure of a settled response.
+  inbox `c6f8af86`). The condition adds review's own measure of a settled response. It names the closure's verdict, no
+  blocker and a credited look at the head, and describes nothing of how the closure credits one: a description of that
+  reader was faulted at four looks running.
+- **A required check must have run.** The host and today's reader count a skipped or neutral check as passed. The step
+  requires a check so that a machine's result stands where nobody is looking, so at least one required check must have
+  run and succeeded. Here that changes nothing: the one required check runs on every pull request, and passes when the
+  jobs it rolls up succeeded or were skipped.
 
 Two runs back those rules. The replay of the 70 recorded merges was rerun under the exact-head rule, with a base merge
 on the branch ending the word and each merge's paths read from Git: 37 of 70 still merge with no ask. Under 20 of the 37
@@ -151,8 +170,8 @@ This heading holds the draft review's state while it runs, and is cut back to it
 ### Draft review, loop 2, pass 1 of 2 (2026-12-29)
 
 - **Reviewer:** independent, a fresh headless run on a disposable clone at `dc14860f0f`, the base branch's tip, with no
-  session files loaded. It was given the draft, its upstream chain, the project inbox and loop 1's report as that
-  loop's context. It could not read the live inbound list from that clone; the author's own read shows it empty.
+  session files loaded. It was given the draft, its upstream chain, the project inbox and loop 1's report as that loop's
+  context. It could not read the live inbound list from that clone; the author's own read shows it empty.
 - **Kept files,** in the same folder: the prompt, `a647f0e765a56bf4cc95af74fe23c04366f2e62120dfde4ed39f320f94263cad.md`,
   and the report, `fef76ce222e0c006b78e69841941a6b40c53aef00c637fef647fef6044e98268.md`.
 - **Reviewed versions,** kept until the loop ends: the draft,
@@ -162,9 +181,9 @@ This heading holds the draft review's state while it runs, and is cut back to it
   graded 2 critical, 9 major and 1 minor).
 - **Status:** the dispositions are approved, every one a fix tagged as a local correction, with the Success Signal's
   third line reworded and a repository that requires no checks kept out of the merge given ahead. The fixes are folded,
-  and the pass is recorded with both rounds of its fix check.
-Grounding them brought seven corrections that carry the approved fixes out, the main one being that "not required is no
-pass" holds for the checks condition alone, since this repository's host requires no approving review.
+  and the pass is recorded with both rounds of its fix check. Grounding them brought seven corrections that carry the
+  approved fixes out, the main one being that "not required is no pass" holds for the checks condition alone, since this
+  repository's host requires no approving review.
 
 Approved dispositions:
 
@@ -186,8 +205,8 @@ Approved dispositions:
 ### Fix check, round 1 since loop 2's pass 1 (2026-12-29)
 
 - **Reviewer:** independent, a fresh headless run on a disposable clone at `dc14860f0f`, given both versions of the
-  draft and the account of the change, with no session files loaded. The notes were outside it, as they were outside
-  the pass.
+  draft and the account of the change, with no session files loaded. The notes were outside it, as they were outside the
+  pass.
 - **Kept files,** in the same folder: the prompt, `6fe6122eb913a1c212dae8ef4d45c78f7459100ff57deeb325eab0ac8ed25bfc.md`,
   and the report, `62a9db6ab746c97c855b3e5fd22274bd4f53369785bb2aa4e16c14d81b725f9d.md`.
 - **Checked versions,** kept until the loop ends: the draft,
@@ -224,14 +243,14 @@ requests 1451, 1472, 1516, 1528 and 1560.
   `dcf902cfe1be60af61fcd499fa43560f23db89871076a6f40855631fdee2a9fa`, and these notes,
   `fded4fbd28fa0c0b4133cb687f44789daf7f6e8ea6aefebd1d06e7bc052d3c56`.
 - **Result:** 5 findings, all verified at source, none refuted: 4 major and 1 minor, at the reviewer's grades. Three
-  causes have each drawn a material finding in three looks running (the size measure, which request merges, and the
-  list of what the upstream spec must change), and the merge's record has needed design three times. The repairs to
-  the findings-ask rule, the checks condition, the cost rule and the withdrawal limit held.
+  causes have each drawn a material finding in three looks running (the size measure, which request merges, and the list
+  of what the upstream spec must change), and the merge's record has needed design three times. The repairs to the
+  findings-ask rule, the checks condition, the cost rule and the withdrawal limit held.
 - **Status:** the dispositions are approved, every one a fix: F1's as new design, a stated limit, and four local
   corrections. The four places are settled here with no return to shaping, and the halt on an entry a build does not
   know is added. The fixes are folded as a net cut, from 31,331 to 30,938 bytes. The rounds end here, at the recurrence
-stop, and the review's second pass is approved and follows, on a clone at the base branch's tip, `007d0d8893`. Nothing
-the draft cites changed between that tip and `dc14860f0f`.
+  stop, and the review's second pass is approved and follows, on a clone at the base branch's tip, `007d0d8893`. Nothing
+  the draft cites changed between that tip and `dc14860f0f`.
 
 Approved dispositions:
 
@@ -306,5 +325,21 @@ goes ahead while a hosted response awaits its receipts.
   also raised by another order of events. Two more are places where the log as read may not be the whole log, three are
   conditions that leave a result or a default unstated, one is the close entry's promise, and one is an ADR
   disposition's reason.
-- **Status:** the findings are verified and their dispositions are proposed, all eight as fixes, with three choices put
-  to the unit's Owner (F1, F4, F6). Nothing is approved or folded.
+- **Status:** dispositions approved, eight fixes, and folded. A check of the fixes is next, then pass 2.
+- **Corrections made while grounding the fixes:** the review condition names the closure's verdict by its `blockers` and
+  `creditedLook`, with `codeBar` under For the spec; an Errand given a word or shown an ask in two clones is offered no
+  further word; § Planning Continuity, § Scope Boundary and the decision record's list follow the fixes; and what the
+  draft rests on says the replay's path list is this project's own.
+
+Approved dispositions:
+
+| Finding | Grade                    | Cause            | What it found                                                | Approved fix                                                                                                            |
+| ------- | ------------------------ | ---------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| F1      | major, reported critical | `word-ending`    | a word stands past a question still open in a second session | new design: a word counts in one clone, with the list kept; one clone's two sessions and an unfetched entry stay limits |
+| F2      | major                    | `log-read`       | a fetch from a read source reconciles nothing                | new design: the merge goes by the log only on a whole read, and an unreconciled store halts                             |
+| F3      | major                    | `log-read`       | an ID drawn twice sets a withdrawal aside as a conflict      | new design: the same rule, and an open conflict halts                                                                   |
+| F4      | major                    |                  | a skipped or neutral check passes                            | new design: the host's verdict, and one required check run and succeeded                                                |
+| F5      | major                    | `review-records` | the review condition's wording reads two ways                | local correction: name the closure's verdict, with the description under For the spec                                   |
+| F6      | major                    |                  | no behaviour for a switch with no path list                  | new design: the step is on only with both, and no list ships                                                            |
+| F7      | minor, reported major    |                  | the close cannot list an admission it has not read           | local correction: the close names the landing                                                                           |
+| F8      | minor                    |                  | `none` with no qualifying reason                             | local correction: a tactical choice                                                                                     |
