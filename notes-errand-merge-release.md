@@ -24,7 +24,8 @@ five decisions replaced it.
   simpler and passed five more of the replayed merges, but it reversed the rule that any other stop ends the word, and
   an ask that moves no head would then leave no trace for the merge command to read.
 - **Three cases are named:** a release stop neither ends the word nor gives one; a findings ask that carries a ceiling
-  choice can give a new word; a hold is a failed condition.
+  choice can give a new word; a fix committed with no ask moves the head, which leaves the unasked review rounds of a
+  granted Errand to the second step.
 
 Priced against the replay of 70 recorded merges: the five recorded fixes that span more than one commit are in pull
 requests outside the 70, so the binding decisions move no verdict. Writing an ending before every ask sends five of the
@@ -55,8 +56,8 @@ Four more choices, each with what was measured. A word names no pull request, si
 request carries it, and it changes nothing about how the request is identified. Today's merge path identifies it in
 three places (`checkActTarget`, `liveTarget`, `readMerged`), which disagree when a closed request sits beside the open
 one, so the draft states the outcome alone: where identification fails, nothing merges on the word and the word stands.
-The disagreement is there under today's ask too, and is project inbox entry `14115948`. A word from a findings ask takes
-review's settled outcome as its witness, the same read the review condition makes (the word's binding, below). Naming a
+The disagreement is there under today's ask too, and is project inbox entry `14115948`. A word from a findings ask needs
+no witness of its own: the merge's review condition goes by review's closure (the word's binding, below). Naming a
 record for each path was tried first and was faulted in three looks running, since six archived hosted sets with no fix
 hold receipts and no performance record. The checks condition is two reads, that the host requires a check on the base
 branch and that every required check passed, because a green result can come from optional runs where none is required;
