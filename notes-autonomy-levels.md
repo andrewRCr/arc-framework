@@ -427,12 +427,11 @@ Prerequisites) is one of them.
   the merge ask. So the queue's confirmation reads the host, and offers no merge where no check is required or the host
   cannot be read (D2.8, D3.11). These, the path list and the rule on read sources narrow what a merge given with a queue
   reaches, so they are asked as one cut.
-- **A review the host requires and nobody has given yet halts the first step,** and its word stands. One that asked for
-  changes fails the condition. D3.11 names no such halt, so on a merge given with a queue the missing review is a
-  failed condition: it ends that merge and brings the merge ask, which could not go through before the review is given
-  either. Recommended for the amendment: a stall that ends nothing, as D3.11 already treats checks still running (Task
-  5.5.b). It keeps a merge given ahead standing where the spec now ends it, so the ask that carries the amendment names
-  it.
+- **A review the host requires and that is still missing is a failed condition** in both steps, and brings the merge
+  ask. D3.11 already reads that way and needs no change. A wait would never end under the draft lock: the merge command
+  lifts the lock itself (`releaseMergeLock`), and a host may ask for its review only once the request leaves draft. So
+  where a host requires a review, a merge given ahead will seldom go through, and the amendment says so where D3.11
+  states what it does not reach.
 - **The size is counted one way everywhere:** what `resolveChangeStats` counts from the head's merge base with the base
   branch to the head. The merge's own count decides, whatever an ask or a confirmation showed.
 - **The merge command goes by the log only on a whole read, and halts otherwise.** This fetch reconciled the log with
