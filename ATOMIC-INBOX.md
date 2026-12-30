@@ -4706,3 +4706,24 @@ complete pass, so nobody reads the text that the cut left behind.
   it, and a stored approval that no longer applies doesn't block `prepare`.
 - _Scope:_ only branches with complete reviews from before that change. It lapses when the last of them lands.
 - _Captured during:_ `update-merge-base`, bringing `main` in before its complete review.
+
+### `[ ]` **Check that project inbox reviews are keeping up**
+
+- _Created:_ `2026-12-30`
+- _Captured by:_ `andrew`
+- _Kind:_ `Find out`
+- _Area:_ `Errands and inbox`
+- _Waits on:_ `2027-04-30`
+- _Id:_ `8708da93`
+
+If reviews of the project inbox fall behind, people choose work from entries that may no longer be true.
+
+Don't start this before April 30, 2027. Entries come up for review 90 days after someone last answered about them, so
+most of the pool comes due in March 2027.
+
+- _Observation:_ the review of the project inbox was built so that no entry goes unanswered for long. Tests show that
+  it finds the due entries, but only use shows whether people keep up with them.
+- _Approach:_ run `arc inbox project --review --json` and count the entries more than 30 days past their review date.
+  The goal is none. If there are any, say how many and how late, and whether the wait before a review, the number
+  offered at a time or the triage itself should change.
+- _Scope:_ find out and report. A change to the review is its own entry.
