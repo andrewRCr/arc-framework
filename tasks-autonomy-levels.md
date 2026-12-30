@@ -83,21 +83,27 @@ answers for each state D2.3 names.
 - _Goal:_ Any session reads from one list what happened to a run and what the person still owes an answer to, whatever
   has become of the grant.
 
-    - The six entry types are D2.5's. Entries take their IDs from `drawEntryId` and merge by `mergeEntryText`, as an
-      Errand's description does.
+    - The entry types are D2.5's. Each has a strict schema, and the reader takes the entry's one JSON object through
+      the schema its `type` names. `merge-word` gets its schema with the first step of the merge given ahead. Until
+      then it is a type this build does not know.
+    - The kind's registration stays as it is, so the store checks an entry's ID alone. Entries take their IDs from
+      `drawEntryId` and merge by `mergeEntryText`, as an Errand's description does.
     - One reader in `lib/autonomy/` returns every unanswered stop in one fixed order, the provisional decisions still
       owed, the reversals and what was done about each, and whether the log's `change` entries show that the Errand ever
       had a grant.
     - Build `test-first` (one behavior at a time):
-        - each entry type round-trips, one over 2,000 characters is refused, and an entry already written is never
-          changed
+        - each entry type round-trips, one over 2,000 characters as stored is refused, and an entry already written is
+          never changed
+        - an unknown type, an unknown member, a missing one and an entry with no object each read as an entry this
+          build does not know, and another entry can still be added to that log and synced
         - entries added in two clones all survive the merge
         - a stop is owed until an answer names it, and a provisional decision until it is confirmed or reversed
         - stops left open in two clones are both owed after the merge, and an answer to one leaves the other
         - two answers to one question both stand, an end among them ends the grant, and a reversal among them is carried
           out
         - entries with their times shuffled give the same reading
-        - an answer or a plan whose text looks like entry grammar stays text inside its entry
+        - an answer whose text holds an entry's heading and ID, a section heading, a rule and an unclosed comment stays
+          text inside its entry, and the entry after it is still read
         - no checkout has a file for the log, and a write to it marks no file as changed
         - a log that holds only answers is no sign of a grant
         - a change to the grant and its entry land in one batch, and neither lands alone
@@ -302,6 +308,8 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
             - an unanswered stop returns again in any session until it is answered, and two are asked one after the
               other
             - a suspended, conflicted or unreadable grant stops with the choice to resume, replace or end it
+            - a log entry this build does not know stops with the update as its way on and logs nothing, while `note`,
+              `answer` and `set task` still write
             - a released act returns its command and the generation read
             - the text for the person is empty when there is nothing to say
 
@@ -380,6 +388,7 @@ rests on a session's word.
           with the right one again
         - with a held commit's stop and another one open, each takes its answer through `arc autonomy answer`, and the
           commit then goes ahead on the logged one
+        - a log entry this build does not know refuses every act, with a grant or without, and logs no stop
         - the same command goes through after each condition is repaired
         - an act found already admitted writes a second entry with the same target
         - a lost race on the log re-reads and refuses, and never admits twice
