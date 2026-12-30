@@ -44,22 +44,22 @@ random-merge test passes, and every other entry list merges byte for byte as it 
   the other kind of item, then restores deleted ones. So when an outcome's ID stands first on an entry and then on the
   outcome, both get a new one. A restored ID never crosses kinds, because the match compares the heading with its marks.
 
-### `[ ]` **1.3 Merge what items say, and which remain — D2.1**
+### `[x]` **1.3 Merge what items say, and which remain — D2.1**
 
 - _Goal:_ Two changed copies keep every edit and lose no item, and a clash over one item's text is a conflict in that
   item alone.
 
-    - `[ ]` **1.3.a Text and removals**
+    - `[x]` **1.3.a Text and removals**
         - `mergeEntryText` hands this form to `mergeOutcomeText`, which works on a document taken apart by
           `readOutcomeDocument`. An outcome and an entry with one ID stay two items.
         - Blank lines never clash. The last list's heading stays while an entry, its own text or a clash over that text
           needs it, and otherwise goes or comes as one copy changed it.
 
-    - `[ ]` **1.3.b An outcome that comes back**
+    - `[x]` **1.3.b An outcome that comes back**
         - Each entry's outcome is chosen first, and an outcome that an entry then needs is taken whole from the copy that
           still has it.
 
-    - `[ ]` **1.3.c Every other list, unchanged**
+    - `[x]` **1.3.c Every other list, unchanged**
         - `entryConflict` and `mapConflicts` moved to `merge-conflicts.ts`, which both merges use. For one run the merge
           also ran as it was before on every input of another list, over the unit suites, the store suites that merge,
           and random merges for each configuration, and nothing differed.
