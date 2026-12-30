@@ -3,7 +3,7 @@
  *
  * an approval binds the head, the target and the merge method. a design unit's also binds the unit's record, with the
  * lifecycle it shows, and the settlement its checkpoint saved; a delivery's ends on those too, without counting them. a
- * delivery's, and an Errand's, also binds the policy fingerprint its method was resolved under. a merge result counts one
+ * delivery's also binds the policy fingerprint its method was resolved under. a merge result counts one
  * ask where it requires a new merge ask because one of those no longer binds what would land, and zero where it lands,
  * replays or retries under the approval. outside a delivery, a lock that could not be put back counts zero whatever it
  * followed, since the next attempt compares again. a base move alone changes none of them, so it counts zero, unless the
@@ -191,19 +191,26 @@ export function errandApprovalBinding(request: { identity: { generation: string 
   return { generation: request.identity.generation, approvedTarget: request.approvedTarget, mergeMethod: request.mergeMethod };
 }
 
+/** what a method resolved at the merge changes in an Errand's approval, or null where it could not be resolved */
+function errandMethodChanges({ approvedTarget: { repository }, mergeMethod: { method } }: Parameters<typeof errandApprovalBinding>[0],
+  observed: MergeMethodResolveResult): ApprovalBindingMember[] | null {
+  return observed.state === "blocked" && forbidsMethod(observed) ? ["method"]
+    : methodChanges({ method, repository, stackPosition: "non-delivery" }, observed);
+}
+
 /**
  * the count an Errand merge result carries, read from the invalidation it names
  *
  * @param request - the approved request
- * @param invalidation - the reason a new approval is required, with the target and method observed at the merge
+ * @param invalidation - the reason a new approval is required, with the target and method observed at the merge, or the
+ *   member shown to differ where the target it has now was not read
  */
 export function errandApprovalAskedAgain(request: Parameters<typeof errandApprovalBinding>[0], invalidation?: {
-  reason: string; observedTarget: Target | null; observedMethod?: MergeMethodResolveResult;
+  reason: string; observedTarget: Target | null; observedMethod?: MergeMethodResolveResult; shown?: ApprovalBindingMember;
 }) {
-  const { reason, observedTarget, observedMethod } = invalidation ?? { reason: undefined, observedTarget: null };
-  const moved = targetChanges(request.approvedTarget, observedTarget);
-  const method = observedMethod === undefined ? null : methodChanges({ ...request.mergeMethod,
-    repository: request.approvedTarget.repository, stackPosition: "non-delivery" }, observedMethod);
+  const { reason, observedTarget, observedMethod, shown } = invalidation ?? { reason: undefined, observedTarget: null };
+  const moved = shown === undefined ? targetChanges(request.approvedTarget, observedTarget) : [shown];
+  const method = observedMethod === undefined ? null : errandMethodChanges(request, observedMethod);
   const changed = reason === "identity-moved" ? ["target" as const]
     : reason === "target-moved" ? (moved.length > 0 ? moved : ["target" as const])
       : reason === "merge-method-moved"

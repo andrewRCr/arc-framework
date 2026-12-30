@@ -8,8 +8,8 @@ import { composeCanonicalSettlementPlan } from "../../src/scripts/integration/se
 import type { RequiredChecksObservationResult } from "../../src/scripts/review-gate/checks-await.js";
 import type { HostHoldPorts } from "../../src/scripts/review-gate/host-hold.js";
 import type { HostMergeReading } from "../../src/scripts/review-gate/host-merge-verdict.js";
-import { MergeLockTransitionRequestSchema } from "../../src/scripts/review-gate/merge-lock.js";
-import type { MergeMethod } from "../../src/scripts/review-gate/merge-method.js";
+import { holdMergeLock, MergeLockTransitionRequestSchema, releaseMergeLock, type MergeLockPort } from "../../src/scripts/review-gate/merge-lock.js";
+import { resolveMergeMethod, type MergeMethod, type MergeMethodPolicyPort } from "../../src/scripts/review-gate/merge-method.js";
 import { checkReading, hostAnswering } from "./integration-checkpoint.js";
 
 export type Reading = Extract<HostMergeReading, { state: "read" }>;
@@ -135,3 +135,40 @@ export function printed(result: IntegrationMergeResult): { argv: readonly string
   if (result.state !== "blocked") throw new Error(`Expected a stop, not ${JSON.stringify(result)}`);
   return result.remedy;
 }
+
+/** resolve the merge method as the command does, over settings and rules a case can change */
+export function underPolicy({ dependencies }: { dependencies: IntegrationMergeDependencies },
+  readPolicy: MergeMethodPolicyPort["readPolicy"], configured: () => MergeMethod = () => "merge"): void {
+  dependencies.resolveMergeMethod = (repository, stackPosition, baseRef) => resolveMergeMethod(configured(),
+    { resolveRepository: async () => repository, readPolicy }, repository, stackPosition, baseRef);
+}
+
+/** lift and hold the lock as the command does, over the pull request as the host holds it at each step */
+export function realLock({ host, dependencies }: { host: Host; dependencies: IntegrationMergeDependencies },
+  faults: { release?: Partial<MergeLockPort>; hold?: Partial<MergeLockPort> } = {}) {
+  const port: MergeLockPort = {
+    readMergeLock: async () => ({ state: "value", value: "draft" }),
+    resolveRepository: async () => ({ repository: host.repository, defaultBranch: "main" }),
+    resolvePullRequest: async (repository, number) => ({ repository, number, state: host.open ? "open" : "closed",
+      headBranch: target.headRef, headRepository: repository, headSha: host.head, locked: host.locked }),
+    checkReadiness: async asked => ({ schemaVersion: 1, mode: "review-readiness", diagnostics: [], state: "ready", nextAction: "none",
+      payload: { target: asked.target, vehicle: asked.vehicle } }),
+    applyTransition: async ({ transition }) => {
+      host.locked = transition === "hold";
+      if (transition === "release") host.lifts += 1;
+    },
+  };
+  dependencies.releaseLock = async asked => releaseMergeLock(await dependencies.createLockRequest(asked), { ...port, ...faults.release });
+  dependencies.holdLock = async asked => holdMergeLock(await dependencies.createLockRequest(asked), { ...port, ...faults.hold });
+  return port;
+}
+
+/** a readiness answer that finds one thing wrong with the unit */
+export const notReady = (code: string, message: string): Partial<MergeLockPort> => ({ checkReadiness: async asked => {
+  const fact = { code, path: "work-item/meta:example", message };
+  return { schemaVersion: 1, mode: "review-readiness", state: "invalid", nextAction: "stop", diagnostics: [fact],
+    payload: { target: asked.target, vehicle: asked.vehicle, facts: [fact] } };
+} });
+
+/** a read or a call that always fails */
+export const failing = (message: string) => async (): Promise<never> => { throw new Error(message); };

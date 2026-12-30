@@ -4,7 +4,9 @@ import {
   describeLockLeftOff, describeLockRefusal, lockAgainRemedy, lockIsOutOfReach,
 } from "../review-gate/merge-lock-refusal.js";
 import { IntegrationBindingChangedError } from "./binding-changed.js";
-import type { IntegrationFinalPlan, IntegrationMergeDependencies, IntegrationMergeInvalidationReason, IntegrationMergeRequest,
+import type { MergeLockTransitionRequest } from "../review-gate/merge-lock.js";
+import type { CheckpointMovementPlan } from "./checkpoint.js";
+import type { IntegrationMergeDependencies, IntegrationMergeInvalidationReason, IntegrationMergeRequest,
   IntegrationMergeTarget } from "./merge.js";
 import { resultFrame, sendAgainArgv } from "./merge-host.js";
 import { spineRemedy, type SpineRemedy } from "./spine-refusal.js";
@@ -24,7 +26,8 @@ export function describeFailedAttempt(request: IntegrationMergeRequest, failed: 
 }
 
 /** why a final plan says nothing of the merge, where a read failed or two reads disagree, or null where it does say */
-export function unreadPlanDetail(final: IntegrationFinalPlan): string | null {
+export function unreadPlanDetail(final: { readonly status: "available"; readonly plan: CheckpointMovementPlan }
+  | { readonly status: "unavailable"; readonly detail: string }): string | null {
   if (final.status === "unavailable") return final.detail;
   if (final.plan.state !== "blocked" || final.plan.reason !== "unsafe-reconcile") return null;
   return final.plan.detail ?? "The base and the head could not be compared.";
@@ -37,7 +40,18 @@ export function lastReadTarget(approved: IntegrationMergeTarget, observed: Integ
   return same ? { ...approved, headSha: observed.headSha } : approved;
 }
 
-type LockPorts = Pick<IntegrationMergeDependencies, "refreshTarget" | "holdLock" | "createLockRequest" | "hostMerge">;
+/** what puts a draft lock back, for either merge command */
+interface LockPorts extends Pick<IntegrationMergeDependencies, "refreshTarget"> {
+  holdLock(target: IntegrationMergeTarget): ReturnType<IntegrationMergeDependencies["holdLock"]>;
+  createLockRequest(target: IntegrationMergeTarget): Promise<MergeLockTransitionRequest>;
+  readonly hostMerge: Pick<IntegrationMergeDependencies["hostMerge"], "readMergeLock">;
+}
+
+/** a lock that may still be off: what to say of it, and the lock's own request where that could be built */
+interface LockLeftOff {
+  readonly detail: string;
+  readonly lockRequest: MergeLockTransitionRequest | null;
+}
 
 /** whether the project keeps no lock, so none can be left off; a setting that cannot be read leaves that open */
 async function keepsNoLock({ hostMerge }: LockPorts): Promise<boolean> {
@@ -69,18 +83,23 @@ async function holdAgain(dependencies: LockPorts, target: IntegrationMergeTarget
 /**
  * put the draft lock back after an attempt that stopped
  *
- * @param attempt - the merge request, with the ports it runs on
- * @param stopped - what stopped the attempt, with the coordinates its result names and the pull request as last read
- * @returns the result where the lock may still be off, or nothing where it is back or there is none to put back
+ * @param ports - the lock's own steps, and the reads that say where it goes back
+ * @param stopped - what stopped the attempt, and the pull request as last read
+ * @returns what to say where the lock may still be off, or nothing where it is back or there is none to put back
  */
-export async function relockAfterAttempt({ request, dependencies }: { request: IntegrationMergeRequest; dependencies: LockPorts },
-  stopped: { reason: IntegrationMergeInvalidationReason; followed: string; coordinates: object; lastRead: IntegrationMergeTarget }) {
-  const { target, failure: unread } = await readForLock(dependencies, stopped.lastRead);
+export async function relockAfterAttempt(ports: LockPorts,
+  stopped: { followed: string; lastRead: IntegrationMergeTarget }): Promise<LockLeftOff | undefined> {
+  const { target, failure: unread } = await readForLock(ports, stopped.lastRead);
   // without the lock's request only the merge can be named, and it puts the lock back wherever it stops again
-  const lockRequest = await dependencies.createLockRequest(target).catch(() => null);
-  const failure = unread ?? await holdAgain(dependencies, target);
-  if (failure === undefined) return undefined;
-  const detail = describeLockLeftOff({ failure, followed: stopped.followed }).slice(0, 4_096);
+  const lockRequest = await ports.createLockRequest(target).catch(() => null);
+  const failure = unread ?? await holdAgain(ports, target);
+  return failure === undefined ? undefined
+    : { detail: describeLockLeftOff({ failure, followed: stopped.followed }).slice(0, 4_096), lockRequest };
+}
+
+/** the design unit's result where the lock may still be off */
+export function describeUnlockedAttempt(request: IntegrationMergeRequest, { detail, lockRequest }: LockLeftOff,
+  stopped: { reason: IntegrationMergeInvalidationReason; coordinates: object }) {
   return { ...resultFrame(request), state: "blocked", nextAction: "retry", reason: lockRequest === null ? "operation-failed" : "relock-failed",
     detail, coordinates: stopped.coordinates,
     remedy: lockRequest === null ? sendAgainRemedy(request) : lockAgainRemedy(lockRequest, sendAgainArgv(request)),

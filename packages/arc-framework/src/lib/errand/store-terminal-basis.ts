@@ -8,9 +8,12 @@ import type { StoreIdentityDiscovery } from "../locus/store-identities.js";
 import { deserializeTransientIdentityRecord } from "./identity-record.js";
 import type { OrdinaryErrandRecord } from "./identity-transitions.js";
 
-/** the exact record can be absent only under the legacy no-diagnostic admission rule */
+/**
+ * the exact record can be absent only under the legacy no-diagnostic admission rule. `ended` marks a record that was read
+ * and is completed, which no repair or later read undoes.
+ */
 export type StoreTerminalBasis = { kind: "ready"; record: OrdinaryErrandRecord | null }
-  | { kind: "refused"; message: string };
+  | { kind: "refused"; message: string; ended?: true };
 
 /** validate acquisitions independently, then prove only the subject's current claim */
 export async function readStoreTerminalBasis(input: { store: Store; discovery: StoreIdentityDiscovery;
@@ -40,7 +43,8 @@ export function storeTerminalAcquisitionRefusal(discovery: StoreIdentityDiscover
 function validateSubject(saved: StoreRecord, reference: StoreRecord["reference"], subject: { slug: string; claimId: string }): StoreTerminalBasis {
   if (!sameReference(saved.reference, reference) || saved.reference.kind !== "work-item/record"
     || saved.reference.owner.name !== subject.slug || saved.placement?.kind !== "active") {
-    return refused(`Errand ${subject.slug}: its claim does not resolve to the exact active Errand record. Repair that record's identity and placement, then retry.`);
+    return { ...refused(`Errand ${subject.slug}: its claim does not resolve to the exact active Errand record. Repair that record's identity and placement, then retry.`),
+      ...(sameReference(saved.reference, reference) && saved.placement?.kind === "completed" ? { ended: true } : {}) };
   }
   if (saved.conflicts.length > 0) return refused(`Errand ${subject.slug} has unresolved conflicts.${describeRecordConflicts(saved.conflicts)}`);
   const decoded = deserializeTransientIdentityRecord(saved.content, subject.slug);

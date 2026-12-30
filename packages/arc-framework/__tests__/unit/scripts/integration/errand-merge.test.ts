@@ -10,6 +10,9 @@ import { ErrandBaseReconcileInputSchema } from "../../../../src/scripts/integrat
 import { publishedCheckHost, pullRequestRun } from "../../../helpers/github-published-checks.js";
 import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
 import { githubMergeLag } from "../../../helpers/github-merge-lag.js";
+import { allowed } from "../../../helpers/approved-merge.js";
+import { namesNoCheck } from "../../../helpers/host-merge-answers.js";
+import { allowingHost, hostAnswering } from "../../../helpers/integration-checkpoint.js";
 
 import {
   ErrandMergeRequestSchema,
@@ -25,6 +28,7 @@ import { HEAD_CHECKS_UNREPORTED_NOTE, RequiredChecksObservationResultSchema } fr
   "../../../../src/scripts/review-gate/checks-await.js";
 import { composeErrandFinalPlan, createErrandMergeDependencies } from "../../../../src/scripts/integration/errand-merge-composition.js";
 import type { CheckpointMovementPlan } from "../../../../src/scripts/integration/checkpoint.js";
+import { MergeLockTransitionRequestSchema } from "../../../../src/scripts/review-gate/merge-lock.js";
 import { ReviewClosureSchema } from "../../../../src/scripts/review-gate/review-closure-schema.js";
 
 const oid = (character: string): string => character.repeat(40);
@@ -113,6 +117,10 @@ describe("Errand merge contract", () => {
       availabilityCause: null,
       checks: [{ name: "build", state: "pending" }],
       diagnosticFailures: [],
+      verdict: "held",
+      findings: [{ kind: "check-unfinished", check: { name: "build", state: "pending" } }],
+      unread: [],
+      otherRules: [],
       continuation,
     },
     {
@@ -285,6 +293,10 @@ function dependencies(): {
         policyFingerprint: digest("d"),
       }),
       readFinalPlan: async () => directPlan(),
+      hostMerge: allowingHost,
+      createLockRequest: async (target) => MergeLockTransitionRequestSchema.parse({ schemaVersion: 1, treeRoot: "/candidate",
+        target: { repository: target.repository, pullRequest: target.pullRequest, headSha: target.headSha },
+        vehicle: { kind: "errand", slug: identity.slug } }),
       releaseLock: async () => {
         state.held = false;
         return { state: "released", diagnostics: [] };
@@ -544,8 +556,10 @@ describe("Errand merge operation", () => {
       checks: [{ name: "merge-ok", state: "pending" }],
       diagnosticFailures: [{ name: "E2E shard 3", state: "failed" }],
     });
+    // a branch that names no check leaves the pull request's own runs to decide
+    const hostMerge = { ...allowingHost, openPorts: () => hostAnswering(allowed, namesNoCheck) };
 
-    await expect(mergeErrand(request, value)).resolves.toMatchObject({
+    await expect(mergeErrand(request, { ...value, hostMerge })).resolves.toMatchObject({
       state: "awaiting-checks",
       nextAction: "retry",
       reason: "checks-pending",
@@ -564,41 +578,23 @@ describe("Errand merge operation", () => {
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
 
-  it.each([
-    [
-      {
-        schemaVersion: 1,
-        mode: "review-checks-observe",
-        repository: approvedTarget.repository,
-        pullRequest: approvedTarget.pullRequest,
-        headSha: approvedTarget.headSha,
-        state: "failed",
-        nextAction: "stop",
-        checks: [{ name: "build", state: "failed" }],
-      } as const,
-      "checks-failed",
-    ],
-    [
-      {
-        schemaVersion: 1,
-        mode: "review-checks-observe",
-        repository: approvedTarget.repository,
-        pullRequest: approvedTarget.pullRequest,
-        headSha: approvedTarget.headSha,
-        state: "stale-target",
-        nextAction: "stop",
-        actualHeadSha: oid("f"),
-      } as const,
-      "target-moved",
-    ],
-  ])("invalidates %s check evidence before mutation", async (observation, reason) => {
+  it("invalidates a stale head in the check evidence before mutation", async () => {
     const { value, state } = dependencies();
-    value.observeChecks = async () => RequiredChecksObservationResultSchema.parse(observation);
+    value.observeChecks = async () => RequiredChecksObservationResultSchema.parse({
+      schemaVersion: 1,
+      mode: "review-checks-observe",
+      repository: approvedTarget.repository,
+      pullRequest: approvedTarget.pullRequest,
+      headSha: approvedTarget.headSha,
+      state: "stale-target",
+      nextAction: "stop",
+      actualHeadSha: oid("f"),
+    });
 
     await expect(mergeErrand(request, value)).resolves.toMatchObject({
       state: "invalidated",
       nextAction: "request-approval",
-      reason,
+      reason: "target-moved",
       continuation: {
         kind: "terminal-explanation",
         terminalExplanation: expect.stringContaining("fresh approval"),
@@ -625,7 +621,7 @@ describe("Errand merge operation", () => {
       state: "invalidated",
       nextAction: "request-approval",
       reason: "merge-method-moved",
-      approvalAskedAgain: { status: "observed", value: 1, changed: ["method", "policy"] },
+      approvalAskedAgain: { status: "observed", value: 1, changed: ["method"] },
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
@@ -752,11 +748,11 @@ describe("Errand merge operation", () => {
       overlap: { status: "unavailable", reason: "merge-base-failed" },
       coverage: "complete",
       expected: {
-        state: "conflict",
-        nextAction: "stop",
-        reason: "unsafe-reconcile",
+        state: "operation-failed",
+        nextAction: "retry",
+        reason: "drift-observation-failed",
         detail: "Base movement is unknown.",
-        continuation: { kind: "terminal-explanation" },
+        continuation: { kind: "remedy", remedy: { stdin: request } },
       },
     },
   ] as const)("handles $overlap.status overlap with $coverage integration evidence", async ({ overlap, coverage, expected }) => {
@@ -879,7 +875,7 @@ describe("Errand merge operation", () => {
       "terminal-explanation",
     ],
     [
-      { state: "blocked", reason: "unsafe-reconcile", detail: "Integration evidence is incomplete." } as const,
+      { state: "blocked", reason: "base-unrelated", detail: "The base and the head share no history." } as const,
       "conflict",
       "unsafe-reconcile",
       "terminal-explanation",
@@ -1052,7 +1048,7 @@ describe("Errand merge operation", () => {
 
     await expect(mergeErrand(request, value)).resolves.toMatchObject({
       state: "host-refused",
-      nextAction: "stop",
+      nextAction: "retry",
       reason: "host-refused",
       detail: "Configured host policy refused the merge.",
       coordinates: { observedTarget: approvedTarget, observedBaseOid: oid("b") },
@@ -1127,7 +1123,7 @@ describe("Errand merge operation", () => {
       state: "operation-failed",
       nextAction: "retry",
       reason: "drift-observation-failed",
-      detail: "Final coordinate observation failed.",
+      detail: "The host refused the merge. ARC could not plan the merge again: Final coordinate observation failed.",
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 1 });
   });
@@ -1177,7 +1173,7 @@ describe("Errand merge operation", () => {
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 1 });
   });
 
-  it("keeps the planner's refusal after host currentness when exact overlap is unavailable", async () => {
+  it("keeps the approval after host currentness when exact overlap is unavailable", async () => {
     const { value, state } = dependencies();
     const merge = value.mergePinned;
     value.readClosure = async () => ({ blockers: [], retired: [] });
@@ -1207,9 +1203,10 @@ describe("Errand merge operation", () => {
     const result = await mergeErrand(request, value);
     expect(result).toMatchObject({
       state: "operation-failed",
-      reason: "provider-operation-failed",
-      detail: "The host requires the current base, but ARC could not safely merge it in: Base movement is unknown.",
-      continuation: { kind: "terminal-explanation" },
+      nextAction: "retry",
+      reason: "drift-observation-failed",
+      detail: "The host requires the current base. ARC could not plan the merge again: Base movement is unknown.",
+      continuation: { kind: "remedy", remedy: { stdin: request } },
     });
     expect(result).not.toHaveProperty("applicability");
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 1 });
@@ -1217,7 +1214,7 @@ describe("Errand merge operation", () => {
   });
 
   it.each<{ plan: CheckpointMovementPlan; explanation: string }>([
-    { plan: { state: "blocked", reason: "unsafe-reconcile", detail: "Git could not read the base tree." }, explanation: "Git could not read the base tree." },
+    { plan: { state: "blocked", reason: "base-unrelated", detail: "The two share no history." }, explanation: "The two share no history." },
     { plan: { state: "blocked", reason: "conflict", paths: ["a.ts"] }, explanation: "the base or the merge could not be read, the two share no history, or they conflict." },
   ])("says why a base the host requires cannot be merged in when the plan is $plan", async ({ plan, explanation }) => {
     const { value, state } = dependencies();
@@ -1258,14 +1255,15 @@ describe("Errand merge operation", () => {
   it("returns a typed lock failure when the exact hold cannot be released", async () => {
     const { value, state } = dependencies();
     value.releaseLock = async () => ({
-      state: "blocked", diagnostics: [{ code: "stale-head", message: "The pull-request head changed." }],
+      state: "blocked", diagnostics: [{ code: "transition-failed", message: "The release transition failed." }],
     });
 
     await expect(mergeErrand(request, value)).resolves.toMatchObject({
       state: "operation-failed",
-      nextAction: "stop",
+      nextAction: "retry",
       reason: "lock-operation-failed",
-      diagnostics: [{ code: "stale-head", message: "The pull-request head changed." }],
+      detail: "The exact Errand merge lock could not be released.",
+      diagnostics: [{ code: "transition-failed", message: "The release transition failed." }],
       coordinates: { observedTarget: approvedTarget, observedBaseOid: oid("b") },
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
@@ -1280,7 +1278,7 @@ describe("Errand merge operation", () => {
 
     await expect(mergeErrand(request, value)).resolves.toMatchObject({
       state: "operation-failed",
-      nextAction: "stop",
+      nextAction: "retry",
       reason: "lock-operation-failed",
       detail: "The lock transition response was malformed.",
     });
@@ -1297,9 +1295,9 @@ describe("Errand merge operation", () => {
 
     await expect(mergeErrand(request, value)).resolves.toMatchObject({
       state: "operation-failed",
-      nextAction: "stop",
+      nextAction: "retry",
       reason: "lock-operation-failed",
-      detail: expect.stringContaining("could not be re-held"),
+      detail: expect.stringContaining("may still be unlocked"),
       coordinates: { observedTarget: approvedTarget, observedBaseOid: oid("b") },
     });
     expect(state).toEqual({ held: false, merged: false, mergeCalls: 1 });
@@ -1353,14 +1351,15 @@ it.each([
   [null, ["ci-ok"], "awaiting-checks", "pending"], ["pull_request", [], "merged", "green"],
 ] as const)("lets the Errand merge observe %s checks with %j configured before landing", async (event, contexts, state, checks) => {
   const { value, state: effects } = dependencies();
-  const runner = publishedCheckHost({ contexts: [...contexts], runs: () => event === null ? [] : [pullRequestRun({ event })] });
+  const runner = publishedCheckHost({ contexts: [...contexts], runs: () => event === null ? [] : [pullRequestRun({ event })],
+    mergeState: () => state === "merged" ? "clean" : "blocked" });
   const cwd = await mkdtemp(join(tmpdir(), "arc-errand-checks-"));
   onTestFinished(() => rm(cwd, { recursive: true, force: true }));
   await mkdir(join(cwd, ".arc/system"), { recursive: true });
   await writeFile(join(cwd, ".arc/system/arc-config.yml"), "review.checks_await_initial_poll_interval_seconds: 1\n");
   const composed = createErrandMergeDependencies({ cwd, exec: scriptGitExec([]).exec,
     slug: identity.slug, identity: "andrew", hostedRunner: runner });
-  const result = await mergeErrand(request, { ...value, observeChecks: composed.observeChecks });
+  const result = await mergeErrand(request, { ...value, observeChecks: composed.observeChecks, hostMerge: composed.hostMerge });
   expect(result).toMatchObject({
     state, ...(state === "awaiting-checks" ? { reason: "checks-pending", checks: [{ name: "ci-ok", state: "pending" }] } : {}),
   });

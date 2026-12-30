@@ -1,6 +1,6 @@
 /** what a refused merge lock shows, and what a merge says where it could not put the lock back */
 
-import { renderRemedyArgument, spineRemedy } from "../integration/spine-refusal.js";
+import { commandLine, spineRemedy } from "../integration/spine-refusal.js";
 import type { MergeLockTransitionRequest } from "./merge-lock.js";
 
 /** what a lock's refusal reports, its reason first */
@@ -37,8 +37,13 @@ export function describeLockLeftOff({ failure, followed }: { failure: string; fo
   return `${MAY_BE_UNLOCKED} Locking it again failed: ${failure} What stopped the merge before that: ${followed}`;
 }
 
-/** the lock's own command, with the merge to run after it; the lock can be refused where the head moved, which only the merge settles */
-export function lockAgainRemedy(request: MergeLockTransitionRequest, mergeArgv: readonly string[]) {
+/**
+ * the lock's own command, with the merge to run after it. the lock can be refused where the head moved, which only the
+ * merge settles.
+ *
+ * @param mergeInput - what the merge command reads on standard input, where it reads its request there
+ */
+export function lockAgainRemedy(request: MergeLockTransitionRequest, mergeArgv: readonly string[], mergeInput?: unknown) {
   const remedy = spineRemedy(MAY_BE_UNLOCKED, "Lock it again", ["arc", "merge", "lock", "hold", "-"], request);
-  return { ...remedy, text: `${remedy.text} Then run \`${mergeArgv.map(renderRemedyArgument).join(" ")}\`, even if the lock is refused.` };
+  return { ...remedy, text: `${remedy.text} Then run \`${commandLine({ argv: mergeArgv, stdin: mergeInput })}\`, even if the lock is refused.` };
 }

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { composeErrandFinalPlan, createErrandMergeDependencies, selectCurrentErrandMergeIdentity } from
   "../../../../src/scripts/integration/errand-merge-composition.js";
+import { IntegrationBindingChangedError } from "../../../../src/scripts/integration/merge.js";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
 import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
 
@@ -238,9 +239,11 @@ describe("Errand terminal identity composition", () => {
               ...row.checkout, path: "/repo/other",
             } }] }),
       };
-      expect(() => selectCurrentErrandMergeIdentity(ambiguous, "repair")).toThrow(
-        fault === "duplicate" ? "claimed by more than one checkout" : "identity basis is incomplete",
-      );
+      const select = () => selectCurrentErrandMergeIdentity(ambiguous, "repair");
+      expect(select).toThrow(fault === "duplicate" ? "claimed by more than one checkout" : "identity basis is incomplete");
+      // only the second claim shows a change; a basis that is incomplete says nothing of the Errand
+      if (fault === "duplicate") expect(select).toThrow(IntegrationBindingChangedError);
+      else expect(select).not.toThrow(IntegrationBindingChangedError);
     },
   );
 });

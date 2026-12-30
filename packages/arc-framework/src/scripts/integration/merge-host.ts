@@ -40,7 +40,8 @@ type AwaitedChecks = { checks: RequiredCheck[]; diagnosticFailures: RequiredChec
 
 /** the stops that sending the same merge again cannot clear */
 const ENDS_ATTEMPT: ReadonlySet<HeldOutcome["reason"]> = new Set(["host-state-unrecognized", "rebase-unavailable"]);
-const SEND_AGAIN = "To try again, re-run the merge";
+/** what a stopped merge tells the reader to do last */
+export const SEND_AGAIN = "To try again, re-run the merge";
 const NOTHING_FOUND = { findings: [], unread: [], otherRules: [] };
 
 const AWAITED = {
@@ -49,6 +50,12 @@ const AWAITED = {
   unavailable: { reason: "checks-unavailable", invariant: "Required checks must be observable on the exact approved target before merge.",
     correction: "Retry the same checkpoint after host evidence is available" },
 } as const;
+
+/** a message on one line and at a length a result can carry, or what to say where there is none */
+export function boundedDetail(value: unknown, fallback: string): string {
+  const detail = (typeof value === "string" ? value : "").replace(/\s+/gu, " ").trim();
+  return (detail || fallback).slice(0, 4_096);
+}
 
 /** what every result of the merge command opens with */
 export function resultFrame({ workUnit }: IntegrationMergeRequest) {
@@ -80,21 +87,39 @@ export function describeAwaitedChecks({ request, target, baseOid }: { request: I
   };
 }
 
-/** the run behind each failed check whose reading names one */
-function describeFailedRuns(findings: HostHoldFinding[]): string[] {
-  return findings.flatMap(finding => finding.kind === "check-failed" && finding.check.witness !== undefined
+type WorkItem = Parameters<typeof describeHostClearing>[0]["workItem"];
+/** an answer that holds the merge */
+export type HeldAnswer = CheckpointHostAnswer & { outcome: HeldOutcome };
+
+/** the part of an answer that a result carries as it is */
+export function hostEvidence({ verdict, findings, unread, otherRules }: HeldOutcome): HostEvidence {
+  return { verdict, findings, unread, otherRules };
+}
+
+/** whether sending the same merge again cannot help */
+export function endsAttempt({ reason }: HeldOutcome): boolean {
+  return ENDS_ATTEMPT.has(reason);
+}
+
+/** the checks an answer waits for */
+export function unfinishedChecks({ findings }: HeldOutcome): RequiredCheck[] {
+  return findings.flatMap(finding => finding.kind === "check-unfinished" && finding.check !== null ? [finding.check] : []);
+}
+
+/** say which run each failed check failed in, where its reading names one, then what clears the answer */
+export function describeHeldAnswer(answer: HeldAnswer, workItem: WorkItem): string[] {
+  const failedRuns = answer.outcome.findings.flatMap(finding => finding.kind === "check-failed" && finding.check.witness !== undefined
     ? [`${finding.check.name} failed in run ${finding.check.witness.runId}, attempt ${finding.check.witness.attempt}.`] : []);
+  return [...failedRuns, ...describeHostClearing({ ...answer, workItem })];
 }
 
 /** the result for a merge the host does not allow now: it names each finding, what clears it and the same merge to send again */
 export function describeHeldMerge({ request, target, final: { baseOid } }: PlannedMerge,
-  answer: { outcome: HeldOutcome; mergeLock: "draft" | "none" }, checks?: RequiredChecksObservationResult) {
-  const { outcome } = answer;
-  const { verdict, findings, unread, otherRules, detail } = outcome;
-  const evidence = { verdict, findings, unread, otherRules };
+  answer: HeldAnswer, checks?: RequiredChecksObservationResult) {
+  const { outcome } = answer, { detail } = outcome;
+  const evidence = hostEvidence(outcome);
   if (outcome.outcome === "wait") {
-    const unfinished = findings.flatMap(finding => finding.kind === "check-unfinished" && finding.check !== null ? [finding.check] : []);
-    return describeAwaitedChecks({ request, target, baseOid }, { observationKind: "pending", checks: unfinished, diagnosticFailures: [] },
+    return describeAwaitedChecks({ request, target, baseOid }, { observationKind: "pending", checks: unfinishedChecks(outcome), diagnosticFailures: [] },
       detail, evidence);
   }
   if (outcome.reason === "checks-unavailable" && checks?.state === "unavailable") {
@@ -102,36 +127,40 @@ export function describeHeldMerge({ request, target, final: { baseOid } }: Plann
       checks: checks.checks, diagnosticFailures: checks.diagnosticFailures }, checks.detail, evidence);
   }
   return {
-    ...resultFrame(request), state: "blocked", nextAction: ENDS_ATTEMPT.has(outcome.reason) ? "stop" : "retry",
+    ...resultFrame(request), state: "blocked", nextAction: endsAttempt(outcome) ? "stop" : "retry",
     reason: outcome.outcome === "stop" ? outcome.reason : "host-pending", detail,
     coordinates: { approvedTarget: target, observedTarget: target, observedBaseOid: baseOid },
-    remedy: spineRemedy(detail, [...describeFailedRuns(findings), ...describeHostClearing({ ...answer, workItem: "design-unit" }), SEND_AGAIN].join(" "), sendAgainArgv(request)),
+    remedy: spineRemedy(detail, [...describeHeldAnswer(answer, "design-unit"), SEND_AGAIN].join(" "), sendAgainArgv(request)),
     payload: { checkpointHandle: request.checkpointHandle, target, baseOid, ...evidence, detail },
   };
 }
 
+interface RefusalExplanation { evidence: HostEvidence; says: string[]; ends: boolean }
+
 /** what the host's answer says about a merge it refused, beside its own message */
-function explainRefusal({ outcome, mergeLock }: CheckpointHostAnswer): { evidence: HostEvidence; says: string[]; ends: boolean } {
+function explainAnswer({ outcome, mergeLock }: CheckpointHostAnswer, workItem: WorkItem): RefusalExplanation {
   switch (outcome.outcome) {
     case "proceed": return { evidence: { verdict: outcome.verdict, ...NOTHING_FOUND }, says: ["Resolve what the host reported."], ends: false };
     case "reconcile": return { evidence: { verdict: outcome.verdict, ...NOTHING_FOUND }, says: [outcome.detail], ends: false };
     case "target-moved": return { evidence: NOTHING_FOUND, says: [outcome.detail], ends: false };
     case "wait":
     case "stop":
-    case "retry": {
-      const { verdict, findings, unread, otherRules, detail, reason } = outcome;
-      return { evidence: { verdict, findings, unread, otherRules }, ends: ENDS_ATTEMPT.has(reason),
-        says: [detail, ...describeFailedRuns(findings), ...describeHostClearing({ outcome, mergeLock, workItem: "design-unit" })] };
-    }
+    case "retry": return { evidence: hostEvidence(outcome), ends: endsAttempt(outcome),
+      says: [outcome.detail, ...describeHeldAnswer({ outcome, mergeLock }, workItem)] };
   }
+}
+
+/** ask the host once more about a merge it refused, and say what explains that or why it could not be asked */
+export async function explainRefusal(ask: () => Promise<CheckpointHostAnswer>, workItem: WorkItem): Promise<RefusalExplanation> {
+  const { value: answer, unread } = await readForHold("the host's verdict", ask);
+  return answer === null ? { evidence: { ...NOTHING_FOUND, unread }, says: unread, ends: false } : explainAnswer(answer, workItem);
 }
 
 /** the result for a merge the host refused with nothing moved: its own message, explained by one more read of its verdict */
 export async function describeRefusedMerge(merge: PlannedMerge, refused: { detail: string; observation: CheckpointMovementObservation;
   acceptedRisk?: AcceptedReviewRisk }, port: MergeHostPort) {
   const { request, target, final: { baseOid } } = merge;
-  const { value: answer, unread } = await readForHold("the host's verdict", () => readMergeHost(merge, { lockLifted: false }, port));
-  const { evidence, says, ends } = answer === null ? { evidence: { ...NOTHING_FOUND, unread }, says: unread, ends: false } : explainRefusal(answer);
+  const { evidence, says, ends } = await explainRefusal(() => readMergeHost(merge, { lockLifted: false }, port), "design-unit");
   const { detail, observation, acceptedRisk } = refused;
   return {
     ...resultFrame(request), state: "blocked", nextAction: ends ? "stop" : "retry", reason: "host-refused", detail,

@@ -41,9 +41,9 @@ import {
 } from "./spine-refusal.js";
 import type { SettlementExecutionResult } from "./settlement-execution.js";
 import { BEHIND_HEAD_PLAN, CHECKPOINT_HOST_REASONS, CheckpointHostEvidenceSchema, observeBehindHead } from "./checkpoint-host-merge.js";
-import { describeAwaitedChecks, describeHeldMerge, describeMovedTarget, describeRefusedMerge, readMergeHost, resultFrame,
+import { boundedDetail, describeAwaitedChecks, describeHeldMerge, describeMovedTarget, describeRefusedMerge, readMergeHost, resultFrame,
   type MergeHostPort, type PlannedMerge } from "./merge-host.js";
-import { describeFailedAttempt, lastReadTarget, relockAfterAttempt, unreadPlanDetail } from "./merge-approval-kept.js";
+import { describeFailedAttempt, describeUnlockedAttempt, lastReadTarget, relockAfterAttempt, unreadPlanDetail } from "./merge-approval-kept.js";
 import { approvalAskedAgain, forbidsMethod, INTEGRATE_MERGE_PRODUCER, integrationApprovalAskedAgain,
   IntegrationApprovalAskedAgainSchema } from "./merge-approval-measure.js";
 import { describeLockRefusal, lockRefusalChange, type LockDiagnostics } from "../review-gate/merge-lock-refusal.js";
@@ -547,11 +547,6 @@ export function mergeOperationRefusal(workUnit: string, failure: string | Frontl
   });
 }
 
-function boundedDetail(value: unknown, fallback: string): string {
-  const detail = (typeof value === "string" ? value : "").replace(/\s+/gu, " ").trim();
-  return (detail || fallback).slice(0, 4_096);
-}
-
 /** say why a base the host requires was not merged in, giving the recorded reason when there is one */
 function unmergedBaseExplanation(final: IntegrationFinalPlan): string {
   if (final.status === "unavailable") {
@@ -721,9 +716,10 @@ async function restoreIntegrationMergeLock(attempt: MergeAttempt, reason: Integr
 Promise<IntegrationMergeResult | undefined> {
   if (!attempt.outsideDelivery || target === undefined) return restoreDeliveryLock(attempt, reason, payload, target);
   const coordinates = mergeCoordinates(target, payload);
-  const leftOff = await relockAfterAttempt(attempt, { reason, followed: invalidationDetail(reason, payload), coordinates,
+  const leftOff = await relockAfterAttempt(attempt.dependencies, { followed: invalidationDetail(reason, payload),
     lastRead: lastRead ?? lastReadTarget(target, coordinates.observedTarget) });
-  return leftOff === undefined ? undefined : IntegrationMergeResultSchema.parse(leftOff);
+  return leftOff === undefined ? undefined
+    : IntegrationMergeResultSchema.parse(describeUnlockedAttempt(attempt.request, leftOff, { reason, coordinates }));
 }
 
 /** put the lock back for a delivery, or before the checkpoint says which it is; a lock left off then stops the merge */

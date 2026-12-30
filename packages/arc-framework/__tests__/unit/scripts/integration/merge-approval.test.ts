@@ -5,13 +5,11 @@ import { composeIntegrationFinalPlan } from "../../../../src/scripts/integration
 import {
   IntegrationBindingChangedError, IntegrationMergeResultSchema, type IntegrationMergeDependencies, type IntegrationMergeResult,
 } from "../../../../src/scripts/integration/merge.js";
-import {
-  holdMergeLock, MergeLockTransitionRequestSchema, releaseMergeLock, type MergeLockPort,
-} from "../../../../src/scripts/review-gate/merge-lock.js";
-import { resolveMergeMethod, type MergeMethod, type MergeMethodPolicyPort } from "../../../../src/scripts/review-gate/merge-method.js";
+import { holdMergeLock, MergeLockTransitionRequestSchema, type MergeLockPort } from "../../../../src/scripts/review-gate/merge-lock.js";
+import type { MergeMethod } from "../../../../src/scripts/review-gate/merge-method.js";
 import type { GitMergeFeasibility } from "../../../../src/lib/git/index.js";
-import { again, allowed, approvedUnit, BASE, checkpointHandle, HEAD, noNewApproval, oid, planned, printed, target,
-  type Arranged, type Host } from "../../../helpers/approved-merge.js";
+import { again, allowed, approvedUnit, BASE, checkpointHandle, failing, HEAD, noNewApproval, notReady, oid, planned, printed, realLock,
+  target, underPolicy, type Arranged, type Host } from "../../../helpers/approved-merge.js";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../../helpers/schema-assertion.js";
 
 type Unit = ReturnType<typeof approvedUnit>;
@@ -40,40 +38,6 @@ function planning(plan: Awaited<ReturnType<IntegrationMergeDependencies["readFin
     dependencies.readFinalPlan = async (...asked) => fault.on ? plan : read(...asked);
   };
 }
-
-/** resolve the merge method as the command does, over settings and rules a case can change */
-function underPolicy({ dependencies }: Unit, readPolicy: MergeMethodPolicyPort["readPolicy"], configured: () => MergeMethod = () => "merge"): void {
-  dependencies.resolveMergeMethod = (repository, stackPosition, baseRef) => resolveMergeMethod(configured(),
-    { resolveRepository: async () => repository, readPolicy }, repository, stackPosition, baseRef);
-}
-
-/** lift and hold the lock as the command does, over the pull request as the host holds it at each step */
-function realLock({ host, dependencies }: Unit, faults: { release?: Partial<MergeLockPort>; hold?: Partial<MergeLockPort> } = {}) {
-  const port: MergeLockPort = {
-    readMergeLock: async () => ({ state: "value", value: "draft" }),
-    resolveRepository: async () => ({ repository: host.repository, defaultBranch: "main" }),
-    resolvePullRequest: async (repository, number) => ({ repository, number, state: host.open ? "open" : "closed",
-      headBranch: target.headRef, headRepository: repository, headSha: host.head, locked: host.locked }),
-    checkReadiness: async asked => ({ schemaVersion: 1, mode: "review-readiness", diagnostics: [], state: "ready", nextAction: "none",
-      payload: { target: asked.target, vehicle: asked.vehicle } }),
-    applyTransition: async ({ transition }) => {
-      host.locked = transition === "hold";
-      if (transition === "release") host.lifts += 1;
-    },
-  };
-  dependencies.releaseLock = async asked => releaseMergeLock(await dependencies.createLockRequest(asked), { ...port, ...faults.release });
-  dependencies.holdLock = async asked => holdMergeLock(await dependencies.createLockRequest(asked), { ...port, ...faults.hold });
-  return port;
-}
-
-/** a readiness answer that finds one thing wrong with the unit */
-const notReady = (code: string, message: string): Partial<MergeLockPort> => ({ checkReadiness: async asked => {
-  const fact = { code, path: "work-item/meta:example", message };
-  return { schemaVersion: 1, mode: "review-readiness", state: "invalid", nextAction: "stop", diagnostics: [fact],
-    payload: { target: asked.target, vehicle: asked.vehicle, facts: [fact] } };
-} });
-
-const failing = (message: string) => async (): Promise<never> => { throw new Error(message); };
 
 interface Row {
   name: string;

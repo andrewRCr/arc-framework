@@ -65,8 +65,13 @@ const runs = fs.existsSync(runsFile) ? JSON.parse(fs.readFileSync(runsFile, "utf
   pull_requests: [{ number: ${pull}, head: { sha: head }, base: { repo: { id: 49 } } }], ...run,
 })) : null;
 if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
+else if (command === "pr ready" && args.includes("--undo") && process.env.ARC_TEST_HOST_REFUSE_HOLD === "1") {
+  console.error("gh: Converting to a draft failed (HTTP 502)");
+  process.exitCode = 1;
+}
 else if (command === "pr ready") {
-  if (hold) fs.writeFileSync(holdFile, JSON.stringify({ ...hold, pull: { ...hold.pull, draft: args.includes("--undo") } }));
+  const draft = args.includes("--undo"), next = draft ? hold : hold?.onReady ?? hold;
+  if (next) fs.writeFileSync(holdFile, JSON.stringify({ ...next, pull: { ...next.pull, draft } }));
 }
 else if (command === "pr close") fs.writeFileSync(${JSON.stringify(join(bin, "closed"))}, "");
 else if (command === "pr list") {
@@ -132,8 +137,9 @@ else { console.error("Unexpected host invocation:", ...args); process.exitCode =
     open: () => writeFile(join(bin, "open"), ""),
     /** set the pull request's own runs at its current head, where an empty list is a project whose runs never report */
     reportRuns: (runs: Record<string, unknown>[]) => writeFile(join(bin, "runs.json"), JSON.stringify(runs)),
-    /** hold the merge as GitHub does, until the next hold or a release of the draft replaces what it answers */
-    hold: (hold: MergeHold) => writeFile(join(bin, "hold.json"), JSON.stringify(heldMerge(hold))),
+    /** hold the merge as GitHub does, until the next hold replaces what it answers, or `onReady` does as the draft comes off */
+    hold: (hold: MergeHold, onReady?: MergeHold) => writeFile(join(bin, "hold.json"),
+      JSON.stringify({ ...heldMerge(hold), ...(onReady === undefined ? {} : { onReady: heldMerge(onReady) }) })),
     close: () => writeFile(join(bin, "closed"), ""),
     attempts: () => readFile(join(bin, "merge-attempts"), "utf8").then(value => value.trim().split("\n"), () => []),
     merges: () => readFile(join(bin, "merge-calls"), "utf8").then(value => value.trim().split("\n"), () => []),

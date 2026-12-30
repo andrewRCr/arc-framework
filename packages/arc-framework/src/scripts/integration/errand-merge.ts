@@ -21,7 +21,10 @@ import { ReviewCommandDiagnosticSchema } from "../review-gate/core/review-comman
 import { ReviewClosureSchema, standingAcceptedRisk, type ReviewClosure } from "../review-gate/review-closure-schema.js";
 import { AcceptedReviewRiskSchema, type AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import type { MergeLockReleaseEnvelope } from "../review-gate/merge-lock-command-envelope.js";
-import type { MergeMethodResolveResult } from "../review-gate/merge-method.js";
+import { describeLockRefusal, lockAgainRemedy, lockRefusalChange, type LockDiagnostics } from "../review-gate/merge-lock-refusal.js";
+import type { MergeLockTransitionRequest } from "../review-gate/merge-lock.js";
+import type { MergeMethod, MergeMethodResolveResult } from "../review-gate/merge-method.js";
+import { BEHIND_HEAD_PLAN, CheckpointHostEvidenceSchema, type CheckpointHostMergePort } from "./checkpoint-host-merge.js";
 import { CheckpointMovementObservationSchema, type CheckpointMovementObservation, type CheckpointMovementPlan } from "./checkpoint.js";
 import {
   IntegrationBindingChangedError,
@@ -29,10 +32,16 @@ import {
   type IntegrationMergeTarget,
   type PinnedMergeResult,
 } from "./merge.js";
-import { SpineRemedySchema, spineRemedy } from "./spine-refusal.js";
+import {
+  askErrandHost, describeHeldErrandMerge, describeRefusedErrandMerge, errandMergeArgv, errandResultFrame, exactRetry,
+  type PlannedErrandMerge,
+} from "./errand-merge-host.js";
+import { relockAfterAttempt, unreadPlanDetail } from "./merge-approval-kept.js";
+import { boundedDetail, describeMovedTarget } from "./merge-host.js";
+import { SpineRemedySchema, spineRemedy, type SpineRemedy } from "./spine-refusal.js";
 import type { ReconcilePlan } from "../base/reconcile-measure.js";
 import { approvalAskedAgain, ERRAND_MERGE_PRODUCER, ErrandApprovalAskedAgainSchema, errandApprovalAskedAgain,
-  errandApprovalBinding } from "./merge-approval-measure.js";
+  errandApprovalBinding, forbidsMethod, type ApprovalBindingMember } from "./merge-approval-measure.js";
 
 const DigestSchema = CanonicalDigestSchema;
 const ErrandMergeIdentitySchema = z.strictObject({
@@ -95,6 +104,11 @@ const nonSuccess = {
   coordinates,
   continuation,
 };
+const HostEvidenceSchema = CheckpointHostEvidenceSchema.omit({ detail: true });
+/** the host's answer, where a result always follows one */
+const hostEvidence = HostEvidenceSchema.shape;
+/** the host's answer, where a result can also follow a plan that never asked for one */
+const hostEvidenceWhereRead = HostEvidenceSchema.partial().shape;
 
 /** the merged generation's close, run by the merge for exactly the generation it landed */
 const ErrandCloseStateSchema = z.discriminatedUnion("state", [
@@ -118,6 +132,7 @@ export const ErrandMergeResultSchema = z.discriminatedUnion("state", [
   ]),
   z.strictObject({
     ...nonSuccess,
+    ...hostEvidence,
     state: z.literal("awaiting-checks"),
     nextAction: z.literal("retry"),
     reason: z.enum(["checks-pending", "checks-unavailable"]),
@@ -144,16 +159,24 @@ export const ErrandMergeResultSchema = z.discriminatedUnion("state", [
     reason: z.enum(["substantive-conflict", "unsafe-reconcile"]),
     paths: z.array(z.string().trim().min(1)),
   }),
+  z.discriminatedUnion("nextAction", [
+    z.strictObject({ ...nonSuccess, ...hostEvidence, state: z.literal("host-rules-unmet"), nextAction: z.literal("retry"),
+      reason: z.enum(["host-rules-unmet", "checks-failed", "pull-request-draft"]) }),
+    z.strictObject({ ...nonSuccess, ...hostEvidence, state: z.literal("host-rules-unmet"), nextAction: z.literal("stop"),
+      reason: z.enum(["host-state-unrecognized", "rebase-unavailable"]) }),
+  ]),
   z.strictObject({
     ...nonSuccess,
+    ...hostEvidenceWhereRead,
     state: z.literal("host-pending"),
     nextAction: z.literal("retry"),
     reason: z.literal("host-admission-unresolved"),
   }),
   z.strictObject({
     ...nonSuccess,
+    ...hostEvidenceWhereRead,
     state: z.literal("host-refused"),
-    nextAction: z.literal("stop"),
+    nextAction: z.enum(["retry", "stop"]),
     reason: z.literal("host-refused"),
     acceptedRisk: AcceptedReviewRiskSchema.optional(),
   }),
@@ -165,7 +188,6 @@ export const ErrandMergeResultSchema = z.discriminatedUnion("state", [
       "identity-moved",
       "target-moved",
       "base-moved",
-      "checks-failed",
       "merge-method-moved",
     ]),
   }),
@@ -205,6 +227,8 @@ export const ErrandMergeResultSchema = z.discriminatedUnion("state", [
   }),
 ]);
 export type ErrandMergeResult = z.infer<typeof ErrandMergeResultSchema>;
+/** a result that says what stopped the merge */
+type ErrandMergeStop = Exclude<ErrandMergeResult, { state: "merged" }>;
 
 export type ErrandMergeFinalPlan =
   | {
@@ -240,8 +264,12 @@ export interface ErrandMergeDependencies {
     admissionOverride?: { readonly state: "base-currentness-required" | "refused"; readonly detail: string },
   ): Promise<ErrandMergeFinalPlan>;
   readClosure(identity: ErrandMergeRequest["identity"], target: IntegrationMergeTarget, baseTipSha: string): Promise<ReviewClosure | undefined>;
+  /** the host's own answer on the merge, read last before it is sent */
+  readonly hostMerge: CheckpointHostMergePort;
   releaseLock(target: IntegrationMergeTarget, identity: ErrandMergeRequest["identity"]): Promise<LockReleaseResult>;
-  holdLock(target: IntegrationMergeTarget): Promise<{ state: string }>;
+  holdLock(target: IntegrationMergeTarget): Promise<{ readonly state: string; readonly diagnostics?: LockDiagnostics }>;
+  /** the request that `arc merge lock hold` reads for this target */
+  createLockRequest(target: IntegrationMergeTarget): Promise<MergeLockTransitionRequest>;
   /**
    * close exactly this generation once its head landed, taking the merge's confirmed answer as the host's; absent where
    * the caller closes apart
@@ -258,22 +286,6 @@ export interface ErrandMergeDependencies {
 
 type LockReleaseResult = Pick<MergeLockReleaseEnvelope, "state" | "diagnostics">;
 
-function exactRetry(
-  request: ErrandMergeRequest,
-  invariant: string,
-  correction: string,
-): z.infer<typeof continuation> {
-  return {
-    kind: "remedy",
-    remedy: spineRemedy(
-      invariant,
-      correction,
-      ["arc", "errand", "merge", request.identity.slug, "-", "--json"],
-      request,
-    ),
-  };
-}
-
 /**
  * Name what clears a host refusal, keyed on its typed condition when the observation carries one. A correction that
  * moves the head leaves the approved request stale, so only an unchanged head retries it.
@@ -281,6 +293,13 @@ function exactRetry(
 function hostRefusalCorrection(admission: ChangeRequestMergeObservation): string {
   return `${hostAdmissionRefusalCorrection(admission) ?? "Resolve the refusal"}, then retry the same approved request `
     + "if the head is unchanged, or compose a new request and obtain fresh approval if the correction moved it";
+}
+
+/** check a stop against the result schema */
+function parseStop(stop: object): ErrandMergeStop {
+  const result = ErrandMergeResultSchema.parse(stop);
+  if (result.state === "merged") throw new Error("Invalid Errand merge stop projection.");
+  return result;
 }
 
 function failureDetail(error: unknown): string {
@@ -299,7 +318,7 @@ async function closeMergedGeneration(request: ErrandMergeRequest, providerMergeI
   dependencies: ErrandMergeDependencies, confirmationDetail?: string): Promise<z.infer<typeof ErrandCloseStateSchema> | undefined> {
   if (dependencies.closeGeneration === undefined) return undefined;
   const retry = (invariant: string, correction: string) => spineRemedy(invariant, correction,
-    ["arc", "errand", "merge", request.identity.slug, "-", "--json"], request);
+    errandMergeArgv(request), request);
   const landing = CommitShaSchema.safeParse(providerMergeId);
   if (!landing.success) {
     if (await dependencies.readGenerationClosed?.(request.identity).catch(() => false)) return { state: "closed", outcome: "idempotent" };
@@ -350,21 +369,18 @@ function invalidatedResult(
   detail: string,
   observedTarget: IntegrationMergeTarget | null,
   observedBaseOid: string | null,
-  observedMethod?: MergeMethodResolveResult,
+  shows: { observedMethod?: MergeMethodResolveResult; shown?: ApprovalBindingMember; remedy?: SpineRemedy } = {},
 ): Extract<ErrandMergeResult, { state: "invalidated" }> {
+  const { observedMethod, shown, remedy } = shows;
   const result = ErrandMergeResultSchema.parse({
-    approvalAskedAgain: errandApprovalAskedAgain(request, { reason, observedTarget, observedMethod }),
-    schemaVersion: 1,
-    mode: "errand-merge",
+    ...errandResultFrame(request),
+    approvalAskedAgain: errandApprovalAskedAgain(request, { reason, observedTarget, observedMethod, shown }),
     state: "invalidated",
     nextAction: "request-approval",
     reason,
     detail,
-    identity: request.identity,
-    approvedTarget: request.approvedTarget,
-    lane: request.lane,
     coordinates: { observedTarget, observedBaseOid },
-    continuation: {
+    continuation: remedy !== undefined ? { kind: "remedy", remedy } : {
       kind: "terminal-explanation",
       terminalExplanation: "Recompose the exact Errand merge request and obtain fresh approval.",
     },
@@ -373,58 +389,50 @@ function invalidatedResult(
   return result;
 }
 
-function canRetryLockRelease(diagnostics: LockReleaseResult["diagnostics"]): boolean {
-  const blockers = diagnostics.filter(({ code }) => code !== "readiness-failed");
-  return blockers.length > 0
-    && blockers.every(({ code }) => code === "errand-branch-mismatch" || code === "errand-record-conflict");
-}
-
+/** the result for a step that failed without showing a change, which the same request can run again unless it says to stop */
 function operationFailedResult(
   request: ErrandMergeRequest,
   reason: Extract<ErrandMergeResult, { state: "operation-failed" }>["reason"],
   detail: string,
   observedTarget: IntegrationMergeTarget | null,
   observedBaseOid: string | null,
-  nextAction: "retry" | "stop" = "retry",
-  diagnostics?: LockReleaseResult["diagnostics"],
+  { nextAction = "retry", diagnostics, remedy }: { nextAction?: "retry" | "stop"; diagnostics?: LockReleaseResult["diagnostics"];
+    remedy?: SpineRemedy } = {},
 ): Extract<ErrandMergeResult, { state: "operation-failed" }> {
   const correction = diagnostics?.some(({ code }) => code === "errand-branch-mismatch")
     ? "Correct the Errand's project branch link, then retry the exact approved request"
     : "Resolve the reported failure, then retry the exact approved request";
+  const retry = remedy !== undefined ? { kind: "remedy", remedy } : exactRetry(
+    request,
+    "The exact Errand merge attempt remains observable and retryable after an operational failure.",
+    correction,
+  );
   const result = ErrandMergeResultSchema.parse({
-    schemaVersion: 1,
-    mode: "errand-merge",
+    ...errandResultFrame(request),
     state: "operation-failed",
     nextAction,
     reason,
     detail,
     ...(diagnostics === undefined ? {} : { diagnostics }),
-    identity: request.identity,
-    approvedTarget: request.approvedTarget,
-    lane: request.lane,
     coordinates: { observedTarget, observedBaseOid },
-    continuation: nextAction === "retry"
-      ? exactRetry(
-          request,
-          "The exact Errand merge attempt remains observable and retryable after an operational failure.",
-          correction,
-        )
-      : {
-          kind: "terminal-explanation",
-          terminalExplanation: "Resolve the reported operational failure before requesting fresh approval.",
-        },
+    continuation: nextAction === "retry" ? retry : {
+      kind: "terminal-explanation",
+      terminalExplanation: "Resolve the reported operational failure before requesting fresh approval.",
+    },
   });
   if (result.state !== "operation-failed") throw new Error("Invalid Errand merge failure projection.");
   return result;
 }
 
+/** the result for a read that threw: a change where the read shows one, and otherwise a failure the approval outlives */
 function observationFailureResult(
   request: ErrandMergeRequest,
   error: unknown,
-  reason: "identity-observation-failed" | "provider-operation-failed",
+  reason: Extract<ErrandMergeResult, { state: "operation-failed" }>["reason"],
   target: IntegrationMergeTarget | null,
   baseOid: string | null,
-): ErrandMergeResult {
+  describe: (failure: string) => string = failure => failure,
+): ErrandMergeStop {
   if (error instanceof IntegrationBindingChangedError) {
     return invalidatedResult(
       request,
@@ -434,7 +442,7 @@ function observationFailureResult(
       baseOid,
     );
   }
-  return operationFailedResult(request, reason, failureDetail(error), target, baseOid);
+  return operationFailedResult(request, reason, describe(failureDetail(error)), target, baseOid);
 }
 
 /** Compose a typed adapter-boundary failure for one otherwise valid exact request. */
@@ -448,22 +456,38 @@ export function errandMergeOperationRefusal(
       { unavailable: "The merge stopped before it compared the approved binding." }) };
 }
 
+/** whether everything a final plan observed is of this target, at whichever base */
+function finalPlanCovers({ target: planned, observation: { feasibility, admission } }: Extract<ErrandMergeFinalPlan, { status: "available" }>,
+  target: IntegrationMergeTarget): boolean {
+  return planned.repository.toLowerCase() === target.repository.toLowerCase()
+    && planned.pullRequest === target.pullRequest
+    && planned.baseRef === target.baseRef
+    && planned.headRef === target.headRef
+    && planned.headSha === target.headSha
+    && feasibility.head === target.headSha
+    && admission.repository.toLowerCase() === target.repository.toLowerCase()
+    && admission.changeRequest === target.pullRequest
+    && admission.head === target.headSha;
+}
+
 /** whether a final plan and everything it observed describe exactly this target */
 export function finalPlanIsExact(
   final: Extract<ErrandMergeFinalPlan, { status: "available" }>,
   target: IntegrationMergeTarget,
 ): boolean {
-  return final.target.repository.toLowerCase() === target.repository.toLowerCase()
-    && final.target.pullRequest === target.pullRequest
-    && final.target.baseRef === target.baseRef
-    && final.target.headRef === target.headRef
-    && final.target.headSha === target.headSha
+  return finalPlanCovers(final, target)
     && final.observation.feasibility.base === final.baseOid
-    && final.observation.feasibility.head === target.headSha
-    && final.observation.admission.repository.toLowerCase() === target.repository.toLowerCase()
-    && final.observation.admission.changeRequest === target.pullRequest
-    && final.observation.admission.base === final.baseOid
-    && final.observation.admission.head === target.headSha;
+    && final.observation.admission.base === final.baseOid;
+}
+
+/** put the draft lock back after an attempt that stopped, or return the result where it may still be off */
+async function relock(request: ErrandMergeRequest, dependencies: ErrandMergeDependencies, target: IntegrationMergeTarget, baseOid: string | null,
+  stopped: { detail: string; diagnostics?: LockReleaseResult["diagnostics"] }): Promise<ErrandMergeStop | undefined> {
+  const leftOff = await relockAfterAttempt(dependencies, { followed: stopped.detail, lastRead: target });
+  if (leftOff === undefined) return undefined;
+  const { detail, lockRequest } = leftOff;
+  return operationFailedResult(request, "lock-operation-failed", detail, target, baseOid, { diagnostics: stopped.diagnostics,
+    remedy: lockRequest === null ? undefined : lockAgainRemedy(lockRequest, errandMergeArgv(request), request) });
 }
 
 async function withReheldTarget(
@@ -471,26 +495,10 @@ async function withReheldTarget(
   dependencies: ErrandMergeDependencies,
   target: IntegrationMergeTarget,
   baseOid: string | null,
-  result: ErrandMergeResult,
-): Promise<ErrandMergeResult> {
-  try {
-    const hold = await dependencies.holdLock(target);
-    if (hold.state !== "held" && hold.state !== "no-lock") {
-      throw new Error(`Merge-lock hold returned '${hold.state}'.`);
-    }
-    return result;
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    return operationFailedResult(
-      request,
-      "lock-operation-failed",
-      `The exact target could not be re-held after ${result.state}: ${detail}`,
-      target,
-      baseOid,
-      "stop",
-      result.state === "operation-failed" ? result.diagnostics : undefined,
-    );
-  }
+  result: ErrandMergeStop,
+): Promise<ErrandMergeStop> {
+  return await relock(request, dependencies, target, baseOid, { detail: result.detail,
+    diagnostics: result.state === "operation-failed" ? result.diagnostics : undefined }) ?? result;
 }
 
 /** the command that starts one base merge, which carries the merge request it was planned for */
@@ -501,7 +509,7 @@ export function errandBaseReconcileCommand(
   plan?: ReconcilePlan,
 ) {
   return {
-    argv: ["arc", "errand", "merge", request.identity.slug, "-", "--json"],
+    argv: errandMergeArgv(request),
     stdin: { kind: "reconcile-base", request, expectedBase, manual, ...(plan === undefined ? {} : { plan }) },
   };
 }
@@ -552,19 +560,15 @@ function reconcileResult(
   request: ErrandMergeRequest,
   final: Extract<ErrandMergeFinalPlan, { status: "available" }>,
   plan: Extract<CheckpointMovementPlan, { state: "reconcile" }>,
-): ErrandMergeResult {
+): ErrandMergeStop {
   const { nextAction } = plan;
   const regenerable = nextAction === "reconcile-regenerable";
-  return ErrandMergeResultSchema.parse({
-    schemaVersion: 1,
-    mode: "errand-merge",
+  return parseStop({
+    ...errandResultFrame(request),
     state: regenerable ? "reconcile-regenerable" : "reconcile-base",
     nextAction,
     reason: regenerable ? "regenerable-reconcile-required" : "base-reconcile-required",
     detail: describeCheckpointReconciliation(plan.rule),
-    identity: request.identity,
-    approvedTarget: request.approvedTarget,
-    lane: request.lane,
     coordinates: { observedTarget: final.target, observedBaseOid: final.baseOid },
     continuation: {
       kind: "remedy",
@@ -590,9 +594,116 @@ export async function mergeErrand(
     const checks = await dependencies.observeChecks(target);
     if ("checks" in checks) hostRuns = await dependencies.observeHostRuns?.(target.headSha, checks.checks);
     return checks;
-  } });
+  } })
+    // the steps from the lock on answer their own failures, so nothing that reaches this has left it off
+    .catch((error: unknown) => observationFailureResult(request, error, "provider-operation-failed", null, null));
   return ErrandMergeResultSchema.parse({ ...result, ...(hostRuns === undefined ? {} : { hostRuns }),
     approvalAskedAgain: result.approvalAskedAgain ?? errandApprovalAskedAgain(request) });
+}
+
+/** what one step found, or the result that stops the merge there */
+type Step<T> = ({ stopped: ErrandMergeStop } & { [K in keyof T]?: undefined }) | ({ stopped?: undefined } & T);
+
+/** read the Errand and its pull request as they are now, where both are still what was approved */
+async function readApproved(request: ErrandMergeRequest, dependencies: ErrandMergeDependencies):
+Promise<Step<{ identity: ErrandMergeRequest["identity"]; target: IntegrationMergeTarget }>> {
+  let identity: ErrandMergeRequest["identity"];
+  try {
+    identity = await dependencies.readCurrentIdentity();
+  } catch (error) {
+    return { stopped: observationFailureResult(request, error, "identity-observation-failed", null, null) };
+  }
+  const identityMoved = validateErrandMergeBinding(request, { identity, target: request.approvedTarget, baseOid: null });
+  if (identityMoved !== null) return { stopped: identityMoved };
+  const target = IntegrationMergeTargetSchema.parse(await dependencies.refreshTarget(request.approvedTarget));
+  const targetMoved = validateErrandMergeBinding(request, { identity, target, baseOid: null });
+  return targetMoved === null ? { identity, target } : { stopped: targetMoved };
+}
+
+/** resolve the merge method, where it is still the approved one */
+async function resolveApprovedMethod(request: ErrandMergeRequest, target: IntegrationMergeTarget, dependencies: ErrandMergeDependencies):
+Promise<Step<{ method: MergeMethod }>> {
+  const resolved = await dependencies.resolveMergeMethod(target.repository, target.baseRef);
+  if (resolved.state === "blocked" && !forbidsMethod(resolved)) {
+    return { stopped: operationFailedResult(request, "merge-method-resolution-failed",
+      boundedDetail(resolved.detail, "The merge method's rules could not be read."), target, null) };
+  }
+  if (resolved.state === "blocked") {
+    return { stopped: invalidatedResult(request, "merge-method-moved",
+      boundedDetail(resolved.detail, "The target branch does not allow the approved merge method."), target, null,
+      { observedMethod: resolved, remedy: resolved.remedy }) };
+  }
+  if (resolved.repository?.toLowerCase() !== target.repository.toLowerCase() || resolved.stackPosition !== "non-delivery"
+    || resolved.method !== request.mergeMethod.method) {
+    return { stopped: invalidatedResult(request, "merge-method-moved", "The configured merge method is no longer the approved one.", target, null,
+      { observedMethod: resolved }) };
+  }
+  return { method: resolved.method };
+}
+
+/** the result for a plan the merge command does not act on */
+function blockedPlanResult(request: ErrandMergeRequest, final: Extract<ErrandMergeFinalPlan, { status: "available" }>,
+  plan: Extract<CheckpointMovementPlan, { state: "blocked" }>): ErrandMergeStop {
+  const common = {
+    ...errandResultFrame(request),
+    detail: describeBlockedErrandPlan(plan),
+    coordinates: { observedTarget: final.target, observedBaseOid: final.baseOid },
+  };
+  if (plan.reason === "host-pending") {
+    return parseStop({
+      ...common,
+      state: "host-pending",
+      nextAction: "retry",
+      reason: "host-admission-unresolved",
+      continuation: exactRetry(
+        request,
+        "Host admission must resolve for the exact approved Errand target.",
+        "Retry the same approved request",
+      ),
+    });
+  }
+  if (plan.reason === "host-refused") {
+    return parseStop({
+      ...common,
+      state: "host-refused",
+      nextAction: "stop",
+      reason: "host-refused",
+      continuation: exactRetry(
+        request,
+        "The host must accept the exact approved Errand target under its configured policy.",
+        hostRefusalCorrection(final.observation.admission),
+      ),
+    });
+  }
+  return parseStop({
+    ...common,
+    state: "conflict",
+    nextAction: "stop",
+    reason: plan.reason === "conflict" ? "substantive-conflict" : "unsafe-reconcile",
+    paths: plan.reason === "conflict" ? plan.paths ?? [] : [],
+    continuation: manualBaseReconcile(request, final) ?? {
+      kind: "terminal-explanation",
+      terminalExplanation: "Repair the base or merge evidence, then recompose the exact Errand merge request.",
+    },
+  });
+}
+
+/** plan the merge against its base, where the plan lets it go ahead */
+async function planApproved(request: ErrandMergeRequest, target: IntegrationMergeTarget, dependencies: ErrandMergeDependencies):
+Promise<Step<Pick<PlannedErrandMerge, "final">>> {
+  const final = await dependencies.readFinalPlan(target);
+  const unread = unreadPlanDetail(final);
+  if (final.status === "unavailable" || (unread !== null && finalPlanCovers(final, target))) {
+    return { stopped: operationFailedResult(request, "drift-observation-failed", boundedDetail(unread, "The base could not be read."),
+      final.target, final.baseOid) };
+  }
+  if (!finalPlanIsExact(final, target)) {
+    return { stopped: invalidatedResult(request, "target-moved", "The final merge evidence no longer describes the exact approved Errand target.",
+      final.target, final.baseOid) };
+  }
+  if (final.plan.state === "blocked") return { stopped: blockedPlanResult(request, final, final.plan) };
+  // a reconcile replaces this head, so closure is read when the reconciled head is considered for merge
+  return final.plan.state === "reconcile" ? { stopped: reconcileResult(request, final, final.plan) } : { final };
 }
 
 async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandMergeDependencies,
@@ -600,520 +711,176 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
   // the landed head is read first, because a close after it retires the identity a replay would otherwise need
   const existing = await dependencies.readMerged(request.approvedTarget);
   if (existing.merged) return mergedResult(request, existing.providerMergeId, dependencies, existing);
-  let identity: ErrandMergeRequest["identity"];
-  try {
-    identity = await dependencies.readCurrentIdentity();
-  } catch (error) {
-    return observationFailureResult(request, error, "identity-observation-failed", null, null);
-  }
-  const identityInvalidation = validateErrandMergeBinding(request, {
-    identity,
-    target: request.approvedTarget,
-    baseOid: null,
-  });
-  if (identityInvalidation !== null) return identityInvalidation;
-  let target: IntegrationMergeTarget;
-  try {
-    target = IntegrationMergeTargetSchema.parse(await dependencies.refreshTarget(request.approvedTarget));
-  } catch (error) {
-    return observationFailureResult(request, error, "provider-operation-failed", null, null);
-  }
-  const initialInvalidation = validateErrandMergeBinding(request, {
-    identity,
-    target,
-    baseOid: null,
-  });
-  if (initialInvalidation !== null) return initialInvalidation;
-  const checks = await dependencies.observeChecks(target);
-  if (checks.state === "pending" || checks.state === "unavailable") {
-    const unavailable = checks.state === "unavailable";
-    return ErrandMergeResultSchema.parse({
-      schemaVersion: 1,
-      mode: "errand-merge",
-      state: "awaiting-checks",
-      nextAction: "retry",
-      reason: unavailable ? "checks-unavailable" : "checks-pending",
-      detail: checks.detail ?? "Required checks are still pending on the exact approved head.",
-      identity: request.identity,
-      approvedTarget: request.approvedTarget,
-      lane: request.lane,
-      coordinates: { observedTarget: target, observedBaseOid: null },
-      availabilityCause: unavailable ? checks.cause : null,
-      checks: checks.checks,
-      diagnosticFailures: checks.diagnosticFailures,
-      continuation: exactRetry(
-        request,
-        "Required checks must settle on the exact approved Errand head before merge.",
-        "Retry after external check progress",
-      ),
-    });
-  }
-  if (checks.state === "failed") {
-    return invalidatedResult(
-      request,
-      "checks-failed",
-      "Required checks failed on the exact approved Errand head.",
-      target,
-      null,
-    );
-  }
-  if (checks.state === "stale-target") {
-    return invalidatedResult(
-      request,
-      "target-moved",
-      "The change-request head moved after approval.",
-      { ...target, headSha: checks.actualHeadSha },
-      null,
-    );
-  }
-  if (checks.state === "target-mismatch") {
-    return invalidatedResult(
-      request,
-      "target-moved",
-      "The observed repository no longer matches the approved target.",
-      { ...target, repository: checks.actualRepository },
-      null,
-    );
-  }
-  try {
-    target = IntegrationMergeTargetSchema.parse(await dependencies.refreshTarget(target));
-  } catch (error) {
-    return observationFailureResult(request, error, "provider-operation-failed", target, null);
-  }
-  try {
-    identity = await dependencies.readCurrentIdentity();
-  } catch (error) {
-    return observationFailureResult(request, error, "identity-observation-failed", target, null);
-  }
-  const postChecksInvalidation = validateErrandMergeBinding(request, {
-    identity,
-    target,
-    baseOid: null,
-  });
-  if (postChecksInvalidation !== null) return postChecksInvalidation;
-  const mergeMethod = await dependencies.resolveMergeMethod(target.repository, target.baseRef);
-  if (mergeMethod.state !== "validated") {
-    return operationFailedResult(
-      request,
-      "merge-method-resolution-failed",
-      mergeMethod.reason === "merge-queue" && mergeMethod.detail !== undefined ? mergeMethod.detail
-        : "The configured merge method could not be resolved for the approved repository.",
-      target,
-      null,
-    );
-  }
-  if (mergeMethod.repository?.toLowerCase() !== target.repository.toLowerCase()
-    || mergeMethod.stackPosition !== "non-delivery"
-    || mergeMethod.method !== request.mergeMethod.method
-    || mergeMethod.policyFingerprint !== request.mergeMethod.policyFingerprint) {
-    return invalidatedResult(
-      request,
-      "merge-method-moved",
-      "The configured merge method no longer matches the approved policy binding.",
-      target,
-      null,
-      mergeMethod,
-    );
-  }
-  const final = await dependencies.readFinalPlan(target);
-  if (final.status === "unavailable") {
-    return operationFailedResult(
-      request,
-      "drift-observation-failed",
-      final.detail,
-      final.target,
-      final.baseOid,
-    );
-  }
-  if (!finalPlanIsExact(final, target)) {
-    return invalidatedResult(
-      request,
-      "target-moved",
-      "The final merge evidence no longer describes the exact approved Errand target.",
-      final.target,
-      final.baseOid,
-    );
-  }
-  if (final.plan.state === "blocked") {
-    const common = {
-      schemaVersion: 1 as const,
-      mode: "errand-merge" as const,
-      identity: request.identity,
-      approvedTarget: request.approvedTarget,
-      lane: request.lane,
-      coordinates: { observedTarget: final.target, observedBaseOid: final.baseOid },
-    };
-    if (final.plan.reason === "host-pending") {
-      return ErrandMergeResultSchema.parse({
-        ...common,
-        state: "host-pending",
-        nextAction: "retry",
-        reason: "host-admission-unresolved",
-        detail: describeBlockedErrandPlan(final.plan),
-        continuation: exactRetry(
-          request,
-          "Host admission must resolve for the exact approved Errand target.",
-          "Retry the same approved request",
-        ),
-      });
-    }
-    if (final.plan.reason === "host-refused") {
-      return ErrandMergeResultSchema.parse({
-        ...common,
-        state: "host-refused",
-        nextAction: "stop",
-        reason: "host-refused",
-        detail: describeBlockedErrandPlan(final.plan),
-        continuation: exactRetry(
-          request,
-          "The host must accept the exact approved Errand target under its configured policy.",
-          hostRefusalCorrection(final.observation.admission),
-        ),
-      });
-    }
-    const paths = final.plan.reason === "conflict" ? final.plan.paths ?? [] : [];
-    return ErrandMergeResultSchema.parse({
-      ...common,
-      state: "conflict",
-      nextAction: "stop",
-      reason: final.plan.reason === "conflict" ? "substantive-conflict" : "unsafe-reconcile",
-      detail: describeBlockedErrandPlan(final.plan),
-      paths,
-      continuation: manualBaseReconcile(request, final) ?? {
-        kind: "terminal-explanation",
-        terminalExplanation: "Repair the base or merge evidence, then recompose the exact Errand merge request.",
-      },
-    });
-  }
-  // a reconcile replaces this head, so closure is read when the reconciled head is considered for merge
-  if (final.plan.state === "reconcile") {
-    return reconcileResult(request, final, final.plan);
-  }
+  const { stopped: changed, identity, target } = await readApproved(request, dependencies);
+  if (changed !== undefined) return changed;
+  const { stopped: unresolved, method } = await resolveApprovedMethod(request, target, dependencies);
+  if (unresolved !== undefined) return unresolved;
+  const { stopped: unplanned, final } = await planApproved(request, target, dependencies);
+  if (unplanned !== undefined) return unplanned;
   const closure = await dependencies.readClosure(identity, final.target, final.baseOid);
   if (closure !== undefined && closure.blockers.length > 0) return errandClosureRefusal(request, final, closure);
   if (observeAfterBaseMove) return errandBaseObservationRetry(request, final);
-  const acceptedRisk = standingAcceptedRisk(closure);
+  const merge = { request, target, method, final };
+  const held = await stopOnHostAnswer(merge, { lockLifted: false, checks: await dependencies.observeChecks(target) }, dependencies);
+  if (held !== undefined) return held;
+  let current: ErrandMergeRequest["identity"];
   try {
-    identity = await dependencies.readCurrentIdentity();
+    current = await dependencies.readCurrentIdentity();
   } catch (error) {
     return observationFailureResult(request, error, "identity-observation-failed", final.target, final.baseOid);
   }
-  const finalInvalidation = validateErrandMergeBinding(request, {
-    identity,
-    target: final.target,
-    baseOid: final.baseOid,
-  });
-  if (finalInvalidation !== null) return finalInvalidation;
+  return validateErrandMergeBinding(request, { identity: current, target: final.target, baseOid: final.baseOid })
+    ?? sendErrandMerge(merge, current, standingAcceptedRisk(closure), dependencies);
+}
+
+/** ask the host about the merge, and return the result where it does not go ahead, with a lifted lock put back first */
+async function stopOnHostAnswer(merge: PlannedErrandMerge, reading: { lockLifted: boolean; checks?: RequiredChecksObservationResult },
+  dependencies: ErrandMergeDependencies): Promise<ErrandMergeStop | undefined> {
+  const { request, target, final } = merge;
+  const { outcome, mergeLock } = await askErrandHost(merge, reading, dependencies.hostMerge);
+  const stop = (result: ErrandMergeStop, at = target) => reading.lockLifted ? withReheldTarget(request, dependencies, at, final.baseOid, result) : result;
+  if (outcome.outcome === "proceed") return undefined;
+  if (outcome.outcome === "target-moved") {
+    // the lock goes back on the pull request the host reported, since the approved target no longer finds it
+    const { liveTarget, detail } = describeMovedTarget(target, outcome);
+    return stop(invalidatedResult(request, "target-moved", boundedDetail(detail, "The pull request moved after the approval."), liveTarget, final.baseOid),
+      liveTarget);
+  }
+  if (outcome.outcome === "reconcile") return stop(reconcileResult(request, final, BEHIND_HEAD_PLAN));
+  return stop(parseStop(describeHeldErrandMerge(merge, { outcome, mergeLock }, reading.checks)));
+}
+
+/** lift the lock, read the host once more and send the merge; every stop from here on puts the lock back */
+async function sendErrandMerge(merge: PlannedErrandMerge, identity: ErrandMergeRequest["identity"], acceptedRisk: AcceptedReviewRisk | undefined,
+  dependencies: ErrandMergeDependencies): Promise<ErrandMergeResult> {
+  const { request, target, final: { baseOid } } = merge;
+  const reheld = (result: ErrandMergeStop) => withReheldTarget(request, dependencies, target, baseOid, result);
   let release: LockReleaseResult;
   try {
     release = await dependencies.releaseLock(target, identity);
   } catch (error) {
-    return withReheldTarget(
-      request,
-      dependencies,
-      target,
-      final.baseOid,
-      operationFailedResult(
-        request,
-        "lock-operation-failed",
-        failureDetail(error),
-        target,
-        final.baseOid,
-        "stop",
-      ),
-    );
+    return reheld(operationFailedResult(request, "lock-operation-failed", failureDetail(error), target, baseOid));
   }
-  if (release.state !== "released" && release.state !== "no-lock") {
-    return withReheldTarget(
-      request,
-      dependencies,
-      target,
-      final.baseOid,
-      operationFailedResult(
-        request,
-        "lock-operation-failed",
-        "The exact Errand merge lock could not be released.",
-        target,
-        final.baseOid,
-        canRetryLockRelease(release.diagnostics) ? "retry" : "stop",
-        release.diagnostics,
-      ),
-    );
+  if (release.state !== "released" && release.state !== "no-lock") return reheld(refusedLockResult(merge, release.diagnostics));
+  try {
+    const held = release.state === "released" ? await stopOnHostAnswer(merge, { lockLifted: true }, dependencies) : undefined;
+    return held ?? await settleErrandMerge(merge, acceptedRisk, dependencies);
+  } catch (error) {
+    return reheld(observationFailureResult(request, error, "provider-operation-failed", target, baseOid));
   }
+}
+
+/** the result for a lock that could not be lifted, which ends the approval only where the refusal shows a change */
+function refusedLockResult({ request, target, final: { baseOid } }: PlannedErrandMerge, diagnostics: LockReleaseResult["diagnostics"]): ErrandMergeStop {
+  const shown = lockRefusalChange(diagnostics);
+  if (shown === null) {
+    return operationFailedResult(request, "lock-operation-failed", "The exact Errand merge lock could not be released.", target, baseOid, { diagnostics });
+  }
+  // the refusal says which part differs, not what the pull request is now
+  return invalidatedResult(request, "target-moved", boundedDetail(describeLockRefusal(diagnostics), "The pull request moved after the approval."),
+    null, baseOid, { shown });
+}
+
+function unknownOutcomeResult(request: ErrandMergeRequest, observedTarget: IntegrationMergeTarget, observedBaseOid: string,
+  unknown: { mutationDetail: string; confirmationDetail: string }): ErrandMergeStop {
+  return parseStop({
+    ...errandResultFrame(request),
+    state: "merge-outcome-unknown",
+    nextAction: "retry",
+    reason: "mutation-outcome-unknown",
+    detail: "The exact Errand merge effect could not be confirmed.",
+    coordinates: { observedTarget, observedBaseOid },
+    mutationDetail: unknown.mutationDetail,
+    confirmationDetail: unknown.confirmationDetail,
+    continuation: exactRetry(
+      request,
+      "An ambiguous mutating request is confirmed before another merge attempt.",
+      "Retry the exact approved request to confirm or resume",
+    ),
+  });
+}
+
+/** send the merge once, and give the result its answer leaves */
+async function settleErrandMerge(merge: PlannedErrandMerge, acceptedRisk: AcceptedReviewRisk | undefined,
+  dependencies: ErrandMergeDependencies): Promise<ErrandMergeResult> {
+  const { request, target, method, final: { baseOid } } = merge;
   let merged: PinnedMergeResult;
   try {
-    merged = await dependencies.mergePinned(target, mergeMethod.method);
+    merged = await dependencies.mergePinned(target, method);
   } catch (error) {
     const mutationDetail = failureDetail(error);
+    let confirmed: Awaited<ReturnType<ErrandMergeDependencies["readMerged"]>>;
     try {
-      const confirmed = await dependencies.readMerged(target);
-      if (confirmed.merged) return await mergedResult(request, confirmed.providerMergeId, dependencies,
-        { acceptedRisk, confirmationDetail: confirmed.confirmationDetail });
-      return await withReheldTarget(
-        request,
-        dependencies,
-        target,
-        final.baseOid,
-        operationFailedResult(
-          request,
-          "provider-operation-failed",
-          mutationDetail,
-          target,
-          final.baseOid,
-        ),
-      );
+      confirmed = await dependencies.readMerged(target);
     } catch (confirmationError) {
-      return ErrandMergeResultSchema.parse({
-        schemaVersion: 1,
-        mode: "errand-merge",
-        state: "merge-outcome-unknown",
-        nextAction: "retry",
-        reason: "mutation-outcome-unknown",
-        detail: "The exact Errand merge effect could not be confirmed.",
-        identity: request.identity,
-        approvedTarget: request.approvedTarget,
-        lane: request.lane,
-        coordinates: { observedTarget: target, observedBaseOid: final.baseOid },
-        mutationDetail,
-        confirmationDetail: failureDetail(confirmationError),
-        continuation: exactRetry(
-          request,
-          "An ambiguous mutating request is confirmed before another merge attempt.",
-          "Retry the exact approved request to confirm or resume",
-        ),
-      });
+      return unknownOutcomeResult(request, target, baseOid, { mutationDetail, confirmationDetail: failureDetail(confirmationError) });
     }
+    return confirmed.merged
+      ? mergedResult(request, confirmed.providerMergeId, dependencies, { acceptedRisk, confirmationDetail: confirmed.confirmationDetail })
+      : withReheldTarget(request, dependencies, target, baseOid, operationFailedResult(request, "provider-operation-failed", mutationDetail, target, baseOid));
   }
-  if (merged.state === "merge-outcome-unknown") {
-    return ErrandMergeResultSchema.parse({
-      schemaVersion: 1,
-      mode: "errand-merge",
-      state: "merge-outcome-unknown",
-      nextAction: "retry",
-      reason: "mutation-outcome-unknown",
-      detail: "The exact Errand merge effect could not be confirmed.",
-      identity: request.identity,
-      approvedTarget: request.approvedTarget,
-      lane: request.lane,
-      coordinates: { observedTarget: merged.target, observedBaseOid: final.baseOid },
-      mutationDetail: merged.mutationDetail,
-      confirmationDetail: merged.confirmationDetail,
-      continuation: exactRetry(
-        request,
-        "An ambiguous mutating request is confirmed before another merge attempt.",
-        "Retry the exact approved request to confirm or resume",
-      ),
-    });
+  switch (merged.state) {
+    case "merged": return mergedResult(request, merged.providerMergeId, dependencies, { acceptedRisk });
+    case "merge-outcome-unknown": return unknownOutcomeResult(request, merged.target, baseOid, merged);
+    case "head-moved": {
+      const movedTarget = { ...merged.target, headSha: merged.actualHead };
+      return withReheldTarget(request, dependencies, movedTarget, baseOid,
+        invalidatedResult(request, "target-moved", merged.detail, movedTarget, baseOid));
+    }
+    case "refused":
+    case "base-currentness-required": return settleRefusedMerge(merge, merged, acceptedRisk, dependencies);
+    case "operation-failed": return withReheldTarget(request, dependencies, merged.target, baseOid,
+      operationFailedResult(request, "provider-operation-failed", boundedDetail(merged.detail, "The merge request failed."), merged.target, baseOid));
   }
-  if (merged.state === "head-moved") {
-    const movedTarget = { ...merged.target, headSha: merged.actualHead };
-    return withReheldTarget(
-      request,
-      dependencies,
-      movedTarget,
-      final.baseOid,
-      invalidatedResult(
-        request,
-        "target-moved",
-        merged.detail,
-        movedTarget,
-        final.baseOid,
-      ),
-    );
+}
+
+/** plan a refused merge again, and give the result for what the plan shows, with the lock put back */
+async function settleRefusedMerge(merge: PlannedErrandMerge, refused: Extract<PinnedMergeResult, { state: "refused" | "base-currentness-required" }>,
+  acceptedRisk: AcceptedReviewRisk | undefined, dependencies: ErrandMergeDependencies): Promise<ErrandMergeResult> {
+  const { request, target, final: { baseOid } } = merge;
+  const said = boundedDetail(refused.detail, "The host refused the exact approved Errand merge.");
+  const unplanned = (failure: string) => boundedDetail(`${said} ARC could not plan the merge again: ${failure}`, said);
+  let replan: ErrandMergeFinalPlan;
+  try {
+    replan = await dependencies.readFinalPlan(target, { state: refused.state, detail: said });
+  } catch (error) {
+    return withReheldTarget(request, dependencies, refused.target, baseOid,
+      observationFailureResult(request, error, "drift-observation-failed", refused.target, baseOid, unplanned));
   }
-  if (merged.state === "refused") {
-    let refusedPlan: ErrandMergeFinalPlan;
-    try {
-      refusedPlan = await dependencies.readFinalPlan(target, {
-        state: "refused",
-        detail: merged.detail,
-      });
-    } catch (error) {
-      return withReheldTarget(
-        request,
-        dependencies,
-        merged.target,
-        final.baseOid,
-        operationFailedResult(
-          request,
-          "drift-observation-failed",
-          failureDetail(error),
-          merged.target,
-          final.baseOid,
-        ),
-      );
-    }
-    if (refusedPlan.status === "unavailable") {
-      return withReheldTarget(
-        request,
-        dependencies,
-        merged.target,
-        refusedPlan.baseOid,
-        operationFailedResult(
-          request,
-          "drift-observation-failed",
-          refusedPlan.detail,
-          refusedPlan.target,
-          refusedPlan.baseOid,
-        ),
-      );
-    }
-    if (!finalPlanIsExact(refusedPlan, target)) {
-      return withReheldTarget(
-        request,
-        dependencies,
-        refusedPlan.target,
-        refusedPlan.baseOid,
-        invalidatedResult(
-          request,
-          "target-moved",
-          "The target moved while the definitive host refusal was being classified.",
-          refusedPlan.target,
-          refusedPlan.baseOid,
-        ),
-      );
-    }
-    if (refusedPlan.baseOid !== final.baseOid) {
-      return reobserveErrandAfterBaseMove(request, dependencies, refusedPlan);
-    }
-    if (refusedPlan.plan.state === "blocked" && refusedPlan.plan.reason === "host-refused") {
-      return withReheldTarget(
-        request,
-        dependencies,
-        refusedPlan.target,
-        refusedPlan.baseOid,
-        ErrandMergeResultSchema.parse({
-          schemaVersion: 1,
-          mode: "errand-merge",
-          state: "host-refused",
-          nextAction: "stop",
-          reason: "host-refused",
-          detail: refusedPlan.plan.detail ?? merged.detail,
-          ...(acceptedRisk === undefined ? {} : { acceptedRisk }),
-          identity: request.identity,
-          approvedTarget: request.approvedTarget,
-          lane: request.lane,
-          coordinates: { observedTarget: refusedPlan.target, observedBaseOid: refusedPlan.baseOid },
-          continuation: exactRetry(
-            request,
-            "The host must accept the exact approved Errand target under its configured policy.",
-            hostRefusalCorrection(refusedPlan.observation.admission),
-          ),
-        }),
-      );
-    }
-    return withReheldTarget(
-      request,
-      dependencies,
-      refusedPlan.target,
-      refusedPlan.baseOid,
-      operationFailedResult(
-        request,
-        "provider-operation-failed",
-        "The definitive host refusal did not reduce to a matching terminal plan.",
-        refusedPlan.target,
-        refusedPlan.baseOid,
-        "stop",
-      ),
-    );
+  const at = replan.target ?? refused.target;
+  const reheld = (result: ErrandMergeStop) => withReheldTarget(request, dependencies, at, replan.baseOid, result);
+  const unread = unreadPlanDetail(replan);
+  if (replan.status === "unavailable") {
+    return reheld(operationFailedResult(request, "drift-observation-failed", unplanned(replan.detail), replan.target, replan.baseOid));
   }
-  if (merged.state === "base-currentness-required") {
-    let currentnessPlan: ErrandMergeFinalPlan;
-    try {
-      currentnessPlan = await dependencies.readFinalPlan(target, {
-        state: "base-currentness-required",
-        detail: merged.detail,
-      });
-    } catch (error) {
-      return withReheldTarget(
-        request,
-        dependencies,
-        merged.target,
-        final.baseOid,
-        operationFailedResult(
-          request,
-          "drift-observation-failed",
-          failureDetail(error),
-          merged.target,
-          final.baseOid,
-        ),
-      );
-    }
-    if (currentnessPlan.status === "unavailable") {
-      return withReheldTarget(
-        request,
-        dependencies,
-        merged.target,
-        currentnessPlan.baseOid,
-        operationFailedResult(
-          request,
-          "drift-observation-failed",
-          currentnessPlan.detail,
-          currentnessPlan.target,
-          currentnessPlan.baseOid,
-        ),
-      );
-    }
-    if (!finalPlanIsExact(currentnessPlan, target)) {
-      return withReheldTarget(
-        request,
-        dependencies,
-        currentnessPlan.target,
-        currentnessPlan.baseOid,
-        invalidatedResult(
-          request,
-          "target-moved",
-          "The target moved while the host currentness requirement was being classified.",
-          currentnessPlan.target,
-          currentnessPlan.baseOid,
-        ),
-      );
-    }
-    if (currentnessPlan.baseOid !== final.baseOid) {
-      return reobserveErrandAfterBaseMove(request, dependencies, currentnessPlan);
-    }
-    if (currentnessPlan.plan.state === "reconcile") {
-      return withReheldTarget(
-        request,
-        dependencies,
-        currentnessPlan.target,
-        currentnessPlan.baseOid,
-        reconcileResult(request, currentnessPlan, currentnessPlan.plan),
-      );
-    }
-    return withReheldTarget(
-      request,
-      dependencies,
-      currentnessPlan.target,
-      currentnessPlan.baseOid,
-      operationFailedResult(
-        request,
-        "provider-operation-failed",
-        "The host requires the current base, but ARC could not safely merge it in: "
-          + ((currentnessPlan.plan.state === "blocked" ? currentnessPlan.plan.detail : undefined)
-            ?? "the base or the merge could not be read, the two share no history, or they conflict."),
-        currentnessPlan.target,
-        currentnessPlan.baseOid,
-        "stop",
-      ),
-    );
+  if (unread === null ? !finalPlanIsExact(replan, target) : !finalPlanCovers(replan, target)) {
+    return reheld(invalidatedResult(request, "target-moved", "The target moved while the host's refusal was being classified.", at, replan.baseOid));
   }
-  if (merged.state === "operation-failed") {
-    return withReheldTarget(
-      request,
-      dependencies,
-      merged.target,
-      final.baseOid,
-      operationFailedResult(
-        request,
-        "provider-operation-failed",
-        merged.detail,
-        merged.target,
-        final.baseOid,
-      ),
-    );
+  if (replan.baseOid !== baseOid) return reobserveErrandAfterBaseMove(request, dependencies, replan);
+  if (unread !== null) return reheld(operationFailedResult(request, "drift-observation-failed", unplanned(unread), at, baseOid));
+  if (refused.state === "base-currentness-required") return reheld(currentBaseResult(request, replan));
+  if (replan.plan.state !== "blocked" || replan.plan.reason !== "host-refused") {
+    return reheld(operationFailedResult(request, "provider-operation-failed",
+      boundedDetail(`${said} ARC could not match this refusal to a plan.`, said), at, baseOid));
   }
-  return mergedResult(request, merged.providerMergeId, dependencies, { acceptedRisk });
+  // the lock goes back before the host is asked, so that this read cannot leave the pull request unlocked
+  return await relock(request, dependencies, at, baseOid, { detail: said })
+    ?? parseStop(await describeRefusedErrandMerge(merge, { detail: said, acceptedRisk }, dependencies.hostMerge));
+}
+
+/** the result for a host that requires the current base: the base merge, or why it cannot be made */
+function currentBaseResult(request: ErrandMergeRequest, replan: Extract<ErrandMergeFinalPlan, { status: "available" }>): ErrandMergeStop {
+  if (replan.plan.state === "reconcile") return reconcileResult(request, replan, replan.plan);
+  return operationFailedResult(
+    request,
+    "provider-operation-failed",
+    "The host requires the current base, but ARC could not safely merge it in: "
+      + ((replan.plan.state === "blocked" ? replan.plan.detail : undefined)
+        ?? "the base or the merge could not be read, the two share no history, or they conflict."),
+    replan.target,
+    replan.baseOid,
+    { nextAction: "stop" },
+  );
 }
 
 async function reobserveErrandAfterBaseMove(request: ErrandMergeRequest, dependencies: ErrandMergeDependencies,
@@ -1123,13 +890,13 @@ async function reobserveErrandAfterBaseMove(request: ErrandMergeRequest, depende
 }
 
 function errandBaseObservationRetry(request: ErrandMergeRequest,
-  final: Extract<ErrandMergeFinalPlan, { status: "available" }>): ErrandMergeResult {
-  return ErrandMergeResultSchema.parse({
-    schemaVersion: 1, mode: "errand-merge", identity: request.identity, approvedTarget: request.approvedTarget, lane: request.lane,
+  final: Extract<ErrandMergeFinalPlan, { status: "available" }>): ErrandMergeStop {
+  return parseStop({
+    ...errandResultFrame(request),
     state: "merge-retry", nextAction: "retry", reason: "base-observation-changed",
     detail: "The base moved while classifying the host response.",
     coordinates: { observedTarget: final.target, observedBaseOid: final.baseOid }, observation: final.observation,
-    continuation: exactRetry(request, "The target and merge policy still bind the approved Errand merge.",
+    continuation: exactRetry(request, "The target and merge method still bind the approved Errand merge.",
       "Retry the approved request against the newly observed base"),
   });
 }
@@ -1138,7 +905,7 @@ function errandClosureRefusal(request: ErrandMergeRequest, final: Extract<Errand
   closure: ReviewClosure): ErrandMergeResult {
   const detail = closure.blockers[0]?.remedy ?? "Finish the launched review before merging.";
   return ErrandMergeResultSchema.parse({
-    schemaVersion: 1, mode: "errand-merge", identity: request.identity, approvedTarget: request.approvedTarget, lane: request.lane,
+    ...errandResultFrame(request),
     state: "review-closure-open", nextAction: "retry", closure, detail,
     coordinates: { observedTarget: final.target, observedBaseOid: final.baseOid },
     continuation: exactRetry(request, "The launched reviews must be settled before merging.", detail),

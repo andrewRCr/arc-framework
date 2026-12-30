@@ -52,4 +52,13 @@ describe("what a lock left off says", () => {
       text: "The pull request may still be unlocked. Lock it again with the carried stdin request: `arc merge lock hold -`. "
         + "Then run `arc integrate merge example`, even if the lock is refused." });
   });
+
+  it("names a merge that reads its request with that request piped in, quoted for a shell", () => {
+    const request = MergeLockTransitionRequestSchema.parse({ schemaVersion: 1, treeRoot: "/candidate",
+      target: { repository: "owner/repo", pullRequest: 42, headSha: "a".repeat(40) }, vehicle: { kind: "errand", slug: "example" } });
+    expect(lockAgainRemedy(request, ["arc", "errand", "merge", "example", "-", "--json"], { note: "It's $HOME", count: 1 })).toEqual({
+      invariant: "The pull request may still be unlocked.", argv: ["arc", "merge", "lock", "hold", "-"], stdin: request,
+      text: "The pull request may still be unlocked. Lock it again with the carried stdin request: `arc merge lock hold -`. "
+        + `Then run \`printf '%s\\n' '{"note":"It'"'"'s $HOME","count":1}' | arc errand merge example - --json\`, even if the lock is refused.` });
+  });
 });

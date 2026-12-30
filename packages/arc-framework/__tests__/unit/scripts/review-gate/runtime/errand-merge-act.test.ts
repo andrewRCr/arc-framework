@@ -220,7 +220,9 @@ function mergeDependencies(final: ErrandMergeFinalPlan): ErrandMergeDependencies
     resolveMergeMethod: async repository => ({ schemaVersion: 1, mode: "review-merge-method-resolve", repository, stackPosition: "non-delivery",
       state: "validated", nextAction: "use-method", allowedMethods: ["merge"], ...mergeMethod }),
     readFinalPlan: async () => final,
-    readClosure: unasked("review"), releaseLock: unasked("the lock"), holdLock: unasked("the lock"), mergePinned: unasked("the merge"),
+    readClosure: unasked("review"), releaseLock: unasked("the lock"), holdLock: unasked("the lock"), createLockRequest: unasked("the lock"),
+    hostMerge: { openPorts: () => { throw new Error("Nothing here asks the host."); }, readMergeLock: unasked("the lock") },
+    mergePinned: unasked("the merge"),
   };
 }
 

@@ -4,105 +4,15 @@ import { readCommandResult } from "../../../../src/handlers/command-result-readi
 import {
   IntegrationMergeResultSchema, type IntegrationMergeResult, type IntegrationMergeTarget,
 } from "../../../../src/scripts/integration/merge.js";
-import type { BranchRules } from "../../../../src/scripts/review-gate/branch-rules.js";
-import type { RequiredCheck, RequiredChecksObservationResult } from "../../../../src/scripts/review-gate/checks-await.js";
 import type { HostHoldPorts } from "../../../../src/scripts/review-gate/host-hold.js";
 import { MergeLockTransitionRequestSchema } from "../../../../src/scripts/review-gate/merge-lock.js";
 import type { ReviewClosure } from "../../../../src/scripts/review-gate/review-closure-schema.js";
 import { again, allowed, approvedUnit, BASE, checkpointHandle, facts, HEAD, noNewApproval, oid, planned, printed, target,
   type Arranged, type Host, type Reading } from "../../../helpers/approved-merge.js";
+import { behind, branchRules, explaining, held, missingReview, namesNoCheck, nothingFound, observed, running, green, stops, unavailable,
+  type Stop } from "../../../helpers/host-merge-answers.js";
 import { checkReading } from "../../../helpers/integration-checkpoint.js";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../../helpers/schema-assertion.js";
-
-const held: Reading = { ...facts, verdict: "held" };
-const behind: Reading = { ...facts, verdict: "behind" };
-const rules: BranchRules = { requiredStatusCheck: "named", threadsMustBeResolved: false, mergeQueue: false,
-  mergeMethods: { merge: true, rebase: true, squash: true }, otherRules: [], unread: [] };
-const branchRules = (overrides: Partial<BranchRules>): Partial<HostHoldPorts> => ({ rules: { read: async () => ({ ...rules, ...overrides }) } });
-const namesNoCheck = branchRules({ requiredStatusCheck: "none" });
-
-const green: RequiredCheck = { name: "CI", state: "green" }, running: RequiredCheck = { name: "CI", state: "pending" };
-const failedRun: RequiredCheck = { name: "CI", state: "failed", witness: { repository: "owner/repo", pullRequest: 42, headSha: HEAD,
-  event: "pull_request", runId: 151, workflowId: 73, attempt: 2 } };
-const observed = { schemaVersion: 1, mode: "review-checks-observe", repository: "owner/repo", pullRequest: 42, headSha: HEAD } as const;
-const unavailable: RequiredChecksObservationResult = { ...observed, state: "unavailable", nextAction: "retry", cause: "deadline",
-  detail: "Required-check evidence was unavailable: the read timed out.", checks: [], diagnosticFailures: [] };
-
-/** a host whose reads explain a hold: nothing holds it but what a case changes */
-function explaining(overrides: Partial<HostHoldPorts> = {}, checks: RequiredCheck[] = [green]): Partial<HostHoldPorts> {
-  return {
-    checks: { emptyRollupRequiresReport: true, resolveRepository: async () => "owner/repo", readHead: async () => HEAD,
-      readRequiredChecks: async () => checks, readObservedChecks: async () => [] },
-    review: { read: async () => ({ state: "clear" }) },
-    ...branchRules({}),
-    ...overrides,
-  };
-}
-const missingReview = explaining({ review: { read: async () => ({ state: "approval-required" }) } });
-
-const nothingFound = { findings: [], unread: [], otherRules: [] };
-
-interface Stop {
-  name: string;
-  arranged: Arranged & { reading: Reading };
-  /** where only the read before the lock is lifted can meet it */
-  firstReadOnly?: true;
-  expected: { nextAction: "retry" | "stop"; reason: string };
-  evidence: object;
-  says: string[];
-}
-
-const stops: Stop[] = [
-  { name: "a required check that failed", arranged: { reading: held, ports: explaining({}, [failedRun]) },
-    expected: { nextAction: "retry", reason: "host-rules-unmet" },
-    evidence: { verdict: "held", ...nothingFound, findings: [{ kind: "check-failed", check: failedRun }] },
-    says: ["Check CI failed.", "run 151, attempt 2"] },
-  { name: "a missing review", arranged: { reading: held, ports: missingReview },
-    expected: { nextAction: "retry", reason: "host-rules-unmet" },
-    evidence: { verdict: "held", ...nothingFound, findings: [{ kind: "review-required" }] },
-    says: ["A review is required.", "can merge the pull request on GitHub", "Mark it ready there first",
-      "closing the design unit stops and keeps the checkout"] },
-  { name: "a missing review beside an unfinished check", arranged: { reading: held,
-    ports: explaining({ review: { read: async () => ({ state: "approval-required" }) } }, [running]) },
-    expected: { nextAction: "retry", reason: "host-rules-unmet" },
-    evidence: { verdict: "held", ...nothingFound, findings: [{ kind: "check-unfinished", check: running }, { kind: "review-required" }] },
-    says: ["Check CI is unfinished.", "A review is required."] },
-  { name: "a rule ARC does not read", arranged: { reading: held, ports: explaining(branchRules({ otherRules: ["required signatures"] })) },
-    expected: { nextAction: "retry", reason: "host-rules-unmet" },
-    evidence: { verdict: "held", ...nothingFound, otherRules: ["required signatures"] }, says: ["required signatures"] },
-  { name: "a failed run of its own", firstReadOnly: true,
-    arranged: { reading: allowed, ports: namesNoCheck, checks: () => checkReading("failed", [failedRun]) },
-    expected: { nextAction: "retry", reason: "checks-failed" },
-    evidence: { verdict: "allowed", ...nothingFound, findings: [{ kind: "check-failed", check: failedRun }] },
-    says: ["Check CI failed.", "run 151, attempt 2"] },
-  { name: "a draft with no lock", firstReadOnly: true, arranged: { reading: { ...allowed, draft: true }, lock: "none" },
-    expected: { nextAction: "retry", reason: "pull-request-draft" }, evidence: { verdict: "allowed", ...nothingFound },
-    says: ["still a draft", "Mark it ready for review on GitHub."] },
-  { name: "a state ARC does not know", arranged: { reading: { ...facts, verdict: "unrecognized", hostValue: "new-host-state" } },
-    expected: { nextAction: "stop", reason: "host-state-unrecognized" }, evidence: { verdict: "unrecognized", ...nothingFound },
-    says: ["\"new-host-state\"", "Check the pull request on GitHub"] },
-  { name: "a head it cannot rebase", arranged: { reading: { ...allowed, rebaseable: false }, method: "rebase" },
-    expected: { nextAction: "stop", reason: "rebase-unavailable" }, evidence: { verdict: "allowed", ...nothingFound },
-    says: ["cannot rebase this head", "`merge.strategy`"] },
-  { name: "a verdict still being computed", arranged: { reading: { ...facts, verdict: "pending", detail: "GitHub is still computing." } },
-    expected: { nextAction: "retry", reason: "host-pending" }, evidence: { verdict: "pending", ...nothingFound },
-    says: ["GitHub is still computing."] },
-  { name: "a conflict the base merge test did not find", arranged: { reading: { ...facts, verdict: "conflicted" } },
-    expected: { nextAction: "retry", reason: "host-pending" }, evidence: { verdict: "conflicted", ...nothingFound }, says: ["merge conflict"] },
-  { name: "a hold it could not explain in full", arranged: { reading: held,
-    ports: explaining({ review: { read: async () => { throw new Error("Review service unavailable."); } } }) },
-    expected: { nextAction: "retry", reason: "host-pending" },
-    evidence: { verdict: "held", ...nothingFound, unread: ["Could not read the host review. Review service unavailable."] },
-    says: ["Could not read the host review. Review service unavailable."] },
-  { name: "a behind head that already contains the base", arranged: { reading: behind, headContainsBase: true },
-    expected: { nextAction: "retry", reason: "host-pending" }, evidence: { verdict: "behind", ...nothingFound },
-    says: ["already contains the base"] },
-  { name: "rules it could not read while a check runs", firstReadOnly: true, arranged: { reading: allowed, checks: () => checkReading("pending"),
-    ports: { rules: { read: async () => { throw new Error("Rules service unavailable."); } } } },
-    expected: { nextAction: "retry", reason: "host-pending" },
-    evidence: { verdict: "allowed", ...nothingFound, unread: ["Could not read branch rules. Rules service unavailable."] },
-    says: ["Rules service unavailable."] },
-];
 
 function expectStop(result: IntegrationMergeResult, { expected, evidence, says }: Stop): void {
   expect(result).toMatchObject({ state: "blocked", ...expected, approvalAskedAgain: noNewApproval,
@@ -404,6 +314,7 @@ describe("the printed result", () => {
     expect(stream).toBe("stderr");
     expect(text.split("A review is required.")).toHaveLength(2);
     expect(text).toContain("can merge the pull request on GitHub");
+    expect(text).toContain("closing the design unit stops and keeps the checkout");
     expect(text).toContain(`Run: ${again.join(" ")}`);
   });
 

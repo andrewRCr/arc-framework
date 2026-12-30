@@ -483,8 +483,8 @@ it("honors checks and host refusal with an accepted Errand stop", async () => {
   const argv = ["errand", "merge", slug, "--json"];
   const merge = async (bucket: string) => JSON.parse((await fixture.invoke(argv, request, { ARC_TEST_CHECK_BUCKET: bucket })).stdout);
   expect.soft(await merge("pending")).toMatchObject({ state: "awaiting-checks", reason: "checks-pending" });
-  expect.soft(await merge("fail")).toMatchObject({ state: "invalidated", reason: "checks-failed" });
-  expect(await merge("pass")).toMatchObject({ state: "host-refused" });
+  expect.soft(await merge("fail")).toMatchObject({ state: "host-rules-unmet", nextAction: "retry", reason: "checks-failed" });
+  expect(await merge("pass")).toMatchObject({ state: "host-refused", nextAction: "retry", acceptedRisk: { outcome: "accepted-risk" } });
 }, testTimeout);
 
 it.each(["json", "text"] as const)("discloses the accepted risk in an Errand merge in %s", async format => {

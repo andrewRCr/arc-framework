@@ -31,6 +31,15 @@ export function renderRemedyArgument(argument: string): string {
   return `'${argument.replaceAll("'", `'"'"'`)}'`;
 }
 
+/** the command line a named command runs, its carried stdin piped in */
+export function commandLine(command: { readonly argv?: readonly string[]; readonly stdin?: unknown }): string {
+  const argv = (command.argv ?? []).map(renderRemedyArgument).join(" ");
+  if (command.stdin === undefined) return argv;
+  // the carried JSON is always quoted, so no shell expansion can touch it
+  const input = JSON.stringify(command.stdin).replaceAll("'", `'"'"'`);
+  return `printf '%s\\n' '${input}' | ${argv}`;
+}
+
 /**
  * Compose a remedy from its invariant, corrective sentence, and argv.
  *
