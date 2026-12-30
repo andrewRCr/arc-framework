@@ -124,7 +124,17 @@ from Gitea's advisory and Gerrit's classifier.
   it fetches is reconciled into the log it reads; a clone with a read source takes the ask. And an entry another clone
   writes reaches this clone only through a publisher both publish to, which is stated once as the limit. A doubled entry
   ID whose conflict is then discarded stays unfixed: it takes an Errand worked in two clones, a one-in-four-billion draw
-  and a discard.
+  and a discard. The limit on what a clone sees is about stores and not IDs: two identities in one directory share a
+  store and read each other's entries at once.
+- **What the overlap read covers.** The work this clone's store holds an active record of, and nothing else. A list of
+  what lay outside it drew a finding three times: parked work, work held in a read source, and a branch pushed before
+  its record. The last is ordinary between two machines, since a record is published only at `arc sync`; here every
+  stored change names one clone. Rejected: failing the condition on any fetched branch that no record names. A branch
+  whose work ended with its commits kept looks the same, this clone sees one, and it would hold every merge given ahead
+  while one exists. Publishing a record with its branch push would close the gap, and that is the store's to build.
+- **Three asks, and no fourth.** A standalone report other than the author check's, such as the one for a review run
+  that was not recorded, writes an ending and gives no word. Rejected: a word wherever the person approves fixes, which
+  would add places where the approval is given, each needing the offer written into its ask, for a case that is rare.
 - **An ending before every ask, from the first offer.** With endings naming no word, one rule covers an ask shown before
   a word is written and an ask in a clone that has not read the word. Writing an ending only where a word stands needed
   a second rule for the first case. The merge command writes none: a failed condition brings the merge ask, whose own
@@ -138,18 +148,21 @@ from Gitea's advisory and Gerrit's classifier.
   Turning the step on takes the switch and a named list of paths, an empty one included: with the switch alone, three
   builders could exclude nothing, wait for a list, or ship one, and paths stopped 24 of the 70 replayed merges. No list
   ships, since the replay's is this project's own.
-- **Review's settled outcome is the second read.** The review condition named review's closure, which checks that
-  findings are disposed and fixes performed and reads no hosted receipts. Today's merge ask has that gap too (project
-  inbox `c6f8af86`). The condition adds review's own measure of a settled response. The draft states the five things
-  review's answer must establish and names no field of the closure: a description of that reader, and then a test by two
-  of its fields, were faulted at five looks running, the last because the closure still credits a pass and asks for none
-  with review switched off. What counts as no further pass owed is review's own terms: under `full-final` a pass that
-  found something critical or major owes another, and under `incremental` it closes on clean reads of its fixes. Over
-  the 25 stored looks of the 10 archived Errands that hold review records, 22 ran under `full-final` and the 3 under
-  `incremental` were clean, so a stricter reading would have changed none of them. Which looks count is review's rule, a
-  look that a launch names (ADR-051), and the settled rule is kept whole: today's merge checks only that an approval
-  exists and that approved fixes have a record, where review's settled outcome also asks that the approval is current
-  and the record matches its look.
+- **Review's own closure is the read, and the draft adds no review rule.** The condition goes by the closure every act
+  reads (`readActReviewClosure`) and asks three things a missing refusal cannot show: review is on, a complete pass is
+  credited as covering the head, and no accepted stop stands in place of one. Rejected: a second read by review's
+  stored-outcome rule (`reviewOutcomeIsSettled`), which asks more of a response than the closure does: that the approval
+  is the current one, that a fix's record matches its look, and that hosted findings have their receipts. No act calls
+  that rule. It also reads a fix set withdrawn at an accepted stop as unsettled for good, where the closure lets the
+  merge go once a later pass replaces the stop. Each form in which the draft restated review's rules was faulted at the
+  next look, seven looks running: a description of the closure, a test by two of its fields, and five requirements of
+  its own. So it restates none, and which looks count, what settles a response and what a further pass owes stay
+  review's. What the cut gives up: a merge on a word can land while a hosted look's replies are unrecorded, as a merge
+  can today (project inbox `c6f8af86`). Review's own terms decide whether a further pass is owed: under `full-final` a
+  pass that found something critical or major owes another, and under `incremental` it closes on clean reads of its
+  fixes. Over the 25 stored looks of the 10 archived Errands that hold review records, 22 ran under `full-final` and the
+  3 under `incremental` were clean, so a stricter reading would have changed none of them. Of the 14 archived work items
+  with a review launch, 3 hold an accepted stop and none of their 4 stops withdraws a fix set.
 - **A required check must have run.** The host and today's reader count a skipped or neutral check as passed. The step
   requires a check so that a machine's result stands where nobody is looking, so at least one required check must have
   run and succeeded. Here that changes nothing: the one required check runs on every pull request, and passes when the
@@ -158,11 +171,11 @@ from Gitea's advisory and Gerrit's classifier.
 Two runs back those rules. The replay of the 70 recorded merges was rerun under the exact-head rule, with a base merge
 on the branch ending the word and each merge's paths read from Git: 37 of 70 still merge with no ask. Under 20 of the 37
 the base had moved, and under none had it changed a path the branch changed, so today's merge command, which merges the
-base in first for a shared path, would have had nothing to merge in. Review's settled-outcome rule was run over the
-stored looks of the 8 archived Errands that hold a launch record: 4 have a look with findings, and all 10 such looks
-read settled, the ones that approve no fix included, so the second read would have stopped none of them. Every clean
-look reads not settled, because the rule answers for looks with findings alone, so the condition applies it to those and
-takes a clean look from the closure. None of the 8 holds a hosted look with findings.
+base in first for a shared path, would have had nothing to merge in. Review's stored-outcome rule, which the condition
+used as a second read until that was cut, was run over the stored looks of the 8 archived Errands that hold a launch
+record: 4 have a look with findings, and all 10 such looks read settled, the ones that approve no fix included, so the
+cut changes no merge among them. Every clean look reads not settled, because the rule answers for looks with findings
+alone. None of the 8 holds a hosted look with findings.
 
 Two corrections to the replay's breakdown. Its path verdict for one merge, pull request 1586, was read from a host file
 list that stops at 100 of its 172 files; read from Git, that merge touches a named path as well as exceeding the size.
@@ -440,7 +453,18 @@ Approved dispositions:
   withdrawn at an accepted stop; the asks that can give a word leave out the standalone report for a run that was not
   recorded; the limit on unseen entries is wrong for two identities in one directory; and the ask overstates what review
   will have read. The reviewer's verdict is that the draft is not ready to formalize.
-- **Status:** the findings are verified and their dispositions are proposed, five fixes. This was the last pass the cap
-  allows and it did not converge. How the draft states review's answer has drawn a major finding at every look of this
-  loop, so its form goes to the unit's Owner as a design question, with the choice at the cap. Nothing is approved or
-  folded.
+- **Status:** dispositions approved, five fixes, and folded. The loop stops at its cap with no third pass and no return
+  to shaping, both offered and declined. A check of the fixes is next, then the draft's readiness gate; a major finding
+  against the review condition there sends that paragraph back to shaping.
+- **Corrections made while grounding the fixes:** § Planning Continuity's Readiness and Next lines follow; under § For
+  the spec the review line names four things and the closure's `acceptedStop`.
+
+Approved dispositions:
+
+| Finding | Grade | Cause               | What it found                                                            | Approved action                                                                                          |
+| ------- | ----- | ------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| F1      | major | `overlap-inventory` | a branch pushed before its record is fetched and never read              | local correction: what the read covers is stated by its rule, and the first limit by the same rule       |
+| F2      | major | `review-records`    | the settled rule and review's closure disagree on a withdrawn fix set    | new design: the condition is cut back to review's closure and three things a missing refusal cannot show |
+| F3      | major |                     | a standalone report for an unrecorded run is in neither list of asks     | local correction: the three asks are the whole list, and any other standalone report gives no word       |
+| F4      | minor | `log-read`          | the limit on unseen entries is wrong for two identities in one directory | local correction: the limit speaks of copies of the repository                                           |
+| F5      | minor | `review-records`    | the ask overstates what review will have read                            | local correction: review must count the fixed change as covered                                          |
