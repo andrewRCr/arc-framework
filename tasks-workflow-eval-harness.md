@@ -916,11 +916,13 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - Each states what was built, so anything the build settled another way is in it.
 
     - `[ ]` **5.9.b Change the three passages of `strategy-procedure-evolution.md`**
-        - The judgment layer's "type system" sentence, Principle 5 with its heading, and Principle 6's pointer. The line
-          that names `workflow-eval-harness` as the owner of Principle 5's instrument stays.
+        - Evals are now called the only instrument that tests judgment prose, and no type system. Principle 5 says that
+          they run on demand and block nothing, and its heading follows. Principle 6 points to `workflow-eval-coverage`
+          for evals across models.
 
     - `[ ]` **5.9.c Add the harness to `TECHNICAL-OVERVIEW.md`**
-        - Its place, its Python tool set and lock, and the sandbox tools it needs on Linux.
+        - A section under testing gives its place, its tool set and lock, and what its sandbox needs on Linux. It also
+          says that the harness's own tests are outside the declared checks.
 
 ### `[ ]` **5.10 Close the first published results** — validate exit criterion at segment scope
 
