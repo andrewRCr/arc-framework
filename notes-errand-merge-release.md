@@ -584,9 +584,17 @@ read from the base branch's copy, does not change.
 - **Reviewer:** independent, a fresh headless run on the same disposable clone at `9ac849aabe`. It is given the draft as
   pass 3 read it and as it stands, the upstream chain, pass 3's report as returned, and the account of the changes made
   for it. These notes are not given to it.
-- **Kept files,** in the same folder: the prompt, `5888efbc288328f5e6ff9b5c03c20e07527b85a7a7ef35bb6840fc95827afbc7.md`.
+- **Kept files,** in the same folder: the prompt, `5888efbc288328f5e6ff9b5c03c20e07527b85a7a7ef35bb6840fc95827afbc7.md`,
+  and the report, `86a35acb7fa690f2cf028d25809d8b88fcefe6d58b17b157dd9e729cd4c806dd.md`.
 - **Reviewed versions,** kept until the loop ends: the draft as pass 3 read it,
   `3dc0be6f96dd120756c88fd770e75d378dbf898b7fea90f09e65e30e65c41612`, and as settled,
   `8f1f1da4be0fe3e5816f0ef360fee4860caefdf4c397efb8791c723ad7920edf`; these notes as they stood at the launch,
   `4e805feab7c6f935bc1d9445ef40c287081f662c1afb653c8e815eac5f54e320`.
-- **Status:** launched, as the review's last look.
+- **Result:** 4 findings, all verified at source, none refuted; the reviewer graded 3 major and 1 minor. A required
+  check that a project starts only once the request leaves draft never reports while a word waits, and the draft did not
+  say how the person reaches the release. The fold that cut the halt cut with it the clause that a review asking for
+  changes fails the condition. The settings clause still states no cutoff for a merge already running. And the
+  prerequisite on review's storing of a chosen pass does not name the code that stores one past the ceiling. The
+  reviewer confirms that the prerequisite closes the gap pass 3 found.
+- **Status:** the findings are verified and their dispositions are proposed. Nothing is approved or folded. It is the
+  review's last look.
