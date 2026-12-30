@@ -1030,7 +1030,7 @@ async function readUnconfiguredErrandStatus(input: ErrandRoutedObligationInput &
   if (settings["branch.protection"] !== "full" || resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length > 0) return undefined;
   const stopComparison = await readAcceptedStopComparison({ ...input, owner, headSha, baseTipSha: input.currentBaseOid });
   const closure = await readStatusClosure({ ...input, owner, headSha, baseTipSha: input.currentBaseOid, stopComparison,
-    hasPullRequest: true, ownerAccepted: stopComparison?.acceptedStop.kind === "holds" });
+    hasPullRequest: true, dropsEarlierReads: true, ownerAccepted: stopComparison?.acceptedStop.kind === "holds" });
   const [blocker] = closure.blockers;
   if (blocker === undefined) return undefined;
   const confirm = () => branchAtHead(input.exec, headRef, input.remote ?? "origin", headSha);

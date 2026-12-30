@@ -32,6 +32,11 @@ async function performScenarioRepair(f: Fixture, request: object, reviewedHead: 
   return fixedHead;
 }
 
+/** read what review status names next for the Errand at one head */
+async function statusAt(f: Fixture, headSha: string) {
+  return readResult(await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]), 0);
+}
+
 it("keeps the approval pending until its extra pass is held", async () => {
   const f = await errand(false, undefined, undefined, false, 1);
   const look = await prepareRead(f.review, { ...reviewRequest,
@@ -60,6 +65,8 @@ it("keeps the approval pending until its extra pass is held", async () => {
   const blocked = await withRepositoryReviewOperationLock(makeGitExec(f.cwd), f.cwd, `review-held-pass/${f.owner.uid}`, 10_000, answer);
   expect(blocked.exitCode, blocked.stdout + blocked.stderr).toBe(1);
   expect(blocked.stdout + blocked.stderr).toMatch(/Timed out .*waiting for advisory lock/);
+  const nextStep = async () => (await statusAt(f, f.head)).routedObligation;
+  expect(await nextStep()).toMatchObject({ openLook: { kind: "response-unperformed" }, detail: expect.stringContaining("Send the same approval again") });
 
   const holds = async () => {
     const decisions = await f.decisions();
@@ -79,6 +86,7 @@ it("keeps the approval pending until its extra pass is held", async () => {
   expect(readResult(await answer(), 0)).toMatchObject({ state: "ready-to-fix" });
   const held = await holds();
   expect(held).toHaveLength(1);
+  expect(await nextStep()).toMatchObject({ openLook: { kind: "response-unperformed" }, detail: expect.stringMatching(/^Perform the approved fixes/u) });
   expect(readResult(await answer(), 0)).toMatchObject({ state: "ready-to-fix" });
   expect(await holds()).toEqual(held);
   await f.git("reset", "--keep", fixedHead);
@@ -109,9 +117,23 @@ it("names a fix's running read in status though the base branch follows a remote
   await f.git("push", "origin", "HEAD");
   await prepareRead(f.review, reviewRequest, "incremental");
   await f.git("config", "branch.main.remote", "upstream");
-  const status = readResult(await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]), 0);
+  const status = await statusAt(f, headSha);
   expect(status, JSON.stringify(status)).toMatchObject({ state: "blocked", reason: "review-look-open",
     routedObligation: { openLook: { kind: "code-read-pending", headSha } } });
+}, scenarioTimeout);
+
+it("names an approved fix not made beside a stop accepted over it", async () => {
+  const f = await errand(false), look = await prepareRead(f.review, { ...reviewRequest,
+    launch: { schemaVersion: 1, ...launchSizing(await sizeHead(f)), purpose: "follow-up", marks: [] } }, "complete");
+  await attestRead(f.review, look, "errand-repair", fixedPath);
+  const { dispositions } = await approveScenarioFindings(f, look, identity,
+    [{ findingId: "fix-value", verifiedSeverity: "major", verificationRefs: [fixedPath], disposition: "fix" }]);
+  const offer = readResult(await f.review(["stop"], { schemaVersion: 1, action: "offer" }), 0);
+  readResult(await f.review(["stop"], { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
+    judgment: { mode: "owner-accepted", reason: stopReason, covers: "The remaining review." } }), 0);
+  const status = await statusAt(f, f.head);
+  expect(status, JSON.stringify(status)).toMatchObject({ state: "blocked", reason: "review-look-open", routedObligation: { acceptedStop: { kind: "holds" },
+    openLook: { kind: "response-unperformed", producerId: look.operationId, dispositionSetId: dispositions.dispositionSet.dispositionSetId } } });
 }, scenarioTimeout);
 
 it("gives a full-final fix read each approved minor repair and omits a rejected finding", async () => {

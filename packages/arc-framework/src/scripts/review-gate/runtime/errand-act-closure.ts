@@ -96,9 +96,9 @@ export async function readOpenErrandLook(input: Invocation & {
     return undefined;
   }
   const { headSha, headRef } = input.target;
-  const closure = await readReviewClosure({ ...input, owner: input.owner, readOnly: true,
+  const closure = await readReviewClosure({ ...input, owner: input.owner, readOnly: true, dropsEarlierReads: true,
     expectedHeadSha: headSha, readHead: () => Promise.resolve(headSha) });
-  const open = closure.blockers.filter(isOpenLook).find(look => look.kind !== "code-read-pending" || look.headSha === headSha);
+  const open = closure.blockers.find(isOpenLook);
   const confirm = () => errandReviewBranchAtHead(input.exec, headRef, input.remote ?? "origin", headSha);
   if (open !== undefined && !await (input.reads?.withLiveObjects(confirm) ?? confirm())) {
     throw wrongErrand("The Errand identity's branch moved during review status composition.");
