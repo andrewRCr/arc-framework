@@ -5,12 +5,12 @@
 Two reviews read the draft, and neither converged. The first ended by a return to shaping. Its first pass found 24
 things and the check of their fixes 16 more, and 16 of those 40 each patched one case of a rule the draft never stated:
 when ARC changes a direction document by itself, and what it does when it cannot be sure. Shaping settled that rule, and
-the draft was rewritten around it (its § When ARC changes a document by itself). The second review found 25 things and
+the draft was rewritten around it (now the spec's § D6). The second review found 25 things and
 the check of their fixes 13 more, most of the 13 on text the fixes had just added. It ended as accepted, with the
 answers to those 13 applied and read only by the author. Both are recorded, as draft-readiness passes 1 and 2, each with
 its check's set attached.
 
-Choices made on the way that the draft does not spell out, with what was set aside:
+Choices made on the way that the spec does not spell out, with what was set aside:
 
 - **No act waits on a document** replaced two earlier answers. The first made every change of ARC's a separate write
   after the act. The second kept that for a landing and had a rename and a split update the document as part of the act,
@@ -53,12 +53,59 @@ major finding as a stated limit: a checkout that goes back to an older build fai
 changes. Cost, older builds and split-off work each drew findings in three or four looks whatever was repaired, and each
 was settled at the end by taking text out. The spec's review read the storage and cost claims again.
 
+## What was cut, and where it went
+
+The spec's Non-Goals say what this unit does not do. Where another unit takes the matter up:
+
+- **The recommender this unit was created for:** `next-work-recommender`, planned after `work-item-relations` and this
+  unit. It also takes offering paused work, the capacity mode, the Errand queue's part, whether a direction signal
+  should weaken `Priority`, and whether an entry may name a cohort (its inbound entry `fca2f91f`).
+- **Waits not recorded as dependencies, and work that must not run side by side:** `work-item-relations`, by its inbound
+  entries `43e7700f`, which corrects its line that the project document keeps no orderings, and `06c70087`.
+- **Drawing the order on the roadmap view:** `roadmap-tooling` (`25680869`), with the rule for Now, Next and Later.
+- **Goals held in a tracker:** `external-pm-composition` (`6f2232d4`). No unit builds the reading yet.
+- **Enforced permission to change the order:** `arc-coordination-service` (`53840ab9`), provisional.
+- **An open decision with no unit** goes to the project inbox as a `Decide` entry. One that shapes a unit sits on that
+  unit's inbound list, which has no kind, so nothing lists it as open.
+
+A reminder at session start was cut because it adds work and noise to every start. A check for work running out of order
+was cut because it would fire on plans that are fine: a wait nobody recorded looks like work skipped, and in the mock
+five of the plan's eleven waits were unrecorded.
+
+## What the mock showed, for moving this repository's order
+
+The mock put the whole plan of 2026-12-28 into the document's shape.
+
+- **An outcome for what comes after the first deadline.** The first try left 17 of 33 entries with no outcome. The plan
+  names a private beta for most of them. As a third outcome it takes 11 of the 17, and 6 serve none.
+- **Six entries mean part of a unit.** Each names the part in its title, and ARC shows the whole unit's state.
+- **Eight entries name more than one unit,** and work built as Errands names none.
+- **Ties become choices.** The hand-kept order is partly a tie, and the document has no way to write one.
+- **One entry is ready but should wait,** a docs pass that starts in mid-January. That goes in its reason, in words.
+- **Two entries read Now though they are held by choice,** because nobody paused their units.
+- **What it leaves outside:** 59 of the 81 ready units, and none of those running.
+
+## What reads a record's history
+
+The spec accepts that the store does for these two records what it does for every one. The paths known to read or carry a
+record's history, for whoever writes the cost tests:
+
+- the search for a stale file's base, at a save (`readRefHistoryDetails`) and at a refresh (`readHistoricalBaseContent`),
+  both bounded since #1663;
+- a sync of two changed copies, which reads each side's versions since they parted (`readSyncRecordLabel`);
+- a sync that withdraws an ended unit, which walks every state ref's history (`describeWithdrawJournal`). Project inbox
+  entry `cbbf243b` would limit it to the refs the act touched, and is not needed first;
+- a clone's first fetch of the project document's ref (`fetchRefRemote`).
+
+The removal search and `arc direction history` need the store's history whole. Nothing trims it today, and
+`history-policy` plans to keep it as it is.
+
 ## What was measured and probed
 
 Each probe ran the build at `49137131f9` on a disposable copy of this repository.
 
 - **Reading every stored version of the project inbox's list:** 0.07 s with raw Git at 318 versions, which is the figure
-  in the Errand's record and the one the draft cites, and 0.56 s through the store at 324 versions, measured in the
+  in the Errand's record, and 0.56 s through the store at 324 versions, measured in the
   Errand's work while the machine was busy.
 
 - **The sync withdrawal's walk:** 656 refs under `refs/arc` in this repository's clone, and 5 ms for the project inbox's
