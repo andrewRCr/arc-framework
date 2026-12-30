@@ -1,7 +1,7 @@
 /** a conflict stays open, and is drawn, when a command stops before the file that would show it is in place */
-import { chmod, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { chmod, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
 import { projectionCommand } from "../../../helpers/store/projection/command.js";
 import { createFanOutFixture } from "../../../helpers/store/projection/fan-out-fixture.js";
@@ -19,10 +19,23 @@ import { renderStampedFile } from "../../../../src/lib/store/projection/stamp.js
 import type { SwapHooks } from "../../../../src/lib/store/projection/swap.js";
 
 const directories: string[] = [];
-beforeEach(() => { beginProjectionCommand(); });
+beforeEach(() => { beginProjectionCommand(); deletion.stopsAfter = null; deletion.stopsBefore = null; });
 afterEach(async () => { beginProjectionCommand(); await removeGitBackedDirs(directories.splice(0)); });
 
 class Stop extends Error {}
+
+/** stop a command just before, or as soon as, it deletes one aside file of this role */
+const deletion = vi.hoisted(() => ({ stopsBefore: null as "staged" | "aside" | null, stopsAfter: null as "staged" | "aside" | null, stop: (): Error => new Error("unset") }));
+vi.mock("../../../../src/lib/store/projection/aside-cleanup.js", async original => {
+  const actual = await original<typeof import("../../../../src/lib/store/projection/aside-cleanup.js")>();
+  const removeProjectionAsideFile: typeof actual.removeProjectionAsideFile = async (...args) => {
+    if (deletion.stopsBefore !== null && args[1].endsWith(`.${deletion.stopsBefore}`)) { deletion.stopsBefore = null; throw deletion.stop(); }
+    await actual.removeProjectionAsideFile(...args);
+    if (deletion.stopsAfter !== null && args[1].endsWith(`.${deletion.stopsAfter}`)) { deletion.stopsAfter = null; throw deletion.stop(); }
+  };
+  return { ...actual, removeProjectionAsideFile };
+});
+deletion.stop = () => new Stop();
 const STORED = "opening\nstored side\nclosing\n", INCOMING = "opening\nincoming side\nclosing\n", EDITED = `${STORED}an edit\n`;
 
 /** run one command that stops at a swap's seam, as a process that then exits, or as one that goes on */
@@ -63,7 +76,30 @@ async function conflictedFile(kind: Kind) {
   };
   return { input, path, file, command, entry, stored,
     stop: (seam: keyof SwapHooks, exits?: boolean) => stopAt(input, path, seam, exits),
+    /** run one command that stops once it has deleted an aside file, after a save that lands at a swap's seam */
+    stopAfterDeleting: async (role: "staged" | "aside", at: Partial<Record<keyof SwapHooks, () => Promise<void>>> = {}) => {
+      const native = createProjectionEnginePorts(input.checkout);
+      deletion.stopsAfter = role;
+      await expect(startProjection({ ...input, ports: () => ({ ...native,
+        writer: async () => ({ ...await native.writer(), processInstance: "second-stopped-writer" }),
+        hooks: Object.fromEntries(Object.entries(at).map(([seam, act]) => [seam, async (each: string) => { if (each === path) await act(); }])) }) })).rejects.toBeInstanceOf(Stop);
+      expect(deletion.stopsAfter).toBeNull();
+    },
+    /** run one command that stops once the new version is in place, before it deletes the file it staged that version in */
+    stopBeforeDeletingStaged: async () => {
+      const native = createProjectionEnginePorts(input.checkout);
+      deletion.stopsBefore = "staged";
+      await expect(startProjection({ ...input, ports: () => ({ ...native,
+        writer: async () => ({ ...await native.writer(), processInstance: "stopped-writer" }) }) })).rejects.toBeInstanceOf(Stop);
+      expect(await readFile(file, "utf8")).toContain("incoming side");
+    },
     edit,
+    /** save as an editor does that writes a new file over the old one */
+    replace: async (content: string) => {
+      const bytes = kind.endsWith("attachment") ? content : renderStampedFile({ content, stamp: (await entry()).base.blob });
+      await writeFile(join(h.f.root, "editor.tmp"), bytes);
+      await rename(join(h.f.root, "editor.tmp"), file);
+    },
     /** settle the conflict in the file by hand, which an archived file is opened for first */
     settle: async (content: string) => {
       if (kind.startsWith("archived")) expect((await projectionCommand(input, ["edit", file])).result).toMatchObject({ status: "ok" });
@@ -103,6 +139,70 @@ describe.each(["Markdown file", "attachment", "archived Markdown file", "archive
     await h.expectDrawn(STORED);
   });
 
+  it.each([["left as it was", STORED], ["edited since", EDITED]] as const)("is drawn after a second stop, with the file %s", async (_, content) => {
+    const h = await conflictedFile(kind);
+    await h.stop("afterRecheck");
+    if (content === EDITED) await h.edit(EDITED);
+    await h.stopAfterDeleting("staged");
+    await h.command(); await h.command();
+    await h.expectDrawn(content);
+  });
+
+  it("is drawn after a stop with the file moved aside, whether or not a save puts it back", async () => {
+    const h = await conflictedFile(kind);
+    await h.stop("afterMove");
+    await h.command(); await h.command();
+    await h.expectDrawn(STORED);
+  });
+
+  it("is drawn when a save puts the file back after a stop that had moved it aside", async () => {
+    const h = await conflictedFile(kind);
+    await h.stop("afterMove"); await h.replace(EDITED);
+    await h.command(); await h.command();
+    await h.expectDrawn(EDITED);
+  });
+
+  it("is drawn when a save beats the new version to the path and the command stops there", async () => {
+    const h = await conflictedFile(kind);
+    await h.stopAfterDeleting("staged", { afterMove: () => h.replace(EDITED) });
+    await h.command(); await h.command();
+    await h.expectDrawn(EDITED);
+  });
+
+  it("is drawn once a link that replaced the file's folder is gone", async () => {
+    const h = await conflictedFile(kind), folder = dirname(h.file), elsewhere = join(h.input.checkout, "elsewhere");
+    await h.stop("afterRecheck"); await h.edit(EDITED);
+    await rename(folder, elsewhere); await symlink(elsewhere, folder, "junction");
+    await startProjection(h.input); await endProjection(h.input);
+    expect(await h.stored()).toMatchObject({ content: STORED, conflicts: [expect.anything()] });
+    await rm(folder); await rename(elsewhere, folder);
+    await h.command(); await h.command();
+    await h.expectDrawn(EDITED);
+  });
+
+  it("stays closed once settled by a save that replaced the drawn file", async () => {
+    const h = await conflictedFile(kind);
+    await h.stop("afterFirstCheck");
+    if (kind.startsWith("archived")) expect((await projectionCommand(h.input, ["edit", h.file])).result).toMatchObject({ status: "ok" });
+    await h.replace(STORED);
+    await h.command(); await h.command();
+    expect(await h.stored()).toMatchObject({ content: STORED, conflicts: [] });
+    expect(await h.entry()).toMatchObject({ pending: false, markers: null });
+  });
+
+  it.each(["the aside folder", "the file's own folder"])("is drawn after a command that ran without the ignore rule for %s", async which => {
+    const h = await conflictedFile(kind), exclude = join(h.input.checkout, ".git/info/exclude"), rules = await readFile(exclude, "utf8");
+    await h.stop("afterRecheck"); await h.edit(EDITED);
+    const missing = which === "the aside folder" ? ".arc/system/.local/" : `.arc/${h.path.split("/")[1]}/`;
+    expect(rules).toContain(missing);
+    await writeFile(exclude, rules.replace(`${missing}\n`, ""));
+    await startProjection(h.input); await endProjection(h.input);
+    expect(await h.stored()).toMatchObject({ conflicts: [expect.anything()] });
+    await writeFile(exclude, rules);
+    await h.command(); await h.command();
+    await h.expectDrawn(EDITED);
+  });
+
   it("stays open when the checkout is removed, which waits for a clash with an edit to be settled", async () => {
     const h = await conflictedFile(kind), context = { store: h.input.store, identity: SlugSchema.parse("andrew") };
     await h.stop("afterRecheck"); await h.edit(EDITED);
@@ -138,6 +238,53 @@ describe.each(["Markdown file", "attachment", "archived Markdown file", "archive
     expect(await h.stored()).toMatchObject({ content: STORED, conflicts: [] });
     expect(await h.entry()).toMatchObject({ pending: false, markers: null });
   });
+});
+
+describe.each(["Markdown file", "attachment"] as const)("a conflict settled by a save that replaced the drawn %s", kind => {
+  // the files left behind look the same as where the conflict was never drawn, so it is shown again
+  it.each(["the command stopped before deleting the version it had put in place", "the next command stopped after deleting the moved file"])("is shown once more where %s", async where => {
+    const h = await conflictedFile(kind);
+    if (where.startsWith("the command")) { await h.stopBeforeDeletingStaged(); await h.replace(STORED); }
+    else { await h.stop("afterFirstCheck"); await h.replace(STORED); await h.stopAfterDeleting("aside"); }
+    await h.command(); await h.command();
+    await h.expectDrawn(STORED);
+    await h.settle(STORED);
+    await h.command();
+    expect(await h.stored()).toMatchObject({ content: STORED, conflicts: [] });
+  });
+});
+
+it("is drawn when a deleted file's rebuild stops and a save brings the file back", async () => {
+  const h = await conflictedFile("Markdown file");
+  await rm(h.file);
+  await h.stop("beforeRebuildLink"); await h.replace(EDITED);
+  await h.command(); await h.command();
+  await h.expectDrawn(EDITED);
+});
+
+it("stays open in a sibling checkout when its record moves to the archive before another checkout's command refreshes it", async () => {
+  const h = await createFanOutFixture(directories, { kind: "work-item/notes", path: ".arc/active/current/notes-work-item-one.md" }), reference = h.h.record.reference;
+  const write = async (content: string) => {
+    const current = success(await h.h.store.read({ reference }));
+    success(await h.h.store.write({ action: "put", reference, expected: current.version, content, provenance: { verb: "save", lifecycleAction: "save" } }));
+  };
+  const sibling = { store: h.h.store, checkout: h.sibling.checkout };
+  await endProjection(h.input);
+  await write(STORED);
+  expect(await startProjection(sibling)).toMatchObject({ kind: "ready" });
+  await endProjection(sibling);
+  success(await h.h.store.write({ action: "put", reference, expected: h.h.record.version, content: INCOMING, provenance: { verb: "save", lifecycleAction: "save" } }));
+  const path = Object.entries((await h.disk()).entries).find(([, entry]) => entry.kind === "record" && entry.reference.kind === "work-item/notes")?.[0] ?? "";
+  await stopAt(sibling, path, "afterRecheck");
+  const primary = success(await h.h.store.read({ reference: h.h.reference("work-item/meta") }));
+  success(await h.h.store.write({ ...update(h.h, primary, primary.content.replace("`Active`", "`Shipped`").replace("`process-task-loop`", "[none]")),
+    placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: { verb: "fixture", lifecycleAction: "archive" } }));
+  expect(await startProjection(h.input)).toMatchObject({ kind: "ready" });
+  success(await h.store.write({ action: "put", reference: h.h.reference("personal/document", "unrelated"), expected: null,
+    content: "An unrelated note.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
+  await endProjection(h.input);
+  await expect(readFile(join(h.sibling.checkout, path), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+  expect(success(await h.h.store.read({ reference }))).toMatchObject({ content: STORED, conflicts: [expect.anything()] });
 });
 
 it("is drawn in a sibling checkout by a command run in another one", async () => {

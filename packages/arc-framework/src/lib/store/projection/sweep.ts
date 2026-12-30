@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { isAdvisoryHolderAbandoned, type AdvisoryHolderObserver } from "../../advisory-lock.js";
 import { parseAsideFile, processScopeDigest, type AsideFile, type AsideWriterInput } from "./aside.js";
 import { walkProjectionAsideFolder } from "./aside-discovery.js";
-import { hasPathMovedOn, readPathHolding, restoreCopyRendering, restoreUnmovedRendering, settleAsideCopy, type CopySettlement } from "./aside-copies.js";
+import { hasPathMovedOn, readPathHolding, restoreCopyRendering, settleAsideCopy, type CopySettlement } from "./aside-copies.js";
 import { retriedMoves, type SwapMoves } from "./aside-moves.js";
 import { storedBlobId, type ObjectFormat } from "./blob-id.js";
 import { checkIgnores, type IgnoreCheck } from "./ignore-check.js";
@@ -311,8 +311,7 @@ async function sweepCopy(input: SweepInput, path: string, entry: RecordEntry, re
   const at = { copy: join(checkout, record.name), path: join(checkout, path) };
   const stat = await readStat(at.copy);
   // Moved back to its path, or never made after a stop.
-  if (stat === null) return { kind: "dropped", entry: await finalizeAsideCopy({ checkout, path, copy: record.name,
-    entry: await restoreUnmovedRendering(checkout, path, entry, input.format) }) };
+  if (stat === null) return { kind: "dropped", entry: await finalizeAsideCopy({ checkout, path, entry, copy: record.name }) };
   const holding = await readPathHolding(at.path, input.format);
   if (stat.type === "symlink") {
     const deleted = await deleteAsideCopy({ checkout, path, entry, copy: record.name, checkpoint: input.checkpoint });

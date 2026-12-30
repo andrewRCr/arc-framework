@@ -15,7 +15,7 @@ import { readProjectionLinkBoundary } from "./discovery-links.js";
 import { readProjectionProtection } from "./protection.js";
 import type { ReadOnlyProjectionRoot } from "./engine-read-only.js";
 import type { ProjectionIndex, RecordEntry } from "./index-schema.js";
-import { recordWriteBackSent, restoreUnmovedFile } from "./aside-copies.js";
+import { recordWriteBackSent } from "./aside-copies.js";
 import { withProjectionEntry } from "./index-memory.js";
 import { readUnchangedProjectionFile } from "./unchanged-file.js";
 import type { TakeInRequest } from "./take-in-port.js";
@@ -54,7 +54,6 @@ export async function checkProjectionRemovalFiles(input: ProjectionRemovalFilesI
   const { guard } = input;
   for (const path of new Set([...walked.files, ...retries])) {
     if (boundary(path) !== null) continue;
-    preparedIndex = await restoreUnmovedFile(root.checkout, preparedIndex, path, root.context.format);
     const checked = await checkRemovalFileAtPath({ ...input, root: observingRoot, index: preparedIndex }, path, reference, guard);
     if (checked.kind !== "passes") return { verdict: checked, index: preparedIndex };
   }

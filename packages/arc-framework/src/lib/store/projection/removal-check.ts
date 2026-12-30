@@ -1,4 +1,5 @@
 /** Observe whether a checkout's projected edits can safely survive retirement. */
+import { restoreUninstalledRenderings } from "./aside-copies.js";
 import type { Slug } from "../../kernel/index.js";
 import type { ProjectionRemovalSlots } from "../../git/worktree-removal.js";
 import type { Store } from "../contract.js";
@@ -56,7 +57,7 @@ export async function checkProjectionRemoval(checkout: string, context: Projecti
     const observed = observeProjectionReads(context.store, { answeredLookups: ["ambiguous-match"] });
     const root = await bindReadOnlyProjectionRoot({ checkout, store: observed.store, ports, location, configuration,
       history: createHistoryMemo(observed.store) });
-    const index = await readRemovalHandoffs({ disposition, root, index: disk.index, ports, configuration });
+    const index = await readRemovalHandoffs({ disposition, root, index: await restoreUninstalledRenderings(checkout, disk.index, root.context.format), ports, configuration });
     const guard = createRemovalGuard({ disposition, root, index, ports, configuration });
     const files = await checkProjectionRemovalFiles({ disposition, root, index, roots: projectedRootPaths(targetIdentity), ports, configuration, guard });
     const asides = files.verdict.kind === "passes"

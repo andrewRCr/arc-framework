@@ -22,6 +22,7 @@ import { createProjectionLinkBoundary, reconcileProjectionLinks } from "./discov
 import { guardedProjectionRoots } from "./ignore-guard.js";
 import { checkIgnores } from "./ignore-check.js";
 import { recordProjectionIgnoreCheck } from "./ignore-record.js";
+import { saveUninstalledRenderings } from "./aside-copies.js";
 import { checkChange, readReference } from "./change-detection.js";
 import { writableUnder } from "./sweep.js";
 import { reconcileProjectionHandoffs } from "./ownership-handoff.js";
@@ -157,7 +158,7 @@ async function persistFiles(input: ProjectionRootBindingInput, root: ProjectionR
     format: root.context.format, ignoreRules: input.configuration.ignoreRules,
     readIgnoreRules: async () => (await readProjectionConfiguration(root.ports.exec, root.checkout)).ignoreRules });
   root.writable = writableUnder(ignores, guardedProjectionRoots(root.identity).map(root => root.path));
-  let index = await reconcileProjectionLinks(root, recordProjectionIgnoreCheck(initial, ignores));
+  let index = await reconcileProjectionLinks(root, recordProjectionIgnoreCheck(await saveUninstalledRenderings(root, initial), ignores));
   index = await reconcileProjectionHandoffs(root, index, Object.keys(index.entries));
   const diagnosticFrom = projectionProcessState().diagnostics.length;
   const observed: ProjectionFileWriteObservation[] = [];

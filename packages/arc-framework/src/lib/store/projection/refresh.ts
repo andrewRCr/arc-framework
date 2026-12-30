@@ -26,7 +26,6 @@ import { commitProjectionIndex } from "./index-file.js";
 import { reportRebuildMarks } from "./rebuild-notice.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import { swapBatch, type SwapFile } from "./swap.js";
-import { restoreUnmovedFile } from "./aside-copies.js";
 import { findProjectionArrivals, projectionArrivalsInstalled } from "./ownership-handoff.js";
 import { readProjectionLinkBoundary } from "./discovery-links.js";
 import { holdsCurrentRecord, planProjectionRebuild } from "./refresh-rebuild.js";
@@ -216,9 +215,7 @@ interface IndexedFileInput {
 type IndexedFileResult = { index: ProjectionIndex; file?: SwapFile; unresolved: boolean };
 
 async function prepareIndexedFile(input: IndexedFileInput): Promise<IndexedFileResult> {
-  const { root, path } = input;
-  const index = await restoreUnmovedFile(root.checkout, input.index, path, root.context.format);
-  input = { ...input, index };
+  const { root, index, path } = input;
   const prior = index.entries[path];
   if (await leftToLaterPass(input, prior)) return { index, unresolved: true };
   if (prior !== undefined && prior.kind !== "record") return input.rebuilding && isEvidenceHeldEntry(prior) ? settleEvidenceHeldFile(input) : { index, unresolved: false };

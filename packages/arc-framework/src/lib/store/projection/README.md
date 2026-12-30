@@ -356,11 +356,14 @@ Interrupted links are recovered by proving the copy and path share both device a
 A path on another inode keeps its own mapping and leaves the copy available. Current open-conflict knowledge advances
 independently of the displaced file's rendering snapshot.
 
-A stop after a swap's first write and before its move leaves an entry describing a version its file never showed. The
-sweep, write-back, a refresh, and the check before a checkout's removal each give such an entry back the rendering its
-aside record kept, so a conflict nobody has seen stays open and is drawn. They do so only where that swap made no copy
-and either its staged file still waits or the path holds what the swap was to move. Without that proof the entry stays
-as recorded.
+A stop after a swap's first write can leave an entry describing a version its path never showed. Each command that takes
+up an index gives such an entry back the rendering its aside record kept, before anything reads or deletes a file, so a
+conflict nobody has seen stays open and is drawn. The start, a held refresh, and a checkout's removal save the result at
+once, and the check before a removal only reads it. The path shows the new version where it holds the staged file's
+identity. Otherwise it never did where that staged file still waits, or where the swap made no copy and the path holds
+what the swap was to move. Nothing is read through a link. A save that replaces a file already drawn can leave the same
+evidence when the command stopped before its cleanup, and the conflict is then shown once more. Without the evidence the
+entry stays as recorded.
 
 `aside-moves.ts` makes a swap's two moves, the rename into the aside folder and the link onto the path, inside the
 bounded retry, since a reader holding the file without sharing delete access refuses them for a moment on Windows. Each
@@ -391,8 +394,9 @@ no aside copy of its path remains, at the second write or the second check, so a
 still taken in against that record; where the projection now lays another record at the path, the entry stays, pending,
 as a deleted file's. The batch returns the copies it made that its index still records, and the paths it removed from,
 for the second check, and each path an obstruction stopped with its remedy, which a refresh, a full lay, and a read-back
-report. Hooks after the re-check, the move, and the first check, and before a rebuild's link, place a save in each
-interval for tests.
+report. A staged file that reached no path is deleted only after the second write, since until then it is the proof that
+its version was never shown; such a batch makes that write itself. Hooks after the re-check, the move, and the first
+check, and before a rebuild's link, place a save in each interval for tests.
 
 `second-check.ts` checks each aside copy a command's batches made once more at the command's end, under the projection
 lock again, since a save through a handle opened before the move can write after the first check. Each copy the index

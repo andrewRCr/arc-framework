@@ -5,13 +5,15 @@
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Remedy } from "../refusal.js";
-import { nameAsideFile, parseAsideFile, type AsideWriterInput } from "./aside.js";
+import { asideFolderOf, nameAsideFile, parseAsideFile, type AsideWriterInput } from "./aside.js";
 import { retriedMoves, type SwapMoves } from "./aside-moves.js";
 import { gitBlobId, type ObjectFormat } from "./blob-id.js";
 import { readStat, sameProjectionFile } from "./change-detection.js";
 import { readProjectionLinkBoundary } from "./discovery-links.js";
 import type { AsideCopyRecord, ProjectionIndex, RecordEntry } from "./index-schema.js";
+import { commitProjectionIndex } from "./index-file.js";
 import { withProjectionEntry } from "./index-memory.js";
+import type { ProjectionLocation } from "./location.js";
 import { gateRead, SYSTEM_READ_GATE, type ReadGateDependencies, type ReadGateVerdict } from "./read-gate.js";
 import { unshownConflicts } from "./held-conflicts.js";
 import { parseStampedFile } from "./stamp.js";
@@ -269,32 +271,60 @@ async function deleted(input: AsideCopySettling, entry: RecordEntry): Promise<Co
 }
 
 /**
- * give an entry back the rendering its file still shows where a stop came before the swap moved that file: the new
- * version was recorded but never installed, so what it would have shown, such as a conflict, has not been seen. the swap
- * made no copy, and either the new version still waits in the aside folder or the path holds what was to be moved.
- * @returns the entry with that rendering, or as it was where nothing proves the file was never moved
+ * give each entry back the rendering its file still shows where a stop may have kept a swap's new version out of its path:
+ * the version was recorded but never installed, so what it would have shown, such as a conflict, has not been seen. either
+ * the staged file still waits, since a swap deletes one it did not install only after the index is settled, or no copy was
+ * made and the path holds what the swap was to move. where neither can tell, as when a save replaced the file, a conflict
+ * is shown again. nothing is read through a link. every command that takes up an index does this before anything reads it
+ * @returns the index with those renderings, or the same index where no swap was left so
  */
-export async function restoreUnmovedRendering(checkout: string, path: string, entry: RecordEntry, format: ObjectFormat): Promise<RecordEntry> {
-  const copy = entry.copies.at(-1);
-  if (copy === undefined || !entry.pending || entry.stat === null || copy.linked !== entry.written) return entry;
-  if (await readStat(join(checkout, copy.name)) !== null) return entry;
-  const held = await readStat(join(checkout, path));
-  if (held?.type !== "file" || held.ino === entry.stat.ino) return entry;
-  const holding = await readPathHolding(join(checkout, path), format);
-  const unmoved = holding.kind === "file" && holding.blob === copy.moving || await waitsStaged(checkout, dirname(copy.name), entry.stat.ino);
-  return unmoved ? restoreCopyRendering(entry, copy) : entry;
+export async function restoreUninstalledRenderings(checkout: string, initial: ProjectionIndex, format: ObjectFormat): Promise<ProjectionIndex> {
+  const swaps = Object.keys(initial.entries).flatMap(path => unsettledSwap(initial, path) ?? []);
+  if (swaps.length === 0) return initial;
+  const blocked = await readProjectionLinkBoundary(checkout, swaps.flatMap(({ path }) => [path, asideFolderOf(path)]));
+  let index = initial;
+  for (const swap of swaps) {
+    if (blocked(asideFolderOf(swap.path)) !== null || !await wasNeverInstalled(checkout, swap, blocked(swap.path) !== null, format)) continue;
+    index = withProjectionEntry(index, swap.path, { ...swap.entry, ...swap.shown });
+  }
+  return index;
 }
 
-/** give one path's entry back the rendering its file still shows, as {@link restoreUnmovedRendering} finds it */
-export async function restoreUnmovedFile(checkout: string, index: ProjectionIndex, path: string, format: ObjectFormat): Promise<ProjectionIndex> {
+/** restore them and save the index at once, before the staged files that prove it can be deleted */
+export async function saveUninstalledRenderings(root: { readonly checkout: string; readonly location: ProjectionLocation;
+  readonly context: { readonly checkpoint?: () => Promise<void>; readonly format: ObjectFormat } }, initial: ProjectionIndex): Promise<ProjectionIndex> {
+  const index = await restoreUninstalledRenderings(root.checkout, initial, root.context.format);
+  return index === initial ? initial : commitProjectionIndex({ checkout: root.checkout, location: root.location, index, checkpoint: root.context.checkpoint });
+}
+
+/** a path's last swap where its entry was never settled, with its staged file's identity and what the file showed before it */
+interface UnsettledSwap {
+  readonly path: string;
+  readonly entry: RecordEntry;
+  readonly staged: bigint;
+  /** the copy the swap was to make, null where it was laying a deleted file again, which showed nothing */
+  readonly copy: AsideCopyRecord | null;
+  readonly shown: AsideCopyRecord["rendering"];
+}
+
+function unsettledSwap(index: ProjectionIndex, path: string): UnsettledSwap | undefined {
   const entry = index.entries[path];
-  if (entry?.kind !== "record") return index;
-  const restored = await restoreUnmovedRendering(checkout, path, entry, format);
-  return restored === entry ? index : withProjectionEntry(index, path, restored);
+  if (entry?.kind !== "record" || !entry.pending || entry.stat === null) return undefined;
+  const last = entry.copies.at(-1), copy = last?.linked === entry.written ? last : null;
+  return { path, entry, staged: entry.stat.ino, copy, shown: copy?.rendering ?? { markers: null, notices: [] } };
 }
 
-/** whether a path's aside folder holds the staged file with this identity, which a swap removes once it is linked */
-async function waitsStaged(checkout: string, folder: string, ino: bigint): Promise<boolean> {
+async function wasNeverInstalled(checkout: string, { path, staged, copy }: UnsettledSwap, blocked: boolean, format: ObjectFormat): Promise<boolean> {
+  if (!blocked && (await readStat(join(checkout, path)))?.ino === staged) return false;
+  if (await waitsStaged(checkout, path, staged)) return true;
+  if (blocked || copy === null || await readStat(join(checkout, copy.name)) !== null) return false;
+  const holding = await readPathHolding(join(checkout, path), format);
+  return holding.kind === "file" && holding.blob === copy.moving;
+}
+
+/** whether a path's aside folder holds the staged file with this identity */
+async function waitsStaged(checkout: string, path: string, ino: bigint): Promise<boolean> {
+  const folder = asideFolderOf(path);
   if (await readStat(join(checkout, folder)) === null) return false;
   for (const name of await readdir(join(checkout, folder))) {
     if (parseAsideFile(`${folder}/${name}`)?.role === "staged" && (await readStat(join(checkout, folder, name)))?.ino === ino) return true;
