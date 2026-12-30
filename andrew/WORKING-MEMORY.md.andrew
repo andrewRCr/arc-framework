@@ -31,18 +31,6 @@ it lands, express the decision as `lanes.standard.terminus: { mode: "owner-accep
 Candidate advance; `lanes` takes `standard` only. The Owner's acceptance binds thereafter: report that the subject
 moved, but never revoke, re-ask or route another metered pass on that movement alone.
 
-**The project inbox is in use: move an Errand-shaped entry there once it's worth doing, with its labels, and keep the
-personal inbox for what isn't decided yet:**
-_Remove when: `shared-inbox-model` lands the labels and this rule in ARC's own inbox and drain guidance._
-_Id:_ `a84df9d5`
-
-Move an entry with `arc route <id> --from personal --expected-version <version> --to project`. Then add its labels under
-its `_Id:_` line in `.arc/backlog/INBOX.PROJECT.md` and run `arc save`: `_Kind:_` (Fix, Improve, Find out or Decide),
-`_Area:_` (the file's header lists them), and `_Waits on:_` only while it waits on something it can name. The move resets
-`_Created:_` and drops `_Shapes:_`, so keep what matters from them on lines of their own. At a drain, an entry worth
-doing goes there instead of being held. Entries already queued for a session stay in the personal inbox until their
-Errands close. A moved entry opens as `project:<id>`.
-
 **Derive an Errand's review routing with the recipe below until `arc review resolve` takes `routingFacts`:**
 _Remove when: `review-request-contracts` ships `D4.4` — `arc review resolve` accepts `routingFacts` and derives the
 `standardReview` projection itself._
