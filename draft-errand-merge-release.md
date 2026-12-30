@@ -82,12 +82,12 @@ when that work reaches the second step, the step moves here as this unit's last 
   Keeping an approval across a clean base merge is `merge-approval-carry`'s, which is built only if its count of
   repeated approvals earns it (`cohort-approval-flow-refinement.md`).
 - **Not kept: a word across clones.** A word counts in the clone that wrote it and nowhere else (what ends it, below),
-  so an Errand that is given a word or shown an ask in two clones takes the merge ask, and a word does not survive an
-  Errand's move to another machine. What is lost is that ask, as today. Here it has cost nothing: none of this project's
-  262 archived Errands was written from more than one clone (counted from the writer that each stored change names,
-  which `readStoredMergeLabel` reads back). Telling a second clone's answered ask from its open one would take a record
-  of each answer, which `autonomy-levels` keeps for a granted run (`spec-autonomy-levels.md`, D2.5) and this unit does
-  not build.
+  so an Errand that is given a word or shown an ask in two clones takes the merge ask and is offered no further word,
+  and a word does not survive an Errand's move to another machine. What is lost is that ask, as today. Here it has cost
+  nothing: none of this project's 262 archived Errands was written from more than one clone (counted from the writer
+  that each stored change names, which `readStoredMergeLabel` reads back). Telling a second clone's answered ask from
+  its open one would take a record of each answer, which `autonomy-levels` keeps for a granted run
+  (`spec-autonomy-levels.md`, D2.5) and this unit does not build.
 - **What ends it.** An ending in the log that the word does not list, or any word or ending written in another clone.
   The session writes an ending before every ask it shows about the Errand, from the first ask that offers the word:
   before an ask that offers it, and before any ask where the log it has read holds an entry. A log that shows a grant
