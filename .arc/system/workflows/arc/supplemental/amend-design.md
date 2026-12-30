@@ -223,9 +223,9 @@ The grammar is closed and defined here only. A row runs two lines at most, in th
   correction is a review-fix increment, or `none` when the amendment only removes or relaxes obligations and
   needs no corrective work.
 - `_Revalidated:_` — the closing check: a task id, `verify-design-unit`, `review-fix`, `pending → X.Z`, or
-  `pending → verify-design-unit`. For `_Work:_ generate-tasks`, use `pending → verify-design-unit` until terminal
-  verification passes, then record `verify-design-unit`. For `_Work:_ none`, use `pending → X.Z` until the next
-  covering verifier passes, then record that verifier's id.
+  `pending → verify-design-unit`. For `_Work:_ generate-tasks`, use `pending → verify-design-unit` until the archive,
+  then record `verify-design-unit`. For `_Work:_ none`, use `pending → X.Z` until the next covering verifier passes, then
+  record that verifier's id.
 
 ### Where the change lands in the record
 
@@ -305,7 +305,7 @@ Under a bound delivery plan the capture and its plan revision land together, bef
 
 **Before the first task list.** Record `_Work:_ generate-tasks` and save the amended design. The next
 `generate-tasks` run derives ordinary planned tasks from that design. Keep `_Revalidated:_ pending → verify-design-unit`
-until terminal verification passes.
+until the archive.
 
 Once a task list exists, the id series, the R scheme's placement mechanics, and the retirement of parent reopening
 live in [the task-list formatting strategy][task-list-formatting]. What the amendment decides:
@@ -360,11 +360,11 @@ The hit list is greppable wherever parent titles cite the design element they re
 A detour with a corrective parent stays open while that parent is open. Its closing check reruns the check that
 opened the detour. The parent and closing check coincide at the member site and can diverge elsewhere. For
 `_Work:_ none` and `_Work:_ generate-tasks`, the detour stays open while `_Revalidated:_` is pending and closes
-when the named verifier passes.
+when the named verifier passes, or at the archive where that verifier is `verify-design-unit`.
 
 | Site                     | `_Revalidated:_`                            | What the re-record contains                                 |
 | ------------------------ | ------------------------------------------- | ----------------------------------------------------------- |
-| `_Work:_ generate-tasks` | `pending → verify-design-unit`              | closes on terminal verification of the amended design       |
+| `_Work:_ generate-tasks` | `pending → verify-design-unit`              | closes at the archive, after terminal verification          |
 | `_Work:_ none`           | `pending → X.Z`, the next covering verifier | no corrective parent; closes on that verifier's evidence    |
 | member verifier          | the delta subtask's id                      | a delta against the member's boundary report                |
 | segment verifier         | the re-run verifier's own id                | the scenario's outcome — the verifier's ordinary completion |

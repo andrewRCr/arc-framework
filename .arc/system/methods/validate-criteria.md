@@ -51,8 +51,8 @@ group and union coherence. Resolve each recorded locus against the current task 
 ambiguous, or mismatched member report is an unresolved `[ ]`, not permission to reopen that member's bounded walk.
 
 An amendment recorded with `_Work:_ generate-tasks` feeds the first task list through the amended design. Validate
-its obligations in the ordinary criteria walk. On successful terminal verification, change its `_Revalidated:_`
-value from `pending → verify-design-unit` to `verify-design-unit`.
+its obligations in the ordinary criteria walk, and leave its `_Revalidated:_ pending → verify-design-unit` as it is.
+[`archive-design-unit`][archive-design-unit] closes the row, after the merge.
 
 One report has one exact `criteria-slice` and one shared `span`. Every criterion in that slice gets one entry. Its
 `locus` is the heading path plus 1-based ordinal — for example,
@@ -195,5 +195,6 @@ Any `scopeSelection` must name that returned target, rather than the HEAD used t
 ---
 
 [amend-design]: ../workflows/arc/supplemental/amend-design.md
+[archive-design-unit]: ../workflows/arc/design-unit-lifecycle/archive-design-unit.md
 [verification-review]: verification-review.md
 [deliver-stack]: ../workflows/arc/supplemental/deliver-stack.md
