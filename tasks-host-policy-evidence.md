@@ -241,7 +241,7 @@ one blocked pull request on this repository and for one that can merge.
         - `ApprovalBindingMemberSchema` gains `record` and `settlement`. `integrationApprovalAskedAgain` is told whether
           the unit is outside a delivery, where no result that keeps the approval counts one.
 
-### `[ ]` **3.3 The design unit's integration workflow — D8**
+### `[x]` **3.3 The design unit's integration workflow — D8**
 
 - _Goal:_ A session that follows `integrate-design-unit.md` asks when the checkpoint is ready, merges when asked to, and
   knows what to do with each new stop and retry.
