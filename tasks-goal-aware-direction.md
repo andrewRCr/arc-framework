@@ -165,7 +165,7 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
         - A write, a read, a stale write that merges and one that conflicts each work, and the conflict's record stands
           on the same ref.
 
-    - `[ ]` **2.1.b Every fixed list that says whose a record is**
+    - `[x]` **2.1.b Every fixed list that says whose a record is**
         - `refOwnerType` and `isProjectFamily` read the owner from the registered `scope`, and the ref store's lists ask
           them, so another family needs no line of its own there.
         - `projectDocumentPath` names the file of each document the project owns. The edit rights, the projected path and
@@ -174,7 +174,7 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
         - `registered-families.test.ts` and `store-ref-registered-families.test.ts` walk the registry, so a new family
           that one of these leaves out fails there.
 
-    - `[ ]` **2.1.c The file's address**
+    - `[x]` **2.1.c The file's address**
         - The layout address is `{ kind: "direction", scope: { kind: "project" } }`. The Markdown checks needed no change,
           because no table of theirs names the project inbox.
 
