@@ -785,8 +785,14 @@ and drain them in the housekeep flow between design units.
 **Labels.** An entry on its way to the project inbox gets a `_Kind:_` (`Fix`, `Improve`, `Find out` or `Decide`), an
 `_Area:_` from the project's `inbox.areas`, a `_Waits on:_` line only while it waits, and an opening sentence: one that
 says what goes wrong and for whom, as the first paragraph after the fields. Commands write `_Captured by:_`, and
-`_Reviewed:_` when a person has answered about the entry. `arc route --to project --template` prints the form. An area
-or a kind that is not on the list is accepted with a warning.
+`_Reviewed:_` when a person has answered about the entry. `arc route --to project --template` prints the form.
+
+- **In a wait, put backticks only around what ARC can check:** a date, an entry's ID, or the name of a design unit, a
+  cohort or an Errand. A name in backticks that matches nothing open counts as over, so `` `approval` `` would make the
+  entry ready. In plain words it makes the entry one to look at.
+- **An area that is not on the project's list** is accepted with a warning. With no list, nothing warns.
+- **A kind that is not one of the four** is accepted without a warning. Only `Decide`, spelled exactly so, keeps an
+  entry from being ready.
 
 **Section structure.**
 

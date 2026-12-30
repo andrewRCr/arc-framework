@@ -6,7 +6,7 @@ import { repairCliFixture, repairCli, cliRows } from "../helpers/repair-cli.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
-import { readWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { readWorktreeMarker, resolveWorktreeMarkerPath } from "../../src/lib/git/worktree-marker.js";
 import { createInboxRaceHarness, raceWrites } from "../helpers/inbox-race.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { listed, saveLateEdit, saveList } from "../helpers/inbox-route.js";
@@ -214,4 +214,30 @@ it("replans an unqueued capture's return after an unrelated inbox write, then re
   const retry = await repairCli(f, ["errand", "open", ...command ?? [], "--json"], { store: h.context.store });
   expect(retry, JSON.stringify(retry)).toMatchObject({ exitCode: 0, result: { subject: { key: slug } } });
   expect((await listed(h.context, "project")).map(row => row.id)).toEqual(["fedcba98"]);
+}, 60000);
+
+it("keeps the entry in an Errand whose open is refused by a marker that appeared after the claim, then opens it again", async () => {
+  const f = await repairCliFixture(), slug = "marker-retry", store = f.h.context.store, batch = store.batch.bind(store);
+  const marker = resolveWorktreeMarkerPath(f.cwd);
+  const claim = vi.spyOn(store, "batch").mockImplementation(async request => {
+    const result = await batch(request);
+    if (result.status === "ok" && request.writes.some(write => write.reference.kind === "work-item/record" && write.expected === null)) {
+      await mkdir(dirname(marker), { recursive: true });
+      await writeFile(marker, "not a marker\n");
+    }
+    return result;
+  });
+  const refused = await repairCli(f, ["errand", "open", slug, "--from-inbox", "project:12345678", "--json"]);
+  claim.mockRestore();
+  const result = ErrandOperationResultSchema.parse(refused.result);
+  expect(result).toMatchObject({ outcome: "refused", entryRecovery: { disposition: "retained", errand: slug, entry: "project:12345678",
+    residue: expect.stringContaining("malformed worktree marker") } });
+  expect(await cliRows(f, "project")).toEqual([]);
+  expect(await cliRows(f, slug)).toMatchObject([{ id: "12345678" }]);
+  const command = /`arc errand open ([^`]+)`/u.exec(result.recommendedPromptText)?.[1];
+  expect(command).toBe(slug);
+  await rm(marker);
+  const retried = await repairCli(f, ["errand", "open", command ?? "", "--json"]);
+  expect(retried, JSON.stringify(retried)).toMatchObject({ exitCode: 0, result: { subject: { key: slug } } });
+  expect(await cliRows(f, slug)).toMatchObject([{ id: "12345678" }]);
 }, 60000);

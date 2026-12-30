@@ -61,18 +61,18 @@ It holds Errand-shaped work that is worth doing, ready or waiting on something i
 `external`. Read it with `arc inbox project`, which shows what is ready, what waits and for what, and what needs a
 decision or a review. Housekeeping moves an entry here from a personal inbox and reviews the ones nobody has answered
 about for a while; a session that has already decided with its person may add one directly. Choose from it with
-[choose-errands][choose-errands]. Starting an Errand takes the entry out. The anti-rider concern-identity test limits
-what a design unit takes in to work its change already covers, and such an entry moves to the unit's list first. The
-store's history records each move, and each removal by command with its reason. Spec-worthy work routes to a design
-unit.
+[choose-errands][choose-errands]. Starting an Errand takes the entry out under full protection; under partial protection
+its close does, and leaves an entry that was edited meanwhile. The anti-rider concern-identity test limits what a design
+unit takes in to work its change already covers, and such an entry moves to the unit's list first. The store's history
+records each move, and each removal by command with its reason. Spec-worthy work routes to a design unit.
 
-**Entry shape:** H3 with a `[ ]` checkbox and bold title, the labels in backticks (`_Kind:_`, `_Area:_`, and
-`_Waits on:_` while it waits), one opening sentence that says what goes wrong and for whom, then italic-descriptor
-bullets — `_Observation:_`, `_Proposed action:_`, `_Scope:_` (and others as the entry warrants). Entries sit under a
-`## Inbox` H2 wrapper (the H2 layer below the file H1). `INBOX.USER` shares the shape but splits into `## Errand` /
-`## Work Unit` in lieu of `## Inbox`, and its multi-step entries carry the `WU_Target` grammar — see
-`strategy-session-operations.md` § INBOX.USER. Multi-line bullets within an entry separate with blank lines (loose-list
-per `strategy-task-list-formatting.md` § Blank-Line Discipline).
+**Entry shape:** H3 with a `[ ]` checkbox and bold title, the labels (`_Kind:_` and `_Area:_` with their values in
+backticks, and `_Waits on:_` while it waits, with only the names ARC can check in backticks), one opening sentence that
+says what goes wrong and for whom, then italic-descriptor bullets — `_Observation:_`, `_Proposed action:_`, `_Scope:_`
+(and others as the entry warrants). Entries sit under a `## Inbox` H2 wrapper (the H2 layer below the file H1).
+`INBOX.USER` shares the shape but splits into `## Errand` / `## Work Unit` in lieu of `## Inbox`, and its multi-step
+entries carry the `WU_Target` grammar — see `strategy-session-operations.md` § INBOX.USER. Multi-line bullets within an
+entry separate with blank lines (loose-list per `strategy-task-list-formatting.md` § Blank-Line Discipline).
 
 Work outside the design unit is committed with the `standalone (...)` footer; browse that history with
 `arc log standalone`.

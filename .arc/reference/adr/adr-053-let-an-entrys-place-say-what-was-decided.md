@@ -90,8 +90,9 @@ Alternatives considered:
    clones, which meet only at a sync, both clauses still hold.
 7. **A change to the whole queue names the queue it replaces.** It refuses when the queue is not as it was listed.
    Conflicts between two clones are kept, and each stays until a change names it as settled.
-8. **Housekeeping writes by command and never saves a list's file.** A saved file is a write of the whole list and
-   carries none of these checks.
+8. **Housekeeping writes each decision by command and never by saving a list's file.** A saved file is a write of the
+   whole list and carries none of these checks. An entry that ARC cannot read is the one exception: no command can name
+   it, so its syntax is repaired in the file, and the list is read again before anything is decided from it.
 9. **Only an Errand's owner takes an entry back out of it.**
 10. **A removal by command has a kind and a reason.** The kind is `declined`, `folded`, `duplicate` or `done`. Both are
     kept in the store's history with the write that removed the entry, and its ID finds them later. A list that others
@@ -107,7 +108,8 @@ Alternatives considered:
   matters.
 - An entry is asked about at a known age, and one that was declined can be found again with its reason.
 - Triage, capture and starts can run at the same time in one clone without losing or duplicating an entry.
-- A person is asked once in a housekeeping pass, about what needs them.
+- A person is asked once in a triage, about what needs them. The review that follows asks about the entries that are
+  due, ten at a time.
 
 ### Negative
 

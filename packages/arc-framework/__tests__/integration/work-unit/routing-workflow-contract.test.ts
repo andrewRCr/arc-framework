@@ -2,16 +2,20 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { shareEntryReadings } from "../../../src/lib/inbox/entry-readings.js";
 import { listInbox } from "../../../src/lib/inbox/listing.js";
 import { resolveQueueExecutionOffer } from "../../../src/lib/inbox/offer.js";
 import { listErrandQueue } from "../../../src/lib/inbox/queue.js";
 import { withoutEntry } from "../../../src/lib/inbox/entry-text.js";
+import { readProjectReview } from "../../../src/lib/inbox/project-review.js";
+import { readReadiness } from "../../../src/lib/inbox/readiness.js";
 import { routeEntry } from "../../../src/lib/inbox/route.js";
+import { readInboxTriage } from "../../../src/lib/inbox/triage.js";
 import { removeListed } from "../../helpers/entry-removal.js";
 import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
 import { personal, seedQueue, setQueue } from "../../helpers/inbox-queue.js";
 import { saveList } from "../../helpers/inbox-route.js";
-import { softWrappedPattern, softWrappedProse } from "../../helpers/soft-wrapped-prose.js";
+import { indexOfSoftWrappedProse, softWrappedPattern, softWrappedProse } from "../../helpers/soft-wrapped-prose.js";
 import { success } from "../../helpers/store/suite-tools.js";
 
 const root = resolve(import.meta.dirname, "../../../../..");
@@ -40,6 +44,7 @@ async function rows(h: ReturnType<typeof createInboxHarness>, list: string) {
 const method = "system/methods/route-discovered-work.md";
 const drain = "system/workflows/arc/supplemental/drain-inbox.md";
 const errand = "system/workflows/arc/supplemental/run-errand.md";
+const choose = "system/workflows/arc/supplemental/choose-errands.md";
 const inboxSkill = "system/.internal/skills/arc-inbox/SKILL.md";
 const errandSkill = "system/.internal/skills/arc-errand/SKILL.md";
 const housekeepSkill = "system/.internal/skills/arc-housekeep/SKILL.md";
@@ -160,7 +165,7 @@ describe("routing workflow contract", () => {
     expect(binding).toMatch(softWrappedProse("with a routing receipt for each move into or out of an inbox"));
     expect(binding).toMatch(softWrappedProse("Anyone removes from the project inbox and from a backlog stub's list"));
     expect(binding).toMatch(softWrappedProse("An entry of a shared list cannot go in favor of a personal one"));
-    expect(binding).toMatch(softWrappedProse("with no `--section`: every such home has one section"));
+    expect(binding).toMatch(softWrappedProse("with no `--section` unless that home is a personal inbox"));
     expect(binding).toMatch(softWrappedProse("no Errand carries it"));
     expect(binding).toContain("`survivor.home`");
     for (const retired of ["Inbound Buffer", "Writer line", "Named gap", "route-only", "owner adoption", "INBOX.USER",
@@ -209,7 +214,7 @@ describe("routing workflow contract", () => {
   it("keeps a refused fold from copying text and reports a missing source after a saved fold", async () => {
     const fold = section(await shipped(method), "- **Folding:**", "- **Removal:**");
     expect(fold).toMatch(softWrappedProse("Work its text into the draft, spec or task list, save, and only then remove it from that list as `folded`."));
-    expect(fold).toMatch(softWrappedProse("A refused move means that someone changed or started the entry: copy nothing from it."));
+    expect(fold).toMatch(softWrappedProse("Copy nothing from an entry whose move is refused: someone changed or started it, or it is queued."));
     expect(fold).toMatch(softWrappedProse("name both, or say that the second is not known, and ask which one keeps it."));
   });
 
@@ -254,7 +259,6 @@ describe("routing workflow contract", () => {
     expect(ask).toMatch(softWrappedProse("When they asked to see every move first, put both."));
     expect(ask).toMatch(softWrappedProse("show the `retriage` offer that `arc inbox <list> --json` reports, with the unit's UID"));
     expect(route).toMatch(softWrappedProse("Just before a move to a started unit, read `arc status <slug> --json` again"));
-    expect(route).toMatch(softWrappedProse("Under `pm.mode: external`, decided work goes where the project's convention says"));
     expect(route).toMatch(softWrappedProse("each move and edit the person answered about, and no other"));
     expect(route).toMatch(softWrappedProse("stays as it is, undecided, and comes up at the next triage"));
     expect(report).toMatch(softWrappedProse("each move made without asking, with its four answers and whose list it joined"));
@@ -345,7 +349,7 @@ describe("routing workflow contract", () => {
     const read = section(workflow, "### 1. Read the inbox", "### 2.");
     const queue = section(workflow, "### 6. Queue what runs next", "### 7.");
     expect(read).toMatch(softWrappedProse("Run a remedy that only reads at once. One that writes belongs in the ask"));
-    expect(queue).toMatch(softWrappedProse("if it now lists, or is refused at another `foundVersion`, take it back to them"));
+    expect(queue).toMatch(softWrappedProse("if it now lists, or is refused at another `foundVersion` or with other `conflicts` than they decided, take it back to them"));
     expect(queue).toMatch(softWrappedProse("pass that `foundVersion` as `expectedVersion`, and give every member its entry's version"));
   });
 
@@ -415,7 +419,7 @@ describe("routing workflow contract", () => {
       leftOut: [{ ...member, reason: expect.stringContaining(to), remedy: { text: expect.stringContaining("arc route") } }] } });
     expect.soft(section(await shipped(method), "- **Survivors:**", "- **Capture vehicles:**"), "The carry names the copy it replaces").toContain("`--home-version <version>`");
     expect(reads).toMatch(/\| `survivor` +\| It was edited after it moved/u);
-    expect(carry).toMatch(softWrappedProse("Take a queued entry off the queue first"));
+    expect(carry).toMatch(softWrappedProse("When the person releases a queued one, take it off the queue first"));
 
     const [copy] = await rows(h, to);
     const carried = { ...move, expectedVersion: survivor.version, homeVersion: copy?.version };
@@ -481,32 +485,37 @@ describe("routing workflow contract", () => {
     expect(launch).toMatch(softWrappedProse("add `--expected-version <version> --from-offer`; for an entry picked from a listing, the version alone; for one the person only named, neither."));
     expect(launch).toContain("`arc errand link <slug> --from-inbox <personal|project>:<id> --expected-version <version> --json`");
     expect(launch).toMatch(softWrappedProse("with the version you compared"));
-    expect(launch).toMatch(softWrappedProse("the start refuses an entry that changed since that version or while the start ran"));
+    expect(launch).toMatch(softWrappedProse("the start refuses an entry that changed since that version, and takes its own"));
     expect(launch).toMatch(softWrappedProse("own member off the queue even when it was re-ranked"));
+    expect(launch).toMatch(softWrappedProse("Under partial protection it last checks before taking the checkout."));
     expect(launch).toMatch(softWrappedProse("the Errand stays open: take off the member the error names, and go on."));
   });
 
   it.each([
     ["offer-changed", "show the current offer, if there is one, and start it only when the person accepts it"],
-    ["changed-entry", "read and check the entry again. Show the person a change to one they picked, then start at the version found"],
+    ["changed-entry", "check the entry again as step 1 does. Show the person what changed in one they picked, and start at the version found only when they choose it again"],
     ["entry-gone", "go by the home named, or find why with `arc entry removals <id>`"],
     ["entry-held", "name the Errand that holds it, and ask before continuing there"],
     ["entry-in-flight", "name the Errand that holds it, and ask before continuing there"],
-    ["entry-moved", "carry the edit to its home with the command given, or remove this copy"],
+    ["entry-moved", "or `entry-held` for an edit that came back: it may be the edit's only copy. Settle it as"],
   ])("gives the next action after an Errand start refuses with %s", async (reason, action) => {
-    const refusals = section(await shipped(errand), "**A refused start", "**A start that failed");
+    const refusals = section(await shipped(errand), "**When a start ends", "**With `entryRecovery`");
     const item = refusals.split(/\n +- /u).find(line => line.includes(`\`${reason}\``));
     expect(item).toBeDefined();
     expect(item).toMatch(softWrappedProse(action));
   });
 
-  it("gives a distinct continuation for each failed start after the entry moved", async () => {
-    const recovery = section(await shipped(errand), "**A start that failed", "In Launch mode, execute subsequent commands");
-    expect(recovery).toMatch(softWrappedProse("If it was undone, the entry is back in its inbox"));
-    expect(recovery).toMatch(softWrappedProse("put the cause right, then start or queue it again"));
-    expect(recovery).toMatch(softWrappedProse("If a checkout or marker stayed behind, follow its remedy and open the same Errand again."));
-    expect(recovery).toMatch(softWrappedProse("If the entry could not go back, the Errand keeps it"));
-    expect(recovery).toMatch(softWrappedProse("open the Errand again by its name alone, without `--from-inbox`"));
+  it("reads what became of the entry before it treats a refused start as one that took nothing", async () => {
+    const launch = section(await shipped(errand), "## Launch", "## Execute");
+    expect(launch).not.toMatch(softWrappedProse("A refused start opened nothing"));
+    const first = indexOfSoftWrappedProse(launch, "ends `refused` or `error`, read `entryRecovery` first.** Without it, a refused start took no entry.");
+    expect(first).toBeGreaterThan(-1);
+    expect(first).toBeLessThan(launch.indexOf("- `offer-changed`"));
+    const recovery = section(launch, "**With `entryRecovery`", "In Launch mode, execute subsequent commands");
+    expect(recovery).toMatch(softWrappedProse("Put the cause right first"));
+    expect(recovery).toMatch(softWrappedProse("- `returned`: the entry is back in its inbox and off the queue. Start or queue it again."));
+    expect(recovery).toMatch(softWrappedProse("- `retained` with `residue`: a checkout or marker stayed behind. Follow its remedy and open the same Errand again."));
+    expect(recovery).toMatch(softWrappedProse("- `retained` with `returnRefusal`: the Errand keeps the entry. Open the Errand again by its name alone, without `--from-inbox`."));
   });
 
   it("describes a start's entry and queue effects in the same clone and between clones", async () => {
@@ -531,5 +540,174 @@ describe("routing workflow contract", () => {
     for (const skill of [inbox, errandEntry, housekeep]) {
       expect(skill).not.toMatch(/INBOX\.USER\.md|route-only|owner-adoption|named wait/u);
     }
+  });
+
+  it("adds only a concern without an entry, and moves one that has an entry to the personal inbox by its ID", async () => {
+    const vehicles = section(await shipped(method), "- **Capture vehicles:**", "- **Cascade vehicles:**");
+    expect(vehicles).toMatch(softWrappedProse("A concern that has no entry yet is added with"));
+    expect(vehicles).toMatch(softWrappedProse("One that has an entry, in any list, moves by its ID"));
+    expect(vehicles).toContain('`arc route <id> --from <list> --expected-version <version> --to personal --section <"Work Unit" | Errand>`');
+    expect(vehicles).toMatch(softWrappedProse("takes back an inbound entry whose home is undecided again"));
+    for (const path of ["create-spec.md", "design-unit-lifecycle/activate-design-unit.md", "design-unit-lifecycle/verify-design-unit.md"]) {
+      expect(await shipped(`system/workflows/arc/${path}`), path).toMatch(softWrappedProse(
+        "An inbound entry that becomes an Errand capture, or whose home is undecided again, moves to the personal inbox by its ID"));
+    }
+  });
+
+  it("asks about a queued capture at a planning gate, where listing it again changes nothing", async () => {
+    const h = createInboxHarness(), id = "11223344", slug = "planning-home";
+    const target = await h.workUnit("planning", "test-user", "backlog", "", "Planning");
+    const { owner } = target.reference;
+    if (owner.type !== "work-item" || !owner.uid) throw new Error("Expected a backlog UID");
+    await h.inbox("personal", entry(id).replace("\n\nProse", `\n- _WU_Target:_ \`${slug}\`\n\nProse`));
+    const named = () => listInbox({ list: "personal", target: slug }, h.context);
+    const before = await named();
+    if (before.state === "refused" || !before.entries[0]) throw new Error("Expected the capture to name the unit");
+    const move = { from: "personal", to: owner.uid, entryId: id, expectedVersion: before.entries[0].version };
+    expect(await setQueue(h.context, personal(id))).toMatchObject({ state: "set" });
+    expect(await routeEntry(move, h.context)).toMatchObject({ state: "refused", code: "entry-queued" });
+    expect(await named(), "the gate's own listing says nothing about the queue").toEqual(before);
+    expect(await setQueue(h.context, [])).toMatchObject({ state: "set" });
+    expect(await routeEntry(move, h.context)).toMatchObject({ state: "routed" });
+    expect(await named()).toMatchObject({ state: "clear" });
+
+    const queued = section(await shipped(method), "- **Queued entries:**", "- **Removal:**");
+    expect(queued).toMatch(softWrappedProse("leave it queued and pause this pass, or take it off with `arc errand queue set`"));
+    expect(queued).toMatch(softWrappedProse("and then read the entry again"));
+    for (const path of ["create-spec.md", "design-unit-lifecycle/verify-design-unit.md"]) {
+      expect(await shipped(`system/workflows/arc/${path}`), path)
+        .toMatch(softWrappedProse("take the binding's step for queued entries when the code is `entry-queued`"));
+    }
+  });
+
+  it("sets aside queued, held and only copies before it lists what goes ahead", async () => {
+    const h = createInboxHarness(), held = "11223344", late = "55667788";
+    const saved = await h.inbox("personal", `${entry(held).replace("\n\nProse", "\n- _Hold:_ `true`\n\nProse")}\n\n${entry(late)}`);
+    const original = (await rows(h, "personal")).find(row => row.id === late);
+    if (!original) throw new Error("Expected the capture");
+    expect(await routeEntry({ from: "personal", to: "project", entryId: late, expectedVersion: original.version }, h.context)).toMatchObject({ state: "routed" });
+    success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
+      content: `${saved.content.trimEnd()} and one more observation\n`, provenance: { verb: "save", lifecycleAction: "edit" } }));
+    await seedQueue(h.context, personal(late));
+    const triage = await readInboxTriage({ reviewAfterDays: 90 }, h.context);
+    expect(triage).toMatchObject({ state: "read", undecided: [{ id: held, fields: { Hold: "true" } }],
+      setApart: [{ id: late, reasons: [{ kind: "queued" }, { kind: "survivor", home: { list: "project" } }] }] });
+
+    const ask = section(await shipped(drain), "### 3. Ask once", "### 4.");
+    const aside = section(ask, "First set aside", "Then sort the rest into two lists.");
+    expect(ask.indexOf(aside)).toBeLessThan(ask.indexOf("**Goes ahead without asking:**"));
+    expect(aside).toMatch(softWrappedProse("A queued entry stays where it is until the person asks."));
+    expect(aside).toMatch(softWrappedProse("An entry that still carries `Hold`, and a late edit with no copy at its home that you can read, go on the second list."));
+    expect(aside).toMatch(softWrappedProse("Never remove that edit before the person answers: it may be the only copy of its text."));
+    expect(await shipped(drain)).toMatch(/\| `queued` +\| Leave it, whatever other reason it has/u);
+    expect(await shipped(method)).toMatch(softWrappedProse("first sets aside what never goes ahead by itself, such as a queued entry or one that still carries `Hold`"));
+  });
+
+  it("asks before it removes a late edit whose home has no copy, and confirms a new entry before the old one goes", async () => {
+    const survivors = section(await shipped(method), "- **Survivors:**", "- **Mints:**");
+    expect(survivors).toMatch(softWrappedProse("the row may be the only copy of the edit. Ask whether to keep it."));
+    const steps = ["add its text as a new entry with `arc route --to <destination>`", "find that entry in a listing", "only then remove the row at its version",
+      "If you cannot tell whether the new entry landed, leave the row."].map(step => indexOfSoftWrappedProse(survivors, step));
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(survivors).toMatch(softWrappedProse("takes the edit as a new entry that cites it: report the ID the result gives"));
+  });
+
+  it("settles only the queue conflicts that the person decided", async () => {
+    const [queue, picks] = [section(await shipped(drain), "### 6. Queue what runs next", "### 7."), section(await shipped(choose), "## 5. Queue the picks", "## 6.")];
+    for (const step of [queue, picks]) {
+      expect(step).toMatch(softWrappedProse("names the `id` of each conflict they decided and no other"));
+      expect(step).toMatch(softWrappedProse("One that gives a `reason` in place of two versions is repaired first, by its own remedy."));
+    }
+    expect(queue).toMatch(softWrappedProse("take one they have not seen, or whose versions changed, back to them"));
+    expect(queue).not.toMatch(softWrappedProse("the `id` of each conflict the refusal lists"));
+  });
+
+  it("stops the picker before it replaces a queue, and returns a changed pick to the person", async () => {
+    const workflow = await shipped(choose);
+    const read = section(workflow, "## 1. Take the candidates", "## 2.");
+    const queue = section(workflow, "## 5. Queue the picks", "## 6."), start = section(workflow, "## 6. Start");
+    expect(read).toMatch(softWrappedProse("Run a remedy that only reads at once. One that writes waits for the person's answer"));
+    expect(read).toMatch(softWrappedProse("Then read both again and take the candidates from what they list now."));
+    expect(queue).toMatch(softWrappedProse("Keep the members it lists, in their order, and append only the picks it does not list."));
+    expect(queue).toMatch(softWrappedProse("when it lists a pick's ID from the other inbox, ask which of the two they mean"));
+    expect(queue).toMatch(softWrappedProse("show the person its current text, and queue it at the version found only when they pick it again"));
+    expect(start).toMatch(softWrappedProse("When that pick was left out, ask which of the others starts instead."));
+  });
+
+  it("hands over one entry of a group and says what becomes of the others", async () => {
+    const workflow = await shipped(choose);
+    const pick = section(workflow, "## 4. Let the person pick", "## 5.");
+    expect(workflow).not.toContain("offered as one candidate");
+    expect(pick).toMatch(softWrappedProse("Give the ID and version of each entry in it."));
+    expect(pick).toMatch(softWrappedProse("ask which entry starts it, and for each other one whether it is queued next or stays where it is"));
+    expect(section(workflow, "## 6. Start")).toMatch(softWrappedProse("what becomes of each other entry of a group"));
+  });
+
+  it("sends decided work to the tracker in external mode and keeps project entries out of the queue", async () => {
+    const [guidance, triage, picker] = await Promise.all([shipped(method), shipped(drain), shipped(choose)]);
+    expect(guidance).not.toContain("homeless");
+    expect(guidance).toMatch(softWrappedProse("Under `pm.mode: external` nothing new joins the project inbox: that `errand` goes where the project's convention says."));
+    const plan = section(triage, "### 2. Plan a place", "### 3.");
+    expect(plan).toMatch(softWrappedProse("**Under `pm.mode: external`,** decided work goes where the project's convention says"));
+    expect(plan.indexOf("`pm.mode: external`"), "the branch comes before a project move is planned").toBeLessThan(plan.indexOf("**For the project inbox,**"));
+    expect(section(triage, "### 6. Queue what runs next", "### 7.")).toMatch(softWrappedProse("Under `pm.mode: external` only a personal entry joins"));
+    expect(section(picker, "## 5. Queue the picks", "## 6.")).toMatch(softWrappedProse("Under `pm.mode: external`, queue none of them"));
+    expect(section(picker, "## 6. Start")).toMatch(softWrappedProse(
+      "Under `pm.mode: external` no queue holds them: give the ID of each pick not started, which the person can name to start it later."));
+  });
+
+  it("handles a refused or malformed review, and the size of one with nothing to ask, before it moves on", async () => {
+    const review = section(await shipped(drain), "### 5. Review the project inbox", "## Close");
+    const steps = ["Read `arc inbox project --review --json`", "When its `state` is `refused`", "`malformed` names each entry that ARC could not read",
+      "When there is nothing, go on to the list's size, below", "or was with nothing to ask about, say so and name the largest entries, those set apart included"]
+      .map(step => indexOfSoftWrappedProse(review, step));
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(review).not.toMatch(softWrappedProse("`malformed` entry under `setApart`"));
+
+    const h = createInboxHarness(), id = "11223344", read = () => readProjectReview({ reviewAfterDays: 90 }, h.context);
+    const saved = await h.inbox("project", entry(id).replace("`2026-01-01`", "`soon`"));
+    expect(await read(), "the only entry is in neither list of rows").toMatchObject({ entries: [], setApart: [], malformed: [{ id }] });
+    await saveList(h.context.store, saved.reference, content => content.replace("`soon`", "`2025-01-01`"));
+    expect(await read()).toMatchObject({ entries: [{ id }], setApart: [] });
+  });
+
+  it("finds a list past half its size with nothing to ask about when every entry is set apart", async () => {
+    const h = createInboxHarness(), id = "11223344";
+    const saved = await h.inbox("project", entry(id, "Large", "Evidence. ".repeat(60_000)));
+    const [row] = await rows(h, "project"), target = await h.workUnit("larger", "test-user", "backlog", "", "Planning"), { owner } = target.reference;
+    if (!row || owner.type !== "work-item" || !owner.uid) throw new Error("Expected an entry and a backlog UID");
+    expect(await routeEntry({ from: "project", to: owner.uid, entryId: id, expectedVersion: row.version }, h.context)).toMatchObject({ state: "routed" });
+    success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
+      content: saved.content.replace("Evidence.", "Later evidence."), provenance: { verb: "save", lifecycleAction: "edit" } }));
+    const review = await readProjectReview({ reviewAfterDays: 90 }, h.context);
+    expect(review).toMatchObject({ entries: [], setApart: [{ id, setApart: [{ kind: "survivor" }] }] });
+    if (review.state !== "read") throw new Error(review.reason);
+    expect(review.size.bytes * 2).toBeGreaterThan(review.size.maxBytes);
+  });
+
+  it("names a command or a stop where the triage read gives no command to run", async () => {
+    const workflow = await shipped(drain);
+    expect(workflow).toMatch(/\| `conflict` +\| Give the reason in the report, with `arc status --conflicts`/u);
+    expect(section(workflow, "### 3. Ask once", "### 4.")).toMatch(softWrappedProse(
+      "With no `ask`, give its `reason` and put the move on the second list, until the unit's session or owner confirms its position"));
+  });
+
+  it("says which labels ARC checks, which it warns about, and when a start takes the entry out", async () => {
+    const strategy = await shipped("reference/strategies/arc/strategy-planning-module.md");
+    const labels = section(await shipped("reference/strategies/arc/strategy-session-operations.md"), "**Labels.**", "**Section structure.**");
+    expect(strategy).toMatch(softWrappedProse("with only the names ARC can check in backticks"));
+    expect(strategy).toMatch(softWrappedProse("takes the entry out under full protection; under partial protection its close does"));
+    expect(labels).toMatch(softWrappedProse("put backticks only around what ARC can check"));
+    expect(labels).toMatch(softWrappedProse("With no list, nothing warns."));
+    expect(labels).toMatch(softWrappedProse("is accepted without a warning. Only `Decide`, spelled exactly so"));
+
+    const h = createInboxHarness(), waits = { "11223344": "`approval`", "55667788": "approval" }, kind = "aabbccdd";
+    const project = Object.entries(waits).map(([id, wait]) => entry(id).replace("\n\nProse", `\n- _Waits on:_ ${wait}\n\nProse`));
+    await h.inbox("project", [...project, entry(kind).replace("\n\nProse", "\n- _Kind:_ `Decdie`\n\nProse")].join("\n\n"));
+    const readings = shareEntryReadings(h.context);
+    const status = await Promise.all((await rows(h, "project")).map(async row => (await readReadiness(row, readings)).status));
+    expect(status, "a name nothing matches is over, plain words need a look, and a misspelled kind never blocks").toEqual(["ready", "needs-look", "ready"]);
   });
 });

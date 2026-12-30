@@ -77,7 +77,9 @@ acceptance checks before removing the source, and the same save steps for any mi
 - For an entry the pass settled here, use
   `arc entry remove <id> --from <personal | list> --expected-version <version> --as <kind> --reason <text>` with the
   listed values and the kind and reason of its saved disposition.
-- A moved entry has already left its source list. A capture whose home is undecided again stays, with
+- A moved entry has already left its source list. An inbound entry that becomes an Errand capture, or whose home is
+  undecided again, moves to the personal inbox by its ID, through the binding's capture vehicles. A capture of either
+  kind stays there and drops this unit's name, with
   `arc entry edit <id> --in personal --expected-version <version> --clear WU_Target`.
 
 If a removal refuses, surface the condition and apply its reported remedy. On a changed version, refresh the listing and
