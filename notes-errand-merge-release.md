@@ -285,3 +285,19 @@ merges, and none holds a copy. The replay's own path verdict was wrong for one m
 from the host stops at 100 of 172 files: it touches a named path as well as exceeding the size, so the paths stop 24 and
 size 2 more, and the total of 37 is unchanged. An Errand's merge reads review's closure alone, so today's merge ask also
 goes ahead while a hosted response awaits its receipts.
+
+### Draft review, loop 3, pass 1 of 2 (2026-12-30)
+
+- **Reviewer:** independent, a fresh headless run on a disposable clone at `0ca379f33e`, the base branch's tip. It is
+  given the rewritten draft, its upstream chain as it stands today (the specification, the cohort record, the drafts of
+  `merge-confirmation` and `merge-approval-carry` with that unit's inbound entries, and the project inbox), and loop 2's
+  four reports as the ended loop's findings, without the versions they read or what was done about them. These notes are
+  not given to it.
+- **Kept files,** in the same folder: the prompt, `9aa28b58a38adb543117aea2d388e57eecef8f82522bfbc0fd15e7a3fb9ddc9c.md`.
+- **Reviewed versions,** kept until the loop ends: the draft,
+  `0155b2489fa84a01bb7f15b1859c7cfd9d309ea315c0e41237a418b80469a5d9`, and these notes as they stood at the launch.
+- **Before the launch,** three corrections came from `autonomy-levels`' check of the shared contract: a log that shows a
+  grant takes no ending, since that unit records every ask of a granted run itself; whether the second step also takes
+  this step's setting is left to that unit, since its ceiling allows grants by default; and a word must fit the log's
+  limit on an entry, which is a line under For the spec.
+- **Status:** launched. The report has not come back.
