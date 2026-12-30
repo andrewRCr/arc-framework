@@ -2279,6 +2279,129 @@ then sized mostly by its own Windows samples:
   rung there (8,650, 8,577 and 8,100 ms).
 - The 0.1 fit at ratio 1.5 stops on the long-idle cases: 2,525,117 ms is the highest class within the ceiling there.
 
+### 5.5.b's first derivation, at `879fd79b4c`
+
+The derivation ran at `879fd79b4c`, after the settings commit `ce28184e30`. That head also fixes the source editor: the
+first write gave an `it.for` case its class after the body, which a `for` call does not take, and the type check refused
+it; the class now goes in the call's options. The record names every run at attempt 1:
+
+- `main`'s five newest nights, `52719776381` to `51927156129`, 26 archives each. The window moved by one night since
+  the settings were measured: `52719776381`, at `main`'s `dc69946a76`, replaced `51761829993`, and the Windows factor
+  comes out at 1.33 against the measured 1.31;
+- the four branch-head dispatches, 31 archives each, and 5.5.a's locating run `52632778017`, 32 archives;
+- the lifted run `51613506052` at a 3,600,000 ms cap, its 13 Windows archives named once each.
+
+The write is ready. Its factors are 1 on Linux and macOS and 1.33 on Windows, its 27 classes run from 100 to 3,787,676
+ms, and its hook class is `derived748183ms`, 995,084 ms on Windows, over the 900,000 ms floor. It has no conflict and no
+interim class, keeps every pair in order, and changed 713 files. Its lists: 1,514 that could come down (1,511
+declarations and 3 withheld factors); 76 suspected hangs (52 with no pass, 24 intermittent) and 53 helper or hook stops,
+for 5.5.c; no run error; 1,558 held; 20 default cases it gave a class of their own; and the class argument in
+`unit/helpers/time-limit.test.ts`, which tests the class function.
+
+**The listed rows** (I1, M1, D1) are 7,742 in 303 groups. The check reads every case the head registers, listed or not.
+A collection of the written head, 3,348 modules and 46,104 cases, gives each case's effective Linux limit; Windows is
+that times 1.33 and macOS that, except at a platform switch, whose arms were read at the source and whose Windows arm is
+never below its other arm times 1.33. Every pass in the window, lifted passes included, times the margin of 1.5, is held
+against the case's limit on its platform. After the five edits below, every one of the 44,132 cases with a pass is
+covered. The 1,602 cases with no pass anywhere are skipped on every platform or among 5.5.c's suspected hangs.
+
+- 141 groups hold only cases the head does not register. Of their rows, 1,333 come from `52719776381` alone, cases `main`
+  added after the base merge; the rest come from earlier runs, cases the base merge renamed or removed. No edit.
+- 15 groups are files deleted at the head, `e2e/candidate-lineage-settlement.e2e.test.ts` among them, whose flags 5.5.c
+  retires (S1). No edit.
+- 90 groups are listed at a declaration: 46 bindings that limit both a case and a call inside one, and 45 whose uses
+  the mapping cannot tie to cases. Every case at the head is covered. No edit.
+- 57 groups hold cases at the head, one row each below. Passes and limits are in seconds; a share is the largest pass
+  times 1.5 over the case's new limit, so under 1 is covered. The old limit is Linux's, as the locating run recorded it.
+
+| Group | Cases at the head | Longest pass, L / W / M | Old limit | New limit | Share, L / W / M | Disposition |
+| --- | --- | --- | --- | --- | --- | --- |
+| declaration integration/store-ref-projection-timing.test.ts:50:27 | 19 | 176.1 / 646.0 / 336.1 | 900.0 | 1,122.3 | 0.24 / 0.65 / 0.45 | covered |
+| family registerCandidateLineageSuite | 19 | 23.9 / 98.2 / 36.2 | 30.0–120.0 | 43.8–147.8 | 0.47 / 0.90 / 0.75 | 2 raised at the call, the rest covered |
+| family registerDeliveryPositionSuite | 28 | 83.9 / 377.7 / 104.5 | 30.0–240.0 | 43.8–498.8 | 0.25 / 0.90 / 0.37 | 3 raised at the call, the rest covered |
+| family registerStoreConformanceSuite | 3727 | 4.7 / 31.1 / 12.4 | 90.0 | 5.8–98.5 | 0.07 / 0.36 / 0.19 | covered |
+| family useInRepoStoreForEach, registerStoreConformanceSuite | 1107 | 2.2 / 19.8 / 5.7 | 90.0 | 43.8–98.5 | 0.03 / 0.23 / 0.09 | covered |
+| file e2e/check-runner-abandoned-copies.e2e.test.ts | 4 | 10.3 / 0.0 / 0.0 | 60.0 | 60.0 | 0.26 / 0.00 / 0.00 | covered |
+| file e2e/cli-help-examples.e2e.test.ts | 1 | 0.0 / 0.0 / 0.0 | 7.3 | 7.3 | 0.00 / 0.00 / 0.00 | covered |
+| file e2e/delivery-plan.e2e.test.ts | 2 | 2.8 / 0.0 / 5.2 | 30.0 | 43.8 | 0.10 / 0.00 / 0.18 | covered |
+| file e2e/errand.e2e.test.ts | 2, 2 not at the head | 7.6 / 0.0 / 14.2 | 30.0 | 43.8 | 0.26 / 0.00 / 0.49 | covered |
+| file e2e/landing-review-errand-after-limits.e2e.test.ts | 12 | 69.8 / 182.5 / 116.7 | 360.0 | 498.8 | 0.21 / 0.41 / 0.35 | covered |
+| file e2e/landing-review-errand-after-reads.e2e.test.ts | 18 | 76.8 / 203.5 / 105.1 | 360.0 | 498.8 | 0.23 / 0.46 / 0.32 | covered |
+| file e2e/landing-review-errand-before-limits.e2e.test.ts | 10 | 62.7 / 232.9 / 102.0 | 360.0 | 498.8 | 0.19 / 0.53 / 0.31 | covered |
+| file e2e/landing-review-errand-before-reads.e2e.test.ts | 14 | 39.3 / 138.6 / 89.5 | 360.0 | 498.8 | 0.12 / 0.31 / 0.27 | covered |
+| file e2e/landing-review-singleton-after-limits.e2e.test.ts | 12 | 195.3 / 303.5 / 240.7 | 360.0 | 498.8 | 0.59 / 0.69 / 0.72 | covered |
+| file e2e/landing-review-singleton-after-reads.e2e.test.ts | 17 | 63.5 / 263.0 / 108.5 | 360.0 | 498.8 | 0.19 / 0.59 / 0.33 | covered |
+| file e2e/landing-review-singleton-before-limits.e2e.test.ts | 10 | 91.8 / 302.6 / 138.4 | 360.0 | 498.8 | 0.28 / 0.68 / 0.42 | covered |
+| file e2e/landing-review-singleton-before-reads.e2e.test.ts | 14 | 88.4 / 183.9 / 127.7 | 360.0 | 498.8 | 0.27 / 0.42 / 0.38 | covered |
+| file integration/check-runner-local-lifetime.test.ts | 1 | 0.0 / 0.0 / 0.0 | 15.0 | 15.0 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/check-runner-local-preparation.test.ts | 1, 1 not at the head | 0.4 / 0.0 / 0.0 | 15.0 | 15.0 | 0.04 / 0.00 / 0.00 | covered |
+| file integration/init.test.ts | 1 | 0.6 / 0.0 / 1.2 | 30.0 | 43.8 | 0.02 / 0.00 / 0.04 | covered |
+| file integration/native-vitest-config.test.ts | 1 | 0.0 / 0.0 / 0.0 | 7.3 | 7.3 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-in-repo-conformance.test.ts | 1, 85 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-conformance-reads.test.ts | 1, 38 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-conformance-records.test.ts | 1, 34 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-conformance-sync.test.ts | 1, 13 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-push-source-binding.test.ts | 12 | 1.9 / 10.4 / 3.8 | 60.0 | 65.7 | 0.04 / 0.18 / 0.09 | covered |
+| file integration/store-ref-separate-conformance-reads-1.test.ts | 1, 128 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-separate-conformance-reads-2.test.ts | 1, 127 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-separate-conformance-reads-3.test.ts | 1, 129 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-separate-conformance-reads-4.test.ts | 1, 129 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-separate-conformance-records-1.test.ts | 1, 96 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-separate-conformance-records-2.test.ts | 1, 96 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-separate-conformance-records-3.test.ts | 1, 95 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-separate-conformance-records-4.test.ts | 1, 94 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-separate-conformance-subset.test.ts | 1, 1 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-separate-conformance-sync-1.test.ts | 1, 34 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-separate-conformance-sync-2.test.ts | 1, 36 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file integration/store-ref-separate-conformance-sync-3.test.ts | 1, 36 not at the head | 0.0 / 0.0 / 0.0 | 30.0 | 43.8 | 0.00 / 0.00 / 0.00 | covered |
+| file unit/delivery/fingerprint.test.ts | 4 | 0.0 / 0.0 / 0.0 | 5.0 | 5.8 | 0.00 / 0.00 / 0.00 | covered |
+| file unit/lib/store/conformance-async-registration.test.ts | 39, 2 not at the head | 0.0 / 0.0 / 0.0 | 90.0 | 5.8–98.5 | 0.00 / 0.00 / 0.00 | covered |
+| file unit/lib/store/conformance-direct-exclusions.test.ts | 655, 17 not at the head | 0.0 / 0.0 / 0.0 | 90.0 | 5.8–98.5 | 0.00 / 0.00 / 0.00 | covered |
+| file unit/lib/store/conformance-project-provenance.test.ts | 6 | 0.0 / 0.0 / 0.0 | 90.0 | 98.5 | 0.00 / 0.00 / 0.00 | covered |
+| file unit/lib/store/conformance-reference.test.ts | 1, 85 not at the head | 0.0 / 0.0 / 0.0 | 5.0 | 5.8 | 0.00 / 0.00 / 0.00 | covered |
+| file unit/lib/store/kinds/entry-fields.test.ts | 12 | 0.0 / 0.0 / 0.0 | 5.0 | 5.8 | 0.00 / 0.00 / 0.00 | covered |
+| file unit/lib/time-limit-derivation/source-edits.test.ts | 15 | 0.0 / 0.1 / 0.0 | 5.0 | 5.8 | 0.01 / 0.01 / 0.01 | covered |
+| file unit/test-timeout-metadata.test.ts | 2 | 0.0 / 0.0 / 0.0 | 7.3–8.4 | 7.3–8.4 | 0.00 / 0.00 / 0.00 | covered |
+| file unit/vitest-project-time-limits.test.ts | 1 | 0.0 / 0.0 / 0.0 | 7.3 | 7.3 | 0.00 / 0.00 / 0.00 | covered |
+| site e2e/review-change-request-open.e2e.test.ts:22:19 | 8 | 18.2 / 84.8 / 26.8 | 300.0 | 332.5 | 0.08 / 0.29 / 0.12 | covered |
+| site e2e/review-continuations.e2e.test.ts:40:19 | 2 | 44.2 / 112.8 / 44.3 | 300.0 | 332.5 | 0.20 / 0.38 / 0.20 | covered |
+| site e2e/review-read-counts.e2e.test.ts:36:22 | 3 | 14.8 / 80.9 / 23.9 | 120.0 | 147.8 | 0.15 / 0.62 / 0.24 | covered |
+| site e2e/review-result-readings.e2e.test.ts:28:20 | 1 | 21.6 / 34.7 / 18.6 | 900.0 | 1,122.3 | 0.03 / 0.03 / 0.02 | covered |
+| site e2e/store-cli-counts.e2e.test.ts:141:10 | 10 | 378.4 / 0.0 / 0.0 | 2,760.0–3,000.0 | 3,787.7 | 0.15 / 0.00 / 0.00 | covered |
+| site integration/store-ref-projection-checkouts-fixture.test.ts:20:28 | 3 | 53.3 / 492.8 / 162.0 | 300.0 | 332.5 | 0.24 / 0.50 / 0.73 | covered by the Windows arm |
+| site integration/store-ref-projection-lifecycle-fixture.test.ts:11:28 | 4 | 4.2 / 38.0 / 11.7 | 90.0 | 98.5 | 0.06 / 0.43 / 0.18 | covered |
+| site integration/store-ref-projection-windows-fixture.test.ts:19:28 | 2 | 7.5 / 66.3 / 20.1 | 90.0 | 98.5 | 0.11 / 0.76 / 0.31 | covered |
+| site integration/store-ref-projection-workload-fixture.test.ts:17:28 | 4 | 5.5 / 53.4 / 24.3 | 90.0 | 98.5 | 0.08 / 0.61 / 0.37 | covered |
+| site integration/store/projection/removal-archive.test.ts:244:3 | 1 | 5.8 / 34.3 / 8.8 | 30.0 | 43.8 | 0.20 / 0.88 / 0.30 | covered |
+
+The four families are one read each. The store conformance families (4,834 cases) and the eight `landing-review-*`
+files are covered, at most 0.36 and 0.53 of their Windows limits; the landing files' Windows share is taken at Linux
+times 1.33, below the matrix's own Windows arm. Five cases of the other two pass on Windows only in the lifted run and
+end at their limit there every night, so each takes the class that covers its lifted pass:
+
+| Case | Lifted Windows pass | Class before | Class now | Windows limit |
+| --- | ---: | --- | --- | ---: |
+| candidate-lineage: "fails closed on a substituted checkpoint handle" | 49,569 | the default, `derived43790ms` | `derived65685ms` | 87,362 |
+| candidate-lineage: "reports a work unit with no recorded publication boundary as blocked" | 52,396 | the default, `derived43790ms` | `derived65685ms` | 87,362 |
+| delivery-position: "re-enters and acknowledges a settled review-fix verification after response loss" | 78,304 | the default, `derived43790ms` | `derived98527ms` | 131,041 |
+| delivery-position: "returns settled review and closes shipped publication refresh after terminal rebind" | 154,064 | `derived65685ms` | `derived221684ms` | 294,840 |
+| delivery-position: "drives a registered review correction through superseded verification to hosted review" | 377,658 | `derived332526ms` | `derived498789ms` | 663,390 |
+
+**What moves with the interim form** (T1):
+
+- `helpers/call-limit.ts` keeps `CALL_LIMIT` and `NESTED_CALL_LIMIT` at their derived classes and drops `nestedRunLimit`
+  and its Windows factor; `unit/helpers/call-limit.test.ts` goes with the function. The CI producer's limit takes a
+  name there, `CI_PRODUCER_CALL_LIMIT` at `derived147790ms`, so `execa-time-limits.test.ts`'s 2,000 ms mock still
+  reaches `runCiProducer`.
+- `helpers/time-limit-fixture-helpers.ts` holds the nested helper's and the project defaults' source at interim
+  classes. The derivation's unit tests and `fixtures/time-limit-project-defaults.ts` read it in place of the live
+  files, so a later derivation's renames leave their fixtures alone.
+- The location fixtures name derived classes, since they collect under the live table. The `source-index`,
+  `row-mapping`, `rewrite-path` and `integration/time-limit-replay` tests take those names; the last two scale their
+  durations so they still raise one class to an existing rung and one to a new rung.
+- `unit/helpers/time-limit.test.ts` pins that every class is named for its Linux value, and
+  `integration/time-limit-source-index.test.ts` names its bindings' derived classes and expects no nested limit.
+
 ### 5.R5's list, at `add563b3c9`
 
 Found by 5.R3's method over the 149 test files the merge added and the 282 it changed, with the source index for sites
