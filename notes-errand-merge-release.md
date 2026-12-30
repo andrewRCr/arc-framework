@@ -133,8 +133,8 @@ from Gitea's advisory and Gerrit's classifier.
   whose work ended with its commits kept looks the same, this clone sees one, and it would hold every merge given ahead
   while one exists. Publishing a record with its branch push would close the gap, and that is the store's to build.
 - **Three asks, and no fourth.** A standalone report other than the author check's, such as the one for a review run
-  that was not recorded, writes an ending and gives no word. Rejected: a word wherever the person approves fixes, which
-  would add places where the approval is given, each needing the offer written into its ask, for a case that is rare.
+  that was not recorded, gives no word. Rejected: a word wherever the person approves fixes, which would add places
+  where the approval is given, each needing the offer written into its ask, for a case that is rare.
 - **An ending before every ask, from the first offer.** With endings naming no word, one rule covers an ask shown before
   a word is written and an ask in a clone that has not read the word. Writing an ending only where a word stands needed
   a second rule for the first case. The merge command writes none: a failed condition brings the merge ask, whose own
@@ -142,8 +142,8 @@ from Gitea's advisory and Gerrit's classifier.
 - **The project's settings, read from the base branch.** A hold that a person could change without a merge had no home,
   since project settings are tracked and personal ones are per clone. A switch of each person's own would let no project
   rule the step out, and no tool surveyed has one: GitHub's is a repository setting, off by default, with a person
-  arming each pull request, which is what a word is. Reading the base branch's copy settles who may change the setting
-  and when a change takes effect, and keeps a change from loosening the path and size settings for its own merge, as
+  arming each pull request, which is what a word is. Reading the base branch's copy settles who may change the setting,
+  gives every clone the same copy, and keeps a change from loosening the path and size settings for its own merge, as
   Mergify, Kodiak and CODEOWNERS read policy from the base. What is not kept is a hold that takes effect with no merge.
   Turning the step on takes the switch and a named list of paths, an empty one included: with the switch alone, three
   builders could exclude nothing, wait for a list, or ship one, and paths stopped 24 of the 70 replayed merges. No list
@@ -182,419 +182,50 @@ list that stops at 100 of its 172 files; read from Git, that merge touches a nam
 So the paths stop 24 and size 2 more, and the total of 37 is unchanged. Both readers of changed paths give the same set
 on all 70 merges, and none holds a copy.
 
-- **A review the host requires that is still missing brings the ask.** A halt with the word standing was added and then
-  cut. Where the draft lock is on, a host asks for its review only when the request leaves draft (ADR-031), and the lock
-  is released only as the merge runs, so the halt would wait for a review that nothing can request. Today's merge ask is
-  where a person can release the request for that review (`run-errand`, its integration interlock). The cost is stated
-  in the draft: where a host requires a review, a word will seldom reach a merge. Rejected: a word that also releases
-  the lock, which gives it a second authority and leaves the request unlocked through review; and dropping the
-  condition, since today's merge does not read the host's review requirement and an actor allowed past the base branch's
-  rules could land past it. A required check that runs only once the request leaves draft would keep the checks halt
-  waiting the same way; nothing is changed for it, since it takes checks configured to skip drafts, the halt names the
-  repair, and the ask the session then makes ends the word like any other.
+## The host's review, the draft lock, and what switch-on waits for
+
+- **The host's review passes only on a clear verdict, and a failure brings the ask.** A review the host requires that is
+  still missing fails the condition, and so does one that asks for changes (`hostReviewStatus`). A halt with the word
+  standing, for a required review not yet given, was added and then cut. Where the draft lock is on, a host asks for its
+  review only when the request leaves draft (ADR-031), and the lock is released only as the merge runs, so the halt
+  would wait for a review that nothing can request. Today's merge ask is where a person can release the request for that
+  review (`run-errand`, its integration interlock). The cost is stated in the draft: where a host requires a review, a
+  word will seldom reach a merge. Rejected: a word that also releases the lock, which gives it a second authority and
+  leaves the request unlocked through review; and dropping the condition, since today's merge does not read the host's
+  review requirement and an actor allowed past the base branch's rules could land past it.
+- **A word never releases the draft lock.** So nothing the host starts at the release arrives on a word: its request for
+  a required review, and a required check that a project starts only once the request leaves draft, which this
+  repository's CI file names as a choice some projects make. Such a check never reports while the word waits, and its
+  halt does not clear by waiting. The person takes the word back, and today's merge ask offers the release. Rejected:
+  having the merge command tell a check that will never start from one that is slow, which the host does not show. This
+  project runs its checks on drafts.
 - **Switch-on waits for review to store a pass chosen inside the ceiling.** Where a findings ask offers another complete
   pass inside the ceiling, review keeps no record that the person chose it (`spec-autonomy-levels.md`, § Prerequisites).
   A word given in the same answer could then outlast the pass if the session ended before launching it. Past the ceiling
-  the choice is stored and holds a merge through review's closure (`heldPassClosure`), so storing it inside the ceiling
-  too closes the gap with nothing built here, and the review condition's four things stay as they are. Rejected: a rule
-  that an answer choosing a further pass gives no word, which this unit would carry only until review's fix lands; and
-  stating the gap as a limit, since the loss is a merge without a review pass the person asked for.
+  the choice is stored (`settleHoldingPass`) and holds a merge through review's closure (`heldPassClosure`), so storing
+  it inside the ceiling too closes the gap with nothing built here, and the review condition's four things stay as they
+  are. The fix is built as #1687. For an Errand under full branch protection it stores the choice with the approval
+  where the answer approves a fix, and by a command the session runs where every finding was declined; so the session
+  stores a chosen pass before it writes the word. It stores none for a stack member or where the store keeps no state
+  off the branch, and neither can carry a word to a merge. Rejected: a rule that an answer choosing a further pass gives
+  no word, which this unit would carry only until review's fix lands; and stating the gap as a limit, since the loss is
+  a merge without a review pass the person asked for.
 - **`autonomy-levels` builds the check that a log shows a grant, in either order.** Its own merge rule needs the check
   (`spec-autonomy-levels.md`, D2.4). A build of this unit that lands first halts on a grant entry as on any entry it
   does not know.
 - **The overlap read's limit is whatever another machine has not pushed.** Stated by the store's records alone it left
   out commits not yet pushed on work the store does record, which the read cannot see either. The loss is the same as
   for unrecorded work and is accepted on the same terms.
+- **Not stated: when a settings change reaches a merge already running.** A change to the step's settings that lands in
+  the seconds between one merge command's read of the base branch's copy and the host's merge does not reach that merge,
+  since the host is sent the head and the method and no base. Two looks asked for that as a stated limit, and it was
+  left out: it takes another merge to the base branch inside that window, the loss is one merge made under the settings
+  its word was given by, and ADR-051 records base movement during the host's call as a limit of every merge.
 
-## Review history
+## The risk accepted when the draft's review stopped
 
-This heading holds the draft review's state while it runs, and is cut back to its decisions when it ends.
-
-### Draft review, loop 1, pass 1 of 2 (2026-12-29)
-
-- **Reviewer:** independent, a fresh headless run on a disposable clone at `ad585f1856`, with no session files loaded.
-- **Kept files,** under `.arc/user/andrew/scratch/work-unit/errand-merge-release/adversarial-review/`: the prompt,
-  `8bf37f4f84fc5392948c02f8d44d47b7e69aa342fb2e63077459a54335766373.md`, and the report,
-  `f4fd2fb056cf8e0932b46c0a0b41fea3bee8c72688a8fb047437360fe8e329ee.md`.
-- **Result:** 13 findings, all verified at source, none refuted: 2 critical, 9 major and 2 minor as verified. Every
-  disposition was a fix.
-- **Status:** recorded, and ended as `re-entered` with no fix check. The fresh loop's first pass took its report as
-  context. What settled each finding is under "How the word is recorded, and why" and in the draft.
-
-### Draft review, loop 2, pass 1 of 2 (2026-12-29)
-
-- **Reviewer:** independent, a fresh headless run on a disposable clone at `dc14860f0f`, the base branch's tip, with no
-  session files loaded. It was given the draft, its upstream chain, the project inbox and loop 1's report as that loop's
-  context. It could not read the live inbound list from that clone; the author's own read shows it empty.
-- **Kept files,** in the same folder: the prompt, `a647f0e765a56bf4cc95af74fe23c04366f2e62120dfde4ed39f320f94263cad.md`,
-  and the report, `fef76ce222e0c006b78e69841941a6b40c53aef00c637fef647fef6044e98268.md`.
-- **Reviewed versions,** kept until the loop ends: the draft,
-  `a838c7b5a498756e5312de99e0d649ac4cf6977aa6af8122aa49b4adab50d914`, and these notes,
-  `3bf93c5a5d654a9d530eb907f26998acdfed5f3f0bb91f2ffcf4620e628ac3fa`.
-- **Result:** 12 findings, all verified at source, none refuted. Verified grades: 9 major and 3 minor (the reviewer
-  graded 2 critical, 9 major and 1 minor).
-- **Status:** the dispositions are approved, every one a fix tagged as a local correction, with the Success Signal's
-  third line reworded and a repository that requires no checks kept out of the merge given ahead. The fixes are folded,
-  and the pass is recorded with both rounds of its fix check. Grounding them brought seven corrections that carry the
-  approved fixes out, the main one being that "not required is no pass" holds for the checks condition alone, since this
-  repository's host requires no approving review.
-
-Approved dispositions:
-
-| Finding | Grade | Cause          | What it found                                                                       | Fix                                                         |
-| ------- | ----- | -------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| F1      | major | `word-ending`  | a withdrawal published after the merge command's fetch is not seen                  | narrow the claim to the fetch; name the window as a limit   |
-| F2      | minor | `word-witness` | the word names no pull request                                                      | say it names the branch and the base branch, and no request |
-| F3      | major | `word-ending`  | the scope says a fix with no ask ends the word, and the comparison reads net effect | restate both sentences on net effect                        |
-| F4      | major | `word-ending`  | a retry may go on from a record that a later ending should bar                      | an attempt's record ends nothing; every run checks afresh   |
-| F5      | major | `word-witness` | a findings answer with no fix releases no commit to name                            | the word names the head the ask was about                   |
-| F6      | major | none           | the upstream spec still takes a merge ahead only from the change gate               | name D2.7, D3.11 and § Prerequisites in the amendment       |
-| F7      | major | none           | the Success Signal asks the replay for an overlap verdict it cannot give            | reword the third line, as charter text                      |
-| F8      | major | none           | sync scans every archived entry once for each folder                                | state the cost rule; the build's test decides the list      |
-| F9      | minor | none           | size has two measures in the code                                                   | one line under For the spec                                 |
-| F10     | major | none           | no rule for a head whose checks never report                                        | every condition passes only on positive evidence            |
-| F11     | major | none           | the overlap read cannot name parked work                                            | cut the promise                                             |
-| F12     | minor | none           | no reason given for a `none` disposition                                            | add the reason                                              |
-
-### Fix check, round 1 since loop 2's pass 1 (2026-12-29)
-
-- **Reviewer:** independent, a fresh headless run on a disposable clone at `dc14860f0f`, given both versions of the
-  draft and the account of the change, with no session files loaded. The notes were outside it, as they were outside the
-  pass.
-- **Kept files,** in the same folder: the prompt, `6fe6122eb913a1c212dae8ef4d45c78f7459100ff57deeb325eab0ac8ed25bfc.md`,
-  and the report, `62a9db6ab746c97c855b3e5fd22274bd4f53369785bb2aa4e16c14d81b725f9d.md`.
-- **Checked versions,** kept until the loop ends: the draft,
-  `1948d89516840d389e73cc65c31b9d521fe892dceb68565b418c83b2ac3e0a2f`, and these notes,
-  `12b76cedd960ddc34f1b6d3b8d3850440813463cd34f8714f6a5ecf3c1bcbd09`.
-- **Result:** 8 findings, all verified at source, none refuted: 7 major and 1 minor, at the reviewer's grades. Each
-  major is a gap in one of the pass's repairs or a place a repaired rule did not reach.
-- **Status:** the dispositions are approved, every one a fix: seven local corrections, and F4's as new design, with the
-  merge's record settled here as the act entry `autonomy-levels` defines and no return to shaping. The fixes are folded.
-
-Approved dispositions:
-
-| Finding | Grade | Of pass finding | What it found                                                                                            | Fix                                                                                         |
-| ------- | ----- | --------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| F1      | major | F5              | a hosted findings answer with no fix writes no performance record                                        | state the rule; which record shows it on each path goes under For the spec                  |
-| F2      | major | F10             | green can come from optional runs where no check is required; a required check with no report is pending | two reads: the host requires a check, and every required check passed                       |
-| F3      | major | F2              | the cited resolver stops on an open and a closed request; a change gate can follow publication           | cut the claim; finding the request stays as today                                           |
-| F4      | major | F4              | after a retry or a merge on the host, nothing says which admission entry landed                          | the record is upstream's act entry and close; this unit's type covers a word and its ending |
-| F5      | major | none            | the second step inherits the condition that the log shows no grant                                       | name the rule: conditions that read a word are the first step's                             |
-| F6      | major | F8              | the cost text names one caller of the archive folder read                                                | name the function; cut the count of known cases                                             |
-| F7      | major | F9              | the size measure names no base endpoint, and it decides eligibility                                      | one sentence in the conditions: against the merge base, renames detected                    |
-| F8      | minor | F1              | admitting through the shared store would shorten the window, not close it                                | cut the sentence                                                                            |
-
-The replay's 37 stands with a word written at the head an answer left: the five merges an ask sends back are pull
-requests 1451, 1472, 1516, 1528 and 1560.
-
-### Fix check, round 2 since loop 2's pass 1 (2026-12-29)
-
-- **Reviewer:** independent, a fresh headless run on a disposable clone at `dc14860f0f`, given the draft as round 1
-  checked it, the draft as its repairs left it, and the account of the change, with no session files loaded.
-- **Kept files,** in the same folder: the prompt, `97e3bdf41747566b51b8a1ac1e097126b1c25b54386ada681d0d238228f63f22.md`,
-  and the report, `71c93ecf82787d1f7c7ef5501d49f77211b0e4403738d81500a93e372c5c5362.md`.
-- **Checked versions,** kept until the loop ends: the draft,
-  `dcf902cfe1be60af61fcd499fa43560f23db89871076a6f40855631fdee2a9fa`, and these notes,
-  `fded4fbd28fa0c0b4133cb687f44789daf7f6e8ea6aefebd1d06e7bc052d3c56`.
-- **Result:** 5 findings, all verified at source, none refuted: 4 major and 1 minor, at the reviewer's grades. Three
-  causes have each drawn a material finding in three looks running (the size measure, which request merges, and the list
-  of what the upstream spec must change), and the merge's record has needed design three times. The repairs to the
-  findings-ask rule, the checks condition, the cost rule and the withdrawal limit held.
-- **Status:** the dispositions are approved, every one a fix: F1's as new design, a stated limit, and four local
-  corrections. The four places are settled here with no return to shaping, and the halt on an entry a build does not
-  know is added. The fixes are folded as a net cut, from 31,331 to 30,938 bytes. The rounds end here, at the recurrence
-  stop, and the review's second pass is approved and follows, on a clone at the base branch's tip, `007d0d8893`. Nothing
-  the draft cites changed between that tip and `dc14860f0f`.
-
-Approved dispositions:
-
-| Finding | Grade | Of round 1 finding | What it found                                                                             | Fix                                                                                              |
-| ------- | ----- | ------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| F1      | major | F4                 | the draft cannot say what its record proves after a retry or a merge on the host          | a stated limit: the close names the landing and every act entry for it, and attributes none      |
-| F2      | major | F3                 | the request is identified in three places that disagree beside a closed request           | state the outcome: the word changes nothing there, and where it fails nothing merges on the word |
-| F3      | major | F2, F5             | the upstream spec's own list of conditions is older than the draft's                      | name the rule; the items go in the inbound entry                                                 |
-| F4      | major | F7                 | the described count leaves two readings of a copy, and cannot run at an uncommitted offer | the measure is what `resolveChangeStats` returns against the merge base                          |
-| F5      | minor | F4                 | which unit builds the shared entries sits under For the spec                              | move it into the body                                                                            |
-
-Also approved, outside any finding: the merge command halts on a log entry its build does not know, which closes a gap
-the session of `autonomy-levels` found between the two units' landings. And today's merge path, which does not recognize
-a landing when a closed request sits beside the merged one, is captured as project inbox entry `14115948`.
-
-### Draft review, loop 2, pass 2 of 2 (2026-12-30)
-
-- **Reviewer:** independent, a fresh headless run on a disposable clone at `007d0d8893`, the base branch's tip, with no
-  session files loaded. It was given the draft, its upstream chain as it stood that morning, the project inbox, the
-  three earlier reports of this loop and the account of their fixes. It could not read the live inbound list or the
-  replay's raw records from that clone.
-- **Kept files,** in the same folder: the prompt, `482c186d5aff3d7575d544cc6685eaa358f91011fb6280ccd4db810a73deeff3.md`,
-  and the report, `c53b89199d7bc743dbc9d9d4d0767629a486a7426e691a7d85200bc937a4a638.md`.
-- **Reviewed versions,** kept until the loop ends: the draft,
-  `c351401b729e20dd3bc70292eee09e54b287f9e3558d8dadb0f7e0fe39de0eaf`, and these notes,
-  `b5a39bd80687e133a577c23f8940689862755156c00afd8a2398cd70a85236f3`.
-- **Result:** 7 findings, all verified at source, none refuted: 2 critical, 4 major and 1 minor, at the reviewer's
-  grades. Both critical findings sit in the word's binding: what a word covers once the head moves, and what ends it
-  when more than one writer holds the log. Round 2's four cut-backs held.
-- **Status:** dispositions approved, seven fixes, and the pass is recorded. The loop ended as re-entered: the word's
-  binding (F1, F2, F3) and the switch (F5) return to shaping, and F4, F6 and F7 fold with the rewrite that follows it.
-  Nothing is folded yet. A fresh loop takes these findings as its context.
-
-Approved dispositions:
-
-| Finding | Grade    | Cause            | What it found                                                                            | Proposed fix                                                                           |
-| ------- | -------- | ---------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| F1      | critical | `word-covers`    | under rebase a carried word can release a landing the comparison called the same         | shaping: bind a word to its exact head, or keep the carry outside rebase               |
-| F2      | critical | `word-ending`    | two clones' endings can both name an old word and leave a new one standing               | shaping: a word names the endings it has read, or two stated limits                    |
-| F3      | major    | `word-ending`    | between an answer and its word there is no word for an ending to name                    | settled with F2                                                                        |
-| F4      | major    | `review-records` | review's closure does not read the receipts that settle a hosted response                | one reader, `reviewOutcomeIsSettled`, for the review condition and a findings-ask word |
-| F5      | major    | `hold`           | no setting is both project-wide and changeable without a merge                           | shaping: a personal switch, or a project switch in stored state                        |
-| F6      | major    | `eligibility`    | two readers of changed paths differ on a copied file; the offer's count has two readings | say which paths count; the offer is an estimate and decides nothing                    |
-| F7      | minor    | none             | the author-check count of 28 predates a merge on the evening of the 29th                 | correct it to 29                                                                       |
-
-Measured for those choices. All 37 replayed merges that pass merged at the head their last word names, with no base
-merge on the branch after it; the base had moved in 20 of them, which this repository's host allows, since it does not
-require a current branch. In a scratch repository, a merge and a squash land the composed tree for both heads of the
-reviewer's case and a rebase of the later head does not. Both path readers give the same path set on all 70 replayed
-merges, and none holds a copy. The replay's own path verdict was wrong for one merge, pull request 1586, whose file list
-from the host stops at 100 of 172 files: it touches a named path as well as exceeding the size, so the paths stop 24 and
-size 2 more, and the total of 37 is unchanged. An Errand's merge reads review's closure alone, so today's merge ask also
-goes ahead while a hosted response awaits its receipts.
-
-### Draft review, loop 3, pass 1 of 2 (2026-12-30)
-
-- **Reviewer:** independent, a fresh headless run on a disposable clone at `0ca379f33e`, the base branch's tip. It is
-  given the rewritten draft, its upstream chain as it stands today (the specification, the cohort record, the drafts of
-  `merge-confirmation` and `merge-approval-carry` with that unit's inbound entries, and the project inbox), and loop 2's
-  four reports as the ended loop's findings, without the versions they read or what was done about them. These notes are
-  not given to it.
-- **Kept files,** in the same folder: the prompt, `9aa28b58a38adb543117aea2d388e57eecef8f82522bfbc0fd15e7a3fb9ddc9c.md`.
-- **Reviewed versions,** kept until the loop ends: the draft,
-  `0155b2489fa84a01bb7f15b1859c7cfd9d309ea315c0e41237a418b80469a5d9`, and these notes as they stood at the launch.
-- **Before the launch,** three corrections came from `autonomy-levels`' check of the shared contract: a log that shows a
-  grant takes no ending, since that unit records every ask of a granted run itself; whether the second step also takes
-  this step's setting is left to that unit, since its ceiling allows grants by default; and a word must fit the log's
-  limit on an entry, which is a line under For the spec.
-- **Kept report,** in the same folder: `1c90bd923e20858f9060a6b9d48595a3231a2ceaf272ec56c1ea6e070d792135.md`.
-- **Result:** 8 findings, all verified at source, none refuted: 1 critical, 6 major and 1 minor, at the reviewer's
-  grades. The critical one is a word that stands past a question still open in a second session, which loop 2's pass 2
-  also raised by another order of events. Two more are places where the log as read may not be the whole log, three are
-  conditions that leave a result or a default unstated, one is the close entry's promise, and one is an ADR
-  disposition's reason.
-- **Status:** dispositions approved, eight fixes, and folded. A check of the fixes is next, then pass 2.
-- **Corrections made while grounding the fixes:** the review condition names the closure's verdict by its `blockers`,
-  which an Errand merge reads today, and its `codeBar`, the complete pass it credits, and says that a critical or major
-  finding in that pass does not fail the condition where review's terms close on clean reads of the fixes; an Errand
-  given a word or shown an ask in two clones is offered no further word; § Planning Continuity, § Scope Boundary, the
-  decision record's list and the inbound table's pointer follow the fixes; and what the draft rests on says the replay's
-  path list is this project's own.
-
-Approved dispositions:
-
-| Finding | Grade                    | Cause            | What it found                                                | Approved fix                                                                                                            |
-| ------- | ------------------------ | ---------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| F1      | major, reported critical | `word-ending`    | a word stands past a question still open in a second session | new design: a word counts in one clone, with the list kept; one clone's two sessions and an unfetched entry stay limits |
-| F2      | major                    | `log-read`       | a fetch from a read source reconciles nothing                | new design: the merge goes by the log only on a whole read, and an unreconciled store halts                             |
-| F3      | major                    | `log-read`       | an ID drawn twice sets a withdrawal aside as a conflict      | new design: the same rule, and an open conflict halts                                                                   |
-| F4      | major                    |                  | a skipped or neutral check passes                            | new design: the host's verdict, and one required check run and succeeded                                                |
-| F5      | major                    | `review-records` | the review condition's wording reads two ways                | local correction: name the closure's verdict, with the description under For the spec                                   |
-| F6      | major                    |                  | no behavior for a switch with no path list                   | new design: the step is on only with both, and no list ships                                                            |
-| F7      | minor, reported major    |                  | the close cannot list an admission it has not read           | local correction: the close names the landing                                                                           |
-| F8      | minor                    |                  | `none` with no qualifying reason                             | local correction: a tactical choice                                                                                     |
-
-### Draft review, loop 3, fix check, round 1 since pass 1 (2026-12-30)
-
-- **Reviewer:** independent, a fresh headless run on the same disposable clone at `0ca379f33e`. It is given the draft as
-  pass 1 read it and as it stands, the upstream chain, pass 1's report as returned, and the account of the eight fixes
-  and the corrections made while grounding them. These notes are not given to it. The base branch had gained six commits
-  since the pass, none touching code the draft cites.
-- **Kept files,** in the same folder: the prompt, `2149ba0ea5f3ff3d7107a127e8f8a7f0495bb8694efd8caad2a28b30a3977b57.md`,
-  and the report, `bea12867d1e79201f9db7450493bfdb19899443a0af177af2be1de06eb1a2288.md`.
-- **Reviewed versions,** kept until the loop ends: the draft as the pass read it,
-  `0155b2489fa84a01bb7f15b1859c7cfd9d309ea315c0e41237a418b80469a5d9`, and as settled,
-  `eab40d993895f0142f95088f745179e18c53f375951cbb89c6cdd4ce4933f3f5`; these notes as they stood at the launch.
-- **Result:** 5 findings, all verified at source, none refuted: 4 major and 1 minor, at the reviewer's grades. Two are
-  in the rule for a whole read of the log (the store's answer of no remote also covers a clone that only reads one; a
-  discarded conflict can drop an ending), one is the review condition's field test passing with review switched off, one
-  is the second step's path list left both shared and open, and one is the clone ID being kept for each identity. The
-  reviewer's count of archived Errands in its copy was 258 where the draft says 262; both counts found one writer.
-- **Status:** dispositions approved, four fixes and one won't fix, and folded. A second check of the fixes is next, then
-  pass 2.
-- **Other approved change:** the count of archived Errands is cut from the draft; the claim stands on every stored
-  change naming one clone.
-- **Corrections made while grounding the fixes:** § Planning Continuity's Readiness and Next lines follow; the rule for
-  a whole read points to the sentence that puts a clone with a read source alone outside the step.
-
-Approved dispositions:
-
-| Finding | Grade | Cause            | What it found                                                           | Approved action                                                                                                                                                             |
-| ------- | ----- | ---------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1      | major | `log-read`       | the store's answer of no remote also covers a clone that only reads one | local correction: the rule is stated by a state remote's roles; a clone with a read source alone is outside the step; a publisher switched off mid-Errand is a stated limit |
-| F2      | major | `log-read`       | a discarded conflict can drop another clone's ending                    | won't fix: a doubled ID in an Errand worked in two clones, then a discard; the loss is a stated one                                                                         |
-| F3      | major | `review-records` | the field test passes with review switched off                          | new design: the five things review's answer must establish, with the fields under For the spec; review's own terms decide what is owed                                      |
-| F4      | major |                  | the second step's path list read as both shared and open                | new design: the path list is read by both steps; only the switch is left to `autonomy-levels`                                                                               |
-| F5      | minor |                  | the ID is kept for each identity in a clone                             | local correction: a phrase                                                                                                                                                  |
-
-### Draft review, loop 3, fix check, round 2 since pass 1 (2026-12-30)
-
-- **Reviewer:** independent, a fresh headless run on the same disposable clone at `0ca379f33e`. It is given the draft as
-  round 1 read it and as it stands, the upstream chain, round 1's report as returned, and the account of the changes
-  made for it. These notes are not given to it.
-- **Kept files,** in the same folder: the prompt, `f1522195c3f7a8a2003bbef872a7e143aed3fa59b98f4aaf59b7d5fff19ab59e.md`,
-  and the report, `0a44ee703a8a2766d1575b9e30afaef993e700ea6a52bda70ea235a6ca3f341b.md`.
-- **Reviewed versions,** kept until the loop ends: the draft as round 1 read it,
-  `eab40d993895f0142f95088f745179e18c53f375951cbb89c6cdd4ce4933f3f5`, and as settled,
-  `aceeba0e5c1584c3ab63565ce5c774614b44db0ae0bb44eaf09c8100904f53eb`; these notes as they stood at the launch.
-- **Result:** 3 findings, all verified at source, none refuted: 2 major and 1 minor, at the reviewer's grades. A clone
-  can hold a read source beside its publisher, so a replaced publisher kept as a read source can hold an ending the
-  reconciled log lacks; the rewrite of the review condition says every look with findings where the checked version, and
-  ADR-051, count only looks a launch names; and the limit on two sessions in one clone still speaks of a clone's ID
-  without the identity.
-- **Status:** dispositions approved, three fixes, and folded. No third check was run: the fixes state a rule in place of
-  a list, put back a dropped scope and add a sentence. Pass 2 is next.
-- **Corrections made while grounding the fixes:** § Planning Continuity's Readiness and Next lines follow; § Scope
-  Boundary names the clones that use the step beside the repositories that do.
-
-Approved dispositions:
-
-| Finding | Grade | Cause            | What it found                                                             | Approved action                                                                                                                   |
-| ------- | ----- | ---------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| F1      | major | `log-read`       | a read source beside a publisher holds an ending the reconciled log lacks | new design: the step is used only where a clone fetches state from nowhere but its own publisher; the limit is stated as one rule |
-| F2      | major | `review-records` | the rewrite counted every look with findings                              | local correction: the scope is put back, a look a launch names                                                                    |
-| F3      | minor |                  | the limit spoke of a clone's ID without the identity                      | local correction: clone means that ID                                                                                             |
-
-### Draft review, loop 3, pass 2 of 2 (2026-12-30)
-
-- **Reviewer:** independent, a fresh headless run on the disposable clone, moved to the base branch's tip at
-  `9f226366a7`. It is given the draft, the upstream chain, the three earlier looks' reports as returned, the draft as
-  each of them read it, and an account of what changed for each finding. These notes are not given to it.
-- **Kept files,** in the same folder: the prompt, `31ce90ae4d0cba0aaccca849eec34692c3c54f9f4958a95ec5462f0f673f5092.md`,
-  and the report, `6f5792f3edbee5075b1e077893d9c7d70e9fa963b3ff8aff737996f656ac680b.md`.
-- **Reviewed versions,** kept until the loop ends: the draft,
-  `54ca4e2033ae2c9e92d26b6e4dfd9bec37c99610757c5e2714af8b8e2555b446`; these notes as they stood at the launch,
-  `2977281ed08fe25f0d06f7c307933f162333bd1b721018c5259db815d0910e86`.
-- **Result:** 5 findings, all verified at source, none refuted: 3 major and 2 minor, at the reviewer's grades. The
-  overlap read's inventory comes from the records this clone's store holds, so a pushed branch whose record is
-  unpublished is never read; the review condition's settled rule and review's own closure disagree about a fix set
-  withdrawn at an accepted stop; the asks that can give a word leave out the standalone report for a run that was not
-  recorded; the limit on unseen entries is wrong for two identities in one directory; and the ask overstates what review
-  will have read. The reviewer's verdict is that the draft is not ready to formalize.
-- **Status:** dispositions approved, five fixes, and folded. A third pass and a return to shaping were both offered and
-  declined at this ask. A check of the fixes followed, and after it a third complete pass, over the limit, was approved.
-- **Corrections made while grounding the fixes:** § Planning Continuity's Readiness and Next lines follow; under § For
-  the spec the review line names four things and the closure's `acceptedStop`.
-
-Approved dispositions:
-
-| Finding | Grade | Cause               | What it found                                                            | Approved action                                                                                          |
-| ------- | ----- | ------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| F1      | major | `overlap-inventory` | a branch pushed before its record is fetched and never read              | local correction: what the read covers is stated by its rule, and the first limit by the same rule       |
-| F2      | major | `review-records`    | the settled rule and review's closure disagree on a withdrawn fix set    | new design: the condition is cut back to review's closure and three things a missing refusal cannot show |
-| F3      | major |                     | a standalone report for an unrecorded run is in neither list of asks     | local correction: the three asks are the whole list, and any other standalone report gives no word       |
-| F4      | minor | `log-read`          | the limit on unseen entries is wrong for two identities in one directory | local correction: the limit speaks of copies of the repository                                           |
-| F5      | minor | `review-records`    | the ask overstates what review will have read                            | local correction: review must count the fixed change as covered                                          |
-
-### Draft review, loop 3, fix check, round 1 since pass 2 (2026-12-30)
-
-- **Reviewer:** independent, a fresh headless run on the same disposable clone at `9f226366a7`. It is given the draft as
-  pass 2 read it and as it stands, the upstream chain, pass 2's report as returned, and the account of the changes made
-  for it. These notes are not given to it.
-- **Kept files,** in the same folder: the prompt, `d28f995e10ed266f2f9e2e66fa194f58c4255f62e0ff53ac9af46c7186501c04.md`,
-  and the report, `5ffe6939f08f0e0c8257af7328cffdb2c4e06108ad3c9991fef08ba663112a08.md`.
-- **Reviewed versions,** kept until the loop ends: the draft as pass 2 read it,
-  `54ca4e2033ae2c9e92d26b6e4dfd9bec37c99610757c5e2714af8b8e2555b446`, and as settled,
-  `7ea1ddf741d3528bda6aeda772700b856bb6b824272b5633648d865c4cc6f512`; these notes as they stood at the launch,
-  `fb8e5dce9457bb97cf13ad25eff5dacf7f14141fc1fb2a1dce877c9e6681c379`.
-- **Result:** 6 findings, all verified at source, none refuted: 5 major and 1 minor at the reviewer's grades. Every one
-  is against a sentence that describes or restates something, and none against a rule: a promoted work item's retired
-  branch link; two sentences explaining the review condition, one wrong for a withdrawn fix set and one for findings
-  left undisposed with review off; a sentence saying every other ask writes an ending, against the rule that a held
-  commit or push writes none; the limit's claim that an entry arrives only through a shared publisher; and the ask's
-  account of when a fix is read.
-- **Status:** dispositions approved and folded: four cuts, with F1 left to the spec and F5 not fixed. No second check
-  was run: a third complete pass, over the limit, was approved in its place.
-
-Approved dispositions. The reviewer graded F1, F2, F3 and F6 major; each is graded minor here because no decision rests
-on the sentence it faults.
-
-| Finding | Grade | Cause               | What it found                                                                                                         | Approved action                                                                                                                      |
-| ------- | ----- | ------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| F1      | minor | `overlap-inventory` | a promoted work item's retired branch link is neither read nor excluded                                               | left to the spec: which of a work item's branch links the read covers                                                                |
-| F2      | minor | `review-records`    | the reason given for a findings ask needing no other witness is wrong for a withdrawn fix set                         | local correction: the reason is cut and the rule kept                                                                                |
-| F3      | minor | `review-records`    | a sentence says no refusal comes with review off or a stop accepted, and one still does while findings are undisposed | local correction: the sentence is cut, and its one unstated detail moves under For the spec                                          |
-| F4      | major |                     | "every ask outside the three writes an ending" contradicts the rule that a held commit or push writes none            | local correction: the sentence says only that no other ask gives a word                                                              |
-| F5      | minor | `log-read`          | an entry can also arrive through a replacement publisher                                                              | won't fix: it takes a publisher replaced in the middle of an Errand worked in two copies, and the sentence errs toward saying unseen |
-| F6      | minor | `review-records`    | the ask's account of when a fix is read is wrong twice                                                                | local correction: the account is cut and the ask points to the review condition                                                      |
-
-### A read before pass 3, outside the review (2026-12-30)
-
-- **Reader:** a fresh subagent on the session's own model, read-only, on the disposable clone at `e0cb08e9fc`. It is
-  given the draft and the upstream chain, and neither the earlier reports nor these notes. It is not a pass: it takes no
-  record and does not count toward the limit.
-- **What it was asked:** two questions over the design sections, with no new text to propose. For each sentence that
-  describes today's code or restates a rule from elsewhere, would a decision change without it? And does each absolute
-  claim hold, and do the rules that bear on one state give the same next step?
-- **Kept files,** in the same folder: the brief, `d240032577c683eb80202bf669279760bf975f11ea6b37ea29817b9493a24479.md`,
-  and the report, `4ee0e92481b043eb81dc7fe6c7ef8c4ddd6f4c7803009a33a409219b8bc86419.md`.
-- **Result:** 22 sentences to cut or narrow, 21 absolute claims or rule pairs, and 4 open questions. About 40 code and
-  document claims were checked at source and hold as worded. The replay's counts and the live work refs were not
-  checked.
-- **Status:** approved and folded, 44 edits. The draft went from 7,345 words to 7,006 and cites five fewer code names.
-  Three edits change what the draft decides (below). Three remove a rule or a figure: no word at a head that conflicts
-  with the base, which gave the same outcome as the conflict's own resolution; two behaviors stated under For the spec;
-  and the figure of 41 merges, since an Errand's review can still ask once for another complete pass. Not taken: the
-  sentence that no checkout lays the log as a file, two code cites in the halt rule, and three build notes under For the
-  spec, all of which hold.
-- **One row was wrong.** The read proposed dropping the condition on a review the host requires, saying today's merge
-  already refuses there. Today's merge reads only whether the request merges cleanly, and the condition is the model's
-  own, so it stays.
-
-### Draft review, loop 3, pass 3, over the limit (2026-12-30)
-
-- **Reviewer:** independent, a fresh headless run on the disposable clone, moved to the base branch's tip at
-  `9ac849aabe`. It is given the draft, the upstream chain, the five earlier looks' reports as returned, the draft as
-  each of them read it, and an account of every change made since. The read made before this pass is not given to it,
-  and neither are these notes.
-- **Kept files,** in the same folder: the prompt, `a4ee1a8a732e1730dca781d69a617803babe62351eb9d780e4196fe78b444952.md`,
-  and the report, `ed51fedee271aa5cec4369b4fdc442bad88a291fd3a0f89c384938b2a8c21b89.md`.
-- **Reviewed versions,** kept until the loop ends: the draft,
-  `3dc0be6f96dd120756c88fd770e75d378dbf898b7fea90f09e65e30e65c41612`; these notes as they stood at the launch,
-  `b135fb5d641489009b408925df631237cfd1eb98cf15f85f6be73e6189177b66`.
-- **Result:** 3 findings, all verified at source, none refuted, each graded major by the reviewer. The halt added before
-  this pass for a required host review waits for a review that the draft lock keeps from being requested. A further
-  review pass chosen inside the ceiling is not stored by review, so a word given in the same answer can outlast it. And
-  one sentence promises that a settings change holds for every clone once it lands, which the seconds before the host's
-  merge do not bear out. The reviewer lists as withstood the one-clone rule and its publisher test, the path list, the
-  rule on required checks, the counts and the cost. Its verdict is that the draft is not ready to formalize.
-- **Status:** dispositions approved, three fixes, and folded. A fourth pass and a return to shaping were both offered
-  and not taken. One check of the fixes follows, set as the review's last look.
-- **Correction made before the launch:** under Cost, "each with its project inbox entry" reads "each with its capture",
-  since `725e88ea` has left the inbox for an Errand.
-- **Corrections made while grounding the fixes:** § Planning Continuity's Readiness and Next lines follow.
-
-Approved dispositions. The reviewer graded F3 major; it is graded minor here because the decision, that the settings are
-read from the base branch's copy, does not change.
-
-| Finding | Grade | Cause            | What it found                                                                                             | Approved action                                                                                           |
-| ------- | ----- | ---------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| F1      | major |                  | the halt for a required host review waits for a review that the draft lock keeps from being requested     | local correction: the halt is cut, a missing required review brings the ask again, and the cost is stated |
-| F2      | major | `review-records` | a further pass chosen inside the ceiling is not stored, so a word given in the same answer can outlast it | new design: review's fix for it is added to what must land before switch-on                               |
-| F3      | minor |                  | a sentence promises that a settings change holds for every clone once it lands                            | local correction: the clause says every clone reads the same copy                                         |
-
-### Draft review, loop 3, fix check, round 1 since pass 3 (2026-12-30)
-
-- **Reviewer:** independent, a fresh headless run on the same disposable clone at `9ac849aabe`. It is given the draft as
-  pass 3 read it and as it stands, the upstream chain, pass 3's report as returned, and the account of the changes made
-  for it. These notes are not given to it.
-- **Kept files,** in the same folder: the prompt, `5888efbc288328f5e6ff9b5c03c20e07527b85a7a7ef35bb6840fc95827afbc7.md`,
-  and the report, `86a35acb7fa690f2cf028d25809d8b88fcefe6d58b17b157dd9e729cd4c806dd.md`.
-- **Reviewed versions,** kept until the loop ends: the draft as pass 3 read it,
-  `3dc0be6f96dd120756c88fd770e75d378dbf898b7fea90f09e65e30e65c41612`, and as settled,
-  `8f1f1da4be0fe3e5816f0ef360fee4860caefdf4c397efb8791c723ad7920edf`; these notes as they stood at the launch,
-  `4e805feab7c6f935bc1d9445ef40c287081f662c1afb653c8e815eac5f54e320`.
-- **Result:** 4 findings, all verified at source, none refuted; the reviewer graded 3 major and 1 minor. A required
-  check that a project starts only once the request leaves draft never reports while a word waits, and the draft did not
-  say how the person reaches the release. The fold that cut the halt cut with it the clause that a review asking for
-  changes fails the condition. The settings clause still states no cutoff for a merge already running. And the
-  prerequisite on review's storing of a chosen pass does not name the code that stores one past the ceiling. The
-  reviewer confirms that the prerequisite closes the gap pass 3 found.
-- **Status:** the findings are verified and their dispositions are proposed. Nothing is approved or folded. It is the
-  review's last look.
+No complete pass of the draft's review came back without a major finding, and the review stopped there by decision. The
+last pass's major findings came from a rule added between passes and from the review condition's known cause. It found
+none in the one-clone rule, the path list, the rule on required checks, the counts or the cost. Accepted with the stop:
+whatever a further complete pass would find, and that the sentences added at the last check, on the draft lock and the
+host's review verdict, were read by no independent reviewer. The specification's review reads the design again.
