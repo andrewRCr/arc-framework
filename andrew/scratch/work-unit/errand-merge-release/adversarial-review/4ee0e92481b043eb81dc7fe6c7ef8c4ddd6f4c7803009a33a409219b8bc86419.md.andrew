@@ -1,0 +1,98 @@
+## Pre-pass-3 read: `draft-errand-merge-release.md`
+
+Read-only; nothing written, no `arc` command, no build or test run, no advisor, nothing delegated. The draft in the clone is 426 lines, not the 403 the brief states; line numbers below are that file's (`/home/andrew/dev/agents/arc-framework/runs/errand-merge-release/review-clone/.arc/active/current/draft-errand-merge-release.md`). Code paths are under `packages/arc-framework/src/` in the clone; "spec" is `review-inputs/spec-autonomy-levels.md`.
+
+The rows most likely to draw a pass-3 finding are consistency rows K1-K5 and gaps G1-G3.
+
+### 1. Cut list
+
+| # | Where | Opens | Kind | Decision resting on it | Verified | Rec. | Trigger |
+|---|---|---|---|---|---|---|---|
+| C1 | Halts and asks, L181-182 | "One rule decides that, the one `autonomy-levels` holds..." | restated rule | the whole-read test, which is this draft's own | Fails. Spec § Authority and trust (L1305-1306) says only "Every unreadable, missing or conflicting state releases nothing"; it names no fetch, publisher or entry-type test, and its outcome is "releases nothing", not a halt with the word standing | narrow: drop "the one `autonomy-levels` holds its own records to (`spec-autonomy-levels.md`, § Authority and trust)" | normal use |
+| C2 | Where the word lives, L134-135 | "The merge's record is the one that spec gives..." | restated rule | this unit adds no entry; act plus close entries | Fails at the close entry. Spec D3.11 (L1080-1082) and D2.5 (L574-575) say the close entry names the merge's record; the draft's own limit (L267-270) says the close attributes the landing to no act entry | narrow: drop "is the one that spec gives a merge given ahead (D3.11), and" | normal use |
+| C3 | A limit: an older build, L271 | "A build without the log's kind knows no word..." | code | the limit accepted | Subject too narrow. The kind is already registered at the base tip (`KIND_MECHANISMS`, `lib/store/registry.ts:103`), so every build from here until this unit lands has the kind and still writes no ending | narrow: drop "without the log's kind" | normal use during rollout |
+| C4 | same, L272-274 | "It reads the log as one of the Errand's companion files..." | code | none | Not verified for an older build (cut). At the tip, `errandPath` does lay only the description and inbound list | cut | n/a |
+| C5 | Where the word lives, L128-130 | "...which `autonomy-levels` defines as the list of what happened..." | restated rule | none on the gloss | D2.5 (L534) says "One list for a work item"; "under a person's word" is not there, and L577-578 says a log alone is no sign of a grant | narrow: drop the relative clause | wording |
+| C6 | Where the word lives, L144-145 | "No checkout lays the log as a file (`UNLAID_LIST_KINDS`)..." | code | none (L244 already says nothing the CLI reads shows a person spoke) | Holds (`lib/store/projection/desired-paths.ts:158`) | cut | n/a |
+| C7 | Review's own answer, L175-176 | "The condition never takes the session's statement, or the obligation's..." | restated rule + code | none beyond the four things at L170-172 | Holds (`readErrandRoutedObligation`, `scripts/review-gate/status-errand.ts:793-802`); near-verbatim from spec D3.10 (L1019-1020) | cut, or move the symbol to For the spec's third line | n/a |
+| C8 | Review's own answer, L172-174 | "Which looks count, what settles a look's response..." | restated rule | ownership pointer only | `review-model` § Convergence and permission exists. "restates none of them" fails: L171-172 and For the spec L391-392 restate how a pass is credited | narrow: drop "and this unit restates none of them" | wording |
+| C9 | What ends it, L94-96 | "...and `autonomy-levels` records every ask of that run itself" | restated rule | none ("no word counts there" is enough) | D2.5 (L552) holds for asks of a run; a log still "shows a grant" after the grant ended (D3.11 L1044-1045), when asks are no longer a run's | cut the clause | unusual |
+| C10 | Halts and asks, L192-193 | "...so that whatever it fetches is reconciled into the log..." | code | read-source clones are outside the step (needs only the second half) | Second half holds: `pullRemote` merges only `role === "push"` (`lib/store/ref/pull.ts:109`). First half fails: a ref whose fetch drew a notice is withheld from the merge (`withholdRefs`, `pull.ts:108, 172-179`) | narrow: drop "whatever it fetches is reconciled into the log it reads, and" | unusual; the whole-read halt covers it |
+| C11 | Not kept: across a base merge, L77-79 | "That includes the one the merge command makes first where..." | code | none (L77 already says any base merge) | Fails as a list: `composeCheckpointMovementPlan` has a fourth reconcile rule, `ambiguous-merge-base` (`scripts/integration/checkpoint.ts:253-255`) | narrow: drop the three-case clause, or cut | unusual |
+| C12 | What it rests on, L285-286; No new word, L117-118 | "...which an Errand's review no longer asks (`code-review`, § Convergence), so 41..." | restated rule | accepting the loss at L116 (stands at 5 of 70 either way) | § Convergence says the lane ends "with nothing asked", but `code-review` § Following a printed step still asks at `decide-review-continuation`, § Ceiling override still asks for a further pass, and the draft's L114 lists "a ceiling choice asked alone" | narrow: drop "so 41 would merge as review runs today" and the two "no longer" clauses | unusual |
+| C13 | Why a word may be given again, L125-127 | "The author check adds its own round: 29 Errands..." | restated rule | the author check's ask being one of the three | The commit form holds (§ Author check: no disposition-set line). But § Local operation (L171-176) gives the unrecorded-run report the same form, so the 29 can include those | narrow: drop "the form the author check's fixes take" | unusual |
+| C14 | Not kept: across clones, L89-91 | "Telling a second clone's answered ask from its open one..." | restated rule | none here; Scope L360, L362 hold it | D2.5 holds. Stated again at L256-257 | cut here; L256-257 is the limit's home | n/a |
+| C15 | A limit: an ending not read, L261-262 | "Two identities working in one directory share its store..." | code, no actor named | none (restates L100-101) | Machine ID per identity holds (`machineIdPath`, `lib/store/machine-id.ts:22-24`); the store-sharing half was not traced | cut | n/a |
+| C16 | The overlap read, L201-202 | "...and the advisory read reports it as reachable all the same" | code | none (the fetch decision rests on the first half) | Holds (`lib/errand/store-overlap.ts:42`) | move; For the spec L417 already names the symbol | n/a |
+| C17 | A limit: a conversation, L277-278 | "...where today's merge ask has the person look." | restated rule, no actor named | the accepted loss | Loose. `run-errand` Step 5 (L359-360) has the session inspect unresolved conversations and get Owner direction only for a thread action | narrow: drop the clause | wording |
+| C18 | The decision record, L337-340 | "Those known today are `code-review` § Following a printed step..." | restated rules | the search rule at L335-336 | All named sections exist; five sampled say what the rule targets. The cohort floor says neither (it already allows giving ahead) | move to For the spec | n/a |
+| C19 | The merge given ahead, L44 | "A host's auto-merge is the familiar form of it." | external fact | none | A host's auto-merge follows the branch to later heads; a word does not (L69-71) | cut | wording |
+| C20 | What a word names, L65-67 | "...what a merge approval binds today (ADR-051; `ErrandMergeRequestSchema`)..." | code | what a word names | ADR-051 (L147) holds for head, target, method, policy. The schema also binds claim identity and generation, `repository` and `lane` (`scripts/integration/errand-merge.ts:54-71`, `validateErrandMergeBinding`) | narrow: drop the schema cite | contrived |
+| C21 | Halts and asks, L184-185; The overlap read, L199-200 | "(`readBoundContent`)", "(`readEntryList` sets one it cannot read aside...)", "(`detectForeignArtifactOverlap`; ..." | code | none | The first two hold. The third cites today's function for a rule it does not yet meet | move the first two to For the spec L403-407; drop the third symbol | n/a |
+| C22 | Not kept: across a base merge, L83-84 | "...which is built only if its count of repeated approvals..." | restated rule | ownership | The count is right-sizing's (cohort L31, L181) | narrow: "its" | wording |
+
+### 2. Consistency list
+
+| # | Where | Claim or rule pair | Counterexample or state | Rec. | Trigger |
+|---|---|---|---|---|---|
+| K1 | L44 | "it changes nothing else about the merge" | L146-149 adds nine conditions; L134-137 adds an act entry with evidence; L201 adds a fetch; L277-278 drops a look at conversations | narrow: drop the clause | normal use |
+| K2 | L55-56 vs L50 | "The word is offered each time" vs "offers it only where... the change already passes the path and size conditions" | A findings ask on an Errand whose change already fails path or size: L55 offers, L50 does not. Further no-offer rules at L56, L86, L190-191, L236 | narrow: drop "offered each time and" | normal use |
+| K3 | L188 vs L189 | "fails for any other reason brings today's merge ask" vs "What the merge command refuses today keeps the step it gives today" | A review the host requires is missing: table row 7 gives the ask; today's command gives `host-refused / stop` with a retry of the same request (`runErrandMerge`, `errand-merge.ts:730-742`) | decision gap G1 | normal use where the host requires a review |
+| K4 | L208 | "Two limits stay open." | A third: commits or edits unpushed on another machine, made before the read, to work the store does hold a record of. L199-200 reads only "every tip this clone can see"; limit 1 is unrecorded work, limit 2 is edits after the read | narrow: drop the count | normal use with a second machine or person |
+| K5 | L206-207 vs For the spec L412-413 | "does not fail the condition" (`addResidue`) vs "a warning... (`deriveStoreInFlight`)" as a shortfall | `addResidue` pushes a `branch-residue` warning for exactly that branch (`lib/git/in-flight-store.ts:154-157`), returned in the same `warnings` | narrow "a warning" in For the spec | normal use (any leftover branch) |
+| K6 | L149 | "Each passes only on a result the CLI read at that head" | Rows 1, 2, 8 and 9 read the log, the base branch's settings and other work items' tips | narrow: drop "at that head" | wording, every merge |
+| K7 | L229-233; L156, L232, L345 | "two settings... both... the three"; 400 stated three times | The size limit is a third setting introduced between the count and "the three" | narrow: one count; state 400 once | wording |
+| K8 | L359, L252 | "An ending says only that an ask was shown" / "never that it was answered" | L96: an ending is also written when the person takes the word back | narrow: drop "only" | normal use; no effect on the merge |
+| K9 | L55, L113, L359 | "The three are the whole list" / "No ask outside the three" / "given only at the three asks" | The draft's own second step gives a word at a queue's approval (L45, L220, L332-333, L357). The rule is stated three times | cut L55's sentence; scope L359 to the first step | wording |
+| K10 | L177 vs L188 | "the word stands and no ask comes" vs the ask | One condition unreadable and another failed, e.g. an accepted stop standing while a checks wait ended unfinished. Also `findings-undisposed` blockers, whose remedy is itself an ask | decision gap G2 | unusual |
+| K11 | L207-208 vs L177, L187 | "so does anything else the read cannot show" (fails, so the ask) vs halts for what cannot be read yet | An overlap read incomplete for a reason other than its fetch: unreadable inventory, unresolved checkout evidence, a tip that keeps moving (For the spec L414-415 says "fails") | decision gap G3 | unusual |
+| K12 | L105-107 | "every run... reads the log first and checks every condition afresh" | Same sentence: a run that finds the merge landed only closes. `runErrandMerge` reads the landing first (`errand-merge.ts:571-573`). State: landed, log not whole | narrow: drop "first" | unusual |
+| K13 | L77 vs L71 | "any merge of the base... brings the merge ask back" | L71 "unless a later ask gives one": a read of the merged difference that has findings is a findings ask | narrow: "any" | unusual |
+| K14 | L86 vs L251-252 | "shown an ask in two clones takes the merge ask" | A second clone that has not read the log shows an ask and writes no ending; the word stands | narrow | unusual |
+| K15 | L139-141 | "the other builds the check that a log shows a grant" | If `autonomy-levels` lands first it already needs that check (spec D2.4, L502-503) | decision gap G4 | unusual |
+| K16 | L243 | "Each limit here lies outside what the merge command can read" | L276-279: conversations are readable; not reading them is a scope choice (L367) | cut the sentence | wording |
+| K17 | L62-65 | "none is written for a head that conflicts with the base" | Stronger than any decision needs: L189-190 gives the same outcome when the conflict is found at the merge | cut the clause | unusual |
+| K18 | L342; L331 | "every decision in § The merge given ahead"; "two places" | L345-347 names two exceptions. ADR-051's Consequences (L167, "the change gate and merge for an Errand") also changes, and branch and base are already inside ADR-051's "target" | narrow both | wording |
+| K19 | L281 vs L284 | "every answer was yes" vs "an answer other than yes 1" | Different asks, not said | narrow | wording |
+| K20 | L54-55 vs L113-115 | "each is where the person approves the change or a change to it" | The hand-resolved conflict (`run-errand` L313-315) and the unrecorded-run report ("approved as a complete set, as the author check does") are also such approvals and give no word | narrow: drop the criterion clause | wording |
+| K21 | For the spec L381-383, L385, L414-415, L420-422, L424-425 | lines that decide | "a word that cannot fit is not written, so its merge takes the ask"; parser reaches the base branch before any write; "reads again, and fails on a tip that keeps moving"; the result names the next step in place of a workflow branch; the replay's path list goes into this project's settings | move each decision into the design, or cut it from the line | contrived to unusual |
+
+Stated counts that hold: three asks (L54), three named cases (L107), four things (L170), 37+24+2+1+1+5 = 70 (L283-284), "five... four of them" (L117-118 against L284-285).
+
+### 3. Decision gaps
+
+- **G1 (normal use where the host requires a review).** A review the host requires has not been given when the merge command runs. Is that the ask, whose ending ends the word (L188, table row 7), or a halt with the word standing until the review arrives (L177's "cannot be read yet"), or today's `host-refused / stop` (L189)? Under the ask, a word seldom reaches a merge in such a repository.
+- **G2 (unusual).** One table condition cannot be read yet and another has failed. Ask now, or halt first and ask after the repair?
+- **G3 (unusual).** The overlap read is incomplete for a reason other than its fetch. Halt, or fail to the ask?
+- **G4 (unusual).** If `autonomy-levels` lands first, which unit builds the check that a log shows a grant: that unit, which needs it for its own merge rule, or this one as L140-141 words it?
+
+### 4. Kept and verified (hold as worded unless noted)
+
+- `runErrandMerge`: refuses a moved head, moved method, failed check and conflict (L146-147); a landed merge only closes (L106-107); refuses on closure blockers (L169).
+- `validateErrandMergeBinding` compares no base; ADR-051 L147-148: base movement undoes no approval (L71-72).
+- `compareReviewToHead` composes merges with merge-tree (L73-75); ADR-051 third limit (L156).
+- `getOrCreateMachineId`: per identity per clone, shared by linked worktrees (L99-101, L254).
+- `readStoredMergeLabel` reads the `Arc-Actor` writer; all 6,647 commits under the clone's 465 `refs/arc/history/*` refs name one machine ID (L87-89).
+- `mergeEntryText` and `orderEntries` (L132-133); edge: a same-ID clash keeps one side and files a conflict, which the whole-read rule halts on.
+- `chooseRecord` keeps the local side of a single-writer record (L143-144); `work-item/record` is single-writer.
+- `resolveChangeStats`: additions plus deletions, binary files add none (L165-166).
+- `readActReviewClosure` is the reader today's Errand merge uses (`errand-merge-composition.ts:214-223`) (L167-168); every blocker carries a remedy.
+- `checkState` counts skipped and neutral as green (L195).
+- `deriveStoreInFlight` fetches nothing; `addWorkUnits` lists active placement only, paused included; `addResidue` (L201, L203-207). Edge: `keepOwner` drops other owners in team mode, which inbox `eaf24b5e` repairs.
+- `runStateLeg` publishes at sync (L210); `arc errand check` calls `runStoreErrandOverlap` (L307-308); `closeMergedGeneration` passes target and landing commit only (L268-269); `readLaunchStartingPoint` (L292); `readConfigSettings` reads the checkout and fills defaults (L233-234); `merge.strategy` and `arc store remote` exist.
+- Cost, "Known today" (L313-315): inbox `725e88ea`, `f9354e0e`, `3f4ee1e2` exist and say so; `archivedFolders` still rescans per folder at the tip (`lib/store/ref/archive-read.ts:84-85, 97`). `f9354e0e` waits on `shared-inbox-model`, so the "one growth and no other" gate does too.
+- Inbox `eaf24b5e` is the overlap repair (L215, L298).
+- Spec cites: D2.3, D2.4, D2.5, D2.10 (250 bytes), D2.11 (seconds), D3.10, D3.11, D3.12, § Prerequisites (overlap wording), § Rollout.
+- Cohort record: second-step fallback, `merge-approval-carry`, `errand-review-release`. `draft-merge-approval-carry.md`: 11 of 172. `draft-merge-confirmation.md`: "no confirmation owed".
+- `strategy-integration` § Where Integration Stops ("A release is not a review decision"), § What must hold, § Terminal Integration Authority; `code-review` § Author check, § Ceiling override, § Local operation; `run-errand` § Ship — partial protection and its integration interlock; `DEV-RULES.ARC` § Merge authority and the exact-head sentence (L123-125).
+
+### 5. Not checked
+
+- The replay and review counts: 72/70, 37/24/2/1/1/5, 20 moved bases, 71 of 82, 9 of 119, 29 Errands.
+- Captures `41e9d70b`, `4fe4a65d` and inbound entries `b3c7b3a7`, `aa5a554c`, `c7e99aaa`: none is in `INBOX.PROJECT.md`, and this unit's inbound list was not supplied.
+- Writers under live `refs/arc/work/*`; the clone holds only the archive refs.
+- `listCapturedRecords` and `captureRefViewState` at source (checked against their inbox entries only).
+- That a sync merges the log through `mergeEntryText` (the registry declares `merge: "entry"`; the caller was not traced).
+- Every symbol in § For the spec, per the brief.
+- The wording of `strategy-workflow-authoring` § Interlock markers, the brief's vocabulary line and `review-triage`.
+- What `regenerable-conflict` covers beyond the roadmap.
