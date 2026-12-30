@@ -566,6 +566,8 @@ on the sentence it faults.
   rule on required checks, the counts and the cost. Its verdict is that the draft is not ready to formalize.
 - **Status:** dispositions approved, three fixes, and folded. A fourth pass and a return to shaping were both offered
   and not taken. One check of the fixes follows, set as the review's last look.
+- **Correction made before the launch:** under Cost, "each with its project inbox entry" reads "each with its capture",
+  since `725e88ea` has left the inbox for an Errand.
 - **Corrections made while grounding the fixes:** § Planning Continuity's Readiness and Next lines follow.
 
 Approved dispositions. The reviewer graded F3 major; it is graded minor here because the decision, that the settings are
@@ -576,17 +578,3 @@ read from the base branch's copy, does not change.
 | F1      | major |                  | the halt for a required host review waits for a review that the draft lock keeps from being requested     | local correction: the halt is cut, a missing required review brings the ask again, and the cost is stated |
 | F2      | major | `review-records` | a further pass chosen inside the ceiling is not stored, so a word given in the same answer can outlast it | new design: review's fix for it is added to what must land before switch-on                               |
 | F3      | minor |                  | a sentence promises that a settings change holds for every clone once it lands                            | local correction: the clause says every clone reads the same copy                                         |
-- **Correction made before the launch:** under Cost, "each with its project inbox entry" reads "each with its capture",
-  since `725e88ea` has left the inbox for an Errand.
-
-### Draft review, loop 3, fix check, round 1 since pass 3 (2026-12-30)
-
-- **Reviewer:** independent, a fresh headless run on the same disposable clone at `9ac849aabe`. It is given the draft as
-  pass 3 read it and as it stands, the upstream chain, pass 3's report as returned, and the account of the changes made
-  for it. These notes are not given to it.
-- **Kept files,** in the same folder: the prompt, `5888efbc288328f5e6ff9b5c03c20e07527b85a7a7ef35bb6840fc95827afbc7.md`.
-- **Reviewed versions,** kept until the loop ends: the draft as pass 3 read it,
-  `3dc0be6f96dd120756c88fd770e75d378dbf898b7fea90f09e65e30e65c41612`, and as settled,
-  `8f1f1da4be0fe3e5816f0ef360fee4860caefdf4c397efb8791c723ad7920edf`; these notes as they stood at the launch,
-  `5e16d35ed2f723a6ee8bb1bc1f591466b98734baf16e3e96934d2f82ed31b5c7`.
-- **Status:** launched, as the review's last look.
