@@ -319,12 +319,12 @@ still running merges its base first, waits, is asked once and lands. One with a 
 `act-ready`. With the host read live, the merge act reports what GitHub shows for one blocked pull request on this
 repository and for one that can merge.
 
-### `[ ]` **5.1 The Errand's merge command — D2, D4, D5, D6, D7 (A3)**
+### `[x]` **5.1 The Errand's merge command — D2, D4, D5, D6, D7 (A3)**
 
 - _Goal:_ `arc errand merge` sends only a merge the host allows, and an approval survives everything but a change to
   what it covers.
 
-    - `[ ]` **5.1.a The order and the last read**
+    - `[x]` **5.1.a The order and the last read**
         - `runErrandMerge` reads the plan, then review, then the checks and the host, compares the Errand and its target
           once more, lifts the lock and asks the host again. It is split into one function for each step, and the file
           is back inside every size limit.
@@ -333,7 +333,7 @@ repository and for one that can merge.
         - `host-rules-unmet` is a new state, a retry or a stop. `host-refused` can now be a retry, and a failed check no
           longer ends the approval.
 
-    - `[ ]` **5.1.b The approval**
+    - `[x]` **5.1.b The approval**
         - `selectCurrentErrandMergeIdentity` tells records that could not be read, which give a retry, from an Errand
           that changed. A completed Errand, and a claim gone from a complete listing, count as changed.
         - A forbidden method or a merge queue ends the approval with the resolver's own detail and remedy, and counts
