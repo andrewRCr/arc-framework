@@ -557,8 +557,10 @@ describe("routing workflow contract", () => {
     expect(await shipped(method)).toMatch(softWrappedProse("Add `--decided` to each move and edit a person answered about at an Owner stop, and to no other"));
     for (const path of ["create-spec.md", "design-unit-lifecycle/activate-design-unit.md", "design-unit-lifecycle/verify-design-unit.md"]) {
       expect(await shipped(`system/workflows/arc/${path}`), path).toMatch(softWrappedProse(
-        "An entry approved as an Errand for later moves to the project inbox by its ID, and an inbound entry whose home is undecided again to the personal one"));
+        "An entry approved as an Errand for later goes where the binding's capture vehicles say, and an inbound entry whose home is undecided again moves by its ID to the personal inbox"));
     }
+    // where an approved Errand waits depends on the planning mode, so only the binding says it
+    expect(await shipped("system/workflows/arc/supplemental/run-errand.md")).toMatch(softWrappedProse("`errand` runs now or waits where the binding says"));
   });
 
   it("sends an approved Errand from the capture skill through the same vehicles, and leaves only other entries in place", async () => {

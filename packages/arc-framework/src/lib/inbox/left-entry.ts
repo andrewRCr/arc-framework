@@ -40,12 +40,14 @@ export function changedEntry(entry: EntryName, foundVersion: string, option?: st
 export function entryGone(entry: EntryName, home: EntryPlace | null): LeftVerdict {
   if (home === null) return left("entry-gone", `Entry ${named(entry)} is no longer in that list, and its new home is not known: no receipt names one.`,
     "Leave it out of the request, or look for it with `arc inbox <list>` in each list it may have gone to.");
-  return left("entry-gone", `Entry ${named(entry)} is no longer in that list; it moved to ${home.label}.`, goneRemedy(home), { home: home.coordinate });
+  return left("entry-gone", `Entry ${named(entry)} is no longer in that list; it moved to ${home.label}.`, goneRemedy(home, entry.id), { home: home.coordinate });
 }
 
-function goneRemedy({ coordinate, label, selector, ended }: EntryPlace): string {
+function goneRemedy({ coordinate, label, selector, ended }: EntryPlace, id: string): string {
   if (selector === null) return `Leave it out of the request, or ask ${coordinate.identity ?? "that person"} about it.`;
-  if (ended) return `Leave it out of the request: ${label} has ended. \`arc inbox ${selector}\` shows what became of it.`;
+  if (ended) {
+    return `Leave it out of the request: ${label} has ended. \`arc inbox ${selector}\` lists what it still holds, and \`arc entry removals ${id}\` says why if the entry was removed.`;
+  }
   return `Read it with \`arc inbox ${selector}\`, then name it there at the version listed, or leave it out of the request.`;
 }
 

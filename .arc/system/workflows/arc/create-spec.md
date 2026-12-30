@@ -107,8 +107,8 @@ Resolve conflict blocks in place and remove their markers and any resolve-by-han
 status check. Only then remove each source the pass settled here, whether folded, rejected, or dismissed, with
 `arc entry remove <id> --from <personal | list>`, taking the ID and `--expected-version` from its listed row and `--as`
 and `--reason` from its outcome. An entry that moved elsewhere has already left its list. An entry approved as an Errand
-for later moves to the project inbox by its ID, and an inbound entry whose home is undecided again to the personal one,
-through the binding's capture vehicles. A capture of that second kind stays there and drops this unit's name, with
+for later goes where the binding's capture vehicles say, and an inbound entry whose home is undecided again moves by its
+ID to the personal inbox. A capture of that second kind stays there and drops this unit's name, with
 `arc entry edit <id> --in personal --expected-version <version> --clear WU_Target`. A refused removal or edit means the
 entry changed or left: refresh the listing and settle what it says now. Re-run both listings, and continue only once the
 personal listing reports `clear` and the inbound list's pending count is zero.

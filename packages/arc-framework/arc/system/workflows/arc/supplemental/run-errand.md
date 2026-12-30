@@ -153,8 +153,8 @@ route-discovered-work:
 
 Carry out the confirmed route through the method's binding, which writes the store and never this Errand's change: a
 `fold` into a backlog stub, `hold <design-unit>`, or `new-stub` lands directly, with any live target's confirmed message
-beside it; `errand` joins the project inbox unless the Owner runs it now; `capture` has its home undecided; `dismiss`
-writes nothing.
+beside it; `errand` runs now or waits where the binding says; `capture` has its home undecided; `dismiss` writes
+nothing.
 
 **Explicit abandon.** On explicit direction to discard a safely preserved generation, invoke
 `arc errand abandon <slug> --json`. A full identity and its local review tail abandon only when the verb proves
