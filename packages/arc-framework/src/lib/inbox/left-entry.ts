@@ -45,9 +45,7 @@ export function entryGone(entry: EntryName, home: EntryPlace | null): LeftVerdic
 
 function goneRemedy({ coordinate, label, selector, ended }: EntryPlace, id: string): string {
   if (selector === null) return `Leave it out of the request, or ask ${coordinate.identity ?? "that person"} about it.`;
-  if (ended) {
-    return `Leave it out of the request: ${label} has ended. \`arc inbox ${selector}\` lists what it still holds, and \`arc entry removals ${id}\` says why if the entry was removed.`;
-  }
+  if (ended) return `Leave it out of the request: ${label} has ended. \`arc entry removals ${id}\` says why if the entry was removed.`;
   return `Read it with \`arc inbox ${selector}\`, then name it there at the version listed, or leave it out of the request.`;
 }
 
