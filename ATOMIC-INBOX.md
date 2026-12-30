@@ -4324,42 +4324,6 @@ the fix touches nothing review covers.
   words and follows by itself.
 - _Captured during:_ the review of `autonomy-levels`' amended spec.
 
-### `[ ]` **Handle a finding that repeats an earlier decline more cheaply, in checking and in the report**
-
-- _Created:_ `2026-12-29`
-- _Id:_ `12d6b01d`
-- _Kind:_ `Improve`
-- _Area:_ `Review`
-- _Waits on:_ `review-orchestration-right-sizing`, which changes the code that prints the report. Build it with
-  4ddd7500, in one Errand: both change the same report
-
-When a review repeats findings that were already declined, sessions can spend time reproducing them again and approvers
-get the same lengthy write-ups.
-
-- _Observation:_ a complete reviewer isn't told what was declined earlier, so its search stays independent, and the
-  session matches returning findings afterward (`review-triage`, from the lane read). In one large change's last
-  complete pass, 37 of 75 real findings repeated an earlier decline. 23 of them were reproduced from scratch, and
-  together the repeats took about 41% of the report's words.
-
-- _Approach:_ keep withholding declines from the reviewer, and change what follows:
-    - **Checking.** In `review-triage`, where a new finding matches an earlier decline, check whether the code it rests
-      on has changed since and whether the decline's reason still holds. If the code is unchanged and the reason holds,
-      keep the earlier result and cite it, without reproducing the case again. Otherwise verify it like a new finding.
-      Either way it is checked against current source.
-    - **Report.** Give a repeat whose decline still holds its table row, with its grade, trigger, action and the
-      earlier look it repeats, and no written section, whatever the report's size. Its section prints on request, as
-      `4ddd7500` has it.
-    - **Exception.** A repeat that has been seen or that normal use reaches keeps its full section, so a decline that
-      should be reconsidered stands out. So does one whose code, trigger or grade changed.
-
-- _Keep:_ every finding stays in the report and in the set the approver answers. A repeat is still proposed, never
-  dropped or settled by the session.
-
-- _Files:_ `methods/review-triage.md` and `methods/disposition-report.md`, in both copies, and the report files that
-  `4ddd7500` names.
-
-- _Captured during:_ reading a large change's last findings report before its approval.
-
 ### `[ ]` **Refuse a projection-index entry of a record kind the build lacks, without failing**
 
 - _Created:_ `2026-12-29`
