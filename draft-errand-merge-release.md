@@ -8,8 +8,8 @@
 
 ## Planning Continuity
 
-- **Readiness:** formalization-ready by the author's check, with the fixes of a fresh review's first pass, and of a
-  check of them, folded. A second check and a second pass have not come back.
+- **Readiness:** formalization-ready by the author's check, with the fixes of a fresh review's first pass, and of two
+  checks of them, folded. A second pass has not come back.
 - **Resolved:** which asks give the word; that a word binds its exact head and counts in one clone; what ends it and
   where it lives; the conditions and the merge's record; where the step's settings live; what the second step shares;
   the limits it states and what it does not keep; what precedes switching it on.
@@ -17,7 +17,7 @@
   where the word lives), and how an entry states its type is settled with that unit before this unit's spec is reviewed.
   Whether the second step takes this step's switch is that unit's to settle (§ The merge given ahead, what the second
   step shares).
-- **Next:** a second check of the fixes, the second pass, then create-spec.
+- **Next:** the second pass, then create-spec.
 
 ## Problem / Motivation
 
@@ -96,18 +96,19 @@ when that work reaches the second step, the step moves here as this unit's last 
   by ID, every ending its writer had read when the ask that gave it was shown, that ask's own included, and the merge
   goes by a word only while the log holds no other ending. An ending names no word. So an ask shown before a word is
   written ends it from the start. One clone is the rule between clones: each word and each ending names the clone it was
-  written in, by the ID ARC keeps for an identity in a clone (`getOrCreateMachineId`). The merge goes by a word only in
-  the clone that wrote it, and only while every word and ending in the log is that clone's own; otherwise today's merge
-  ask comes. So an ask or a word in a second clone brings the ask whether or not that clone's question was answered, and
-  no rule here orders what two clones wrote. The merge command writes no ending: a failed condition brings the merge ask
-  (halts and asks, below), whose own ending ends the word. A merge attempt ends nothing: every run of the merge command
-  reads the log first and checks every condition afresh, and a run that finds the merge already landed only closes the
-  Errand (`runErrandMerge`). Three cases are named. A commit or push that the project's settings hold for the person is
-  a release and no decision about the change (`strategy-integration`, § Where Integration Stops), so it writes no ending
-  and gives no word. A findings ask that also carries the ceiling choice (`code-review`, § Ceiling override) can give a
-  new word like any findings ask, and an accepted stop chosen there still fails the review condition. A fix committed
-  with no ask moves the head, so the unasked review rounds that `errand-review-release` builds for a granted Errand are
-  the second step's to settle.
+  written in, by the ID ARC keeps for an identity in a clone (`getOrCreateMachineId`). Clone, in this rule and its
+  limits, means that ID, so a second identity working in the same directory counts as another clone. The merge goes by a
+  word only in the clone that wrote it, and only while every word and ending in the log is that clone's own; otherwise
+  today's merge ask comes. So an ask or a word in a second clone brings the ask whether or not that clone's question was
+  answered, and no rule here orders what two clones wrote. The merge command writes no ending: a failed condition brings
+  the merge ask (halts and asks, below), whose own ending ends the word. A merge attempt ends nothing: every run of the
+  merge command reads the log first and checks every condition afresh, and a run that finds the merge already landed
+  only closes the Errand (`runErrandMerge`). Three cases are named. A commit or push that the project's settings hold
+  for the person is a release and no decision about the change (`strategy-integration`, § Where Integration Stops), so
+  it writes no ending and gives no word. A findings ask that also carries the ceiling choice (`code-review`, § Ceiling
+  override) can give a new word like any findings ask, and an accepted stop chosen there still fails the review
+  condition. A fix committed with no ask moves the head, so the unasked review rounds that `errand-review-release`
+  builds for a granted Errand are the second step's to settle.
 - **No new word at any other ask.** Those are a base conflict resolved by hand, a direction on a host's review, a
   ceiling choice asked alone, and a question the session asks of its own. Giving the word there is cut. What is lost is
   that the merge is asked for after one of them, as today: five of the 70 replayed merges met such an ask after their
@@ -165,8 +166,9 @@ when that work reaches the second step, the step moves here as this unit's last 
   pass as covering this head, which need not be the look that read this head. The terms that pass ran under ask for no
   further pass: a critical or major finding in it does not fail the condition by itself where those terms close on clean
   reads of the fixes, and where they ask for another complete pass the condition waits for it (`review-model`, §
-  Convergence and permission). The response of every look with findings is settled: a current approval of its
-  dispositions, the performance of any fix, and a receipt for every finding a hosted look returned. And no accepted stop
+  Convergence and permission). The response of every look with findings that review counts for this merge is settled: a
+  current approval of its dispositions, the performance of any fix, and a receipt for every finding a hosted look
+  returned. A look counts only where a launch names it, and older looks are history (ADR-051). And no accepted stop
   stands in place of a pass. A word given at a findings ask needs no other witness. The merge's own refusal is not that
   answer: it does not come where review is switched off, where an accepted stop holds, or where the store keeps no state
   off the branch, and none of those is a settled review, so each brings the merge ask. The condition never takes the
@@ -178,21 +180,22 @@ when that work reaches the second step, the step moves here as this unit's last 
   remote or the base branch's settings cannot be read; and while the merge command cannot show that it read the log
   whole. One rule decides that, the one `autonomy-levels` holds its own records to (`spec-autonomy-levels.md`, §
   Authority and trust): a read is whole only where this fetch reconciled the clone's log with its state publisher, or
-  the clone has neither a publisher nor a read source (one with a read source alone is outside the step, below); where
-  the store holds no open conflict on the log (`readBoundContent`); where every entry can be read (`readEntryList` sets
-  one it cannot read aside as `malformed`) and is of a type and fields this build knows, as a grant that a later build
-  wrote is not; and where every ending a word lists is there. The repair is the store's own remedy, updating ARC, or
-  bringing in the missing entries. The overlap read's fetch takes the same test. A condition in the table that fails for
-  any other reason brings today's merge ask, with the condition named. What the merge command refuses today keeps the
-  step it gives today: a conflict, or a base to merge in first, is resolved as now, and the commit that makes leaves the
-  head with no word. A repository whose base branch requires no check does not use this step: no word is offered there,
-  and a word that reaches a merge there brings the ask. Neither does a clone that reads a state remote without
-  publishing to one, since nothing a read source holds reaches the clone's log (`pullRemote`): that arrangement is
-  standing, so it takes the ask and no halt. Each required check passes by the host's own verdict, as at any merge
-  today, which counts a skipped or neutral check as passed (`checkState`). At least one of them must also have run and
-  succeeded at this head, so that a machine's result stands where no person is looking, and a change whose required
-  checks were all skipped brings the ask. `merge-confirmation` adds one more condition when it lands: no confirmation
-  owed (`draft-merge-confirmation.md`).
+  the clone has neither a publisher nor a read source (one with a read source is outside the step, below); where the
+  store holds no open conflict on the log (`readBoundContent`); where every entry can be read (`readEntryList` sets one
+  it cannot read aside as `malformed`) and is of a type and fields this build knows, as a grant that a later build wrote
+  is not; and where every ending a word lists is there. The repair is the store's own remedy, updating ARC, or bringing
+  in the missing entries. The overlap read's fetch takes the same test. A condition in the table that fails for any
+  other reason brings today's merge ask, with the condition named. What the merge command refuses today keeps the step
+  it gives today: a conflict, or a base to merge in first, is resolved as now, and the commit that makes leaves the head
+  with no word. A repository whose base branch requires no check does not use this step: no word is offered there, and a
+  word that reaches a merge there brings the ask. Neither does a clone with a read source, alone or beside a publisher.
+  The step is used only where a clone fetches state from nowhere but its own publisher, so that whatever it fetches is
+  reconciled into the log it reads, and nothing a read source holds is (`pullRemote`). That arrangement is standing, so
+  it takes the ask and no halt. Each required check passes by the host's own verdict, as at any merge today, which
+  counts a skipped or neutral check as passed (`checkState`). At least one of them must also have run and succeeded at
+  this head, so that a machine's result stands where no person is looking, and a change whose required checks were all
+  skipped brings the ask. `merge-confirmation` adds one more condition when it lands: no confirmation owed
+  (`draft-merge-confirmation.md`).
 - **The overlap read.** It passes only on positive evidence: for every other in-flight work item, at every tip this
   clone can see for it, a path read that loses nothing, all on one observation (`detectForeignArtifactOverlap`;
   `spec-autonomy-levels.md`, § Prerequisites and D3.9). It opens by fetching what it reads, since today's inventory is
@@ -244,18 +247,18 @@ when that work reaches the second step, the step moves here as this unit's last 
   question of its own without writing an ending first, the word stands, and so it does where a clone that has not read
   the Errand's log shows an ask that offers no word. An ending says that an ask was raised and never that it was
   answered. So a word also stands past a question still open in a second session of the same clone, where that session
-  wrote its ending before the word's ask was shown: linked worktrees share a clone's ID, and nothing in the log tells
-  that case from one where the question had been answered. What is lost is a merge that goes through past an answer the
-  person still owed. A record of every ask and its answer would close it, and `autonomy-levels` builds one for a granted
-  run only.
-- **A limit: an ending the merge command has not read.** The merge command brings in what the remote holds of the
-  Errand's records before it reads the log. An ending written in another clone, for a withdrawal or an ask, stops a
-  merge only once that clone has published it and that fetch has brought it in. Until it is published, and then from the
-  fetch to the merge, a matter of seconds, nothing this clone reads can show it, as for any act
-  (`spec-autonomy-levels.md`, D2.11). A clone whose state publisher is switched off while a word stands (`arc store
-  remote`) fetches none from then on. What is lost is one merge the person had just taken back, or one made past an ask
-  shown elsewhere, and the remedy is a revert. Nothing closes it, so the verb that takes a word back says, where it is
-  run in another clone, to take it back in the clone that holds the word.
+  wrote its ending before the word's ask was shown: linked worktrees share that ID for one identity, and nothing in the
+  log tells that case from one where the question had been answered. What is lost is a merge that goes through past an
+  answer the person still owed. A record of every ask and its answer would close it, and `autonomy-levels` builds one
+  for a granted run only.
+- **A limit: an ending the merge command has not read.** The merge command brings in what its publisher holds of the
+  Errand's records before it reads the log. One rule says what it can see: an entry another clone writes, for a
+  withdrawal or an ask, reaches this clone only through a publisher both publish to. Whatever breaks that path leaves
+  the entry unseen and the word standing: an entry not yet published; the seconds from the fetch to the merge, as for
+  any act (`spec-autonomy-levels.md`, D2.11); or a publisher switched off or replaced in either clone (`arc store
+  remote`). What is lost is one merge the person had just taken back, or one made past an ask shown elsewhere, and the
+  remedy is a revert. Nothing closes it, so the verb that takes a word back says, where it is run in another clone, to
+  take it back in the clone that holds the word.
 - **A limit: which admission landed.** A merge can be admitted more than once, when a host call is not confirmed and the
   merge is run again, and can land with no admission, when a person makes it on the host. The close is given the same
   target and landing commit either way (`closeMergedGeneration`), so it attributes the landing to no act entry. The log
@@ -341,9 +344,9 @@ once the step is on.
 ## Scope Boundary (Won't Do)
 
 - No level and no agent supplies a merge approval. This unit lets a person give theirs early, and nothing else.
-- Errands only, under `branch.protection: full`, in a repository whose base branch requires at least one check. A design
-  unit's merge is unchanged, and under `partial` an Errand is a direct commit on the base branch, with no merge to
-  approve (`run-errand`, § Ship — partial protection).
+- Errands only, under `branch.protection: full`, in a repository whose base branch requires at least one check, and in a
+  clone that fetches state from nowhere but its own publisher. A design unit's merge is unchanged, and under `partial`
+  an Errand is a direct commit on the base branch, with no merge to approve (`run-errand`, § Ship — partial protection).
 - One answer for a list of merges is not this unit's to build: the count that decides it reads merges made after this
   unit lands (capture `41e9d70b`).
 - The second step, the word at a queue's approval for a `determinate` list, is built with `autonomy-levels`' grant. It
@@ -379,8 +382,10 @@ once the step is on.
   already reads (`readActReviewClosure`, which `createErrandMergeDependencies` calls before every Errand merge; its
   `blockers` and `codeBar`; `spec-autonomy-levels.md`, D3.10), which alone does not show that review is on, since where
   no review source is configured it still credits a recorded pass and raises no blocker for one still owed
-  (`owedPassBlockers`); each look's settlement (`responseBlockers`, `reviewOutcomeIsSettled`), since the closure reads
-  no hosted receipts; how the closure reaches the pass it credits, from the look at the head back through the chain of
+  (`owedPassBlockers`); each look's settlement (`reviewOutcomeIsSettled`), which asks more than the closure's own check
+  of a response (`responseBlockers`): an approval that is current and matches the result, a fix's record that matches
+  its look, and hosted receipts; which looks count, where the closure reads only those a current launch names
+  (`readCodeBlockers`); how the closure reaches the pass it credits, from the look at the head back through the chain of
   fix reads to a complete look (`creditedClosureLook`, `readCreditedCodeBar`); and how the review state is read from the
   store;
 - where the read that the base branch requires a check comes from (`readConfiguredContexts`), since a green result can
@@ -394,9 +399,10 @@ once the step is on.
   `change-facts.ts` keeps both ends of a copy;
 - how the change-gate ask is composed, and how each ask that can give the word says what it covers;
 - how the merge command learns from the store that its fetch reconciled the log with the clone's publisher, or that the
-  clone has neither a publisher nor a read source, since a pull reports success in other cases too (`consumePull`) and
-  the store answers `no-remote` for a clone with a read source alone (`resolveFirstDesignation`), and how it reads an
-  open conflict on the log;
+  clone has neither a publisher nor a read source, and that no read source sits beside a publisher, which the store
+  allows (`settingLayout`), since a pull reports success in other cases too (`consumePull`) and the store answers
+  `no-remote` for a clone with a read source alone (`resolveFirstDesignation`), and how it reads an open conflict on the
+  log;
 - how the merge command brings in the Errand's records before it reads the log, and how its own record is made against
   the log it read (`observations` on the store's batch write);
 - the host's review verdict as a condition the merge command reads itself, where today `arc review status` reads it
