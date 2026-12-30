@@ -290,6 +290,50 @@ Read the scenario's mark and rule with its kept scores. Use the attempt records 
 - A reply cannot measure what a person understood from a stop. List every departure from the rule fixed beforehand
   alongside the result so a reader can see what changed.
 
+## Publish a result
+
+A result is a folder in `evals/results/`. Its `account.txt` is the account as written, in Markdown with each figure in
+braces. `README.md` is the same account with the figures filled in, and is never edited by hand. Every figure comes from
+a table in the folder, so a reader can work it out again.
+
+```sh
+python3 -m evals.publish collect <result> <batch> ...
+python3 -m evals.publish fill <result>
+python3 -m evals.publish check <result>
+```
+
+- `collect` writes a row for each ended trial to `trials.csv` and one for each run to `runs.csv`, in place of the rows
+  that these batches had. Other rows stay. It refuses a rehearsal, and a run that is neither complete nor dropped.
+  `set` is the batch's name. A trial's usage is that of the attempt that counted, and `uncounted_tokens` is what its
+  other attempts used. A missing trial has neither usage nor checks. Sentences in a check are replaced by their number.
+- `fill` writes `README.md`. `check` fails when `README.md` is not what the account and the tables give.
+- Any other `*.csv` in the folder is read as it is. A column whose name starts with `allocated_` holds a share that was
+  worked out and not measured, and each figure from it says `an allocation`.
+- `prices.toml` holds a `date`, and for each model a table such as `[models.claude-opus-5-6]` with the list price in
+  dollars of a million tokens of each kind: `new_input`, `cache_write_5m`, `cache_write_1h`, `cache_write_other`,
+  `cache_read` and `output`.
+
+| Figure                                          | What it prints                                                 |
+| ----------------------------------------------- | -------------------------------------------------------------- |
+| `{count stops reply=bare}`                      | The number of rows. Only `count?` may print a zero.            |
+| `{share stops reply=bare of left_out=}`         | `638 of 824 (77%)`. The filters after `of` pick the whole.     |
+| `{sum runs ended}`, `{millions trials tokens}`  | The sum of a column.                                           |
+| `{mean trials stops version=arc}`               | The mean, always with the lowest and the highest.              |
+| `{list trials checks.score version=arc}`        | The value of each row in turn.                                 |
+| `{cost trials tokens version=arc}`              | The cost at list price. `agent_tokens` leaves out other roles. |
+| `{table trials checks.score scenario=a case=b}` | A table with a row for each version, on a line of its own.     |
+| `{as-is 28 December 2026}`                      | A number that is no figure, as it stands.                      |
+
+A filter is `column=value`, `column!=value` or `column>number`. An empty value matches an empty cell. Put quotes around
+a value with a space. `critical+major>0` adds two columns. `checks.score` is a check inside the `checks` cell. A list
+there counts as its length, and `=` finds a value in it. Any other digit in the account is refused, except in code,
+where a link leads, in a heading's own number such as `2.` and in a list's. A number in words is not caught.
+
+One figure never puts together trials that differ in scenario, case, set, agent model, reasoning level or tool version.
+A total over runs comes from `runs`. Only the table form shows two tool versions, with a row for each. A version gives
+counts only when one of its trials is missing, another model answered in one, or their levels differ. So does a dropped
+run, and its counts give the reason.
+
 ## See what evidence each loaded passage has
 
 The [coverage map](texts/coverage.csv) has a row for each passage of ARC's text in five of the files a building session
