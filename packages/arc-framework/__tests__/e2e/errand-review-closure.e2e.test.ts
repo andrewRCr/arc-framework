@@ -87,9 +87,15 @@ it("finishes from the primary checkout a close that stopped after removing the E
   await writeFile(held, "");
   const stopped = await finishMerge(f, approved, { nextAction: "retry",
     close: { state: "blocked", detail: expect.stringContaining("cannot lock ref") }, continuation: { argv: closeArgv(approved) } });
-  expect(existsSync(f.cwd)).toBe(false);
+  const git = makeGitExec(f.primary);
+  const { stdout: checkouts } = await git("git", ["worktree", "list", "--porcelain"], { cwd: f.primary });
+  expect(checkouts.match(/^worktree /gmu)).toHaveLength(1);
+  // Windows keeps a folder another program holds, and the stop then says how to remove it
+  const kept = existsSync(f.cwd);
+  if (process.platform !== "win32") expect(kept).toBe(false);
+  if (kept) expect(stopped.close.detail).toContain("Windows left its folder");
   await rm(held);
-  await makeGitExec(f.primary)("git", ["pull", "--ff-only", "origin", "main"], { cwd: f.primary });
+  await git("git", ["pull", "--ff-only", "origin", "main"], { cwd: f.primary });
   const closed = readResult(await runArc(stopped.continuation.argv.slice(1), f.primary, { timeout: 25_000, env: f.host.env }), 0);
   expect(closed, JSON.stringify(closed)).toMatchObject({ outcome: "applied", operation: "errand-close" });
   expect(await f.host.merges()).toHaveLength(1);

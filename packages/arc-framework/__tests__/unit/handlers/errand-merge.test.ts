@@ -9,7 +9,7 @@ import {
   type ErrandMergeHandlerDependencies,
 } from "../../../src/handlers/errand-merge.js";
 import { blockedBaseMergeResult } from "../../../src/scripts/base/merge.js";
-import { keepErrandLanding } from "../../../src/handlers/errand-merge-close.js";
+import { closeStopDetail, keepErrandLanding } from "../../../src/handlers/errand-merge-close.js";
 import { errandMergeOperationRefusal, ErrandMergeRequestSchema } from "../../../src/scripts/integration/errand-merge.js";
 
 const oid = (character: string): string => character.repeat(40);
@@ -116,6 +116,16 @@ describe("Errand merge handler", () => {
       .rejects.toThrow("The store location moved");
     await expect(keepErrandLanding(ending, () => Promise.reject(new Error("The merge failed first."))))
       .rejects.toThrow("The merge failed first.");
+  });
+
+  it("keeps what a stopped close left behind beside the error that stopped it, and once", () => {
+    const stop = { operation: "errand-close" as const, subject: null, checkoutPath: null, generation: null };
+    const failed = { ...stop, outcome: "error" as const, recommendedPromptText: "Inspect the ref, then retry. The folder is still there.",
+      error: { code: "locus.errand-close.handler" as const, message: "cannot lock ref" } };
+    expect(closeStopDetail(failed, "The folder is still there.")).toBe("cannot lock ref\nThe folder is still there.");
+    expect(closeStopDetail(failed)).toBe("cannot lock ref");
+    expect(closeStopDetail({ ...stop, outcome: "refused", reason: "not-found", recommendedPromptText: "No such Errand. The folder is still there." },
+      "The folder is still there.")).toBe("No such Errand. The folder is still there.");
   });
 
   it("preserves adapter failure detail in the typed command result", async () => {

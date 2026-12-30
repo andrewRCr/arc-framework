@@ -11,9 +11,13 @@ import { selectErrandTerminalSubject } from "./errand-terminal-store.js";
 
 type CloseAnswer = Awaited<ReturnType<NonNullable<ErrandMergeDependencies["closeGeneration"]>>>;
 
-/** say what stopped a close: an error's prompt reads the same for every cause, so its own message names the cause */
-function closeStopDetail(result: ErrandTerminalResult): string {
-  return result.outcome === "error" ? result.error.message : result.recommendedPromptText;
+/**
+ * say what stopped a close, and what it had left for a person by then. an error's prompt reads the same for every cause,
+ * so its own message names the cause, and only the prompt carries the notice already.
+ */
+export function closeStopDetail(result: ErrandTerminalResult, notice?: string): string {
+  if (result.outcome !== "error") return result.recommendedPromptText;
+  return notice === undefined ? result.error.message : `${result.error.message}\n${notice}`;
 }
 
 /** read whether the approved claim has no live Errand left to close */
@@ -74,5 +78,5 @@ export async function closeMergedErrandGeneration(reads: Pick<ReviewCheckoutRead
   if (closed.outcome === "applied" || closed.outcome === "idempotent") {
     return { outcome: closed.outcome, ...(notice === undefined ? {} : { notice }) };
   }
-  return { outcome: closed.outcome, detail: closeStopDetail(closed) };
+  return { outcome: closed.outcome, detail: closeStopDetail(closed, notice) };
 }
