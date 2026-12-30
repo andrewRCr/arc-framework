@@ -1183,6 +1183,21 @@
   the retake, and fix that; otherwise list the case with this capture.
 - _Captured during:_ test-suite-contention-hardening, reading the whole-suite run that locates every case.
 
+### `[ ]` **Fail a CI step when the check meant for it does not run**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `aadf6608`
+
+- _Observation:_ `.github/check-plumbing.yml` says which workflow step runs each declared check. When it names a real
+  step that does not run that check, `runCiCheckStep` finds nothing to run and returns success, and
+  `validateCheckPlumbing` only makes sure the step exists. The job passes with nothing run, on pull requests and on
+  `main`, and the required checks stay green. It holds for every check in the file. Found by the third review of
+  `landing-review-tests-by-reach`, as `fix-2-F4`.
+- _Approach:_ Make a mapped step that matches no check exit with an error, or have the validation compare each mapping
+  with the step's own `run-ci-checks.mjs run <job> <step>` command. Test a mapping to a valid step that runs nothing.
+- _Files:_ `packages/arc-framework/src/lib/ci-check-runner.ts`, `packages/arc-framework/src/lib/ci-check-plumbing.ts`
+- _Captured during:_ the review of `landing-review-tests-by-reach`
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
