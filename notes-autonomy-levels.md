@@ -20,7 +20,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A18
+## The amendments, A1 to A19
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -220,6 +220,16 @@ harness may still prompt. It replaced:
 > releases task commits. It releases a push only where they chose the opt-in and `arc.pushInterlock: on-workflow`,
 > whatever the commit setting is.
 
+### A19. How a log entry states its type
+
+`errand-merge-release` writes to this log too, and each unit's build has to know the other's entries or halt on them.
+The spec had not said how an entry holds its type (entry `c8581de2`). Tried on the store's own parser and merge, an
+answer written as plain text opened a false entry, and its unclosed comment hid the entry after it. The same text
+inside an escaped JSON object did neither, and two clones' entries merged with no conflict. Two other ways were set
+aside: field lines in the entry's own grammar, since the person's text would still stand beside them as plain text, and
+a type the store checks, since that would stop an older build from adding to a log that holds a newer entry. A1 to A18
+fit the spec to review's code, and this one does not.
+
 ## What was cut from the first aim
 
 The aim is one durable autonomy level for each work item. These 34 things were in it, or followed from it, and are not
@@ -369,9 +379,9 @@ it then stands. The draft lists none of this unit's passages: every one that res
 record follows it, so the amendment looks for others besides those named here. The spec's own list of the conditions (§
 Prerequisites) is one of them.
 
-- **The word is a new entry type in the log** (D2.5). It covers a word and its ending only. A word lists, by ID, every
-  ending its writer had read, and an ending names no word: any ending a word does not list ends it. The merge's record
-  stays this unit's: the act entry and the close entry.
+- **The word is an entry type of its own in the log,** `merge-word` (D2.5; A19). It covers a word and its ending only.
+  A word lists, by ID, every ending its writer had read, and an ending names no word: any ending a word does not list
+  ends it. The merge's record stays this unit's: the act entry and the close entry.
 - **A word covers one exact head,** so any later commit ends its use, a base merge included. A merge given with a queue
   names no head and still stands after a base merge that the merge command makes (D3.11).
 - **A word counts only in the clone that wrote it,** and only while every word and ending in the log is that clone's
