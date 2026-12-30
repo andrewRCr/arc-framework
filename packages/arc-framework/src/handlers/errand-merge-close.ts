@@ -17,7 +17,8 @@ type CloseAnswer = Awaited<ReturnType<NonNullable<ErrandMergeDependencies["close
  */
 export function closeStopDetail(result: ErrandTerminalResult, notice?: string): string {
   if (result.outcome !== "error") return result.recommendedPromptText;
-  return notice === undefined ? result.error.message : `${result.error.message}\n${notice}`;
+  // a long error is cut so that the notice after it still fits the result
+  return notice === undefined ? result.error.message : `${result.error.message.slice(0, 2_048)}\n${notice}`;
 }
 
 /** read whether the approved claim has no live Errand left to close */

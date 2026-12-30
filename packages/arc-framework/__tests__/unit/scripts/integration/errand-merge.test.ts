@@ -436,6 +436,16 @@ describe("Errand merge operation", () => {
     expect(formatErrandMergeResult(settled, false).text).toContain("The next queued Errand is ready.");
   });
 
+  it.each([
+    ["a stopped close's long error", { outcome: "error", detail: "x".repeat(5_000) }, { state: "blocked", detail: "x".repeat(4_096) }],
+    ["a stopped close that gave no reason", { outcome: "error", detail: "" }, { state: "blocked", detail: expect.any(String) }],
+    ["a finished close's long notice", { outcome: "applied", notice: "x".repeat(5_000) }, { state: "closed", notice: "x".repeat(4_096) }],
+  ] as const)("keeps the landing it reports beside %s", async (_label, answer, close) => {
+    const { value } = dependencies();
+    value.closeGeneration = async () => answer;
+    expect(await mergeErrand(request, value)).toMatchObject({ state: "merged", close });
+  });
+
   it("closes after an interrupted close when the merge is run again, without merging twice", async () => {
     const { value, state } = dependencies();
     let interrupted = true;

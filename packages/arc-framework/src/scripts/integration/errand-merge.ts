@@ -80,7 +80,10 @@ const resultCommon = {
   approvalAskedAgain: ErrandApprovalAskedAgainSchema.optional(),
   hostRuns: z.array(HostRunTreeSchema).optional(),
 };
-const DetailSchema = z.string().trim().min(1).max(4_096);
+const DETAIL_LIMIT = 4_096;
+const DetailSchema = z.string().trim().min(1).max(DETAIL_LIMIT);
+/** fit text the close returned to a result's detail, so that its length never costs the landing it is reported with */
+const fitDetail = (text: string): string => text.trim().slice(0, DETAIL_LIMIT) || "The close gave no reason.";
 const coordinates = z.strictObject({
   observedTarget: IntegrationMergeTargetSchema.nullable(),
   observedBaseOid: z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u).nullable(),
@@ -319,8 +322,8 @@ async function closeMergedGeneration(request: ErrandMergeRequest, providerMergeI
   const closed = await dependencies.closeGeneration(request.identity,
     { target: request.approvedTarget, mergeCommitSha: landing.data })
     .catch((error: unknown) => ({ outcome: "error" as const, detail: failureDetail(error) }));
-  if (!("detail" in closed)) return { state: "closed", ...closed };
-  return { state: "blocked", detail: closed.detail, remedy: closeApart("The merged Errand closes after its landing.",
+  if (!("detail" in closed)) return { state: "closed", ...closed, ...(closed.notice === undefined ? {} : { notice: fitDetail(closed.notice) }) };
+  return { state: "blocked", detail: fitDetail(closed.detail), remedy: closeApart("The merged Errand closes after its landing.",
     "Resolve the reported condition") };
 }
 
@@ -337,7 +340,7 @@ async function mergedResult(
     mode: "errand-merge",
     state: "merged",
     ...(pending === undefined ? { nextAction: "complete" } : { nextAction: "retry",
-      detail: `Errand close: ${pending.detail}`.slice(0, 4_096), continuation: pending.remedy }),
+      detail: `Errand close: ${pending.detail}`.slice(0, DETAIL_LIMIT), continuation: pending.remedy }),
     identity: request.identity,
     approvedTarget: request.approvedTarget,
     lane: request.lane,

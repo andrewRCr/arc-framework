@@ -124,6 +124,8 @@ describe("Errand merge handler", () => {
       error: { code: "locus.errand-close.handler" as const, message: "cannot lock ref" } };
     expect(closeStopDetail(failed, "The folder is still there.")).toBe("cannot lock ref\nThe folder is still there.");
     expect(closeStopDetail(failed)).toBe("cannot lock ref");
+    expect(closeStopDetail({ ...failed, error: { ...failed.error, message: "x".repeat(4_096) } }, "The folder is still there."))
+      .toMatch(/^x{2048}\nThe folder is still there\.$/u);
     expect(closeStopDetail({ ...stop, outcome: "refused", reason: "not-found", recommendedPromptText: "No such Errand. The folder is still there." },
       "The folder is still there.")).toBe("No such Errand. The folder is still there.");
   });
