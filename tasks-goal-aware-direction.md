@@ -285,18 +285,15 @@ shows every entry with its state, label and flags, and a session started on a na
   which unit it means.
 
     - `[ ]` **3.1.a Match the names**
-        - Names are matched against the standing entries that the project view already reads
-          (`selectStandingLifecycleEntries`), with no lookup of their own.
-        - Build `test-first` (one behavior at a time):
-            - the open unit of a name wins over a shipped one, and else the latest shipped one is taken
-            - no unit, two open units, a unit that cannot be read, a former name, a cohort's and an Errand's each flag
+        - `readNames` in `lib/direction/names.ts` matches against the standing selection and says why a name has no
+          state: `unmatched`, `ambiguous` or `unreadable`.
+        - A unit whose stored record cannot be decoded is known there by its path alone, so its name reads as fitting no
+          unit, or as shipped when an older unit had it. Whatever removes an entry has to allow for that.
 
     - `[ ]` **3.1.b Say the state**
-        - Each row of § D4.1 has a case. Whether a dependency is met comes from `classifyProjectReadinessRecords`, and a
-          unit that waits lists each unmet name.
-        - The task in hand comes from the unit's task list, read once for each unit that is building and named. When it
-          cannot be read the line says `building, task unknown`, and the meta's `Next Task` is not used.
-        - An open unit's line also carries its `Priority`. An entry with no name has no state.
+        - `UnitStateSchema` holds each state with the facts it needs, and `describeUnitState` is the one place that puts
+          them in words. The task in hand prints with its ID and title, and a list with none left as `no open task`.
+        - A pause wins over every state but `shipped`.
 
 ### `[ ]` **3.2 Label and flag each item — D4.2, D4.6**
 
