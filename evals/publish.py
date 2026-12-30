@@ -37,6 +37,8 @@ _ACCOUNT = re.compile(r"""
     | \{(?P<figure>[^{}]*)\}
     | (?P<stray>[{}]|\d(?:[\d.,]*\d)?)
 """, re.MULTILINE | re.DOTALL | re.VERBOSE)
+_BLOCKS = re.compile(r"^[ ]{0,3}(?P<fence>`{3,}|~{3,})[^`\n]*$.*?(?:^[ ]{0,3}(?P=fence)|\Z)"
+                     r"|^\|[^\n]*\|\n\|[ :|-]+\|(?:\n\|[^\n]*\|)*$", re.MULTILINE | re.DOTALL)
 # collect writes these, and a table of trials or runs made any other way needs them as well
 _COLUMNS = dict(
     trials=("set", "run", "scenario", "case", "version", "repeat", "arc_commit", "scenario_commit", "agent_model",
@@ -394,6 +396,16 @@ class _Tables:
         return "\n".join([*(f"| {' | '.join(line)} |" for line in lines), "", note])
 
 
+def _lined_up(match: re.Match) -> str:
+    """pad a table's cells, since a figure is seldom as long as the braces it replaced"""
+    rows = [[cell.strip() for cell in re.split(r"(?<!\\)\|", line)[1:-1]] for line in match[0].splitlines()]
+    if match["fence"] or len(set(map(len, rows))) > 1:
+        return match[0]
+    widths = [max(map(len, column)) for column in zip(*rows)]
+    rows[1] = [cell.replace("---", "-" * (width - len(cell) + 3), 1) for cell, width in zip(rows[1], widths)]
+    return "\n".join(f"| {' | '.join(map(str.ljust, row, widths))} |" for row in rows)
+
+
 def _filled(folder: Path) -> str:
     """put its figures in an account, or name everything in it that cannot stand"""
     account = folder / "account.txt"
@@ -424,7 +436,7 @@ def _filled(folder: Path) -> str:
     result = _ACCOUNT.sub(put, text)
     if problems:
         raise Refusal("\n".join(problems), f"{_COMMAND} fill {shlex.quote(str(folder))}")
-    return result
+    return _BLOCKS.sub(_lined_up, result)
 
 
 def fill(folder: Path) -> None:

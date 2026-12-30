@@ -307,7 +307,8 @@ python3 -m evals.publish check <result>
   `set` is the batch's name. A trial's usage is that of the attempt that counted, and `uncounted_tokens` is what its
   other attempts used. A missing trial has neither usage nor checks. Sentences in a check are replaced by their number.
   A run's `tokens` are those of every attempt, with the ones in trials that never ended.
-- `fill` writes `README.md`. `check` fails when `README.md` is not what the account and the tables give.
+- `fill` writes `README.md` and lines up its tables. `check` fails when `README.md` is not what the account and the
+  tables give.
 - Any other `*.csv` in the folder is read as it is. A column whose name starts with `allocated_` holds a share that was
   worked out and not measured, and each figure from it says `an allocation`.
 - `prices.toml` holds a `date`, and for each model a table such as `[models.claude-opus-5-6]` with the list price in

@@ -30,6 +30,10 @@ output = 10.0
 """
 
 
+def unpadded(text):
+    return re.sub(r" {2,}", " ", re.sub(r"-{3,}", "---", text))
+
+
 def usage(**used):
     return dict.fromkeys(KINDS, 0) | used
 
@@ -264,6 +268,36 @@ sleep 5
 """
         self.assertEqual(self.filled(account), account)
 
+    def test_tables_line_up_once_their_figures_are_filled(self):
+        account = """| Kind | Stops |
+| --- | --- |
+| all \\| any | {count stops reply=bare} |
+
+```text
+| a | b |
+| --- | --- |
+| `long` | b |
+```
+
+| uneven |
+| --- |
+| a | b |
+"""
+        self.assertEqual(self.filled(account, stops=STOPS), """| Kind       | Stops |
+| ---------- | ----- |
+| all \\| any | 2     |
+
+```text
+| a | b |
+| --- | --- |
+| `long` | b |
+```
+
+| uneven |
+| --- |
+| a | b |
+""")
+
     def test_a_number_that_is_no_figure_is_marked(self):
         self.assertEqual(self.filled("Run on {as-is 28 December 2026}, by the person's {as-is own 2}.\n"),
                          "Run on 28 December 2026, by the person's own 2.\n")
@@ -485,7 +519,7 @@ class BlockTests(AccountTests):
         trials = [trial(1, agent_output=100000, stops=1), trial(1, version="plain"),
                   trial(2, dict(score=1), agent_tokens=1201, tool_calls=9)]
         self.assertEqual(
-            self.filled(f"Before.\n\n{self.figure}\n\nAfter.\n", trials=trials, prices=PRICES),
+            unpadded(self.filled(f"Before.\n\n{self.figure}\n\nAfter.\n", trials=trials, prices=PRICES)),
             "Before.\n\n" + self.head +
             "| arc | 2.1 | 0.1 | 2 | 3, 1 | 651 (100 to 1,201) | 61.2 (61.2 to 61.2) | 1.5 (1 to 2) | 6.5 (4 to 9) "
             "| $1.25 |\n"
@@ -495,7 +529,7 @@ class BlockTests(AccountTests):
     def test_two_tool_versions_have_a_row_each(self):
         later = dict(set="second", coding_tool_version="2.2")
         trials = [trial(), trial(version="plain"), trial(**later), trial(version="plain", **later)]
-        text = self.filled(self.figure, trials=trials, prices=PRICES)
+        text = unpadded(self.filled(self.figure, trials=trials, prices=PRICES))
         self.assertEqual([line.split(" | ")[:4] for line in text.splitlines()[2:6]],
                          [["| arc", "2.1", "0.1", "1"], ["| arc", "2.2", "0.1", "1"],
                           ["| plain", "2.1", "0.1", "1"], ["| plain", "2.2", "0.1", "1"]])
@@ -511,7 +545,7 @@ class BlockTests(AccountTests):
 
     def test_what_a_source_did_not_have_is_said(self):
         trials = [trial(stops="", not_recorded="stops agent_output", agent_output="")]
-        row = self.filled(self.figure, trials=trials, prices=PRICES).splitlines()[2]
+        row = unpadded(self.filled(self.figure, trials=trials, prices=PRICES)).splitlines()[2]
         self.assertEqual(row, "| arc | 2.1 | 0.1 | 1 | 3 | 100 (100 to 100) | 61.2 (61.2 to 61.2) | not recorded "
                               "| 4.0 (4 to 4) | not recorded |")
 
