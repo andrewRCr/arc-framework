@@ -766,8 +766,10 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - Neither run decides its rule (A1). The scores don't tell the brief from the line on either new plan, with the
           objections counted or left out.
         - The line found five faults more often than the brief, and the brief four more often than the line. Nothing in
-          the brief's text rules the five out. It reports far fewer other findings for the same tokens, which is the
-          lead: its long form for each finding may hold it back, and no trial has tried another.
+          the brief's text rules the five out.
+        - The lead is how much each reports: 39 findings as written under the brief and 74 under the line, for about the
+          same tokens. The brief asks for long evidence, for what withstood the review and for a rubric item each finding
+          fails, and warns against making findings up. No trial tells which of these matters.
         - Code review does not run here (5.3).
 
 ### `[~]` **5.3 Run code review on the three audited cases — D1.7, D6.6**
