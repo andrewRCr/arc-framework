@@ -2410,8 +2410,9 @@ its per-file queue (§ 10). None of the 15 files is in the queue's sets P1 to P4
 cases except `integration/candidate-lineage.test.ts`'s, which `project:615ef867` already holds with that file's other
 Windows time limits. Each other file has its own capture in the project inbox, labeled `Find out` and `Tests and CI`,
 waiting on this unit's landing. Each capture carries its cases, each stop's run and report archive, and the passes on
-every platform against the limit. Each of the 29 cases has a `portability-known-failures.json` entry, kind `test` with
-text `Test timed out in`, that cites its capture: 27 on Windows, 2 on macOS.
+every platform against the limit. Each of the nine cases with no pass has a `portability-known-failures.json` entry,
+kind `test` with text `Test timed out in`, that cites its capture, all on Windows; the twenty intermittent cases are
+held by their captures alone until the check counts time limits (A14).
 
 | File                                                    | Platform | Cases | Kind         | Stopped at (ms) | At the head (ms) | Capture          |
 | ------------------------------------------------------- | -------- | ----: | ------------ | --------------: | ---------------: | ---------------- |
@@ -2436,9 +2437,9 @@ text `Test timed out in`, that cites its capture: 27 on Windows, 2 on macOS.
   recorded Windows runs, while their slowest macOS passes take 16 to 24 s and Linux's 6 to 8 s at the same limit.
 - **Intermittent** marks a case that stopped in one or two runs while its other passes there fit the limit with the
   margin: 20 cases in 10 files. One case apart, each one's slowest pass on its platform takes 43 to 67 percent of the
-  limit it stopped at, and its limit now is two to four times that pass. Once this unit lands, a case that passes three
-  scheduled nightlies running turns the nightly red as cleanup until its entry comes off (§ 13). That is how § 10 keeps
-  an intermittent suspect in view, so the first nightlies after landing should be expected to show that cleanup.
+  limit it stopped at, and its limit now is two to four times that pass. They take no entry until the check counts
+  time limits (A14): nine of them passed in all three nights a scheduled nightly reads, so their entries would turn the
+  first nightly after landing red as cleanup.
 - **Too slow to fit:** none. The ceiling holds every declaration's samples, so no case takes a too-slow capture and
   M2's check of a too-slow declaration's stops does not arise.
 - **Retired (S1):** the flags and listings on cases the head does not register take no capture or entry.
@@ -2508,6 +2509,27 @@ and bindings.
 - **Default polls, bare deadlines and bindings that reach another's class call:** none new. The timers the scan found
   are delays, fixture inputs or matched command text, and the 29 s and 10 s values two tests check stay as § 1.9 keeps
   them.
+
+## Amendment A14: only a suspect that never passes is listed before time limits count, 2026-12-30
+
+From 5.5.c's routing, at depth `low`, one routing condition and no new mechanism; `Class` stays `Heavy`. Superseded,
+§ 10 ¶2: "The capture carries the case, its runs and logs, and its passing durations against its limit, and a
+known-failures entry cites it." § 13's list bullet follows.
+
+- **What the entries cost.** Night `52719776381`'s check, replayed with the list at `c4a99a3064`, is red with nine
+  cleanup items, where `main`'s list leaves it green. A scheduled nightly reads its two predecessors, and those nine
+  cases passed at attempt 1 in all three nights (`52719776381`, `52489873174`, `52265229629`), so the first nightly
+  after landing would be red; the other eleven intermittent suspects would follow once they pass three nights running.
+  Until the check counts time limits an entry excuses nothing, so an intermittent suspect's entry only turns nights
+  red, and those nights would cost the known-failures change's verification Errand its three green nights in a row.
+- **What holds instead.** The nine suspects with no pass on their platform keep their entries: they stop every night,
+  so the cleanup rule never reaches them, and their entries are in place when time limits count. Each of the twenty
+  intermittent suspects is held by its capture alone, and its entry goes on with the change that makes the check count
+  time limits, which also sets how the list marks a hang (§ 13).
+- **Set aside:** keeping every entry as § 10 stated, which turns the first nightlies after landing red for cleanup
+  alone; and counting a capture as a listing in the landing and verifier dispatches, which would narrow the first
+  success criterion. Those criteria, Phase 5's exit criterion and Tasks 5.6 and 6.6 stay as written: an intermittent
+  suspect that stops in one of their dispatches fails it and returns through the amendment gate with its data.
 
 ## Store-suite profile
 
