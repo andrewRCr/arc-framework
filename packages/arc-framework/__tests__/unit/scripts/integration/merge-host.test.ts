@@ -1,5 +1,5 @@
 /** an approved merge asks the host last: before the draft lock is lifted, after it, and once more after a refusal */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readCommandResult } from "../../../../src/handlers/command-result-reading.js";
 import {
   IntegrationMergeResultSchema, type IntegrationMergeResult, type IntegrationMergeTarget,
@@ -13,6 +13,11 @@ import { behind, branchRules, explaining, held, missingReview, namesNoCheck, not
   type Stop } from "../../../helpers/host-merge-answers.js";
 import { checkReading } from "../../../helpers/integration-checkpoint.js";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../../helpers/schema-assertion.js";
+
+afterEach(() => { vi.restoreAllMocks(); });
+
+/** what a read of the host throws once its time is up */
+const outOfTime = (): never => { throw new DOMException("The operation was aborted due to timeout", "TimeoutError"); };
 
 function expectStop(result: IntegrationMergeResult, { expected, evidence, says }: Stop): void {
   expect(result).toMatchObject({ state: "blocked", ...expected, approvalAskedAgain: noNewApproval,
@@ -47,6 +52,16 @@ describe("the host's answer before the lock is lifted", () => {
       detail: expect.stringContaining("Check CI is unfinished."),
       payload: { checkpointHandle, approvedHead: HEAD, approvedTarget: target, observationKind: "pending", checks: [running],
         diagnosticFailures: [], verdict, ...nothingFound, findings: [{ kind: "check-unfinished", check: running }] } });
+    expect(printed(result).argv).toEqual(again);
+    expect(host).toMatchObject({ locked: true, lifts: 0, merges: 0 });
+  });
+
+  it("keeps the approval where the host does not answer in time", async () => {
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    const { host, merge } = approvedUnit({ verdict: outOfTime });
+    const result = await merge();
+    expect(result).toMatchObject({ state: "blocked", nextAction: "retry", reason: "host-pending", approvalAskedAgain: noNewApproval,
+      detail: "The host did not answer in time.", payload: { verdict: "pending", ...nothingFound } });
     expect(printed(result).argv).toEqual(again);
     expect(host).toMatchObject({ locked: true, lifts: 0, merges: 0 });
   });

@@ -11,7 +11,7 @@ import {
 } from "./checks-await.js";
 import type { HostHoldPorts } from "./host-hold.js";
 import type { HostHoldFinding } from "./host-hold-finding.js";
-import { readHostMerge, type HostMergeOutcome } from "./host-merge-reading.js";
+import { HOST_OUT_OF_TIME, readHostMerge, type HostMergeOutcome } from "./host-merge-reading.js";
 import type { RequiredCheck, RequiredChecksObservationInput } from "./required-check.js";
 
 type TargetMoved = Extract<HostMergeOutcome, { outcome: "target-moved" }>;
@@ -117,7 +117,7 @@ export async function awaitHostMerge(
     } catch (error) {
       if (!signal.aborted) throw error;
       return { ...last, state: "unavailable", nextAction: "retry", cause: "deadline", checks: [],
-        detail: "The host did not answer in time." };
+        detail: HOST_OUT_OF_TIME };
     }
   };
 

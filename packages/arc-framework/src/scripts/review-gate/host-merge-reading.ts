@@ -22,6 +22,7 @@ import {
 import type { MergeMethod } from "./merge-method.js";
 
 const TextSchema = z.string().trim().min(1);
+const HOST_READ_TIMEOUT_MS = 60_000;
 
 const EvidenceShape = {
   verdict: HostMergeVerdictSchema,
@@ -32,6 +33,9 @@ const EvidenceShape = {
 };
 
 const MovedShape = { outcome: z.literal("target-moved"), detail: TextSchema };
+
+/** what a read says where the host did not answer within its time limit */
+export const HOST_OUT_OF_TIME = "The host did not answer in time.";
 
 /** what a step may do about a merge, with the host's verdict and what explains it */
 export const HostMergeOutcomeSchema = z.discriminatedUnion("outcome", [
@@ -225,4 +229,15 @@ export async function readHostMerge(
     return movedChecks(checks);
   }
   return settleReading(await ports.verdict.read(input.target, signal), { input, ports, signal });
+}
+
+/** read the merge within one time limit, where a host that does not answer in time is one to ask again */
+export async function readHostMergeInTime(input: HostMergeInput, ports: HostHoldPorts): Promise<HostMergeOutcome> {
+  const signal = AbortSignal.timeout(HOST_READ_TIMEOUT_MS);
+  try {
+    return await readHostMerge(input, ports, signal);
+  } catch (error) {
+    if (!signal.aborted) throw error;
+    return { outcome: "retry", verdict: "pending", findings: [], unread: [], otherRules: [], detail: HOST_OUT_OF_TIME };
+  }
 }

@@ -1,5 +1,5 @@
 /** the checkpoint asks the host last: what each answer gives, and what each stop tells its reader */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readCommandResult } from "../../../../src/handlers/command-result-reading.js";
 import { recordReferences } from "../../../../src/lib/store/identity.js";
 import type { BaseMergePort } from "../../../../src/scripts/base/merge.js";
@@ -105,11 +105,21 @@ async function checkpoint(arranged: Arranged = {}) {
 
 const nothingFound = { findings: [], unread: [], otherRules: [] };
 
+afterEach(() => { vi.restoreAllMocks(); });
+
 describe("what the host's answer gives a checkpoint", () => {
   it("creates the handle once the host allows the merge", async () => {
     const { result, handles } = await checkpoint();
     expect(result).toMatchObject({ state: "ready", nextAction: "request-approval" });
     expect(handles).toHaveLength(1);
+  });
+
+  it("asks to be run again where the host does not answer in time", async () => {
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    const { result, handles } = await checkpoint({ ports: { verdict: { read: async (_target, signal) => { signal.throwIfAborted(); return allowed; } } } });
+    expect(result).toMatchObject({ state: "blocked", nextAction: "stop", reason: "host-pending", detail: "The host did not answer in time.",
+      payload: { verdict: "pending", ...nothingFound }, remedy: { argv: rerun } });
+    expect(handles).toEqual([]);
   });
 
   const unfinished = { kind: "check-unfinished", check: { name: "CI", state: "pending" } };

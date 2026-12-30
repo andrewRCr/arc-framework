@@ -7,7 +7,7 @@ import type { RequiredChecksObservationResult } from "../checks-await.js";
 import { reviewContinuation, type ReviewContinuation } from "../core/review-continuation.js";
 import { describeHostClearing } from "../host-clearing.js";
 import type { HostHoldPorts } from "../host-hold.js";
-import { readHostMerge, type HostMergeOutcome } from "../host-merge-reading.js";
+import { readHostMergeInTime, type HostMergeOutcome } from "../host-merge-reading.js";
 import type { HostMergeVerdict } from "../host-merge-verdict.js";
 import { mergeMethodResolveArgv, type MergeMethod } from "../merge-method.js";
 import type { StandardReviewPolicyCommandRequestSchema } from "../policy/review-policy-driver.js";
@@ -16,8 +16,6 @@ import { waitsForBase, type ReviewClosure } from "../review-closure-schema.js";
 import type { ErrandMergeNotReadySchema } from "../review-resolve-envelope.js";
 import { resolveAgain } from "../review-resolve-continuations.js";
 import { renderRemedyArgument } from "../../integration/spine-refusal.js";
-
-const HOST_READ_TIMEOUT_MS = 60_000;
 
 /** the Errand's merge request as the act knows it, without the method its caller supplies */
 export interface ErrandMergeDraft {
@@ -175,14 +173,8 @@ async function readHost({ draft, method, mergeLock }: ErrandMergeAct, headContai
   const { repository, pullRequest, headSha, baseRef } = draft.approvedTarget;
   const target = { repository, pullRequest, headSha };
   const checks = await reads.readChecks(target);
-  const signal = AbortSignal.timeout(HOST_READ_TIMEOUT_MS);
-  try {
-    return await readHostMerge({ target: { ...target, baseRef }, mergeLock, method, headContainsBase, lockLifted: false, checks },
-      reads.openHostPorts(headSha), signal);
-  } catch (error) {
-    if (!signal.aborted) throw error;
-    return { outcome: "retry", verdict: "pending", findings: [], unread: [], otherRules: [], detail: "The host did not answer in time." };
-  }
+  return readHostMergeInTime({ target: { ...target, baseRef }, mergeLock, method, headContainsBase, lockLifted: false, checks },
+    reads.openHostPorts(headSha));
 }
 
 /** a comparison, or a fix's owed read, that two merge bases stop: it can run only once that base is merged in */

@@ -1,5 +1,5 @@
 /** an approved Errand's merge asks the host last: before the draft lock is lifted, after it, and once more after a refusal */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatErrandMergeResult } from "../../../../src/handlers/errand-merge.js";
 import { ErrandMergeResultSchema, type ErrandMergeRequest, type ErrandMergeResult } from "../../../../src/scripts/integration/errand-merge.js";
 import type { IntegrationMergeTarget } from "../../../../src/scripts/integration/merge.js";
@@ -13,6 +13,11 @@ import { checkReading } from "../../../helpers/integration-checkpoint.js";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../../helpers/schema-assertion.js";
 
 const coordinates = { observedTarget: target, observedBaseOid: BASE };
+
+afterEach(() => { vi.restoreAllMocks(); });
+
+/** what a read of the host throws once its time is up */
+const outOfTime = (): never => { throw new DOMException("The operation was aborted due to timeout", "TimeoutError"); };
 
 /** the state and reason an Errand gives an answer, which a design unit gives under its own */
 function errandStop({ expected: { nextAction, reason } }: Stop) {
@@ -65,6 +70,16 @@ describe("the host's answer before the lock is lifted", () => {
     const { merge } = approvedErrand({ verdict: () => held, ports: explaining({}, [running]),
       checks: () => ({ ...observed, state: "pending", nextAction: "retry", checks: [running], diagnosticFailures }) });
     await expect(merge()).resolves.toMatchObject({ state: "awaiting-checks", checks: [running], diagnosticFailures });
+  });
+
+  it("keeps the approval where the host does not answer in time", async () => {
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    const { host, request, merge } = approvedErrand({ verdict: outOfTime });
+    const result = await merge();
+    expect(result).toMatchObject({ state: "host-pending", nextAction: "retry", reason: "host-admission-unresolved",
+      approvalAskedAgain: noNewApproval, detail: "The host did not answer in time.", coordinates, verdict: "pending", ...nothingFound });
+    expectSameRequest(result, request);
+    expect(host).toMatchObject({ locked: true, lifts: 0, merges: 0 });
   });
 
   it("waits for a head whose checks have not reported, naming no check", async () => {

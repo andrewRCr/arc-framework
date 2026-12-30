@@ -5,14 +5,13 @@ import { z } from "zod";
 import type { RequiredChecksObservationResult } from "../review-gate/checks-await.js";
 import { describeHostClearing, type HeldOutcome } from "../review-gate/host-clearing.js";
 import { HostHoldFindingSchema, type HostHoldPorts } from "../review-gate/host-hold.js";
-import { readHostMerge, type HostMergeInput, type HostMergeOutcome } from "../review-gate/host-merge-reading.js";
+import { readHostMergeInTime, type HostMergeInput, type HostMergeOutcome } from "../review-gate/host-merge-reading.js";
 import { HostMergeVerdictSchema } from "../review-gate/host-merge-verdict.js";
 import type { MergeMethod } from "../review-gate/merge-method.js";
 import type { CheckpointMovementObservation, CheckpointReadyComposition } from "./checkpoint.js";
 import { checkpointResumeArgv, spineRemedy, type SpineRemedy } from "./spine-refusal.js";
 
 const TextSchema = z.string().trim().min(1);
-const HOST_READ_TIMEOUT_MS = 60_000;
 
 /** the stops that only the host's answer gives */
 export const CHECKPOINT_HOST_REASONS = [
@@ -51,7 +50,7 @@ type CheckpointHostStop = { detail: string; remedy: SpineRemedy } & (
 /** ask the host about one merge, under the configured lock and within one time limit */
 export async function askHost(input: Omit<HostMergeInput, "mergeLock">, port: CheckpointHostMergePort): Promise<CheckpointHostAnswer> {
   const mergeLock = await port.readMergeLock();
-  const outcome = await readHostMerge({ ...input, mergeLock }, port.openPorts(input.target.headSha), AbortSignal.timeout(HOST_READ_TIMEOUT_MS));
+  const outcome = await readHostMergeInTime({ ...input, mergeLock }, port.openPorts(input.target.headSha));
   return { outcome, mergeLock };
 }
 
