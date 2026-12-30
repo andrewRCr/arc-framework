@@ -197,8 +197,10 @@ async function settledByLookup(context: Context, resolution: ChangeRequestResolv
     // a request kept open, as a draft, after its publication was withdrawn is not this head's publication
     if (!published) await context.port.requirePublished?.();
     const observed = await context.port.view(resolution.candidate);
-    const ready = await readyReusedDraft(context, resolution.candidate, observed);
-    return ready ?? opened(context, resolution.candidate, { effect: "reused", draft: observed.isDraft,
+    const reuseResult = observed.isDraft
+      ? await readyReusedDraft(context, resolution.candidate)
+      : await checkReusedReady(context, resolution.candidate, observed);
+    return reuseResult ?? opened(context, resolution.candidate, { effect: "reused", draft: observed.isDraft,
       reservedSources: context.request.sources });
   }
   if (resolution.state === "merged-at-head") {
@@ -290,13 +292,26 @@ async function reopenRequest(context: Context, candidate: ChangeRequestCandidate
  * a draft kept open through a withdrawal goes back before people with the publication that reuses it, unless a merge
  * lock holds it as a draft; the lookup after the conversion decides the outcome
  */
-async function readyReusedDraft(context: Context, candidate: ChangeRequestCandidate, observed: ObservedChangeRequest):
+async function readyReusedDraft(context: Context, candidate: ChangeRequestCandidate):
   Promise<ChangeRequestOpenResult | undefined> {
   const { port } = context;
-  if (!observed.isDraft || port.markReady === undefined || (await port.readMergeLock()).state !== "none") return undefined;
+  if (port.markReady === undefined || (await port.readMergeLock()).state !== "none") return undefined;
   const failure = await attempt(async () => { await port.markReady?.(candidate); });
   return confirmOpened(context, { effect: "reused", draft: false, ready: true, failure, reservedSources: context.request.sources,
     race: RACES["reused-ready"] });
+}
+
+/** preserve an existing ready request until the owner confirms it should return to draft */
+async function checkReusedReady(context: Context, candidate: ChangeRequestCandidate, observed: ObservedChangeRequest):
+  Promise<ChangeRequestOpenResult | undefined> {
+  const lock = await context.port.readMergeLock();
+  if (lock.state === "blocked") return lockBlocked(context, lock);
+  if (lock.state !== "locked") return undefined;
+  const detail = `Pull request #${candidate.number} (${candidate.url}) is ${observed.state.toLowerCase()} and not a draft `
+    + "under a draft merge lock. Its ready state may be intentional.";
+  return blockedOpen(context.targetRef, "draft-unconfirmed", detail, spineRemedy(detail,
+    "Confirm with the Owner before returning it to draft on the host, then run the verb again",
+    context.request.argv, context.request.stdin), { candidates: [candidate], observed });
 }
 
 type WriteFacts = { effect: Effect; draft: boolean; ready?: boolean; failure?: string; reservedSources?: readonly string[];

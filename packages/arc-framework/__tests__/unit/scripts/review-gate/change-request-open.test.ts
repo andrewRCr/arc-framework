@@ -125,6 +125,17 @@ describe("opening a change request", () => {
     expect(fixture.state.writes).toEqual([]);
   });
 
+  it("asks the Owner before changing an open ready request under the draft lock", async () => {
+    const fixture = host({ pulls: [pullAt()], lock: { state: "value", value: "draft" } });
+
+    expect(await open(fixture)).toMatchObject({
+      state: "blocked", nextAction: "stop", reason: "draft-unconfirmed", targetRef: { repository, headRef, headSha },
+      candidates: [{ number: 41, headRefOid: headSha }], observed: { number: 41, state: "OPEN", isDraft: false },
+      remedy: { argv, text: expect.stringContaining("Confirm with the Owner") },
+    });
+    expect(fixture.state.writes).toEqual([]);
+  });
+
   it("reports a request merged at the head as complete without reading closure or writing", async () => {
     const fixture = host({ pulls: [pullAt({ state: "MERGED" })], closure: openClosure });
     expect(await open(fixture)).toMatchObject({ state: "merged-at-head", nextAction: "complete", candidate: { number: 41 } });
@@ -153,6 +164,12 @@ describe("opening a change request", () => {
       observed: { number: 41, state: "OPEN", isDraft: false },
       remedy: { argv: ["gh", "pr", "ready", "--undo", "41", "--repo", repository] }, retry: { argv } });
     fixture.state.faults.delete("convert");
+    expect(await open(fixture)).toMatchObject({
+      state: "blocked", nextAction: "stop", reason: "draft-unconfirmed", observed: { number: 41, isDraft: false },
+      remedy: { argv, text: expect.stringContaining("Confirm with the Owner") },
+    });
+    expect(fixture.state.writes).toEqual(["reopen 41", "ready --undo 41"]);
+
     await fixture.port.convertToDraft(fixture.pull(41));
     expect(await open(fixture)).toMatchObject({ state: "open", effect: "reused", draft: true });
     expect(fixture.state.writes).toEqual(["reopen 41", "ready --undo 41", "ready --undo 41"]);
