@@ -778,11 +778,10 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendment A14
 
-    - Take the 20 intermittent suspects' entries off `portability-known-failures.json`, keeping the nine with no pass in
-      the list's layout.
-    - Correct the ten intermittent captures' `_Known failures:_` and `_Approach:_` lines to say the capture alone holds
-      the case until the check counts time limits.
-    - Request `arc check increment`.
+    - `portability-known-failures.json` keeps the nine suspects with no pass, all on Windows, and the 20 intermittent
+      suspects' entries are off it; its difference from `main`'s list is those nine and the hook entry 4.6 added.
+    - The ten intermittent captures' `_Known failures:_` and `_Approach:_` lines say the capture alone holds the case
+      until the check counts time limits, whose change takes their entries.
 
 ### `[ ]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
