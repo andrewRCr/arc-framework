@@ -13,10 +13,9 @@ import { respondToReviewCommand } from "../../src/scripts/review-gate/runtime/re
 import { createRespondDependencies } from "../../src/scripts/review-gate/runtime/respond-composition.js";
 import type { ReviewInvocationInput } from "../../src/scripts/review-gate/runtime/invocation.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
-import { LocalAttestEnvelopeSchema, LocalPrepareEnvelopeSchema, ReduceEnvelopeSchema }
-  from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewReduce, handleReviewRespond }
   from "../../src/handlers/review.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, ReduceCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
 const finding = { findingId: "finding-1", severity: "major", locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1" };
 
@@ -30,16 +29,16 @@ async function reviewErrand(invocation: ReviewInvocationInput) {
     expect(exits, output).toEqual([]);
     return JSON.parse(output) as unknown;
   };
-  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
     evaluatorIdentity: "evaluator-1", routingFacts: { contentKind: "code-bearing", reviewRisk: "sensitive",
       changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" } }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   const { target, operationId, operationRef } = prepared.payload;
-  const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {
+  const attested = LocalAttestCommandEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {
     ...localReviewResult(prepared.payload, "errand-local-review", [finding]), operationRef,
   }));
   expect(attested.state).toBe("attested-current");
-  const reduced = ReduceEnvelopeSchema.parse(await invoke(handleReviewReduce, { schemaVersion: 1, operationId, operationRef }));
+  const reduced = ReduceCommandEnvelopeSchema.parse(await invoke(handleReviewReduce, { schemaVersion: 1, operationId, operationRef }));
   if (reduced.state !== "findings" || reduced.payload.responseSource.kind !== "attested-local") {
     throw new Error(JSON.stringify(reduced));
   }
@@ -67,6 +66,7 @@ async function scenario(arm: "inRepo" | "native") {
   await writeFile(join(cwd, "example.ts"), "export const value = 0;\n");
   await git("add", ".");
   await git("commit", "-m", "Configure review");
+  await git("update-ref", "refs/remotes/origin/main", "HEAD");
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("commit", "-am", "Reviewed change");
@@ -167,7 +167,7 @@ it.each(["inRepo", "native"] as const)("refuses an approval when its owning bran
 
 it.each(["inRepo", "native"] as const)("repairs base-only drift on the same Errand branch before initial approval (%s)", async arm => {
   const s = await scenario(arm), approval = await s.approvalRequest();
-  await s.git("branch", "-f", "main", s.target.headSha);
+  await s.git("update-ref", "refs/remotes/origin/main", s.target.headSha);
   const refused = await s.invoke(approval);
   expect(refused.result).toMatchObject({ state: "stale-target", nextAction: "stop", payload: {
     currentTarget: { headSha: s.target.headSha }, detail: expect.stringContaining("reviewed base context") } });
@@ -175,8 +175,7 @@ it.each(["inRepo", "native"] as const)("repairs base-only drift on the same Erra
   expect(refused.result.payload.detail).toContain("diffBaseTree");
   expect(refused.result.payload.detail).not.toContain("restore this same Errand branch");
   expect(await s.readRecord()).toBeNull();
-  // Fixture-only authorization: restore the local base ref without moving the Errand's HEAD.
-  await s.git("branch", "-f", "main", s.target.diffBaseSha);
+  await s.git("update-ref", "refs/remotes/origin/main", s.target.diffBaseSha);
   expect((await s.currentTarget()).targetId).toBe(s.target.targetId);
   expect(await s.git("branch", "--show-current")).toBe(s.branch);
   await s.approve(approval);
@@ -187,7 +186,7 @@ it.each(["inRepo", "native"] as const)("preserves an approved committed fix whil
   await writeFile(join(s.cwd, "example.ts"), "export const value = 2;\n");
   await s.git("commit", "-am", "Approved fix");
   const fixedHead = await s.git("rev-parse", "HEAD");
-  await s.git("branch", "-f", "main", s.target.headSha);
+  await s.git("update-ref", "refs/remotes/origin/main", s.target.headSha);
   const mixed = await s.invoke(approval);
   expect(mixed.result).toMatchObject({ state: "stale-target", nextAction: "stop", payload: {
     currentTarget: { headSha: fixedHead }, detail: expect.stringContaining("reviewed base context") } });
@@ -195,7 +194,7 @@ it.each(["inRepo", "native"] as const)("preserves an approved committed fix whil
   expect(mixed.result.payload.detail).toContain("headSha");
   expect(mixed.result.payload.detail).toContain("already recorded");
   expect(await s.readRecord()).toEqual(recorded);
-  await s.git("branch", "-f", "main", s.target.diffBaseSha);
+  await s.git("update-ref", "refs/remotes/origin/main", s.target.diffBaseSha);
   const headOnly = await s.invoke(approval);
   expect(headOnly.result.payload.detail).toContain("already recorded");
   expect(headOnly.result.payload.detail).toContain("verifiedFix");

@@ -60,6 +60,17 @@ describe("delivery-member required-check qualification", () => {
     });
   });
 
+  it("keeps a member pending where a head with no required status check has no run after the reread", async () => {
+    await expect(observeDeliveryMemberChecks(input, {
+      port: { ...port([]), emptyRollupRequiresReport: true },
+      signal: new AbortController().signal,
+      waitForFirstReport: async () => {},
+    })).resolves.toEqual({
+      schemaVersion: 1, mode: "delivery-member-checks-observe", repository: "owner/repo", pullRequest: 42, headSha, member,
+      state: "pending", nextAction: "retry", checks: [], diagnosticFailures: [],
+    });
+  });
+
   it("reports pending checks with diagnostic failures", async () => {
     const checks = [{ name: "ci-ok", state: "pending" }] satisfies RequiredCheck[];
     await expect(observeDeliveryMemberChecks(input, {

@@ -27,6 +27,7 @@ export type IncrementalPredecessorApplicability =
 
 /** Read boundaries used by the coverage-chain validator. */
 export interface IncrementalCoverageBasisDependencies {
+  readonly boundedFindings?: true;
   readonly resultReader: ReviewResultReader;
   readonly readResponseEvidence: (
     predecessor: ReviewResult,
@@ -56,6 +57,7 @@ export function buildIncrementalCorrectionScope(input: {
   readonly currentHeadSha: string;
   readonly response: IncrementalPredecessorResponseEvidence;
   readonly applicability?: IncrementalPredecessorApplicability;
+  readonly boundedFindings?: true;
 }): IncrementalReviewScope | null {
   const { predecessor, response } = input;
   if (response.status !== "performed" || (!response.hasFix && input.applicability !== "range-proven")) return null;
@@ -66,7 +68,7 @@ export function buildIncrementalCorrectionScope(input: {
       ? predecessorScope.basisHeadSha
       : null;
   if (basisHeadSha === null) return null;
-  const inheritedFindings = predecessor.admission.effectiveCoverage === "complete"
+  const inheritedFindings = input.boundedFindings === true || predecessor.admission.effectiveCoverage === "complete"
     ? []
     : predecessorScope?.requiredFindings ?? [];
   const findingKey = ({ producerId, findingId }: {
@@ -119,7 +121,7 @@ export async function resolveIncrementalCorrectionScope(input: {
   const response = await dependencies.readResponseEvidence(input.predecessor).catch((error: unknown) => { rethrowNativeRefusal(error); return null; });
   return response === null ? null : buildIncrementalCorrectionScope({
     ...input,
-    response, applicability,
+    response, applicability, boundedFindings: dependencies.boundedFindings,
   });
 }
 
@@ -206,6 +208,11 @@ type ResolvedCoverageBasis = {
       readonly requiredFindings: readonly IncrementalReviewFindingInstruction[];
     } | Extract<IncrementalCoverageBasisResult, { readonly status: "inadequate" }>;
 
+function legFindingInstructions(basis: Extract<ResolvedCoverageBasis, { status: "adequate" }>,
+  response: IncrementalPredecessorResponseEvidence, boundedFindings?: true): readonly IncrementalReviewFindingInstruction[] {
+  return boundedFindings === true ? response.requiredFindings : [...basis.requiredFindings, ...response.requiredFindings];
+}
+
 async function resolveCoverageChain(
   current: ReviewResult,
   dependencies: IncrementalCoverageBasisDependencies,
@@ -241,7 +248,7 @@ async function resolveCoverageChain(
       return inadequate("cycle", { producerId: scope.predecessorProducerId });
     }
     const predecessor = await read(scope.predecessorProducerId);
-    if (predecessor === null) {
+    if (predecessor === null || predecessor.producerId !== scope.predecessorProducerId) {
       return inadequate("predecessor-unavailable", { producerId: scope.predecessorProducerId });
     }
     const predecessorFailure = validatePredecessor(predecessor, result, scope.predecessorHeadSha);
@@ -278,7 +285,7 @@ async function resolveCoverageChain(
     const instructionKey = ({ producerId, findingId }: IncrementalReviewFindingInstruction) => (
       canonicalize([producerId, findingId])
     );
-    const requiredFindings = [...basis.requiredFindings, ...response.requiredFindings];
+    const requiredFindings = legFindingInstructions(basis, response, dependencies.boundedFindings);
     const instructed = new Map(scope.requiredFindings.map((finding) => [instructionKey(finding), finding]));
     const omitted = requiredFindings.find((finding) => !instructed.has(instructionKey(finding)));
     if (omitted !== undefined) {

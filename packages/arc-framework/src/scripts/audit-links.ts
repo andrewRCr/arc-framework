@@ -47,7 +47,9 @@ export type MarkdownParseCache = Map<string, ReturnType<typeof fromMarkdown>>;
 
 const LINK_NODE_TYPES = new Set(["link", "image", "definition"]);
 const EXTERNAL_TARGET = /^[a-z][a-z0-9+.-]*:/i;
-const HTML_ANCHOR = /<a\s[^>]*?\b(?:id|name)\s*=\s*["']([^"']+)["']/gi;
+// consume whole tags so a comment opener inside a quoted attribute stays inside its tag
+const HTML_COMMENT_OR_TAG = /<!--[\s\S]*?(?:-->|$)|<[a-z](?:[^<>"']|"[^"]*"|'[^']*')*>/gi;
+const HTML_ANCHOR = /^<a\s[^>]*?\b(?:id|name)\s*=\s*["']([^"']+)["']/i;
 // GitHub drops everything but letters, marks, numbers, connector punctuation, hyphens, and spaces from a heading.
 const NON_SLUG_CHARACTER = /[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu;
 
@@ -96,7 +98,8 @@ export function headingAnchors(markdown: string, parseCache?: MarkdownParseCache
       occurrences.set(slug, 0);
       anchors.add(slug);
     } else if (node.type === "html" && node.value !== undefined) {
-      for (const [, anchor] of node.value.matchAll(HTML_ANCHOR)) {
+      for (const [token] of node.value.matchAll(HTML_COMMENT_OR_TAG)) {
+        const anchor = HTML_ANCHOR.exec(token)?.[1];
         if (anchor !== undefined) anchors.add(anchor);
       }
     }

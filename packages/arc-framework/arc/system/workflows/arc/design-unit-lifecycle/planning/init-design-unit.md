@@ -262,6 +262,10 @@ task-list backfill. Carry any landed errand commit as context in the new design 
    arc errand promote {slug} --name {name} --type {type} --floor {derivation|scale} --json
    ```
 
+   The Errand's review ends here, and the design unit starts its own. The verb stops on an open pull request, printing
+   the command that closes it, and on approved review fixes not yet made, listing each. Ask the Owner which of those the
+   design unit keeps, then run the printed retry with every listed ID in `--keep-fixes` or `--withdraw-fixes`.
+
    Render `recommendedPromptText`. Continue only from an `applied` or `idempotent` result whose exact `subject`,
    `generation`, `branch`, `metaPath`, `checkoutPath`, allocation, and parent checkout evidence match the promotion,
    with `settlement.state: settled` and the identity retired. A `confirmation-required`, `refused`, or `error` result is

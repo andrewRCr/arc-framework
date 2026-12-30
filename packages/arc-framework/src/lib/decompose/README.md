@@ -117,11 +117,14 @@ name acquisitions before returning a store failure. An unexplained version confl
 refusal and adds the exact additive retry action; other failures preserve their original recovery information.
 
 `acquire-terminal.ts` refuses open stored-map conflicts with discard and revision remedies before acquiring a cut's
-complete terminal preparation inputs and version guards. `read-cache.ts` shares listed records, reads, lookups, and
-histories within preparation; revalidation uses the original store. `member-identity.ts` authenticates members by their
-birth names and creation batches against decomposition history since the map's latest creation, sharing history reads
-for aliases. Accepted member generations alone leave the incoming scan. `acquire-terminal-targets.ts` retains named
-cohort documents and complete open-home groups, directing closed-home allocations through revision.
+complete terminal preparation inputs and version guards. It retains every open member's complete group, so a change to
+any of a member's records ends the approval, including a specification no allocation targets. The batch confirms each
+member's and existing home's group again as it lands, so a record added during the apply is refused too.
+`read-cache.ts` shares listed records, reads, lookups, and histories within preparation; revalidation uses the original
+store. `member-identity.ts` authenticates members by their birth names and creation batches against decomposition
+history since the map's latest creation, sharing history reads for aliases. Accepted member generations alone leave the
+incoming scan. `acquire-terminal-targets.ts` retains named cohort documents and complete open-home groups, directing
+closed-home allocations through revision.
 
 `check-terminal-origin.ts` admits the origin's current lifecycle state for the cut's shape before deriving source facts.
 It repeats the shared scaffold floor and gives typed deactivation, reopening, revision, or discard actions when the

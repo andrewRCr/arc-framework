@@ -23,6 +23,8 @@ import { removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js
 
 const TEMPLATE_BUILD_TIMEOUT_MS = 360_000;
 const FIXTURE_COPY_BUDGET_MS = 180_000;
+// room for both copies on a slow machine running other test files beside them; the counts do not depend on time
+const SETTLED_COPIES_TIMEOUT_MS = 600_000;
 const CLI_RUN_TIMEOUT_MS = 120_000;
 const TIMEOUT_SAMPLE_ALLOWANCE = 5;
 const CAUGHT_UP_TEST_TIMEOUT_MS = 2 * (FIXTURE_COPY_BUDGET_MS + TIMEOUT_SAMPLE_ALLOWANCE * 2 * CLI_RUN_TIMEOUT_MS);
@@ -147,7 +149,7 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () 
       for (const size of ["small", "large"] as const) {
         copies.set(size, await prepareCountCopy(templateFor(fixture, size)));
       }
-    }, 2 * FIXTURE_COPY_BUDGET_MS);
+    }, SETTLED_COPIES_TIMEOUT_MS);
     afterAll(async () => {
       await removeGitBackedDirs([...copies.values()].flatMap(({ root, snapshot }) => [root, snapshot]));
     }, 2 * FIXTURE_COPY_BUDGET_MS);

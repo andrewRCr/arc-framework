@@ -1,14 +1,13 @@
 /** Native stored grants leave incremental passes free while explicit contradictory inputs retain policy refusal. */
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import { ReviewPolicyCommandRequestSchema, resolveReviewPolicy } from "../../../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { projectNativePolicyGrants } from "../../../../../src/scripts/review-gate/runtime/native-policy-grants.js";
 import { errandPolicyGrants } from "../../../../../src/scripts/review-gate/runtime/native-errand-grants.js";
 import { composeNativePolicyGrants } from "../../../../../src/scripts/review-gate/runtime/native-policy-grants.js";
 import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
-import { createReviewCheckout } from "../../../../helpers/store/review-checkout.js";
+import { createReviewCheckout, reviewBaseTipScript } from "../../../../helpers/store/review-checkout.js";
 import { bindNativeReviewPorts } from "../../../../helpers/store/native-review-ports.js";
-import { candidateFixture } from "../../../../helpers/store/tracked-write-fixture.js";
 import { extraPassDecision } from "../../../../fixtures/review-decision.js";
 import { RepositoryGitCommonStatePublisher } from "../../../../../src/lib/git-common-state.js";
 import { createReviewDecisionPort } from "../../../../../src/lib/store/kinds/review/decision/access.js";
@@ -62,13 +61,13 @@ async function storedGrantInput(decisionLane: "frontline" | "standard", targetRe
   await h.seedProject(projectId);
   const primary = await h.seedMeta("example", { owner: "test-user", branch: null }, { kind: "active" },
     { branches: [{ repository: projectId, ref: "topic/opaque", linkedAs: "adopted", excluded: [] }] });
-  const candidate = candidateFixture();
-  await h.seedCandidate(primary.reference.owner, candidate);
+  const owner = primary.reference.owner;
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected an exact unit");
   const head = "a".repeat(40), base = "b".repeat(40);
   const checkout = await createReviewCheckout(h, { script: !targetReadable ? [] : [
+    ...reviewBaseTipScript(base, [head]),
     { match: ["check-ref-format", "refs/heads/main"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: head }] },
-    { match: ["rev-parse", "--verify", "refs/heads/main"], responses: [{ stdout: base }] },
     { match: ["cat-file", "-t", head], responses: [{ stdout: "commit" }] },
     { match: ["cat-file", "-t", base], responses: [{ stdout: "commit" }] },
     { match: ["status", "--porcelain=v2", "--untracked-files=normal"], responses: [{ stdout: "" }] },
@@ -78,12 +77,11 @@ async function storedGrantInput(decisionLane: "frontline" | "standard", targetRe
   ] });
   onTestFinished(checkout.cleanup);
   await checkout.occupy("topic/opaque", { kind: "work-unit", name: "example" });
-  const owner = primary.reference.owner;
   const stored = extraPassDecision();
   if (stored.choice.kind !== "extra-pass") throw new Error("Expected an extra-pass decision");
   // No pass has completed in this checkout, so a ceiling at zero passes is the live one.
   await createReviewDecisionPort(h.store, owner).create({ ...stored, lane: decisionLane, choice: { ...stored.choice, passCount: 0 }, subject: { ...stored.subject,
-    lineage: { kind: "candidate", candidateId: candidate.attestation.candidateId }, headSha: head } });
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid, headSha: head }, headSha: head } });
   const ports = bindNativeReviewPorts({ store: h.store, owner, publisher: new RepositoryGitCommonStatePublisher(checkout.exec, checkout.cwd),
     projectId: h.projectId });
   const policyRequest = ReviewPolicyCommandRequestSchema.parse({ ...request, target: { ...target, headSha: head } });
@@ -113,9 +111,9 @@ async function currentErrand() {
   if (record.kind !== "errand") throw new Error("Expected Errand");
   const primary = await h.seedErrand(record), base = "b".repeat(40);
   const checkout = await createReviewCheckout(h, { script: [
+    ...reviewBaseTipScript(base, [target.headSha]),
     { match: ["check-ref-format", "refs/heads/main"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: target.headSha }] },
-    { match: ["rev-parse", "--verify", "refs/heads/main"], responses: [{ stdout: base }] },
     { match: ["cat-file", "-t", target.headSha], responses: [{ stdout: "commit" }] },
     { match: ["cat-file", "-t", base], responses: [{ stdout: "commit" }] },
     { match: ["status", "--porcelain=v2", "--untracked-files=normal"], responses: [{ stdout: "" }] },
@@ -132,6 +130,12 @@ async function currentErrand() {
       request: { ...request, completedPasses: 0, ceilingOverride: { target, lane: "standard", exhaustedPassCount: 0, nextPass: 1 } },
       operationStore: ports.inFlight, resultReader: new StoredReviewResultReader({ responses: ports.responses, readProjectId: h.projectId }) });
   };
+  const read = h.store.read.bind(h.store);
+  const candidateReads = vi.spyOn(h.store, "read").mockImplementation(input => {
+    if (input.reference.kind === "review/candidate") throw new Error("Unexpected Candidate read for an Errand");
+    return read(input);
+  });
+  onTestFinished(() => { candidateReads.mockRestore(); });
   return { ...checkout, owner: primary.reference.owner, compose };
 }
 

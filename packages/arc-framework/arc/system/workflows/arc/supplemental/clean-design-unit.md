@@ -10,15 +10,16 @@ top-to-bottom flow is required.
 
 ## When to Use
 
-- **From [`verify-design-unit.md`][verify] Step 1.** Invoked as a delegated subroutine when the design unit's notes file
-  is not yet reference-ready (`§ Notes File Consolidation`), or when verification's survey finds temporal markers /
+- **From [`verify-design-unit.md`][verify]'s cleanup.** Invoked as a delegated subroutine when the design unit's notes
+  file is not yet reference-ready (`§ Notes File Consolidation`), or when verification's survey finds temporal markers /
   accumulated scratchpad content in the task list (`§ Task List Temporal-Noise Pass`).
 
 - **Standalone, as needed.** For mid-work tidying when a task list or notes file has accumulated drift that
   hampers session loading or scanning. Genuine need; not part of the strict lifecycle pipeline.
 
-The publication transition (`Active → Integrating`) is owned by [`prepare-design-unit.md`][prepare]; this workflow
-does not touch the meta file's `**State:**` field.
+The publication transition (`Active → Integrating`) is owned by [`verify-design-unit.md`][verify], or by
+[`prepare-design-unit.md`][prepare] with a private delivery plan; this workflow does not touch the meta file's
+`**State:**` field.
 
 ## Notes File Consolidation
 
@@ -81,8 +82,8 @@ Non-standard sections — evaluate each:
   approval and review logs) → Remove
 - **Substantive content** (implementation findings, research, architectural decisions not captured
   elsewhere) → Keep in place
-- **Completion summaries** → Belong in the meta file's archive-phase composition (Release Notes Entry +
-  Completion Notes), not the task file
+- **Completion summaries** → Belong in the meta file's archive-phase composition (Release Notes Entry, and
+  Completion Notes when owed), not the task file
 
 Before removing research or decision content, verify it's captured in ADRs or strategy docs. If not
 captured elsewhere and substantive, keep it.

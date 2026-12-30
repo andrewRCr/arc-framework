@@ -60,6 +60,41 @@ it.each(["member", "dependent"] as const)("requires fresh approval after accepte
   expect(await runStoreDecomposeFinish(h.ctx, "origin", { applyAuthority: fresh.result.applyAuthority })).toMatchObject({ status: "ok", result: { kind: "applied" } });
 });
 
+it.each([
+  ["a retirement", "edited", "a member's untargeted spec", "member-a"], ["a retirement", "added", "a spec of a member that receives nothing", "member-b"],
+  ["an extraction", "edited", "a member's untargeted spec", "member-a"], ["an extraction", "added", "a member's untargeted spec", "member-a"],
+] as const)("requires fresh approval of %s after someone %s %s", async (shape, change, _spec, slug) => {
+  const extraction = shape === "an extraction";
+  const h = await createDecomposeTerminalFixture({ extraction, started: extraction });
+  h.ctx.executor.locusPorts = { ...createDefaultLocusPorts(), findHoldingCheckout: async () => ({ kind: "none" as const }) };
+  const member = lifecycleSuccess(await readWorkUnit(h.store, slug));
+  const reference = recordReferences["work-item/companion"](member.reference.owner, "spec-prd");
+  const spec = change === "edited" ? await h.seed(reference, "# Spec\n\n## Acceptance\n\nThe first criterion.\n") : undefined;
+  const approved = await runStoreDecomposeFinish(h.ctx, "origin");
+  if (approved.status === "refused" || approved.result.kind !== "preview") throw Error(JSON.stringify(approved));
+  if (spec === undefined) await h.seed(reference, "# Spec\n\n## Acceptance\n\nA later criterion.\n");
+  else await h.handEdit(spec, spec.content.replace("The first criterion.", "A changed criterion."));
+  const before = lifecycleSuccess(await h.store.version());
+  expect(await runStoreDecomposeFinish(h.ctx, "origin", { applyAuthority: approved.result.applyAuthority })).toMatchObject({
+    status: "refused", reason: "stale-apply-authority", remedy: { argv: ["arc", "decompose", "origin", "--finish"] } });
+  expect(lifecycleSuccess(await h.store.version())).toBe(before);
+  const fresh = await runStoreDecomposeFinish(h.ctx, "origin");
+  if (fresh.status === "refused" || fresh.result.kind !== "preview") throw Error(JSON.stringify(fresh));
+  expect(await runStoreDecomposeFinish(h.ctx, "origin", { applyAuthority: fresh.result.applyAuthority })).toMatchObject({ status: "ok", result: { kind: "applied" } });
+});
+
+it("refuses the batch when a member's untargeted spec changes while it is applied", async () => {
+  const h = await createDecomposeTerminalFixture();
+  h.ctx.executor.locusPorts = { ...createDefaultLocusPorts(), findHoldingCheckout: async () => ({ kind: "none" as const }) };
+  const member = lifecycleSuccess(await readWorkUnit(h.store, "member-a"));
+  const spec = await h.seed(recordReferences["work-item/companion"](member.reference.owner, "spec-prd"), "# Spec\n\nThe first criterion.\n");
+  const preview = await runStoreDecomposeFinish(h.ctx, "origin");
+  if (preview.status === "refused" || preview.result.kind !== "preview") throw Error(JSON.stringify(preview));
+  h.ctx.executor.store = withCompetingBatch(h.store, async () => { await h.handEdit(spec, "# Spec\n\nA changed criterion.\n"); });
+  expect(await runStoreDecomposeFinish(h.ctx, "origin", { applyAuthority: preview.result.applyAuthority })).toMatchObject({ status: "refused", reason: "version-conflict" });
+  expect((await readWorkUnit(h.store, "origin")).status).toBe("ok");
+});
+
 it("reports a current content refusal before checking an old authority", async () => {
   const h = await createDecomposeTerminalFixture();
   h.ctx.executor.locusPorts = { ...createDefaultLocusPorts(), findHoldingCheckout: async () => ({ kind: "none" as const }) };

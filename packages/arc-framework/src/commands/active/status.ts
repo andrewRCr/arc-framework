@@ -14,9 +14,9 @@
  */
 
 import type { createActiveReviewAccess } from "../../lib/store/active-review-access.js";
-import type { OwnerIdentity } from "../../lib/store/identity.js";
+import { recordReferences, type OwnerIdentity } from "../../lib/store/identity.js";
 import type { CandidateManagedRecordV1 } from "../../lib/store/kinds/review/candidate/schema.js";
-import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
+import type { StoredReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 import { isOffBranchStoreRefusal } from "../../lib/store/refusal-error.js";
 import { stat } from "node:fs/promises";
 import { join, posix } from "node:path";
@@ -28,6 +28,8 @@ import { getCurrentBranch } from "../../lib/git/exec.js";
 import { createRawGitExec, gitExec } from "../../lib/io-context.js";
 import { SlugSchema } from "../../lib/kernel/index.js";
 import { identifyWorkUnitArtifactPath, type WorkUnitPlacement } from "../../lib/layout/index.js";
+import { classifyOpenTask, terminalVerificationTaskId, withholdsSingletonBoundary, type OpenTask } from "../../lib/load-set/workflow-route.js";
+import { resolveTaskListCursor } from "../../lib/task-list/cursor.js";
 import type {
   ActiveCandidateSemantics,
   ActiveLayout,
@@ -317,7 +319,7 @@ function classifyResolution(
     }).length > 0) {
       return { resolution: "single", path: only.path, candidates: [], sessionType: null };
     }
-    // A session that needs its Candidate stays unresolved while the Candidate cannot be read.
+    // keep the phase unresolved when its review authority could not be read
     if (candidateAuthorityUnavailable.has(only.path) || (only.state === "Integrating"
       && (only.integrationBoundary === null || only.integrationBoundary === undefined))) {
       return { resolution: "single", path: only.path, candidates: [], sessionType: null };
@@ -384,9 +386,12 @@ async function projectCandidateIntegrationBoundary(
   readPendingCandidateFix: CandidateReviewFixAuthorityReader,
   authority: { access: ReturnType<typeof createActiveReviewAccess>; owner?: OwnerIdentity; unavailable?: Set<string> },
 ): Promise<MetaFileCandidate> {
-  const selected = await authority.access.readSubject(candidate, authority.owner).catch((error: unknown) => {
-    warnings.push(`Candidate authority for ${candidate.filename} is unavailable: ${error instanceof Error ? error.message : String(error)}`);
-    if (requiresCandidateAuthority(candidate)) authority.unavailable?.add(candidate.path);
+  const selected = await authority.access.readSubject(candidate, authority.owner).catch(async (error: unknown) => {
+    const { nativeRefusalText } = await import("../../lib/store/native-refusal.js");
+    warnings.push(nativeRefusalText(error) ?? `Candidate authority for ${candidate.filename} is unavailable: ${error instanceof Error ? error.message : String(error)}`);
+    if (requiresCandidateAuthority(candidate) || (candidate.state === "Active" && authority.owner !== undefined)) {
+      authority.unavailable?.add(candidate.path);
+    }
     return null;
   });
   if (selected === null) {
@@ -397,15 +402,18 @@ async function projectCandidateIntegrationBoundary(
     return { ...candidate, ...withheld, integrationBoundary: null };
   }
   candidate = selected.candidate;
-  if (candidate.candidateId === null || candidate.candidateId === undefined) return candidate;
+  if (candidate.integrationBoundary?.schemaVersion === 3) {
+    return projectSingletonStatus(candidate, { store: authority.access.store, owner: selected.owner });
+  }
+  if (typeof candidate.candidateId !== "string") return candidate;
   if (candidate.state === "Active"
     && normalizeNullablePointer(candidate.currentWorkflow) !== "prepare-work-unit") {
     return { ...candidate, integrationBoundary: null };
   }
   const { readCandidateRecord } = await import("../../lib/store/kinds/review/candidate/access.js");
-  const match = /^meta-(.+)\.md$/u.exec(candidate.filename);
-  const slug = match?.[1];
-  if (slug === undefined || !SlugSchema.safeParse(slug).success) return candidate;
+  const parsedSlug = SlugSchema.safeParse(/^meta-(.+)\.md$/u.exec(candidate.filename)?.[1]);
+  if (!parsedSlug.success) return candidate;
+  const slug = parsedSlug.data;
   const accessOptions = { store: authority.access.store, owner: selected.owner };
   const record = selected.record === undefined ? await readCandidateRecord(cwd, slug, accessOptions) : selected.record;
   if (record === null || record.attestation.candidateId !== candidate.candidateId) {
@@ -420,6 +428,26 @@ async function projectCandidateIntegrationBoundary(
   if (target === null) return { ...candidate, integrationBoundary: null };
   if (!requiresCandidateAuthority(candidate)) return candidate;
   return projectStatusBoundary(cwd, slug, { ...candidate, candidateId: candidate.candidateId }, target, accessOptions, warnings);
+}
+
+async function projectSingletonStatus(candidate: MetaFileCandidate, { store, owner }: StatusBoundaryAccess):
+Promise<MetaFileCandidate> {
+  if (candidate.state !== "Active" || owner === undefined) return candidate;
+  const openTask = await readSingletonOpenTask(store, owner, candidate.taskList);
+  return withholdsSingletonBoundary({ state: candidate.state, boundary: candidate.integrationBoundary ?? null, openTask })
+    ? { ...candidate, integrationBoundary: null } : candidate;
+}
+
+async function readSingletonOpenTask(store: StatusBoundaryAccess["store"], owner: OwnerIdentity,
+  taskList: string | null): Promise<OpenTask> {
+  const read = await store.read({ reference: recordReferences["work-item/task-list"](owner) });
+  if (read.status === "refused") {
+    const noTaskList = taskList === null || TASK_LIST_PLANNING_VALUES.has(taskList);
+    return read.refusal.code === "not-found" && noTaskList ? "none" : "unreadable";
+  }
+  if (read.result.conflicts.length > 0) return "unreadable";
+  const { content } = read.result;
+  return classifyOpenTask(resolveTaskListCursor(content), terminalVerificationTaskId(content));
 }
 
 async function projectStatusBoundary(
@@ -450,6 +478,7 @@ async function projectStatusBoundary(
   }
   const stored = await readStatusBoundary(cwd, slug, candidate.filename, access, warnings);
   if (stored === undefined) return { ...candidate, integrationBoundary: null };
+  if (stored?.schemaVersion === 3) return { ...candidate, integrationBoundary: stored };
   if (candidate.state === "Integrating") {
     if (candidate.branch === null) return candidate;
     if (requireExactDurableBoundary && stored?.candidateSubjectDigest !== candidateSubjectDigest) {
@@ -486,10 +515,10 @@ async function projectStatusBoundary(
 /** An unreadable boundary cannot be recovered as an absent one. */
 async function readStatusBoundary(
   cwd: string, slug: string, filename: string, access: StatusBoundaryAccess, warnings: string[],
-): Promise<ReviewIntegrationBoundary | null | undefined> {
-  const { readSubmissionBoundary } = await import("../../lib/store/kinds/review/integration-boundary/access.js");
+): Promise<StoredReviewIntegrationBoundary | null | undefined> {
+  const { readStoredSubmissionBoundary } = await import("../../lib/store/kinds/review/integration-boundary/access.js");
   try {
-    return await readSubmissionBoundary(cwd, slug, access);
+    return await readStoredSubmissionBoundary(cwd, slug, access);
   } catch (error) {
     if (!isOffBranchStoreRefusal(error) || error.refusal.class !== "recoverable") throw error;
     warnings.push(`Integration boundary for ${filename} is unavailable: ${error.message}`);

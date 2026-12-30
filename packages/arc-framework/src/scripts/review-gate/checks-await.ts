@@ -26,13 +26,24 @@ export const ChecksAwaitInputSchema = RequiredChecksObservationInputSchema.exten
 });
 export type ChecksAwaitInput = z.infer<typeof ChecksAwaitInputSchema>;
 
+const PullRequestRunWitnessSchema = RequiredChecksObservationInputSchema.extend({
+  event: z.literal("pull_request"),
+  runId: z.number().int().positive(),
+  workflowId: z.number().int().positive(),
+  attempt: z.number().int().positive(),
+  /** the base revision the run's pull-request entry names, where the host names one */
+  baseSha: GitObjectIdSchema.optional(),
+});
+
 export const RequiredCheckSchema = z.strictObject({
   name: z.string().trim().min(1),
   state: z.enum(["pending", "green", "failed"]),
+  witness: PullRequestRunWitnessSchema.optional(),
 });
 export type RequiredCheck = z.infer<typeof RequiredCheckSchema>;
 
 export interface RequiredChecksPort {
+  emptyRollupRequiresReport?: true;
   resolveRepository(signal: AbortSignal): Promise<string>;
   readHead(repository: string, pullRequest: number, signal: AbortSignal): Promise<string>;
   readRequiredChecks(repository: string, pullRequest: number, signal: AbortSignal): Promise<RequiredCheck[]>;
@@ -42,6 +53,7 @@ export interface RequiredChecksPort {
 export interface RequiredChecksObservationDependencies {
   port: RequiredChecksPort;
   signal: AbortSignal;
+  waitForFirstReport?(): Promise<void>;
 }
 
 /** The status a required-check set reduces to. */
@@ -84,6 +96,13 @@ const ChecksObservationBaseShape = {
 
 export const RequiredChecksObservationResultSchema = z.union([
   z.strictObject({ ...ChecksObservationBaseShape, state: z.literal("not-required"), nextAction: z.literal("complete"), checks: z.tuple([]) }),
+  z.strictObject({
+    ...ChecksObservationBaseShape,
+    state: z.literal("unreported"),
+    nextAction: z.literal("complete"),
+    checks: z.tuple([]),
+    detail: z.string().min(1),
+  }),
   z.strictObject({ ...ChecksObservationBaseShape, state: z.literal("green"), nextAction: z.literal("complete"), checks: z.array(RequiredCheckSchema) }),
   z.strictObject({ ...ChecksObservationBaseShape, state: z.literal("failed"), nextAction: z.literal("stop"), checks: z.array(RequiredCheckSchema) }),
   z.strictObject({
@@ -92,6 +111,7 @@ export const RequiredChecksObservationResultSchema = z.union([
     nextAction: z.literal("retry"),
     checks: z.array(RequiredCheckSchema),
     diagnosticFailures: z.array(RequiredCheckSchema),
+    detail: z.string().min(1).optional(),
   }),
   z.strictObject({ ...ChecksObservationBaseShape, state: z.literal("stale-target"), nextAction: z.literal("stop"), actualHeadSha: GitObjectIdSchema }),
   z.strictObject({ ...ChecksObservationBaseShape, state: z.literal("target-mismatch"), nextAction: z.literal("stop"), actualRepository: z.string().trim().min(1) }),
@@ -107,8 +127,40 @@ export const RequiredChecksObservationResultSchema = z.union([
 ]);
 export type RequiredChecksObservationResult = z.infer<typeof RequiredChecksObservationResultSchema>;
 
-/** Observe required checks once for one exact pull-request head. */
-export async function observeRequiredChecks(
+/** The host has named neither a required context nor the pull request's own run. */
+export const HEAD_CHECKS_NOT_REPORTED = "This head's checks have not reported.";
+
+/**
+ * what ARC read when, after the one reread, no required status check is configured and no run reports for the head.
+ * it says what was read and never that nothing is required, since the host's other merge rules are not read.
+ */
+export const HEAD_CHECKS_UNREPORTED_NOTE = "ARC found no required status check in the base branch's protection or "
+  + "rulesets, and this head's checks have not reported. ARC reads no other merge rule, so the host still decides the merge.";
+
+function awaitsFirstReport(observation: RequiredChecksObservationResult): boolean {
+  return observation.state === "pending" && observation.detail === HEAD_CHECKS_NOT_REPORTED;
+}
+
+/** note a head still unreported at its reread, so the ask and the merge go ahead rather than wait for a run that never comes */
+function noteUnreportedHead(observation: RequiredChecksObservationResult): RequiredChecksObservationResult {
+  if (!awaitsFirstReport(observation)) return observation;
+  const { schemaVersion, mode, repository, pullRequest, headSha } = observation;
+  return {
+    schemaVersion, mode, repository, pullRequest, headSha,
+    state: "unreported", nextAction: "complete", checks: [], detail: HEAD_CHECKS_UNREPORTED_NOTE,
+  };
+}
+
+/** Observe required checks and allow one delayed reread for an unpublished report. */
+export async function observeRequiredChecks(input: RequiredChecksObservationInput,
+  dependencies: RequiredChecksObservationDependencies): Promise<RequiredChecksObservationResult> {
+  const result = await observeRequiredChecksOnce(input, dependencies);
+  if (!awaitsFirstReport(result) || dependencies.waitForFirstReport === undefined) return result;
+  await dependencies.waitForFirstReport();
+  return noteUnreportedHead(await observeRequiredChecksOnce(input, dependencies));
+}
+
+async function observeRequiredChecksOnce(
   input: RequiredChecksObservationInput,
   dependencies: RequiredChecksObservationDependencies,
 ): Promise<RequiredChecksObservationResult> {
@@ -153,7 +205,9 @@ export async function observeRequiredChecks(
     }
     const status = aggregateChecks(checks);
     if (status === "not-required") {
-      return { ...base(), state: "not-required", nextAction: "complete", checks: [] };
+      return dependencies.port.emptyRollupRequiresReport === true
+        ? { ...base(), state: "pending", nextAction: "retry", checks: [], diagnosticFailures: [], detail: HEAD_CHECKS_NOT_REPORTED }
+        : { ...base(), state: "not-required", nextAction: "complete", checks: [] };
     }
     if (status === "green") {
       return { ...base(), state: "green", nextAction: "complete", checks };
@@ -162,11 +216,10 @@ export async function observeRequiredChecks(
       return { ...base(), state: "failed", nextAction: "stop", checks };
     }
     dependencies.signal.throwIfAborted();
-    diagnosticFailures = (await dependencies.port.readObservedChecks(
-      repository,
-      input.pullRequest,
-      dependencies.signal,
-    )).filter(({ state }) => state === "failed");
+    if (dependencies.port.emptyRollupRequiresReport !== true) {
+      diagnosticFailures = (await dependencies.port.readObservedChecks(repository, input.pullRequest, dependencies.signal))
+        .filter(({ state }) => state === "failed");
+    }
     const headAfterObservedChecks = await readMovedHead();
     if (headAfterObservedChecks !== null) {
       return { ...base(), state: "stale-target", nextAction: "stop", actualHeadSha: headAfterObservedChecks };
@@ -201,6 +254,13 @@ export async function observeRequiredChecks(
 
 export const ChecksAwaitResultSchema = z.union([
   z.strictObject({ ...ChecksResultBaseShape, state: z.literal("not-required"), nextAction: z.literal("complete"), checks: z.tuple([]) }),
+  z.strictObject({
+    ...ChecksResultBaseShape,
+    state: z.literal("unreported"),
+    nextAction: z.literal("complete"),
+    checks: z.tuple([]),
+    detail: z.string().min(1),
+  }),
   z.strictObject({ ...ChecksResultBaseShape, state: z.literal("green"), nextAction: z.literal("complete"), checks: z.array(RequiredCheckSchema) }),
   z.strictObject({
     ...ChecksResultBaseShape,
@@ -216,6 +276,7 @@ export const ChecksAwaitResultSchema = z.union([
     checks: z.array(RequiredCheckSchema),
     diagnosticFailures: z.array(RequiredCheckSchema),
     elapsedMs: z.number().nonnegative(),
+    detail: z.string().min(1).optional(),
     failureLogs: FailedCheckLogsResultSchema.optional(),
   }),
   z.strictObject({ ...ChecksResultBaseShape, state: z.literal("stale-target"), nextAction: z.literal("stop"), actualHeadSha: GitObjectIdSchema }),
@@ -316,6 +377,7 @@ export async function awaitRequiredChecks(
   input: ChecksAwaitInput,
   dependencies: { port: RequiredChecksPort; clock: BoundedWaitClock },
 ): Promise<ChecksAwaitResult> {
+  let missingReportObserved = false;
   return boundedWait<ChecksAwaitResult>({
     timeoutMs: input.timeoutMs,
     pollIntervalMs: input.pollIntervalMs,
@@ -327,12 +389,16 @@ export async function awaitRequiredChecks(
         port: dependencies.port,
         signal: AbortSignal.timeout(FINAL_OBSERVATION_TIMEOUT_MS),
       });
-      return withAwaitTiming(observation, elapsedMs);
+      return withAwaitTiming(missingReportObserved ? noteUnreportedHead(observation) : observation, elapsedMs);
     },
     attempt: async ({ signal, elapsedMs }) => {
       const observation = await observeRequiredChecks(input, { port: dependencies.port, signal });
       // The wait's own deadline cut this observation short; the final observation answers instead.
       if (observation.state === "unavailable" && signal.aborted) return { kind: "continue" };
+      if (awaitsFirstReport(observation)) {
+        if (missingReportObserved) return { kind: "return", value: withAwaitTiming(noteUnreportedHead(observation), elapsedMs) };
+        missingReportObserved = true;
+      }
       if (observation.state === "pending" && observation.diagnosticFailures.length === 0) {
         return { kind: "continue" };
       }

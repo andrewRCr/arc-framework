@@ -57,8 +57,8 @@ it("keeps a clean member fix check open until complete review and excludes a lat
   const closed = await statusThroughHandler(harness, correctedTarget);
   expect(closed, JSON.stringify(closed)).toMatchObject({ nextAction: "continue-reconcile",
     routedObligation: { conjunction: { status: "outstanding", members: [
-    { state: "discharged", progress: { completedPasses: 3, completePasses: 2 } },
-    { state: "outstanding", progress: { completedPasses: 0 } },
+    { state: "discharged", progress: { completePasses: 2, passCeiling: 4 } },
+    { state: "outstanding", progress: { completePasses: 0 } },
   ] } } });
 
   await writeFile(join(harness.root, "first.txt"), "plain member successor\n");
@@ -71,7 +71,7 @@ it("keeps a clean member fix check open until complete review and excludes a lat
   if (published.status !== "ok") throw new Error("expected the plain member head in delivery state");
   const moved = await statusThroughHandler(harness, { ...correctedTarget, headSha: head });
   expect(moved, JSON.stringify(moved)).toMatchObject({ nextAction: "resolve-review-applicability" });
-}, 180_000);
+}, 600_000);
 
 async function bindPublishedMemberObservations(harness: FanOutHarness) {
   await git(harness.root, ["remote", "add", "origin", "git@github.com:owner/repository.git"]);

@@ -43,6 +43,6 @@ it("routes a Shipped final member back to archive when publication still needs a
   const entry = integration.split(/^### 1\).*$/mu)[1]?.split(/^### /mu)[0];
   expect(entry, "A resume of an archived unit names it by UID").toMatch(/\bUID\b[^]*archive-design-unit/u);
   const resume = integration.split("\n").find(line => line.includes("`shipped` in `completed`; `open`"));
-  const dispatch = resume?.split("|")[3]?.trim();
+  const dispatch = resume?.split(" — ")[1]?.trim();
   expect(dispatch).toMatch(/^(?:Step 8|archive recovery).*\bthen Step 10\b/iu);
 });

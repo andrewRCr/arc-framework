@@ -141,10 +141,11 @@ Otherwise the base is the candidate with the fewest lines changed in a line diff
 non-blank line with: the content the last persisted write-back took in, the index's version, and the five newest
 versions, a tie going to that content and then the newer version. Content sharing no non-blank line with any candidate
 takes an empty base. A stored version goes to the store as the expected version; a kept copy and the empty base merge in
-the checkout. `history` is read through a memo the command holds, one whole answer per record until a landed write
-drops it. Where `history` refuses `state-unresolvable`, recovery pulls nothing and chooses between the index's version
-and the content taken in alone: a kept copy where it shares a non-blank line with the file, a version the write landed,
-being the older base, and otherwise the index's version.
+the checkout. `history` is read through a memo the command holds. A search for one version, or for the content a stamp
+names, may read only the newest versions down to it; the memo keeps each answer, whole or partial, for the searches it
+can serve until a landed write drops them. Where `history` refuses `state-unresolvable`, recovery pulls nothing and
+chooses between the index's version and the content taken in alone: a kept copy where it shares a non-blank line with
+the file, a version the write landed, being the older base, and otherwise the index's version.
 
 `guardProjectionIgnores` also requires a regular `.arc/user/.npmignore` containing only blank/comment lines and at
 least one literal `*` line. Managed ignore setup creates it exclusively when absent, retains accepted contents and
@@ -221,12 +222,12 @@ directory missing. `report.ts` flushes new diagnostics and resolutions to stderr
 completion, including corrective argv, unseen conflicts, pending saves, and retained aside copies with their
 original paths.
 
-`status.ts` reads outstanding file marks, ownerless entries, unseen conflicts, aside copies, and the timing notices
-`timings.ts` raises, without a lease or index write. It lists every withheld copy, and a recorded copy unless
-`observeAsideCopy` finds no edit in it or finds it gone; a copy that cannot be read stays listed. Its JSON view omits
-filesystem stats, and its summary retains repair guidance and copy paths. Composite status runs this reader as an
-independent probe; an unreadable projection leaves the other sections available. Disabled backends resolve no
-projection dependency.
+`status.ts` reads outstanding file marks, ownerless entries, unseen conflicts, aside copies, and the recent medians
+`timings.ts` finds over their bounds, without a lease or index write. It lists every withheld copy, and a recorded copy
+unless `observeAsideCopy` finds no edit in it or finds it gone; a copy that cannot be read stays listed. Its JSON view
+omits filesystem stats, and its summary retains repair guidance and copy paths but leaves those medians out. Composite
+status runs this reader as an independent probe; an unreadable projection leaves the other sections available. Disabled
+backends resolve no projection dependency.
 
 `save.ts` reports the save start's refusal or its final store version using the backend retained by command entry. The
 retained selection includes the checkout even when initialization is disabled or refused; the handler takes its Store
@@ -499,8 +500,8 @@ publishes carries no state, so where it stops or is refused after removing files
 again, and its refusal says the files were removed.
 
 `timings.ts` keeps each checkout's recent start, fan-out, and materialization samples in the index, each timed until
-just before its final publication, and raises a notice once a complete recent window's median exceeds its platform's
-bound. `end-work.ts` records the end work that needs the lease again, fan-out measurements among it.
-`start-observations.ts` launches the start's configuration and version reads before its index read and walks, and
-`stat-observations.ts` takes the walk's stats while those reads run, synchronously on Linux and macOS and through a
+just before its final publication. Only `arc status --json` reports on them, with each complete recent window's median
+that exceeds its platform's bound. `end-work.ts` records the end work that needs the lease again, fan-out measurements
+among it. `start-observations.ts` launches the start's configuration and version reads before its index read and walks,
+and `stat-observations.ts` takes the walk's stats while those reads run, synchronously on Linux and macOS and through a
 bounded pool on Windows.

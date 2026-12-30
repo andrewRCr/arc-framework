@@ -21,7 +21,8 @@ export async function mergeRefMutation(context: RefBackendContext, write: Resolv
   tip: string, currentVersion: RecordVersion, ended?: ReadPlacement): Promise<StoreResult<PreparedRefMutation | null>> {
   const { mutation, home } = write;
   if (mutation.action !== "put") throw new Error("Only puts have merge content");
-  const history = await readRefHistoryDetails(context, mutation.reference, home, tip, undefined, ended);
+  const history = await readRefHistoryDetails(context, mutation.reference, home, tip, undefined, ended, undefined,
+    [...mutation.expected ? [{ version: mutation.expected }] : [], { version: currentVersion }]);
   if (history.status === "refused") return history;
   const base = history.result.find(({ entry }) => entry.version === mutation.expected)?.entry;
   const current = history.result.find(({ entry }) => entry.version === currentVersion);

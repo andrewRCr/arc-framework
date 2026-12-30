@@ -10,7 +10,7 @@ import { readLiveErrandClaimId } from "../hosts/local/live-context.js";
 import type { ApprovedDispositionRecordReader, ReviewOperationStateStore } from "../core/ports.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
-import { resolveChangeRequest, type ChangeRequestResolveResult } from "../change-request.js";
+import { resolveChangeRequest, resolveLocalChangeRequest, type ChangeRequestResolveResult } from "../change-request.js";
 import { readLaneResponsePerformance } from "../lane-progress.js";
 import { confirmReviewCorrectionLeg } from "../policy/review-next-pass.js";
 import { confirmErrandFixResponseApplicability, confirmPrivateCandidateCorrectionBasis,
@@ -34,7 +34,7 @@ function changeRequestRefusalMessage(
   return [observation, lookup.remedy?.text, guidance].filter(Boolean).join("\n");
 }
 
-/** Resolve the exact public or private change-request target without publishing state. */
+/** resolve the public or private policy coordinates for the local checkout */
 export async function resolveLocalPolicyTarget(
   input: { cwd: string; exec: GitExec; headRef?: string },
   repositoryId: string,
@@ -47,15 +47,21 @@ export async function resolveLocalPolicyTarget(
   if (branch === "" || branch === "HEAD") {
     throw new Error("Local review requires an attached originating branch.");
   }
-  const changeRequest = await resolveChangeRequest({
-    headRef: branch,
-    headSha: target.headSha,
-    baseRef,
-  }, createGhChangeRequestResolutionPort(input.exec, input.cwd));
+  const request = { headRef: branch, headSha: target.headSha, baseRef };
+  const port = createGhChangeRequestResolutionPort(input.exec, input.cwd);
+  const local = target.kind === "delivery-member" ? null : await resolveLocalChangeRequest(request, port);
+  const changeRequest = local?.resolution ?? await resolveChangeRequest(request, port);
+  const advance = local?.advance;
+  if (advance !== undefined) {
+    return { repository: advance.target.repository, pullRequest: advance.candidate?.number ?? null, headSha: target.headSha };
+  }
   if (changeRequest.targetRef !== null && (changeRequest.state === "blocked"
     || changeRequest.state === "ambiguous")) {
-    throw new LocalPrepareInputError(changeRequestRefusalMessage(changeRequest));
+    const condition = local?.detail ?? (changeRequest.state === "blocked" ? changeRequest.detail
+      : "The host did not identify one change request whose head the checkout contains.");
+    throw new LocalPrepareInputError(`${changeRequestRefusalMessage(changeRequest)}\n${condition} Restore the matching branch and change request, then retry local review.`);
   }
+  if (local?.detail !== undefined) throw new LocalPrepareInputError(local.detail);
   const policyTarget = changeRequest.targetRef === null
     ? {
         repository: `local/${repositoryId}`,
@@ -81,9 +87,11 @@ export function createLocalContributionConfirmation(input: {
   baseRef: string;
   policyTarget: { repository: string; pullRequest: number | null };
   candidate: CandidateManagedRecordV1 | null;
+  readObservedBaseTip?: () => Promise<string>;
 }) {
-  const observeTarget = () => deriveLocalReviewTarget({
+  const observeTarget = async (baseTipSha?: string) => deriveLocalReviewTarget({
     ...input.context.input, baseRef: input.baseRef, repositoryId: input.repositoryId,
+    observedBaseTipSha: baseTipSha ?? await input.readObservedBaseTip?.(),
   });
   const confirmGrounds = async (
     predecessor: ReviewResult,
@@ -115,6 +123,7 @@ export function createLocalContributionConfirmation(input: {
         baseRef: input.baseRef,
         exec: input.context.input.exec,
         observeTarget,
+        readObservedBaseTip: input.readObservedBaseTip,
         readResponsePerformance: (result) => readLaneResponsePerformance(
           input.context.operationStore, result,
         ),
@@ -137,7 +146,8 @@ export function createLocalContributionConfirmation(input: {
     predecessor, currentTarget, currentLineage, currentResult, rangeProof: input.context.input,
     dispositionStore: input.context.dispositionStore,
     readResponsePerformance: result => readLaneResponsePerformance(input.context.operationStore, result),
-    candidateProof: { candidate: input.candidate, ...input.context.input, baseRef: input.baseRef, observeTarget },
+    candidateProof: { candidate: input.candidate, ...input.context.input, baseRef: input.baseRef, observeTarget,
+      readObservedBaseTip: input.readObservedBaseTip },
     confirmGrounds: () => confirmGrounds(predecessor, currentTarget, currentLineage, currentResult),
   });
 }

@@ -13,7 +13,7 @@ const projectArc = resolve(root, ".arc");
 const integrateWorkflow = "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md";
 const prepareWorkflow = "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md";
 const errandWorkflow = "system/workflows/arc/supplemental/run-errand.md";
-const workflows = [integrateWorkflow, errandWorkflow];
+const workflows = [prepareWorkflow, errandWorkflow];
 
 async function sharedReviewSection(workflow: string, heading: string): Promise<string> {
   const fragment = heading.toLowerCase().replaceAll(" ", "-");
@@ -33,32 +33,28 @@ describe("lifecycle review driver", () => {
       readFile(resolve(projectArc, path), "utf8"),
     ]);
     expect(project).toBe(packaged);
-    for (const command of [
-      "arc review resolve -",
-      "arc review hosted request -",
-    ]) expect(packaged).toContain(command);
     const hosted = await sharedReviewSection(packaged, "Hosted await and settlement");
     expect(hosted).toContain("arc review hosted await -");
     expect(hosted).toContain("arc review hosted settle -");
-    if (path === integrateWorkflow) {
-      expect(packaged).toContain("arc review changeset resolve -");
-    } else {
+    if (path === errandWorkflow) {
+      expect(packaged).toContain("arc review resolve -");
       expect(packaged).not.toContain("arc review changeset resolve -");
-      expect(packaged).toContain("Errand atomicity fixes `scopeSelection`");
+      expect(packaged).toContain("An Errand is always read whole, never in chunks");
+      expect(packaged).toMatch(softWrappedProse("say what a moved head owes. Never judge that yourself"));
+      expect(packaged).not.toContain("assess-evidence-applicability");
     }
-    expect(packaged).toContain("review applicability");
-    expect(packaged).toContain("assess-evidence-applicability");
-    expect(packaged).toContain("judgmentRequired: true");
-    expect(packaged).toContain("supplemental | fresh");
+    if (path !== errandWorkflow) {
+      expect(packaged).toMatch(/review[- ]applicability/u);
+      expect(packaged).toContain("assess-evidence-applicability");
+      expect(packaged).toContain("judgmentRequired: true");
+      expect(packaged).toContain("supplemental | fresh");
+    }
     expect(packaged).not.toContain("agent-selected supplemental review");
     expect(hosted).toContain("`reply-and-resolve`");
     expect(hosted).toContain("A `not-applicable` finding appears in neither phase");
     expect(hosted).toContain("originating `target`");
     expect(hosted).toContain("changed `fixTarget`");
-    if (path === errandWorkflow) {
-      expect(packaged).toContain("`coverage: complete`; fix checks and delta checks run locally");
-      expect(await sharedReviewSection(packaged, "Coverage selection")).toContain("`coverageAdmission`");
-    } else {
+    if (path !== errandWorkflow) {
       const convergence = await sharedReviewSection(packaged, "Convergence");
       expect(convergence).toContain("Fix and delta");
       expect(convergence).toContain("checks run locally");
@@ -76,11 +72,9 @@ describe("lifecycle review driver", () => {
     ]);
     expect(workflow).toContain("arc review change-request resolve --head-ref");
     expect(workflow).toContain("arc review status --target '{targetRef}'");
-    expect(workflow.indexOf("arc review status --target '{targetRef}'"))
-      .toBeLessThan(workflow.indexOf("arc review hosted request -"));
     expect(workflow).toMatch(softWrappedProse("checkpoint now owns Candidate applicability, ordinary publication settlement"));
     expect(workflow).toMatch(/delivery\s+rebind, review status, and final readiness/u);
-    expect(workflow).toContain("arc merge lock resolve -");
+    expect(workflow).toMatch(softWrappedProse("settles its draft lock"));
     expect(workflow).toContain("arc integrate checkpoint {name}");
     expect(workflow).toContain("arc integrate merge {name} --checkpoint {payload.checkpointHandle}");
     expect(workflow).toContain("Approve (or redirect)?");
@@ -94,7 +88,7 @@ describe("lifecycle review driver", () => {
   });
 
   it("resumes the carried WU reservation through public review status", async () => {
-    const workflow = await readFile(resolve(packageArc, integrateWorkflow), "utf8");
+    const workflow = await readFile(resolve(packageArc, prepareWorkflow), "utf8");
 
     expect(workflow).toContain("integrationBoundary.nextAction.command");
     expect(workflow).toContain("`resolve-delivery-status`");
@@ -121,8 +115,9 @@ describe("lifecycle review driver", () => {
     expect(chunkGate).toMatch(softWrappedProse("semantically unchanged"));
     expect(chunkGate).toMatch(softWrappedProse("render `recommendedActionText` verbatim"));
     expect(chunkGate).toContain("uses the bound plan without also offering chunks");
-    expect(errand).toMatch(/chunk selection is not an\s+Errand review action/u);
-    expect(errand).toMatch(softWrappedProse("Bind the opened target's `scopeSelection` directly to whole-target"));
+    expect(errand).toContain("An Errand is always read whole, never in chunks");
+    // a scope bound to the unopened target is stale once the opening adds the pull request's number
+    expect(errand).not.toContain("scopeSelection");
   });
 
   it("shares an overridable change-focused policy with binding title constraints", async () => {

@@ -26,7 +26,7 @@ describe("evidence applicability integration doctrine", () => {
     expect(strategy).toContain("assess-evidence-applicability");
     expect(strategy).toMatch(/Disjoint protected-base movement[\s\S]*without a reconcile commit/iu);
     expect(strategy).toMatch(/Overlapping movement[\s\S]*one typed base reconcile[\s\S]*fresh checkpoint/iu);
-    expect(strategy).toMatch(/exact Candidate head[\s\S]*named target ref[\s\S]*not a base object ID/iu);
+    expect(strategy).toMatch(/exact head[\s\S]*named target ref[\s\S]*not a base object ID/iu);
     expect(strategy).toMatch(/Required-check\s+evidence is head-bound[\s\S]*base CI is the backstop/iu);
   });
 

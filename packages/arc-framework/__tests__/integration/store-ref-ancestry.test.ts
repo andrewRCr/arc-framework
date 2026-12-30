@@ -144,6 +144,33 @@ describe.each(["default", "separate"] as const)("rewrite refusal in the %s layou
     }
   });
 
+  it("offers to keep its own history once one push address is left", async () => {
+    const h = await rewrittenFixture(layout, true), key = `remote.${h.remoteName}.pushurl`, mirror = join(dirname(h.b.root), "mirror.git");
+    const held = success(await h.b.store.read({ reference: h.reference }));
+    success(await h.b.store.write({ action: "put", reference: h.reference, expected: held.version, content: "Unpublished value.\n", provenance }));
+    for (const address of [h.origin, mirror]) await h.b.git(["config", "--add", key, address]);
+    const pushed = success(await h.b.store.push());
+    const rewrites = () => pushed.pulls.flatMap(({ notices }) => notices).filter(({ kind }) => kind === "history-diverged");
+    const [failed] = pushed.publishes;
+    if (failed?.status !== "failed" || !("remedy" in failed.failure)) throw new Error("Missing publication refusal");
+    for (const text of [failed.failure.remedy.text, ...rewrites().map(({ remedy }) => remedy.text)]) {
+      expect(text).toContain(`Remote ${h.remoteName} has multiple push addresses: ${h.origin}, ${mirror}.`);
+      expect(text).toMatch(/Take theirs[\s\S]*Merge both/u);
+      expect(text).not.toContain("'push'");
+    }
+    expect(rewrites()).not.toEqual([]);
+    const pulledRemedy = async (): Promise<string> => {
+      const notice = success(await h.b.store.pull()).pulls.flatMap(({ notices }) => notices).find(({ kind }) => kind === "history-diverged");
+      if (notice?.kind !== "history-diverged") throw new Error("Missing rewrite refusal");
+      return notice.remedy.text;
+    };
+    await h.b.git(["config", "--replace-all", key, "two\nlines"]);
+    expect(await pulledRemedy()).toContain("'push'");
+    await h.b.git(["config", "--unset-all", key]);
+    await applyRemedy(h, await pulledRemedy(), "Keep ours");
+    expect((await h.remote("git", ["rev-parse", h.ref])).stdout.trim()).toBe((await h.b.git(["rev-parse", h.ref])).stdout.trim());
+  });
+
   it("keeps a pruned tip, repeatedly refuses a divergent return, and accepts the forced-fetch repair", async () => {
     const h = await rewrittenFixture(layout, true), seen = `refs/arc/tmp/seen/${h.remoteName}/user/andrew/personal`;
     const remote = (await h.remote("git", ["rev-parse", h.ref])).stdout.trim();

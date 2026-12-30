@@ -53,6 +53,8 @@ export function createPrePublicationOwnerJudgments(input: ReviewInvocationInput,
     resolveNativeTerminus: async context => {
       const facts = store.nativeFacts;
       if (facts === undefined) throw new Error("Resolve the selected native review facts before reading its terminus.");
+      const retained = context.decisionKey === undefined ? null : await facts.decisions.read(context.decisionKey);
+      if (retained?.value.choice.kind === "accepted-stop") return undefined;
       return resolveNativeReviewTerminus({ facts, ...context });
     },
     resolveExtraPassJudgment: async context => {

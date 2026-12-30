@@ -69,7 +69,7 @@ export function storeLatencySmallLinuxBar(location: StoreLatencyLocation, platfo
  * a Linux small-store bound never exceeds the command's bar: 2 s for session start and handoff, 1 s for the other
  * reads. at that bar, both the raw and adjusted medians must exceed it for the timing check to fail.
  * the ten-file fan-out's bounds are set the same way. they are separate from the fan-out budget
- * a checkout's notice uses (`projectionPerformanceBounds`), which hosted Linux's median exceeds.
+ * a checkout's status reports against (`projectionPerformanceBounds`), which hosted Linux's median exceeds.
  */
 export const storeLatencyBounds: StoreLatencyBounds = {
   rows: {

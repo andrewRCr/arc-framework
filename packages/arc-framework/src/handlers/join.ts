@@ -4,13 +4,14 @@
  * @module
  */
 
+import { statePublisherNote } from "../commands/store-ports.js";
 import { confirmPersonalIdentity } from "./identity-setup.js";
 import * as p from "../lib/terminal.js";
 import { joinIdentityPromptSite, joinIdentityInUsePromptSite } from "../prompts/identity-prompt-sites.js";
 import { readFile, unlink, rmdir } from "node:fs/promises";
 
 import { runJoin, runJoinReconfigure, readRecordedTools, buildPostJoinMessage } from "../commands/join.js";
-import type { JoinPromptResult } from "../commands/join.js";
+import type { JoinPromptResult, JoinResult } from "../commands/join.js";
 import { resolveJoinCommandInput, type JoinCommandOptions } from "../commands/join-input.js";
 import { runJoinPrompts } from "../prompts/join-prompts.js";
 import { getArcTemplatePath, getInternalTemplatePath, getRecipePath } from "../lib/paths.js";
@@ -147,9 +148,9 @@ export async function handleJoin(opts: JoinOptions, context: InteractionContext,
     });
 
     spinner.stop("Workspace setup complete.");
-    if (result.removedSkills.length > 0) p.log.info(`${result.removedSkills.length} old skill(s) removed`);
-    reportKeptSkills(result.keptSkills);
-    p.note(buildPostJoinMessage(result), "What's next");
+    reportOldSkills(result);
+    const publisher = result.stateOffBranch ? `\n\n${await statePublisherNote(cwd)}` : "";
+    p.note(buildPostJoinMessage(result) + publisher, "What's next");
   } catch (err) {
     spinner.stop("Setup failed.");
     if (isHandledError(err)) return;
@@ -163,6 +164,12 @@ async function loadJoinSkillNames(templateDir: string): Promise<readonly string[
   const table = await loadRecipeFile(getRecipePath(), (path) => readFile(path, "utf-8"));
   const listing = await listPackageFiles(templateDir);
   return claimedSkillNamesForCommand(table, listing);
+}
+
+/** say how many old copies join removed, and name the ones it kept */
+function reportOldSkills({ removedSkills, keptSkills }: Pick<JoinResult, "removedSkills" | "keptSkills">): void {
+  if (removedSkills.length > 0) p.log.info(`${removedSkills.length} old skill(s) removed`);
+  reportKeptSkills(keptSkills);
 }
 
 /** name the copies a tool switch left, so the person can move them */

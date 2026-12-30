@@ -138,9 +138,12 @@ At a `gate`:
 ## 5. State authority and mismatches
 
 The agenda compiler can apply the meta's stored `Session Type` as a discretionary planning/execution override when
-building the workflow and load set. Typed prepublication and integration phases retain authority. Follow the emitted
-agenda. Session Context, `State at Handoff`, and `Commit at Handoff` supply working context and freshness anchors.
-WORKING-MEMORY entries bind as active constraints until each entry's `_Remove when:_` trigger is met.
+building the workflow and load set. Typed prepublication and integration phases retain authority. With no private
+delivery plan, prepublication is `verify-design-unit`, which runs until publication is claimed, and integration is
+`integrate-design-unit`. Follow the emitted agenda. It names the workflow, not the step: that workflow finds its step
+from typed state, even where Next Action names another. Session Context, `State at Handoff`, and `Commit at Handoff`
+supply working context and freshness anchors. WORKING-MEMORY entries bind as active constraints until each entry's
+`_Remove when:_` trigger is met.
 
 Resolve discrepancies using the authority for each fact.
 

@@ -72,7 +72,8 @@ function cachedHistory(store: Pick<Store, "history">): Store["history"] {
   return input => {
     const prior = values.find(value => sameReference(value.reference, input.reference));
     if (prior !== undefined) return prior.result;
-    const result = store.history(input);
+    // held for every later read of the record, so it is always the whole history
+    const result = store.history({ reference: input.reference });
     values.push({ reference: input.reference, result });
     return result;
   };

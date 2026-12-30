@@ -1,7 +1,16 @@
 /** Registered command-result envelopes for the public review transition protocol. */
 
+import { HostedRequestRefusalSchema } from "./hosted-request-refusal.js";
+import { ReviewClosureSchema, ReviewProposalClosureSchema } from "../review-closure-schema.js";
+import { ReviewLaneRejectionSchema } from "../lane-read-schema.js";
 import { z } from "zod";
+import { BaseMergesBetweenFixRoundsSchema } from "./fix-round-measure.js";
+import { LaterReviewSourceSchema } from "../policy/review-source-eligibility.js";
+import { OrderedReviewInputSchema, ReviewDifferenceInputSchema } from "../../../lib/git/review-read-input.js";
+import { NextPassFactsSchema } from "../policy/next-pass-facts-schema.js";
+import { ReviewLaunchBasisSchema, ReviewLaunchSizingBindingSchema } from "./review-launch-basis.js";
 import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
+import { ReviewContinuationSchema } from "./review-continuation.js";
 import { NativeReviewOperationRefSchema } from "./review-operation-reference.js";
 import { ReviewCommandModeSchema, ReviewCommandHeaderShape as HeaderShape,
   reviewCommandEnvelopeVariant as envelopeVariant, type ReviewCommandMode } from "./review-command-envelope-base.js";
@@ -9,7 +18,7 @@ export { ReviewCommandModeSchema, ReviewCommandDiagnosticSchema } from "./review
 export type { ReviewCommandMode } from "./review-command-envelope-base.js";
 
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
-import { StoreRefusalSchema } from "../../../lib/store/refusal.js";
+import { RemedySchema, StoreRefusalSchema } from "../../../lib/store/refusal.js";
 
 import { DeliveryReviewMemberVehicleSchema } from "../../../lib/delivery/review-vehicle.js";
 import { FixNotPerformedPayloadSchema } from "./fix-not-performed-envelope.js";
@@ -26,21 +35,28 @@ import { CandidateApplicabilityDecisionSelectionSchema } from
 import { ReviewCommandErrorCodeSchema, ReviewPrePublicationRefusalCodeSchema } from
   "./review-command-error-codes.js";
 import type { ReviewPrePublicationRefusalCode } from "./review-command-error-codes.js";
-import { ReviewAdversarialUnsupportedEnvelopeSchema } from "./adversarial-record-schema.js";
+import { CriteriaResponseProposalSchema, EarlierCodePassSchema, ReviewAdversarialRecordPayloadSchema,
+  ReviewAdversarialUnsupportedEnvelopeSchema } from "./adversarial-record-schema.js";
 import { ErrandReviewBindingSchema, StandardReviewReductionProjectionSchema } from "./advisory-records.js";
 import { NormalizedReviewFindingsSchema } from "./finding-records.js";
-import { StandardProposedDispositionSetSchema } from "./disposition-records.js";
+import { StandardApprovedDispositionSetSchema, StandardProposedDispositionSetSchema } from "./disposition-records.js";
 import { ProvisionalPassAssessmentSchema } from "./provisional-pass-assessment.js";
+import { ResponseOfferedReviewStopSchema, ResponseStopPreviewSchema, StopUnconfirmedCriteriaSchema } from "./review-stop-command-schema.js";
+import { ReviewEarlierFindingSchema, ReviewFixAnswerSchema, ReviewFixQuestionSchema } from "./review-report-inputs.js";
+import { ReviewResponseAskSchema } from "./review-response-ask.js";
+import { ReviewCopyInDiffSchema } from "./review-primitives.js";
 import { ApprovalPolicyBindingSchema } from "../policy/approval-policy-binding.js";
 import { FixAuthorizationSchema } from "./fix-authorization-records.js";
 import { NormalizedLocalReviewResultSchema } from "./local-review-result.js";
 import {
+  GitObjectIdSchema,
   ReviewRequestV2Schema,
   ReviewTargetSchema,
 } from "./gate-contract-v2-schema.js";
 import { LocalReviewerPayloadSchema } from "./local-review-payload.js";
 import { LocalReviewCoverageSelectionActionSchema } from "./local-review-coverage.js";
 import { HostedTargetSchema } from "../hosted/request.js";
+import { RefusedHostedCompletionSchema } from "../hosted/completion.js";
 
 const IdentifierSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u);
 const DurableReferenceSchema = z.string().trim().min(1);
@@ -77,9 +93,14 @@ const CurrentOperationPayloadShape = {
 };
 const ReviewChunkingBasePayload = {
   target: ReviewTargetSchema,
+  launchBasis: ReviewLaunchBasisSchema.optional(),
+  sizedAt: ReviewLaunchSizingBindingSchema.optional(),
+  selectedScope: z.enum(["whole-target", "chunked"]).optional(),
+  reviewDifference: ReviewDifferenceInputSchema.optional(),
 };
 const ReviewChunkingMeasuredPayload = {
   ...ReviewChunkingBasePayload,
+  coveragePaths: z.array(z.string().min(1)).optional(),
   metrics: z.strictObject({
     lines: z.number().int().nonnegative(),
     files: z.number().int().nonnegative(),
@@ -206,7 +227,7 @@ export const LocalPrepareEnvelopeSchema = z.union([
     "review-local-prepare",
     "coverage-required",
     "select-coverage",
-    z.strictObject({ coverageSelectionAction: LocalReviewCoverageSelectionActionSchema }),
+    z.strictObject({ coverageSelectionAction: LocalReviewCoverageSelectionActionSchema, nextPassFacts: NextPassFactsSchema.optional() }),
   ),
   envelopeVariant(
     "review-local-prepare",
@@ -215,6 +236,7 @@ export const LocalPrepareEnvelopeSchema = z.union([
     z.strictObject({
       ...OperationPayloadShape,
       target: ReviewTargetSchema,
+      readInput: OrderedReviewInputSchema.optional(),
     }),
   ),
   envelopeVariant(
@@ -228,9 +250,10 @@ export const LocalPrepareEnvelopeSchema = z.union([
       reviewerPayload: LocalReviewerPayloadSchema,
       sourceRef: DurableReferenceSchema,
       sourceDigest: CanonicalDigestSchema,
+      baseMergesBetweenFixRounds: BaseMergesBetweenFixRoundsSchema.optional(),
     }),
   ),
-  envelopeVariant("review-local-prepare", "unavailable", "operator-repair", z.strictObject({})),
+  envelopeVariant("review-local-prepare", "unavailable", "operator-repair", z.strictObject({ laterRead: LaterReviewSourceSchema.optional() })),
   envelopeVariant(
     "review-local-prepare",
     "stale-target",
@@ -341,6 +364,11 @@ const DispositionPayloadSchema = z.strictObject({
   operationId: IdentifierSchema,
   dispositionRecordRef: DurableReferenceSchema,
   dispositionReportText: z.string().trim().min(1),
+  dispositions: StandardApprovedDispositionSetSchema.optional(),
+  criteriaRecord: ReviewAdversarialRecordPayloadSchema.optional(),
+  stopOffer: ResponseOfferedReviewStopSchema.optional(),
+  criteriaFixFindingIds: z.array(z.string().min(1)).min(1).optional(),
+  postPublicationFixAnswers: z.array(ReviewFixAnswerSchema).min(1).optional(),
   /**
    * The request the response evaluated, at the reviewed head; after a fix advances the head, re-enter at the new head.
    */
@@ -349,6 +377,12 @@ const DispositionPayloadSchema = z.strictObject({
   conditionalPassAuthorizationId: CanonicalDigestSchema.optional(),
   supersession: DispositionSupersessionResultSchema.optional(),
   hostedSettlementPlan: HostedSettlementPlanSchema.optional(),
+  /** the fix round's one reference, which every later step in the round takes in place of this payload */
+  fixRound: z.string().min(1).optional(),
+  /** the approved fix's commit message in the project's commit format */
+  commitMessage: z.string().min(1).optional(),
+  /** the committed head that holds the verified fix */
+  fixHeadSha: GitObjectIdSchema.optional(),
 });
 const DeliveryMemberResponsePayloadSchema = z.strictObject({
   ...DispositionPayloadSchema.shape,
@@ -379,7 +413,7 @@ const ConditionalAuthorityWithdrawalRefusalPayloadSchema = z.strictObject({
   reason: z.enum(["consumed", "superseded", "stale-current-set", "foreign-authority"]),
   detail: z.string().trim().min(1),
 });
-export const RespondEnvelopeSchema = z.union([
+const RespondEnvelopeVariants = z.union([
   envelopeVariant(
     "review-respond",
     "awaiting-approval",
@@ -387,6 +421,20 @@ export const RespondEnvelopeSchema = z.union([
     z.strictObject({
       operationId: IdentifierSchema,
       proposal: StandardProposedDispositionSetSchema,
+      ask: ReviewResponseAskSchema.optional(),
+      criteria: CriteriaResponseProposalSchema.optional(),
+      earlierCodePasses: z.array(EarlierCodePassSchema).min(1).optional(),
+      earlierFindings: z.array(ReviewEarlierFindingSchema).min(1).optional(),
+      /** the lane's findings an earlier look's approved response rejected, as the lane read projects them */
+      earlierRejections: z.array(ReviewLaneRejectionSchema).min(1).optional(),
+      closure: ReviewProposalClosureSchema.optional(),
+      stopOffer: ResponseOfferedReviewStopSchema.optional(),
+      stopPreview: ResponseStopPreviewSchema.optional(),
+      stopUnconfirmedCriteria: StopUnconfirmedCriteriaSchema.optional(),
+      stopUnavailable: z.strictObject({ condition: z.string().min(1), remedy: RemedySchema }).optional(),
+      postPublicationFixQuestions: z.array(ReviewFixQuestionSchema).min(1).optional(),
+      reviewCopyInDiff: ReviewCopyInDiffSchema.optional(),
+      refusedHostedCompletion: RefusedHostedCompletionSchema.optional(),
       supersession: z.strictObject({
         predecessorDispositionSetId: CanonicalDigestSchema,
         expectedFixPaths: z.array(z.string().trim().min(1)),
@@ -501,24 +549,8 @@ export const RespondEnvelopeSchema = z.union([
       conditionalPassAuthorizationId: CanonicalDigestSchema.optional(),
     }),
   ),
-  envelopeVariant(
-    "review-respond",
-    "errand-advanced",
-    "continue-review",
-    z.strictObject({
-      ...DispositionPayloadSchema.shape,
-      fixAuthorizationId: CanonicalDigestSchema,
-    }),
-  ),
-  envelopeVariant(
-    "review-respond",
-    "errand-current",
-    "continue-review",
-    z.strictObject({
-      ...DispositionPayloadSchema.shape,
-      fixAuthorizationId: CanonicalDigestSchema,
-    }),
-  ),
+  recordedFixVariant("singleton-advanced"), recordedFixVariant("singleton-current"),
+  recordedFixVariant("errand-advanced"), recordedFixVariant("errand-current"),
   envelopeVariant(
     "review-respond",
     "delivery-member-advanced",
@@ -549,6 +581,15 @@ export const RespondEnvelopeSchema = z.union([
     z.strictObject({ operationId: IdentifierSchema }),
   ),
 ]);
+export type RespondEnvelope = z.infer<typeof RespondEnvelopeVariants>;
+/** a head-bound vehicle's recorded fix, whose next look can name what follows its continuation or stands in for it */
+function recordedFixVariant<State extends "singleton-advanced" | "singleton-current" | "errand-advanced" | "errand-current">(state: State) {
+  return envelopeVariant("review-respond", state, "continue-review",
+    DispositionPayloadSchema.extend({ fixAuthorizationId: CanonicalDigestSchema })).extend({ retry: ReviewContinuationSchema.optional()
+    .describe("The step to run once the continuation's own is done, or in its place where the Owner declines that one") });
+}
+
+export const RespondEnvelopeSchema: z.ZodType<RespondEnvelope> = RespondEnvelopeVariants;
 
 const ReductionBasePayload = {
   ...CurrentOperationPayloadShape,
@@ -671,6 +712,7 @@ export const LocalResumeEnvelopeSchema = z.union([
 ]);
 
 export const ReviewCommandErrorEnvelopeSchema = z.union([
+  HostedRequestRefusalSchema,
   ReviewAdversarialUnsupportedEnvelopeSchema,
   ...ReviewCommandModeSchema.options
     .filter((mode) => mode !== "review-pre-publication")
@@ -687,10 +729,14 @@ export const ReviewCommandErrorEnvelopeSchema = z.union([
   // corrective guidance the checkpoint and merge verbs do.
   ...ReviewPrePublicationRefusalCodeSchema.options
     .filter((code) => code !== "scope-judgment-required" && code !== "store-refused"
-      && code !== "candidate-unexplained-delta")
+      && code !== "candidate-unexplained-delta" && code !== "review-closure-open")
     .map((code) => remedialErrorVariant("review-pre-publication", code)),
   remedialErrorVariant("review-pre-publication", "scope-judgment-required")
     .extend({ scopeMismatch: PrePublicationScopeMismatchSchema }),
+  // an open closure's remedy can ask the caller for input, and keeps its re-entry and a criteria finding's response beside it
+  remedialErrorVariant("review-pre-publication", "review-closure-open")
+    .extend({ remedy: ReviewContinuationSchema, closure: ReviewClosureSchema, retry: ReviewContinuationSchema.optional(),
+      findingsRemedy: ReviewContinuationSchema.optional() }),
   // A bounded decision carries its exact resolution selector; other unrecognized Candidates carry none.
   remedialErrorVariant("review-pre-publication", "candidate-unexplained-delta")
     .extend({ applicability: CandidateApplicabilityDecisionSelectionSchema.optional() }),
@@ -699,6 +745,8 @@ export const ReviewCommandErrorEnvelopeSchema = z.union([
   ...ReviewCommandModeSchema.options
     .filter((mode) => mode !== "review-pre-publication")
     .flatMap((mode) => (["invalid-input", "corrupt-state"] as const).map((code) => remedialErrorVariant(mode, code))),
+  // a hosted request whose launch needs its criteria marked again names the sizing and marks it adds
+  errorVariant("review-hosted-request", "invalid-input").extend({ remedy: ReviewContinuationSchema }),
 ]);
 
 function errorVariant<Mode extends ReviewCommandMode, Code extends ReviewPrePublicationRefusalCode>(
@@ -721,5 +769,3 @@ function remedialErrorVariant<Mode extends ReviewCommandMode, Code extends Revie
 ) {
   return errorVariant(mode, code).extend({ remedy: SpineRemedySchema });
 }
-
-export { registerReviewCommandEnvelopeSchemas } from "./review-command-envelope-registry.js";

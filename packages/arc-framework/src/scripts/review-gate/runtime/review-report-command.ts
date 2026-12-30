@@ -1,7 +1,8 @@
 /** write the findings report for a review that has no recorded result to answer */
-import { approvalQuestion, findingLabels, gradeCounts, orderReportEntries, renderFindingsEvidence, renderFindingsReport,
-  type ReportEntry, type ReportItem, type ReportStyle, type ReportTrend } from "../core/findings-report.js";
-import { leavesNextLook, type ReportedFinding, type ReviewLoopPosition, type ReviewReportEnvelope,
+import { approvalQuestion, findingLabels, gradeCounts, renderFindingsEvidence, renderFindingsReport, renderWriteUps,
+  type ReportTrend } from "../core/findings-report.js";
+import { reportedEntries, reportItem, sessionTextStyle } from "../core/reported-findings.js";
+import { leavesNextLook, type ReviewLoopPosition, type ReviewReportEnvelope,
   type ReviewReportRequest } from "../core/review-report-command-schema.js";
 import { materialCount } from "../policy/next-pass-facts.js";
 import { limitNote } from "./provisional-pass-assessment.js";
@@ -37,10 +38,8 @@ function nextLooks({ kind, pass, round = 0, passLimit }: ReviewLoopPosition): st
   return `${fixCheck}complete pass ${pass + 1}${pass < passLimit ? "" : ", which is over the limit"}`;
 }
 
-function decisionLines({ review, findings, recommendation, decisions = [] }: ReviewReportRequest): string[] {
-  if (recommendation === undefined) return decisions;
-  const next = leavesNextLook(review, findings) ? `After the fix: ${nextLooks(review)}. ` : "";
-  return [`${next}Recommended: ${recommendation}`, ...decisions];
+function decisionLines({ review, findings, decisions = [] }: ReviewReportRequest): string[] {
+  return leavesNextLook(review, findings) ? [`After the fix: ${nextLooks(review)}.`, ...decisions] : decisions;
 }
 
 /** the caller's counts for earlier looks, then this look's own, counted from its findings */
@@ -57,34 +56,30 @@ function trendText({ review, findings, trend }: ReviewReportRequest): ReportTren
   return { reading, series: looks.map(({ pass, counts }) => `${REVIEW_NAMES[review.kind][1]} pass ${pass}: ${counts.join(" → ")}`) };
 }
 
-function reportItem(finding: ReportedFinding): ReportItem & { findingId: string } {
-  return finding.sourceVerification === "verified" ? finding : { ...finding, verifiedSeverity: null };
-}
-
 /**
- * compose a findings report and its evidence from the session's own judgments, reading and storing nothing
+ * compose a findings report and its evidence from the session's own judgments, or only the write-ups it names, reading
+ * and storing nothing
  *
  * @param request - the review's position, its judged findings, and what the approver decides beside them
  */
 export function composeReviewReport(request: ReviewReportRequest): ReviewReportEnvelope {
   const { review, findings, releases = [] } = request;
   const labels = findingLabels(findings.map(({ findingId }, index) => ({ findingId, sourceOrdinal: index + 1 })));
-  const entries = orderReportEntries(findings.map((finding, index): ReportEntry => ({
-    label: labels.get(finding.findingId) ?? `F${index + 1}`,
-    item: reportItem(finding),
-    fails: finding.fails,
-    ...(finding.sourceVerification === "verified" ? { tag: finding.tag, trigger: finding.trigger } : {}),
-  })));
+  const entries = reportedEntries(findings, ({ findingId }, index) => labels.get(findingId) ?? `F${index + 1}`);
   const authorGraded = review.kind === "code" && (review.run === "author-self-review" || review.run === "author-run");
-  // the session wrote this text itself, so its Markdown is shown rather than escaped
-  const style: ReportStyle = { text: value => value, markdown: true, firstGrade: authorGraded ? "first graded" : "reviewer graded" };
+  const style = sessionTextStyle(authorGraded ? "first graded" : "reviewer graded");
+  const header = { schemaVersion: 1, mode: "review-report" } as const;
+  if (request.writeUps !== undefined) {
+    return { ...header, diagnostics: [], state: "write-ups-rendered", nextAction: "none",
+      payload: { writeUpText: renderWriteUps([{ entries, style }], request.writeUps) } };
+  }
   return {
-    schemaVersion: 1, diagnostics: [], mode: "review-report", state: "rendered", nextAction: "show-report",
+    ...header, diagnostics: [], state: "rendered", nextAction: "show-report",
     payload: {
       showReportWhole: SHOW_REPORT_WHOLE,
       dispositionReportText: renderFindingsReport({ entries, style,
         header: { title: positionText(review), details: gradeCounts(entries.map(({ item }) => item)) },
-        trend: trendText(request), decisions: decisionLines(request), closer: approvalQuestion(findings, releases) }),
+        trend: trendText(request), recommendation: request.recommendation, decisions: decisionLines(request), closer: approvalQuestion(findings, releases) }),
       dispositionEvidenceText: renderFindingsEvidence({ entries, style }),
     },
   };

@@ -26,7 +26,7 @@ describe("distinct no-input invocations", () => {
   });
 
   it("retains explicit TTY and one pipe signal for implicit machine payloads", () => {
-    expect(selectNoInputInvocations(entry("base merge"), "linux").map(({ signal }) => signal))
+    expect(selectNoInputInvocations(entry("review pre-publication"), "linux").map(({ signal }) => signal))
       .toEqual(["--no-input", "CI"]);
   });
 

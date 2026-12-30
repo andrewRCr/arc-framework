@@ -3,11 +3,15 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
+import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { localOutcome } from "../fixtures/review-outcome.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { createProjectIdentityReader } from "../../src/lib/store/project-identity.js";
+import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
+import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import type { Links } from "../../src/lib/store/links.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { formatErrandMergeResult } from "../../src/handlers/errand-merge.js";
@@ -20,6 +24,7 @@ import { createErrandMergeDependencies } from "../../src/scripts/integration/err
 import { ErrandMergeRequestSchema, mergeErrand } from "../../src/scripts/integration/errand-merge.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-record.js";
+import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 
@@ -159,7 +164,11 @@ async function errandLockFixture(
   await writeFile(join(cwd, ".arc/system/arc-config.yml"), "branch.base: main\nmerge.lock: draft\n");
   await exec("git", ["add", "."], { cwd });
   await exec("git", ["commit", "-m", "Configure readiness fixture"], { cwd });
+  await exec("git", ["push", "origin", "main"], { cwd });
   await exec("git", ["switch", "-c", branch], { cwd });
+  await writeFile(join(cwd, "repair.ts"), "export const repaired = true;\n");
+  await exec("git", ["add", "repair.ts"], { cwd });
+  await exec("git", ["commit", "-m", "Repair the Errand contribution"], { cwd });
   const head = (await exec("git", ["rev-parse", "HEAD"], { cwd })).stdout.trim();
   await h.reference.seedProject(projectId);
   const record = TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand", slug, claimId: "1".repeat(32),
@@ -182,11 +191,12 @@ async function errandLockFixture(
     headRef: branch, headSha: head });
   const request = MergeLockTransitionRequestSchema.parse({ schemaVersion: 1, treeRoot: cwd,
     target: { repository: "owner/repo", pullRequest: 42, headSha: head }, vehicle: { kind: "errand", slug } });
+  await writeFile(join(cwd, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", { flag: "a" });
   await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "test-user", createdAt: record.createdAt,
     createdFor: { kind: "errand", slug: record.slug, claimId: record.claimId }, provisioning: "ready" });
   const store = h.reference.store;
   const dependencies = createErrandMergeDependencies({ cwd, exec, identity: "test-user", slug, hostedRunner: runner, store });
-  return { cwd, record, primary, store, target, dependencies,
+  return { cwd, exec, record, primary, store, target, dependencies,
     release: () => root === "command" ? releaseMergeLock(request, defaultMergeLockPort(cwd, exec, runner, h.native))
       : dependencies.readCurrentIdentity().then(identity => dependencies.releaseLock(target, identity)) };
 }
@@ -220,12 +230,21 @@ it.each([
 
 type ErrandLockFixture = Awaited<ReturnType<typeof errandLockFixture>>;
 
-async function errandMergeAttempt({ target, dependencies }: ErrandLockFixture) {
+async function errandMergeAttempt({ cwd, exec, record, primary, store, target, dependencies }: ErrandLockFixture) {
   const request = ErrandMergeRequestSchema.parse({ schemaVersion: 1, identity: await dependencies.readCurrentIdentity(),
     approvedTarget: target, lane: "reviewed", mergeMethod: { method: "merge", policyFingerprint: `sha256:${"d".repeat(64)}` } });
   const holdLock = vi.fn(dependencies.holdLock);
   const mergePinned = vi.fn<typeof dependencies.mergePinned>().mockResolvedValue({ state: "merged", target, providerMergeId: "merge-42" });
-  const base = "b".repeat(40);
+  const reviewed = await deriveLocalReviewTarget({ cwd, exec, repositoryId: projectId, baseRef: target.baseRef });
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({ target: reviewed, outcome: "clean",
+    lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: record.claimId, headSha: reviewed.headSha },
+    authority: { authorIdentity: "test-user" },
+    vehicle: { kind: "errand", identity: record.slug, claimId: record.claimId },
+  }));
+  const owner = primary.reference.owner;
+  await createReviewOutcomePort(store, owner).create(outcome);
+  await seedLocalReviewLaunch(store, owner, outcome);
+  const base = reviewed.diffBaseSha;
   const merge = (releaseLock = dependencies.releaseLock) => mergeErrand(request, {
     ...dependencies, holdLock, mergePinned,
     releaseLock,
@@ -238,8 +257,7 @@ async function errandMergeAttempt({ target, dependencies }: ErrandLockFixture) {
     readFinalPlan: async () => ({ status: "available", target, baseOid: base, plan: { state: "proceed" },
       observation: { movement: "disjoint", integrationEvidenceComplete: true, feasibility: { state: "clean", base, head: target.headSha },
         admission: { state: "mergeable", repository: target.repository, changeRequest: target.pullRequest,
-          baseRef: target.baseRef, base, head: target.headSha } },
-      reviewApplicability: { verdict: "carries", residual: null, reason: "base-movement-disjoint", judgmentRequired: false } }),
+          baseRef: target.baseRef, base, head: target.headSha } } }),
   });
   return { request, merge, holdLock, mergePinned };
 }

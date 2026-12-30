@@ -349,6 +349,7 @@ export class LocalReviewResultReader implements ReviewResultReader {
       actorIdentity: hosted.actorIdentity,
       hostedTarget: hosted.target,
       requirement: hosted.requirement,
+      ...(sealed.completion?.kind === "refused-completion" ? { refusedCompletion: true as const } : {}),
       ...(sealed.coverageEvidence === undefined
         ? {}
         : { coverageEvidence: sealed.coverageEvidence }),

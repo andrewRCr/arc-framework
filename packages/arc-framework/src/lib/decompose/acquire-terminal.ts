@@ -3,6 +3,7 @@ import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
+import type { Store } from "../store/contract.js";
 import type { StoreRecord } from "../store/read.js";
 import type { DecomposeCohortObservation } from "./check-names.js";
 import type { DecomposeTerminalHome } from "./acquire-terminal-targets.js";
@@ -61,6 +62,8 @@ export async function acquireDecomposeTerminal(ctx: DecomposeContext, origin: st
   if (cohorts.status === "refused") return cohorts;
   const homes = await acquireDecomposeTerminalHomes(reading, map);
   if (homes.status === "refused") return homes;
+  const memberRecords = await acquireMemberRecords(store, members);
+  if (memberRecords.status === "refused") return memberRecords;
   const dependents: StoreRecord[] = [];
   for (const { uid } of acquired.result.edges.incoming) {
     const entry = acquired.result.incomingCandidates.find(candidate => candidate.reference.owner.type === "work-item"
@@ -70,8 +73,21 @@ export async function acquireDecomposeTerminal(ctx: DecomposeContext, origin: st
     if (record.status === "refused") return decomposeStoreRefusal(record.refusal);
     dependents.push(record.result);
   }
-  const inputs = [...acquired.result.records, ...members.flatMap(member => member.primary === null ? [] : [member.primary]),
+  const inputs = [...acquired.result.records, ...memberRecords.result,
     ...cohorts.result.map(cohort => cohort.record), ...homes.result.flatMap(home => home.records), ...dependents];
   const records = inputs.filter((record, index) => inputs.findIndex(other => sameReference(other.reference, record.reference)) === index);
   return { status: "ok", result: { map, storedCut, acquired: { ...acquired.result, storedMap }, members, cohorts: cohorts.result, homes: homes.result, dependents, records } };
+}
+
+/** read each open member's whole group, so an approval covers its specs even where no allocation targets them */
+async function acquireMemberRecords(store: Pick<Store, "read" | "list">,
+  members: readonly DecomposeTerminalMember[]): Promise<DecomposeResult<readonly StoreRecord[]>> {
+  const records: StoreRecord[] = [];
+  for (const { primary } of members) {
+    if (primary === null) continue;
+    const group = await acquireLifecycleRecords(store, primary.reference);
+    if (group.status === "refused") return decomposeStoreRefusal(group.refusal);
+    records.push(...group.result);
+  }
+  return { status: "ok", result: records };
 }

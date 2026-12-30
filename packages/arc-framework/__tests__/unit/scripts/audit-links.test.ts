@@ -49,6 +49,16 @@ describe("headingAnchors", () => {
     expect(anchors.has("legacy")).toBe(true);
   });
 
+  it("ignores inline and unterminated HTML comments", () => {
+    const markdown = [
+      'Text <!-- <a id="inline"></a> --> <a id="visible"></a>.',
+      "",
+      "<!--",
+      '<a name="unfinished"></a>',
+    ].join("\n");
+    expect([...headingAnchors(markdown)]).toEqual(["visible"]);
+  });
+
   it("ignores heading-like lines inside fenced code", () => {
     expect([...headingAnchors("```md\n# Not a heading\n```\n")]).toEqual([]);
   });
@@ -197,6 +207,23 @@ describe("auditLinks", () => {
     });
     expect(auditLinks([".arc/a/source.md"], io).diagnostics).toEqual([
       ".arc/a/source.md:1:5: missing anchor -> target.md#unknown-section",
+    ]);
+  });
+
+  it("reports comment-only fragments and resolves live anchors in the same HTML block", () => {
+    const io = fixtureIo({
+      ".arc/a/source.md": "[Commented](target.md#commented)\n[Live](target.md#live)\n",
+      ".arc/a/target.md": [
+        '<div title="<!--">',
+        '<a name="live"></a>',
+        "<!--",
+        '<a id="commented"></a>',
+        "-->",
+        "</div>",
+      ].join("\n"),
+    });
+    expect(auditLinks([".arc/a/source.md"], io).diagnostics).toEqual([
+      ".arc/a/source.md:1:1: missing anchor -> target.md#commented",
     ]);
   });
 

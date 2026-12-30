@@ -19,6 +19,7 @@
  * @module
  */
 import { createProjectionRemovalSlots } from "../lib/store/projection/removal-slots.js";
+import { cleanTerminalReview } from "./terminal-review-cleanup.js";
 import { runTeardownForOperand } from "./teardown-operand.js";
 import { quoteShellArgument } from "../lib/release/commit-message-retry.js";
 import { resolveSelfTeardownMode } from "../lib/config/self-teardown-mode.js";
@@ -26,7 +27,6 @@ import { handleTeardownHuskSweep } from "./teardown-husk-sweep.js";
 import type { UnboundMarkerClassification } from "../lib/locus/unbound-marker.js";
 import { handleStoreAbandon } from "./abandon-store.js";
 import { warnSpawnLock } from "./spawn-lock.js";
-
 
 import { collaborationCommandInputRegistrations, handleStoreResume } from "./lifecycle-collaboration.js";
 export { handlePause, handleHandover } from "./lifecycle-collaboration.js";
@@ -125,6 +125,7 @@ import {
 import { listParkedSlugs } from "../lib/work-unit/lifecycle-resolver.js";
 import { createNodeTeardownSelectionReader } from "../lib/work-unit/teardown-selection.js";
 import { createNodeTeardownWorktreeTransactionDriver } from "../lib/work-unit/teardown-worktree-transaction.js";
+import { requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
 import { spineRemedy } from "../scripts/integration/spine-refusal.js";
 import { CanonicalDigestSchema, PrioritySchema, SlugSchema, WorkClassSchema } from "../lib/kernel/index.js";
 import {
@@ -133,7 +134,7 @@ import {
 } from "../lib/command-input/interaction-context.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
 import {
-  buildExecutor,
+  buildExecutor, withPublicationReads,
   lifecycleFs,
   materializeActiveMetaPath,
   openDefaultStore,
@@ -338,6 +339,7 @@ export const PublishCommandInputSchema = z.object({
   action: z.string().trim().min(1).optional(),
   allowAdvisories: z.boolean().optional(),
   json: z.boolean().optional(),
+  criteriaResult: z.string().trim().min(1, "A criteria-result file path, or - for stdin.").optional(),
 }).strict();
 export const ReopenCommandInputSchema = OptionalLifecycleTargetSchema.extend({
   keepPr: z.boolean().optional(),
@@ -466,6 +468,7 @@ export const lifecycleCommandInputRegistrations = [
       "option.action": "action",
       "option.allow-advisories": "allowAdvisories",
       "option.json": "json",
+      "option.criteria-result": "criteriaResult",
     },
   },
   {
@@ -1187,11 +1190,26 @@ export async function handleMaterialize(
 // Phase move (publication entry) — `publish`
 // ---------------------------------------------------------------------------
 
+async function checkPublicationObjects(base: VerbBase, input: z.infer<typeof PublishCommandInputSchema>): Promise<boolean> {
+  try {
+    await requireUnreplacedGitObjects(base.io.exec, base.cwd, "publication");
+    return true;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const argv = ["arc", "publish", ...(input.slug === undefined ? [] : [input.slug]),
+      ...(input.action === undefined ? [] : ["--action", input.action]),
+      ...(input.allowAdvisories === true ? ["--allow-advisories"] : []), ...(input.json === true ? ["--json"] : [])];
+    refuseWithRemedy(detail, spineRemedy("Publication requires the original Git objects.", detail + " Run", argv), input.json);
+    return false;
+  }
+}
+
 /** Options for `arc publish`. */
 export interface PublishOptions {
   action?: string;
   allowAdvisories?: boolean;
   json?: boolean;
+  criteriaResult?: string;
 }
 
 /**
@@ -1216,14 +1234,14 @@ export async function handlePublish(
   );
   if (input === null) return;
   const base = await resolveVerbBase(context, input.json === true);
-  if (base === null) return;
+  if (base === null || !await checkPublicationObjects(base, input)) return;
 
-  const { executor } = await buildExecutor(base);
-  const bound = { ...base, store: executor.store };
-  const target = await resolvePublicationTarget(bound, "publish", input.slug, input.json === true);
-  if (target === null) return;
+  await withPublicationReads(base, context, input.json === true, async bound => {
+    const target = await resolvePublicationTarget(bound, "publish", input.slug, input.json === true);
+    if (target === null) return;
 
-  await publishCandidateWithReviewBoundary(bound, target.name, input, target.record, input.slug === undefined ? undefined : target.record?.reference);
+    await publishCandidateWithReviewBoundary(bound, target.name, input, target.record, input.slug === undefined ? undefined : target.record?.reference);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1511,6 +1529,7 @@ export async function handleArchive(
   }
   for (const warning of result.warnings) p.log.warn(warning);
   const lines = [`Design unit: ${target}`, `Archive:     ${result.destination.toDir}`];
+  if (result.published) lines.push(result.published);
   if (result.cohortSwept !== null) lines.push(`Cohort:      ${result.cohortSwept} (last member shipped)`);
   if (result.nestedParentSwept !== null) {
     lines.push(`Cohort:      ${result.nestedParentSwept} (nested parent — last member shipped)`);
@@ -1671,6 +1690,7 @@ export async function handleTeardown(
     warn: message => { p.log.warn(message); } })).value;
   const operational = branchArg === undefined && usesOffBranchState(base.store) ? await buildExecutor(base) : undefined;
   const teardownContext: TeardownContext = {
+    cleanReview: cleanTerminalReview,
     store: operational?.executor.store ?? store, projectionRemovalSlots, execInput: base.io.execInput,
     projectId: operational?.executor.projectId, locusPorts: operational?.executor.locusPorts,
     cwd: base.cwd, exec, indexFs: lifecycleFs,

@@ -79,6 +79,11 @@ const PRE_PUBLICATION_REMEDIES: Record<
     "Complete the pending review operation, then re-enter pre-publication",
     prePublicationResumeArgv(workUnit),
   ),
+  "review-closure-open": (workUnit) => spineRemedy(
+    "Pre-publication requires every look owed before publication to conclude.",
+    "Resolve the reported closure blockers, then re-enter pre-publication",
+    prePublicationResumeArgv(workUnit),
+  ),
   "scope-judgment-required": (workUnit) => spineRemedy(
     "The recorded review producer used a scope different from the selected lane scope.",
     "Supply an explicit per-lane scope judgment, then re-enter pre-publication",
@@ -249,10 +254,8 @@ export function prePublicationPendingReviewRefusal(
     : pending.request !== null
       ? ["arc", "review", "hosted", "await", "-"]
       : ["arc", "review", "status", "--work-unit", workUnit];
-  const requestDetail = pending.request === null
-    ? "The admitted request has no acknowledged handle yet."
-    : `Exact stdin request: ${JSON.stringify(pending.request)}.`;
-  const message = `The ${pending.lane} review operation ${pending.operationId} from ${pending.sourceId} is still in progress. ${requestDetail}`;
+  const missingHandle = pending.request === null ? " The admitted request has no acknowledged handle yet." : "";
+  const message = `The ${pending.lane} review operation ${pending.operationId} from ${pending.sourceId} is still in progress.${missingHandle}`;
   return ReviewCommandErrorEnvelopeSchema.parse({
     schemaVersion: 1,
     mode: "review-pre-publication",
@@ -262,6 +265,7 @@ export function prePublicationPendingReviewRefusal(
       "An admitted review is not completed policy evidence.",
       "Continue that exact operation, then re-enter pre-publication",
       argv,
+      pending.request ?? undefined,
     ),
   });
 }

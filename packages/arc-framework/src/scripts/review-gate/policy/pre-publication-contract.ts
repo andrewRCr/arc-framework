@@ -123,6 +123,7 @@ export interface PrePublicationCompositionDependencies {
     carriedBoundary?: ReviewIntegrationBoundary;
     subject: { lineage: LaneSubjectLineage; headSha: string; subjectDigest: CanonicalDigest | null };
   }): Promise<NativeOwnerAcceptedReviewTerminus | undefined>;
+  readHeadBoundStop?(headSha: string): Promise<NativeOwnerAcceptedReviewTerminus | undefined>;
   resolveExtraPassJudgment?(input: PrePublicationGrantContext): Promise<ReviewLaneJudgment | undefined>;
   recordedGrantMatches?(input: PrePublicationGrantContext): Promise<boolean>;
   readLaneProgress(

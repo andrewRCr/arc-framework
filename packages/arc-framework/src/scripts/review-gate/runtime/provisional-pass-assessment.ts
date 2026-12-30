@@ -3,16 +3,27 @@ import type { z } from "zod";
 import type { ProposedDispositionSet } from "../core/disposition-records.js";
 import type { ReviewResult } from "../core/review-result.js";
 import type { ReviewSeveritySchema } from "../core/review-primitives.js";
-import { fixesMaterialFinding } from "../core/review-convergence.js";
+import { countVerifiedMaterialFindings, fixesMaterialFinding, projectReviewLaneOffer } from "../core/review-convergence.js";
 import { ProvisionalPassAssessmentSchema, type ProvisionalFixConsequence } from "../core/provisional-pass-assessment.js";
 import type { NextPassFacts } from "../policy/next-pass-facts.js";
+import type { LaterReviewSource } from "../policy/review-source-eligibility.js";
 import { projectFixConsequence } from "./fix-consequence.js";
+import type { ReviewLaneRejection } from "../lane-read-schema.js";
 
 /** Repository facts used to predict the standard lane's position and possible fix check. */
 export interface ProvisionalStandardPassFacts {
   readonly facts: NextPassFacts;
   readonly chainAdequate: boolean;
   readonly delegatedAgentSelectable: boolean;
+  readonly completePassSources?: readonly string[];
+  readonly earlierMaterialFindings?: ReturnType<typeof countVerifiedMaterialFindings>;
+  /** the findings the lane's earlier looks' approved responses rejected */
+  readonly earlierRejections?: readonly ReviewLaneRejection[];
+  readonly fixReader?: LaterReviewSource;
+  /** whether a fix approved here follows publication: a pull request shows the reviewed head, or the design unit is published */
+  readonly published?: boolean;
+  /** whether the Owner took another complete pass before this look's ask, and it is still owed */
+  readonly passHeld?: true;
   readonly standardReviewOff: boolean;
 }
 
@@ -31,6 +42,7 @@ function fixConsequenceText(
 ): string {
   switch (consequence.kind) {
     case "no-fix":
+    case "accepted-stop":
       return "";
     case "lane-closes":
       return ` Approving a FIX moves the head without another standard complete pass.`;
@@ -61,6 +73,7 @@ function nextActivityText(
 ): string | null {
   switch (consequence.kind) {
     case "no-fix":
+    case "accepted-stop":
       return null;
     case "lane-closes":
       return "no further standard complete pass";
@@ -92,7 +105,8 @@ function proposedReviewSignal(proposal: ProposedDispositionSet) {
       maxConfirmedSeverity = finding.verifiedSeverity;
     }
   }
-  return { confirmedFindingCount, maxConfirmedSeverity, materialFix: fixesMaterialFinding(proposal.dispositionSet.findings) };
+  return { ...countVerifiedMaterialFindings(proposal.dispositionSet.findings), confirmedFindingCount, maxConfirmedSeverity,
+    materialFix: fixesMaterialFinding(proposal.dispositionSet.findings) };
 }
 
 function fixCheckRound(result: ReviewResult, facts: NextPassFacts): number {
@@ -116,19 +130,33 @@ function sourceText(result: ReviewResult): string {
 }
 
 /**
- * Mark a pass at or past the configured limit, where another pass needs an override; below it the limit goes unsaid,
- * since the reader configured it.
+ * mark a budget at or past the configured limit, where another complete pass needs an override
  */
 export function limitNote(pass: number, limit: number): string {
   return pass < limit ? "" : pass === limit ? " (limit reached)" : " (over limit)";
 }
 
 function standardPosition(result: ReviewResult, facts: NextPassFacts, ceiling: number): string {
-  const pass = facts.completePasses;
-  const note = limitNote(pass, ceiling);
-  if (result.admission.effectiveCoverage === "complete") return `pass ${pass}${note}`;
-  if (result.admission.effectiveCoverage === null) return `unproven coverage since pass ${pass}${note}`;
-  return `fix check, round ${fixCheckRound(result, facts)} since pass ${pass}${note}`;
+  const budget = `complete passes ${facts.completePasses} of ${ceiling}${limitNote(facts.completePasses, ceiling)}`;
+  if (result.admission.effectiveCoverage === "complete") return budget;
+  if (result.admission.effectiveCoverage === null) return `unproven coverage, ${budget}`;
+  return `fix check, round ${fixCheckRound(result, facts)}, ${budget}`;
+}
+
+function laneOffer({ result, standardFacts }: Parameters<typeof projectProvisionalPassAssessment>[0],
+  counts: { critical: number; major: number }, hasFix: boolean, atCeiling: boolean) {
+  const { completePassSources, fixReader, earlierMaterialFindings, chainAdequate } = standardFacts;
+  if (completePassSources === undefined) return undefined;
+  return projectReviewLaneOffer({
+    critical: counts.critical + (earlierMaterialFindings?.critical ?? 0),
+    major: counts.major + (earlierMaterialFindings?.major ?? 0),
+    sources: completePassSources, retrigger: result.requirement.retrigger,
+    localFixRead: (hasFix && fixReader?.kind === "local")
+      || (chainAdequate && result.kind === "attested-local"
+        && (result.admission.correctionScope?.requiredFindings.length ?? 0) > 0),
+    atCeiling, requiredHostedRead: hasFix && fixReader?.kind === "hosted",
+    refusedCompletion: result.kind === "hosted" ? result.refusedCompletion : undefined, passHeld: standardFacts.passHeld,
+  });
 }
 
 /** Project a proposal against repository-derived standard facts. */
@@ -139,9 +167,12 @@ export function projectProvisionalPassAssessment(input: {
   admittedLogicalPass: number;
   configuredMaxPasses: number;
   standardFacts: ProvisionalStandardPassFacts;
+  launched?: boolean;
+  hasCriteriaFixes?: boolean;
 }): z.infer<typeof ProvisionalPassAssessmentSchema> {
   const proposedSignal = proposedReviewSignal(input.proposal);
-  const { confirmedFindingCount, maxConfirmedSeverity, materialFix } = proposedSignal;
+  const { critical, major, ...signal } = proposedSignal;
+  const { confirmedFindingCount, maxConfirmedSeverity, materialFix } = signal;
   const ceilingPassCount = input.standardFacts.facts.completePasses;
   const capPosition = ceilingPassCount < input.configuredMaxPasses
     ? "below-ceiling" as const
@@ -156,28 +187,37 @@ export function projectProvisionalPassAssessment(input: {
     standardReviewOff: input.standardFacts.standardReviewOff,
     materialFix,
     belowCeiling: capPosition === "below-ceiling",
+    launched: input.launched,
+    fixReader: input.standardFacts.fixReader,
   });
+  const hasFix = fixConsequence.kind !== "no-fix" || input.hasCriteriaFixes === true;
+  const offer = laneOffer(input, { critical, major }, hasFix, capPosition !== "below-ceiling");
+  const { fixReader } = input.standardFacts;
   const potentialStopReason = fixConsequence.kind === "ceiling-decision" ? "cap-exhausted" as const : null;
   const severitySymbol = { minor: "🟡", major: "🟠", critical: "🔴" } as const;
   const signalText = maxConfirmedSeverity === null
     ? "No confirmed findings."
     : `${confirmedFindingCount} confirmed finding${confirmedFindingCount === 1 ? "" : "s"}, `
       + `highest ${severitySymbol[maxConfirmedSeverity]} ${maxConfirmedSeverity}.`;
-  const nextPass = `standard complete pass ${ceilingPassCount + 1}`;
-  const nextFixCheck = `fix check, round ${fixCheckRound(input.result, input.standardFacts.facts) + 1} since pass ${ceilingPassCount}`;
+  const nextPass = "another standard complete pass";
+  const nextFixCheck = `fix check, round ${fixCheckRound(input.result, input.standardFacts.facts) + 1}`;
   const belowCeiling = capPosition === "below-ceiling";
   const consequenceText = fixConsequenceText(fixConsequence, belowCeiling, nextPass, nextFixCheck);
   const position = standardPosition(input.result, input.standardFacts.facts, input.configuredMaxPasses);
   const reviewText = `Standard code review — ${position}, ${sourceText(input.result)}`;
+  const { recurrenceStops } = input.standardFacts.facts;
   return ProvisionalPassAssessmentSchema.parse({
+    ...(recurrenceStops?.length ? { recurrenceStops } : {}),
     status: "provisional",
     lane: input.lane,
     admittedLogicalPass: input.admittedLogicalPass,
     ceilingPassCount,
     configuredMaxPasses: input.configuredMaxPasses,
-    proposedSignal,
+    proposedSignal: signal,
+    ...(offer === undefined ? {} : { laneOffer: offer }),
     capPosition,
     fixConsequence,
+    ...(hasFix && fixReader !== undefined ? { fixReader } : {}),
     potentialStopReason,
     nextPassAuthority: "none",
     summaryText: `${reviewText}. ${signalText}${consequenceText}`,

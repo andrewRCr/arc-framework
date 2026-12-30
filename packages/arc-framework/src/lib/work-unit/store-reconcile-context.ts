@@ -148,7 +148,8 @@ function artifactAliasLookupTransitions(lookup: StoreResult<LookupResult>, slug:
 function artifactAliasCandidates(records: readonly StoreRecord[]): Set<string> {
   const candidates = new Set<string>();
   for (const record of records) {
-    for (const match of record.content.matchAll(/\b[a-z0-9]+(?:-[a-z0-9]+)*\b/gu)) candidates.add(match[0]);
+    // not \b, which counts the underscores around an emphasized name as part of the word
+    for (const match of record.content.matchAll(/(?<![A-Za-z0-9])[a-z0-9]+(?:-[a-z0-9]+)*(?![A-Za-z0-9])/gu)) candidates.add(match[0]);
     for (const match of record.content.matchAll(/[a-z]+-([a-z0-9]+(?:-[a-z0-9]+)*)\.md/gu)) {
       if (match[1] !== undefined) candidates.add(match[1]);
       if (match[0].startsWith("spec-") && match[1] !== undefined && /-(prd|rfc)$/u.test(match[1])) {

@@ -38,6 +38,17 @@ import { deriveReviewReadinessBinding } from "../../../src/lib/store/kinds/revie
 import { CandidatePublishReadyBoundaryV2Schema } from "../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import type { AttestContext } from "../../../src/lib/work-unit/verbs/attest.js";
 
+import { RepositoryDeliveryMemberLookup } from "../../../src/scripts/review-gate/hosts/local/delivery-member-lookup.js";
+import { RepositoryDeliveryPlanStore, RepositoryDeliveryStateStore } from "../../../src/lib/delivery/local-stores.js";
+import { deliveryStackPlanForWorkUnitFixture } from "../../fixtures/delivery-plan.js";
+
+function holdPrivateDeliveryPlan() {
+  const plan = deliveryStackPlanForWorkUnitFixture("foo");
+  vi.spyOn(RepositoryDeliveryMemberLookup.prototype, "resolveReservationRecords").mockResolvedValue({ status: "planned", plan });
+  vi.spyOn(RepositoryDeliveryPlanStore.prototype, "enumerateCurrentReadOnly").mockResolvedValue({ status: "ok", value: [plan] });
+  vi.spyOn(RepositoryDeliveryStateStore.prototype, "read").mockResolvedValue({ status: "ok", value: null });
+}
+
 const REPO_ROOT = resolve("/repo");
 const REPOS_ROOT = resolve("/repos");
 const PRIMARY_ROOT = join(REPOS_ROOT, "myrepo");
@@ -100,9 +111,17 @@ vi.mock("../../../src/lib/io-context.js", () => ({
 const storeBinding = vi.hoisted(() => ({ store: undefined as unknown }));
 vi.mock("../../../src/lib/store/create.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../src/lib/store/create.js")>();
+  const { createCommandStore } = await import("../../../src/lib/store/handle-sessions.js");
   type Created = ReturnType<typeof actual.createStore>;
-  return { ...actual, createStore: (...args: Parameters<typeof actual.createStore>): Created =>
-    (storeBinding.store as Created | undefined) ?? actual.createStore(...args) };
+  const bound = () => storeBinding.store as Created | undefined;
+  return {
+    ...actual,
+    createStore: (...args: Parameters<typeof actual.createStore>) => bound() ?? actual.createStore(...args),
+    createStoreHandle: (...args: Parameters<typeof actual.createStoreHandle>) => {
+      const store = bound();
+      return store === undefined ? actual.createStoreHandle(...args) : createCommandStore(store);
+    },
+  };
 });
 
 const mockReadConfigSettings = vi.fn();
@@ -337,6 +356,7 @@ const mockWriteSubmissionBoundary = vi.fn();
 vi.mock("../../../src/lib/store/kinds/review/integration-boundary/access.js", async (orig) => ({
   ...(await orig<typeof import("../../../src/lib/store/kinds/review/integration-boundary/access.js")>()),
   readSubmissionBoundaryVersioned: (...a: unknown[]) => mockReadSubmissionBoundaryVersioned(...a),
+  readStoredSubmissionBoundaryVersioned: (...a: unknown[]) => mockReadSubmissionBoundaryVersioned(...a),
   writeSubmissionBoundary: (...a: unknown[]) => mockWriteSubmissionBoundary(...a),
 }));
 
@@ -997,6 +1017,7 @@ describe("handleAbandon", () => {
 });
 
 describe("handlePublish", () => {
+  beforeEach(holdPrivateDeliveryPlan);
   it("binds publication to the current Candidate version and refreshes it on request", async () => {
     await handlePublish("foo", { action: "open the PR" });
     expect(mockRunPublish).toHaveBeenCalledTimes(1);
@@ -1387,6 +1408,7 @@ describe("handleReopen", () => {
 });
 
 describe("handleAttest", () => {
+  beforeEach(holdPrivateDeliveryPlan);
   // Attestation composes its boundary on either arm, then writes it beside the Candidate record and meta: the in-repo
   // arm one file at a time over schema-1 boundaries, the store in one batch over version-two ones. Cases over an
   // interrupted write sequence, or over a schema-1 boundary they supply, run on the in-repo implementation; the

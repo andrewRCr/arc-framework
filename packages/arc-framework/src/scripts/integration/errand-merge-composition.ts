@@ -6,17 +6,11 @@ import { createStore } from "../../lib/store/create.js";
 import { createDefaultStorePorts } from "../../lib/store/default-ports.js";
 import { readStoreTerminalBasis, storeTerminalAcquisitionRefusal, missingStoreTerminalSubject } from "../../lib/errand/store-terminal-basis.js";
 import {
-  BaseMovementObservationSchema,
-  composeEvidenceDelta,
-  reduceEvidenceApplicability,
-  type EvidenceOverlapObservation,
-} from "../../lib/evidence-applicability/index.js";
-import {
   createCurrentBaseDriftAdapters,
 } from "../../lib/base-drift/current-adapters.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { runBaseDrift } from "../../lib/git/base-distance.js";
-import type { BaseDriftResult, OverlapEvidence } from "../../lib/git/base-drift-types.js";
+import type { BaseDriftResult } from "../../lib/git/base-drift-types.js";
 import {
   observeGitMergeFeasibility,
   type GitExec,
@@ -32,6 +26,8 @@ import {
   type ChangeRequestResolutionPort,
 } from "../review-gate/change-request.js";
 import { createGitTreeReadFs } from "../review-gate/hosts/local/git-tree-fs.js";
+import { readReviewCheckoutErrandSelection } from "../review-gate/hosts/local/review-errand.js";
+import { readActReviewClosure } from "../review-gate/runtime/review-closure.js";
 import { createGhChangeRequestMergeObservationPort } from
   "../review-gate/hosts/github/merge-observation.js";
 import { GhMergeLockPort } from "../review-gate/hosts/github/merge-lock.js";
@@ -52,26 +48,13 @@ import {
   finalBaseMovementUnavailableDetail,
 } from "./merge-composition.js";
 import { IntegrationBindingChangedError, type IntegrationMergeTarget } from "./merge.js";
+import { observeHostRunTrees } from "./checkpoint-host-runs.js";
 import type {
   ErrandMergeDependencies,
   ErrandMergeFinalPlan,
 } from "./errand-merge.js";
 
-/**
- * Read drift overlap evidence into the observation the applicability delta carries.
- *
- * Both unions state the same four readings, and this assignment is where that agreement is proved. The delta
- * validates what it is handed strictly, so a reading one side gains alone would otherwise reach it as an
- * unrecognized status and throw at the parse; here it fails at the compiler instead.
- *
- * @param overlap - Drift overlap evidence as the authoritative reading produced it.
- * @returns The equivalent observation, under the same status the reading established.
- */
-function observeDriftOverlap(overlap: OverlapEvidence): EvidenceOverlapObservation {
-  return overlap;
-}
-
-/** Reduce one complete Errand terminal observation through the shared applicability and movement planners. */
+/** reduce one exact Errand terminal observation to a movement plan */
 export function composeErrandFinalPlan(input: {
   readonly drift: Pick<
     BaseDriftResult,
@@ -95,28 +78,6 @@ export function composeErrandFinalPlan(input: {
         : "The final authoritative base movement could not be established.",
     };
   }
-  const coordinates = {
-    repository: input.target.repository,
-    changeRequest: input.target.pullRequest,
-    base: input.drift.baseOid,
-    head: input.target.headSha,
-  };
-  const baseMovement = BaseMovementObservationSchema.parse({
-    coordinates,
-    overlap: observeDriftOverlap(input.drift.overlap),
-    merge: input.feasibility,
-  });
-  const hostAdmission = input.admission.state === "mergeable"
-    ? { state: "mergeable" as const, coordinates }
-    : {
-        state: input.admission.state,
-        coordinates,
-        detail: input.admission.detail,
-      };
-  const reviewApplicability = reduceEvidenceApplicability(
-    composeEvidenceDelta({ cause: "base-movement", observation: baseMovement, hostAdmission }),
-    "review-clearance",
-  );
   const observation = CheckpointMovementObservationSchema.parse({
     movement: input.drift.movement,
     ...checkpointMovementCause(input.drift.overlap.status),
@@ -130,7 +91,6 @@ export function composeErrandFinalPlan(input: {
     baseOid: input.drift.baseOid,
     observation,
     plan: composeCheckpointMovementPlan(observation),
-    reviewApplicability,
   };
 }
 
@@ -204,6 +164,7 @@ export function createErrandMergeDependencies(input: {
   readonly hostedRunner?: HostedProcessRunner;
   readonly changeRequestPort?: ChangeRequestResolutionPort;
   readonly store?: Store;
+  readonly reads?: import("../review-gate/runtime/command-reads.js").ReviewCheckoutReads;
   readonly projectId?: () => Promise<string>;
 }): ErrandMergeDependencies {
   const slug = SlugSchema.parse(input.slug);
@@ -214,14 +175,14 @@ export function createErrandMergeDependencies(input: {
     cwd: input.cwd,
     exec: input.exec,
     store,
-    projectId,
+    projectId, reads: input.reads,
     workUnit: slug,
     hostedRunner: runner,
-    // An Errand records no landing link, so its merged read needs no exact merge identity.
-    confirmMergeIdentity: false,
+    // Errand cleanup requires an exact landing even where the store writes no landing link
+    confirmMergeIdentity: true,
     ...(input.changeRequestPort === undefined ? {} : { changeRequestPort: input.changeRequestPort }),
   });
-  const rawExec = createRawGitExec(input.cwd);
+  const rawExec = input.reads?.rawExec() ?? createRawGitExec(input.cwd);
   const treatment = createCurrentBaseDriftAdapters(input.exec, store);
   const mergeObservationPort = createGhChangeRequestMergeObservationPort(runner);
   const lockPort = (errand?: CurrentErrandMergeIdentity) => new GhMergeLockPort(
@@ -250,6 +211,17 @@ export function createErrandMergeDependencies(input: {
   });
 
   return {
+    readClosure: async (identity, target, baseTipSha) => {
+      if (!store.capabilities.stateOffBranch) return undefined;
+      const selected = await readReviewCheckoutErrandSelection({ ...input, store });
+      if (selected?.record.claimId !== identity.claimId || selected.record.branch !== identity.branch) {
+        throw new IntegrationBindingChangedError("identity", "Restore the approved Errand claim in its owning checkout, then retry.");
+      }
+      return readActReviewClosure({ ...input, store, owner: selected.workItem, repositoryId: await projectId(), baseTipSha, act: "merge",
+        expectsCodeRead: true, expectedHeadSha: target.headSha,
+        subject: { lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: identity.claimId, headSha: target.headSha },
+          headSha: target.headSha, subjectDigest: null } });
+    },
     readCurrentIdentity: async () => {
       const config = await readConfigSettings(input.cwd);
       const frame = await runDerivedLocusStateProbe({
@@ -262,12 +234,10 @@ export function createErrandMergeDependencies(input: {
       });
       return selectCurrentErrandMergeIdentity(frame, slug, store);
     },
-    readMerged: async (target) => ({
-      merged: (await common.readMerged(target)).merged,
-      providerMergeId: null,
-    }),
+    readMerged: target => common.readMerged(target),
     refreshTarget: (target) => common.refreshTarget(target),
-    observeChecks: (target) => common.observeChecks(target),
+    observeChecks: (target) => common.observeChecks(target, false),
+    observeHostRuns: (headSha, checks) => observeHostRunTrees({ exec: input.exec, cwd: input.cwd, headSha, checks }),
     resolveMergeMethod: async (repository) => common.resolveMergeMethod(repository, "non-delivery"),
     readFinalPlan: async (target, admissionOverride) => {
       const config = await readConfigSettings(input.cwd);

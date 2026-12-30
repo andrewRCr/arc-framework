@@ -29,6 +29,21 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(?!(?:Read|Grep|Glob|ToolSearch)$)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.arc/system/.internal/harness-hooks/common/pre-tool-use-hold.mjs"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

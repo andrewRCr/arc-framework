@@ -3,6 +3,7 @@
  */
 
 import { runWithMachineOutput } from "../machine-output-scope.js";
+import { runWithResultOutput } from "../result-output-scope.js";
 
 /** How a command-local `--yes` spelling participates in authority. */
 export type YesSignal = "absent" | "compatibility" | "authority";
@@ -25,6 +26,7 @@ export interface PromptStreams {
 
 /** Resolved command interaction and affirmative-authority contract. */
 export interface InteractionContext {
+  readonly reviewReads?: import("../../scripts/review-gate/runtime/command-reads.js").ReviewCommandReads;
   readonly interaction: "allowed" | "forbidden";
   /** Raw CI/stream capability, independent from explicit no-input and machine modes. */
   readonly terminal: "interactive" | "non-interactive";
@@ -46,6 +48,7 @@ function isCiEnvironment(): boolean {
 
 /** Commander surface needed to resolve inherited and command-local options. */
 export interface InteractionCommand {
+  reviewReads?: InteractionContext["reviewReads"];
   readonly opts: () => Readonly<Record<string, unknown>>;
   readonly optsWithGlobals: () => Readonly<Record<string, unknown>>;
 }
@@ -53,6 +56,8 @@ export interface InteractionCommand {
 /** Command-owned declarations that affect interaction resolution. */
 export interface CommandInteractionPolicy {
   readonly machineReadable?: boolean | ((options: Readonly<Record<string, unknown>>) => boolean);
+  /** the command's result reads first as text, and its `--json` option prints the JSON result instead */
+  readonly readsFirst?: boolean;
   readonly yes?: Exclude<YesSignal, "absent"> | "none";
   readonly environment?: {
     readonly ci: boolean;
@@ -157,7 +162,8 @@ export function resolveCommandInteractionContext(
  * Wrap a Commander action so command code receives one pre-resolved interaction context.
  *
  * A machine-readable invocation runs its action in a machine-output scope, so terminal presentation goes to stderr
- * and stdout carries only the command's document.
+ * and stdout carries only the command's document. A command whose result reads first runs in a result-output scope
+ * that its `--json` option selects.
  *
  * @param policy - Command-owned interaction declarations.
  * @param action - Command adapter invoked with context followed by Commander values.
@@ -171,7 +177,23 @@ export function withInteractionContext<Args extends readonly unknown[], Result>(
     const command = args.at(-1) as InteractionCommand | undefined;
     if (command === undefined) throw new TypeError("Interaction action requires a Commander action command");
     const context = resolveCommandInteractionContext(command, policy);
-    const run = (): Result => action(context, ...args.slice(0, -1) as unknown as Args);
+    const act = (): Result => action({ ...context, reviewReads: command.reviewReads }, ...args.slice(0, -1) as unknown as Args);
+    const run = policy.readsFirst === true
+      ? () => runWithResultOutput(command.opts().json === true ? "json" : "reading", act) : act;
     return context.machineReadable ? runWithMachineOutput(run) : run();
   };
+}
+
+
+/** Bind the selected CLI checkout so projection and its action share command-owned Git facts */
+export async function bindReviewCommandCheckout(command: InteractionCommand, checkout: string, machineReadable: boolean):
+Promise<{ store: import("../store/contract.js").Store; exec: import("../git/exec.js").GitExec }> {
+  const [{ ReviewCommandReads }, { createGitExec }] = await Promise.all([
+    import("../../scripts/review-gate/runtime/command-reads.js"), import("../io-context.js"),
+  ]);
+  const policy = resolveCommandInteractionContext(command, { machineReadable });
+  const reads = new ReviewCommandReads(createGitExec(policy.subprocess));
+  command.reviewReads = reads;
+  const binding = reads.forCheckout(checkout);
+  return { store: binding.live, exec: binding.exec };
 }

@@ -1,10 +1,12 @@
 /** Positive Errand identity and exact-head lane progress for review status. */
 
+import { attemptsObligationLevel, boundObligationLevel, type ObligationLevelBind } from "./status-obligation-level.js";
 import { sameOwner } from "../../lib/store/identity.js";
-import { matchingOrdinaryErrand, readStoredStatusErrandSelection, type ErrandStatusSelection } from "./status-errand-selection.js";
+import { matchingOrdinaryErrand, projectErrandHostedAwait, readFirstErrandStatus, readStoredStatusErrandSelection,
+  type ErrandStatusSelection } from "./status-errand-selection.js";
 import { rethrowNativeRefusal } from "../../lib/store/native-refusal.js";
 import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
-import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationOptions } from "./runtime/invocation.js";
+import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationContext } from "./runtime/invocation.js";
 import { createReviewCompositionContext } from "./runtime/composition-context.js";
 import { currentErrandDiffBase } from "./runtime/errand-review-target.js";
 import { errandPolicyGrants, readErrandStatusPassGrants, type NativeAutomaticGrants } from "./runtime/native-errand-grants.js";
@@ -39,16 +41,19 @@ import { confirmReviewCorrectionLeg, deriveReviewNextPassContext } from "./polic
 import { GitObjectIdSchema, type ReviewTarget } from "./core/gate-contract-v2-schema.js";
 import type { ReviewResult } from "./core/review-result.js";
 import type { LaneProgressState } from "./core/operation-state-schema.js";
+import type { LaunchedReviewPassProgress } from "./core/review-pass-allocation.js";
 import type { ChangeRequestCandidate } from "./change-request.js";
-import { HostedProviderIdSchema } from "./hosted/request.js";
-import { errandReviewContinuationDecision } from "./errand-review-continuation.js";
+import { errandHostedRequestObligation, errandReviewContinuationDecision, projectStandardReview } from "./errand-review-continuation.js";
 import type { ReviewNextPassContext } from "./policy/review-next-pass-schema.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "./policy/standard-review.js";
 import { parseReviewSourceIds, resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
 import { projectReviewPolicyAttempt } from "./policy/review-policy-driver.js";
-import type {
-  ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope,
-} from "./policy/review-policy-driver.js";
+import { compareStandingReviewEvidence } from "./runtime/standing-review-comparison.js";
+import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
+import { errandReviewBranchAtHead as branchAtHead, readErrandDifferenceRoute } from "./runtime/errand-act-closure.js";
+import { projectStatusClosure, readAcceptedStopStatus, readStatusClosure } from "./status-singleton.js";
+import { producerReviewTerms } from "./runtime/owed-complete-pass.js";
+import type { ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope } from "./policy/review-policy-driver.js";
 import { projectGitReviewContributionApplicability } from "./policy/git-review-contribution-applicability.js";
 import { ReviewContributionApplicabilitySelectorSchema } from "./policy/review-contribution-applicability.js";
 import {
@@ -59,8 +64,7 @@ import { confirmErrandFixResponseApplicability } from "./policy/local-review-cov
 import {
   type IncrementalPredecessorApplicability,
 } from "./policy/incremental-coverage-basis.js";
-import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
-import type { RoutedReviewObligation } from "./status.js";
+import { blockedStatusRead, type RoutedReviewObligation } from "./status.js";
 import {
   BaseMovementObservationSchema, classifyPathTreatment, composeEvidenceDelta, reduceEvidenceApplicability,
   type BaseMovementObservation,
@@ -73,6 +77,8 @@ interface ExactErrandStatusTarget {
 }
 
 type OrdinaryErrand = Extract<TransientIdentityRecord, { kind: "errand"; purpose: "errand" }>;
+type ErrandStatusCandidate = Pick<ChangeRequestCandidate, "baseRefName" | "url">
+  & Partial<Pick<ChangeRequestCandidate, "headRefOid">>;
 /** The identity fields that bind review producers to one Errand claim. */
 interface ErrandClaim {
   readonly slug: string;
@@ -89,25 +95,6 @@ interface ErrandPolicyTarget {
 
 function blocked(detail: string): RoutedReviewObligation {
   return { state: "blocked", detail };
-}
-
-async function branchAtHead(
-  exec: GitExec,
-  branch: string,
-  remote: string,
-  headSha: string,
-): Promise<boolean> {
-  for (const ref of [`refs/remotes/${remote}/${branch}`, `refs/heads/${branch}`]) {
-    try {
-      const { stdout } = await exec("git", ["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`]);
-      if (stdout.trim() === headSha) return true;
-    } catch {
-      // Either ref may be absent; an exact local branch may outpace remote tracking.
-    }
-  }
-  const remoteRef = `refs/heads/${branch}`;
-  const { stdout } = await exec("git", ["ls-remote", "--heads", remote, remoteRef]);
-  return stdout.trim() === `${headSha}\t${remoteRef}`;
 }
 
 async function isAncestor(exec: GitExec, ancestor: string, descendant: string): Promise<boolean> {
@@ -149,7 +136,8 @@ async function reviewCoversCurrentBase(
   ).verdict === "carries";
 }
 
-async function selectErrandStatus(input: ReviewInvocationInput, identity: string, exec: GitExec,
+/** read the ordinary Errand claim from the selected status backend */
+export async function selectErrandStatus(input: ReviewInvocationInput, identity: string, exec: GitExec,
   target: ExactErrandStatusTarget): Promise<ErrandStatusSelection> {
   if (input.store?.capabilities.stateOffBranch === true) return readStoredStatusErrandSelection(input.store, identity, target);
   const snapshot = await readTransientIdentitySnapshot({ exec, identity });
@@ -158,6 +146,26 @@ async function selectErrandStatus(input: ReviewInvocationInput, identity: string
     return { kind: "blocked", detail: "The transient identity needed to select the review vehicle is unreadable." };
   }
   return matchingOrdinaryErrand([...snapshot.records.values()], target);
+}
+
+async function matchesAwaitingErrandStatus(input: {
+  readonly exec: GitExec;
+  readonly record: Extract<OrdinaryErrand, { state: "awaiting-merge" }>;
+  readonly target: ExactErrandStatusTarget;
+  readonly changeRequestCandidate?: ErrandStatusCandidate;
+  readonly remote?: string;
+}): Promise<boolean> {
+  const { exec, record, target, changeRequestCandidate: candidate } = input;
+  if (candidate === undefined) return false;
+  const configured = await resolveChangeRequestLifecycleConfiguration(exec, candidate.baseRefName, input.remote ?? "origin");
+  const retained = record.changeRequest;
+  return configured !== null && retained.baseRef === candidate.baseRefName
+    && retained.hostRef.toLowerCase() === configured.hostRef.toLowerCase()
+    && retained.hostRef.toLowerCase() === new URL(candidate.url).hostname.toLowerCase()
+    && retained.repositoryRef.toLowerCase() === configured.repositoryRef.toLowerCase()
+    && (retained.headSha === target.headSha || (candidate.headRefOid === target.headSha
+      && await isAncestor((command, args, options) => exec(command, args, { ...options, objectAccess: "local-only" }),
+        retained.headSha, target.headSha)));
 }
 
 function localProducerBelongsToErrand(result: Extract<ReviewResult, { kind: "attested-local" }>, errand: ErrandClaim): boolean {
@@ -275,15 +283,6 @@ async function confirmErrandCorrectionPredecessor(input: {
   });
 }
 
-function projectStandardReview(result: ReviewResult): StandardReviewObligationProjection {
-  const requirement = result.requirement;
-  return {
-    obligation: requirement.obligation, reasons: requirement.reasons,
-    rubricVersion: requirement.rubricVersion, rubricDigest: requirement.rubricDigest,
-    retrigger: requirement.retrigger, count: requirement.count,
-  };
-}
-
 /**
  * Select the claim's latest completed review at an earlier head: the pass a correction review of this head follows.
  *
@@ -355,7 +354,7 @@ async function resolveErrandLaneAtHead(input: {
   readonly cwd: string;
   readonly exec: GitExec;
   readonly publisher: RepositoryGitCommonStatePublisher;
-  readonly store: Pick<ReviewOperationStateStore, "readOperation">;
+  readonly store: Pick<ReviewOperationStateStore, "readOperation" | "nativeFacts">;
   readonly resultReader: ReviewResultReader;
   readonly errand: OrdinaryErrand;
   readonly policyTarget: ErrandPolicyTarget;
@@ -367,7 +366,8 @@ async function resolveErrandLaneAtHead(input: {
   readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
   readonly sourceId?: string;
   readonly automaticGrants?: NativeAutomaticGrants;
-}): Promise<ReviewResolveEnvelope> {
+  readonly progressThroughRefusal?: LaunchedReviewPassProgress;
+}): Promise<{ policy: ReviewResolveEnvelope; completePasses: number; ceiling: number }> {
   const { store, terminal, result, policyTarget } = input;
   const settings = (await readConfigSettings(input.cwd)).settings;
   const configured = resolveConfiguredLanePolicy({
@@ -376,8 +376,11 @@ async function resolveErrandLaneAtHead(input: {
   });
   const requirement = result.requirement;
   const dispositionStore = input.dispositionStore;
+  const launched = input.progressThroughRefusal ?? await store.nativeFacts?.readLaunchedPassProgress?.(result.producerId);
+  const completedPasses = launched?.completedPasses ?? input.completedPasses;
   const nextPassContext = await deriveReviewNextPassContext({
-    completePasses: input.completePasses, completedPasses: input.completedPasses,
+    completePasses: launched?.completePasses ?? input.completePasses, completedPasses,
+    predecessorLogicalPass: launched === undefined ? undefined : terminal.logicalPass,
     predecessor: result, currentTarget: result.target, currentLineage: result.admission.lineage,
     rangeProof: { cwd: input.cwd, exec: input.exec },
     deltaAdmission: { sources: configured.sources, surface: "open-pr-errand" },
@@ -387,7 +390,7 @@ async function resolveErrandLaneAtHead(input: {
       cwd: input.cwd, exec: input.exec, predecessor, current, store, dispositionStore, errand: input.errand,
     }),
   });
-  return resolveEvidenceBoundReviewPolicyContinuation({
+  const policy = await resolveEvidenceBoundReviewPolicyContinuation({
     ...(input.sourceId === undefined ? {} : { invocation: { mode: "force" as const, sourceId: input.sourceId } }),
     schemaVersion: 1,
     target: policyTarget,
@@ -401,7 +404,7 @@ async function resolveErrandLaneAtHead(input: {
       retrigger: requirement.retrigger,
       count: requirement.count,
     },
-    completedPasses: input.completedPasses,
+    completedPasses,
     attempts: [projectReviewPolicyAttempt(terminal)],
     // with review off there is no further pass for a grant to authorize
     ...(configured.sources.length === 0 ? {} : errandPolicyGrants(input, nextPassContext.incremental !== null)),
@@ -412,7 +415,10 @@ async function resolveErrandLaneAtHead(input: {
     sources: [terminal.sourceId, ...configured.sources.filter((source) => source !== terminal.sourceId)],
     selectionSources: configured.sources,
     maxPasses: configured.maxPasses,
+    ...(input.additionalPassAuthorization?.basis === undefined ? {} : { heldAdditionalPass: true as const }),
     nextPassContext,
+    passNumbers: launched === undefined ? undefined : { next: launched.next, terminal: terminal.logicalPass },
+    completedTerminalPasses: launched?.completedPasses,
     resultReader: input.resultReader,
     dispositionStore,
     readResponsePerformance: (producer) => readLaneResponsePerformance(store, producer),
@@ -421,15 +427,14 @@ async function resolveErrandLaneAtHead(input: {
     }),
     confirmTarget: (target) => Promise.resolve(target),
   });
+  return { policy, completePasses: nextPassContext.completePasses, ceiling: configured.maxPasses };
 }
 
 /**
- * Carry a settled earlier head's standard review onto a head that reconciled it with its base.
+ * carry a settled earlier head's standard review onto a head that reconciled it with its base
  *
- * Every fact must hold: the earlier head's lane converged; the current head reapplies that reviewed contribution
- * unchanged over its own diff base; the base movement the reconcile absorbed either avoids the reviewed paths or
- * merges with the reviewed change without a substantive conflict; and no movement since overlaps the reviewed
- * paths. The earlier result keeps its own head; only this status reports the carry.
+ * The off-branch store supplies a positive standing comparison. Repository-file state supplies its contribution
+ * and base proof. The earlier result keeps its own head.
  *
  * @returns A settled obligation naming the carried head and proof, or null when any fact is unproved.
  */
@@ -452,17 +457,38 @@ async function readCarriedErrandReview(input: {
   readonly currentBaseOid: string;
   readonly currentBaseRef: string | undefined;
   readonly baseMovement: BaseMovementObservation | null | undefined;
+  readonly proofKind: "comparison" | "in-repo";
 }): Promise<RoutedReviewObligation | null> {
-  const { exec, result, target, pullRequest } = input;
+  const { result, target, pullRequest } = input;
   const priorHead = input.prior.headSha;
   const priorProgress = await readLaneProgress(input.store, {
     lane: "standard", repositoryId: input.repositoryId, headSha: priorHead,
     lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: input.errand.claimId, headSha: priorHead },
   });
-  const terminal = priorProgress.status === "recorded" ? priorProgress.attempts.at(-1) : undefined;
+  const terminal = priorProgress.status !== "recorded" ? undefined
+    : input.proofKind === "comparison" ? priorProgress.attempts.find(attempt => attempt.attemptId === input.prior.attemptId)
+      : priorProgress.attempts.at(-1);
   if (terminal?.attemptId !== input.prior.attemptId
     || (terminal.outcome !== "clean" && terminal.outcome !== "settled-findings")
     || !completesCurrentRubric(terminal, pullRequest)) return null;
+  const proof = input.proofKind === "comparison" ? "comparison" : await readLegacyCarryProof(input, terminal.sourceId);
+  if (proof === null) return null;
+  const { policy } = await resolveErrandLaneAtHead({
+    cwd: input.cwd, exec: input.exec, publisher: input.publisher, store: input.store, resultReader: input.resultReader,
+    dispositionStore: input.dispositionStore,
+    errand: input.errand, policyTarget: { repository: target.repository, pullRequest, headSha: priorHead },
+    completedPasses: input.completedPasses, completePasses: input.completePasses, terminal, result,
+  });
+  return policy.state !== "pass-complete" ? null : {
+    state: "settled",
+    detail: `The standard review of ${priorHead} carries to this head by ${proof}.`,
+    ...(input.proofKind === "comparison" ? { comparison: { kind: "carries" as const } } : {}),
+  };
+}
+
+async function readLegacyCarryProof(input: Parameters<typeof readCarriedErrandReview>[0], sourceId: string): Promise<string | null> {
+  const { exec, result, target, pullRequest } = input;
+  const priorHead = input.prior.headSha;
   const diffBase = await resolveSoleMergeBase({
     exec, leftRevision: target.headSha, rightRevision: input.currentBaseOid,
   });
@@ -472,7 +498,7 @@ async function readCarriedErrandReview(input: {
     // Origin preserves the host's owner casing; selectors carry the canonical lowercase form.
     repository: target.repository.toLowerCase(), pullRequest, lane: "standard",
     // The lane's source, not a local evaluator's identity, which admits a wider grammar.
-    sourceId: terminal.sourceId, priorAttemptId: result.producerId,
+    sourceId, priorAttemptId: result.producerId,
     priorHead, currentHead: target.headSha,
     priorBase: result.target.diffBaseSha, currentBase: diffBase.mergeBase,
   });
@@ -505,22 +531,20 @@ async function readCarriedErrandReview(input: {
       input.currentBaseOid, input.currentBaseRef, { ...context, baseMovement: input.baseMovement ?? null })) {
     return null;
   }
-  const policy = await resolveErrandLaneAtHead({
-    cwd: input.cwd, exec: input.exec, publisher: input.publisher, store: input.store, resultReader: input.resultReader,
-    dispositionStore: input.dispositionStore,
-    errand: input.errand, policyTarget: { repository: target.repository, pullRequest, headSha: priorHead },
-    completedPasses: input.completedPasses, completePasses: input.completePasses, terminal, result,
-  });
-  return policy.state !== "pass-complete" ? null : {
-    state: "settled",
-    detail: `The standard review of ${priorHead} carries to this head by ${contribution.proof}: it reapplies `
-      + "that reviewed change, and no base movement conflicts with it.",
-  };
+  return contribution.proof;
+}
+
+type ErrandStandingReview = Awaited<ReturnType<typeof compareStandingReviewEvidence>>;
+
+function errandCarryProofKind(invocation: ReviewInvocationContext, standing?: ErrandStandingReview) {
+  if (standing?.comparison.kind === "carries") return "comparison";
+  return invocation.store.capabilities.stateOffBranch ? undefined : "in-repo";
 }
 
 /** Carry one claim's spent passes into the status of a new, unreviewed head. */
-async function readUnreviewedErrandHead(input: {
-  readonly invocation?: ReviewInvocationOptions;
+async function readUnreviewedErrandHead(input: ErrandHostedLaunchRoute & {
+  readonly invocation: ReviewInvocationContext;
+  readonly selectOwner?: NonNullable<Awaited<ReturnType<typeof readErrandStatusPassGrants>>["selectOwner"]>;
   readonly dispositionStore: ApprovedDispositionRecordReader;
   cwd: string;
   exec: GitExec;
@@ -539,17 +563,22 @@ async function readUnreviewedErrandHead(input: {
   additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
   readonly sourceId?: string;
   readonly automaticGrants?: NativeAutomaticGrants;
+  readonly standing?: ErrandStandingReview;
 }): Promise<RoutedReviewObligation> {
   const { store, repositoryId, errand, target, completedPasses } = input;
-  const owner = await readLaneProgressOwner(store, {
+  const raw = await readLaneProgressOwner(store, {
     lane: "standard", repositoryId, headSha: target.headSha,
     lineage: { kind: "head-bound", vehicleKind: "errand",
       vehicleIdentity: errand.claimId, headSha: target.headSha },
   });
+  const owner = raw === null ? null : input.selectOwner?.(raw) ?? raw;
   if (owner === null || owner.completedPasses !== completedPasses) {
     return blocked("The Errand's cumulative review progress is unavailable.");
   }
-  const historical = selectErrandCorrectionPredecessor(owner.attempts, target.headSha);
+  const credited = input.standing?.credited;
+  const historical = credited !== undefined && input.standing?.comparison.kind === "carries"
+    ? owner.attempts.find(attempt => attempt.attemptId === credited.attemptId) ?? null
+    : selectErrandCorrectionPredecessor(owner.attempts, target.headSha);
   if (historical === null) return blocked("The Errand's completed review producer is unavailable.");
   const pendingSettlement = pendingHostedSettlement(historical);
   if (pendingSettlement !== null) return projectHostedSettlementRefusal(pendingSettlement);
@@ -575,18 +604,21 @@ async function readUnreviewedErrandHead(input: {
     || !await producerBelongsToErrand(result, store, errand)) {
     return blocked("The Errand's completed review producer does not match its claim.");
   }
-  // A requested additional pass asks about this head's own review, which a carry would hide.
-  if (input.currentBaseOid !== undefined && input.additionalPassAuthorization === undefined) {
+  // an additional pass needs the current head's own read
+  const proofKind = errandCarryProofKind(input.invocation, input.standing);
+  if (input.currentBaseOid !== undefined && input.additionalPassAuthorization === undefined && proofKind !== undefined) {
     const carried = await readCarriedErrandReview({
       dispositionStore: input.dispositionStore,
       cwd: input.cwd, exec: input.exec, rawExec: input.rawExec, publisher: input.publisher, store, resultReader,
       repositoryId, errand, target, pullRequest: input.pullRequest, completedPasses,
       completePasses: countCompleteLogicalPasses(owner.attempts), prior: historical, result,
       currentBaseOid: input.currentBaseOid, currentBaseRef: input.currentBaseRef, baseMovement: input.baseMovement,
+      proofKind,
     });
     if (carried !== null) return carried;
   }
   return nextErrandPassObligation({
+    invocation: input.invocation, localCodeReaderUnavailable: input.localCodeReaderUnavailable,
     automaticGrants: input.automaticGrants,
     dispositionStore: input.dispositionStore,
     cwd: input.cwd, exec: input.exec, publisher: input.publisher, store, resultReader, errand, policyTarget, configured, result, completedPasses,
@@ -598,13 +630,31 @@ async function readUnreviewedErrandHead(input: {
   });
 }
 
+function projectUnreviewedErrandComparison(continuation: RoutedReviewObligation, selectCorrectionSource: boolean,
+  comparison: ErrandStandingReview["comparison"] | undefined): RoutedReviewObligation {
+  if (selectCorrectionSource && continuation.state === "approval-required" && "scope" in continuation && continuation.scope === "errand") {
+    return { ...continuation, comparison };
+  }
+  return continuation.state === "review-required" && (selectCorrectionSource || comparison?.kind === "none")
+    ? { ...continuation, comparison } : continuation;
+}
+
+async function currentErrandReadCarries(input: ReviewInvocationContext & Parameters<typeof reviewCoversCurrentBase>[4] & {
+  currentBaseOid?: string; changeRequestCandidate?: ErrandStatusCandidate;
+}, exec: GitExec, reviewed: Parameters<typeof reviewCoversCurrentBase>[1],
+  comparison: ErrandStandingReview["comparison"] | undefined): Promise<boolean> {
+  if (comparison?.kind === "carries") return true;
+  return !input.store.capabilities.stateOffBranch
+    && reviewCoversCurrentBase(exec, reviewed, input.currentBaseOid, input.changeRequestCandidate?.baseRefName, input);
+}
+
 /** Report the next standard-review pass an unreviewed Errand head needs within the claim's pass ceiling. */
-async function nextErrandPassObligation(input: {
+async function nextErrandPassObligation(input: ErrandHostedLaunchRoute & {
   readonly dispositionStore: ApprovedDispositionRecordReader;
   readonly cwd: string;
   readonly exec: GitExec;
   readonly publisher: RepositoryGitCommonStatePublisher;
-  readonly store: Pick<ReviewOperationStateStore, "readOperation">;
+  readonly store: Pick<ReviewOperationStateStore, "readOperation" | "nativeFacts">;
   readonly resultReader: ReviewResultReader;
   readonly errand: ErrandClaim;
   readonly policyTarget: ErrandPolicyTarget;
@@ -619,14 +669,17 @@ async function nextErrandPassObligation(input: {
   readonly statusTarget: ExactErrandStatusTarget;
   readonly automaticGrants?: NativeAutomaticGrants;
 }): Promise<RoutedReviewObligation> {
-  const { store, configured, completedPasses } = input;
+  const { store, configured } = input;
+  const launched = await store.nativeFacts?.readLaunchedPassProgress?.(input.result.producerId);
+  const completedPasses = launched?.completedPasses ?? input.completedPasses;
+  const completePasses = launched?.completePasses ?? input.completePasses;
   const dispositionStore = input.dispositionStore;
   const currentTarget = input.currentBase === null ? null : createReviewTarget({
     schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
     repositoryId: input.result.repositoryId, ...input.currentBase,
   });
   const nextPassContext = await deriveReviewNextPassContext({
-    completePasses: input.completePasses, completedPasses: input.completedPasses,
+    completePasses, completedPasses, predecessorLogicalPass: launched?.terminal,
     predecessor: input.result, currentTarget, currentLineage: input.result.admission.lineage,
     rangeProof: { cwd: input.cwd, exec: input.exec },
     deltaAdmission: { sources: configured.sources, surface: "open-pr-errand" },
@@ -644,7 +697,10 @@ async function nextErrandPassObligation(input: {
     ...errandPolicyGrants(input, chosenCoverage !== "complete" && nextPassContext.incremental !== null),
   }, { terminalResponsePerformed: false }, {
     sources: configured.sources,
-    maxPasses: configured.maxPasses, nextPassContext, chosenCoverage, resultReader: input.resultReader,
+    maxPasses: configured.maxPasses, nextPassContext, chosenCoverage,
+    ...(input.additionalPassAuthorization?.basis === undefined ? {} : { heldAdditionalPass: true as const }),
+    passNumbers: launched === undefined ? undefined : { next: launched.next }, resultReader: input.resultReader,
+    completedTerminalPasses: launched?.completedPasses,
     dispositionStore,
     readResponsePerformance: (producer) => readLaneResponsePerformance(store, producer),
     confirmTarget: (current) => Promise.resolve(current),
@@ -654,7 +710,7 @@ async function nextErrandPassObligation(input: {
   const refusal = projectReviewDriverRefusal({ policy, route: { kind: "target", target: input.statusTarget },
     allowOwnerStop: true });
   if (refusal !== null) return refusal;
-  const count = `${input.completePasses} of ${configured.maxPasses} configured complete standard-review passes`;
+  const count = `${completePasses} of ${configured.maxPasses} configured complete standard-review passes`;
   if (policy.state === "approval-required") {
     return { state: "approval-required", scope: "errand",
       detail: `This Errand claim has used ${count}; another complete pass needs an exact one-pass Owner override.`,
@@ -666,11 +722,12 @@ async function nextErrandPassObligation(input: {
   }
   const detail = `This Errand claim has used ${count}; the new head still requires review.`;
   if (policy.state === "ready" && policy.nextAction === "hosted-request") {
-    const obligation = errandHostedRequestObligation({ ...input, sourceId: policy.payload.sourceId, detail });
+    const { sourceId } = policy.payload;
+    const obligation = await errandHostedRequestObligation({ ...input, sourceId, detail });
     return !("action" in obligation) || !await headMovedPastSettledReview(input, nextPassContext.convergence)
       ? obligation
       : errandContinuationObligation({ detail, reviewedHeadSha: input.result.target.headSha,
-        completePasses: input.completePasses, maxPasses: configured.maxPasses, hostedAction: obligation.action });
+        completePasses, maxPasses: configured.maxPasses, hostedAction: obligation.action });
   }
   return policy.state === "ready" && policy.nextAction === "local-prepare"
     ? errandLocalReviewObligation(detail)
@@ -712,42 +769,22 @@ function errandLocalReviewObligation(detail: string): RoutedReviewObligation {
     + "arc review local prepare -; local prepare offers the admissible coverage." };
 }
 
-/** Offer the exact complete hosted request admitted by the next-pass rule. */
-function errandHostedRequestObligation(input: {
-  readonly policyTarget: ErrandPolicyTarget;
-  readonly result: ReviewResult;
-  readonly sourceId: string;
-  readonly detail: string;
-  readonly ceilingOverride?: ReviewCeilingOverride;
-  readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
-}): RoutedReviewObligation {
-  const provider = HostedProviderIdSchema.safeParse(input.sourceId);
-  if (!provider.success) return { state: "review-required", detail: input.detail };
-  return {
-    state: "review-required", scope: "errand",
-    detail: `${input.detail} The next hosted pass reviews complete coverage.`,
-    action: {
-      schemaVersion: 1, target: input.policyTarget, provider: provider.data, coverage: "complete",
-      vehicle: { kind: "errand", standardReview: projectStandardReview(input.result) },
-      ...(input.ceilingOverride === undefined ? {} : { ceilingOverride: input.ceilingOverride }),
-      ...(input.additionalPassAuthorization === undefined ? {}
-        : { additionalPassAuthorization: input.additionalPassAuthorization }),
-    },
-  };
-}
+type ErrandHostedLaunchRoute = {
+  readonly invocation: ReviewInvocationInput;
+  readonly localCodeReaderUnavailable?: true;
+};
 
 type ErrandRoutedObligationInput = ReviewInvocationInput & {
   readonly rawExec: RawGitExec;
   readonly target: ExactErrandStatusTarget;
   readonly pullRequest: number;
   readonly remote?: string;
-  readonly changeRequestCandidate?: Pick<ChangeRequestCandidate, "baseRefName" | "url">;
+  readonly changeRequestCandidate?: ErrandStatusCandidate;
   readonly currentBaseOid?: string;
   readonly baseMovement?: BaseMovementObservation | null;
-  readonly ceilingOverride?: ReviewCeilingOverride;
-  readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
-  readonly sourceId?: string;
-};
+} & Pick<Parameters<typeof readErrandStatusPassGrants>[0], "ceilingOverride" | "additionalPassAuthorization">
+  // the bind receives the level the terms of the Errand's recorded review set, where they owe review
+  & { readonly sourceId?: string; readonly localCodeReaderUnavailable?: true; readonly bindObligationLevel?: ObligationLevelBind };
 
 /**
  * read an Errand's standard-review obligation once a strict identity matches the target branch, or null when none claims
@@ -756,13 +793,12 @@ type ErrandRoutedObligationInput = ReviewInvocationInput & {
 export async function readErrandRoutedObligation(options: ErrandRoutedObligationInput): Promise<RoutedReviewObligation | null> {
   const obligation = await readClaimedErrandObligation(options);
   if (obligation?.state !== "review-required" && obligation?.state !== "approval-required") return obligation;
-  const { settings } = await readConfigSettings(options.cwd);
-  const key = "review.standard_sources";
+  if ("awaitAction" in obligation) return obligation;
   // a malformed list is not an off value, so it leaves the obligation standing
-  const sources = getArcConfigField(key).schema.safeParse(settings[key]);
-  return sources.success && parseReviewSourceIds(sources.data).length === 0
-    ? { state: "settled", detail: "Standard review is off because review.standard_sources is empty." }
-    : obligation;
+  const sources = getArcConfigField("review.standard_sources").schema.safeParse(
+    (await readConfigSettings(options.cwd)).settings["review.standard_sources"]);
+  if (!sources.success || parseReviewSourceIds(sources.data).length !== 0) return obligation;
+  return { state: "settled", detail: "Standard review is off because review.standard_sources is empty." };
 }
 
 async function readClaimedErrandObligation(options: ErrandRoutedObligationInput): Promise<RoutedReviewObligation | null> {
@@ -772,27 +808,15 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
   const exec: GitExec = (command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd });
   let errandSelected = false;
   try {
-    const identity = await resolveIdentity({ exec });
+    const identity = await (input.reads?.identity() ?? resolveIdentity({ exec }));
     if (identity === null) return null;
     const selected = await selectErrandStatus(input, identity, exec, input.target);
     if (selected.kind === "none") return null;
-    if (selected.kind === "blocked") return blocked(selected.detail);
+    if (selected.kind === "blocked") return blockedStatusRead(selected.detail, input);
     errandSelected = true;
-    if (selected.record.state === "awaiting-merge") {
-      const candidate = input.changeRequestCandidate;
-      const configured = candidate === undefined ? null : await resolveChangeRequestLifecycleConfiguration(
-        exec,
-        candidate.baseRefName,
-        input.remote ?? "origin",
-      );
-      const retained = selected.record.changeRequest;
-      if (candidate === undefined || configured === null
-        || retained.baseRef !== candidate.baseRefName
-        || retained.hostRef.toLowerCase() !== configured.hostRef.toLowerCase()
-        || retained.hostRef.toLowerCase() !== new URL(candidate.url).hostname.toLowerCase()
-        || retained.repositoryRef.toLowerCase() !== configured.repositoryRef.toLowerCase()) {
-        return blocked("The Errand identity's change request does not match the exact target.");
-      }
+    if (selected.record.state === "awaiting-merge"
+      && !await matchesAwaitingErrandStatus({ ...input, exec, record: selected.record })) {
+      return blocked("The Errand identity's change request does not match the exact target.");
     }
     if (!await branchAtHead(exec, input.target.headRef, input.remote ?? "origin", input.target.headSha)) {
       return blocked("The Errand identity's branch does not match the exact review head.");
@@ -807,22 +831,43 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     const store = family.ports.inFlight;
     const dispositionStore = family.ports.dispositions;
     const failure = await readReviewStatusPassFailure({ ...input, operationStore: store, repositoryId,
-      headSha: input.target.headSha, route: { kind: "target", target: input.target },
+      headSha: input.target.headSha, baseTipSha: input.currentBaseOid, route: { kind: "target", target: input.target },
       lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: selected.record.claimId, headSha: input.target.headSha } });
     if (failure !== null) return failure;
-    const { progress, grants } = await readErrandStatusPassGrants({ ...input, exec,
+    const open = await readUnconfiguredErrandStatus({ ...input, exec, repositoryId });
+    if (open !== undefined && !("openLook" in open && open.openLook.kind === "code-read-pending")) return open;
+    const { progress, grants, selectOwner } = await readErrandStatusPassGrants({ ...input, exec,
       operationStore: store, repositoryId, claimId: selected.record.claimId });
-    if (progress.status === "unrecorded") {
-      return { state: "review-required", detail: "No standard review is recorded for this Errand head." };
-    }
-    if (progress.attempts.length === 0 && progress.completedPasses > 0) {
+    if (progress.status === "recorded") input.bindObligationLevel?.(attemptsObligationLevel(progress.attempts));
+    const intervention = projectErrandHostedAwait(input, repositoryId, selected.record, progress) ?? open;
+    if (intervention !== undefined) return intervention;
+    const stop = await readErrandAcceptedStopStatus({ ...input, exec, owner: selected.workItem, repositoryId });
+    if (stop !== undefined && grants.additionalPassAuthorization?.basis === undefined) return stop;
+    const standing = family.mode === "stored" && selected.workItem !== undefined
+      ? await compareStandingReviewEvidence({ ...input, exec, store: input.store, owner: selected.workItem, repositoryId,
+        outcomes: family.ports.outcomes, currentHeadSha: input.target.headSha, baseTipSha: input.currentBaseOid, treatmentContext: {} })
+      : undefined;
+    const comparison = standing?.comparison;
+    const actComparison = grants.additionalPassAuthorization === undefined ? comparison : undefined;
+    const selectCorrectionSource = (actComparison?.kind === "difference" || actComparison?.kind === "conflicted-reapplication")
+      && input.sourceId !== undefined && progress.status === "recorded" && progress.attempts.length === 0
+      && progress.completedPasses > 0;
+    const comparisonRoute = await routeErrandComparison({ ...input, ...grants, exec, comparison: actComparison, selectCorrectionSource,
+      standardReview: standing?.credited === undefined ? undefined : producerReviewTerms(standing.credited) });
+    if (comparisonRoute !== undefined) return comparisonRoute;
+    if (progress.status === "unrecorded") return await readFirstErrandStatus(input, comparison);
+    if ((progress.attempts.length === 0 && progress.completedPasses > 0)
+      || (actComparison?.kind === "carries" && standing?.credited?.target.headSha !== input.target.headSha)) {
       const continuation = await readUnreviewedErrandHead({
         automaticGrants: grants.automaticGrants,
+        selectOwner,
         invocation: input,
         dispositionStore,
         cwd: input.cwd, exec, rawExec: input.rawExec, publisher, store, repositoryId, errand: selected.record,
         target: input.target, pullRequest: input.pullRequest, sourceId: input.sourceId,
+        localCodeReaderUnavailable: input.localCodeReaderUnavailable,
         completedPasses: progress.completedPasses,
+        standing,
         ...(input.currentBaseOid === undefined ? {} : { currentBaseOid: input.currentBaseOid }),
         ...(input.changeRequestCandidate === undefined ? {}
           : { currentBaseRef: input.changeRequestCandidate.baseRefName }),
@@ -831,8 +876,9 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
         ...(grants.additionalPassAuthorization === undefined ? {}
           : { additionalPassAuthorization: grants.additionalPassAuthorization }),
       });
+      const obligation = projectUnreviewedErrandComparison(continuation, selectCorrectionSource, comparison);
       return await branchAtHead(exec, input.target.headRef, input.remote ?? "origin", input.target.headSha)
-        ? continuation
+        ? obligation
         : blocked("The Errand identity's branch moved during review status composition.");
     }
     let latest: { readonly attempt: LanePolicyAttempt; readonly complete: boolean } | null = null;
@@ -861,13 +907,7 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
         latest = {
           attempt,
           complete: completesCurrentRubric(attempt, input.pullRequest)
-            && await reviewCoversCurrentBase(
-              exec,
-              hosted.reviewTarget,
-              input.currentBaseOid,
-              input.changeRequestCandidate?.baseRefName,
-              input,
-            ),
+            && await currentErrandReadCarries(input, exec, hosted.reviewTarget, comparison),
         };
       } else if (hosted !== undefined) {
         if (attempt.outcome === "clean" || attempt.outcome === "findings"
@@ -889,24 +929,24 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
         latest = {
           attempt,
           complete: completesCurrentRubric(attempt, input.pullRequest)
-            && await reviewCoversCurrentBase(
-              exec,
-              attempt.local.target,
-              input.currentBaseOid,
-              input.changeRequestCandidate?.baseRefName,
-              input,
-            ),
+            && await currentErrandReadCarries(input, exec, attempt.local.target, comparison),
         };
       } else {
         latest = { attempt, complete: false };
       }
     }
     if (!currentClaimAttempt && obsoleteClaimDetail !== null) return blocked(obsoleteClaimDetail);
-    if (latest === null || !latest.complete || progress.completedPasses === 0
-      || (latest.attempt.outcome !== "clean" && latest.attempt.outcome !== "settled-findings")) {
-      return { state: "review-required", detail: "The exact Errand standard-review lane is not settled." };
+    const refused = latest?.attempt.hosted?.sealedResult?.completion?.kind === "refused-completion";
+    if (latest === null || progress.completedPasses === 0
+      || (!refused && (!latest.complete || (latest.attempt.outcome !== "clean" && latest.attempt.outcome !== "settled-findings")))) {
+      return { state: "review-required", detail: "The exact Errand standard-review lane is not settled.", comparison };
     }
-    const terminal = latest.attempt;
+    const basis = grants.additionalPassAuthorization?.basis;
+    const heldPredecessor = refused && grants.additionalPassAuthorization !== undefined
+      ? progress.attempts.find(attempt => attempt.attemptId === (basis?.kind === "producer" ? basis.producerId
+        : grants.additionalPassAuthorization?.precedingProducerId))
+      : undefined;
+    const terminal = heldPredecessor ?? latest.attempt;
     const resultReader = createRepositoryReviewResultReader(publisher, input);
     const result = await resultReader.readResult(terminal.attemptId);
     if (result.admission.lineage.kind !== "head-bound"
@@ -915,13 +955,29 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
       || result.target.headSha !== input.target.headSha) {
       return blocked("The terminal review producer does not match the exact Errand claim and head.");
     }
-    const policy = await resolveErrandLaneAtHead({
+    input.bindObligationLevel?.(boundObligationLevel(result.requirement.obligation));
+    if (refused && heldPredecessor === undefined) {
+      const settlement = pendingHostedSettlement(terminal);
+      if (settlement !== null) return projectHostedSettlementRefusal(settlement);
+      const settings = (await readConfigSettings(input.cwd)).settings;
+      const baseRef = input.changeRequestCandidate?.baseRefName;
+      return await nextErrandPassObligation({ ...input, ...grants, invocation: input, store, resultReader, dispositionStore, result, publisher,
+        errand: selected.record, policyTarget: { repository: input.target.repository, pullRequest: input.pullRequest,
+          headSha: input.target.headSha }, statusTarget: input.target,
+        configured: resolveConfiguredLanePolicy({ lane: "standard", settings }),
+        completedPasses: progress.completedPasses, completePasses: progress.completePasses,
+        currentBase: await currentErrandDiffBase(exec, input.target.headSha, input.currentBaseOid, baseRef),
+      });
+    }
+    const { policy, completePasses, ceiling } = await resolveErrandLaneAtHead({
       automaticGrants: grants.automaticGrants,
       dispositionStore,
       cwd: input.cwd, exec, publisher, store, resultReader, errand: selected.record, sourceId: input.sourceId,
       policyTarget: { repository: input.target.repository, pullRequest: input.pullRequest,
         headSha: input.target.headSha },
       completedPasses: progress.completedPasses, completePasses: progress.completePasses, terminal, result,
+      progressThroughRefusal: heldPredecessor === undefined ? undefined
+        : await store.nativeFacts?.readLaunchedPassProgress?.(latest.attempt.attemptId),
       ...(grants.ceilingOverride === undefined ? {} : { ceilingOverride: grants.ceilingOverride }),
       ...(grants.additionalPassAuthorization === undefined ? {}
         : { additionalPassAuthorization: grants.additionalPassAuthorization }),
@@ -933,9 +989,9 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
       allowOwnerStop: true });
     if (refusal !== null) return refusal;
     if (policy.state === "approval-required") {
+      const count = `This Errand claim has used ${completePasses} of ${ceiling} complete standard-review passes. `;
       return { state: "approval-required", scope: "errand",
-        detail: `This Errand claim has used ${progress.completePasses} complete standard-review passes; `
-          + "another complete pass needs an exact one-pass Owner override.",
+        detail: `${count}Another complete pass needs an exact one-pass Owner override.`,
         consequence: policy.payload.consequence };
     }
     if (policy.state === "invalid-override") {
@@ -943,20 +999,84 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     }
     const detail = `The exact Errand standard-review lane requires ${policy.state}/${policy.nextAction}.`;
     if (policy.state === "ready" && policy.nextAction === "hosted-request") {
-      return errandHostedRequestObligation({ result, policyTarget: { repository: input.target.repository,
-        pullRequest: input.pullRequest, headSha: input.target.headSha }, sourceId: policy.payload.sourceId, detail,
+      const { sourceId } = policy.payload;
+      return await errandHostedRequestObligation({ sourceId, detail, result, invocation: input,
+        localCodeReaderUnavailable: input.localCodeReaderUnavailable,
+        policyTarget: { repository: input.target.repository, pullRequest: input.pullRequest, headSha: input.target.headSha },
         ceilingOverride: grants.ceilingOverride, additionalPassAuthorization: grants.additionalPassAuthorization });
     }
     if (policy.state === "ready" && policy.nextAction === "local-prepare") return errandLocalReviewObligation(detail);
     return policy.state === "pass-complete"
-      ? { state: "settled", detail: "The exact Errand standard-review lane is settled by verified convergence." }
-      : {
-        state: "review-required",
-        detail,
-      };
+      ? { state: "settled", detail: "The exact Errand standard-review lane is settled by verified convergence.",
+        ...(comparison?.kind === "carries" ? { comparison } : {}) }
+      : { state: "review-required", detail };
   } catch (error) {
     if (errandSelected && error instanceof FrontlineReviewWorkError) error.vehicle ??= "Errand";
     rethrowNativeRefusal(error);
-    return blocked(error instanceof Error ? error.message : String(error));
+    return blockedStatusRead(error, input);
   }
+}
+
+async function readUnconfiguredErrandStatus(input: ErrandRoutedObligationInput & ReviewInvocationContext & {
+  repositoryId: string;
+}): Promise<RoutedReviewObligation | undefined> {
+  const { workItem: owner, target: { headSha, headRef }, store, repositoryId } = input;
+  if (owner === undefined || !store.capabilities.stateOffBranch) return undefined;
+  const { settings } = await readConfigSettings(input.cwd);
+  if (settings["branch.protection"] !== "full" || resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length > 0) return undefined;
+  const stopComparison = await readAcceptedStopComparison({ ...input, owner, headSha, baseTipSha: input.currentBaseOid });
+  const closure = await readStatusClosure({ ...input, owner, headSha, stopComparison, hasPullRequest: true,
+    ownerAccepted: stopComparison?.acceptedStop.kind === "holds" });
+  const [blocker] = closure.blockers;
+  if (blocker === undefined) return undefined;
+  const confirm = () => branchAtHead(input.exec, headRef, input.remote ?? "origin", headSha);
+  if (!await (input.reads?.withLiveObjects(confirm) ?? confirm())) return blocked("The Errand identity's branch moved during review status composition.");
+  const accepted = await projectAcceptedStopStatus({ ...input, owner, repositoryId }, stopComparison);
+  return projectStatusClosure(blocker, accepted ?? { state: "settled", detail: "Standard review is off." }, "errand");
+}
+
+async function readErrandAcceptedStopStatus(input: ReviewInvocationInput & {
+  store: NonNullable<ReviewInvocationInput["store"]>;
+  owner?: ReviewInvocationInput["workItem"]; repositoryId: string; target: ExactErrandStatusTarget;
+  currentBaseOid?: string; changeRequestCandidate?: ErrandStatusCandidate; remote?: string;
+}): Promise<RoutedReviewObligation | undefined> {
+  if (input.owner === undefined || !input.store.capabilities.stateOffBranch) return undefined;
+  const { target, owner } = input;
+  const stop = await readAcceptedStopComparison({ ...input, owner, headSha: target.headSha,
+    baseTipSha: input.currentBaseOid, baseRef: input.changeRequestCandidate?.baseRefName });
+  if (stop === undefined) return undefined;
+  if (!await branchAtHead(input.exec, target.headRef, input.remote ?? "origin", target.headSha)) {
+    return blocked("The Errand identity's branch moved during review status composition.");
+  }
+  const { acceptedStop, comparison } = stop;
+  if (comparison.kind === "carries") return readAcceptedStopStatus({ ...input, owner, headSha: target.headSha }, stop, "errand");
+  return projectErrandComparisonRefusal(comparison, acceptedStop);
+}
+
+function projectErrandComparisonRefusal(
+  comparison: Exclude<Awaited<ReturnType<typeof compareStandingReviewEvidence>>["comparison"], { kind: "carries" | "none" }>,
+  acceptedStop?: NonNullable<Awaited<ReturnType<typeof readAcceptedStopComparison>>>["acceptedStop"],
+): RoutedReviewObligation {
+  if (comparison.kind === "could-not-run") return {
+    state: "blocked", detail: `${comparison.detail} ${comparison.recovery.remedy}`, comparison, acceptedStop,
+  };
+  if (comparison.kind === "reconcile-first") return {
+    state: "blocked", detail: `${comparison.detail} ${comparison.remedy}`, comparison, acceptedStop,
+  };
+  return { state: "review-required", comparison, acceptedStop, detail: acceptedStop?.kind === "ended"
+    ? "The difference from the accepted stop needs review." : "The difference from the last read needs review." };
+}
+
+async function routeErrandComparison(input: ReviewInvocationInput & ReviewInvocationContext & {
+  comparison?: ErrandStandingReview["comparison"]; target: ExactErrandStatusTarget; pullRequest: number;
+  standardReview?: Parameters<typeof readErrandDifferenceRoute>[0]["standardReview"];
+  ceilingOverride?: ReviewCeilingOverride;
+  selectCorrectionSource: boolean; remote?: string; sourceId?: string; localCodeReaderUnavailable?: true;
+}): Promise<RoutedReviewObligation | undefined> {
+  const { comparison } = input;
+  if (comparison === undefined || comparison.kind === "carries" || comparison.kind === "none") return undefined;
+  const route = await readErrandDifferenceRoute({ ...input, comparison });
+  if (route === undefined && input.selectCorrectionSource) return undefined;
+  return await branchAtHead(input.exec, input.target.headRef, input.remote ?? "origin", input.target.headSha)
+    ? route ?? projectErrandComparisonRefusal(comparison) : blocked("The Errand identity's branch moved during review status composition.");
 }

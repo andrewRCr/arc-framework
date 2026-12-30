@@ -1,8 +1,10 @@
 /** Registered review-source capabilities and lane, scope, and target eligibility. */
-import type { z } from "zod";
+import { z } from "zod";
 import { STORED_FRONTLINE_SOURCE_ELIGIBILITY } from "../../../lib/store/kinds/review/stored-frontline.js";
 import type { ReviewScopeModeSchema } from "../core/review-primitives.js";
+import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import type { ReviewPolicyCommandRequest, ReviewPolicyRequest, ReviewResolveEnvelope } from "./review-policy-driver.js";
+import { changeRequestOpenArgv } from "../change-request.js";
 type ReviewDiagnostic = ReviewResolveEnvelope["diagnostics"][number];
 type ReviewSourceLane = ReviewPolicyCommandRequest["lane"];
 
@@ -59,7 +61,97 @@ type ReviewSourceSelection = {
   sources: readonly string[];
   refusal: ReviewDiagnostic | null;
   reason?: ReviewDiagnostic;
+  laterRead?: LaterReviewSource;
 };
+
+const LaterHostedSourceSchema = z.enum(["codex-pr", "coderabbit-pr"]);
+
+export const LaterReviewSourceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("local"), source: z.literal("delegated-agent") }),
+  z.strictObject({ kind: z.literal("hosted"), sources: z.array(LaterHostedSourceSchema).min(1),
+    scope: z.literal("whole-target"), coverage: z.literal("complete") }),
+  z.strictObject({ kind: z.literal("accepted-stop") }),
+]);
+export type LaterReviewSource = z.infer<typeof LaterReviewSourceSchema>;
+
+/** identify the native vehicles whose later reads are chosen independently of the reservation */
+export function hasHeadBoundLaterReads(lineage: LaneSubjectLineage | undefined, native: boolean, fullErrand: boolean): true | undefined {
+  return native && lineage?.kind === "head-bound"
+    && (lineage.vehicleKind === "singleton" || (lineage.vehicleKind === "errand" && fullErrand)) ? true : undefined;
+}
+
+/** the listed sources that can run, in policy order, leaving out a local source whose reader cannot */
+export function runnableReviewSources(sources: readonly string[], localCodeReaderUnavailable?: true): string[] {
+  return sources.filter(source => localCodeReaderUnavailable !== true
+    || REVIEW_SOURCE_CAPABILITIES[source]?.nextAction !== "local-prepare");
+}
+
+/** whether a pass can run only on a pull request: some source can run it, and each that can needs one */
+export function runsOnlyOnPullRequest(runnable: readonly string[]): boolean {
+  return runnable.length > 0 && runnable.every(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
+}
+
+/** select the available reader independently of the first pass and of hosted source rank */
+export function selectLaterReviewSource(input: {
+  sources: readonly string[]; hasPullRequest: boolean; localCodeReaderUnavailable?: true;
+}): LaterReviewSource {
+  if (input.localCodeReaderUnavailable !== true && input.sources.includes("delegated-agent")) {
+    return { kind: "local", source: "delegated-agent" };
+  }
+  const hosted = LaterHostedSourceSchema.options.filter(source => input.sources.includes(source));
+  return input.hasPullRequest && hosted.length > 0
+    ? { kind: "hosted", sources: hosted, scope: "whole-target", coverage: "complete" }
+    : { kind: "accepted-stop" };
+}
+
+/** state the continuation available for an owed later read */
+export function laterReadRemedy(source: LaterReviewSource): string {
+  switch (source.kind) {
+    case "local": return "Run arc review local prepare on delegated-agent for the owed read.";
+    case "hosted": return "Submit an explicit whole-target complete pass through arc review hosted request, "
+      + "recover the local reader, or obtain an Owner-accepted stop.";
+    case "accepted-stop": return "Obtain an Owner-accepted stop through arc review stop.";
+  }
+}
+
+type SourceSelectionRequest = Pick<ReviewPolicyRequest, "invocation" | "sources" | "selectionSources" | "configuredSources"
+  | "nextPassContext" | "chosenCoverage" | "heldAdditionalPass" | "laterReadSource"> & {
+    target?: ReviewPolicyRequest["target"]; scopeSelection?: ReviewPolicyRequest["scopeSelection"]; localCodeReaderUnavailable?: true;
+    completedPasses?: number;
+  };
+
+function firstHostedSelection(request: SourceSelectionRequest, ordered: readonly string[], forced?: string): ReviewSourceSelection | undefined {
+  if (request.localCodeReaderUnavailable !== true || request.heldAdditionalPass === true || request.nextPassContext?.laterRead !== undefined
+    || (request.completedPasses ?? request.nextPassContext?.completePasses ?? 0) > 0
+    || request.scopeSelection?.mode === "chunked" || request.chosenCoverage === "incremental") return undefined;
+  const sources = ordered.filter(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
+  const start = forced === undefined ? 0 : sources.indexOf(forced);
+  if (start < 0 || sources.length === 0) return undefined;
+  // the first eligible hosted source keeps its place even before publication
+  return { sources: sources.slice(start), refusal: null };
+}
+
+function laterReviewSelection(request: SourceSelectionRequest, configured: readonly string[], forced?: string): ReviewSourceSelection {
+  const laterRead = selectLaterReviewSource({ sources: request.nextPassContext?.completePassSources ?? configured, hasPullRequest: request.target?.pullRequest != null,
+    localCodeReaderUnavailable: request.localCodeReaderUnavailable });
+  const refuse = (code: string, message: string) => ({ sources: [], laterRead, refusal: { code, message } });
+  if (laterRead.kind === "accepted-stop") return refuse("later-read-accepted-stop",
+    "No configured reader can run this read. Obtain an Owner-accepted stop through arc review stop.");
+  if (laterRead.kind === "local") {
+    if (forced === undefined || forced === laterRead.source) return { sources: [laterRead.source], laterRead, refusal: null };
+    return request.nextPassContext?.laterRead === "difference"
+      ? refuse("delta-check-local-review-required", "Run the delta check locally on delegated-agent.")
+      : refuse("material-fix-local-review-required", "Run the fix's read locally on delegated-agent.");
+  }
+  if (request.scopeSelection?.mode === "chunked" || request.chosenCoverage === "incremental") {
+    return refuse("hosted-incremental-unsupported",
+      "Choose an explicit whole-target complete hosted pass, recover a local reader, or obtain an Owner-accepted stop.");
+  }
+  const sources = laterRead.sources.filter(source => forced === undefined || source === forced);
+  return sources.length === 1 ? { sources, laterRead, refusal: null }
+    : refuse("later-read-hosted-selection-required",
+      "Select a configured hosted source for an explicit whole-target complete pass, recover a local reader, or obtain an Owner-accepted stop.");
+}
 
 function selectMaterialFixReviewSources(configured: readonly string[], selection: readonly string[],
   forced: string | undefined): ReviewSourceSelection {
@@ -76,23 +168,35 @@ function selectMaterialFixReviewSources(configured: readonly string[], selection
 }
 
 /** Select fresh-pass candidates without changing the list that binds recorded attempts. */
-export function selectReviewSources(request: Pick<ReviewPolicyRequest,
-  "invocation" | "sources" | "selectionSources" | "configuredSources" | "nextPassContext" | "chosenCoverage">,
-): ReviewSourceSelection {
+export function selectReviewSources(request: SourceSelectionRequest): ReviewSourceSelection {
   const forced = request.invocation?.mode === "force" ? request.invocation.sourceId : undefined;
-  const selection = request.selectionSources ?? request.sources;
-  const configured = request.configuredSources ?? selection;
-  if (request.nextPassContext?.incremental?.basis === "delta-check") {
+  const ordered = request.selectionSources ?? request.sources;
+  const configured = request.configuredSources ?? ordered;
+  const admissible = request.nextPassContext?.completePassSources;
+  const selection = admissible === undefined ? ordered : ordered.filter(source => admissible.includes(source));
+  // a held pass reads the whole change where it can run, so no rule for a fix's or a difference's read picks its source
+  const later = request.heldAdditionalPass === true ? undefined : request.nextPassContext;
+  if (request.localCodeReaderUnavailable === true || later?.laterRead !== undefined) {
+    return firstHostedSelection(request, selection, forced)
+      ?? laterReviewSelection(request, configured, request.laterReadSource ?? forced);
+  }
+  if (later?.incremental?.basis === "delta-check") {
     return selectDeltaReviewSources(configured, forced);
   }
-  if (request.nextPassContext?.convergence === "unconverged") {
+  if (later?.convergence === "unconverged") {
     return selectMaterialFixReviewSources(configured, selection, forced);
   }
   // A chosen fix check after a converged look runs locally, whatever the configured rank of the complete pass beside it.
   if (request.chosenCoverage === "incremental"
-    && request.nextPassContext?.incremental?.basis === "fix-check" && configured.includes("delegated-agent")) {
+    && later?.incremental?.basis === "fix-check" && configured.includes("delegated-agent")) {
     return forced === undefined || forced === "delegated-agent" ? { sources: ["delegated-agent"], refusal: null }
       : { sources: [], refusal: HOSTED_FIX_CHECK_DIAGNOSTIC };
+  }
+  if (admissible !== undefined && selection.length === 0) {
+    return { sources: [], refusal: {
+      code: "no-admissible-complete-source",
+      message: "No configured complete reader can run at the observed head and base. Restore an admissible reader or obtain an Owner-accepted stop through arc review stop.",
+    } };
   }
   if (forced !== undefined && !selection.includes(forced)) {
     return { sources: [], refusal: {
@@ -130,24 +234,33 @@ export function sourceDiagnostic(
   return null;
 }
 
-/** Carry the hosted continuation once, on the reserved source's missing-PR diagnostic. */
+/**
+ * the source whose pass waits for a pull request that does not exist yet: the first in the selection that needs one,
+ * where no source ahead of it can run now.
+ *
+ * @param selection - The sources to choose from, in policy order; those already passed over at this target; and what
+ *   the pass asks of a source.
+ */
+export function sourceAwaitingPullRequest(selection: { sources: readonly string[]; passedOver?: ReadonlySet<string>;
+  lane: ReviewSourceLane; scope: z.infer<typeof ReviewScopeModeSchema>; pullRequest: number | null }): string | undefined {
+  const { sources, passedOver, lane, scope, pullRequest } = selection;
+  if (scope !== "whole-target" || pullRequest !== null) return undefined;
+  const needsPullRequest = (source: string) => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true;
+  const next = sources.find(source => passedOver?.has(source) !== true
+    && (needsPullRequest(source) || sourceDiagnostic(source, lane, scope, pullRequest) === null));
+  return next !== undefined && needsPullRequest(next) ? next : undefined;
+}
+
+/** Carry the opening verb once, on the reserved source's missing-PR diagnostic. */
 export function changeRequestContinuation(
   diagnostics: readonly ReviewDiagnostic[],
   reserved: ReviewDiagnostic | null | undefined,
-  completedPasses: ReviewPolicyRequest["completedPasses"],
-  forcedSourceId: string | undefined,
+  reservation: { headSha: string; sourceId: string },
 ): ReviewDiagnostic[] {
-  const sourceOption = forcedSourceId === undefined ? "" : ` --source ${forcedSourceId}`;
-  const status = "run `arc review change-request resolve --head-ref <branch> --head-sha <sha>`, then pass its "
-    + `exact targetRef to \`arc review status --target <targetRef>${sourceOption}\`. `
-    + "Submit the `review-hosted-request` action unchanged.";
-  const continuation = completedPasses === 0
-    ? "for an Errand's first whole-target pass, re-run `arc review resolve -` from the Errand's own checkout with the "
-      + "opened pull request's target. Submit the `ready / hosted-request` action unchanged."
-        + " For a design unit, " + status
-    : status;
+  const command = changeRequestOpenArgv({ headRef: "<branch>", headSha: reservation.headSha, sources: [reservation.sourceId] });
+  const continuation = `Open it with \`${command.join(" ")}\`; an Errand adds \`-\` and gives it this review request on stdin. `
+    + "Follow the result's continuation to the first hosted request.";
   return diagnostics.map(diagnostic => diagnostic === reserved
-    ? { ...diagnostic, message: `${diagnostic.message} Once the pull request is open, ${continuation}` }
+    ? { ...diagnostic, message: `${diagnostic.message} ${continuation}` }
     : diagnostic);
 }
-

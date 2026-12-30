@@ -22,11 +22,11 @@ it("upgrades a generated Lefthook push entry and preserves unrelated commands", 
 
 it("upgrades generated pre-commit entries and preserves existing install types", async () => {
   const path = "/repo/.pre-commit-config.yaml";
-  const arc = (id: string, event: string, files: string) => ({ id, name: id, entry: `${ARC_GIT_HOOKS_DIR}/${event}`,
-    language: "unsupported_script", stages: [event === "pre-commit" ? "commit" : event], files });
+  const arc = (id: string, event: string, files?: string) => ({ id, name: id, entry: `${ARC_GIT_HOOKS_DIR}/${event}`,
+    language: "unsupported_script", stages: [event === "pre-commit" ? "commit" : event], ...(files === undefined ? {} : { files }) });
   const input = { default_install_hook_types: ["pre-commit", "post-commit"], repos: [
     { repo: "remote-hooks", rev: "v1", hooks: [{ id: "arc-pre-push" }] },
-    { repo: "local", hooks: [arc("arc-pre-commit", "pre-commit", "."), arc("arc-commit-msg", "commit-msg", "^$"),
+    { repo: "local", hooks: [arc("arc-pre-commit", "pre-commit", "."), arc("arc-commit-msg", "commit-msg"),
       arc("arc-pre-push", "pre-push", "^$"), { id: "custom", entry: "custom-command" }] },
   ] };
   const files = new Map<string, string>();
@@ -37,7 +37,7 @@ it("upgrades generated pre-commit entries and preserves existing install types",
   const hooks = output?.repos[1]?.hooks;
   expect(hooks?.find(hook => hook.id === "arc-pre-commit"))
     .toMatchObject({ pass_filenames: false, require_serial: true, always_run: true });
-  expect(hooks?.find(hook => hook.id === "arc-commit-msg")).not.toHaveProperty("files");
+  expect(hooks?.find(hook => hook.id === "arc-commit-msg")).toEqual(input.repos[1]?.hooks[1]);
   expect(hooks?.find(hook => hook.id === "arc-pre-push")).toMatchObject({ always_run: true });
   expect(hooks?.find(hook => hook.id === "custom")).toEqual({ id: "custom", entry: "custom-command" });
   expect(output?.default_install_hook_types).toEqual(["pre-commit", "post-commit", "commit-msg", "pre-push"]);

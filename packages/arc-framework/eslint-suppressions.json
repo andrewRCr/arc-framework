@@ -1034,11 +1034,6 @@
       "count": 1
     }
   },
-  "src/lib/load-set/projection.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/local-test-admission.ts": {
     "jsdoc/require-jsdoc": {
       "count": 1
@@ -2185,9 +2180,6 @@
     }
   },
   "src/scripts/review-gate/policy/hosted-reservation-admission.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -2249,14 +2241,6 @@
   },
   "src/scripts/review-gate/policy/review-contribution-applicability.ts": {
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/scripts/review-gate/policy/review-policy-driver.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -2330,7 +2314,7 @@
   },
   "src/scripts/review-gate/status-composition.ts": {
     "max-lines-per-function": {
-      "count": 4
+      "count": 3
     },
     "sonarjs/cognitive-complexity": {
       "count": 1

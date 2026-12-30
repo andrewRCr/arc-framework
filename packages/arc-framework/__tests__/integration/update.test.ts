@@ -590,7 +590,7 @@ describe("update integration — merge scenarios", () => {
   it.each([
     "Configurable",
     "Framework",
-  ] as const)("conflicting changes retain the recorded %s class and pristine content", async (recordedClass) => {
+  ] as const)("conflicting changes to a file recorded as %s move its class and base to the new version", async (recordedClass) => {
     await setupInitialState(tempDir, {
       [CONFIGURABLE_FILE]: { content: V1_CONTENT, classification: recordedClass },
     });
@@ -622,8 +622,9 @@ describe("update integration — merge scenarios", () => {
     });
 
     expect(result.conflicts).toEqual([CONFIGURABLE_FILE]);
-    expect(result.reclassified).toEqual([]);
-    expect(buildUpdateSummary(result)).not.toContain("File classification changed:");
+    expect(result.reclassified).toEqual(
+      recordedClass === "Configurable" ? [] : [`${CONFIGURABLE_FILE}: ${recordedClass} → Configurable`],
+    );
 
     const content = await readFile(
       join(tempDir, ".arc", CONFIGURABLE_FILE),
@@ -634,12 +635,12 @@ describe("update integration — merge scenarios", () => {
     expect(content).toContain(">>>>>>>");
 
     const store = await readPristineStore(tempDir);
-    expect(store[CONFIGURABLE_FILE]).toBe(V1_CONTENT);
+    expect(store[CONFIGURABLE_FILE]).toBe(v2Content);
 
     const manifest = await readManifestFile(tempDir);
     expect(manifest.files[CONFIGURABLE_FILE]).toEqual({
-      classification: recordedClass,
-      pristine_hash: sha256(V1_CONTENT),
+      classification: "Configurable",
+      pristine_hash: sha256(v2Content),
     });
   });
 
@@ -748,6 +749,7 @@ describe("update integration — changeset advisory thresholds", () => {
       ...following,
     ].join("\n");
     const current = withThresholds.replace("changeset.advisory_threshold_lines: 0", "changeset.advisory_threshold_lines: 5000");
+    await makeGitExec(tempDir)("git", ["config", "core.autocrlf", "false"], { cwd: tempDir });
     const template = withThresholds.replace("# Exact-target changeset-size advisory thresholds for considering contract-cohesive review chunks.",
       "# Changeset-size advisory thresholds for considering review chunks.");
 
@@ -756,6 +758,14 @@ describe("update integration — changeset advisory thresholds", () => {
     const content = await readFile(join(tempDir, ".arc", configPath), "utf-8");
     expect(result.conflicts, content).toEqual([]);
     expect(content).toEqual(template.replace("changeset.advisory_threshold_lines: 0", "changeset.advisory_threshold_lines: 5000"));
+
+    // Git leaves the store alone where a project ignores it, as an install does
+    const store = await readPristineStore(tempDir);
+    await makeGitExec(tempDir)("git", ["checkout", "--", ".arc"], { cwd: tempDir });
+    await writePristineStore(tempDir, store);
+    expect(await runUpdate({ cwd: tempDir, io: makeIOContext(tempDir), templateDir: templateDir!, recipe: updateClaims([configPath]) }))
+      .toMatchObject({ updated: 1, conflicts: [] });
+    expect(await readFile(join(tempDir, ".arc", configPath), "utf-8")).toBe(content);
   });
 
   it("preserves changeset advisory threshold overrides", async () => {

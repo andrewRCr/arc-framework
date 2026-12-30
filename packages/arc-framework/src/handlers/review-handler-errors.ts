@@ -58,7 +58,9 @@ function repositoryPrecondition(reason: LocalTargetInvalidReason) {
       return "commit-head" as const;
     case "ambiguous-merge-base":
     case "invalid-base":
+    case "merge-base-unavailable":
     case "no-merge-base":
+    case "unavailable-base-tip":
     case "unresolved-base":
       return "base-resolved" as const;
   }
@@ -83,8 +85,9 @@ function reviewNativeRefusalError(mode: ReviewFamilyMode, error: unknown, errorS
   const fallback = remedyFor?.(report.code) ?? reviewFailureRequestRemedy(parsed.data, error);
   return errorSchema.parse({ schemaVersion: 1, mode, diagnostics: [], error: { code: report.code, message: report.message },
     ...(report.refusal === undefined ? {} : { refusal: report.refusal }),
-    remedy: reviewFailureSpineRemedy(report.condition, report.remedy, fallback?.argv ?? ["arc", "review", "--help"],
-      fallback?.stdin) });
+    // a request remedy that names what the caller adds is that refusal's own continuation
+    remedy: fallback !== undefined && "supply" in fallback ? fallback
+      : reviewFailureSpineRemedy(report.condition, report.remedy, fallback?.argv ?? ["arc", "review", "--help"], fallback?.stdin) });
 }
 
 /** The shared frontline remedy as stated, with the request a retry reading stdin needs. */

@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { SpineRemedySchema, spineRemedy } from "../integration/spine-refusal.js";
+import { SpineRemedySchema, spineRemedy, type SpineRemedy } from "../integration/spine-refusal.js";
 import { GitObjectIdSchema } from "./core/gate-contract-v2-schema.js";
 
 export const ChangeRequestCandidateSchema = z.object({
@@ -23,6 +23,20 @@ export interface ChangeRequestResolutionPort {
   searchByHeadSha(repository: string, headSha: string): Promise<readonly ChangeRequestCandidate[]>;
   /** Whether local history shows `ancestor` behind `descendant`; false when either commit is absent locally. */
   isAncestor(ancestor: string, descendant: string): Promise<boolean>;
+}
+
+type HeadRefs = Awaited<ReturnType<ChangeRequestResolutionPort["readHeadRef"]>>;
+
+/** the branch and request observations needed by a local reader */
+export interface LocalChangeRequestResolutionPort extends ChangeRequestResolutionPort {
+  confirmLocalCandidate(repository: string, candidate: ChangeRequestCandidate): Promise<boolean>;
+}
+
+/** a branch head available for a local read, with any observed ancestor it advances */
+export interface LocalHeadAdvance {
+  readonly target: ChangeRequestTargetRef;
+  readonly ancestorSha: string | null;
+  readonly candidate: ChangeRequestCandidate | null;
 }
 
 export const ChangeRequestMergeCoordinatesSchema = z.strictObject({
@@ -163,6 +177,21 @@ export const ChangeRequestTargetRefSchema = z.strictObject({
 });
 export type ChangeRequestTargetRef = z.infer<typeof ChangeRequestTargetRefSchema>;
 
+/** the opening verb's command line; files a caller composes appear as placeholders */
+export function changeRequestOpenArgv(input: { headRef: string; headSha: string; titleFile?: string; bodyFile?: string;
+  sources?: readonly string[]; withRequest?: boolean }): string[] {
+  return ["arc", "review", "change-request", "open", "--head-ref", input.headRef, "--head-sha", input.headSha,
+    "--title-file", input.titleFile ?? "<title-file>", "--body-file", input.bodyFile ?? "<body-file>",
+    ...(input.sources ?? []).flatMap(source => ["--source", source]), ...(input.withRequest === true ? ["-"] : [])];
+}
+
+/** name the opening verb as a route's continuation, with the request an Errand passes on stdin */
+export function changeRequestOpenContinuation(invariant: string,
+  input: { headRef: string; headSha: string; sources?: readonly string[] }, stdin?: unknown): SpineRemedy {
+  return spineRemedy(invariant, "Write the pull request's one-line title file and body file, then open it",
+    changeRequestOpenArgv({ ...input, withRequest: stdin !== undefined }), stdin);
+}
+
 const ChangeRequestResultBaseShape = {
   schemaVersion: z.literal(1),
   mode: z.literal("review-change-request-resolve"),
@@ -170,11 +199,13 @@ const ChangeRequestResultBaseShape = {
 };
 
 export const ChangeRequestResolveResultSchema = z.union([
-  z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("none"), nextAction: z.literal("create-change-request") }),
+  z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("none"), nextAction: z.literal("create-change-request"),
+    continuation: SpineRemedySchema }),
   z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("open"), nextAction: z.literal("reuse-change-request"), candidate: ChangeRequestCandidateSchema }),
   z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("merged-at-head"), nextAction: z.literal("complete"), candidate: ChangeRequestCandidateSchema }),
   z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("merged-stale-head"), nextAction: z.literal("reconcile-head"), candidate: ChangeRequestCandidateSchema }),
-  z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("closed-unmerged"), nextAction: z.literal("reopen-change-request"), candidate: ChangeRequestCandidateSchema }),
+  z.strictObject({ ...ChangeRequestResultBaseShape, state: z.literal("closed-unmerged"), nextAction: z.literal("reopen-change-request"),
+    candidate: ChangeRequestCandidateSchema, continuation: SpineRemedySchema }),
   z.strictObject({
     ...ChangeRequestResultBaseShape,
     state: z.literal("ambiguous"),
@@ -231,7 +262,10 @@ async function classifyCandidates(
       detail: `The visible change request targets a different base than ${baseRef}.`,
     };
   }
-  if (matching.length === 0) return { ...base, state: "none", nextAction: "create-change-request" };
+  if (matching.length === 0) {
+    return { ...base, state: "none", nextAction: "create-change-request",
+      continuation: changeRequestOpenContinuation("No change request carries this head.", targetRef) };
+  }
   if (matching.length !== 1) return { ...base, state: "ambiguous", nextAction: "stop", candidates: matching };
   const candidate = matching[0];
   if (candidate === undefined) return { ...base, state: "ambiguous", nextAction: "stop", candidates: matching };
@@ -245,7 +279,8 @@ async function classifyCandidates(
     return { ...base, state: "merged-stale-head", nextAction: "reconcile-head", candidate };
   }
   if (candidate.state === "CLOSED") {
-    return { ...base, state: "closed-unmerged", nextAction: "reopen-change-request", candidate };
+    return { ...base, state: "closed-unmerged", nextAction: "reopen-change-request", candidate,
+      continuation: changeRequestOpenContinuation(`Pull request #${candidate.number} is closed and unmerged.`, targetRef) };
   }
   const headAhead = await lagsOnlyNewerHead(
     observed.port,
@@ -319,9 +354,12 @@ export async function resolveChangeRequest(
     if (byRef.length !== 0) {
       return await classifyCandidates(targetRef, byRef, request.baseRef, acceptableBaseRefs, observed);
     }
+    const bySha = await port.searchByHeadSha(repository, request.headSha);
     return await classifyCandidates(
       targetRef,
-      await port.searchByHeadSha(repository, request.headSha),
+      bySha.filter(candidate => candidate.headRefName === request.headRef
+        || (refs.local === null && refs.remote === null && candidate.state === "MERGED"
+          && candidate.headRefOid === request.headSha)),
       request.baseRef,
       acceptableBaseRefs,
       observed,
@@ -337,4 +375,72 @@ export async function resolveChangeRequest(
       detail: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+type LocalRequestResolution = {
+  readonly resolution: ChangeRequestResolveResult;
+  readonly refs: HeadRefs | null;
+  readonly advance?: LocalHeadAdvance;
+  readonly detail?: string;
+};
+
+/** reuse exact resolution facts to bind a local read at an unpublished or advanced head */
+export async function resolveLocalChangeRequest(
+  input: Omit<ChangeRequestResolveInput, "requireRemote">,
+  port: LocalChangeRequestResolutionPort,
+): Promise<LocalRequestResolution> {
+  const observed: { refs: HeadRefs | null } = { refs: null };
+  const resolution = await resolveChangeRequest(input, { ...port, readHeadRef: async (headRef) => {
+    observed.refs = await port.readHeadRef(headRef);
+    return observed.refs;
+  } });
+  const refs = observed.refs;
+  const result = { resolution, refs };
+  if (refs === null || resolution.targetRef === null || input.headSha !== refs.local) return result;
+  const candidate = localOpenCandidate(resolution);
+  const hostHead = candidate?.headRefOid;
+  const ancestorSha = refs.remote === input.headSha ? hostHead : refs.remote ?? hostHead;
+  if (ancestorSha === undefined || ancestorSha === input.headSha) {
+    return resolution.state === "none"
+      ? { ...result, advance: { target: resolution.targetRef, ancestorSha: null, candidate: null } }
+      : result;
+  }
+  if (resolution.state === "blocked") {
+    return { ...result, detail: `${resolution.detail} Restore the matching branch and change request, then retry.` };
+  }
+  try {
+    return { ...result, ...await proveLocalHeadAdvance(port, resolution.targetRef, resolution, ancestorSha, candidate) };
+  } catch (error) {
+    return { ...result, detail: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function localOpenCandidate(resolution: ChangeRequestResolveResult): ChangeRequestCandidate | null {
+  if (resolution.state === "open") return resolution.candidate;
+  if (resolution.state !== "ambiguous" || resolution.candidates.length !== 1) return null;
+  const candidate = resolution.candidates[0];
+  return candidate?.state === "OPEN" ? candidate : null;
+}
+
+async function proveLocalHeadAdvance(
+  port: LocalChangeRequestResolutionPort,
+  target: ChangeRequestTargetRef,
+  resolution: ChangeRequestResolveResult,
+  ancestorSha: string,
+  candidate: ChangeRequestCandidate | null,
+): Promise<Pick<LocalRequestResolution, "advance" | "detail">> {
+  if (!await port.isAncestor(ancestorSha, target.headSha)) {
+    return { detail: `The local head does not descend from the observed branch or pull request head ${ancestorSha}. Fetch and reconcile the branch, then retry.` };
+  }
+  if (candidate === null && resolution.state !== "none") return {};
+  if (candidate !== null && (candidate.headRefName !== target.headRef
+    || !await port.confirmLocalCandidate(target.repository, candidate))) {
+    return { detail: "The open pull request does not match the repository, branch, base and head observed for the local read. Restore the matching request or refresh its coordinates, then retry." };
+  }
+  const requestHead = candidate?.headRefOid;
+  if (requestHead !== undefined && requestHead !== ancestorSha && requestHead !== target.headSha
+    && !await port.isAncestor(requestHead, target.headSha)) {
+    return { detail: `The local head does not descend from pull request head ${requestHead}. Fetch and reconcile the branch, then retry.` };
+  }
+  return { advance: { target, ancestorSha, candidate } };
 }
