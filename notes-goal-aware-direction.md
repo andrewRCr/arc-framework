@@ -90,8 +90,8 @@ The mock put the whole plan of 2026-12-28 into the document's shape.
 The spec accepts that the store does for these two records what it does for every one. The paths known to read or carry a
 record's history, for whoever writes the cost tests:
 
-- the search for a stale file's base, at a save (`readRefHistoryDetails`) and at a refresh (`readHistoricalBaseContent`),
-  both bounded since #1663;
+- the search for a stale file's base, at a save (`readRefHistoryDetails`) and at a refresh
+  (`readHistoricalBaseContent`), both bounded since #1663;
 - a sync of two changed copies, which reads each side's versions since they parted (`readSyncRecordLabel`);
 - a sync that withdraws an ended unit, which walks every state ref's history (`describeWithdrawJournal`). Project inbox
   entry `cbbf243b` would limit it to the refs the act touched, and is not needed first;
