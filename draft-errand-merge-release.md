@@ -8,13 +8,10 @@
 
 ## Planning Continuity
 
-- **Readiness:** formalization-ready by the author's check. A review returned two places to shaping, how the word is
-  recorded and the rule for what ends it, and both are settled here. A fresh review's first pass and two checks of its
-  corrections are folded in, and its second pass has not come back.
-- **Resolved:** three asks can give the word, and each word stands alone; a word names the head its answer left and
-  covers what that head would land; it lives in the work item's autonomy log, with each ending; what ends it, and that
-  an ending is written before the person is asked; the conditions, with what the review and overlap conditions read; how
-  a hold applies; what the second step shares; the limits it states; what precedes switching it on; it needs no grant.
+- **Readiness:** formalization-ready by the author's check. An independent review's second pass has not come back.
+- **Resolved:** which asks give the word, what it names and covers, where it lives and what ends it; the conditions and
+  the merge's record; how a hold applies; what the second step shares; the limits it states; what precedes switching it
+  on.
 - **Open:** nothing in the design. `autonomy-levels` amends its spec to follow this draft (§ The merge given ahead,
   where the word lives), and how an entry states its type is settled with that unit before this unit's spec is reviewed.
 - **Next:** the review's second pass, then create-spec.
@@ -113,7 +110,7 @@ task.
   draft, and that unit amends them. The Errand's own record is unchanged. That keeps an ending out of reach of a
   competing write, which a single-writer record settles by keeping one side (`chooseRecord`), and it leaves the Errand
   as older builds read it. No checkout lays the log as a file (`UNLAID_LIST_KINDS`), so a word is not given by editing
-  one. The second step reads the same list.
+  one.
 - **The conditions, checked by the CLI at the exact head.** Each passes only on a result the CLI read at that head, and
   where it has none the condition does not pass. A code review settled at that head with no finding open, as review
   itself answers for that head (`readActReviewClosure`, which `createErrandMergeDependencies` calls before every Errand
@@ -131,13 +128,11 @@ task.
   complete and clean (below). A repository whose base branch requires no check does not use this step: no word is
   offered there, and a word that reaches a merge there ends. While review is still open, or a wait for checks has ended
   with a required check unfinished or not yet reported, or the host, the remote or the comparison cannot be read, or the
-  log holds an entry whose type or fields this build does not know, the word stands and no ask comes: the merge command
-  halts and names what to repair, which for such an entry is updating ARC. A build from between this unit's landing and
-  `autonomy-levels`' would otherwise read past that unit's entries, a grant's among them. Any other failure ends the
-  word and brings today's merge ask, with the condition named. A head that conflicts with the base is one, since
-  resolving it takes an ask of its own, and so is a word whose own commits are lost. `merge-confirmation` adds one more
-  condition when it lands: no confirmation owed (`draft-merge-confirmation.md`). Each merge made this way leaves the
-  record named above: the word it relied on and the evidence for each condition.
+  log holds an entry whose type or fields this build does not know, as it would a grant that a later build wrote, the
+  word stands and no ask comes: the merge command halts and names what to repair, which for such an entry is updating
+  ARC. Any other failure ends the word and brings today's merge ask, with the condition named. A head that conflicts
+  with the base is one, since resolving it takes an ask of its own, and so is a word whose own commits are lost.
+  `merge-confirmation` adds one more condition when it lands: no confirmation owed (`draft-merge-confirmation.md`).
 - **The overlap read.** It passes only on positive evidence: for every other in-flight work item, at every tip this
   clone can see for it, a path read that loses nothing, all on one observation (`detectForeignArtifactOverlap`;
   `spec-autonomy-levels.md`, § Prerequisites and D3.9). It opens by fetching what it reads, since today's inventory is
@@ -182,10 +177,9 @@ task.
   matter of seconds, nothing this clone reads can show it, as for any act (`spec-autonomy-levels.md`, D2.11). What is
   lost is one merge the person had just taken back, and the remedy is a revert. Nothing closes it.
 - **A limit: which admission landed.** A merge can be admitted more than once, when a host call is not confirmed and the
-  merge is run again, and it can land with no admission, when a person makes it on the host. The close attributes the
-  landing to no act entry, and says so where there is none: the close is given the same target and landing commit either
-  way (`closeMergedGeneration`), so nothing ARC reads shows which call landed it. The log then shows that the conditions
-  held at each admission of the head that landed, and no more. Nothing closes it.
+  merge is run again, and can land with no admission, when a person makes it on the host. The close is given the same
+  target and landing commit either way (`closeMergedGeneration`), so it attributes the landing to no act entry. The log
+  shows that the conditions held at each admission of the head that landed, and no more. Nothing closes it.
 - **A limit: an older build.** A build without the log's kind knows no word, so an ask made there ends none and the word
   outlasts it. It reads the log as one of the Errand's companion files (`decodeCompanion`) and lays no file for it,
   since an Errand's checkout holds only its description and its inbound list (`errandPath`), so no word is written there
