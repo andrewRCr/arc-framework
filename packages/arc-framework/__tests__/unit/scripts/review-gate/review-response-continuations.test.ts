@@ -14,11 +14,11 @@ describe("the response to a local read's findings", () => {
   const source = { kind: "attested-local", receiptRef: "receipt-1" };
   const findings = { state: "findings", nextAction: "respond", payload: { operationId: "local-1", responseSource: source } } as never;
 
-  it("binds the pending criteria read's launch and asks for its record and dispositions", async () => {
+  it("binds the pending criteria read's launch and asks for its record and findings", async () => {
     const { continuation } = await joinPendingCriteria(findings, operationId =>
       Promise.resolve(operationId === "local-1" ? launchId : undefined)) as { continuation: { stdin: unknown; supply: { path: string[] }[] } };
     expect(continuation.stdin).toEqual({ schemaVersion: 1, source, criteria: { launchId } });
-    expect(paths(continuation)).toEqual(["report", "proposal", "criteria.record", "criteria.dispositions"]);
+    expect(paths(continuation)).toEqual(["report", "proposal", "criteria.record", "criteria.findings"]);
   });
 
   it("leaves a result alone where no criteria read is pending, or where it reports no findings", async () => {

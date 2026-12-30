@@ -186,7 +186,7 @@ function nameAfterRespond(request: Request, result: Result): ReviewContinuation 
     case "delivery-correction-required": case "ready-to-settle": case "supersession-refused": case "conditional-authority-withdrawn":
     case "conditional-authority-withdrawal-refused": case "candidate-advanced": case "candidate-current": case "singleton-advanced":
     case "singleton-current": case "errand-advanced": case "errand-current": case "delivery-member-advanced":
-    case "delivery-member-current": case "actor-mismatch": case "missing-record": return undefined;
+    case "delivery-member-current": case "actor-mismatch": case "missing-record": case "write-ups-rendered": return undefined;
   }
 }
 

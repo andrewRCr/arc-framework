@@ -3,11 +3,11 @@ import { readFixCheckEvidence } from "./fix-check-evidence.js";
 import { createReviewTarget } from "../core/gate-contract-v2.js";
 import { requireResponseErrand, staleErrandResponseEnvelope } from "./respond-errand-context.js";
 import { requireNativeReviewDecisionReferences, withoutReviewDecisionReferences } from "../policy/review-grant-references.js";
-import { ReviewFixTagsSchema, ReviewReportInputSchema } from "../core/review-report-inputs.js";
+import { ReviewFixTagsSchema, ReviewReportInputSchema, ReviewWriteUpsSchema } from "../core/review-report-inputs.js";
 import { CriteriaResponseProposalSchema, type CriteriaResponseProposal, type EarlierCodePass,
   type ReviewAdversarialRecordEnvelope } from "../core/adversarial-record-schema.js";
 import type { ReviewProposalClosure } from "../review-closure-schema.js";
-import { requireCauseRestarts, requireCompleteReviewReply, requireCurrentReviewAsk, ReviewAskApprovalReplySchema, ReviewAskEditSchema,
+import { requireCauseRestarts, requireCompleteReviewReply, requireCurrentReviewAsk, requireNoReplyWithWriteUps, ReviewAskApprovalReplySchema, ReviewAskEditSchema,
   ReviewAskReplyError, ReviewAskRevisionReplySchema, requirePostPublicationFixAnswers,
   reviewResponseAsk, reviewResponseGroups } from "../core/review-response-ask.js";
 import { approveDispositionState } from "../core/dispositions.js";
@@ -22,6 +22,7 @@ import {
   readApprovedResponseReport,
   readResponsePassAssessment,
   readProposedResponseReport,
+  readResponseWriteUps,
   responseAssessmentWithAuthorization,
   withResponseStopDisclosure,
   readProposalCriteria,
@@ -142,7 +143,7 @@ import { rethrowNativeRefusal, isNativeTypedRefusal } from "../../../lib/store/n
 import { fixRoundAnswers, LocalCodeReaderUnavailableSchema, parseReviewFixRound, ReviewFixRoundError } from "../core/review-fix-round.js";
 import { spineRemedy } from "../../integration/spine-refusal.js";
 import { readLateHeldPassRemedy, settleHoldingPass, type ReadAnsweredPassHold } from "./approved-held-pass.js";
-import type { RespondCriteriaEnvelope } from "../review-respond-envelope.js";
+import type { RespondCriteriaEnvelope, RespondWriteUpsEnvelope } from "../review-respond-envelope.js";
 import { releaseCriteriaFixes, stampFixRound } from "../core/review-fix-round-release.js";
 import { expandFixRound, fixRoundSource, namesFixRound, RespondFixRoundRequestSchema, type RespondFixRoundRequest }
   from "./respond-fix-round.js";
@@ -202,6 +203,7 @@ const RespondProposalRequestSchema = z.strictObject({
   reply: z.discriminatedUnion("action", [ReviewAskRevisionReplySchema, ApproveReviewReplySchema]).optional(),
   supersedes: RespondSupersessionSchema.optional(),
   localCodeReaderUnavailable: LocalCodeReaderUnavailableSchema,
+  writeUps: ReviewWriteUpsSchema.optional(),
   proposal: z.strictObject({
     proposedVerification: CandidateVerificationApplicabilitySchema.optional(),
     severityGatingPolicy: SeverityGatingPolicySchema,
@@ -1804,7 +1806,7 @@ async function settleApprovedReplay(
 
 type CodeResponse = z.infer<typeof RespondEnvelopeSchema>;
 type JointCriteriaRelease = Extract<RespondCriteriaEnvelope, { state: "ready-to-fix" }>;
-type ResponseResult = CodeResponse | JointCriteriaRelease;
+type ResponseResult = CodeResponse | JointCriteriaRelease | RespondWriteUpsEnvelope;
 
 /**
  * Validate one approved set, append its advisory record, and compose the response-first continuation.
@@ -2129,8 +2131,25 @@ async function readProposalCheckoutHead(
   return correction.state === "stale-head" ? correction.currentHeadSha : correction.target.headSha;
 }
 
+/** print a proposal's named write-ups without composing its ask */
+async function renderProposalWriteUps(request: ReviewProposalRequest, names: readonly string[], source: ResolvedResponseSource,
+  dependencies: RespondCommandDependencies, launched: boolean): Promise<RespondWriteUpsEnvelope> {
+  const { criteria, report } = request;
+  const proposal = prepareDispositionProposal(request, source);
+  const earlierProducers = await readEarlierFindingProducers(report.earlierFindings, source.result, dependencies.resultReader);
+  const { standardFacts } = await readResponsePassAssessment(source.result, proposal, dependencies,
+    { launched, ...readerJudgment(request), hasCriteriaFixes: proposedCriteriaFixIds(criteria).length > 0 });
+  return { schemaVersion: 1, mode: "review-respond", diagnostics: [], state: "write-ups-rendered", nextAction: "none", payload: {
+    writeUpText: readResponseWriteUps({ proposal, producerFindings: source.findings, report, earlierProducers, standardFacts, criteria }, names),
+  } };
+}
+
 async function respondToProposal(request: ReviewProposalRequest, source: ResolvedResponseSource,
   dependencies: RespondCommandDependencies, launched: boolean, currentHeadSha: string): Promise<ResponseResult> {
+  if (request.writeUps !== undefined) {
+    requireNoReplyWithWriteUps(request.reply);
+    return renderProposalWriteUps(applyReviewAskEdits(request), request.writeUps, source, dependencies, launched);
+  }
   const prepare = (input: ReviewProposalRequest) =>
     prepareResponseProposal(applyReviewAskEdits(input), source, input.supersedes, dependencies, launched, currentHeadSha);
   const offer = await prepare(request);
@@ -2174,7 +2193,7 @@ async function approveResponseOffer(input: {
   const response = await respondToResolvedReviewCommand(bound, source, dependencies,
     { approvalForm: "reply", criteriaRecorded: criteriaRecord !== undefined });
   if (!("dispositionRecordRef" in response.payload)) return response;
-  const criteriaFixFindingIds = criteria?.dispositions.filter(finding => finding.action === "fix").map(finding => finding.findingId);
+  const criteriaFixFindingIds = criteria?.findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId);
   const stopOffer = stopPreview === undefined || criteriaRecord === undefined ? offer.payload.stopOffer
     : bindResponseStopPreview(stopPreview, criteriaRecord.key.number);
   const owner = source.result.workItem;
