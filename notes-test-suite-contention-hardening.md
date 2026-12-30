@@ -1688,6 +1688,34 @@ resource.
 - 3, L50 and L265: two blocks' hooks write `createdRepository` after their awaits, and cases copy it in their first
   statement. Breaks for the hooks.
 
+### § 15's count
+
+Read by the procedure in § Task 5.5's audit (U2): attempt 1's shard records, every shard showing execution, Vitest's
+case and per-case hook cuts in each file's run order, and each cut's next case that ran, by the kind of its errors.
+Every platform below was counted: each run's shard records cover all 14 Windows and 9 macOS shards. All cuts are case
+cuts; no per-case hook cut appears.
+
+| Run                        | Head         | Windows cuts | next passed | next cut | next other error | none after | macOS cuts | next other error |
+| -------------------------- | ------------ | -----------: | ----------: | -------: | ---------------- | ---------: | ---------: | ---------------- |
+| `52632778017`, 5.5.a       | `c538e6679b` |          148 |          54 |       80 | 0                |         14 |          4 | 0                |
+| `51553991889`, `main`      | `6449b0b37e` |          185 |          66 |      101 | 2 ordinary       |         16 | not read   |                  |
+| `51761829993`, `main`      | `47ee7e5956` |          149 |          62 |       64 | 1 ordinary, 1 helper |     21 | not read   |                  |
+| `51927156129`, `main`      | `47ee7e5956` |          128 |          52 |       58 | 0                |         18 | not read   |                  |
+| `52086982440`, `main`      | `037c6ebed5` |          170 |          71 |       79 | 1 helper         |         19 |          6 | 0                |
+| `52265229629`, `main`      | `037c6ebed5` |          203 |          65 |      114 | 1 helper         |         23 |          4 | 0                |
+| `52489873174`, `main`      | `12fb57e26d` |          183 |          71 |       94 | 0                |         18 |          4 | 0                |
+
+- At 5.5.a's head, with 5.R's fixes, no case after a cut fails with an error that is not a time limit, on either
+  platform, so no cause comes to § 15's remedies. The interim limits still cut 148 Windows cases.
+- On `main`, without 5.R's fixes, three such cases appear across the six nights:
+    - in `e2e/publication-spine.e2e.test.ts`, a record-version rejection;
+    - in `e2e/session-envelope-compat.e2e.test.ts`, an envelope mismatch;
+    - in `e2e/session-init.e2e.test.ts`, a missing reopen message.
+- The helper limits after a cut are all in `e2e/candidate-lineage-settlement.e2e.test.ts`, which `main` has since
+  deleted, and in `e2e/review-candidate-supersession.e2e.test.ts`; both are CLI invocations at their own limit.
+- The macOS nights before `52086982440` were not downloaded for this count. 5.6's first dispatch is counted the same
+  way.
+
 ## Amendment A4: a case a hook hides in both lifted runs, 2026-12-24
 
 § 7 sent a case inconclusive twice to the session's read of the job's log and left how it then closes unsaid.
@@ -2167,6 +2195,27 @@ declaration's stops as 1.7 states. The fixes are 5.R5 and lines in 5.5.a to 5.5.
 - **5.5.a's locating run** is `52632778017`, a whole-suite `full-portability.yml` dispatch at `c538e6679b`, after the
   base merge `add563b3c9` and 5.R5. `main`'s next merge waits until 5.5.b has read it, so it stays the last base
   merge before the locating run.
+    - It located every row it ran: 138,309 rows across its 32 report archives. At its head, every reviewed reference
+      resolves to one declaration on its rows: all twelve sides of the six pairs, `CONTROLLER_DEADLINE` as a fixed
+      10,000 ms. The table has no floors yet.
+    - The mapping lists 5,897 rows, nearly all in the families 5.5.b reads as one each:
+        - 4,881 unlocated, all in the store conformance, delivery-position and candidate-lineage families;
+        - 824 at a call the index does not recognize, mostly the conformance assertion registrars and
+          `reviewLandingMatrix`;
+        - 65 mixed and 45 unmapped bindings, and 38 with two candidates, the platform switches in four review E2E
+          files among them;
+        - 33 at no call, 6 unresolved and 5 at a checked limit.
+    - Its red items outside time limits:
+        - the eight `landing-review-*` files on Windows, at the snapshot helper's `tar` fault;
+        - `time-limit-source-index.test.ts` crashing its macOS worker, the heap 5.7 fixes;
+        - `store-ref-push-listing.test.ts`'s lock-held refusal on Windows, which also fails on `main` in `51927156129`
+          and `52489873174`;
+        - three of this branch's own unit files on Windows:
+            - `time-limit-derivation/table-file.test.ts`, whose byte-identical write meets the CRLF checkout of
+              `time-limits.json` under `* text=auto`;
+            - `location-fixtures.test.ts` and `rewrite-path.test.ts`, each of which starts a nested Vitest that the
+              unit launch guard catches launching a process on Windows. The suspected launch is Vite's Windows `net
+              use` probe.
 - **The next base merge** brings the Errand `landing-review-tests-by-reach` from `main`, expected 2026-12-29. It gives
   the `landing-review-*` E2E files their own check and job, and moves half the cases of four of them into
   `*-two-reviewers.e2e.test.ts` files that share the same helper and limits. Two edits go with it:
