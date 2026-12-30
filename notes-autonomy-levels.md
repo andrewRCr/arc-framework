@@ -405,10 +405,10 @@ Prerequisites) is one of them.
   branch to the head. The merge's own count decides, whatever an ask or a confirmation showed.
 - **A merge halts on a log entry its build does not know,** by its type or its fields, and on one it cannot read, which
   `readEntryList` sets aside as malformed. The word stands, and the remedy is to update ARC or repair the entry. The
-  first step also halts on a word that lists an ending the log lacks. Today's parser reports nothing about an entry of an unknown type (`parseEntryList`), so without the halt a build
-  from between the two landings would miss a grant that a newer one gave, and merge on the word. D2.1 already says that
-  a record a build cannot read whole releases nothing. Task 1.3's reader has no test yet for a log that holds such an
-  entry.
+  first step also halts on a word that lists an ending the log lacks. Today's parser reports nothing about an entry of
+  an unknown type (`parseEntryList`), so without the halt a build from between the two landings would miss a grant that
+  a newer one gave, and merge on the word. D2.1 already says that a record a build cannot read whole releases nothing.
+  Task 1.3's reader has no test yet for a log that holds either kind of entry.
 - **Build order.** Whichever unit lands first builds the merge command's act and close entries, their parser and those
   halts, and the second builds the check that a log shows a grant. Tasks 1.3, 3.1, 4.2, 4.3 and 5.5 then extend what
   exists.
