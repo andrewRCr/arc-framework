@@ -12,7 +12,6 @@ import { readQueueConflicts, type QueueConflict } from "./queue-conflicts.js";
 import type { QueueReference } from "./queue-ranks.js";
 import { readQueueRecord, renderQueueSet, type QueueRecord, type QueueState, type StoredQueueMember } from "./queue-storage.js";
 import { failure } from "./refusals.js";
-import { openHomeFirst } from "./survivors.js";
 import type { InboxContext, InboxOutcome, InboxRefusal, InboxWarning } from "./types.js";
 
 /** a member as a set names it, with the version its entry was seen at, which only one that joins needs */
@@ -103,7 +102,7 @@ async function judgeMember({ inbox, id, expectedVersion }: JoiningReference, { q
   if (isMember(queue, reference) || list === undefined) return { status: "ok", result: { reference, title: null } };
   if (expectedVersion === undefined) return failure("invalid-input", `Entry ${inbox}:${id} joins the queue without the version it was seen at.`,
     `List it with \`arc inbox ${inbox} --json\`, and give its \`version\` as the member's \`expectedVersion\`.`);
-  const entry = { list: inbox, id, expectedVersion }, found = await findNamedEntry(entry, list, context, receipts, openHomeFirst(home, context));
+  const entry = { list: inbox, id, expectedVersion }, found = await findNamedEntry(entry, list, context, receipts, home);
   if (found.status === "refused") return forQueue(found);
   const inFlight = leaveInFlight(entry, { row: found.result, inbox }, partial);
   if (inFlight !== null) return inFlight;

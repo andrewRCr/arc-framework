@@ -39,14 +39,14 @@ const TARGET_VALUE = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+\((?:planned|provisional)
 export function managedFieldValue(raw: string, field: string): string | undefined {
   return managedFieldLine(field).exec(maskComments(raw))?.[1];
 }
-/** Read a field, admitting the capture grammar's legacy prose spellings.
+/** Read a field, admitting the capture grammar's legacy prose spellings. Several waits read as one, in line order.
  * @param raw - Entry body.
  * @param field - Field label.
  * @returns Its value if present.
  */
 export function readEntryField(raw: string, field: string): string | undefined {
   if (field === "Shapes") return readShapes(raw);
-  if (field === "Waits on") return readProseField(raw, field) || undefined;
+  if (field === "Waits on") return readProseFields(raw, field).filter(wait => wait !== "").join("; ") || undefined;
   if (field === "WU_Target") {
     for (const line of raw.split("\n")) {
       const value = targetLineValue(line);
@@ -101,10 +101,12 @@ function backtickedItem(first: string, next: string | undefined): { text: string
   return match?.index === 0 && match[0].includes("\n") ? { text: both, lineCount: 2 } : { text: first, lineCount: 1 };
 }
 
-function readProseField(raw: string, field: "Shapes" | "Waits on" | "Routed from"): string | undefined {
+function readProseField(raw: string, field: "Shapes" | "Routed from"): string | undefined { return readProseFields(raw, field)[0]; }
+
+/** read a prose field from every line that starts it, since an entry edited by hand can hold several */
+function readProseFields(raw: string, field: "Shapes" | "Waits on" | "Routed from"): string[] {
   const lines = raw.split("\n"), label = `- _${field}:_`;
-  const index = lines.findIndex(line => line.startsWith(label));
-  return index < 0 ? undefined : fieldItem(lines, index).text.slice(label.length).trim();
+  return lines.flatMap((line, index) => line.startsWith(label) ? [fieldItem(lines, index).text.slice(label.length).trim()] : []);
 }
 
 /** read the list and section an entry last left, whole when it wraps

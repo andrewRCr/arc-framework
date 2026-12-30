@@ -31,7 +31,7 @@ export async function findCameBack(entry: InboxRow, list: ResolvedEntryList, con
   if (left.status === "refused") return left;
   if (left.result === null) return { status: "ok", result: null };
   const { coordinate, home } = left.result;
-  const { place, held } = await findEntryPlace(coordinate, context, home);
+  const { place, held } = await findEntryPlace(coordinate, context, { status: "ok", result: home });
   if (place.selector === null) return { status: "ok", result: { place, home, held, carry: null } };
   const rows = rowsInList(home);
   if (rows.status === "refused") return rows;

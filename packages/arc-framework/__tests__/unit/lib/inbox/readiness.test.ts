@@ -90,12 +90,19 @@ describe("an entry's status", () => {
   });
 });
 
+it("waits for what every wait line of an entry names", async () => {
+  const h = createInboxHarness();
+  await h.inbox("project", entry(one).replace("- _Id:_", "- _Waits on:_ `2026-01-01`\n- _Waits on:_ `2026-03-01`, when the\n  release is out\n- _Id:_"));
+  expect(await readReadiness(await listedEntry(h.context, "project", one), shareEntryReadings(h.context))).toMatchObject({ status: "waiting",
+    wait: { line: "`2026-01-01`; `2026-03-01`, when the release is out", values: [{ state: "over" }, { state: "open" }] } });
+});
+
 describe("a wait line with nothing on it", () => {
   const blank = "- _Waits on:_", empty = "the `Waits on` line is empty";
   it.each([
     { where: "alone", lines: [blank], says: empty },
     { where: "with only a comment", lines: [`${blank} <!-- which release? -->`], says: empty },
-    { where: "above a wait that is open", lines: [`${blank}  `, `${blank} \`2026-03-01\``], says: empty },
+    { where: "above a wait that is open", lines: [`${blank}  `, `${blank} \`2026-03-01\``], says: `\`2026-03-01\` is not over yet; ${empty}` },
     { where: "below a wait that is over", lines: [`${blank} \`2026-01-01\``, blank], says: `\`2026-01-01\` is past; ${empty}` },
   ])("needs a look $where, and says that it is empty", async ({ lines, says }) => {
     const h = createInboxHarness();

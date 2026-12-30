@@ -100,6 +100,28 @@ describe("a field that only the destination reads, with a value it refuses", () 
   });
 });
 
+describe("two wait lines on one entry", () => {
+  const both = "- _Waits on:_ `other-unit`\n- _Kind:_ `Fix`\n- _Waits on:_ the next\n  release\n", value = "`other-unit`; the next release";
+  it("stay as one line on a move", async () => {
+    const h = createInboxHarness(); await h.inbox("personal", labelled(both)); await h.inbox("project", "");
+    const moved = await move(h, "personal", "project");
+    expect(moved.fields["Waits on"]).toBe(value);
+    expect(moved.raw.match(/_Waits on:_.*/gu)).toEqual([`_Waits on:_ ${value}`]);
+  });
+  it("stay as they are through an edit of another field, and give way together to a new wait", async () => {
+    const h = createInboxHarness(); await h.inbox("project", labelled(both));
+    const edit = async (asked: { kind: string } | { waitsOn: string }) => {
+      const { id, version } = await onlyRow(h, "project");
+      expect(await editEntries([{ in: "project", id, expectedVersion: version, ...asked }], h.context)).toMatchObject({ entries: [{ outcome: "edited" }] });
+      return onlyRow(h, "project");
+    };
+    const kept = await edit({ kind: "Improve" });
+    expect(kept.fields).toMatchObject({ Kind: "Improve", "Waits on": value });
+    expect(kept.raw).toContain("- _Waits on:_ the next\n  release\n");
+    expect((await edit({ waitsOn: "`2027-01-15`" })).raw.match(/_Waits on:_.*/gu)).toEqual(["_Waits on:_ `2027-01-15`"]);
+  });
+});
+
 describe("the dates and the capturer on a move", () => {
   const history = { Created: "2026-01-01", "Captured by": "someone-else", Reviewed: "2026-01-20" };
   const historyLines = "- _Captured by:_ `someone-else`\n- _Reviewed:_ `2026-01-20`\n";

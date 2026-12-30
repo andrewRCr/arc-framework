@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   compareStoreLatencyCounts, storeLatencyBounds, unmeasuredStoreLatencyCountRows, type StoreLatencyRun,
@@ -9,7 +11,7 @@ import type { PreparedRepositoryTemplate } from "../helpers/prepared-repository.
 import { invocations, type Invocation, type TimingFixture } from "../helpers/store/cli-invocations.js";
 import { measuredJson } from "../helpers/store/cli-output-evidence.js";
 import {
-  inboxCountReceiptStates, inboxCountSizes, moveId, namedUnit, readyId, seedInboxCountWorkload, waitingId,
+  finishedUnitUid, goneId, inboxCountReceiptStates, inboxCountSizes, moveId, namedUnit, readyId, seedInboxCountWorkload, waitingId,
 } from "../helpers/store/inbox-count-fixture.js";
 import { requireProjectionCatchUp, requireProjectionStart, requireStatePull } from "../helpers/store/cli-run-evidence.js";
 import { measureStoreCli, type MeasuredStoreCli } from "../helpers/store/measure-cli.js";
@@ -166,7 +168,10 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () 
   });
 });
 
-type InboxCountCommand = { label: string; args: readonly string[]; check: (run: MeasuredStoreCli, root: string) => void | Promise<void> };
+type InboxCountCommand = { label: string; args: readonly string[]; exitCode?: number; check: (run: MeasuredStoreCli, root: string) => void | Promise<void> };
+
+/** where a set of moves is written, below a checkout and out of its status */
+const moveRequestFile = ".git/moves.json";
 
 const inboxCountCommands: readonly InboxCountCommand[] = [
   { label: "arc inbox project --json", args: ["inbox", "project", "--json"], check(run: MeasuredStoreCli) {
@@ -186,6 +191,12 @@ const inboxCountCommands: readonly InboxCountCommand[] = [
     async check(run: MeasuredStoreCli, root: string) {
       const result = RouteResultSchema.parse(measuredJson(run, "move between inboxes"));
       expect(result).toMatchObject({ state: "routed", entryId: moveId, destination: { list: "project" } });
+      expect(await inboxCountReceiptStates(root)).toEqual(["not-found", "not-found"]);
+    } },
+  { label: "arc route --file, with an entry that has left for finished work", args: ["route", "--file", moveRequestFile], exitCode: 1,
+    async check(run: MeasuredStoreCli, root: string) {
+      expect(RouteResultSchema.parse(measuredJson(run, "set of moves"))).toMatchObject({ state: "settled", entries: [
+        { id: moveId, outcome: "routed" }, { id: goneId, outcome: "left", code: "entry-gone", home: { list: finishedUnitUid } }] });
       expect(await inboxCountReceiptStates(root)).toEqual(["not-found", "not-found"]);
     } },
   { label: "arc inbox personal --triage --json", args: ["inbox", "personal", "--triage", "--json"], check(run: MeasuredStoreCli) {
@@ -220,15 +231,18 @@ async function prepareInboxCountRoot(root: string): Promise<string> {
 }
 
 async function measureInboxCount(
-  { args, check }: InboxCountCommand, template: PreparedRepositoryTemplate, prepared: PreparedCopyRecord,
+  { args, check, exitCode }: InboxCountCommand, template: PreparedRepositoryTemplate, prepared: PreparedCopyRecord,
 ) {
   // Git refreshes the timestamps on existing objects during a write; discard that copy instead of resetting it
   const move = args[0] === "route";
   const root = move ? await copyProjectionTimingRepository(template) : prepared.root;
   try {
     if (!move) await resetPreparedCopy(prepared);
-    const argv = move ? [...args, "--expected-version", await prepareInboxCountRoot(root)] : args;
-    const run = await measureStoreCli(argv, { cwd: root, ...inboxMeasureOptions });
+    const version = move ? await prepareInboxCountRoot(root) : "", set = args.includes("--file");
+    if (set) await writeFile(join(root, moveRequestFile), JSON.stringify({ schemaVersion: 1, entries:
+      [moveId, goneId].map(id => ({ id, from: "personal", expectedVersion: version, to: "project" })) }));
+    const argv = move && !set ? [...args, "--expected-version", version] : args;
+    const run = await measureStoreCli(argv, { cwd: root, exitCode, ...inboxMeasureOptions });
     requireProjectionStart(run);
     await check(run, root);
     const counts = inboxWorkCounts(run);

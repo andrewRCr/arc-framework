@@ -17,6 +17,7 @@ export type ReceiptReader = () => Promise<InboxOutcome<RoutingReceipt[]>>;
  * @param list - its list, as this attempt read it
  * @param context - reader for the entry's conflicts and, once it is gone, its receipts
  * @param receipts - the request's own reading of the receipts, where it has one
+ * @param home - the request's own reader of open work, where it has one, which finds no list for work that has ended
  * @returns the entry's row, or why it is left: in conflict, held by an open Errand, gone, or changed
  */
 export async function findNamedEntry(entry: EntryName & { expectedVersion?: string }, list: ResolvedEntryList,
@@ -36,27 +37,27 @@ async function missingEntry(entry: EntryName, list: ResolvedEntryList, context: 
   const latest = latestReceiptFrom(read.result, entry.id, from);
   // a receipt that brought the entry here says nothing about where it went next
   if (latest === null || !sameRoutingList(latest.source, from) || sameRoutingList(latest.destination, from)) return entryGone(entry, null);
-  const destination = home === undefined ? undefined : await home(latest.destination.list);
-  const { place, held } = await findEntryPlace(latest.destination, context, destination?.status === "ok" ? destination.result
-    : destination === undefined ? undefined : null);
+  const { place, held } = await findEntryPlace(latest.destination, context, await home?.(latest.destination.list));
   return held === null ? entryGone(entry, place) : entryHeld(entry, held);
 }
 
 /** describe a list that a receipt names, by its present name where it still has one
  * @param coordinate - the receipt's destination
  * @param context - reader and current person
- * @param resolved - the list itself, when the caller has read it
+ * @param read - what the caller's own reading of the list gave: null for work that has ended, whose name is then not
+ * looked for, since that would read all finished work
  * @returns the place, and the open Errand when it is one's description
  */
-export async function findEntryPlace(coordinate: RoutingCoordinate, context: InboxContext, resolved?: ResolvedEntryList | null): Promise<{ place: EntryPlace; held: EntryErrandHome["held"] }> {
+export async function findEntryPlace(coordinate: RoutingCoordinate, context: InboxContext, read?: InboxOutcome<ResolvedEntryList | null>): Promise<{ place: EntryPlace; held: EntryErrandHome["held"] }> {
   if (coordinate.list === "project") return { place: { coordinate, label: "the project inbox", selector: "project" }, held: null };
   if (coordinate.list === "personal") return { held: null, place: coordinate.identity === context.identity
     ? { coordinate, label: "your personal inbox", selector: "personal" }
     : { coordinate, label: `the personal inbox of ${coordinate.identity ?? "another person"}`, selector: null } };
-  if (resolved === null) return { place: { coordinate, label: coordinate.list, selector: coordinate.list }, held: null };
-  const home = resolved === undefined ? await resolveEntryList(coordinate.list, context) : { status: "ok" as const, result: resolved };
+  const home = read ?? await resolveEntryList(coordinate.list, context);
   // the receipt still names a home that has ended or cannot be read, and listing it gives the reason
-  if (home.status === "refused") return { place: { coordinate, label: coordinate.list, selector: coordinate.list }, held: null };
+  if (home.status === "refused" || home.result === null) {
+    return { place: { coordinate, label: coordinate.list, selector: coordinate.list, ...(home.status === "ok" ? { ended: true } : {}) }, held: null };
+  }
   const { primary } = home.result;
   // a name can be reserved for an inbox or taken again, so only the receipt's own coordinate selects the same list
   return { place: { coordinate, label: primary?.reference.owner.name ?? coordinate.list, selector: coordinate.list,

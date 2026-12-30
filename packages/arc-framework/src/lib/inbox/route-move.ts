@@ -24,7 +24,6 @@ import { shareOpenWork } from "./open-work.js";
 import { readQueueState, type QueueState } from "./queue-storage.js";
 import { latestReceiptFrom, listCoordinate, readSavedReceipts, sameRoutingList, type SavedReceipt } from "./receipts.js";
 import { placeMoves, type MoveRequest, type PlacedEntry, type ReadyMove } from "./route-place.js";
-import { openHomeFirst } from "./survivors.js";
 import type { InboxContext, InboxOutcome, InboxRow, InboxWarning } from "./types.js";
 import { warnOfWaits } from "./wait-warnings.js";
 
@@ -131,7 +130,7 @@ async function judgeMove(request: MoveRequest, records: MoveRecords): Promise<En
   if (held?.status === "refused") return held;
   const place = await judgeDestination(request, options.result, destination.result, context);
   if (place.status === "refused") return place;
-  const found = await findNamedEntry(request, source.result, context, receipts, openHomeFirst(home, context));
+  const found = await findNamedEntry(request, source.result, context, receipts, home);
   if (found.status === "refused") return judgeRepeat({ request, options: options.result, source: source.result, destination: destination.result }, found, place.result.there, records);
   const entry = found.result, between = { source: source.result, destination: destination.result };
   const stays = await mayLeave(request, entry, between, { queue: held?.result ?? null, partial: records.partial, context });
@@ -158,7 +157,7 @@ async function judgeRepeat({ request, options, source, destination }: Pick<Ready
   if (read.status === "refused") return read;
   const from = listCoordinate(source), latest = latestReceiptFrom(read.result, request.id, from);
   if (latest === null || !sameRoutingList(latest.source, from) || !sameRoutingList(latest.destination, listCoordinate(destination))) return found;
-  const { place } = await findEntryPlace(latest.destination, context, destination);
+  const { place } = await findEntryPlace(latest.destination, context, { status: "ok", result: destination });
   const repeat: RepeatedMove = { kind: "repeat", request, options, destination, movedOn: localCalendarDate(new Date(latest.time)), missing: found, place };
   const settled = settleRepeat(repeat, there);
   return settled.status === "refused" ? settled : { status: "ok", result: repeat };

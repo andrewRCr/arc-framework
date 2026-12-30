@@ -16,7 +16,6 @@ import type { ResolvedEntryList } from "./lists.js";
 import { findNamedEntry } from "./named-entry.js";
 import { listsRead, readNamedLists, refuseRepeatedEntry, type NamedLists } from "./named-lists.js";
 import { failure } from "./refusals.js";
-import { openHomeFirst } from "./survivors.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 
 /** an entry to change where it is, at the version its decider saw */
@@ -59,7 +58,7 @@ export async function judgeInPlace(entry: EntryInPlace, records: InPlaceRecords,
   const read = records.lists.get(entry.list);
   if (read === undefined) throw new Error(`${entry.list} was not read with the request that names it`);
   if (read.status === "refused") return read;
-  const list = read.result, found = await findNamedEntry(entry, list, context, records.receipts, openHomeFirst(records.home, context));
+  const list = read.result, found = await findNamedEntry(entry, list, context, records.receipts, records.home);
   if (found.status === "refused") return found;
   const row = found.result, rights = await records.rights(list);
   if (rights.status === "refused") return rights;

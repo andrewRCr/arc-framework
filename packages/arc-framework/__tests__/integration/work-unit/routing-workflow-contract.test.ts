@@ -561,6 +561,16 @@ describe("routing workflow contract", () => {
     }
   });
 
+  it("sends an approved Errand from the capture skill through the same vehicles, and leaves only other entries in place", async () => {
+    const skill = await shipped(inboxSkill), writing = section(skill, "3. Write the entry.");
+    expect(skill).toMatch(softWrappedProse("An `errand` approved for later leaves through the binding's capture vehicles"));
+    expect(writing).toMatch(softWrappedProse("Follow **Approved for later** in the capture vehicles of `.arc/system/methods/route-discovered-work.md`"));
+    expect(writing).toMatch(softWrappedProse("moves by its ID and listed version, and only work with no entry is added"));
+    expect(writing).toMatch(softWrappedProse("Under `pm.mode: external` it goes where the project's convention says"));
+    expect(writing).toMatch(softWrappedProse("Leave every other personal entry in place"));
+    expect(writing).not.toContain("--to project");
+  });
+
   it("asks about a queued capture at a planning gate, where listing it again changes nothing", async () => {
     const h = createInboxHarness(), id = "11223344", slug = "planning-home";
     const target = await h.workUnit("planning", "test-user", "backlog", "", "Planning");

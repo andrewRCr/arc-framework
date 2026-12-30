@@ -1,4 +1,4 @@
-/** what a command reads to say where an entry had gone: open work, and finished work only to name a home that has ended */
+/** what a command reads to say where an entry had gone: open work alone, whether or not that home has ended */
 import { describe, expect, it } from "vitest";
 import { editEntries } from "../../../../src/lib/inbox/edit.js";
 import { setErrandQueue } from "../../../../src/lib/inbox/queue.js";
@@ -97,12 +97,19 @@ describe("an entry that has gone to a design unit", () => {
     expect(counted.finished()).toBe(0);
   });
 
-  it.each(all)("is named there by %s once the unit has finished, as one that has ended", async (name, run) => {
-    const { h, unit, seen } = await moved(3);
-    await finish(h, unit);
-    const said = JSON.stringify(await run(h.context, seen));
-    expect(said).toContain(`it moved to ${unit.reference.owner.name}.`);
-    // the queue and an entry that stays have remedies of their own
-    if (!/queue|covers/u.test(name)) expect(said).toContain(`${unit.reference.owner.name} has ended`);
+  it.each(all)("is named by %s through its ID once the unit has finished, at a cost that stays the same as more work finishes", async (name, run) => {
+    const costs = [];
+    for (const others of [0, 3]) {
+      const { h, unit, seen } = await moved(others);
+      await finish(h, unit);
+      const { owner } = unit.reference, uid = owner.type === "work-item" ? owner.uid ?? "" : "", counted = countFinished(h.context.store);
+      const said = JSON.stringify(await run({ ...h.context, store: counted.store }, seen));
+      expect(said).toContain(`it moved to ${uid}.`);
+      // the queue and an entry that stays have remedies of their own
+      if (!/queue|covers/u.test(name)) expect(said).toContain(`${uid} has ended. \`arc inbox ${uid}\``);
+      costs.push({ reads: counted.reads, finished: counted.finished() });
+    }
+    expect(costs[1]).toEqual(costs[0]);
+    expect(costs[0]?.finished).toBe(0);
   });
 });

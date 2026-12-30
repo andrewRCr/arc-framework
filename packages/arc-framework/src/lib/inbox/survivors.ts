@@ -19,19 +19,6 @@ export function anyHome(context: InboxContext): HomeReader {
   };
 }
 
-/** find a receipt's home among open work, and look at finished work only for one that is not there, as a refusal that names a
- * home that has ended has to
- * @param openHome - the request's own reader of open work
- * @param context - store and current person
- */
-export function openHomeFirst(openHome: HomeReader, context: InboxContext): HomeReader {
-  const everyHome = anyHome(context);
-  return async selector => {
-    const open = await openHome(selector);
-    return open.status === "ok" && open.result !== null ? open : everyHome(selector);
-  };
-}
-
 /** follow an entry's latest receipt out of a list that shows it again, to a home that still accepts work
  * @param receipts - complete receipt reading
  * @param entryId - the entry's identity in the list

@@ -22,7 +22,6 @@ import { listsRead, readNamedLists, refuseRepeatedEntry, type NamedLists } from 
 import { readQueueState, type QueueState } from "./queue-storage.js";
 import { failure } from "./refusals.js";
 import { leaveHiding, removalRecord } from "./removal.js";
-import { openHomeFirst } from "./survivors.js";
 import { InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxRefusal, type InboxRow, type InboxWarning } from "./types.js";
 
 /** one entry's removal, as a request gives it. `kept` names the entry that stays in its place, at the version compared. */
@@ -146,7 +145,7 @@ function isKeptPrivate(kept: EntryName, list: string): boolean { return kept.lis
 
 async function judgeRemoval(entry: NamedRemoval, request: readonly NamedRemoval[], records: RemovalRecords, context: InboxContext): Promise<EntryVerdict<PlannedRemoval>> {
   const { list, queue, partial, receipts, home } = records;
-  const found = await findNamedEntry(entry, list, context, receipts, openHomeFirst(home, context));
+  const found = await findNamedEntry(entry, list, context, receipts, home);
   if (found.status === "refused") return found;
   const row = found.result, may = mayRemoveEntry(list, context.identity);
   if (may.status === "refused") return failure(may.refusal.code, may.refusal.condition,
@@ -173,7 +172,7 @@ async function judgeKept(kept: EntryName & { expectedVersion: string }, request:
   // a list that never was, or that went with its design unit, holds the entry no more than an emptied one does
   if (home.status === "refused") return home.refusal.code === "not-found" || home.refusal.code === "destination-refused" ? keptGone(kept, home.refusal) : home;
   if (sameReference(home.result.reference, list.reference) && request.some(({ id }) => id === kept.id)) return keptGone(kept, null);
-  const found = await findNamedEntry(kept, home.result, context, receipts, openHomeFirst(openHome, context));
+  const found = await findNamedEntry(kept, home.result, context, receipts, openHome);
   if (found.status === "ok") return { status: "ok", result: home.result };
   const { code, foundVersion } = found.refusal;
   if (code === "entry-gone" || code === "entry-held") return keptGone(kept, found.refusal);

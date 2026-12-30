@@ -4,7 +4,7 @@ import type { RecordReference } from "../../../src/lib/store/identity.js";
 import { writeRoutingReceipt } from "../../../src/lib/store/kinds/routing-receipt.js";
 import { entry } from "../inbox-harness.js";
 import { seedQueue } from "../inbox-queue.js";
-import type { ProjectionTimingCounts } from "./ref-projection-timing.js";
+import { timingId, type ProjectionTimingCounts } from "./ref-projection-timing.js";
 import { success, testProvenance } from "./suite-tools.js";
 
 export const inboxCountSizes: ProjectionTimingCounts = {
@@ -18,6 +18,9 @@ export const namedUnit = "timing-active-0000";
 export const waitingId = "11111111";
 export const readyId = "22222222";
 export const moveId = "33333333";
+/** an entry that has left the personal inbox for a design unit that finished since */
+export const goneId = "55555555";
+export const finishedUnitUid = timingId("owner", "archive-0000");
 
 const person = OwnerIdentitySchema.parse({ type: "person", name: "andrew" });
 const project = OwnerIdentitySchema.parse({ type: "project", name: "project" });
@@ -42,6 +45,8 @@ export async function seedInboxCountWorkload(root: string): Promise<void> {
     put(recordReferences["personal/inbox"](person), `## Work Unit\n\n${move}\n`),
     put(recordReferences["project-inbox/inbox"](project), `## Inbox\n\n${waiting}\n\n${entry(readyId, "Ready to start")}\n`),
     ...oldReceipts.map(reference => put(reference, receipt)),
+    put(recordReferences["personal/routing-receipt"](person, "gone-move"), writeRoutingReceipt({ entryId: goneId,
+      source: { list: "personal", identity: person.name, section: "Work Unit" }, destination: { list: finishedUnitUid, section: "Inbound" }, time: new Date().toISOString() })),
   ] }));
   await seedQueue({ store, identity: person.name, now: () => new Date() }, [waitingId, readyId].map(id => ({ inbox: "project", id })));
 }
