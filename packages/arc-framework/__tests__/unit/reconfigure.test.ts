@@ -27,6 +27,7 @@ import type { PlannedRemoval } from "../../src/lib/manifest/plan.js";
 import type { RemovalDecision } from "../../src/prompts/removal-prompts.js";
 import { createTestPackage, literalClaims, makeClaimsTable } from "../helpers/claims-table.js";
 import { ARC_IGNORE_BLOCK } from "../helpers/arc-ignore-block.js";
+import { hashContent } from "../../src/lib/manifest/hash.js";
 import { fixturePath } from "../helpers/fixture-path.js";
 
 const PROJECT_ROOT = resolve("/project");
@@ -76,7 +77,7 @@ type FixtureIO = IOContext & { templateDir: string };
 /**
  * Build a mock IOContext for reconfigure tests.
  *
- * @param manifest - Manifest data (returned for manifest.json reads)
+ * @param manifest - Manifest data (returned for manifest.json reads, recording the hash of each file's stored text)
  * @param pristineStore - Pristine store data (returned for pristine.json reads)
  * @param templateFiles - Template file contents keyed by template-relative path
  * @param currentFiles - Current .arc/ file contents keyed by output-relative path
@@ -92,7 +93,12 @@ async function mockIO(
   const templateDir = await createTestPackage(templateFiles);
   const arcDir = join(PROJECT_ROOT, ".arc");
   const installed = new Set(Object.keys(manifest.files).map((key) => join(arcDir, key)));
-  const manifestJson = JSON.stringify(manifest);
+  const files = Object.fromEntries(Object.entries(manifest.files).map(([path, entry]) => {
+    const stored = pristineStore[path];
+    return [path, entry.pristine_hash === undefined || stored === undefined
+      ? entry : { ...entry, pristine_hash: hashContent(stored) }];
+  }));
+  const manifestJson = JSON.stringify({ ...manifest, files });
   const pristineJson = JSON.stringify(pristineStore);
   const absent = (): NodeJS.ErrnoException => Object.assign(new Error("ENOENT"), { code: "ENOENT" });
 
@@ -200,6 +206,23 @@ describe("runReconfigure", () => {
     } catch (err) {
       expect((err as { code: string }).code).toBe("MANIFEST_MISSING");
     }
+  });
+
+  it.each([true, false])("refuses an installation newer than the package before previewing or writing (dry run %s)", async (dryRun) => {
+    const manifest = makeManifest({ framework_version: "99.0.0" });
+    const io = await mockIO(manifest, {}, { "reference/README.md": "# Readme", "system/arc-config.yml": "pm.mode: none" });
+    const resolveRemovals = vi.fn(async (): Promise<RemovalDecision[]> => []);
+
+    await expect(runReconfigure({
+      cwd: PROJECT_ROOT, io, templateDir: io.templateDir, recipe: minimalRecipe,
+      newInstallConfig: manifest.install_config, resolveRemovals, dryRun,
+    })).rejects.toMatchObject({
+      code: "MANIFEST_VERSION_UNSUPPORTED", why: expect.stringContaining("99.0.0"),
+      whatToDo: expect.stringMatching(/99\.0\.0 or newer.*arc init --reconfigure/u),
+    });
+    expect(resolveRemovals).not.toHaveBeenCalled();
+    expect(io.writeFile).not.toHaveBeenCalled();
+    expect(atomicWriteJson).not.toHaveBeenCalled();
   });
 
   it("writes updated manifest with new install_config", async () => {

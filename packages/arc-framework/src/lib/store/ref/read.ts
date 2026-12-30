@@ -329,7 +329,7 @@ function decodeCapturedEntry(context: RefBackendContext, scope: CapturedEntrySco
   if (entry.invalidName) return recordDiagnostic(entry.path, { kind: "malformed", condition: "The stored path is not valid UTF-8" }, options.saved);
   const reference = decodeReference(context, owner, family, entry.path, stored.metadata, object);
   if (!reference) return recordDiagnostic(entry.path, object?.type === "blob"
-    ? { kind: "malformed", condition: "The stored path does not name an admitted record" }
+    ? { kind: "malformed", condition: "The stored path does not name an admitted record", unknownPath: true }
     : { kind: "unreadable", condition: "The stored blob is not available locally" }, options.saved);
   if (!("owner" in reference)) {
     const { recordKinds, ...mismatch } = reference;

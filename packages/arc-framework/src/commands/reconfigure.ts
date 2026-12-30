@@ -9,6 +9,7 @@
  */
 
 import { join } from "node:path";
+import { lt as semverLt } from "semver";
 
 import { bootstrapRetiredChecks, type CheckBootstrapReport } from "../lib/checks/bootstrap.js";
 import type { IOContext } from "./init.js";
@@ -173,6 +174,8 @@ export async function runReconfigure(
     throw manifestMissingError("reconfigure");
   }
 
+  refuseOlderPackage(manifest.framework_version);
+
   const previousConfig = { ...manifest.install_config };
 
   // Build config maps from NEW install config
@@ -266,6 +269,19 @@ export async function runReconfigure(
     keptByUser,
     ...reportDetails,
   };
+}
+
+/** refuse to rewrite an installation with an older package, whose files would replace the newer ones it holds */
+export function refuseOlderPackage(installedVersion: string): void {
+  const packageVersion = getFrameworkVersion();
+  if (!semverLt(packageVersion, installedVersion)) return;
+  throw new UserFacingError({
+    code: "MANIFEST_VERSION_UNSUPPORTED",
+    whatHappened: "Cannot reconfigure from an older ARC version",
+    why: `The installed version (${installedVersion}) is newer than the current CLI version (${packageVersion}). `
+      + "Reconfiguring would put older files back and remove ones the older version does not have.",
+    whatToDo: `Use arc CLI version ${installedVersion} or newer, then retry \`arc init --reconfigure\`.`,
+  });
 }
 
 async function planReconfigure(options: {

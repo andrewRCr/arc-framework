@@ -64,10 +64,10 @@ the project's integration branch.
 **Personal planning is supported, optionally.** If your contribution is substantial enough to benefit from ARC's full
 planning pipeline — plan docs, PRDs, task lists, shift lifecycle, handoffs — you can run it entirely in your personal
 workspace at `.arc/user/{identity}/`. Git ignores this workspace, so its records stay out of your code branch and pull
-request. `arc sync` can publish saved working memory, personal inbox entries, and scratch files to the designated
-state remote. Anyone with read access to that remote can read the published records. The contributor briefing
-(`.arc/reference/agent-briefs/AGENT-BRIEF.CONTRIBUTOR.md`, loaded automatically for contributor-role sessions) explains
-the personal workspace and the session workflow. For casual contributions, personal planning is optional.
+request. `arc sync` asks before it first publishes saved working memory, personal inbox entries, and scratch files to
+the designated state remote. Anyone with read access to that remote can read the published records. The contributor
+briefing (`.arc/reference/agent-briefs/AGENT-BRIEF.CONTRIBUTOR.md`, loaded automatically for contributor-role sessions)
+explains the personal workspace and the session workflow. For casual contributions, personal planning is optional.
 
 ## Pull Request Guidelines
 

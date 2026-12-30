@@ -314,6 +314,8 @@ function dependencies(): {
   };
 }
 
+const closeRemedy = { argv: ["arc", "errand", "close", request.identity.slug, "--confirm-foreign-generation", request.identity.generation, "--json"] };
+
 describe("Errand merge operation", () => {
   it.each([
     [{ state: "blocked", reason: "host-pending" }, "host-pending"],
@@ -416,39 +418,47 @@ describe("Errand merge operation", () => {
     const stopped = await mergeErrand(request, value);
     expect(closeGeneration).not.toHaveBeenCalled();
     expect(stopped).toMatchObject({ state: "merged", providerMergeId: null, nextAction: "retry",
-      continuation: { argv: ["arc", "errand", "merge", request.identity.slug, "-", "--json"], stdin: request }, close: { state: "not-run",
-      detail: confirmationDetail ?? "The host did not report the Errand's landing commit.",
-      remedy: { argv: ["arc", "errand", "merge", request.identity.slug, "-", "--json"], stdin: request } } });
+      continuation: closeRemedy, close: { state: "not-run",
+      detail: confirmationDetail ?? "The host did not report the Errand's landing commit.", remedy: closeRemedy } });
+    expect(stopped).not.toHaveProperty("continuation.stdin");
     expect(formatErrandMergeResult(stopped, false)).toMatchObject({ stream: "stdout", exitCode: 0,
-      text: expect.stringContaining("Next: retry\nRemedy: Resolve the reported confirmation condition, then re-run the same merge to confirm "
-        + `the landing and close the Errand.\nRun: printf '%s\\n' '${JSON.stringify(request)}' | arc errand merge example - --json`) });
+      text: expect.stringContaining("Next: retry\nRemedy: The pull request has merged. Resolve the reported confirmation condition, "
+        + "then close the Errand from its own checkout, or from the primary one if it is gone.\n"
+        + `Run: arc errand close example --confirm-foreign-generation ${request.identity.generation} --json`) });
+    // the approved request still confirms the landing where a session runs it again
     value.readMerged = async () => ({ merged: true, providerMergeId: oid("c") });
-    const remedy = stopped.state === "merged" && stopped.close?.state === "not-run" ? stopped.close.remedy : null;
-    await expect(mergeErrand(ErrandMergeRequestSchema.parse(remedy?.stdin), value))
-      .resolves.toMatchObject({ state: "merged", close: { state: "closed" } });
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged", close: { state: "closed" } });
     expect(closeGeneration).toHaveBeenCalledOnce();
     expect(state.mergeCalls).toBe(0);
   });
 
-  it("keeps a merge whose close stopped, naming the retry, and closes when the retry runs", async () => {
+  it("keeps a merge whose close stopped, naming the close, and closes when the merge is run again instead", async () => {
     const { value } = dependencies();
     let refused = true;
     value.closeGeneration = async () => refused ? { outcome: "refused", detail: "The Errand checkout has uncommitted changes." }
       : { outcome: "applied", notice: "The next queued Errand is ready." };
     const stopped = await mergeErrand(request, value);
     expect(stopped).toMatchObject({ state: "merged", nextAction: "retry", close: { state: "blocked",
-      detail: "The Errand checkout has uncommitted changes.",
-      remedy: { argv: ["arc", "errand", "merge", request.identity.slug, "-", "--json"], stdin: request } } });
+      detail: "The Errand checkout has uncommitted changes.", remedy: closeRemedy } });
     expect(formatErrandMergeResult(stopped, false)).toMatchObject({ stream: "stdout", exitCode: 0,
-      text: expect.stringMatching(/merged: Errand close: The Errand checkout has uncommitted changes\.\nNext: retry\nRemedy: Resolve the reported condition, .*\nRun:/u) });
+      text: expect.stringMatching(/merged: Errand close: The Errand checkout has uncommitted changes\.\nNext: retry\nRemedy: The pull request has merged\. .*\nRun: arc errand close example --confirm-foreign-generation \S+ --json/u) });
     refused = false;
-    const remedy = stopped.state === "merged" && stopped.close?.state === "blocked" ? stopped.close.remedy : null;
-    const settled = await mergeErrand(ErrandMergeRequestSchema.parse(remedy?.stdin), value);
+    const settled = await mergeErrand(request, value);
     expect(settled).toMatchObject({ state: "merged", nextAction: "complete", close: { state: "closed" } });
     expect(formatErrandMergeResult(settled, false).text).toContain("The next queued Errand is ready.");
   });
 
-  it("resumes a close interrupted after the merge through the merge's remedy, without merging twice", async () => {
+  it.each([
+    ["a stopped close's long error", { outcome: "error", detail: "x".repeat(5_000) }, { state: "blocked", detail: "x".repeat(4_096) }],
+    ["a stopped close that gave no reason", { outcome: "error", detail: "" }, { state: "blocked", detail: expect.any(String) }],
+    ["a finished close's long notice", { outcome: "applied", notice: "x".repeat(5_000) }, { state: "closed", notice: "x".repeat(4_096) }],
+  ] as const)("keeps the landing it reports beside %s", async (_label, answer, close) => {
+    const { value } = dependencies();
+    value.closeGeneration = async () => answer;
+    expect(await mergeErrand(request, value)).toMatchObject({ state: "merged", close });
+  });
+
+  it("closes after an interrupted close when the merge is run again, without merging twice", async () => {
     const { value, state } = dependencies();
     let interrupted = true;
     value.closeGeneration = async () => {
@@ -459,8 +469,7 @@ describe("Errand merge operation", () => {
     expect(stopped).toMatchObject({ state: "merged", close: { state: "blocked",
       detail: "The close was interrupted before it read the Errand identity." } });
     interrupted = false;
-    const remedy = stopped.state === "merged" && stopped.close?.state === "blocked" ? stopped.close.remedy : null;
-    await expect(mergeErrand(ErrandMergeRequestSchema.parse(remedy?.stdin), value)).resolves.toMatchObject({
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({
       state: "merged", close: { state: "closed", outcome: "applied" } });
     expect(state.mergeCalls).toBe(1);
   });
@@ -964,6 +973,21 @@ describe("Errand merge operation", () => {
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
     });
+
+  it("reports a merge the host confirmed without a landing, and leaves the close to the command that reads one", async () => {
+    const { value, state } = dependencies();
+    const closeGeneration = vi.fn(value.closeGeneration);
+    value.closeGeneration = closeGeneration;
+    value.mergePinned = async (target) => {
+      state.mergeCalls += 1;
+      return { state: "merge-outcome-unknown", target, hostMerged: true, mutationDetail: "merged", confirmationDetail: "The read timed out." };
+    };
+
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged", providerMergeId: null, nextAction: "retry",
+      close: { state: "not-run", detail: "The read timed out.", remedy: closeRemedy }, continuation: closeRemedy });
+    expect(closeGeneration).not.toHaveBeenCalled();
+    expect(state.mergeCalls).toBe(1);
+  });
 
   it("preserves approval without re-locking when the merge outcome is unknown", async () => {
     const { value, state } = dependencies();

@@ -34,6 +34,11 @@ const decisions = [
 export type DecisionGroup = typeof decisions[number][2];
 type Decision = typeof decisions[number][0];
 
+/** a file too long to run whole takes only the cases with this many configured reviewers */
+export type ReviewerCount = "at most one reviewer" | "two reviewers";
+export const reviewerCount = (row: { reviewer: { sources: readonly string[] } }): ReviewerCount =>
+  row.reviewer.sources.length > 1 ? "two reviewers" : "at most one reviewer";
+
 export const reviewCases = (work: Work, place: Place) => reviewers.flatMap(reviewer => decisions.map(([decision, history, group]) => ({
   work, place, reviewer, decision, group, name: `${work} ${place}, ${reviewer.name}, ${history}`,
 })));

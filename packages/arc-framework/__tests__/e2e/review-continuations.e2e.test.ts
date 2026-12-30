@@ -285,8 +285,7 @@ it("reaches an Errand's merge by running each continuation its review and landin
     close: { state: "blocked", detail: expect.stringContaining("projection index") } });
   expect(readResult(await f.saveProjection(), 0)).toMatchObject({ status: "ok" });
   const closed = await f.walk.follow(requireContinuation(landed));
-  expect(closed, JSON.stringify(closed)).toMatchObject({ state: "merged", nextAction: "complete",
-    providerMergeId: landed?.providerMergeId, close: { state: "closed" } });
+  expect(closed, JSON.stringify(closed)).toMatchObject({ operation: "errand-close", outcome: "applied" });
   expect(await f.mergeAttempts()).toHaveLength(1);
 
   expect(f.walk.unfollowed()).toEqual([]);
@@ -298,7 +297,7 @@ it("reaches an Errand's merge by running each continuation its review and landin
     // refused with the remedy that re-resolves at the recorded pass
     "review change-request open open / review", "review resolve ready / local-prepare", "review local prepare refused invalid-input",
     "review resolve pass-complete / none", "review resolve act-ready / request-approval",
-    "errand merge merged / retry", "errand merge merged / complete",
+    "errand merge merged / retry", "errand close applied",
   ]);
   expect(new Set(printedArms(f.walk.continued))).toEqual(new Set(ERRAND_WALKED));
 }, walkLimit);

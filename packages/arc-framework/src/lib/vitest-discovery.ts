@@ -68,9 +68,8 @@ export async function discoverVitestSelection(
 function applyProjectCliExclusions(controller: Vitest, exclusions: readonly string[]): void {
   // Inline projects omit cliExclude from native CLI inheritance. Preserve their
   // configured exclusions and let the native globber apply the requested patterns.
-  for (const project of controller.projects) for (const exclusion of exclusions) {
-    if (!project.config.exclude.includes(exclusion)) project.config.exclude.push(exclusion);
-  }
+  // A project without its own exclusions shares Vitest's default array with every later controller, so replace it.
+  for (const { config } of controller.projects) config.exclude = [...new Set([...config.exclude, ...exclusions])];
 }
 
 function isNativeSkippedSpecification({ testModule }: TestSpecification): boolean {

@@ -557,6 +557,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         return {
           state: "merge-outcome-unknown",
           target,
+          ...(response?.merged === true ? { hostMerged: true as const } : {}),
           mutationDetail: mutationDetail ?? response?.message ?? "The mutating response was not conclusive.",
           confirmationDetail: confirmation.detail,
         };

@@ -5,6 +5,7 @@ import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 import type { CriteriaResponseProposal } from "./adversarial-record-schema.js";
 import { findingLabels } from "./findings-report.js";
+import { ReportTextSchema } from "./review-report-command-schema.js";
 import { DispositionApprovalSchema, type ProposedDispositionSet } from "./disposition-records.js";
 import type { ReviewCauseRecurrence } from "./review-cause-facts.js";
 import type { ReviewResult } from "./review-result.js";
@@ -30,7 +31,8 @@ const findingEdit = {
   findingId: z.string().trim().min(1),
   disposition: z.enum(["fix", "defer", "reject"]),
 };
-export const CriteriaAskEditSchema = z.strictObject({ ...findingEdit, read: z.literal("criteria"), account: z.string().optional() });
+export const CriteriaAskEditSchema = z.strictObject({ ...findingEdit, read: z.literal("criteria"),
+  recommendation: ReportTextSchema.optional() });
 export const ReviewAskEditSchema = z.discriminatedUnion("read", [
   z.strictObject({ ...findingEdit, read: z.literal("code"), tag: z.enum(["new-design", "local-correction"]).optional() }),
   CriteriaAskEditSchema,
@@ -64,6 +66,13 @@ export function requireCurrentReviewAsk(ask: ReviewAskIdentity | undefined,
   const seen = ask === undefined ? "There is no current ask at this source." : `The current revision is ${ask.revision}.`;
   throw new ReviewAskReplyError(`Reply names ask ${reply.reference}, revision ${reply.revision}. ${stop}${seen} `
     + "Reissue the current proposal without reply, then answer the returned reference and revision.");
+}
+
+/** keep a request for write-ups from reading as an answer that was recorded */
+export function requireNoReplyWithWriteUps(reply: unknown): void {
+  if (reply === undefined) return;
+  throw new ReviewAskReplyError("writeUps prints write-ups and records no answer. Remove writeUps to send this reply, or remove reply to "
+    + "print them, then retry.");
 }
 
 /** require one decision for every displayed group before either recorder is called */
@@ -106,7 +115,7 @@ export function reviewResponseGroups(result: ReviewResult | undefined, criteria:
   requested: readonly ReviewFindingGroup[] | undefined): ReviewResponseAsk["groups"] {
   const labels = findingLabels(result?.findings ?? []);
   const codeIds = [...labels.keys()];
-  const criteriaIds = criteria?.dispositions.map(({ findingId }) => findingId) ?? [];
+  const criteriaIds = criteria?.findings.map(({ findingId }) => findingId) ?? [];
   const groups = requested ?? defaultGroups(codeIds, criteriaIds);
   const groupIds = groups.map(group => group.groupId);
   if (new Set(groupIds).size !== groupIds.length) {

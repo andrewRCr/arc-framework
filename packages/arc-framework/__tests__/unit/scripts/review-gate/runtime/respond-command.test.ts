@@ -283,7 +283,10 @@ describe("review response command", () => {
 ---
 
 **Decisions**
-- After the fix: fix check, round 1, where its chain is proven. Recommended: Check approved repairs before considering a successor complete pass.
+
+**Recommended: Check approved repairs before considering a successor complete pass.**
+
+- After the fix: fix check, round 1, where its chain is proven.
 
 Approve: 2 fixes → focused verification → commit → push?`,
         dispositionEvidenceText: [
@@ -414,8 +417,7 @@ Approve: 2 fixes → focused verification → commit → push?`,
       severity: "minor" as const, consequence: { kind: "next-pass", coverage: "complete-or-incremental" },
       text: "Standard code review — complete passes 1 of 2, Codex (hosted). 1 confirmed finding, highest 🟡 minor. Approving a FIX moves the head, which "
         + "needs another standard complete pass, or a fix check, round 1, where its chain is proven.",
-      decision: "- After the fix: another standard complete pass, or a fix check, round 1, where its chain is "
-        + "proven. Recommended: " },
+      decision: "- After the fix: another standard complete pass, or a fix check, round 1, where its chain is proven.\n" },
     { name: "a codex-pr Errand review's incremental minor fix at the ceiling",
       build: () => hostedErrandCase("codex-pr", "incremental"), maxPasses: 1,
       severity: "minor" as const, consequence: { kind: "next-pass", coverage: "complete-or-incremental" },

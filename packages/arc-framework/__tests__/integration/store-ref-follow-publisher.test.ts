@@ -1,3 +1,4 @@
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { expect, it } from "vitest";
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
@@ -52,6 +53,7 @@ it("refuses a follow's second publisher and can follow read while keeping the ex
   ]) } });
   if (viewed.status === "ok") expect(viewed.result.remotes.filter(({ role }) => role === "push")).toHaveLength(1);
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
+  expect(await runStorePersonal(follower.ports, { choice: "publish", to: publisher })).toMatchObject({ status: "ok" });
   const pushed = success(await follower.store.push());
   expect(pushed.states).toEqual([]);
   expect(pushed.publishes.every(({ status }) => status !== "failed")).toBe(true);

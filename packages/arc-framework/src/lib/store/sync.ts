@@ -7,6 +7,8 @@ import { CommitShaSchema } from "./links.js";
 import { FamilyIdSchema } from "./read.js";
 import { HistoryRefSchema, PublishFailureSchema, RemedySchema } from "./refusal.js";
 
+import { PersonalHeldSchema } from "./personal-report.js";
+
 const families = z.array(FamilyIdSchema).min(1);
 const condition = z.string().trim().min(1);
 const measured = { retryCount: z.number().int().nonnegative(), waitedMs: z.number().nonnegative() };
@@ -30,7 +32,7 @@ const states = z.array(SyncStateSchema).refine(
 );
 
 /** Optional ended-item history to fetch beside the live namespaces. */
-export const PullInputSchema = z.strictObject({ history: z.array(HistoryRefSchema).optional() });
+export const PullInputSchema = z.strictObject({ history: z.array(HistoryRefSchema).optional(), personalQuestion: z.boolean().optional() });
 /** Fetch selection supplied by a caller. */
 export type PullInput = z.infer<typeof PullInputSchema>;
 /** Optional code publication carried beside state, with an explicit rewrite lease. */
@@ -75,7 +77,7 @@ export const PublishOutcomeSchema = z.union([
 export type PublishOutcome = z.infer<typeof PublishOutcomeSchema>;
 /** A carried code ref's refusal is independent of state publication. */
 export const CarryRefusalSchema = z.enum([
-  "non-fast-forward", "fetch-first", "stale-info", "raced", "remote-rejected", "hook-declined", "no-push-destination", "command-line-capacity",
+  "non-fast-forward", "fetch-first", "stale-info", "raced", "remote-rejected", "hook-declined", "no-push-destination", "command-line-capacity", "not-a-branch",
 ]);
 /** The closed carried-ref rejection vocabulary. */
 export type CarryRefusal = z.infer<typeof CarryRefusalSchema>;
@@ -100,7 +102,7 @@ export function formatPushDestination({ remote, address, backingPointer }: PushD
 }
 
 /** Pulls remain ordered across every attempt of the publishing loop. */
-export const PushResultSchema = z.strictObject({ states, pulls: z.array(PullOutcomeSchema), publishes: z.array(PublishOutcomeSchema), destination: PushDestinationSchema.optional(), carry: CarryOutcomeSchema.optional() });
+export const PushResultSchema = z.strictObject({ states, pulls: z.array(PullOutcomeSchema), publishes: z.array(PublishOutcomeSchema), destination: PushDestinationSchema.optional(), carry: CarryOutcomeSchema.optional(), personalHeld: PersonalHeldSchema.optional() });
 /** Complete publishing result, including independent code-ref and family failures. */
 export type PushResult = z.infer<typeof PushResultSchema>;
 /** Backends without Git maintenance report null rather than fabricated measurements. */

@@ -32,3 +32,11 @@ export function withReviewReport(request: unknown): unknown {
   }
   return request;
 }
+
+/** one verified criteria finding with every judgment its report shows, for scenarios about its answer */
+export function criteriaFinding(findingId: string, recommendation: string, overrides: Record<string, unknown> = {}) {
+  return { findingId, locus: "success criterion 1", verificationRefs: ["source:src/index.ts:7"], title: "The criterion has an uncovered case",
+    issue: "Nothing exercises this case.", recommendation, rationale: "No test reaches the case.", openQuestions: [],
+    fails: "Success criterion 1", sourceVerification: "verified", verifiedSeverity: "major", disposition: "fix", trigger: "normal-use",
+    ...overrides };
+}

@@ -1,7 +1,7 @@
 /**
  * Which test suites a change reaches. A suite's reach is its static import closure, each repository file a module in
- * that closure locates from its own path, what each declared locating module finds, and the widening inputs that reach
- * every suite. Every path is repository-relative with forward slashes.
+ * that closure locates from its own path, what each declared locating module finds, and the widening inputs, with the
+ * modules only they use, that reach every suite. Every path is repository-relative with forward slashes.
  */
 import { posix } from "node:path";
 import ts from "typescript";
@@ -20,14 +20,20 @@ export const ReachDeclarationSchema = z.strictObject({
   check: z.strictObject({ id: z.string().min(1), declaration: z.string().min(1) }),
   // An ARC_ variable the check declares as an environment input, as it does each environment entry's variable.
   ask: z.string().regex(/^ARC_[A-Z0-9_]+$/u),
+  // the test tier whose Vitest projects hold the suites, which leaves them to this check
+  tier: z.enum(["store", "e2e"]).default("store"),
   suites: z.array(z.string().min(1)).min(1),
   fullOnly: z.array(z.string().min(1)).default([]),
   environment: z.array(z.strictObject({
     suites: z.array(z.string().min(1)).min(1), variable: z.string().min(1), value: z.string(),
   })).default([]),
   scripts: z.array(z.string().regex(/\/$/u)).default([]),
+  // the only directories imports are followed into; without it, every import is followed
+  follows: z.array(z.string().regex(/\/$/u)).min(1).optional(),
   locating: z.array(z.strictObject({ module: z.string().min(1), finds: PathSetSchema })).default([]),
   widening: PathSetSchema.default([]),
+  // directories whose modules join the widening inputs when only those inputs use them, directly or through each other
+  helpersIn: z.array(z.string().regex(/\/$/u)).default([]),
   selection: z.array(z.string().min(1)).min(1),
 });
 export type ReachDeclaration = z.infer<typeof ReachDeclarationSchema>;
@@ -116,7 +122,7 @@ export function selectReachSuites(declaration: ReachDeclaration, files: ReachFil
   });
   const graph = new ReachGraph(declaration, files);
   const reaches = candidates.map(suite => ({ suite, reach: graph.reach(suite) }));
-  const widening = graph.pathSet(declaration.widening);
+  const widening = graph.withHelpers(graph.pathSet(declaration.widening));
   graph.throwProblems();
   if (run.form !== "reach") return { form: run.form, suites: candidates, total: suites.length, left, reachedBy: [] };
   const widened = run.changed.filter(path => widening.matches(path));
@@ -186,6 +192,31 @@ class ReachGraph {
     return new PathMatcher(files, patterns);
   }
 
+  /**
+   * Add the modules under the declared directories that only counted modules use. A module no counted one leads to
+   * belongs elsewhere, as does all it leads to without passing a counted one.
+   */
+  withHelpers(counted: PathMatcher): PathMatcher {
+    const modules = this.declaration.helpersIn.flatMap(directory => this.files.list(directory)).filter(isCode);
+    const candidates = this.uncountedFrom(modules.filter(module => counted.matches(module))
+      .flatMap(module => this.allImportsOf(module)), counted);
+    const elsewhere = this.uncountedFrom(modules.filter(module => !candidates.has(module)), counted);
+    const helpers = modules.filter(module => candidates.has(module) && !elsewhere.has(module));
+    return new PathMatcher(new Set([...counted.files, ...helpers]), counted.patterns);
+  }
+
+  /** The given modules and all they lead to, stopping at each counted one. */
+  private uncountedFrom(modules: readonly string[], counted: PathMatcher): ReadonlySet<string> {
+    const seen = new Set<string>();
+    const pending = [...modules];
+    for (let module = pending.pop(); module !== undefined; module = pending.pop()) {
+      if (seen.has(module) || counted.matches(module)) continue;
+      seen.add(module);
+      pending.push(...this.allImportsOf(module));
+    }
+    return seen;
+  }
+
   /** Fail with every problem found so far. */
   throwProblems(): void {
     if (this.problems.length > 0) throw new ReachError([...new Set(this.problems)]);
@@ -210,6 +241,10 @@ class ReachGraph {
   }
 
   private importsOf(module: string): readonly string[] {
+    return this.allImportsOf(module).filter(path => this.followed(path));
+  }
+
+  private allImportsOf(module: string): readonly string[] {
     const known = this.imports.get(module);
     if (known !== undefined) return known;
     const imports: string[] = [];
@@ -220,6 +255,11 @@ class ReachGraph {
     }
     this.imports.set(module, imports);
     return imports;
+  }
+
+  private followed(path: string): boolean {
+    const { follows } = this.declaration;
+    return follows === undefined || follows.some(directory => path.startsWith(directory));
   }
 
   private locatedOf(module: string): LocatedFacts {

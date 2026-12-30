@@ -398,6 +398,20 @@ no longer how a design reaches a local review, and a landing without one has no 
 between its review and its merge. A hosted reviewer sees only the pull request, whose description carries the decisions.
 `specs` stays as an opt-in, and that amendment's rules for the copy still govern it.
 
+**Amendment (2026-12-29):** Item 2's state push takes in a person's own records once that person has answered for the
+clone. The answer is `publish`, for one push address, or `keep`, for the clone whatever the address.
+`personalAnswerPath` in `lib/store/personal-answer.ts` places it in the clone's common Git directory, one file per
+identity, so a clone's worktrees share it. The push leaves the identity's changed `personal` and `claims` refs out
+unless a `publish` matches the effective push address, checks both again before each send (`publicationDecision` in
+`lib/store/ref/personal-publication.ts`), and reports them as `personalHeld` beside the project state it published. An
+interactive `arc sync` asks, and `arc store personal` shows or sets the answer. An unanswered hold is a notice, not a
+failure: sync, handoff and archive exit as they would without it.
+
+A copy to a new home is confirmed on its own, because it holds every record this clone last saw at the old one, not one
+person's. `arc store migrate` with `--to` or `--leave-source`, and `arc store remote backing push` when it copies, ask
+once before they start; `--personal publish` confirms where no one can be asked. ARC takes the answer only from the
+person, never from a remote's role or other configuration.
+
 ---
 
 [storage-analysis]: ../supplemental/analysis/analysis-storage-substrate-direction.md

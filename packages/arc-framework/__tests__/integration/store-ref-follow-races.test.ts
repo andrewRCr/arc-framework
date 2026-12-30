@@ -1,4 +1,5 @@
 /** A follow keeps its judged control and captured remote URLs across later moves and partial switches. */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { chmod, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -107,7 +108,9 @@ it("merges a late source ref with a follower's independent publication on the ne
       if (step !== "follow.switched") return;
       await h.landLate();
       const peer = await createRemoteMover(h, h.destinationDirectory, "destination-writer");
-      const beth = createRefStore({ ...peer.ports, identity: async () => SlugSchema.parse("beth") });
+      const bethPorts = { ...peer.ports, identity: async () => SlugSchema.parse("beth") };
+      const beth = createRefStore(bethPorts);
+      expect(await runStorePersonal(bethPorts, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
       success(await beth.write({ action: "put", reference: own, expected: null, content: "New remote publication.\n", provenance }));
       success(await beth.push());
     },

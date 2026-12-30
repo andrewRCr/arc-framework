@@ -36,7 +36,7 @@ describe.each(["default", "separate"] as const)("saved record repair routes in %
     }
     const broken = await plantRef(f.root, home.ref, damaged, { parents: [parent], gitDir: f.gitDir }), saved = await f.settle();
     const refused = await f.store.read({ reference, asOf: saved });
-    const remedy = fault === "unknown-format" ? /merge base|rebuild/iu : /saved state|historical (?:record|object|state)|readable state/iu;
+    const remedy = fault === "unknown-format" ? /update this checkout's ARC CLI and retry\. .* from after the repair/u : /saved state|historical (?:record|object|state)|readable state/iu;
     expect.soft(refused).toMatchObject({ status: "refused", refusal: { code: "record-malformed", remedy: { text: expect.stringMatching(remedy) } } });
     const listing = success(await f.store.list({ family: kind === "review/evidence" ? "review" : "work-item", asOf: saved }));
     expect.soft(listing).toMatchObject({ status: "complete", diagnostics: expect.arrayContaining([
