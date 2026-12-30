@@ -242,6 +242,19 @@ folder.
 - **Made while carrying these out:** the spec's § Testing now counts reads for every row that success criterion 17
   covers, as F25's tasks do.
 
+**The check of those fixes** read them alone and found 9 things, all real: 1 major and 8 minor. All 9 were approved as
+local corrections, with no second check, because the major one removes a sentence and the others are a line or two each.
+Its brief and report are the look files `e1a155e1394ed58c970eacc4cee8603067143f564fa6bc978d2cfb61e5ac5dd6.md`
+and `e7694eb20ee4656d99dc2fd8826924a46c2ba02e040ca766fe0fe90a29f82079.md`.
+
+- **F6, major, a fix that was wrong:** the action for pass 1's F15 named `mergeCandidate`, which runs only for files that
+  don't end in `.md`. The sentence is gone.
+- **F1, F3, F4 and F5, fixes that had not reached every place:** the right-base condition in § D2.2, task 1.4's Goal and
+  success criterion 5, with the like gap in criterion 6; a save and a sync in the tasks' criterion 17; the registration
+  line in each of the four tasks that need it; and the request that works after it gave up.
+- **F2, F7, F8 and F9:** two copies with no version in common, a run that may ask nothing, the code behind a split's
+  early refusal, and checks by a family's `scope` in place of its name.
+
 ## For whoever grounds the spec
 
 - **A name that exists is not a claim that holds.** The author's check before the second review confirmed that each
