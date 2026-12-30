@@ -325,31 +325,21 @@ repository and for one that can merge.
   what it covers.
 
     - `[ ]` **5.1.a The order and the last read**
-        - `runErrandMerge` (`scripts/integration/errand-merge.ts`) moves its check reading behind the plan and closure,
-          into `readHostMerge`, and reads the verdict again after it lifts the lock. `mergeErrand` still records
-          `hostRuns` from that check reading. `ErrandMergeResultSchema` gains `host-rules-unmet`, with `retry` or
-          `stop`, and names a failed check as Task 3.1.a does. A plan that calls for a base merge still answers before
-          closure (D4).
-        - Build `test-first` (one behavior at a time):
-            - each decision gives the result in D4's row for `mergeErrand`
-            - the end-to-end cases that expect a failed check to end the approval, in
-              `errand-review-closure.e2e.test.ts` and `errand-review-comparison.e2e.test.ts`, now expect the retry; in
-              the first, the `--for-merge` wait fails after the approval too, and the same request then merges
-            - on `held`, a `mergePinned` that would succeed is never called, before or after the lock is lifted
-            - the last read gives what Task 3.1.b lists: for no lock lifted, a pull request still shown as a draft,
-              another head or target branch, and a required check that restarted
-            - after a refusal with nothing moved, the verdict is read once and `mergePinned` is not called again
+        - `runErrandMerge` reads the plan, then review, then the checks and the host, compares the Errand and its target
+          once more, lifts the lock and asks the host again. It is split into one function for each step, and the file
+          is back inside every size limit.
+        - `scripts/integration/errand-merge-host.ts` builds the result for a merge the host holds or refuses. The words,
+          the evidence and the two stops come from `merge-host.ts`, which both merge commands share.
+        - `host-rules-unmet` is a new state, a retry or a stop. `host-refused` can now be a retry, and a failed check no
+          longer ends the approval.
 
     - `[ ]` **5.1.b The approval**
-        - Records or claims that cannot be read no longer count as a changed Errand. A final plan blocked as
-          `unsafe-reconcile` counts as one that could not be read, as in Task 3.2.a. The `policyFingerprint` comparison
-          goes. A method now forbidden ends the approval, and rules that cannot be read give a retry.
-        - Build `test-first` (one behavior at a time):
-            - one case for each row of D7's table that an Errand can meet, which then clears its cause and merges on the
-              same request without a second approval
-            - a lock that cannot be put back gives a retry with the command that locks the pull request
-            - an approval refused because something it covers changed goes through once that change is undone
-            - no row counts an approval asked again, and a method now forbidden counts one
+        - `selectCurrentErrandMergeIdentity` tells records that could not be read, which give a retry, from an Errand
+          that changed. A completed Errand, and a claim gone from a complete listing, count as changed.
+        - A forbidden method or a merge queue ends the approval with the resolver's own detail and remedy, and counts
+          one. The `policyFingerprint` stays in the request and is no longer compared.
+        - A lock that could not be put back prints the lock's command, then the merge with its request piped in, through
+          `relockAfterAttempt`, which both commands share.
 
 ### `[ ]` **5.2 The Errand's workflow — D4, D8 (A1)**
 
