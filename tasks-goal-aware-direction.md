@@ -332,12 +332,9 @@ shows every entry with its state, label and flags, and a session started on a na
   they don't.
 
     - `[ ]` **3.5.a Every unit that holds the name, or held it**
-        - The lookup gathers the open units, the shipped ones, former names, retired units and their lineage, cohorts
-          and Errands, and notes what this clone does not hold in full.
-        - A read of the history can ask who recorded each version and when. `HistoryEntry` gains both as optional
-          fields, since a store may not have them. They come from the commits that `readHistorySnapshots` already holds,
-          by the rule of `readStoredMergeLabel`, and take no read of their own, however long the history. A test counts
-          that. A read that does not ask, such as a save's or a refresh's, does not work them out.
+        - `readNameRecords` in `lib/direction/name-records.ts` gives everything that has the name or had it, and what
+          this clone lacks. A record that can't be read may have had any name, so it holds back every repair.
+        - A history read gives each version's `author` and `date` when asked by `attribution`, from the commits it holds.
 
     - `[ ]` **3.5.b What each case says**
         - Build `test-first` (one behavior at a time):
@@ -351,9 +348,9 @@ shows every entry with its state, label and flags, and a session started on a na
           `--json`.
 
     - `[ ]` **3.5.c Where a split sent the work**
-        - A retired unit's destinations are read from its cut map's history, since its lineage lists only the units the
-          split made. An existing unit counts only when the map sends work to it. The map holds that unit by name alone,
-          so the name must still fit one unit, or no edit is offered. A unit that got no work holds no edit back.
+        - A unit that the split made is followed by its UID, so a rename of it does no harm. An existing one is known by
+          its name in the split's map alone, so that name must never have belonged to another unit. A destination that has
+          itself retired holds the repair back and is not followed further.
 
 ### `[ ]` **3.6 Name the entry a unit serves at session start — D4.4, D4.5**
 
