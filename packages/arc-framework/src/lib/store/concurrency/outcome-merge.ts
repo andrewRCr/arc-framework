@@ -2,7 +2,7 @@
  * so that a move in one copy and an edit in the other both hold */
 import type { TextConflictRecord } from "../conflict.js";
 import { BLANK_END, outcomeBlocks, type OutcomeListConfig } from "./entries.js";
-import { orderItems } from "./item-order.js";
+import { orderItems, unmovedItems } from "./item-order.js";
 import { withoutHeading } from "./last-list.js";
 import { mergeLineText, type MergeTextInput, type MergeTextResult } from "./line-merge.js";
 import { entryConflict, mapConflicts } from "./merge-conflicts.js";
@@ -24,13 +24,13 @@ export function mergeOutcomeText(input: MergeTextInput, config: OutcomeListConfi
   const sides = { base: readOutcomeDocument(input.base, config), current: readOutcomeDocument(input.current, config), incoming: readOutcomeDocument(input.incoming, config) };
   const changed = threeWay(sides.base.content, sides.current.content, sides.incoming.content);
   if (changed !== undefined) return { content: changed, conflicts: [] };
-  const conflicts: TextConflictRecord[] = [], chosen = chooseItems(sides, input, conflicts), order = orderBlocks(sides, chosen);
-  const top = mergeTexts(input, sides, ({ texts }) => texts.get(TOP) ?? ""), last = mergeLastText(input, sides, config, order.at(-1) !== LAST);
+  const conflicts: TextConflictRecord[] = [], chosen = chooseItems(sides, input, conflicts), arranged = arrange(sides, chosen);
+  const top = mergeTexts(input, sides, ({ texts }) => texts.get(TOP) ?? ""), last = mergeLastText(input, sides, config, arranged.order.at(-1) !== LAST);
   conflicts.push(...top.conflicts, ...last.conflicts);
   const texts = new Map([...chosen].map(([key, { bytes }]) => [key, bytes]));
   texts.set(TOP, top.content);
   if (last.content !== undefined) texts.set(LAST, last.content);
-  return { content: joinBlocks(order.filter(key => texts.has(key)), texts, sides), conflicts };
+  return { content: joinBlocks(arranged, texts, chosen, sides), conflicts };
 }
 
 /** take what one copy changed, or what both agree on
@@ -76,13 +76,20 @@ function choosePlace(original: HeldItem | undefined, left: HeldItem | undefined,
     ?? [left.place, right.place].sort((one, other) => rank(one) - rank(other) || (one < other ? -1 : 1))[0];
 }
 
+/** the blocks of the merged document in order, and those that all three documents have and neither copy moved */
+interface Arrangement { readonly order: readonly string[]; readonly settled: ReadonlySet<string> }
+
 /** put every block in its place: the outcomes in their one order, each with the entries that end up under it */
-function orderBlocks({ base, current, incoming }: Sides, chosen: ReadonlyMap<string, ChosenItem>): string[] {
+function arrange({ base, current, incoming }: Sides, chosen: ReadonlyMap<string, ChosenItem>): Arrangement {
+  const settled = new Set([TOP, OUTCOMES, ...[base, current, incoming].every(({ texts }) => texts.has(LAST)) ? [LAST] : []]);
   const group = (place: string): string[] => {
     const held = (items: ReadonlyMap<string, { readonly place: string }>) => [...items].flatMap(([key, item]) => item.place === place ? [key] : []);
-    return orderItems({ base: held(base.items), current: held(current.items), incoming: held(incoming.items), kept: new Set(held(chosen)) });
+    const before = held(base.items), ours = held(current.items), theirs = held(incoming.items), unmoved = new Set(unmovedItems(before, theirs));
+    for (const key of unmovedItems(before, ours)) if (unmoved.has(key)) settled.add(key);
+    return orderItems({ base: before, current: ours, incoming: theirs, kept: new Set(held(chosen)) });
   };
-  return [TOP, ...group(TOP), ...group(OUTCOMES).flatMap(outcome => [outcome, ...group(outcome)]), LAST, ...group(LAST)];
+  const order = [TOP, ...group(TOP), ...group(OUTCOMES).flatMap(outcome => [outcome, ...group(outcome)]), LAST, ...group(LAST)];
+  return { order, settled };
 }
 
 /** merge one text of the documents by lines, as every list merges the text around its entries, except that blank lines never
@@ -125,17 +132,21 @@ function inLastList(conflicts: TextConflictRecord[], base: string, config: Outco
 
 function lineCount(text: string): number { return text === "" ? 0 : text.replace(/\n$/u, "").split("\n").length; }
 
-/** write the blocks one after the other. the blank lines between two that all three documents have are those of the copy that
- * changed them, and one blank line stands everywhere else. */
-function joinBlocks(blocks: readonly string[], texts: ReadonlyMap<string, string>, sides: Sides): string {
-  const { base, current, incoming } = sides, newline = lineEnd(sides);
-  const isKept = (key: string) => [base, current, incoming].every(side => side.items.has(key) || side.texts.has(key));
+/** write the blocks one after the other. between two that neither copy moved, the blank lines are those of the copy that
+ * changed them. one blank line stands everywhere else, so on each side of an item that moved, was added or came back, and
+ * of an outcome's whole group when the outcome did. */
+function joinBlocks({ order, settled }: Arrangement, texts: ReadonlyMap<string, string>, chosen: ReadonlyMap<string, ChosenItem>, sides: Sides): string {
+  const { base, current, incoming } = sides, newline = lineEnd(sides), blocks = order.filter(key => texts.has(key));
+  const isUnmoved = (key: string, next: string): boolean => {
+    const place = chosen.get(key)?.place ?? key;
+    return settled.has(key) && settled.has(next) && (settled.has(place) || chosen.get(next)?.place === place);
+  };
   let content = "";
   for (const [index, key] of blocks.entries()) {
     const text = texts.get(key) ?? "", next = blocks[index + 1];
     content += text;
     if (next === undefined) return content + (threeWay(base.end, current.end, incoming.end) ?? newline);
-    const gap = isKept(key) && isKept(next) ? threeWay(base.gaps.get(key), current.gaps.get(key), incoming.gaps.get(key)) : undefined;
+    const gap = isUnmoved(key, next) ? threeWay(base.gaps.get(key), current.gaps.get(key), incoming.gaps.get(key)) : undefined;
     // only a text above the first item that says nothing goes without a line end
     content += gap !== undefined && (text === "" || gap.includes("\n")) ? gap : text === "" ? "" : `${newline}${newline}`;
   }

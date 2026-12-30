@@ -276,6 +276,64 @@ describe("an outcome that one copy removed", () => {
   });
 });
 
+describe("where an item stands", () => {
+  it("is where the copy that moved an outcome has it, with every entry that the other copy left or put under it", () => {
+    expect(merged(doc("a 1 2 | b 3 | c 4"), doc("c 4 | a 1 2 | b 3"), doc("a 1 | b 3 | c 5 4 2", { 4: "Edited." }))).toBe(doc("c 5 4 2 | a 1 | b 3", { 4: "Edited." }));
+    expect(merged(doc("top 6 | a 1 | b 2 | last 3"), doc("top 6 | b 2 | a 1 | last 3"), doc("top 6 | a 1 | b 2 7 | last 3"))).toBe(doc("top 6 | b 2 7 | a 1 | last 3"));
+  });
+
+  it.each([
+    { what: "an entry", base: "a 1 2 3 | b 4 5", current: "a 1 3 | b 4 2 5", incoming: "a 3 1 2 | b 4 5", result: "a 3 1 | b 4 2 5" },
+    { what: "an entry that served no outcome", base: "top 1 | a 2 3 | last 4", current: "a 2 1 3 | last 4", incoming: "top 1 | a 2 | last 3 4", result: "a 2 1 | last 3 4" },
+    { what: "an entry that loses its outcome", base: "a 1 2 | b 3 | last 4 5", current: "a 2 | b 3 | last 4 1 5", incoming: "b 3 | a 1 2 | last 5 4", result: "b 3 | a 2 | last 5 4 1" },
+  ])("is the place under another outcome, or under none, that one copy gave it: $what", ({ base, current, incoming, result }) => {
+    expect(merged(doc(base), doc(current), doc(incoming))).toBe(doc(result));
+  });
+
+  it.each([
+    { what: "different outcomes", base: "a 1 | b 2 | c 3 | d 4", current: "a | b 2 | c 3 1 | d 4", incoming: "a | b 2 1 | c 3 | d 4", result: "a | b 2 1 | c 3 | d 4" },
+    { what: "an outcome and the last list", base: "a 1 | b 2 | last 3", current: "a | b 2 | last 1 3", incoming: "a | b 1 2 | last 3", result: "a | b 1 2 | last 3" },
+    { what: "an outcome and the space above the first", base: "a 1 | b 2", current: "top 1 | a | b 2", incoming: "a | b 2 1", result: "a | b 2 1" },
+    { what: "the space above the first and the last list", base: "a 1 2 | last 3", current: "a 2 | last 3 1", incoming: "top 1 | a 2 | last 3", result: "top 1 | a 2 | last 3" },
+  ])("is one place where both copies moved an entry apart, an outcome before none and the smaller ID first: $what", ({ base, current, incoming, result }) => {
+    expect(merged(doc(base), doc(current), doc(incoming))).toBe(doc(result));
+    expect(merged("", doc(current), doc(incoming))).toBe(doc(result));
+  });
+
+  it("is where each copy moved an entry of an outcome that one of them removed, and the outcome stays removed", () => {
+    expect(merged(doc("a 1 | b 2 3 | c 5 | d"), doc("a 1 2 | c 5 | d 3"), doc("a 1 | b 2 | c 3 5 | d"))).toBe(doc("a 1 2 | c 3 5 | d"));
+    expect(merged(doc("a 1 | b 2 | c 3 | d 4"), doc("a 1 | c 3 | d 4 2"), doc("a 1 | b | c 2 3 | d 4"))).toBe(doc("a 1 | c 2 3 | d 4"));
+    expect(merged(doc("a 1 | b 2 | c 3"), doc("a 1 | c 3 | last 2"), doc("a 1 2 | b | c 3"))).toBe(doc("a 1 2 | c 3 | last"));
+  });
+
+  it.each([
+    { what: "two moves with an unmoved item between them", base: "a 1 2 3 4 5", current: "a 2 1 3 4 5", incoming: "a 1 2 3 5 4", result: "a 2 1 3 5 4" },
+    { what: "a swap of neighbors beside a move of one of them", base: "a 1 2 3 4 5", current: "a 1 3 2 4 5", incoming: "a 1 2 4 5 3", result: "a 1 2 4 5 3" },
+    { what: "neighbors swapped in both copies", base: "a 1 2 3 | b 4", current: "a 1 3 2 | b 4", incoming: "a 1 3 2 | b 4 5", result: "a 1 3 2 | b 4 5" },
+    { what: "three items that both copies put in one gap in different orders", base: "a 1 2 | b 7 8 9", current: "a 1 9 7 8 2 | b", incoming: "a 1 8 9 7 2 | b", result: "a 1 8 9 7 2 | b" },
+    { what: "outcomes that both copies moved", base: "a 1 | b 2 | c 3 | d 4 | e 5", current: "b 2 | a 1 | c 3 | d 4 | e 5", incoming: "a 1 | b 2 | c 3 | e 5 | d 4", result: "b 2 | a 1 | c 3 | e 5 | d 4" },
+  ])("keeps the moves of both copies as one order: $what", ({ base, current, incoming, result }) => {
+    expect(merged(doc(base), doc(current), doc(incoming))).toBe(doc(result));
+  });
+});
+
+describe("the blank lines beside an item that moved", () => {
+  /** take the blank lines above every heading out, and put one back above those named */
+  const tight = (content: string, newline: string, ...apart: string[]) => apart.reduce((text, heading) => text.replace(`\n${heading}\n`, `\n\n${heading}\n`),
+    content.replaceAll(/\n\n(#+ )/gu, "\n$1")).replaceAll("\n", newline);
+
+  it.each(newlines.flatMap(newline => [
+    { newline, what: "within its outcome", moved: "a 2 1 3 | b 4 | last 5", apart: ["### Entry 1", "### Entry 2"] },
+    { newline, what: "to the end of its outcome", moved: "a 2 3 1 | b 4 | last 5", apart: ["### Entry 1", "## Goal b"] },
+    { newline, what: "to another outcome", moved: "a 2 3 | b 1 4 | last 5", apart: ["### Entry 1", "### Entry 4"] },
+    { newline, what: "to the end of the document", moved: "a 2 3 | b 4 | last 5 1", apart: ["### Entry 1"] },
+    { newline, what: "with its entries, which keep theirs", moved: "b 4 | a 1 2 3 | last 5", apart: ["## Goal b", "### Entry 4", "## Goal a"] },
+  ]))("are one on each side wherever it lands, and all others stay: $what (line end $newline)", ({ newline, moved, apart }) => {
+    const top = "# Direction", base = "a 1 2 3 | b 4 | last 5";
+    expect(merged(tight(doc(base), newline), tight(doc(moved), newline), tight(doc(base, { top }), newline))).toBe(tight(doc(moved, { top }), newline, ...apart));
+  });
+});
+
 describe("IDs that the merge cannot tell apart", () => {
   it("are refused when two outcomes or two entries share one, or an item has none", () => {
     for (const broken of [doc("a 1 1"), doc("a | a 1"), "### Entry\n"]) {
