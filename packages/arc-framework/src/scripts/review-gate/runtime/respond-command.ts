@@ -142,7 +142,7 @@ import type { CommitInterlock, PushInterlock } from "../../../lib/config/resolve
 import { rethrowNativeRefusal, isNativeTypedRefusal } from "../../../lib/store/native-refusal.js";
 import { fixRoundAnswers, LocalCodeReaderUnavailableSchema, parseReviewFixRound, ReviewFixRoundError } from "../core/review-fix-round.js";
 import { spineRemedy } from "../../integration/spine-refusal.js";
-import { readLateHeldPassRemedy, settleHoldingPass, type ReadAnsweredPassHold } from "./approved-held-pass.js";
+import { readLateHeldPassRemedy, readUngrantedPassRemedy, settleHoldingPass, type ReadAnsweredPassHold } from "./approved-held-pass.js";
 import type { RespondCriteriaEnvelope, RespondWriteUpsEnvelope } from "../review-respond-envelope.js";
 import { releaseCriteriaFixes, stampFixRound } from "../core/review-fix-round-release.js";
 import { expandFixRound, fixRoundSource, namesFixRound, RespondFixRoundRequestSchema, type RespondFixRoundRequest }
@@ -283,8 +283,7 @@ const RespondApprovedRequestSchema = ReviewResponseSettlementRequestSchema.exten
   }
   const ceilingOverride = request.policyRequest.ceilingOverride;
   const conditional = request.conditionalNextPassAuthorization;
-  if (request.settledFixTarget === undefined
-    && (ceilingOverride === undefined) !== (conditional === undefined)) {
+  if (request.settledFixTarget === undefined && ceilingOverride !== undefined && conditional === undefined) {
     context.addIssue({
       code: "custom",
       path: ["conditionalNextPassAuthorization"],
@@ -696,10 +695,11 @@ async function validateConditionalNextPassAuthorization(request: z.infer<typeof 
       "invalid-input",
       `conditional next-pass authorization must exhaust the producer's ${source.launchedProgress === undefined ? "logical pass" : "completed count"} ${exhausted} and name pass `
         + `${nextPass}; set exhaustedPassCount and nextPass to those values in the authorization and the `
-        + "ceiling override, then retry the same approval",
+        + "ceiling override where it carries one, then retry the same approval",
     );
   }
-  const remedy = await readLateHeldPassRemedy(request, source.result, dependencies);
+  const remedy = await readUngrantedPassRemedy(request, source.result, dependencies)
+    ?? await readLateHeldPassRemedy(request, source.result, dependencies);
   if (remedy !== undefined) throw new RespondCommandError("invalid-input", remedy);
 }
 
@@ -2106,7 +2106,7 @@ async function prepareResponseProposal(
     ...hosted,
     ...(supersession === undefined ? {} : { supersession }),
     ...report, provisionalPassAssessment: responseAssessmentWithAuthorization(provisionalPassAssessment, proposal,
-      source.result, standardFacts.published, hosted?.refusedHostedCompletion), approvalPolicyBinding: approvalPolicyBinding(source),
+      source.result, standardFacts, hosted?.refusedHostedCompletion), approvalPolicyBinding: approvalPolicyBinding(source),
   };
   const ask = launched || request.criteria !== undefined || request.report.groups !== undefined
     ? reviewResponseAsk(source.result, criteriaFacts.criteria,

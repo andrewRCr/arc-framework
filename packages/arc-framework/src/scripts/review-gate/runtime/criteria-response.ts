@@ -155,7 +155,8 @@ async function readCriteriaLane(look: CriteriaLook, findingIds: string[], stopOf
     retrigger: code?.requirement?.retrigger ?? "full-final", atCeiling: passBudget.completePasses >= passBudget.ceiling,
     requiredHostedRead: fixes && codeReader?.kind === "hosted", ...(refused === undefined ? {} : { refusedCompletion: true }) });
   const reservedOnPullRequest = look.published && (codeRead.kind === "owed" || code?.hosted !== undefined);
-  const laneOffer = withCompletePassAuthorization(projected, false, reservedOnPullRequest ? "published" : "design-unit-read-locally");
+  const passHeld = look.closure.blockers.some(blocker => blocker.kind === "additional-pass-owed") ? true : undefined;
+  const laneOffer = withCompletePassAuthorization(projected, false, reservedOnPullRequest ? "published" : "design-unit-read-locally", passHeld);
   const stop = laneOffer?.acceptedStop === true || codeReader?.kind === "accepted-stop"
     ? withResponseStopDisclosure(await readResponseStopOffer({ ...input, codeFixes: [], criteriaIds: findingIds,
       launches: fixes ? [launch] : [], stopOfferReference })) : undefined;

@@ -31,6 +31,8 @@ import { launchStep, localReadStep, pendingReviewStep, readUnitLaunches, type Un
 import { closureStopOffer } from "../scripts/review-gate/review-resolve-continuations.js";
 import { recordReturnedRead } from "./publication-criteria-act.js";
 import { readHeldAdditionalPass } from "../lib/store/kinds/review/decision/held-additional-pass.js";
+import { additionalPassBasis } from "../scripts/review-gate/policy/review-additional-pass.js";
+import { isPassChoiceStored } from "../scripts/review-gate/runtime/approved-held-pass.js";
 import { criteriaRecordRemedy } from "../scripts/review-gate/core/criteria-record-remedy.js";
 import type { ReturnedCriteriaResult } from "../scripts/review-gate/core/adversarial-record-schema.js";
 import { selectWorkBranchLink, workBranchName } from "../lib/store/lifecycle-branch.js";
@@ -136,8 +138,24 @@ function callRemedies(input: Pick<SingletonPrePublicationInput, "judgment" | "ow
   };
 }
 
-/** run the singleton pre-publication procedure and persist its exact continuation */
+/**
+ * run the singleton pre-publication procedure and persist its exact continuation.
+ *
+ * a refusal says so where it left the call's choice of another complete pass unsaved.
+ */
 export async function reviewSingletonPrePublication(input: SingletonPrePublicationInput): Promise<SingletonPrePublicationResult> {
+  const result = await settleSingletonPrePublication(input);
+  const choice = PrePublicationLaneJudgmentsSchema.parse(input.judgment.lanes ?? {}).standard?.additionalPassAuthorization;
+  const { error } = result.envelope as { error?: { code: string; message: string } };
+  if (error === undefined || choice === undefined) return result;
+  const { store, owner } = input;
+  if (await isPassChoiceStored({ store, owner, repositoryId: await input.projectId() }, additionalPassBasis(choice))) return result;
+  const message = `${error.message} The complete review chosen in this call was not saved. Choose it again once this is resolved, `
+    + "at the head the change has then.";
+  return { ...result, envelope: { ...result.envelope, error: { ...error, message } } };
+}
+
+async function settleSingletonPrePublication(input: SingletonPrePublicationInput): Promise<SingletonPrePublicationResult> {
   const observation = await openSingletonPrePublication(input);
   if (observation.status !== "observed") return observation;
   const { repositoryId, headSha, snapshot, published, readReadiness } = observation;
@@ -214,7 +232,7 @@ async function holdChosenPass(input: SingletonPrePublicationInput, basis: { choo
   }
   const { additionalPassAuthorization, ...standard } = PrePublicationLaneJudgmentsSchema.parse(judgment.lanes ?? {}).standard ?? {};
   void additionalPassAuthorization;
-  return reviewSingletonPrePublication({ ...input, returnedCriteria: undefined, judgment: { ...judgment, lanes: { standard } } });
+  return settleSingletonPrePublication({ ...input, returnedCriteria: undefined, judgment: { ...judgment, lanes: { standard } } });
 }
 
 type SingletonPrePublicationObservation = Extract<Awaited<ReturnType<typeof openSingletonPrePublication>>, { status: "observed" }>;
@@ -268,7 +286,7 @@ async function finishSingletonPrePublication(input: SingletonPrePublicationInput
 async function settleRecordedGrant(input: SingletonPrePublicationInput): Promise<SingletonPrePublicationResult | undefined> {
   const { ceilingOverride, ...standard } = PrePublicationLaneJudgmentsSchema.parse(input.judgment.lanes ?? {}).standard ?? {};
   return ceilingOverride === undefined ? undefined
-    : reviewSingletonPrePublication({ ...input, judgment: { ...input.judgment, lanes: { standard } } });
+    : settleSingletonPrePublication({ ...input, judgment: { ...input.judgment, lanes: { standard } } });
 }
 
 async function openSingletonPrePublication(input: SingletonPrePublicationInput) {
