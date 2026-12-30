@@ -206,9 +206,6 @@ Left as they are, each needing an unlikely sequence or already true of every ent
 
 - An Errand named after a shipped unit reads as that unit's work.
 
-- An outcome's heading turned into an entry's in one copy, while another adds beneath it, leaves two items with one ID.
-  The document then reads as in conflict, and nothing is lost.
-
 - Two copies near the size limit can merge past it at a sync, which checks no size. Personal inbox entry `42e354e6`
   holds that for every list.
 
