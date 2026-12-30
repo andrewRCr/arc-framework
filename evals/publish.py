@@ -44,7 +44,7 @@ _COLUMNS = dict(
             *(f"{role}_{kind}" for role in _ROLES for kind in _KINDS), "agent_tokens", "tokens", "uncounted_tokens",
             "seconds", "stops", "replies", "tool_calls", "checks", "verdict", "void_because", "not_recorded"),
     runs=("set", "name", "scenario", "case", "kind", "commit", "planned", "ended", "started", "gate", "status",
-          "reason"))
+          "reason", "tokens"))
 
 
 def _joined(values: Iterable[str]) -> str:
@@ -111,7 +111,7 @@ def _run(name: str, run: dict, plans: list[batch.Planned]) -> dict:
     return dict(set=name, name=run["name"], scenario=run["scenario"], case=run["case"], kind=run.get("kind") or "run",
                 commit=run["terms"]["commit"], planned=len(plans), started=run["started"], gate=run.get("gate"),
                 ended=sum(batch._finished(plan.final()) for plan in plans), status=run["status"],
-                reason=run.get("reason"))
+                reason=run.get("reason"), tokens=batch._spent(plans))
 
 
 def _table(path: Path) -> list[dict]:

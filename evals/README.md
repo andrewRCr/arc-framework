@@ -306,6 +306,7 @@ python3 -m evals.publish check <result>
   that these batches had. Other rows stay. It refuses a rehearsal, and a run that is neither complete nor dropped.
   `set` is the batch's name. A trial's usage is that of the attempt that counted, and `uncounted_tokens` is what its
   other attempts used. A missing trial has neither usage nor checks. Sentences in a check are replaced by their number.
+  A run's `tokens` are those of every attempt, with the ones in trials that never ended.
 - `fill` writes `README.md`. `check` fails when `README.md` is not what the account and the tables give.
 - Any other `*.csv` in the folder is read as it is. A column whose name starts with `allocated_` holds a share that was
   worked out and not measured, and each figure from it says `an allocation`.

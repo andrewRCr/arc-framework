@@ -114,7 +114,15 @@ class CollectTests(Fixture):
         self.assertEqual(self.rows("runs"), [dict(
             set="first", name="first:shelf/red", scenario="shelf", case="red", kind="comparison", commit="b" * 40,
             planned="2", ended="1", started="2026-01-02T03:04:05+00:00", gate="earlier:shelf-gate", status="dropped",
-            reason="The key was wrong.")])
+            reason="The key was wrong.", tokens="100")])
+
+    def test_a_run_counts_the_tokens_of_every_attempt(self):
+        [folder, unfinished] = self.batch("first", ("arc", 1), ("arc", 2), status="dropped", reason="The key was wrong.")
+        self.attempt(folder, 1, verdict="void", tokens={"agent": usage(output=40)})
+        self.attempt(folder, 2, tokens={"agent": usage(output=7), "judge": usage(output=2)})
+        self.attempt(unfinished, 1, verdict="void", tokens={"agent": usage(output=300)})
+        self.collect("first")
+        self.assertEqual(self.rows("runs")[0]["tokens"], "349")
 
     def test_a_void_attempt_stands_apart(self):
         [folder] = self.batch("first", ("arc", 1))
