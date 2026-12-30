@@ -20,17 +20,6 @@ with no row is a gap to capture, not a license to build. Delivery stays paused; 
 as Errands that pass the cohort's pull-forward filter. The cutover landed on 2026-11-30 (#1410) and closed 26 register
 rows; `archive.cadence` now reads `with-integration`, so read `RELEASE-GATES` § Landing rules as revised after it.
 
-**An Owner-accepted review terminus does not yet bind — it is dropped when the Candidate advances, so compose the
-Owner's "review is done" decision by hand and never let the gate re-ask:**
-_Remove when: `review-orchestration-right-sizing` lands an Owner-accepted stop that binds through later movement (its
-draft, § Design, The Owner-accepted stop; entries `923cc4e6` and `885a69d7`)._
-_Id:_ `438cc21a`
-
-The three defects are recorded in `review-orchestration-right-sizing`'s draft, § Design, The Owner-accepted stop. Until
-it lands, express the decision as `lanes.standard.terminus: { mode: "owner-accepted" }`, re-supplied after every
-Candidate advance; `lanes` takes `standard` only. The Owner's acceptance binds thereafter: report that the subject
-moved, but never revoke, re-ask or route another metered pass on that movement alone.
-
 **Derive an Errand's review routing with the recipe below until `arc review resolve` takes `routingFacts`:**
 _Remove when: `review-request-contracts` ships `D4.4` — `arc review resolve` accepts `routingFacts` and derives the
 `standardReview` projection itself._
@@ -63,20 +52,6 @@ Owner rule, 2026-11-02. A passing rerun at the same head with no diagnostic inpu
 failures and the rerun in the verification commit body. If a failing case is in a test the work unit changed, or has no
 capture, stop as now. The known cases and their captures are listed in `PM-NOTES.md` under "Hosted Windows failures".
 
-**Don't run `arc review local prepare` as a probe, and cancel a prepared local review only to re-run it locally — a
-cancelled dispatch blocks another source and an Owner-accepted stop at that head:**
-_Remove when: the work that takes "Let a prepared, unlaunched local review be withdrawn or superseded"
-(`review-orchestration-right-sizing`'s inbound entry `2b684c4c`) lands, so a cancelled dispatch that never ran no
-longer blocks its head._
-_Id:_ `fc589155`
-
-`prepare` admits a pending local pass, and while it is pending `arc review hosted request` refuses "Hosted review
-capacity is already held by a pending request." `arc review local cancel` ends it as `terminal-failure`, which the
-policy driver blocks on before it reaches the terminus check. Ask `arc review resolve -` or `arc review status` what the
-lane admits instead of preparing. Once a review is prepared, run and attest it, or cancel it to retry locally in the
-same pass. To switch source or take the Owner's stop after a cancel, move to a new head — the next fix commit or a base
-merge — never hand-edit review records.
-
 **At the integration checkpoint, a base conflict beyond ROADMAP has no typed path: merge by hand, and commit without
 asking unless the resolution is a design question:**
 _Remove when: a typed `arc base merge` continuation for substantive conflicts ships (`history-policy`'s inbound entry
@@ -102,17 +77,6 @@ _Id:_ `bc30ebb4`
 
 Moved out of the identity root on 2026-11-10 (Owner), under the host conventions' § Where agents write, so a citation
 by name alone resolves there.
-
-**Review-fix rounds follow #1350's rule in `code-review.md`, not `prepare-work-unit.md`'s forced merge gate before
-each `full`-scope fix's replay:**
-_Remove when: the `prepare-work-unit.md` reconciliation lands on `main` after `cutover-flip`._
-_Id:_ `51581735`
-
-Owner decision, 2026-11-16. Between fix rounds, run the commit and push gates plus the tests that exercise each fix and
-record that evidence; keep the one forced merge gate at convergence verification; dispatch hosted CI once, at the
-converged head. In `projection-worktrees` the per-fix forced gates ran 13 times, about 293 run-minutes with the store
-suites, 38 of their runs repeating a pass on the identical tree. The stale text is reconciled as its own change on
-`main` once `cutover-flip` lands, since the flip rewrites the neighboring hunks.
 
 **When every failing case in a hosted CI run is a time-limit failure, rerun the failed jobs once without asking.
 If the same case fails twice, stop for the Owner:**
@@ -147,35 +111,10 @@ tombstones and the working-memory ones, which the store does not carry; `kept-wo
 pre-flip workspace folders. Sixteen captures that were held for five live units moved from the inbox to those units'
 inbound records at the import.
 
-**When a review lane's last allowed pass finishes, put the ceiling choice in the same ask as that pass's dispositions:**
-_Remove when: `review-orchestration-right-sizing` lands a lane that ends without a second Owner decision (its draft,
-§ Design; entry `0c9a1d94`), or the Owner withdraws it._
-_Id:_ `6f4872a6`
-
-When a pass is the last its lane's ceiling allows (pass N of N), the findings round's ask also carries the ceiling
-choice, with the session's recommendation: another complete pass, or an accepted stop (composed per `438cc21a` until
-`review-source-authority` lands). The Owner then answers both at once. That answer is the specific approval the gate's
-`obtain-ceiling-override` asks for, given early; the gate still records it in its own form. (Owner, 2026-12-03, 1:40 pm
-CT, after #1433 needed a second decision at the ceiling once its last pass's minor fixes had landed.)
-
-**When a findings ask approves fixes that will advance the Candidate, put the applicability choice for after them in the
-same ask:**
-_Remove when: `review-orchestration-right-sizing` lands the removal of both applicability stops (its draft, § Design,
-After the head moves), or the Owner withdraws it._
-_Id:_ `a5444d78`
-
-The findings round's ask also carries the session's applicability recommendation for after the fixes, with its reason:
-`covered`, `targeted-check` or `changed`, as `arc candidate applicability resolve` offers them. The Owner answers both
-at once. When the stop comes, the session records that answer as the selection, naming the Owner and the ask's time in
-`selectedBy`; a `targeted-check` still needs its `targetedEvidenceRef`. Ask again instead when the movement check finds
-a fix outside the findings' scope, a fix grows past what was approved, or a new finding appears. At a last allowed pass,
-one ask carries the dispositions, the ceiling choice (`6f4872a6`) and this choice. (Owner, 2026-12-03, 5:22 pm CT, after
-#1433's integration stopped three times for applicability after approved fixes, waiting 69 min, 4 h 3 min and 7 min.)
-
 **When one cause has drawn a finding in three consecutive looks despite approved fixes, say so in the findings ask and
 recommend cutting back or settling the design question, not another repair:**
-_Remove when: `review-orchestration-right-sizing` lands its trend rule (its draft, § Design; entry `16043aec`), or the Owner
-withdraws it._
+_Remove when: `autonomy-levels` and `chunk-scope-binding` have both taken in #1664, which ships this rule in
+`review-model` § Recurrence, or the Owner withdraws it._
 _Id:_ `c61e28de`
 
 `review-model.md` § Trend restarts the count of looks on a cause at each Owner decision, so `adversarial-review.md`'s
@@ -189,8 +128,7 @@ CT.)
 
 **When disposing of findings from a review of a draft, spec or task list, fix only what changes the work, and cut the
 rest:**
-_Remove when: `review-orchestration-right-sizing` lands a disposition rule (its draft, § Design; entry `0f143119`), or the Owner
-withdraws it._
+_Remove when: `project:5eadcec5` lands, or the Owner withdraws it._
 _Id:_ `d7a97cf9`
 
 Recommend a fix only for a finding that changes the kind of work, its correctness, or what the build would otherwise
@@ -202,13 +140,13 @@ unchanged: the rule governs dispositions only, every finding still goes to the O
 Owner's call. A cut-back ends the repair rounds on that cause, not the review. The next complete pass still runs while
 the last one found something major and the cap allows another, and it reads the cut text. With no pass left, recommend
 one fix check of that text. If that next pass finds the same cause again, or as much as the pass before, stop and bring
-the design to the Owner instead of recommending another pass. Where `review-model` § Successor passes says a cut-back
-ends rounds in place of another look, this replaces it until `project:70ab9c05` lands (`c61e28de`). This cuts
-specification text, never capability: dropping behavior the unit's purpose names is a scope decision for the Owner, put
-as one, naming where the behavior goes (`3e54ee3d`). (Owner, 2026-12-07, 1:15 pm CT, in `cutover-decompose-removal`'s
-task-list review: "anything that is implementation detail that doesn't actually impact anything during said impl - would
-be a minor local correction - isn't worth spending time on. anything that changes the kind of work (or correctness of
-it, or prevents it from missing things it would otherwise in impl itself), etc, is". Pass 3 then closed in about an
-hour. The scope sentence: Owner, 2026-12-08, 4:48 pm CT.)
+the design to the Owner instead of recommending another pass. This replaces what `review-model` § Successor passes says
+follows a cut-back until `project:5eadcec5` lands (`c61e28de`). This cuts specification text, never capability: dropping
+behavior the unit's purpose names is a scope decision for the Owner, put as one, naming where the behavior goes
+(`3e54ee3d`). (Owner, 2026-12-07, 1:15 pm CT, in `cutover-decompose-removal`'s task-list review: "anything that is
+implementation detail that doesn't actually impact anything during said impl - would be a minor local correction - isn't
+worth spending time on. anything that changes the kind of work (or correctness of it, or prevents it from missing things
+it would otherwise in impl itself), etc, is". Pass 3 then closed in about an hour. The scope sentence: Owner,
+2026-12-08, 4:48 pm CT.)
 
 ---
