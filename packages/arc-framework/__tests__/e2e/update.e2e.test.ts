@@ -12,6 +12,8 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { assertEditorDocumentsProvisioned, resetEditorDocumentsProvisioning } from "./editor-document-helpers.js";
 import { runArc, createTempRepo, cleanupTempDir, commitAll, git } from "./helpers.js";
 import { ARC_IGNORE_BLOCK } from "../helpers/arc-ignore-block.js";
+import { hashContent } from "../../src/lib/manifest/hash.js";
+import type { Manifest } from "../../src/lib/types.js";
 
 describe("update", () => {
   let tmpDir: string;
@@ -124,12 +126,16 @@ describe("update", () => {
     lines[0] = "# My Customized Rules";
     await writeFile(filePath, lines.join("\n"), "utf-8");
 
-    // Modify the pristine store (simulate old template version) so the three-way
-    // merge sees the current template as a "new" change at the same location
+    // record another text as the one installed, in the pristine store and in the manifest that vouches for it, so the
+    // three-way merge sees the current template as a "new" change at the same location
     const storeRaw = await readFile(pristineStorePath, "utf-8");
     const store = JSON.parse(storeRaw) as Record<string, string>;
     store[configFile] = "# Old Rules Title\n" + lines.slice(1).join("\n");
     await writeFile(pristineStorePath, JSON.stringify(store, null, 2) + "\n", "utf-8");
+    const manifestFile = join(tmpDir, ".arc", "system", ".internal", "manifest.json");
+    const manifest = JSON.parse(await readFile(manifestFile, "utf-8")) as Manifest;
+    manifest.files[configFile]!.pristine_hash = hashContent(store[configFile]);
+    await writeFile(manifestFile, JSON.stringify(manifest, null, 2) + "\n", "utf-8");
     await commitAll(tmpDir);
 
     // Now update: base (pristine) = "# Old Rules Title", current = "# My Customized Rules",
