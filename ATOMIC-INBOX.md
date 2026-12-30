@@ -4453,34 +4453,6 @@ each planning review.
 
 - _Captured during:_ timing `arc start`.
 
-### `[ ]` **Merge an update cleanly where Git converts files to Windows line endings**
-
-- _Created:_ `2026-12-29`
-- _Id:_ `b81af85d`
-- _Kind:_ `Fix`
-- _Area:_ `Setup and config`
-
-On Windows, someone updating ARC can get conflict markers in files nobody edited, because the merge treats every line as
-changed.
-
-- _Observation:_ with `core.autocrlf=true`, a checkout holds `CRLF` copies of ARC's files while `pristine.json` and the
-  package hold `LF`. When ARC's text of a customizable file has changed, `arc update` merges the two as if every line
-  differed, and puts conflict markers in the file even when nobody edited it. Git for Windows often sets this by
-  default, and ARC installs no `.gitattributes` rule for its files.
-
-- _Reproduced:_ through `runUpdate` in a repository with `core.autocrlf=true`, once with an unedited file and once with
-  a customized one. Each gave one conflict, both before and after the change in `update-merge-base`, which checks which
-  base is used and not its line endings.
-
-- _Approach:_ compare and merge with one line ending, then write the file back with the one it had. An unedited file is
-  then its own base, and takes the update.
-
-- _Files:_ `mergeFileContents` in `lib/manifest/merge.ts` and `applyMerge` in `lib/manifest/apply.ts`, under
-  `packages/arc-framework/src/`. `matchesRecordedHash` in `lib/manifest/recorded-text.ts` already compares hashes this
-  way.
-
-- _Timing:_ best before the prerelease, since it reaches ordinary Windows projects at their first real update.
-
 ### `[ ]` **Say whose text each side of an update's conflict is**
 
 - _Created:_ `2026-12-29`
