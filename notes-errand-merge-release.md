@@ -365,4 +365,3 @@ Approved dispositions:
 - **Status:** the findings are verified and their dispositions are proposed: four fixes and one won't fix, with the
   review condition put to the unit's Owner as a design question, since it has drawn a finding at five looks running.
   Nothing is approved or folded.
-
