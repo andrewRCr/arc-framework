@@ -849,17 +849,18 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
           be charged to the version under test.
 
     - `[ ]` **5.6.b Make the first trials' tables**
-        - A row for each trial, from its own record in the unit's runs folder. Their "replies" become stops, which is
-          what they counted, and each thing they did not record has a column that says so.
-        - Each row says that it is one of the first trials, so none is read with this change's runs.
-        - The figures match `notes-workflow-eval-harness.md` § First trials' record, or the account says which moved and
-          why.
+        - 130 trials in ten runs have their rows, each marked as a first trial, with what it did not record in
+          `not_recorded`. Their jobs carry today's names. What the stop between two tasks caught was read again from the
+          kept conversations and has a value for each trial.
+        - The figures match the notes but one: the runs after the first batch took 34.7 million tokens and not 40.3, which
+          had taken in rehearsals. The account says so.
 
     - `[ ]` **5.6.c Make the tables of where the cost sits**
-        - One table has a row for each model call of the short sessions, and one has a row for each long session, named
-          by no session. Start from `analysis/cost_view.py` and `analysis/real_sessions.py`.
-        - What a session start loads, and how the person's attention splits over the stages, are each measured again
-          here or left out.
+        - `short-session-calls.csv` has a row for each model call of the two-task, design and resuming trials, and
+          `long-sessions.csv` one for each of eight stretches of long sessions. Each call's tokens add up to its trial's
+          and its cost to the price table's.
+        - What a session start loads is measured again from the resuming trials. How the person's attention splits is
+          given as the count of stops at each stage.
 
 ### `[ ]` **5.7 Publish the first results, with a decision for each part tested — D1.1, D1.4, D6.1**
 
