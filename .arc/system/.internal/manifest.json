@@ -62,11 +62,11 @@
     },
     "reference/strategies/arc/strategy-concurrent-work.md": {
       "classification": "Framework",
-      "pristine_hash": "841ba1472a2f52105536028c26b5202f7aae86a7916943c0159150d35621a5cd"
+      "pristine_hash": "08ffdfc431121961f2df3ffee0d488625df85dcfc42590a3a72b375e70f95dce"
     },
     "reference/strategies/arc/strategy-configurability-architecture.md": {
       "classification": "Framework",
-      "pristine_hash": "ff916fdedc0320ce5bf0ad6426c74cc890ca980d3e029527404af9d9726a7c5c"
+      "pristine_hash": "fbe603fe4ba07a0a58788ca5961ec6ef25e4c55a3e6012269338eaf92d3e9b80"
     },
     "reference/strategies/arc/strategy-file-classification.md": {
       "classification": "Framework",
@@ -74,7 +74,7 @@
     },
     "reference/strategies/arc/strategy-integration.md": {
       "classification": "Framework",
-      "pristine_hash": "e56cfeca2b11df316e8543fa56136380e43c4e6a0dbafee7ab84f0ae18171876"
+      "pristine_hash": "1b5e8f3f6c7370356ae0d4e29aa3d61306d3aa509e948a3554a0a9009ddc8a77"
     },
     "reference/strategies/arc/strategy-interlock-release-wrappers.md": {
       "classification": "Framework",
@@ -386,7 +386,7 @@
     },
     "system/methods/code-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "53da16b1e9b81b9a33e171b1da17c141d3785234fb1753f043096d1b45a069d5"
+      "pristine_hash": "f55f5daf9ec94e9f3bc1477983b50bcb57feb799be37b92afc2b550df3d4f395"
     },
     "system/methods/commit-footer.md": {
       "classification": "Configurable",
@@ -490,7 +490,7 @@
     },
     "system/rules/DEV-RULES.ARC.md": {
       "classification": "Framework",
-      "pristine_hash": "469ead56102680aaf319c46068489a5d5a2bb372082ec399866e5688726d0e85"
+      "pristine_hash": "13bf6454e32c044360031cf726d07b4ba5b8670d7146af34df2e0f304b8ad4e6"
     },
     "system/rules/DEV-RULES.PROJECT.md": {
       "classification": "Configurable",

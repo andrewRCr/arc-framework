@@ -143,6 +143,13 @@ local check of the movement; typed continuations carry verification and complete
 choices proceed and are disclosed; mutations, durable commitments, material uncertainty, exceptional cost, and final
 integration remain human-authorized.
 
+For an Errand or a design unit landed as one pull request, the host's merge verdict decides whether a merge can go
+through (ADR-054). ARC reads it after the base and review closure, before the ask and again before it sends the merge,
+and once more after it lifts a draft lock. Its own readings of the branch's rules, checks and reviews explain a hold,
+and decide only where the branch requires no check. The approval covers the pull request, its target branch, the exact
+head and the merge method, with the unit's record and settlement or the Errand's claim and lane. A failed check or read
+keeps it.
+
 When `merge.lock: draft` is enabled, the final exact candidate head may invoke `arc merge lock release` only from
 the combined disposition and integration interlock. Draft-state lock is a per-PR structural hold on host
 mergeability; provider evidence and merge authorization stay separate — the integration interlock remains the sole

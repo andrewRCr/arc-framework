@@ -278,8 +278,8 @@ Most config settings are straightforward toggles. Some carry deeper implications
 **Merge lock** (`merge.lock`) decides whether a pull request is held unmergeable until the work is cleared to
 land:
 
-- **`none`** (default) — No host-side hold. Interlocks and harness permissions are the only thing standing
-  between an open pull request and a merge.
+- **`none`** (default) — ARC leaves the pull request's draft state alone. The host's branch rules and the integration
+  interlock still apply.
 - **`draft`** — Pull requests open as drafts, which the host refuses to merge until they are released. The
   hold is structural rather than procedural, so it does not depend on whoever merges remembering the
   convention. It costs a release step before every merge, and review automation that skips drafts by default
