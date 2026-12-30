@@ -801,13 +801,16 @@ what changed: added, removed, moved, its text or a field, with the text before a
   its own, and one that settled something reports only that. A save from a stale file is not one of these: the store
   records only the version it was written over (`prepareRefCommits`), so it is compared with that, and what it brought
   is reported under it.
-- **What moved** is decided by the rule of § D2.2. Two neighbors that swapped show as two entries that changed place,
-  because the store does not record which of them a person moved.
+- **What moved** is decided by the longest runs of § D2.2. When several are equally long, an item counts as moved unless
+  all of them hold it. So two neighbors that swapped both show as moved, because the store does not record which of them
+  a person moved.
 - **A removal** made with a kind and a reason shows both.
 - It reports what the store recorded and guesses at nobody's intent.
 
-The store's history read gains, for each version, who recorded it, when, and the versions it was made from. ARC reads
-the first two for a single commit today (`readStoredMergeLabel`). The command runs only on request, and its cost grows
+The store's history read gains, for each version, who recorded it and when, which ARC reads for a single commit today
+(`readStoredMergeLabel`). A read that asks for it also gets each version's own commit and those it was made from, and
+for one made from two copies the version they parted from. It leaves out nothing that another version names, where
+today's read drops a merge that changed nothing (`historyDetails`). The command runs only on request, and its cost grows
 with that document's history.
 
 #### D7.3 — Shipped text
@@ -999,9 +1002,11 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
 ### Testing
 
 - **The merge** gets a test over random whole documents, with the right base, an older one and none, and a new ID for
-  every item added: nothing lost or doubled, the same result from either side, one copy's order kept exactly when only
-  it moved anything, and both of two moves kept when an unmoved item stands between them. No order that differs from
-  both copies goes unmarked, and no date stands over an order or an item that its own copy did not hold.
+  every item added. Nothing is lost or doubled, and either side gives the same result, apart from which version of a
+  clash is called current. No order that differs from both copies goes unmarked, and no date stands over an order or an
+  item that its own copy did not hold. With the right base alone, since no other shows which copy moved, one copy's
+  order is kept exactly when only it moved anything, and both of two moves hold when an unmoved item stands between
+  them.
 - **Named merge cases** cover an outcome moved with its entries, a move across outcomes, an outcome removed while the
   other copy adds under it or edits it, with and without entries, a swap of neighbors beside a move, neighbors swapped
   in both copies, an entry removed in one copy and edited in the other while both reorder, an entry moved in one copy
@@ -1025,14 +1030,15 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
   no complete listing. A personal document prints its line with no project document beside it.
 - **ARC's own changes:** each of the three with the document absent, readable, conflicted, unreadable and changing
   throughout; in each the act succeeds and says what was not updated. Two units on one entry land from two sessions and
-  from two clones, an archive is repeated, and a remote refuses the document's ref alone. A rename and a split run with
-  another open unit holding the old name.
+  from two clones, an archive is repeated, and a remote refuses the document's ref alone. A rename runs with another
+  open unit holding the old name. A split refuses that before it starts, as today, so its rule is tested on the
+  document's update alone.
 - **Moving an entry out of its outcome:** `--under none` puts it in the last list, empty or not, with its ID and version
   unchanged.
 - **Going on after a refusal:** a tidy that wrote one document of two finishes the other when it is run again, and an
   add or a move whose neighbor was gone succeeds with one that is there.
-- **Cost:** a landing, a session start and `arc status --project` each make the same number of this design's own reads
-  with 10 and 1,000 shipped units.
+- **Cost:** everything in the first six rows of the cost table makes the same number of this design's own reads with 10
+  and with 1,000 shipped units.
 
 ### Alignment
 
