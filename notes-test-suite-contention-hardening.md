@@ -2222,8 +2222,8 @@ declaration's stops as 1.7 states. The fixes are 5.R5 and lines in 5.5.a to 5.5.
     - add `packages/arc-framework/__tests__/helpers/test-timeout-metadata.ts`, a Vitest setup file no import shows, to
       the `widening` of the new `packages/arc-framework/__tests__/reach/landing-review-suites.json`, as in
       `store-suites.json`;
-    - in `__tests__/integration/reach-check-shards.test.ts`, keep both tests, giving the new one's plain `180_000` this
-      branch's `timeLimit("interim180s")`.
+    - in `__tests__/integration/reach-check-shards.test.ts`, keep both tests, giving the new one's plain `180_000`
+      `timeLimit("derived221684ms")`, the smallest class at or above it.
 - **A local Windows reading for 5.5.c.** On the desktop's Windows runner, recording a stop's findings through
   `arc review respond -` took 34.3, 31.8, 28.8 and 27.4 s in four cases of `landing-review-singleton-after-reads`.
   Two of the four failed at the 30 s per-command limit; at 240 s all four passed. It is local evidence, not a hosted
@@ -2401,6 +2401,82 @@ end at their limit there every night, so each takes the class that covers its li
   durations so they still raise one class to an existing rung and one to a new rung.
 - `unit/helpers/time-limit.test.ts` pins that every class is named for its Linux value, and
   `integration/time-limit-source-index.test.ts` names its bindings' derived classes and expects no nested limit.
+
+### 5.5.c's routing, at `db893fc6e6`
+
+The first derivation's 76 suspected-hang items are 31 cases, counted by case and platform, 29 of them registered at the
+head, in 15 files. The known-failures change has landed and its verification Errand is still open, so a hang goes to
+its per-file queue (§ 10). None of the 15 files is in the queue's sets P1 to P4, and no capture holds one of their
+cases except `integration/candidate-lineage.test.ts`'s, which `project:615ef867` already holds with that file's other
+Windows time limits. Each other file has its own capture in the project inbox, labeled `Find out` and `Tests and CI`,
+waiting on this unit's landing. Each capture carries its cases, each stop's run and report archive, and the passes on
+every platform against the limit. Each of the 29 cases has a `portability-known-failures.json` entry, kind `test` with
+text `Test timed out in`, that cites its capture: 27 on Windows, 2 on macOS.
+
+| File                                                    | Platform | Cases | Kind         | Stopped at (ms) | At the head (ms) | Capture          |
+| ------------------------------------------------------- | -------- | ----: | ------------ | --------------: | ---------------: | ---------------- |
+| `e2e/init.e2e.test.ts`                                  | Windows  |     1 | intermittent |          30,000 |           58,241 | `f692bdcf`       |
+| `e2e/review-protocol.e2e.test.ts`                       | Windows  |     2 | no-pass      |  30,000, 60,000 |   58,241, 87,362 | `bcba6d7f`       |
+| `e2e/singleton-owed-read.e2e.test.ts`                   | Windows  |     1 | no-pass      |         240,000 |          442,260 | `5e8c5943`       |
+| `e2e/stale-build-guard.e2e.test.ts`                     | Windows  |     1 | intermittent |          30,000 |           58,241 | `6b45b609`       |
+| `e2e/store-errand-inbox.e2e.test.ts`                    | Windows  |     1 | intermittent |          90,000 |          131,041 | `34e8a80a`       |
+| `e2e/teardown.e2e.test.ts`                              | Windows  |     1 | intermittent |          30,000 |           58,241 | `5f3026c6`       |
+| `integration/candidate-lineage.test.ts`                 | Windows  |     1 | no-pass      |          30,000 |           58,241 | `615ef867`, held |
+| `integration/handoff-read-session-cli.test.ts`          | Windows  |     2 | intermittent |          30,000 |           58,241 | `65bd0bad`       |
+| `integration/inbox-cli-repair.test.ts`                  | Windows  |     1 | intermittent |          30,000 |           58,241 | `bb5bc3b9`       |
+| `integration/store-holder-reuse.test.ts`                | Windows  |     9 | intermittent |          30,000 |           58,241 | `b84a29ce`       |
+| `integration/store-ref-follow-copy-layout.test.ts`      | Windows  |     1 | no-pass      |          30,000 |           58,241 | `34b590df`       |
+| `integration/store-ref-follow-restart.test.ts`          | Windows  |     1 | intermittent |          60,000 |           87,362 | `9a9fe8fc`       |
+| `integration/store-ref-withdraw-entry-encoding.test.ts` | Windows  |     4 | no-pass      |          30,000 |           58,241 | `98ef0f9c`       |
+| `unit/lib/store/ref-metadata-read.test.ts`              | Windows  |     1 | intermittent |           5,000 |            7,671 | `cfddc710`       |
+| `unit/lib/store/selection-override.test.ts`             | macOS    |     2 | intermittent |           5,000 |            5,767 | `d972d182`       |
+
+- **No pass** marks a case that stopped at its limit in every run read that recorded it there: 9 cases in 5 files.
+  `store-ref-withdraw-entry-encoding`'s four cases and `store-ref-follow-copy-layout`'s one stop at 30 s in all six
+  recorded Windows runs, while macOS passes them in 16 to 24 s and Linux in 6 to 8 s at the same limit.
+- **Intermittent** marks a case that stopped in one or two runs while its other passes there fit the limit with the
+  margin: 20 cases in 10 files, most of whose slowest Windows passes take a third to two thirds of the limit they
+  stopped at. Their limits now are each about twice the slowest pass. Once this unit lands, a case that passes three
+  scheduled nightlies running turns the nightly red as cleanup until its entry comes off (§ 13). That is how § 10 keeps
+  an intermittent suspect in view, so the first nightlies after landing should be expected to show that cleanup.
+- **Too slow to fit:** none. The ceiling holds every declaration's samples, so no case takes a too-slow capture and
+  M2's check of a too-slow declaration's stops does not arise.
+- **Retired (S1):** the flags and listings on cases the head does not register take no capture or entry.
+  `e2e/candidate-lineage-settlement.e2e.test.ts`, which `main` deleted before the base merge `add563b3c9`, had two
+  suspected hangs at 120 s with no Windows pass (nights `51927156129`, `52086982440`, `52265229629`, `52489873174`) and
+  two stops at the E2E helpers' 30 s CLI limit (`52086982440`, `52265229629`). The case
+  `e2e/review-candidate-supersession.e2e.test.ts` › "Candidate review usage across supersession keeps two settled…",
+  stopped at that limit in night `51927156129`, is no longer registered in its file.
+
+**The stops list** (§ 8.4) names the helper and hook limits a stop reached, for an evidenced move. It takes no move
+here. A move needs the stopped call's measured durations, and the runs read time only whole cases. Each helper's class
+already covers today's limit times Windows' 1.33, so every stop below is at a lower limit than the head now gives it.
+
+| File                                   | Cases | Limit stopped at                     | At the head, on Windows             | Runs |
+| -------------------------------------- | ----: | ------------------------------------ | ----------------------------------- | ---: |
+| `e2e/errand-review-fix-closure`        |     1 | 25 s, the closure helper's CLI limit | 38,827 ms, `derived29193ms`         |    2 |
+| `e2e/landing-pass-past-ceiling`        |     4 | 30 s, the E2E helpers' `CALL_LIMIT`  | 58,241 ms, `derived43790ms`         |    1 |
+| `e2e/review-cli-surfaces`              |     1 | 2 s, a `runCli` call's own limit     | 3,409 ms, `derived2563ms`           |    3 |
+| `e2e/sync-purity`                      |     2 | 10 s, `runCli`'s default             | 17,257 ms, `derived12975ms`         |    1 |
+| `integration/scripts/verify-integrity` |    11 | 10 s, `runScript`'s default          | 17,257 ms, `derived12975ms`         |    1 |
+| `integration/store-ref-processes`      |     4 | 60 s, the ref writer's default       | 87,362 ms, `derived65685ms`         |  4–5 |
+| `integration/markdown-file-lint`       |  hook | 100 s, the file-level `beforeAll`    | the hook default's 900,000 ms floor |    7 |
+
+- `errand-review-fix-closure`'s "keeps the approval pending until its extra pass is held" has no Windows pass. Its
+  stopped call waits on a review lock, which this head gives 17,257 ms (`derived12975ms`, 10 s before), inside a CLI
+  limit of 38,827 ms. It stopped in the locating run `52632778017` and in night `52719776381`, so it is the stop most
+  likely to recur in 5.6's dispatch. Its case limit, 442,260 ms, holds every other platform's passes.
+- `landing-pass-past-ceiling`'s four cases each passed once on Windows, in 159 to 196 s. The local Windows reading
+  above puts `arc review respond` at 27 to 34 s, inside 58,241 ms.
+- `verify-integrity`'s 11 stops all come from night `51927156129`, before #1649's speedup, after which the file's
+  Windows cases take 3.1 to 7.4 s (run `52006417727`). The derivation sizes the file from its runs as read, at most a
+  raise, and its declarations can come down once those runs leave the window.
+- `store-ref-processes`'s four burst cases end at the writer's limit in four or five runs each, and their Windows
+  passes take 51 to 60 s. The file's two `per-file` entries hold other cases' refusal text, not this stop.
+- `markdown-file-lint`'s hook stays under its `per-file` entry and `project:a105b969`, P3b in the per-file queue
+  (#1628).
+- The other Windows case the merge brought into view, `landing-grid-singleton`'s "reads a singleton's approved fix…",
+  now has 442,260 ms (`derived332526ms`) against Windows passes of 145 and 186 s.
 
 ### 5.R5's list, at `add563b3c9`
 
