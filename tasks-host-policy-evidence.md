@@ -246,20 +246,13 @@ one blocked pull request on this repository and for one that can merge.
 - _Goal:_ A session that follows `integrate-design-unit.md` asks when the checkpoint is ready, merges when asked to, and
   knows what to do with each new stop and retry.
 
-- _Note:_ Both copies, and the tests that quote the file. It has under 1,300 bytes left of its 39,000-byte read budget.
-  The edits apply to a design unit delivered as one change, and one with a Delivery Plan keeps today's steps.
-
-    - Say what follows each new checkpoint stop, and send an unfinished check to the `--for-merge` wait, here and in the
-      step that waits for checks before the checkpoint.
-    - Remove the instruction not to merge until the checks shown at the ask are green, and the interlock's sentence that
-      repeats it.
-    - Shorten what it says about `hostReview` at the ask. A ready checkpoint now means that no required review is
-      missing, so only what clears a review that holds the merge is left to say, at the stop that names it.
-    - Say that a merge result that retries keeps the approval, and runs the command it prints. The file already says this
-      for `blocked / retry` with reason `review-closure-open`, which finishes the review first, so the other retries join
-      that text. Where the command is the lock's, the merge command follows it, even if the lock was refused. The
-      exception is `base-reconcile-required`: its command leads to a base merge, and the new head is asked for again, as
-      the file says today.
+    - A design unit delivered as one change waits with `--for-merge` before the checkpoint, and merges when the approver
+      says so, whatever its checks show then. One with a Delivery Plan keeps its steps, and `hostReview` at the ask is
+      now read only there.
+    - Each new checkpoint stop says what follows it. Dismissing a review, asking its author for another, or settling a
+      thread that is not ARC's own needs the Owner's direction first, since the printed finding does not say so.
+    - A merge result that retries keeps the approval and runs the command it prints. `base-reconcile-required` is the
+      exception, and `invalidated / checkpoint` ends the approval.
 
 ### `[ ]` **3.4 A design unit's landing** — validate exit criterion at segment scope
 
