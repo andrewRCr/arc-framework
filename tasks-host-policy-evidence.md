@@ -341,7 +341,7 @@ repository and for one that can merge.
         - A lock that could not be put back prints the lock's command, then the merge with its request piped in, through
           `relockAfterAttempt`, which both commands share.
 
-### `[ ]` **5.2 The Errand's workflow — D4, D8 (A1)**
+### `[x]` **5.2 The Errand's workflow — D4, D8 (A1)**
 
 - _Goal:_ A session that follows `run-errand.md` settles the base and the checks before it asks, asks once, and keeps
   the approved request through every result that keeps it.
