@@ -41,3 +41,16 @@
   entry states its type belongs to D2.5, and that unit's draft leaves it to be settled here before its own spec is
   reviewed.
 - _Captured during:_ `errand-merge-release`'s draft approval
+
+### `[ ]` **Decide whether a merge given with a queue's approval takes the first step's project switch**
+
+- _Shapes:_ `` `spec-autonomy-levels.md`: D3.11; § Rollout and compatibility ``
+- _Created:_ `2026-12-30`
+- _Id:_ `b7dbb7a1`
+
+- _Observation:_ `errand-merge-release`'s first step is on only where a project sets a switch and names a path list in
+  its tracked settings, read from the base branch's copy. Its draft has the second step (D3.11) read that same path
+  list, and leaves to this unit whether the second step also requires the switch. A grant holds the second step (D2.3),
+  yet `autonomy.ceiling` allows grants by default (§ Rollout and compatibility), so a project that named its paths and
+  left the switch off could otherwise take a merge given with a queue.
+- _Captured during:_ `errand-merge-release`'s draft approval
