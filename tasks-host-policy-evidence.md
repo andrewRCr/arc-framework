@@ -79,12 +79,12 @@ GitHub shows for them.
       uses, shared as `readGhReviewThreadPages` in `hosted/gh-process.ts`. `RECOMPUTATION_PAUSE_MS` now sits beside the
       verdict port, which has the same pause.
 
-### `[ ]` **1.5 One reading for every step — D2, D3**
+### `[x]` **1.5 One reading for every step — D2, D3**
 
 - _Goal:_ The checkpoint, both merge commands, an Errand's merge act and the wait get the same decision from the same
   facts, because one function makes it.
 
-    - `[ ]` **1.5.a `readHostMerge`**
+    - `[x]` **1.5.a `readHostMerge`**
         - `scripts/review-gate/host-merge-reading.ts` returns proceed, wait, stop, retry or reconcile, or that the target
           moved, with the verdict, what explains it and any note. The caller hands in its check reading, or a function
           that takes one and is called only where that reading counts: on `allowed`.
@@ -92,7 +92,7 @@ GitHub shows for them.
           can still merge without a missing review and what ARC closes afterwards.
         - `HEAD_CHECKS_UNREPORTED_NOTE` ends by saying that the host decides the merge.
 
-    - `[ ]` **1.5.b The adapters against GitHub**
+    - `[x]` **1.5.b The adapters against GitHub**
         - A read-only run through the production adapters gave what GitHub showed for both. Pull request 1670 at
           `778862b557`: GitHub `CLEAN`; ARC `allowed`, proceed. Pull request 1671 at `792c830237`, with its required
           check still to report: GitHub `BLOCKED`; ARC `held`, wait, naming `ci-ok` as unfinished.
