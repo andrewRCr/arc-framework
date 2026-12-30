@@ -46,17 +46,37 @@ alone. Two shapes of this unit's own were tried and dropped. An ending written a
 retry of the same merge, and then a rule for which later ending barred the retry. An entry of this unit's type for each
 admission left nothing to say which one landed after a retry or a merge made on the host, and would have had a granted
 merge write two entries at each admission. An admission ends nothing: every run reads the log for an ending and checks
-every condition afresh.
+every condition afresh. After a retry, or a merge made on the host, nothing ARC reads shows which admission led to the
+landing: the close is handed the same target and landing commit either way (`closeMergedGeneration`). So the close names
+the landing and every act entry for that request and head, attributes it to none, and the draft states that as a limit.
+A rule that attributes the landing was set aside, since it would claim more than the record can back. Whichever of the
+two units lands first builds the act and close entries and their parser.
 
 Four more choices, each with what was measured. A word names no pull request, since what lands does not depend on which
-request carries it; how the request is found stays as it is. A word from a findings ask is honored only where review's
-own records show the set approved and the head its response left, and which record shows it on each path is the spec's:
-six archived hosted sets with no fix hold receipts and no performance record. The checks condition is two reads, that
-the host requires a check on the base branch and that every required check passed, because a green result can come from
-optional runs where none is required; a repository that requires none is outside the step, and this one requires
-`ci-ok`, which passed on all 37 merges the replay passes. Size is counted against the merge base with renames detected:
-that gives the replay's verdict at 400 lines on all 70 merges, and counting against the base branch's tip differs on 12.
-An older build lays no file for an Errand's log, so no word can be written there by hand.
+request carries it, and it changes nothing about how the request is identified. Today's merge path identifies it in
+three places (`checkActTarget`, `liveTarget`, `readMerged`), which disagree when a closed request sits beside the open
+one, so the draft states the outcome alone: where identification fails, nothing merges on the word and the word stands.
+The disagreement is there under today's ask too, and is project inbox entry `14115948`. A word from a findings ask is
+honored only where review's own records show the set approved and the head its response left, and which record shows it
+on each path is the spec's: six archived hosted sets with no fix hold receipts and no performance record. The checks
+condition is two reads, that the host requires a check on the base branch and that every required check passed, because
+a green result can come from optional runs where none is required; a repository that requires none is outside the step,
+and this one requires `ci-ok`, which passed on all 37 merges the replay passes. Size is what `resolveChangeStats` counts
+from the merge base. Describing the count in words left two readings of a copied file, since a copy of an unchanged
+451-line file counts 451 lines or none by the copy detection used, so the draft names the function. Its count equals the
+host's on all 70 replayed merges, which gives the replay's verdict at 400 lines on each, and counting against the base
+branch's tip differs on 12. It reads a committed range, so the offer at a change gate counts some other way, and the
+merge's count decides. An older build lays no file for an Errand's log, so no word can be written there by hand.
+
+Two more. What `autonomy-levels`' spec must change is stated as a rule, that every passage restating this unit's asks,
+conditions or record follows the draft, because a list of passages missed one in three reviews running. Known today, for
+the inbound entry that unit gets when the draft is approved: the new entry type (D2.5); the three asks (D2.7, D3.11, §
+Prerequisites); an act entry that names a word and holds the merge's evidence (D2.4, D2.5); what the close names
+(D3.12); and that spec's own list of this unit's conditions (§ Prerequisites, D2.8), which predates the two reads for
+checks, the size count and the host's merge policy being shown. And the merge command halts on a log entry whose type or
+fields its build does not know. The log's kind manages no fields, so today's parser checks an entry's ID alone
+(`parseEntryList`), and a build from between the two units' landings would otherwise merge on a word after a later build
+gave the Errand a grant. Stating that as a limit was the alternative; halting costs one refusal with a remedy.
 
 ## Review history
 
@@ -151,12 +171,14 @@ requests 1451, 1472, 1516, 1528 and 1560.
   causes have each drawn a material finding in three looks running (the size measure, which request merges, and the
   list of what the upstream spec must change), and the merge's record has needed design three times. The repairs to
   the findings-ask rule, the checks condition, the cost rule and the withdrawal limit held.
-- **Status:** the rounds are stopped for a decision. Dispositions are proposed and not yet approved, and nothing is
-  folded.
+- **Status:** the dispositions are approved, every one a fix: F1's as new design, a stated limit, and four local
+  corrections. The four places are settled here with no return to shaping, and the halt on an entry a build does not
+  know is added. The fixes are folded as a net cut, from 31,331 to 30,938 bytes. The rounds end here, at the recurrence
+  stop, and the review's second pass is approved and follows.
 
-Proposed dispositions:
+Approved dispositions:
 
-| Finding | Grade | Of round 1 finding | What it found                                                                             | Proposed fix                                                                                     |
+| Finding | Grade | Of round 1 finding | What it found                                                                             | Fix                                                                                              |
 | ------- | ----- | ------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | F1      | major | F4                 | the draft cannot say what its record proves after a retry or a merge on the host          | a stated limit: the close names the landing and every act entry for it, and attributes none      |
 | F2      | major | F3                 | the request is identified in three places that disagree beside a closed request           | state the outcome: the word changes nothing there, and where it fails nothing merges on the word |
@@ -164,6 +186,6 @@ Proposed dispositions:
 | F4      | major | F7                 | the described count leaves two readings of a copy, and cannot run at an uncommitted offer | the measure is what `resolveChangeStats` returns against the merge base                          |
 | F5      | minor | F4                 | which unit builds the shared entries sits under For the spec                              | move it into the body                                                                            |
 
-Also proposed, outside any finding: the merge command halts on a log entry its build cannot read, which closes a gap
-the session of `autonomy-levels` found between the two units' landings. And a capture for the project inbox: today's
-merge path does not recognize a landing when a closed request sits beside the merged one.
+Also approved, outside any finding: the merge command halts on a log entry its build does not know, which closes a gap
+the session of `autonomy-levels` found between the two units' landings. And today's merge path, which does not recognize
+a landing when a closed request sits beside the merged one, is captured as project inbox entry `14115948`.
