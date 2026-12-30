@@ -4910,3 +4910,24 @@ People capturing work to the project inbox get two lint checks failing on lines 
   runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
+
+### `[ ]` **Find why a case in `singleton-owed-read.e2e.test.ts` never finishes on hosted Windows**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `5e8c5943`
+
+- _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
+  case limit in every run read that recorded it, and passed in none. Once `test-suite-contention-hardening` lands, the
+  Windows limit is 442,260 ms (`derived332526ms` times Windows' 1.33).
+- _Stops:_ at its limit in the locating dispatch `52632778017` (`full-portability-report-Windows-7-1`); night
+  `52719776381` (`full-portability-report-Windows-6-1`).
+- _Cases:_ each with the limit it stopped at, and its passes across the runs read:
+    - "asks the Owner for a pass past the ceiling at the published fix head, and requests it there": 240 s; no Windows
+      pass; Linux 55.5 s, macOS 55.1 s to 57.5 s.
+- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
+  this capture.
+- _Approach:_ run the file on a Windows runner with its limits raised tenfold to tell a slow case from one that never
+  finishes, then fix the cause; the fix takes the entries off the list, with a named-file run on Windows and macOS as
+  proof.
+- _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
+  2026-12-30.
