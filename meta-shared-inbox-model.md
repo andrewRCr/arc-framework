@@ -67,3 +67,49 @@
   is still to do.
 
 ---
+
+## Release Notes Entry
+
+The project inbox is now a pool that people can read and choose work from. Housekeeping asks a person only for
+decisions, and commands change inbox entries only while they are as the reader last saw them.
+
+### Added
+
+- `arc inbox project` shows the pool by area and kind, with what each entry is about, how old it is, and whether it is
+  ready, waiting or needs a decision. `--area` and `--kind` narrow it.
+- `arc entry edit` and `arc entry split` change an entry where it is. `arc entry remove` takes a kind and a reason, and
+  `arc entry removals` finds why an entry went.
+- `arc route --file`, `arc entry edit --file` and `arc entry remove --file` handle several entries in one request. An
+  entry that changed is left with a reason while the others go ahead.
+- Entries can carry a kind, an area, an opening sentence, what they wait on, who captured them and when someone last
+  answered about them. They keep these when they move.
+- `arc inbox personal --triage` and `arc inbox project --review` read what housekeeping plans from in one command.
+- `inbox.review_after_days` sets when a project entry comes up for review, 90 days by default. `inbox.areas` lists the
+  project's own areas.
+- `arc errand open --from-offer` starts the queue's offer only while it still stands.
+
+### Changed
+
+- Housekeeping places entries whose home is clear, asks once about the rest, and then reviews the project inbox ten
+  entries at a time.
+- Starting an Errand from an inbox entry refuses when the entry changed, moved or is already being worked on, and says
+  what to do next.
+- The Errand queue passes over an entry that still waits for something, and says so.
+- Setting the Errand queue refuses when it changed since it was read, and settles a conflict only when it is named.
+- The project inbox works in every planning mode except `external`.
+- The Errand picker lists every readable personal Errand entry, and can choose from the project inbox.
+- A write that leaves a list nearly full says so.
+- A command leaves an entry as it is, and says why, when changing it could lose the entries that its unclosed comment
+  hides.
+
+### Removed
+
+- `arc user inbox-remove`. Use `arc entry remove`, which also takes the kind and the reason.
+- Holding an entry in the personal inbox. An entry that nobody has decided about stays there with no mark.
+
+### Fixed
+
+- Two sessions working in the same clone no longer lose or duplicate an entry when both change it.
+- An abandoned Errand returns its entry with the edits made while it was open.
+
+---
