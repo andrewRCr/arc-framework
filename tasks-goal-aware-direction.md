@@ -69,31 +69,22 @@ random-merge test passes, and every other entry list merges byte for byte as it 
 - _Goal:_ When a merge has the right base and each copy moved a different item, both moves hold whenever an item that
   neither moved stands between them. With any base, the order is the same whichever copy is called current.
 
-- _Context:_ `orderEntries` stays for the other lists.
-
     - `[ ]` **1.4.a What each copy moved**
-        - The longest run of base items still in base order did not move. Two settling steps choose between equal runs,
-          so that every build picks the same one.
-        - Build `test-first` (one behavior at a time):
-            - one copy moves an item and the other nothing: the moved order is kept exactly
-            - one copy swaps two neighbors while the other moves one of them
-            - both copies swap the same two neighbors
-            - both agree on the order of all they share: nothing counts as moved
+        - `unmovedItems` in `item-order.ts` gives the run that the two settling steps choose. `surelyUnmovedItems` gives
+          the items that every longest run holds, for the document's history.
+        - An item that one copy removed and the other edited stays, but holds nothing still, because step 2 of § D2.2
+          reads only what both copies hold. Two moves with only such an item between them can disturb each other, and the
+          order then reads `unconfirmed`.
 
     - `[ ]` **1.4.b Where moved, added and kept items go**
-        - Build `test-first` (one behavior at a time):
-            - an item goes after the nearest fixed item before it in the copy that put it there
-            - an item both copies put in different gaps takes the earlier gap
-            - two groups in one gap stand one after the other, the smaller ID first
-            - three items that both copies put in one gap in different orders
+        - `orderItems` orders one group from the IDs in each document. "The smaller ID first" is asked again for each
+          part of a gap that shared items divide.
+        - A plain version of the rules, written out in the test, agrees with it on every small merge.
 
     - `[ ]` **1.4.c Outcomes first, then the entries under each**
-        - Build `test-first` (one behavior at a time):
-            - an outcome moved in one copy takes along the entries the other copy left under it
-            - an item that moves has one blank line on each side wherever it lands, and the last list is written last
-            - an entry moved to another outcome in one copy takes that place
-            - both copies move one entry to different outcomes, or one of them to none
-            - an outcome is removed in one copy while each copy moves one of its entries elsewhere
+        - `outcome-merge.ts` calls it for the outcomes, for each outcome's entries, and for the two groups without one.
+        - An item that both copies moved the same way still gets one blank line on each side, and so does the last entry
+          of an outcome that moved.
 
 ### `[ ]` **1.5 Keep or clear the order's confirmation — D1.5, D2.3**
 
