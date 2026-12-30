@@ -106,7 +106,8 @@ This heading holds the draft review's state while it runs, and is cut back to it
 - **Result:** 12 findings, all verified at source, none refuted. Verified grades: 9 major and 3 minor (the reviewer
   graded 2 critical, 9 major and 1 minor).
 - **Status:** the dispositions are approved, every one a fix tagged as a local correction, with the Success Signal's
-  third line reworded and a repository that requires no checks kept out of the merge given ahead. The fixes are folded.
+  third line reworded and a repository that requires no checks kept out of the merge given ahead. The fixes are folded,
+  and the pass is recorded with both rounds of its fix check.
 Grounding them brought seven corrections that carry the approved fixes out, the main one being that "not required is no
 pass" holds for the checks condition alone, since this repository's host requires no approving review.
 
@@ -174,7 +175,8 @@ requests 1451, 1472, 1516, 1528 and 1560.
 - **Status:** the dispositions are approved, every one a fix: F1's as new design, a stated limit, and four local
   corrections. The four places are settled here with no return to shaping, and the halt on an entry a build does not
   know is added. The fixes are folded as a net cut, from 31,331 to 30,938 bytes. The rounds end here, at the recurrence
-  stop, and the review's second pass is approved and follows.
+stop, and the review's second pass is approved and follows, on a clone at the base branch's tip, `007d0d8893`. Nothing
+the draft cites changed between that tip and `dc14860f0f`.
 
 Approved dispositions:
 
