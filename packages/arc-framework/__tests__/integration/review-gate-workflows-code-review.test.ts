@@ -209,7 +209,7 @@ describe("shared code-review workflow contracts", () => {
     expect(packaged).not.toMatch(softWrappedPattern(/vehicle-neutral\s+response-state\s+store|review-suspension|promoted\s+watcher/u));
     expect(packaged).toMatch(softWrappedPattern(/Never\s+reconstruct\s+it\s+from\s+prose[\s\S]*invent\s+design-unit\s+state/iu));
     const settlement = packaged.slice(finalHead, integrationInterlock);
-    expect(settlement).toMatch(softWrappedProse("`act-ready / request-approval` prints the merge request"));
+    expect(settlement).toMatch(softWrappedProse("Ask only on `act-ready / request-approval`. It prints the merge request"));
     expect(settlement).toMatch(softWrappedProse("Fill in its `mergeMethod`"));
   });
 
@@ -483,14 +483,14 @@ describe("shared code-review workflow contracts", () => {
 
     const landing = sectionBetween(packaged, "5. **Settle the final head.**", "7. **Leave");
     const compactLanding = landing.replace(/\s+/gu, " ");
-    expect(compactLanding).toContain("Read `arc review status --target <targetRef> --json` once for the final head");
-    expect(compactLanding).toContain("Surface its required checks and its `hostReview`");
-    expect(compactLanding).toContain("neither settled review nor an accepted stop clears it");
+    expect(compactLanding).not.toContain("Read `arc review status --target <targetRef> --json` once");
+    expect(compactLanding).not.toContain("`hostReview`");
+    expect(compactLanding).toContain("Inspect the pull request's unresolved conversations before the ask");
+    expect(compactLanding).toContain("before dismissing a review that requested changes or settling a thread outside ARC's own review");
+    expect(compactLanding).toContain("arc review hosted dismiss - --json");
+    expect(compactLanding).toContain("the act's verdict and any note");
     expect(landing).toMatch(softWrappedProse("the risk the Owner accepted, which is never a clean result"));
-    expect(compactLanding).toContain("Inspect the PR's unresolved conversations as well");
-    expect(landing).toMatch(softWrappedProse("it never satisfies required checks"));
-    expect(compactLanding).toContain("obtain separate Owner direction for any thread action");
-    expect(compactLanding).toContain("pass the approved request unchanged exactly once");
+    expect(compactLanding).toContain("pass the approved request unchanged");
     expect(compactLanding).toContain("arc errand merge <slug> - --json");
   });
 

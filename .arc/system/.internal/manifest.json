@@ -626,7 +626,7 @@
     },
     "system/workflows/arc/supplemental/run-errand.md": {
       "classification": "Framework",
-      "pristine_hash": "da7412944c598c59e6d9a14642ecd2df47e57642335bc3a2588c3cdb06430abf"
+      "pristine_hash": "c3985b5ded9e49a4add843856f2c88261545fca9002c8a210e892cca6673dcec"
     },
     "system/workflows/arc/supplemental/setup-release-wrapper.md": {
       "classification": "Framework",
