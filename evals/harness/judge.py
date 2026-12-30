@@ -115,8 +115,14 @@ def _stands(words: str, text: str) -> bool:
 def supported(quote: str | None, text: str) -> bool:
     """say whether a text holds a quote in whole words, with its punctuation
 
-    a quote under 12 characters has to be a whole line or sentence, since it proves little alone.
+    a quote under 12 characters has to be a whole line or sentence, since it proves little alone. where a judge joined
+    passages with three dots, the text has to hold each of them.
     """
+    passages = re.split(r"\s*(?:\[\s*)?(?:\.{3}|…)(?:\s*\])?\s*", quote or "")
+    return _held(quote, text) or len(passages) > 1 and all(_held(passage, text) for passage in passages)
+
+
+def _held(quote: str | None, text: str) -> bool:
     # a copy that starts or ends inside emphasis keeps a mark that stands alone
     words = _plain(re.sub(r"^\s*[*_]+\s+|\s+[*_]+\s*$", "", quote or ""))
     forms = [words]

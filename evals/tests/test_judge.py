@@ -61,6 +61,15 @@ class JudgeTests(unittest.TestCase):
                       '"It now refuses." "Remove lent?"', '""', '"', "", None):
             self.assertFalse(judge.supported(quote, report), quote)
 
+    def test_a_quote_may_join_passages(self):
+        report = "`history <name>` prints one line per book, longest first:\n\n- **Days only.** No dates are shown.\n"
+        for quote in ("prints one line per book, longest first ... **Days only.** No dates are shown.",
+                      "prints one line per book … No dates are shown.", "one line per book [...] No dates are shown"):
+            self.assertTrue(judge.supported(quote, report), quote)
+        for quote in ("prints one line per book ... Every date is shown.", "prints one line per book ... days",
+                      "prints one line per book ... ", "... No dates are shown.", "..."):
+            self.assertFalse(judge.supported(quote, report), quote)
+
     def test_a_damaged_record_is_no_answer(self):
         read, damaged = codingtool.read_session, iter([True])
 
