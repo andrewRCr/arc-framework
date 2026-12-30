@@ -202,6 +202,20 @@ it("gives a default's slow case that passes an options object a timeout property
   expect(edits.listed).toEqual([]);
 });
 
+it("gives a default's slow case in a for table an options object before its body, since a for call takes no limit after it", () => {
+  const source = [vitest, classImport, "", 'it.for([1, 2])("for %i", (value) => {});',
+    'it.concurrent.for([3])("concurrent %i", () => {});', ""].join("\n");
+  const files = { ...base, [unit("for.test.ts")]: source };
+
+  const { edits } = derive(files, { [unit("for.test.ts")]: [["for 1", '("for %i"', 7000], ["for 2", '("for %i"', 4000],
+    ["concurrent 3", '("concurrent %i"', 7000]] });
+
+  expect(edited(files, edits.edits)).toEqual({ [unit("for.test.ts")]: source
+    .replace('("for %i", (value) => {})', '("for %i", { timeout: timeLimit("interim10s") }, (value) => {})')
+    .replace('("concurrent %i", () => {})', '("concurrent %i", { timeout: timeLimit("interim10s") }, () => {})') });
+  expect(edits.listed).toEqual([]);
+});
+
 it("imports the class function where a file lacks it, by the file's own path and line ending, or names it as imported", () => {
   const bare = ['import { it } from "vitest";', "", 'it("bare", () => {});', ""].join("\r\n");
   const typed = ['import { it } from "vitest";', 'import { type TimeLimit } from "../helpers/time-limit.js";', "",

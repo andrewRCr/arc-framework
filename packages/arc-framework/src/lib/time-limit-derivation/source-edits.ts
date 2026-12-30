@@ -273,7 +273,11 @@ function placement(module: SourceModule, found: FoundRegistration, limit: string
   const at = (position: number, newText: string): SourceEdit =>
     ({ file: module.path, start: position, end: position, oldText: "", newText });
   if (limitArgument(found) !== undefined || second === undefined) return undefined;
-  if (args.length === 2 && isBody(module, second)) return at(second.end, `, ${limit}`);
+  // a `for` table's call takes its options before the body and no limit after it
+  if (args.length === 2 && isBody(module, second)) {
+    return found.chain.modifiers.includes("for") ? at(second.getStart(module.source), `{ timeout: ${limit} }, `)
+      : at(second.end, `, ${limit}`);
+  }
   if (args.length !== 3 || third === undefined || !ts.isObjectLiteralExpression(second) || !isBody(module, third)) {
     return undefined;
   }
