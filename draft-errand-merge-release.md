@@ -70,9 +70,11 @@ when that work reaches the second step, the step moves here as this unit's last 
   heads would land (`compareReviewToHead`). A word is not kept that way. The comparison composes a merge, and a host
   that lands by rebase can land another tree (ADR-051, the third limit of its comparison), so a word carried by it could
   release a landing that nobody approved. At its own head a word adds nothing to that limit: a merge approved at its own
-  ask lands the same way. What is lost: a merge of the base into the Errand's branch brings the merge ask back. Here
-  that is rare: all 37 replayed merges that pass merged at the head their last word names (what it rests on, below), and
-  11 of 172 landings since 2026-12-01 ended in a clean base merge (`draft-merge-approval-carry.md`). Where a host
+  ask lands the same way. What is lost: any merge of the base into the Errand's branch brings the merge ask back. That
+  includes the one the merge command makes first where the base and the branch changed a same path, the roadmap must be
+  regenerated, or the host requires a current branch (`composeCheckpointMovementPlan`). Here that is rare: all 37
+  replayed merges that pass merged at the head their last word names, with no such merge owed (what it rests on, below),
+  and 11 of 172 landings since 2026-12-01 ended in a clean base merge (`draft-merge-approval-carry.md`). Where a host
   requires a current branch, every landing by someone else forces a base merge, and a word will seldom reach a merge.
   Keeping an approval across a clean base merge is `merge-approval-carry`'s, which is built only if its count of
   repeated approvals earns it (`cohort-approval-flow-refinement.md`).
@@ -127,40 +129,42 @@ when that work reaches the second step, the step moves here as this unit's last 
   among them. A word supplies the approval, and the conditions in the table are added because no person is looking when
   it runs. Each passes only on a result the CLI read at that head, and where it has none the condition does not pass.
 
-| Condition                                                            | Read from                                     | Not seen                                         |
-| -------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------ |
-| A word for this head, with no ending it does not list                | the log, after the merge command's fetch      | an ending not yet fetched; an ask with no ending |
-| The step on, and the path and size settings as the word names them   | the base branch's copy of the settings        | a change not yet on the base branch              |
-| No file in a path the project names                                  | the paths the change adds, changes or removes | a copy's unchanged source, by rule               |
-| Size within the project's limit, 400 changed lines to start          | `resolveChangeStats`, merge base to head      | a binary file, which counts as no lines          |
-| A code review settled at this head                                   | review's own answer                           | the limits of its comparison (ADR-051)           |
-| A check required on the base branch, and every required check passed | the host's rules and results at this head     | a check the host does not require                |
-| No review the host requires missing                                  | the host                                      | a conversation not required resolved             |
-| No grant shown in the log                                            | the log                                       | a grant a later build wrote, which halts         |
-| An overlap read, complete and clean                                  | the overlap read                              | unpushed work elsewhere; an edit after the read  |
+| Condition                                                            | Read from                                     |
+| -------------------------------------------------------------------- | --------------------------------------------- |
+| A word for this head, with no ending it does not list                | the log, after the merge command's fetch      |
+| The step on, and the path and size settings as the word names them   | the base branch's copy of the settings        |
+| No file in a path the project names                                  | the paths the change adds, changes or removes |
+| Size within the project's limit, 400 changed lines to start          | `resolveChangeStats`, merge base to head      |
+| A code review settled at this head                                   | review's own answer                           |
+| A check required on the base branch, and every required check passed | the host's rules and results at this head     |
+| No review the host requires missing                                  | the host                                      |
+| No grant shown in the log                                            | the log                                       |
+| An overlap read, complete and clean                                  | the overlap read                              |
 
 - **Paths and size.** Both are read over one range, from the head's merge base with the base branch to the head. A path
   counts where the change adds, changes or removes a file; a rename counts at both ends, and the unchanged source of a
-  copy does not count. Size is what `resolveChangeStats` counts over that range.
+  copy does not count. Size is what `resolveChangeStats` counts over that range, where a binary file counts as no lines,
+  so the size condition does not bound one.
 - **Review's own answer.** A look that review credits with complete coverage of what would land (`readActReviewClosure`,
   which `createErrandMergeDependencies` calls before every Errand merge; `spec-autonomy-levels.md`, D3.10), with the
-  response of every look the closure checks (`responseBlockers`) settled as review's stored outcome defines
-  (`reviewOutcomeIsSettled`): a current approval of its dispositions, the performance of any fix, and a receipt for
-  every finding a hosted look returned, which the closure does not read. A word given at a findings ask needs no other
-  witness. The merge's own refusal is not that answer: it does not come where review is switched off, where an accepted
-  stop holds, or where the store keeps no state off the branch, and none of those is a settled review, so each brings
-  the merge ask. The condition never takes the session's statement, or the obligation's state, which reads settled when
-  review is switched off (`readErrandRoutedObligation`).
-- **Halts and asks.** Where a condition cannot be read yet, the word stands and no ask comes: the merge command halts
-  and names what to repair. That holds while review is still open, a hosted response awaiting its receipts included;
-  while a wait for checks has ended with a required check unfinished or not yet reported; while the host, the remote or
-  the base branch's settings cannot be read; and while the log holds an entry this build cannot read (`readEntryList`
-  sets it aside as `malformed`) or whose type or fields it does not know, as it would a grant that a later build wrote,
-  or a word that lists an ending the log lacks. For the log the repair is updating ARC or bringing in the missing
-  entries. Any other failure brings today's merge ask, with the condition named. A conflict with the base is one:
-  resolving it takes an ask of its own and moves the head. A repository whose base branch requires no check does not use
-  this step: no word is offered there, and a word that reaches a merge there brings the ask. `merge-confirmation` adds
-  one more condition when it lands: no confirmation owed (`draft-merge-confirmation.md`).
+  response of every look with findings that the closure checks (`responseBlockers`) settled as review's stored outcome
+  defines (`reviewOutcomeIsSettled`): a current approval of its dispositions, the performance of any fix, and a receipt
+  for every finding a hosted look returned, which the closure does not read. A word given at a findings ask needs no
+  other witness. The merge's own refusal is not that answer: it does not come where review is switched off, where an
+  accepted stop holds, or where the store keeps no state off the branch, and none of those is a settled review, so each
+  brings the merge ask. The condition never takes the session's statement, or the obligation's state, which reads
+  settled when review is switched off (`readErrandRoutedObligation`).
+- **Halts and asks.** Where a condition in the table cannot be read yet, the word stands and no ask comes: the merge
+  command halts and names what to repair. That holds while review is still open, a hosted response awaiting its receipts
+  included; while a wait for checks has ended with a required check unfinished or not yet reported; while the host, the
+  remote or the base branch's settings cannot be read; and while the log holds an entry this build cannot read
+  (`readEntryList` sets it aside as `malformed`) or whose type or fields it does not know, as it would a grant that a
+  later build wrote, or a word that lists an ending the log lacks. For the log the repair is updating ARC or bringing in
+  the missing entries. A condition in the table that fails for any other reason brings today's merge ask, with the
+  condition named. What the merge command refuses today keeps the step it gives today: a conflict, or a base to merge in
+  first, is resolved as now, and the commit that makes leaves the head with no word. A repository whose base branch
+  requires no check does not use this step: no word is offered there, and a word that reaches a merge there brings the
+  ask. `merge-confirmation` adds one more condition when it lands: no confirmation owed (`draft-merge-confirmation.md`).
 - **The overlap read.** It passes only on positive evidence: for every other in-flight work item, at every tip this
   clone can see for it, a path read that loses nothing, all on one observation (`detectForeignArtifactOverlap`;
   `spec-autonomy-levels.md`, § Prerequisites and D3.9). It opens by fetching what it reads, since today's inventory is
@@ -232,16 +236,16 @@ when that work reaches the second step, the step moves here as this unit's last 
   under this rule, with the thresholds fixed first, 37 merge with no ask: the paths stop 24, size 2 more, an answer
   other than yes 1, a correction committed with no ask 1, and an ask that gave no word 5. Four of those five asked to
   approve a further review pass or its route, which an Errand's review no longer asks (`code-review`, § Convergence), so
-  41 would merge as review runs today. Each of the 37 merged at the head its last word names, and the base branch had
-  moved under 20 of them, which the host here allows (counted from the base branch's history). The replay takes the word
-  as given at every ask that could give it. No recorded merge holds a word, so the built check runs on them over words a
-  test writes for those asks, each at the head its answer left. For the review condition it reads the clean last look
-  recorded at the exact merged head, which stands in for review's own answer: those merges predate the launches a
-  credited look needs (`readLaunchStartingPoint`), so the built review condition is tested on later Errands (§ Success
-  Signal). Not covered: the overlap condition, which reads other checkouts as they stand at the merge and cannot be
-  replayed from records, so it is shown on work items built for the test (§ Success Signal); a fault only the nightly
-  Windows and macOS run finds, and a change that is wrong yet passes its review and checks, which the merge ask does not
-  catch today either.
+  41 would merge as review runs today. Each of the 37 merged at the head its last word names. The base branch had moved
+  under 20 of them and under none had it changed a path the branch changed, so today's merge command would have had no
+  base to merge in first (counted from the base branch's history). The replay takes the word as given at every ask that
+  could give it. No recorded merge holds a word, so the built check runs on them over words a test writes for those
+  asks, each at the head its answer left. For the review condition it reads the clean last look recorded at the exact
+  merged head, which stands in for review's own answer: those merges predate the launches a credited look needs
+  (`readLaunchStartingPoint`), so the built review condition is tested on later Errands (§ Success Signal). Not covered:
+  the overlap condition, which reads other checkouts as they stand at the merge and cannot be replayed from records, so
+  it is shown on work items built for the test (§ Success Signal); a fault only the nightly Windows and macOS run finds,
+  and a change that is wrong yet passes its review and checks, which the merge ask does not catch today either.
 - **Before it is switched on,** the test § Success Signal names passes, the repairs to today's overlap read have landed
   (project inbox `eaf24b5e`), and the build's cost test finds only the growth this draft accepts (cost, below). The
   replay is rerun weekly as merges are added. The first merge made this way also waits for a repair to how review
