@@ -5100,6 +5100,8 @@ though it passes well inside it on the others.
 
 - _Created:_ `2026-12-30`
 - _Id:_ `da08ff98`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
 
 Someone checking a design unit's review is told to finish an old review that its merge would drop.
 
