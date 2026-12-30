@@ -346,23 +346,16 @@ repository and for one that can merge.
 - _Goal:_ A session that follows `run-errand.md` settles the base and the checks before it asks, asks once, and keeps
   the approved request through every result that keeps it.
 
-- _Note:_ Both copies, and the tests that quote the file. It has under 200 bytes left of its 39,000-byte read budget,
-  and the budget takes no new exception. So the text this replaces comes out first: the status read and `hostReview`
-  guidance that the merge act now covers, and the wait's separate results after the approval.
-
-    - Step 5 resolves the merge method first, since the base merge's request and the merge request both carry it. Its
-      stop, a merge queue's instructions included, comes before the merge act.
-    - Step 5 then follows each `merge-not-ready` action: the base merge and its result, the `--for-merge` wait, the stop
-      with its release-only route, and the retry. It asks only on `act-ready`.
-    - A clean base merge before the ask needs no approval of its own. Its overlap is named in the ask. One resolved by
-      hand stays with the approver before its commit.
-    - Step 6 waits with `--for-merge`. `settled` leads to the merge, and any other result keeps the approved request
-      unless it shows a change that ends the approval.
-    - Each merge result that retries runs the printed command under the same approval. Where that is the lock's command,
-      the merge command follows it, even if the lock was refused. A base merge that the merge command calls for after
-      the approval still returns to Step 5 for a new one.
-    - Dismissing a review that requested changes, and settling a thread that is not ARC's own, still need direction
-      first.
+    - Step 5 resolves the merge method first, then sends the merge act and follows the action it prints: the base merge,
+      the `--for-merge` wait, the retry, or the stop with its release-only route. It asks only on `act-ready`, and the
+      ask names the verdict and any overlap from the base merge.
+    - A clean base merge before the ask runs without an approval of its own. A resolution by hand stops before its
+      commit.
+    - Step 6 states one rule for the wait and one for the merge command: a result keeps the approved request unless it
+      shows a change that ends the approval, and a retry runs the command it prints. `invalidated / request-approval`
+      ends the approval.
+    - The status read and the `hostReview` guidance are gone, which leaves the file about 860 bytes inside its read
+      budget. The need for direction before dismissing a review or settling someone else's thread stays.
 
 ### `[ ]` **5.3 The shared rules and reference — D8**
 
