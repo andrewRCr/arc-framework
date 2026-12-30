@@ -771,7 +771,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - The move follows 5.5.b's write, so the files 5.5.a's run located stayed as dispatched; the three files' hosted
       Windows evidence is 5.6's dispatch at this head.
 
-### `[ ]` **5.R6 List only the suspects that never pass before time limits count — § 10 (A14)**
+### `[x]` **5.R6 List only the suspects that never pass before time limits count — § 10 (A14)**
 
 - _Goal:_ Until the known-failures check counts time limits, the list holds an entry for each suspected hang with no
   pass on its platform among the runs read and none for an intermittent one, whose capture alone holds it (A14).
