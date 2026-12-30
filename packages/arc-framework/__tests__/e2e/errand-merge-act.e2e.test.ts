@@ -186,6 +186,32 @@ it.each<BaseCase>([
   expect(await ask(f, merging.actualHead)).toMatchObject({ state: "act-ready", verdict: "allowed", baseTipSha: base });
 }, scenarioTimeout);
 
+it("merges an overlapping base first, waits for the check on its new head, is asked once and lands", async () => {
+  const f = await readyErrand();
+  const run = (facts: Record<string, unknown>) => f.host.reportRuns([facts]);
+  await run({ status: "in_progress", conclusion: null });
+  await landOnBase(f, [reviewedPath]);
+  const owed = await ask(f, f.head);
+  expect(owed, JSON.stringify(owed)).toMatchObject({ state: "merge-not-ready", nextAction: "reconcile-base" });
+  const { mergeMethod } = await approval(f);
+  const merged = await follow(f, owed.continuation, { "request.mergeMethod": mergeMethod });
+  expect(merged, JSON.stringify(merged)).toMatchObject({ state: "merged", expectedHead: f.head, approvalAskedAgain: neverAskedAgain });
+  await f.git("push", "origin", "HEAD");
+
+  const waiting = await ask(f, merged.actualHead);
+  expect(waiting, JSON.stringify(waiting)).toMatchObject({ state: "merge-not-ready", nextAction: "await", reason: "checks-pending" });
+  await run({ conclusion: "success" });
+  expect(await follow(f, waiting.continuation)).toMatchObject({ state: "settled", verdict: "allowed" });
+  const ready = await follow(f, waiting.retry);
+  expect(ready, JSON.stringify(ready)).toMatchObject({ state: "act-ready", nextAction: "request-approval", headSha: merged.actualHead });
+  expect(await f.host.merges()).toEqual([]);
+
+  const landed = await follow(f, ready.continuation, { mergeMethod });
+  expect(landed, JSON.stringify(landed)).toMatchObject({ state: "merged", approvedTarget: { headSha: merged.actualHead },
+    approvalAskedAgain: neverAskedAgain });
+  expect(await f.host.merges()).toHaveLength(1);
+}, scenarioTimeout);
+
 it("names an open review before a clean base merge, then starts that merge once the review concludes", async () => {
   const f = await errand();
   const pending = await prepareRead(f.review, { ...reviewRequest,
