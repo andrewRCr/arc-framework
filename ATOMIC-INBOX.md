@@ -4951,3 +4951,23 @@ People capturing work to the project inbox get two lint checks failing on lines 
   runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
+
+### `[ ]` **Find out whether `store-errand-inbox.e2e.test.ts`'s Windows time-limit stop is an intermittent hang**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `34e8a80a`
+
+- _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
+  case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
+  lands, the Windows limit is 131,041 ms (`derived98527ms` times Windows' 1.33).
+- _Stops:_ at its limit in night `51927156129` (`full-portability-report-Windows-4-1`).
+- _Cases:_ each with the limit it stopped at, and its passes across the runs read:
+    - "moves a queued project capture and repairs an abandon collision by carrying its listed survivor": 90 s; 9 Windows
+      passes, 39.2 s to 59.9 s; Linux 9.1 s to 16.5 s, macOS 11.8 s to 39.2 s.
+- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
+  this capture.
+- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
+  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
+  runner and fix at its cause.
+- _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
+  2026-12-30.
