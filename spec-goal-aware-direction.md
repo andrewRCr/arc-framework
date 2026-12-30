@@ -858,7 +858,8 @@ The storage-coupling register, which `cohort-state-storage.md` keeps, gains a ro
 leaves two families out; each checkout keeps a file of the direction versions it reflects; an older build that moves a
 state remote leaves both refs behind; an older build's save cannot refresh a checkout whose direction entry is marked as
 waiting; and a checkout that returns to an older build with a direction entry in its index. Its row on these two
-documents, under their earlier names, closes with this change.
+documents, under their earlier names, is closed and still expects a role gate or a check at the store. It is rewritten
+to say what was built.
 
 ### Build order
 
@@ -876,12 +877,13 @@ One design unit, in seven phases. Each of the first six closes with something th
 7. **Verification.**
 
 This stays one design unit. No part is useful to a user without phases 1 to 3, and the personal document shares its
-shape, storage rule and commands with the project's, so the parts are one concern. The change is forecast at about
-12,000 changed lines, more than half of them tests. That is past the size, about 10,000, at which this project decides
-whether to split and does not assume it, and the decision is to keep the unit whole. The size makes it too big to review
-in one sitting, not too big to plan, so its code is reviewed in chunks. A split would fall between showing the document
-(phases 1 to 3) and writing it by command (phases 4 and 5). It would add a second round of reviews and approvals, and
-would leave the first half with delivered entries that nobody removes, although their removal is what bounds its cost.
+shape, storage rule and commands with the project's, so the parts are one concern. The change is forecast at 20,000 to
+30,000 changed lines, more than half of them tests: `shared-inbox-model`, with a task list of about the same size, came
+to about 26,800. That is past the size, about 10,000, at which this project decides whether to split and does not assume
+it, and the decision is to keep the unit whole. The size makes it too big to review in one sitting, not too big to plan,
+so its code is reviewed in chunks. A split would fall between showing the document (phases 1 to 3) and writing it by
+command (phases 4 and 5). It would add a second round of reviews and approvals, and would leave the first half with
+delivered entries that nobody removes, although their removal is what bounds its cost.
 
 ## Alternatives & Rationale
 
