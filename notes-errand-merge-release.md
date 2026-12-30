@@ -468,3 +468,23 @@ Approved dispositions:
 | F3      | major |                     | a standalone report for an unrecorded run is in neither list of asks     | local correction: the three asks are the whole list, and any other standalone report gives no word       |
 | F4      | minor | `log-read`          | the limit on unseen entries is wrong for two identities in one directory | local correction: the limit speaks of copies of the repository                                           |
 | F5      | minor | `review-records`    | the ask overstates what review will have read                            | local correction: review must count the fixed change as covered                                          |
+
+### Draft review, loop 3, fix check, round 1 since pass 2 (2026-12-30)
+
+- **Reviewer:** independent, a fresh headless run on the same disposable clone at `9f226366a7`. It is given the draft as
+  pass 2 read it and as it stands, the upstream chain, pass 2's report as returned, and the account of the changes made
+  for it. These notes are not given to it.
+- **Kept files,** in the same folder: the prompt, `d28f995e10ed266f2f9e2e66fa194f58c4255f62e0ff53ac9af46c7186501c04.md`,
+  and the report, `5ffe6939f08f0e0c8257af7328cffdb2c4e06108ad3c9991fef08ba663112a08.md`.
+- **Reviewed versions,** kept until the loop ends: the draft as pass 2 read it,
+  `54ca4e2033ae2c9e92d26b6e4dfd9bec37c99610757c5e2714af8b8e2555b446`, and as settled,
+  `7ea1ddf741d3528bda6aeda772700b856bb6b824272b5633648d865c4cc6f512`; these notes as they stood at the launch,
+  `fb8e5dce9457bb97cf13ad25eff5dacf7f14141fc1fb2a1dce877c9e6681c379`.
+- **Result:** 6 findings, all verified at source, none refuted: 5 major and 1 minor at the reviewer's grades. Every one
+  is against a sentence that describes or restates something, and none against a rule: a promoted work item's retired
+  branch link; two sentences explaining the review condition, one wrong for a withdrawn fix set and one for findings
+  left undisposed with review off; a sentence saying every other ask writes an ending, against the rule that a held
+  commit or push writes none; the limit's claim that an entry arrives only through a shared publisher; and the ask's
+  account of when a fix is read.
+- **Status:** the findings are verified and their dispositions are proposed: four fixes, each a cut, and two won't fix.
+  Nothing is approved or folded.
