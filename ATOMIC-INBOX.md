@@ -4738,7 +4738,8 @@ most of the pool comes due in March 2027.
 - _Waits on:_ `2027-01-15`
 - _Id:_ `fe214eaf`
 
-If an Errand starts or closes while someone is sorting the inbox, an entry could be lost or duplicated in real use in a way the tests didn't catch.
+If an Errand starts or closes while someone is sorting the inbox, an entry could be lost or duplicated in real use in a
+way the tests didn't catch.
 
 Don't start this before January 15, 2027, or while any live checkout still runs a build from before the checked inbox
 commands. An older build moves entries without those checks, so its losses would say nothing about them.
