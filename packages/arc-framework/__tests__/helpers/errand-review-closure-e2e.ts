@@ -120,7 +120,7 @@ export async function approval(f: Fixture, headSha = f.head) {
 export const merge = (f: Fixture, approved: Approved, refuse = false) => f.cli(mergeArgv, approved,
   refuse ? { ARC_TEST_HOST_REFUSAL: "1" } : undefined);
 
-/** ask for one act at a head, and check the result against what it should state */
+/** ask for one act at a head, check the result against what it should state, and return it */
 export async function checkAct(f: Fixture, errandAct: "push" | "merge", headSha: string,
   expected: object | ((recheck: object) => object), env?: NodeJS.ProcessEnv) {
   const input = { schemaVersion: 1, errandAct, lane: "standard", frontlineActive: false, standardReview, completedPasses: 0,
@@ -128,6 +128,7 @@ export async function checkAct(f: Fixture, errandAct: "push" | "merge", headSha:
   const result = readResult(await f.cli([...resolveArgv, "--json"], input, env), 0);
   expect.soft(result, JSON.stringify(result)).toMatchObject({ errandAct,
     ...(typeof expected === "function" ? expected({ argv: ["arc", ...resolveArgv], stdin: input }) : expected) });
+  return result;
 }
 
 export async function checkAsks(f: Fixture, headSha: string, closure: object, blocked: boolean | "held", env?: NodeJS.ProcessEnv) {

@@ -39,6 +39,8 @@ const request: ErrandMergeAct["request"] = {
 const act: ErrandMergeAct = { request, draft, treeRoot: "/checkout", method: "merge", mergeLock: "none" };
 const again = { argv: ["arc", "review", "resolve", "-"], stdin: request };
 const settledReview: ReviewClosure = { blockers: [], retired: [], comparison: { kind: "carries" } };
+/** a head nothing was read at, which is settled only where review is off */
+const reviewOff: ReviewClosure = { blockers: [], retired: [], comparison: { kind: "none" } };
 const openReview: ReviewClosure = { retired: [], comparison: { kind: "none" },
   blockers: [{ kind: "code-fix-read-owed", launchId: "123e4567-e89b-42d3-a456-426614174000", headSha,
     dispositionSetId: `sha256:${"a".repeat(64)}`, remedy: "Read the fix." }] };
@@ -60,6 +62,8 @@ function finalPlan({ drift, ...facts }: PlanFacts = {}): ErrandMergeFinalPlan {
 
 const unavailablePlan: ErrandMergeFinalPlan = { status: "unavailable", target: approvedTarget, baseOid: null, detail: "The base could not be fetched." };
 const overlapping = finalPlan({ drift: { verdict: "reconcile", movement: "overlapping" } });
+const twoMergeBases = finalPlan({ drift: { verdict: "reconcile", movement: "unknown", overlap: { status: "ambiguous" } } });
+const currentBaseRequired = finalPlan({ admission: { ...admission, state: "base-currentness-required", detail: "The branch must contain its base." } });
 const regenerable = finalPlan({ feasibility: { state: "regenerable-conflict", base: baseOid, head: headSha, paths: ["ROADMAP.md"] } });
 const conflicting = finalPlan({ feasibility: { state: "substantive-conflict", base: baseOid, head: headSha, paths: ["a.ts", "b.ts"] } });
 
@@ -120,6 +124,12 @@ function printed(answered: ErrandMergeActAnswer) {
       reads: { criteria: false, code: true }, afterApprovedFix: { read: "fresh", source: "read-source-rule" } }, ...answered });
 }
 
+/** a printed base merge's input, with the merge method its caller supplies */
+function suppliedMethod({ continuation: { stdin } }: ReturnType<typeof printed>) {
+  const carried = stdin as { request: object };
+  return { ...carried, request: { ...carried.request, mergeMethod } };
+}
+
 const unreachable = { readChecks: unasked("the checks"), openHostPorts: unasked("the host") };
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -153,24 +163,31 @@ describe("a plan the merge command would not send the merge on", () => {
   });
 
   it.each([
-    { name: "a conflict", final: conflicting, nextAction: "stop", reason: "substantive-conflict", says: /substantive conflicts\. Conflicting files: a\.ts, b\.ts\./u },
-    { name: "a conflict in generated files alone", final: regenerable, nextAction: "reconcile-regenerable",
-      reason: "regenerable-reconcile-required", says: /regenerable-conflict/u },
-    { name: "overlapping changes", final: overlapping, nextAction: "reconcile-base", reason: "base-reconcile-required", says: /overlapping/u },
-  ])("prints the merge command's own base merge for $name", async ({ final, nextAction, reason, says }) => {
-    const { answered, bases } = await answer({ final, closure: openReview }, {}, unreachable);
+    { name: "a conflict, whatever is open", final: conflicting, closure: openReview, read: [], nextAction: "stop", reason: "substantive-conflict",
+      says: /substantive conflicts\. Conflicting files: a\.ts, b\.ts\./u },
+    { name: "a conflict in generated files alone, whatever is open", final: regenerable, closure: openReview, read: [],
+      nextAction: "reconcile-regenerable", reason: "regenerable-reconcile-required", says: /regenerable-conflict/u },
+    { name: "overlapping changes", final: overlapping, closure: settledReview, read: [baseOid], nextAction: "reconcile-base",
+      reason: "base-reconcile-required", says: /overlapping/u },
+    { name: "two merge bases", final: twoMergeBases, closure: reviewOff, read: [baseOid], nextAction: "reconcile-base",
+      reason: "base-reconcile-required", says: /ambiguous merge base/u },
+    { name: "a branch that must contain its base", final: currentBaseRequired, closure: settledReview, read: [baseOid], nextAction: "reconcile-base",
+      reason: "base-reconcile-required", says: /base-currentness-required/u },
+  ])("prints the merge command's own base merge for $name", async ({ final, closure, read, nextAction, reason, says }) => {
+    const { answered, bases } = await answer({ final, closure }, {}, unreachable);
     const result = printed(answered);
     expect(result).toMatchObject({ nextAction, reason, detail: expect.stringMatching(says), baseTipSha: baseOid });
-    expect(bases).toEqual([]);
+    expect(bases).toEqual(read);
 
     const merged = await mergeErrand({ ...draft, mergeMethod }, mergeDependencies(final));
     if (!("continuation" in merged) || !("remedy" in merged.continuation)) throw new Error("Expected the merge command's base merge.");
     const { argv, stdin } = merged.continuation.remedy;
     expect(result.continuation.argv).toEqual(argv);
     expect(result.continuation.supply).toEqual([{ path: ["request", "mergeMethod"], detail: expect.stringContaining("--base main") }]);
-    const carried = result.continuation.stdin as { request: object };
-    expect({ ...carried, request: { ...carried.request, mergeMethod } }).toEqual(stdin);
-    assertSchemaAccepts(ErrandBaseReconcileInputSchema, { ...carried, request: { ...carried.request, mergeMethod } });
+    const input = suppliedMethod(result);
+    // the merge command names its own after an approval, and the act before one
+    expect(input).toEqual({ ...stdin as object, beforeApproval: true });
+    assertSchemaAccepts(ErrandBaseReconcileInputSchema, input);
     expect(merged).toMatchObject({ nextAction, reason });
   });
 
@@ -207,11 +224,90 @@ function mergeDependencies(final: ErrandMergeFinalPlan): ErrandMergeDependencies
   };
 }
 
+const baseMergeRemedy = `Run git merge ${baseOid}, resolve the conflicts, then retry.`;
+const [fixRead] = openReview.blockers;
+if (fixRead?.kind !== "code-fix-read-owed") throw new Error("Expected the owed read of a fix.");
+/** the steps that only the base merge clears, over a comparison that needs the base merged first */
+const waitingSteps: ReviewClosure["blockers"] = [{ kind: "base-reconcile-owed", headSha, remedy: baseMergeRemedy },
+  { ...fixRead, remedy: baseMergeRemedy }];
+const waitingFor = (...blockers: ReviewClosure["blockers"]): ReviewClosure => ({ retired: [], blockers,
+  comparison: { kind: "reconcile-first", detail: "The current head conflicts with the observed base tip.", remedy: baseMergeRemedy } });
+
+type Uncompared = Extract<NonNullable<ReviewClosure["comparison"]>, { kind: "could-not-run" }>;
+/** the closure of a head whose earlier review could not be compared with it, with anything else open */
+function uncompared(reason: Uncompared["reason"], ...others: ReviewClosure["blockers"]): ReviewClosure {
+  const comparison: Uncompared = { kind: "could-not-run", reason, detail: "The comparison could not run.",
+    recovery: { kind: "repair", remedy: "Repair it, then retry." } };
+  return { retired: [], comparison, blockers: [...others,
+    { kind: "code-comparison-unavailable", headSha, remedy: `${comparison.detail} ${comparison.recovery.remedy}` }] };
+}
+
 describe("review, read at the plan's base", () => {
   it("answers with the open closure before the host is asked", async () => {
     const { answered, bases } = await answer({ closure: openReview }, {}, unreachable);
     expect(answered).toEqual({ state: "closure-open", baseTipSha: baseOid, closure: openReview });
     expect(bases).toEqual([baseOid]);
+  });
+
+  it.each([
+    { name: "overlapping changes", final: overlapping }, { name: "two merge bases", final: twoMergeBases },
+    { name: "a branch that must contain its base", final: currentBaseRequired },
+  ])("names an open review before the clean base merge for $name", async ({ final }) => {
+    const { answered, bases } = await answer({ final, closure: openReview }, {}, unreachable);
+    expect(answered).toEqual({ state: "closure-open", baseTipSha: baseOid, closure: openReview });
+    expect(bases).toEqual([baseOid]);
+  });
+
+  it.each(waitingSteps)("does not let $kind hold the clean base merge it waits for", async (step) => {
+    const closure = waitingFor(step);
+    expect(printed((await answer({ final: overlapping, closure }, {}, unreachable)).answered))
+      .toMatchObject({ nextAction: "reconcile-base", closure, continuation: { argv: ["arc", "errand", "merge", "example", "-", "--json"] } });
+    expect(printed((await answer({ closure, reading: verdicts.behind })).answered))
+      .toMatchObject({ nextAction: "reconcile-base", verdict: "behind", closure });
+  });
+
+  it("names the open review alone where a step also waits for the base merge", async () => {
+    const pending = { kind: "code-read-pending" as const, launchId: fixRead.launchId, headSha, requestId: fixRead.dispositionSetId,
+      remedy: "Await the requested review, then retry." };
+    for (const scene of [{ final: overlapping }, { reading: verdicts.behind }]) {
+      const { answered } = await answer({ ...scene, closure: waitingFor(...waitingSteps, pending) }, {}, unreachable);
+      expect(answered).toMatchObject({ state: "closure-open", closure: { blockers: [pending] } });
+    }
+  });
+
+  it.each(["code-comparison-unavailable", "code-fix-read-owed"] as const)(
+    "does not let %s hold the base merge that lets it run, where two merge bases stop it", async (kind) => {
+      const stopped = uncompared("ambiguous-merge-base");
+      const [comparing] = stopped.blockers;
+      const closure = kind === "code-comparison-unavailable" ? stopped
+        : { ...stopped, blockers: [{ ...fixRead, remedy: comparing?.remedy ?? "" }] };
+      const { answered, bases } = await answer({ final: twoMergeBases, closure }, {}, unreachable);
+      const result = printed(answered);
+      expect(result).toMatchObject({ nextAction: "reconcile-base", reason: "base-reconcile-required", baseTipSha: baseOid, closure });
+      expect(assertSchemaAccepts(ErrandBaseReconcileInputSchema, suppliedMethod(result))).toMatchObject({
+        expectedBase: baseOid, manual: false, beforeApproval: true, plan: { rule: "ambiguous-merge-base", movement: "unknown" } });
+      expect(bases).toEqual([baseOid]);
+    });
+
+  it("names another open review alone beside a comparison that two merge bases stop", async () => {
+    const closure = uncompared("ambiguous-merge-base", fixRead);
+    expect((await answer({ final: twoMergeBases, closure }, {}, unreachable)).answered)
+      .toEqual({ state: "closure-open", baseTipSha: baseOid, closure: { ...closure, blockers: [fixRead] } });
+  });
+
+  it.each(["unverified-endpoints", "base-unrelated", "git-failure", "merge-tree-write-tree-unsupported", "incomplete-history",
+    "starting-point-lost"] as const)("holds a clean base merge for a comparison that could not run over %s", async (reason) => {
+    const closure = uncompared(reason);
+    expect((await answer({ final: overlapping, closure }, {}, unreachable)).answered)
+      .toEqual({ state: "closure-open", baseTipSha: baseOid, closure });
+  });
+
+  it.each([
+    { name: "allows the merge", reading: verdicts.allowed }, { name: "holds it", reading: verdicts.held },
+    { name: "cannot answer yet", reading: verdicts.conflicted },
+  ])("keeps a step that waits for a base merge open where the plan needs none and the host $name", async ({ reading }) => {
+    const closure = waitingFor(...waitingSteps);
+    expect((await answer({ closure, reading })).answered).toEqual({ state: "closure-open", baseTipSha: baseOid, closure });
   });
 });
 
@@ -309,9 +405,9 @@ describe("the host, asked last", () => {
     const result = printed((await answer({ reading: verdicts.behind })).answered);
     expect(result).toMatchObject({ nextAction: "reconcile-base", reason: "base-reconcile-required", verdict: "behind", closure: settledReview,
       continuation: { argv: ["arc", "errand", "merge", "example", "-", "--json"], supply: [{ path: ["request", "mergeMethod"] }] } });
-    const carried = result.continuation.stdin as { request: object };
-    expect(assertSchemaAccepts(ErrandBaseReconcileInputSchema, { ...carried, request: { ...carried.request, mergeMethod } })).toMatchObject({
-      kind: "reconcile-base", expectedBase: baseOid, manual: false, plan: { rule: "base-currentness-required", movement: "disjoint" } });
+    expect(assertSchemaAccepts(ErrandBaseReconcileInputSchema, suppliedMethod(result))).toEqual({
+      kind: "reconcile-base", request: { ...draft, mergeMethod }, expectedBase: baseOid, manual: false, beforeApproval: true,
+      plan: { rule: "base-currentness-required", movement: "disjoint" } });
   });
 
   it("retries the act where Git shows that a head called behind contains its base", async () => {

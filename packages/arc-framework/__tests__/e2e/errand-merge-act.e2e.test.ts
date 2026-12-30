@@ -3,12 +3,12 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import {
-  approval, errand, merge, resolveArgv, reviewedPath, scenarioTimeout, standardReview, type Fixture,
+  approval, errand, merge, resolveArgv, reviewedPath, reviewRequest, scenarioTimeout, standardReview, type Fixture,
 } from "../helpers/errand-review-closure-e2e.js";
-import { pullRequest, repository, slug } from "../helpers/hosted-admission-e2e.js";
+import { createCrisscross, identity, pullRequest, repository, slug } from "../helpers/hosted-admission-e2e.js";
 import type { MergeHold } from "../helpers/github-branch-rules.js";
 import { suppliedInput, type Continuation } from "../helpers/review-continuation-walk.js";
-import { landOnBase, moveReviewBase, readResult } from "../helpers/review-closure-e2e.js";
+import { additionalRead, attestRead, landOnBase, moveReviewBase, prepareRead, readResult } from "../helpers/review-closure-e2e.js";
 import { expectReading, withResultJson } from "../helpers/review-result-reading.js";
 
 const sent = ["arc", ...resolveArgv];
@@ -121,6 +121,20 @@ it("offers the release alone where a required review is missing under the draft 
   expect(await follow(f, missing.continuation)).toMatchObject({ state: "act-ready" });
 }, scenarioTimeout);
 
+const baseTip = (f: Fixture) => f.git("ls-remote", "origin", "refs/heads/main").then(line => line.split(/\s/u)[0]);
+
+/** run a printed base merge while the configured identity cannot be read, and return the command its refusal prints */
+async function refusedForIdentity(f: Fixture, printed: Continuation, values: Record<string, unknown>): Promise<Continuation> {
+  await f.git("config", "arc.identity", "Not An Identity");
+  const refused = await follow(f, printed, values, 1);
+  await f.git("config", "arc.identity", identity);
+  expect(refused, JSON.stringify(refused)).toMatchObject({ mode: "base-merge", state: "blocked", detail: expect.stringContaining("identity is invalid"),
+    continuation: { remedy: { argv: printed.argv, stdin: suppliedInput(printed, values) } } });
+  return refused.continuation.remedy;
+}
+
+const neverAskedAgain = { producer: "arc errand merge", status: "observed", value: 0, changed: [] };
+
 interface BaseCase {
   name: string;
   arrange(f: Fixture): Promise<unknown>;
@@ -133,35 +147,91 @@ it.each<BaseCase>([
     started: { state: "conflict", conflictedPaths: [reviewedPath] },
     arrange: conflictOnBase },
   { name: "overlapping changes", answer: { nextAction: "reconcile-base", reason: "base-reconcile-required", detail: expect.stringContaining("overlapping") },
-    started: { state: "merged", overlappingReconcile: { status: "observed", value: 1, plan: { rule: "overlapping", movement: "overlapping" } } },
+    started: { state: "merged", approvalAskedAgain: neverAskedAgain,
+      overlappingReconcile: { status: "observed", value: 1, plan: { rule: "overlapping", movement: "overlapping" } } },
     arrange: f => landOnBase(f, [reviewedPath]) },
   { name: "a head the host calls behind", answer: { nextAction: "reconcile-base", reason: "base-reconcile-required", verdict: "behind" },
-    started: { state: "merged", overlappingReconcile: { status: "observed", value: 0,
+    started: { state: "merged", approvalAskedAgain: neverAskedAgain, overlappingReconcile: { status: "observed", value: 0,
       plan: { rule: "base-currentness-required", movement: "disjoint" } } },
     arrange: async (f) => { await moveReviewBase(f, f.base); await f.host.hold({ pull: { mergeable_state: "behind" } }); } },
 ])("starts the base merge it prints for $name", async ({ arrange, answer, started }) => {
   const f = await readyErrand();
   await arrange(f);
-  const base = await f.git("ls-remote", "origin", "refs/heads/main").then(line => line.split(/\s/u)[0]);
+  const base = await baseTip(f);
   const owed = await ask(f, f.head);
   expect(owed, JSON.stringify(owed)).toMatchObject({ state: "merge-not-ready", baseTipSha: base, ...answer,
     continuation: { argv: ["arc", "errand", "merge", slug, "-", "--json"], supply: [{ path: ["request", "mergeMethod"] }] } });
   const approved = await approval(f);
-  const { mergeMethod } = approved;
+  const values = { "request.mergeMethod": approved.mergeMethod };
   if (!("verdict" in answer)) {
-    // the merge command stops at the same step, and names the same command for it
+    // the merge command stops at the same step, and names the same command for it once an approval was given
     const stopped = readResult(await merge(f, approved), 0);
     expect(await f.host.merges()).toEqual([]);
-    expect(stopped.continuation.remedy).toMatchObject({ argv: owed.continuation.argv,
-      stdin: suppliedInput(owed.continuation, { "request.mergeMethod": mergeMethod }) });
+    const { argv, stdin } = stopped.continuation.remedy;
+    expect(argv).toEqual(owed.continuation.argv);
+    expect(suppliedInput(owed.continuation, values)).toEqual({ ...stdin, beforeApproval: true });
   }
-  const merging = await follow(f, owed.continuation, { "request.mergeMethod": mergeMethod });
+  let merging = await follow(f, owed.continuation, values);
   expect(merging, JSON.stringify(merging)).toMatchObject({ mode: "base-merge", expectedBase: base, expectedHead: f.head, ...started });
-  if (merging.state !== "merged") {
+  if (merging.state === "conflict") {
     expect(await f.git("rev-parse", "MERGE_HEAD")).toBe(base);
-    return;
+    await f.git("checkout", "--theirs", reviewedPath);
+    await f.git("add", reviewedPath);
+    await f.git("commit", "-m", "Resolve the base conflict");
+    merging = await follow(f, await refusedForIdentity(f, merging.continuation.remedy, { localCodeReaderUnavailable: true }));
+    expect(merging, JSON.stringify(merging)).toMatchObject({ state: "merged", expectedHead: f.head, approvalAskedAgain: neverAskedAgain });
   }
   await f.git("push", "origin", "HEAD");
   await f.host.hold({});
   expect(await ask(f, merging.actualHead)).toMatchObject({ state: "act-ready", verdict: "allowed", baseTipSha: base });
+}, scenarioTimeout);
+
+it("names an open review before a clean base merge, then starts that merge once the review concludes", async () => {
+  const f = await errand();
+  const pending = await prepareRead(f.review, { ...reviewRequest,
+    policyJudgment: additionalRead(f.head, f.prior.attemptId).policyJudgment }, "complete");
+  await landOnBase(f, [reviewedPath]);
+  const base = await baseTip(f);
+  const open = await ask(f, f.head);
+  expect(open, JSON.stringify(open)).toMatchObject({ state: "closure-open", nextAction: "finish-review", baseTipSha: base,
+    closure: { blockers: [{ kind: "code-read-pending", headSha: f.head }, { kind: "additional-pass-owed" }] },
+    continuation: { argv: sent, stdin: askInput(f.head), text: expect.stringContaining("Finish the pending local look") } });
+
+  await attestRead(f.review, pending, "errand-before-base-merge");
+  const owed = await follow(f, open.continuation);
+  expect(owed, JSON.stringify(owed)).toMatchObject({ state: "merge-not-ready", nextAction: "reconcile-base", reason: "base-reconcile-required",
+    baseTipSha: base, closure: { blockers: [] } });
+  const { mergeMethod } = await approval(f);
+  const again = await refusedForIdentity(f, owed.continuation, { "request.mergeMethod": mergeMethod });
+  expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
+  const merged = await follow(f, again);
+  expect(merged, JSON.stringify(merged)).toMatchObject({ state: "merged", expectedBase: base, expectedHead: f.head,
+    approvalAskedAgain: neverAskedAgain });
+  await f.git("push", "origin", "HEAD");
+  expect(await ask(f, merged.actualHead)).toMatchObject({ state: "act-ready", verdict: "allowed", baseTipSha: base });
+}, scenarioTimeout);
+
+it("prints the base merge for a reviewed head with two merge bases, once no other review is open", async () => {
+  const f = await errand();
+  const tip = await createCrisscross(f.git, f.base, f.head);
+  await f.git("push", "origin", "HEAD");
+  const head = await f.git("rev-parse", "HEAD");
+  const pending = await prepareRead(f.review, { ...reviewRequest,
+    policyJudgment: additionalRead(head, f.prior.attemptId).policyJudgment }, "complete");
+  await f.git("push", "origin", `${tip}:refs/heads/main`);
+  const comparison = { kind: "could-not-run", reason: "ambiguous-merge-base" };
+  const open = await ask(f, head);
+  expect(open, JSON.stringify(open)).toMatchObject({ state: "closure-open", baseTipSha: tip, closure: { comparison,
+    blockers: [{ kind: "code-read-pending", headSha: head }, { kind: "additional-pass-owed" }] } });
+
+  await attestRead(f.review, pending, "errand-with-two-merge-bases");
+  const owed = await follow(f, open.continuation);
+  expect(owed, JSON.stringify(owed)).toMatchObject({ state: "merge-not-ready", nextAction: "reconcile-base", baseTipSha: tip,
+    closure: { comparison, blockers: [{ kind: "code-comparison-unavailable" }] } });
+  const { mergeMethod } = await approval(f, head);
+  const merged = await follow(f, owed.continuation, { "request.mergeMethod": mergeMethod });
+  expect(merged, JSON.stringify(merged)).toMatchObject({ state: "merged", expectedBase: tip, expectedHead: head, approvalAskedAgain: neverAskedAgain,
+    overlappingReconcile: { plan: { rule: "ambiguous-merge-base", movement: "unknown" } } });
+  await f.git("push", "origin", "HEAD");
+  expect(await ask(f, merged.actualHead)).toMatchObject({ state: "act-ready", closure: { comparison: { kind: "carries" }, blockers: [] } });
 }, scenarioTimeout);

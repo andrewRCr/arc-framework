@@ -119,6 +119,12 @@ export function launchOwedReadAt(owed: ReviewClosure["owedOnPullRequest"], headS
   return owed !== undefined && "launchId" in owed && owed.headSha === headSha ? owed : undefined;
 }
 
+/** a blocker whose remedy is the base merge its caller is about to make */
+export function waitsForBase(blocker: ReviewClosure["blockers"][number], comparison: ReviewClosure["comparison"]): boolean {
+  return blocker.kind === "base-reconcile-owed" || (blocker.kind === "code-fix-read-owed"
+    && comparison?.kind === "reconcile-first" && blocker.remedy === comparison.remedy);
+}
+
 export const ReviewProposalClosureSchema = ReviewClosureSchema.pick({ cancelled: true, codeBar: true });
 export type ReviewProposalClosure = z.infer<typeof ReviewProposalClosureSchema>;
 

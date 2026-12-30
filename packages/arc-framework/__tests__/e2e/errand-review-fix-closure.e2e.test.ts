@@ -8,7 +8,7 @@ import { approveDispositionState } from "../../src/scripts/review-gate/core/disp
 import { withRepositoryReviewOperationLock } from "../../src/scripts/review-gate/hosts/local/git-common-state.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
-import { branch, identity, pullRequest, repository, slug } from "../helpers/hosted-admission-e2e.js";
+import { branch, createCrisscross, identity, pullRequest, repository, slug } from "../helpers/hosted-admission-e2e.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, landOnBase, moveReviewBase,
   prepareRead, readResult, stopReason, stopWithFix } from "../helpers/review-closure-e2e.js";
@@ -16,6 +16,7 @@ import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { runArcAnchored } from "./helpers.js";
 import { printedRespond } from "../helpers/printed-respond.js";
 import { launchSizing } from "../helpers/review-protocol.js";
+import { suppliedInput } from "../helpers/review-continuation-walk.js";
 import { scenarioTimeout, reviewedPath, reviewRequest, errand, type Fixture, records, approval, checkAct, checkAsks, checkMergeBlocked, checkReady,
   finishMerge, merge, standardReview } from "../helpers/errand-review-closure-e2e.js";
 
@@ -433,6 +434,23 @@ it("carries an approved code repair once base already holds its edit", async () 
   await checkAct(f, "merge", fixedHead, { state: "merge-not-ready", nextAction: "reconcile-base", reason: "base-reconcile-required" });
   expect(readResult(await merge(f, await approval(f, fixedHead)), 0)).toMatchObject({ state: "reconcile-base", nextAction: "reconcile-base" });
   expect(await f.host.merges()).toEqual([]);
+}, scenarioTimeout);
+
+it("prints the base merge that two merge bases put before the owed read of a fix, then asks for that read", async () => {
+  const { f, fixedHead } = await minorRepairs();
+  const tip = await createCrisscross(f.git, f.base, fixedHead);
+  await f.git("push", "origin", "HEAD", `${tip}:refs/heads/main`);
+  const head = await f.git("rev-parse", "HEAD");
+  const owed = await checkAct(f, "merge", head, { state: "merge-not-ready", nextAction: "reconcile-base", baseTipSha: tip,
+    closure: { comparison: { kind: "could-not-run", reason: "ambiguous-merge-base" },
+      blockers: [{ kind: "code-fix-read-owed" }, { kind: "code-comparison-unavailable" }] } });
+
+  const { mergeMethod } = await approval(f, head);
+  const merged = readResult(await f.cli(owed.continuation.argv.slice(1), suppliedInput(owed.continuation, { "request.mergeMethod": mergeMethod })), 0);
+  expect(merged, JSON.stringify(merged)).toMatchObject({ state: "merged", expectedBase: tip, expectedHead: head });
+  await f.git("push", "origin", "HEAD");
+  await checkAct(f, "merge", merged.actualHead, { state: "closure-open", nextAction: "finish-review",
+    closure: { blockers: [{ kind: "code-fix-read-owed", laterRead: { kind: "local" } }, { kind: "code-read-owed" }] } });
 }, scenarioTimeout);
 
 it("approves a full Errand fix without a verification scope", async () => {

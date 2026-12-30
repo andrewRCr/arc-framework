@@ -12,7 +12,7 @@ import type { HostMergeVerdict } from "../host-merge-verdict.js";
 import { mergeMethodResolveArgv, type MergeMethod } from "../merge-method.js";
 import type { StandardReviewPolicyCommandRequestSchema } from "../policy/review-policy-driver.js";
 import type { RequiredChecksObservationInput } from "../required-check.js";
-import type { ReviewClosure } from "../review-closure-schema.js";
+import { waitsForBase, type ReviewClosure } from "../review-closure-schema.js";
 import type { ErrandMergeNotReadySchema } from "../review-resolve-envelope.js";
 import { resolveAgain } from "../review-resolve-continuations.js";
 import { renderRemedyArgument } from "../../integration/spine-refusal.js";
@@ -44,7 +44,7 @@ export type ErrandMergePlan =
 /** the merge command's own reads and command, which the caller passes in because that command imports this side */
 export interface ErrandMergeActReads {
   readPlan(draft: ErrandMergeDraft): Promise<ErrandMergePlan>;
-  baseMergeCommand(draft: ErrandMergeDraft, merge: ErrandBaseMerge): { argv: readonly string[]; stdin: unknown };
+  baseMergeCommand(draft: ErrandMergeDraft, merge: ErrandBaseMerge): { argv: readonly string[]; stdin: object };
   readChecks(target: RequiredChecksObservationInput): Promise<RequiredChecksObservationResult>;
   openHostPorts(publishedHead: string): HostHoldPorts;
 }
@@ -89,8 +89,10 @@ const BASE_MERGE_CORRECTIONS = {
 
 function baseMerge({ draft }: ErrandMergeAct, reads: ErrandMergeActReads, detail: string,
   nextAction: keyof typeof BASE_MERGE_CORRECTIONS, merge: ErrandBaseMerge): ReviewContinuation {
-  return reviewContinuation({ invariant: detail, correction: BASE_MERGE_CORRECTIONS[nextAction],
-    ...reads.baseMergeCommand(draft, merge), supply: mergeMethodSupply(draft.approvedTarget.baseRef, ["request", "mergeMethod"]) });
+  const { argv, stdin } = reads.baseMergeCommand(draft, merge);
+  // the act comes before the ask, so the head this merge moves was never approved
+  return reviewContinuation({ invariant: detail, correction: BASE_MERGE_CORRECTIONS[nextAction], argv,
+    stdin: { ...stdin, beforeApproval: true }, supply: mergeMethodSupply(draft.approvedTarget.baseRef, ["request", "mergeMethod"]) });
 }
 
 /** the answer of a plan the merge command would not send the merge on */
@@ -146,16 +148,18 @@ function answerHost(act: ErrandMergeAct, reads: ErrandMergeActReads, movement: B
     return { state: "target-moved", headSha: outcome.difference === "head" ? outcome.actual : target.headSha, detail: outcome.detail };
   }
   const { verdict } = outcome;
-  if (outcome.outcome === "proceed") {
-    return { state: "act-ready", ...closed, verdict, ...(outcome.note === undefined ? {} : { note: outcome.note }) };
-  }
-  const { detail } = outcome;
   if (outcome.outcome === "reconcile") {
+    const { detail } = outcome;
     const merge = { expectedBase: closed.baseTipSha, manual: false, plan: { rule: "base-currentness-required", movement } } as const;
     return { state, nextAction: "reconcile-base", reason: "base-reconcile-required", detail, ...closed, verdict,
       continuation: baseMerge(act, reads, detail, "reconcile-base", merge) };
   }
-  const { findings, unread, otherRules } = outcome;
+  // a step that waits for a base merge stays open where neither the plan nor the host calls for one
+  if (closed.closure.blockers.length > 0) return { state: "closure-open", ...closed };
+  if (outcome.outcome === "proceed") {
+    return { state: "act-ready", ...closed, verdict, ...(outcome.note === undefined ? {} : { note: outcome.note }) };
+  }
+  const { detail, findings, unread, otherRules } = outcome;
   const evidence = { ...closed, verdict, findings, unread, otherRules };
   switch (outcome.outcome) {
     case "wait": return { state, nextAction: "await", reason: outcome.reason, detail, ...evidence,
@@ -181,14 +185,35 @@ async function readHost({ draft, method, mergeLock }: ErrandMergeAct, headContai
   }
 }
 
-/** read the plan, then review at that plan's base, then the host, and stop at the first that does not let the merge through */
+/** a comparison, or a fix's owed read, that two merge bases stop: it can run only once that base is merged in */
+function runsAfterBaseMerge(blocker: ReviewClosure["blockers"][number], comparison: ReviewClosure["comparison"]): boolean {
+  return (blocker.kind === "code-comparison-unavailable" || blocker.kind === "code-fix-read-owed")
+    && comparison?.kind === "could-not-run" && comparison.reason === "ambiguous-merge-base"
+    && blocker.remedy === `${comparison.detail} ${comparison.recovery.remedy}`;
+}
+
+/** what review still owes before a base merge, or nothing where every open step waits for that merge */
+function openBeforeBaseMerge(closure: ReviewClosure): ReviewClosure | undefined {
+  const { comparison } = closure;
+  const blockers = closure.blockers.filter(blocker => !waitsForBase(blocker, comparison) && !runsAfterBaseMerge(blocker, comparison));
+  return blockers.length === 0 ? undefined : { ...closure, blockers };
+}
+
+/**
+ * read the plan, then review at that plan's base, then the host, and stop at the first that does not let the merge through.
+ *
+ * a clean base merge waits for the review too, all but the steps that wait for that merge. one over a conflict does not.
+ */
 export async function answerErrandMergeAct(act: ErrandMergeAct, reads: ErrandMergeActReads,
   readClosure: (baseTipSha: string) => Promise<ReviewClosure>): Promise<ErrandMergeActAnswer> {
   const plan = await reads.readPlan(act.draft);
   if (plan.state === "target-moved") return plan;
-  if (plan.state !== "proceed") return answerPlan(act, reads, plan);
-  const { baseTipSha, movement, headContainsBase } = plan;
-  const closed = { baseTipSha, closure: await readClosure(baseTipSha) };
-  if (closed.closure.blockers.length > 0) return { state: "closure-open", ...closed };
-  return answerHost(act, reads, movement, closed, await readHost(act, headContainsBase, reads));
+  const mergesCleanly = plan.state === "merge-base" && !plan.merge.manual;
+  if (plan.state !== "proceed" && !mergesCleanly) return answerPlan(act, reads, plan);
+  const baseTipSha = plan.state === "proceed" ? plan.baseTipSha : plan.merge.expectedBase;
+  const closure = await readClosure(baseTipSha);
+  const open = openBeforeBaseMerge(closure);
+  if (open !== undefined) return { state: "closure-open", baseTipSha, closure: open };
+  if (plan.state !== "proceed") return { ...answerPlan(act, reads, plan), closure };
+  return answerHost(act, reads, plan.movement, { baseTipSha, closure }, await readHost(act, plan.headContainsBase, reads));
 }
