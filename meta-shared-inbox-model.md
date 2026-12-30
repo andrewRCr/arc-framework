@@ -112,4 +112,10 @@ decisions, and commands change inbox entries only while they are as the reader l
 - Two sessions working in the same clone no longer lose or duplicate an entry when both change it.
 - An abandoned Errand returns its entry with the edits made while it was open.
 
+### Breaking Changes
+
+- `arc user inbox-remove` is gone. Remove an entry with `arc entry remove`, which needs the version you read, a kind and
+  a reason.
+- `arc errand queue set` needs the version of each entry that joins the queue, as that member's `expectedVersion`.
+
 ---
