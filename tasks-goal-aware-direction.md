@@ -13,26 +13,26 @@ _Mode:_ `layer` — closes on a format and a merge that every later part uses wi
 _Exit criterion:_ A direction document reads, takes IDs, merges and writes back in tests with no store behind it. The
 random-merge test passes, and every other entry list merges byte for byte as it did.
 
-### `[ ]` **1.1 Read a direction document as items in order — D1.2, D1.3**
+### `[x]` **1.1 Read a direction document as items in order — D1.2, D1.3**
 
 - _Goal:_ Any code that holds a direction document's text can say what its items are, what each one's fields read, and
   where each stands, and can write the text back unchanged.
 
-    - `[ ]` **1.1.a Headings as items**
+    - `[x]` **1.1.a Headings as items**
         - `EntryListConfig` is now `SectionListConfig` or `OutcomeListConfig`, told apart by `shape`. `DIRECTION_CONFIG`
           is the one both documents share, and `parseListText` reads a text with a configuration in hand.
         - `ListEntry.item` says what an item is and where it stands. `section` is only for showing a reader.
         - `withLastListLast` writes the last list at the end. It leaves a text alone while a comment in it is never
           closed, since anything moved below that comment would be hidden.
 
-    - `[ ]` **1.1.b Fields, by the item they belong to**
+    - `[x]` **1.1.b Fields, by the item they belong to**
         - `fieldLines`, `changeEntryFields` and `splitEntryText` take the fields a list admits, which `itemFields` gives
           for an item. Without them they read the other lists' fields alone (`SECTION_LIST_FIELDS`), so a caller that
           forgets them adds a second `Work` line.
         - `readOrderConfirmed` and `writeOrderConfirmed` handle the line above the first item. Several `Work` lines read
           as one list, and a date without its backticks is refused.
 
-    - `[ ]` **1.1.c A version of the item alone**
+    - `[x]` **1.1.c A version of the item alone**
         - `entryVersion` leaves the section out for an item. A test pins the version of a stored list's entry.
 
 ### `[ ]` **1.2 Give every item one ID — D1.2, D2.4**
