@@ -178,17 +178,17 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
         - The layout address is `{ kind: "direction", scope: { kind: "project" } }`. The Markdown checks needed no change,
           because no table of theirs names the project inbox.
 
-### `[ ]` **2.2 Leave its ref out of the state token — D3.2**
+### `[x]` **2.2 Leave its ref out of the state token — D3.2**
 
 - _Goal:_ A state token is the same value with and without direction refs, so older and newer builds in one clone read
   each other's, while every write, lock, sync and check still treats the ref as state.
 
-    - `[ ]` **2.2.a Two questions, two tests**
+    - `[x]` **2.2.a Two questions, two tests**
         - A family is outside the token by `outsideToken` in `FAMILY_REGISTRY`. `isLiveStateRef` asks whether a ref holds
           state as it stands, and `isStateRef` builds on it. The ref store's README says which of the three to ask.
         - `Store.changes` that names a direction record in `references` answers with nothing and is not refused.
 
-    - `[ ]` **2.2.b A read at a past token**
+    - `[x]` **2.2.b A read at a past token**
         - A listing at a token is refused as a read is. A listing of the document as it stands carries no token, because
           it could not be read at one again.
 
