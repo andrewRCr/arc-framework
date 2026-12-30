@@ -4603,7 +4603,6 @@ developers chase a failure ARC didn't cause and `main`'s nightly turns red.
 
 - _Created:_ `2026-12-30`
 - _Id:_ `e4a75691`
-
 - _Kind:_ `Fix`
 - _Area:_ `Review`
 
@@ -4624,7 +4623,6 @@ returning the pending review.
 
 - _Created:_ `2026-12-30`
 - _Id:_ `0ee85776`
-
 - _Kind:_ `Fix`
 - _Area:_ `Review`
 
