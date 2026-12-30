@@ -1164,4 +1164,4 @@ Each is implementation detail and none blocks the start:
 ## Amendments
 
 - **A1** — 2026-12-28 — design: a removal from a shared list cannot keep a personal entry. _Supersedes:_ D1.7 ¶3.
-  _Trigger:_ door. _Work:_ 2.R. _Revalidated:_ pending → verify-design-unit.
+  _Trigger:_ door. _Work:_ 2.R. _Revalidated:_ verify-design-unit.
