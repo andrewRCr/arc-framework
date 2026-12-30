@@ -1,5 +1,6 @@
 /** a rebuild answers its reads from one listing, and leaves to the store what that listing cannot establish */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
@@ -11,6 +12,7 @@ import { seed, success } from "../../../helpers/store/suite-tools.js";
 import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { RecordReferenceSchema, StoreRefusalSchema } from "../../../../src/lib/store/index.js";
+import { writeWorktreeMarker } from "../../../../src/lib/git/worktree-marker.js";
 import { recordReferences } from "../../../../src/lib/store/identity.js";
 import { createProjectionEnginePorts } from "../../../../src/lib/store/projection/engine-ports.js";
 import { endProjection, startProjection } from "../../../../src/lib/store/projection/engine.js";
@@ -148,4 +150,26 @@ it("names updating ARC on a file whose stored conflict is in a newer format", as
   await h.run(true);
   const entry = await h.entry(path);
   expect(entry).toMatchObject({ pending: true, refused: { remedy: { text: expect.stringMatching(/^If a newer ARC build wrote .+, update this checkout's ARC CLI and retry\./u) as unknown } } });
+});
+
+it("keeps an old marker's exits on each protected file, from one listing, when another unit's spec is in a newer format", async () => {
+  const h = await createAdoptionFixture({ placement: { kind: "active" } });
+  directories.push(h.f.root);
+  const parent = await mkdtemp(join(tmpdir(), "arc-old-marker-")), holder = join(parent, "holder");
+  directories.push(parent);
+  await h.f.ports.exec("git", ["commit", "--allow-empty", "-m", "initial"]);
+  await h.f.ports.exec("git", ["worktree", "add", "-b", "feat/alpha", holder]);
+  await writeWorktreeMarker(holder, { spawnedByArc: true, spawningIdentity: "andrew", createdAt: new Date(0).toISOString(), createdFor: { kind: "work-unit", name: "alpha" } });
+  await seed(h.f, recordReferences["work-item/task-list"](h.primary.reference.owner), "# Tasks\n\n- [ ] Finish\n");
+  const other = await seed(h.f, RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "other" } }),
+    makeMetaFixture("other", { state: "Planning", currentWorkflow: "draft-design", workClass: "Light", priority: "P1", owner: "andrew" }), { kind: "backlog", commitment: "planned" });
+  const spec = await seed(h.f, recordReferences["work-item/spec"](other.reference.owner), "# Spec\n");
+  await h.f.plant(spec.reference, "unknown-format-version");
+  let listings = 0;
+  const store = overrideEngineStore(h.f.store, { list: input => { if (input.kind === "work-item/meta") listings++; return h.f.store.list(input); } });
+  const command = { checkout: h.f.root, store, rebuildProjection: true };
+  await startProjection(command);
+  await endProjection(command);
+  for (const name of ["meta-alpha.md", "tasks-alpha.md"]) expect(await readFile(join(h.f.root, h.folder, name), "utf8")).toContain("arc locus release");
+  expect(listings).toBe(1);
 });

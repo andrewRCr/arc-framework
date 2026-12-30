@@ -103,8 +103,9 @@ export async function applyProjectionRefresh(input: ProjectionRefreshInput, plan
   // a rebuild has just listed every record it lays, so reading each again would start Git for every file
   const source = planned.source ?? input.source;
   let index = input.index;
-  const shared = input.evidence ?? createProjectionProtectionEvidence({ source, checkout: root.checkout, exec: root.ports.exec });
-  const evidence = planned.source === undefined ? shared : { ...shared, source };
+  const shared = input.evidence ?? createProjectionProtectionEvidence({ source: input.source, checkout: root.checkout, exec: root.ports.exec });
+  // a holder's listing comes from the shared source, which keeps one listing for each kind and judges that kind alone
+  const evidence = { ...shared, source: { read: source.read, list: shared.source.list } };
   const renderContext: ConflictedRefreshContext = { store: source, memo: root.context.memo ?? createHistoryMemo(root.store),
     format: root.context.format, actor: root.context.actor,
     protection: createProjectionProtection({ store: root.store, checkout: root.checkout, identity: root.identity, exec: root.ports.exec, evidence }) };

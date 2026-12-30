@@ -108,11 +108,16 @@ function batchCollisionRows(ref: string, group: ReadonlyMap<string, BatchPath>, 
   return [logicalFirst, logicalOther];
 }
 
+/** refuse a kind this build lacks: a checkout's index is read without its schema, so a newer build's entry can name one */
+export function checkRecordKind(reference: RecordReference, registry: Readonly<Record<string, unknown>>): StoreRefusal | undefined {
+  return Object.hasOwn(registry, reference.kind) ? undefined : { code: "record-malformed", class: "recoverable", reference, rule: "store.kind",
+    condition: `This build has no ${reference.kind as string} record kind.`, remedy: { text: unreadRecordRemedy() } };
+}
+
 /** Admit a key; defer owner-dependent companion aliases until the stored owner is resolved. */
 export function checkRefKey(reference: RecordReference, registry: RefBackendContext["registry"], ownerResolved = true): StoreRefusal | undefined {
-  // a checkout's index is read without its schema, so an entry a newer build added can name a kind this build lacks
-  if (!Object.hasOwn(registry, reference.kind)) return { code: "record-malformed", class: "recoverable", reference, rule: "store.kind",
-    condition: `This build has no ${reference.kind as string} record kind.`, remedy: { text: unreadRecordRemedy() } };
+  const unknown = checkRecordKind(reference, registry);
+  if (unknown) return unknown;
   const malformed = malformedKeyProblem(reference, registry);
   if (malformed) return { code: "record-malformed", class: "recoverable", reference, rule: "store.key", condition: malformed.condition,
     remedy: { text: malformed.kind === "reserved-internal-path"

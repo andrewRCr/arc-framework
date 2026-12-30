@@ -73,7 +73,7 @@ it.each(["path", "format"] as const)("lays the other files in a rebuild that mee
   expect(await h.state()).toBe(before);
 });
 
-it("leaves a changed file of a kind this build lacks alone, saves the other files, and clears once the file is as it was", async () => {
+it.each(["without", "with"] as const)("leaves a file of a kind this build lacks, changed %s its stamp, alone, saves the other files, and clears once the file is as it was", async stamp => {
   const h = await laidNotes(), notes = join(h.folder, "notes-alpha.md").replaceAll("\\", "/"), later = notes.replace("notes-", "later-");
   const read = (path: string) => readFile(join(h.f.root, path), "utf8"), write = (path: string, text: string) => writeFile(join(h.f.root, path), text);
   const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
@@ -84,12 +84,13 @@ it("leaves a changed file of a kind this build lacks alone, saves the other file
   const newer = { ...entry, reference: { ...entry.reference, kind: "work-item/later" as "work-item/notes" } };
   await writeProjectionIndex(h.projected.location, { ...disk.index, entries: { ...disk.index.entries, [later]: newer } });
   expect(await run(h)).toEqual([]);
-  await write(later, "Changed.\n");
+  const changed = stamp === "with" ? laid.replace("First.", "Changed.") : "Changed.\n";
+  await write(later, changed);
   await write(notes, laid.replace("First.", "Edited."));
   for (const rebuild of [undefined, true] as const) {
     expect(await run(h, rebuild)).toEqual([{ reason: "store.kind: This build has no work-item/later record kind.",
       remedy: { text: `${update("this record")}restore a valid version and retry.` } }]);
-    expect(await read(later)).toBe("Changed.\n");
+    expect(await read(later)).toBe(changed);
   }
   expect(success(await h.f.store.read({ reference: h.notes.reference })).content).toBe("Edited.\n");
   await write(later, laid);
