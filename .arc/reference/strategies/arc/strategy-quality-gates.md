@@ -24,6 +24,31 @@ Choose the commit-fix behavior to match the project's staging practice: automati
 leaves rewrites for the person to stage. Other verification requests run fix-capable checks as checks and report
 rewrites as failures.
 
+## Let a check settle a file both sides change
+
+Some tracked files collect a line from each of many separate changes, such as a list of file hashes. Two branches that
+share nothing else then both change that file, and the second one to merge stops to take in the base first. A check that
+proves such a file right can vouch for it:
+
+```yaml
+checks:
+  lint:hashes:
+    command: [npm, run, -s, "lint:hashes"]
+    gate: commit
+    reads_index: true
+    settles_overlap: [generated/hashes.json]
+```
+
+When a check vouches for every file that a branch and its base both changed, ARC has Git combine the two in a private
+index and runs the check there, without touching the checkout. If Git combines them cleanly and the check passes, the
+merge goes ahead as if the two shared no file. Otherwise it stops as it would without the check, and `arc base drift`
+says why.
+
+The declaration on the base branch decides which files count, so an entry takes effect once it has landed there. The
+branch must declare the same command for the check, whose code comes from the branch's checkout. Vouch for a file only
+where the check reads the file and everything that makes it right from the index; a check that reads the working tree
+would judge the branch alone.
+
 ## Configure machine-local execution
 
 Keep project commands ordinary. A machine may configure a check-runner executable and literal arguments in the flat

@@ -27,6 +27,7 @@ describe("selection declarations", () => {
     ["shell", false], ["shell", true], ["ci_only", false], ["ci_only", true],
     ["reads_index", false], ["reads_index", true], ["fixes", false], ["fixes", true],
     ["select_deletions", false], ["select_deletions", true], ["increment", false], ["increment", true],
+    ["settles_overlap", ["sums.txt"]],
   ])("refuses declared %s=%j with an actionable field message", (field, value) => {
     const result = CheckDeclarationSchema.safeParse({ checks: { lint: {
       command: ["lint"], mode: "selection", [field]: value,
@@ -62,6 +63,23 @@ describe("check declaration fields", () => {
 
   it("accepts typed commands, global inputs, and shard configuration", () => {
     expect(CheckDeclarationSchema.parse(illustrative)).toMatchObject(illustrative);
+  });
+  describe("a check that vouches for files both sides of a merge change", () => {
+    const check = { command: ["sums"], gate: "commit", reads_index: true, settles_overlap: ["sums.txt"] };
+    it("takes a gated project check that reads the index", () => {
+      expect(CheckDeclarationSchema.parse({ checks: { sums: check } }).checks.sums).toMatchObject(check);
+    });
+    it.each([
+      ["reads the checkout", { reads_index: false }], ["has no gate", { gate: undefined }],
+      ["takes file paths", { mode: "files" }], ["fixes files", { fixes: true }], ["runs only in CI", { ci_only: true }],
+    ])("refuses one that %s", (_case, change) => {
+      const result = CheckDeclarationSchema.safeParse({ checks: { sums: { ...check, ...change } } });
+      expect(result.error?.issues).toContainEqual(expect.objectContaining({ path: ["checks", "sums", "settles_overlap"],
+        message: expect.stringContaining("Only a gated project check that reads the index") }));
+    });
+    it("refuses an empty list", () => {
+      expect(CheckDeclarationSchema.safeParse({ checks: { sums: { ...check, settles_overlap: [] } } }).success).toBe(false);
+    });
   });
   it("resolves omitted fields conservatively", () => {
     expect(CheckDeclarationSchema.parse({ checks: { test: { command: ["npm", "test"] } } })).toEqual({

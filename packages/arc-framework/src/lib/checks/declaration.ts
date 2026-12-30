@@ -30,15 +30,22 @@ const OrdinaryCheckSchema = z.strictObject({
     .describe("An increment request also runs this check, which has no gate, as feedback."),
   cache: z.boolean().default(true),
   reads_index: z.boolean().default(false),
+  settles_overlap: z.array(z.string().min(1)).min(1).optional()
+    .describe("Files this check vouches for when a branch and its base both change them: a merge goes ahead once Git combines both sides cleanly and the check passes on the result. The base branch's declaration decides."),
 }).refine(check => !check.runner || !(check.fixes || check.reads_index), {
   path: ["runner"],
   message: "runner cannot relocate owning-checkout fixer or index-certifying execution; remove runner: true and retry the check request.",
+}).refine(check => check.settles_overlap === undefined
+  || check.reads_index && check.gate !== undefined && check.mode === "project" && !check.fixes && !check.ci_only, {
+  path: ["settles_overlap"],
+  message: "Only a gated project check that reads the index can settle an overlap, and it can neither fix files nor be ci_only: it runs on a combined result that no checkout holds.",
 });
 const SelectionFields = {
   ...SharedFields,
   runner: z.literal(false, { error: "runner requires owning-checkout execution for selection; remove runner: true and retry the check request." }).default(false),
   mode: z.literal("selection").describe("selection receives editable projected Markdown paths as feedback with cache and widen false. Increment and segment use changed paths; named runs use the whole selection unless --paths or --changed, --staged, or --range narrows it."),
   gate: z.never({ error: "selection cannot declare gate: no gate reads projected state." }).optional(),
+  settles_overlap: z.never({ error: "selection cannot declare settles_overlap: projected files are never indexed." }).optional(),
   cache: z.literal(false, { error: "selection cannot enable cache: nothing keys its content." }).default(false),
   widen: z.literal(false, { error: "selection cannot enable widen: Git changes do not describe state changes." }).default(false),
   pass_paths: z.literal(true, { error: "selection requires pass_paths: only files checks can withhold paths." }).default(true),
