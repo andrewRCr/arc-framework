@@ -216,47 +216,30 @@ one blocked pull request on this repository and for one that can merge.
   count both say so correctly.
 
     - `[ ]` **3.2.a The rows that keep it**
-        - Each row of D7's table that a design unit can meet gives `blocked / retry` or `awaiting-checks / retry` and
-          prints the same handle. A final plan that cannot be read no longer reports `drift-reconcile`. That covers one
-          that is `unavailable` and one that is blocked as `unsafe-reconcile`, which `composeCheckpointMovementPlan`
-          gives only where a read failed or two reads disagree.
-        - A failure before the checkpoint has been read keeps today's result, since only the checkpoint says whether it
-          is a delivery's. The approval stands.
-        - A lock that cannot be lifted ends the approval only where the refusal shows a change that does.
-        - Build `test-first` (one behavior at a time):
-            - one case for each row, which then clears its cause and merges on the same handle without a second approval
+        - Each row of D7's table gives a retry on the same handle, built in
+          `scripts/integration/merge-approval-kept.ts`. A plan that cannot be read says so and no longer reports
+          `drift-reconcile`.
+        - `scripts/review-gate/merge-lock-refusal.ts` tells a refused lock that shows another head or target, which ends
+          the approval, from every other refusal, for both merge commands.
+        - An owner of the checkpoint that could not be read is a failed read. A checkpoint of another generation keeps
+          its stop, since no retry can use it.
 
     - `[ ]` **3.2.b The merge method**
-        - Outside a delivery the `policyFingerprint` comparison goes. The repository, target branch, stack position and
-          method are still compared.
-        - Build `test-first` (one behavior at a time):
-            - a change to a method nobody chose leaves the approval valid
-            - a method now forbidden, or a merge queue, ends it
-            - rules that cannot be read give a retry
+        - The fingerprint is compared only on a delivery. A method now forbidden, or a merge queue, ends the approval
+          with the resolver's own detail and remedy, and rules that cannot be read give a retry.
 
     - `[ ]` **3.2.c A change that is undone, and a changed meta**
-        - Build `test-first` (one behavior at a time):
-            - an approval refused because the meta changed goes through once the edit is taken back
-            - a changed meta alone is `record-moved`; with the head, the pull request or a branch changed too, it stays
-              `head-mismatch`
+        - `record-moved` reports a changed meta alone. With the head, the pull request, the repository or a branch
+          changed too, the reason stays `head-mismatch`.
 
     - `[ ]` **3.2.d A lock left off**
-        - `restoreIntegrationMergeLock` builds its lock request from the target last read where reading it again fails.
-          The cases that put the lock back start from one that was lifted, so none passes without it.
-        - Build `test-first` (one behavior at a time):
-            - a lock that cannot be put back gives a retry that says the pull request may still be unlocked, with the
-              command that locks it
-            - a read that fails before the lock is put back says the same
+        - `relock-failed` is a retry whose command is the lock's, with the target last read, and whose text says to run
+          the merge command after it. A pull request that is closed, or whose repository was renamed, can take no lock,
+          so that result says what stopped the merge and leaves the lock out.
 
     - `[ ]` **3.2.e The count**
-        - `ApprovalBindingMemberSchema` gains members for the unit's record and its settlement.
-          `integrationApprovalAskedAgain` follows the result's state, so `checks-failed` counts one only where it still
-          ends the approval, as it does on a delivery. A lock that could not be put back counts none, since the next
-          attempt compares again and counts then. The module's own description of what an approval binds changes with
-          it.
-        - Build `test-first` (one behavior at a time):
-            - no result that keeps the approval counts one
-            - a changed meta, lifecycle or settlement, and a method now forbidden, each count one
+        - `ApprovalBindingMemberSchema` gains `record` and `settlement`. `integrationApprovalAskedAgain` is told whether
+          the unit is outside a delivery, where no result that keeps the approval counts one.
 
 ### `[ ]` **3.3 The design unit's integration workflow — D8**
 
