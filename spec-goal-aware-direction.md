@@ -66,8 +66,8 @@ relies on it:
    (`readHistoricalBaseContent`).
 
 This design is built on `shared-inbox-model`'s branch, which carries the first three, and merges after that unit does.
-Only § D7.1 needs the third, and that part is built last. A fifth change, to how personal records are first published,
-comes before the part that stores the personal document (§ D3.4).
+Only § D7.1 needs the third, and that part is built last. A fifth change is on `main` since #1684: ARC asks a person
+before it publishes their records. This branch takes it in before the part that stores the personal document (§ D3.4).
 
 ## Goals
 
@@ -420,9 +420,18 @@ a refresh by another checkout must leave the direction files out, and the checko
   That holds for a sync and for a move of the state remote alike, and this design adds no exception of its own.
   `publishableRef` admits the ref beside the personal and claims refs, and the two fetch lists gain a line for it
   (`ref/fetch.ts`, `ref/fetch-target.ts`). ARC promises no privacy for it, and its template says so.
-- **The personal document follows the change to how personal records are first published,** which is in progress. The
-  part of this design that stores the personal document starts once that change is on `main`, and checks this section
-  against it before anything else.
+- **The person is asked before a personal document is published,** as for their other records. ARC asks once for each
+  clone and state address, and an answer already given covers this document too:
+    - `publish` sends it to that address with the others, and `keep` holds it in the clone. With no answer it is held and
+      everything else still publishes. A copy of the state to another remote asks before it starts
+      (`confirmPersonalMove`).
+    - The question covers the refs that one list of families names (`personalFamilyRefs`, `personalRefFamily`). This
+      document's family joins that list, since a ref that `publishableRef` admits and the list lacks would be sent with
+      no question.
+    - What ARC says it asks about or held back names the document (`personalRecords`, `PersonalHeldSchema`,
+      `formatPersonalHeld`).
+    - The part that stores the document starts once this branch holds that change, and checks this section against it
+      before anything else.
 
 #### D3.5 — Beside an older build
 
@@ -1037,7 +1046,8 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
 - **A checkout's own refresh:** a document's first item, a change by command and a sync that brings only a direction
   change each have the file right by the end of that command, with an edit not yet stored kept.
 - **The personal document** is published exactly when and where that person's other records are: the first time, at a
-  later sync, and when the state remote moves.
+  later sync, and when the state remote moves. It stays unpublished until the person answers `publish`, also when it is
+  their only change, and `keep` holds it.
 - **Session start:** a primary checkout with no unit active prints the short list, and leaves it out when the sweep has
   no complete listing. A personal document prints its line with no project document beside it.
 - **ARC's own changes:** each of the three with the document absent, readable, conflicted, unreadable and changing
