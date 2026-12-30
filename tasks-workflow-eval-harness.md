@@ -826,8 +826,9 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - Any model calls its file names wait for the person's yes.
 
     - `[x]` **5.5.e What a planning fix check found, and whether the repair had caused it**
-        - 143 of 164 checks found something critical or major, and in 129 a repair had caused at least one of them.
-          Later rounds did no better than first ones.
+        - 143 of 164 checks found something critical or major, and in 129 a repair had caused at least one of them. A
+          saved version shows that in 105, and 24 rest on the record's account. Later rounds did no better than first
+          ones.
         - The causes were read twice. The first readers had been told to trust the record's own account before the saved
           versions of the plan, which is the wrong way round, and it blamed repairs for faults that were there before.
 
