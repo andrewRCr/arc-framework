@@ -199,6 +199,8 @@ this, anyone who can read the place it publishes to can read it, earlier version
 - **Only a title is required.** An item without `Why here` is shown with no reason.
 - **A value that does not fit its field** is refused at the write, as in the other entry lists (`parseEntry`). The
   refusal names the item, the field and the value.
+- **A comment that is never closed** is refused at the write too, naming the item it opens in. It would hide every item
+  after it (`openCommentAt`), and ARC would then remove those along with a delivered entry.
 - **`Work` on an outcome,** and `By` or `Done when` on an entry, is saved as written, does nothing, and is flagged (§
   D4.6).
 - `ENTRY_CONFIGS` gives each list fixed section names today. It gains a form for these two lists in which the headings
@@ -677,8 +679,8 @@ the table does not name, such as a name that two retired units once had, or reco
 
 A retired unit's destinations come from the split's own map, which stays in its history after the split removes it. Its
 lineage record is not enough, because it lists only the units the split made (`destinationReferences`). The map holds an
-existing unit by its name alone, so a name in it must still fit one unit, and one that has since passed to other work is
-not caught, as in § D1.4.
+existing unit by its name alone, so the name of one that got work must still fit one unit, and one that has since passed
+to other work is not caught, as in § D1.4.
 
 A repair comes back as the exact edit to make. The command changes nothing.
 
@@ -779,7 +781,7 @@ another unit, or may have (§ D6.1).
 #### D7.1 — Housekeeping's third step
 
 After the review of the project inbox, housekeeping (`arc-housekeep`) does this for the project document and the
-person's own, and skips a document that does not exist:
+person's own, and skips a document that does not exist or holds no item:
 
 1. **It makes each repair that `arc direction check` returns** for a flagged name and reports it.
 2. **It runs `arc direction tidy`** and reports what left. It asks nothing. This comes second because a repair can show
@@ -815,11 +817,12 @@ what changed: added, removed, moved, its text or a field, with the text before a
 - **A removal** made with a kind and a reason shows both.
 - It reports what the store recorded and guesses at nobody's intent.
 
-The store's history read gains, for each version, who recorded it and when, which ARC reads for a single commit today
-(`readStoredMergeLabel`). A read that asks for it also gets each version's own commit and those it was made from, and
-for one made from two copies the version they parted from, or that there is none. It leaves out nothing that another
-version names, where today's read drops a merge that changed nothing (`historyDetails`). The command runs only on
-request, and its cost grows with that document's history.
+A read of the store's history can ask for more about each version. It can ask who recorded it and when, which ARC reads
+for a single commit today (`readStoredMergeLabel`). It can also ask for the version's own commit and those it was made
+from, and for one made from two copies the version they parted from, or that there is none. That read leaves out nothing
+that another version names, where today's drops a merge that changed nothing (`historyDetails`). A read that asks for
+none of this does no more than it does now, in a save and a refresh too. The command runs only on request, and its cost
+grows with that document's history.
 
 #### D7.3 — Shipped text
 
@@ -1006,6 +1009,7 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
 | The document kept changing through three attempts      | A refusal that names the document, says it was not written, and says to retry     |
 | A confirmation for a document that has changed         | A refusal that says to read the order again                                       |
 | A field's value does not fit, in the file or a command | A refusal that names the item and the field. The edit stays in the file           |
+| A comment in the file is never closed                  | A refusal that names the item it opens in. The edit stays in the file             |
 
 ### Testing
 
