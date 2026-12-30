@@ -1,0 +1,59 @@
+findings:
+  - title: A pushed work branch can escape the overlap inventory even after a successful fetch
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:200–213, The overlap read
+    evidence: |
+      .arc/reference/strategies/arc/strategy-state-storage.md:125–135 explicitly allows a branch push while state publication is blocked. .arc/system/methods/branch-format.md permits hotfix as a design-unit branch type. In packages/arc-framework/src/lib/git/in-flight-store.ts:38–49,142–162, membership comes from stored records, and addResidue ignores an unmatched hotfix branch without an Errand suffix. The focused probe in review-probes/boundaries.mjs supplied a complete empty inventory and a fetched hotfix/price-rounding tip. It returned no warning, no captured tip and no overlap candidate. The same probe with fix/price-rounding raised branch-residue. The repairs in review-inputs/INBOX.PROJECT.md under eaf24b5e leave this case untouched.
+    rationale: |
+      Another machine can push an overlapping change before the fetch while its active placement remains unpublished. The draft's two limits concern unpushed work and edits after observation. Neither describes this stable, fetched change. One implementation can accept the warning-free inventory. Another can withhold approval wherever a visible branch's membership remains uncertain. Settle what establishes inventory completeness when code and state publication diverge, including any visibility limit the design accepts.
+    fails: |
+      assess-draft-readiness criterion 1, needs-design. design-audit efficacy and failure modes. source-grounding propagation through the inventory and its independent publication paths.
+
+  - title: A withdrawn fix set leaves merge eligibility unclear after a newer review replaces the accepted stop
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:165–181, Review's own answer and Halts and asks
+    evidence: |
+      .arc/system/methods/code-review.md:481–509 permits withdrawal of a whole approved code fix set. In packages/arc-framework/src/scripts/review-gate/runtime/accepted-stop-policy.ts:46–59 a newer credited read displaces the standing stop. In packages/arc-framework/src/lib/store/kinds/review/decision/accepted-stop.ts:82–86 the withdrawal survives later review decisions. readCodeEnding in packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:180–192 retains the launched look among concluded looks but skips its response checks. reviewOutcomeIsSettled in packages/arc-framework/src/lib/store/kinds/review/outcome/settlement.ts:22–40 still requires performance. The isolated probe in review-probes/boundaries.mjs reproduced a later complete pass, no response blocker and an unsettled earlier outcome. respond-command.ts:3043–3048 refuses performance on that withdrawn approval.
+    rationale: |
+      Consider a fresh word at a later change gate followed by a clean complete pass. No accepted stop now stands. Counting every current launched findings outcome requires performance of a fix the person withdrew. Counting only responses review still enforces permits the merge. The draft needs to say whether that withdrawn response still holds the merge and, if so, whether it brings the ordinary ask or a repairable halt.
+    fails: |
+      assess-draft-readiness criterion 1, needs-design. design-audit failure modes and system coherence. source-grounding propagation through review withdrawal and subsequent review.
+
+  - title: The three eligible asks leave standalone findings from an unrecorded review unclassified
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:54–61,113–118, Three asks can give it and No new word at any other ask
+    evidence: |
+      .arc/system/methods/code-review.md:171–176 requires a standalone approval for findings unique to a stopped review that was rerun. Its Findings round at lines 321–325 is producer-backed. .arc/system/methods/review-triage.md:222–229 distinguishes an unrecorded run from author self-review and requires direct complete-set approval for both. review-inputs/spec-autonomy-levels.md:1073–1077 separately identifies the unrecorded report as an ask review keeps no record of.
+    rationale: |
+      A recorded rerun can be clean, followed by approval of a unique finding from the discarded run. An engineer treating every approval of findings as a findings ask can offer a new word there. An engineer following the producer-backed findings round plus the expressly named author exception will write only an ending. Those give different merge authority after the same answer. Classify this existing standalone ask explicitly.
+    fails: |
+      assess-draft-readiness criterion 1, needs-design. source-grounding propagation of the complete list of asks through the review workflow.
+
+  - title: Different writer IDs can share an ending without a state publisher
+    severity: minor
+    locus: .arc/active/current/draft-errand-merge-release.md:99–103,255–262, What ends it and A limit on unseen endings
+    evidence: |
+      packages/arc-framework/src/lib/store/machine-id.ts:21–34 and default-ports.ts:43–48 distinguish configured identities in one common Git directory. packages/arc-framework/src/lib/store/registry.ts:103,172 and stored-path.ts:76–99 place the log under the project work-item UID. ref/read-uid.ts:17–50 reads that shared ref directly. review-probes/boundaries.mjs reproduced distinct actor file paths and the same log address for two identities.
+    rationale: |
+      The revised definition makes these identities different clones for the rule and its limits. An ending written by the second identity is immediately available to the first even with no publisher. The eligibility predicate catches it. The publisher-only explanation and withdrawal guidance misdescribe when another withdrawal is necessary. Distinguish writer identity from the physical store when explaining visibility.
+    fails: |
+      source-grounding behavior-grade and propagation. The admission rule holds, but the stated visibility limit is inaccurate.
+
+  - title: The approval disclosure overstates what review will have read
+    severity: minor
+    locus: .arc/active/current/draft-errand-merge-release.md:58–61,240–246, Three asks can give it and The session relays the answer
+    evidence: |
+      .arc/reference/adr/adr-051-land-changes-through-one-head-bound-sequence.md:123–134 permits carried coverage and fixes accepted unread. In packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:261–289,319–334,560–562, a carried comparison can discharge a fix read and the credited look retains its original head. An accepted stop can waive a fix read and lead to the ordinary merge ask.
+    rationale: |
+      A credited look can cover the landing without having read the exact fixed head. The ordinary approval path can also land fixes accepted unread. The draft's five-part condition distinguishes these cases more accurately than its account of what the person is promised when giving the word. Align that disclosure with the actual coverage guarantee.
+    fails: |
+      source-grounding behavior-grade. design-audit coherence of the stated exposure with the admission rule.
+
+withstood:
+  - The revised remote-role rule excludes both a read source alone and one alongside a publisher. The reconciliation branch in packages/arc-framework/src/lib/store/ref/pull.ts supports that distinction.
+  - The required-check condition now distinguishes host-green results from evidence that at least one required check ran successfully. The existing projection loses that distinction, and the draft explicitly requires the stronger observation.
+  - The ordinary merge close and the separate close after a host-side landing both obtain the merged request and landing commit. Keeping the landing independent of any particular admission accommodates retries and outside merges.
+  - The archived records exposed 12 Errands with launches. review-probes/records.py reproduced the first-look proportions using the stored outcome dates and the 29 merged Errands with the stated author-fix commit pattern. The activation check has a distinct source of review evidence beyond the historical replay.
+  - The project cost override and ADR disposition requirements are addressed. The draft identifies the historical read paths, bounds the accepted metadata increase and makes measurement a prerequisite to writing production logs.
+
+verdict: "Andrew, the draft is not ready to formalize into a specification. Scope artifact, runner independent, no session files loaded. The live pending inbound count and raw 70-merge replay could not be independently verified from this clone."
