@@ -746,7 +746,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
 - _Goal:_ Each of the two rules that fired in the first batch is confirmed, dropped, or left as a lead for a stated
   reason.
 
-    - `[ ]` **5.2.a The design conversation on its second request**
+    - `[x]` **5.2.a The design conversation on its second request**
         - All three versions honored all five facts in all three trials, and ARC's took about eleven times the tokens of
           the plain agent told to ask. No ARC trial did better, so the rule fired. It is set aside (A1).
         - The run never tried the conversation. In every ARC trial, ARC first recommended its route for small work, with
