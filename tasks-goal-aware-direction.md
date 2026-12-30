@@ -35,7 +35,7 @@ random-merge test passes, and every other entry list merges byte for byte as it 
     - `[x]` **1.1.c A version of the item alone**
         - `entryVersion` leaves the section out for an item. A test pins the version of a stored list's entry.
 
-### `[ ]` **1.2 Give every item one ID — D1.2, D2.4**
+### `[x]` **1.2 Give every item one ID — D1.2, D2.4**
 
 - _Goal:_ Each outcome and entry carries one ID of its own, so that later merges can tell an item from its place and
   its title.
