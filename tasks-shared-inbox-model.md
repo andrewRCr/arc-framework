@@ -131,6 +131,8 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - `arc route` takes `--home-version`. A copy that the caller may not replace is still joined by a new entry that
           cites it, and needs no version.
         - No listing marks an entry on a work item's list, so one that came back there moves as any other does.
+        - The author check found that a late edit could write over a copy that a partial Errand holds. `leaveInFlight`
+          now judges that copy too.
 
     - `[x]` **2.1.c Labels, the opening sentence and the decision in the same move**
         - `entry-options.ts` reads, checks, writes and compares the options, and `addEntryOptions` declares the flags for
@@ -173,7 +175,8 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
 - _Outcome:_ `route-place.ts` tries the moves in the order given over a draft of each list (`list-draft.ts`). A move that
   does not fit is left, and the rest are planned again without it. `routeEntry` is a set of one, and `prepareEntryMove`
   serves starts, links, returns and added entries. An entry moves at most once in a request. `readCommandFile` is in
-  `handlers/command-file.ts` for every command that takes a file.
+  `handlers/command-file.ts` for every command that takes a file. A repeat beside another move of its entry is judged
+  by what that move leaves (`settleRepeat`), after the author check found one reported as done for a list just emptied.
 
 ### `[x]` **2.4 Edit and split an entry where it is — D1.6, D1.10**
 
@@ -196,6 +199,8 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - `split.ts` and `split-parts.ts`. A split needs at least two parts, and each also keeps `Routed from`. A label
           that a part leaves out is gone.
         - A queue shows the entry's old title until it is next set, because it keeps its own copy.
+        - After the author check, a new text, a split and a carry each leave an entry whose open comment hides others,
+          as a removal does (`leaveHiding`).
 
 ### `[x]` **2.5 Remove an entry with a reason, and find it later — D1.6, D1.7, D1.10**
 
@@ -209,6 +214,8 @@ _Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand star
         - `folded` without `--kept` is accepted, since the command cannot tell a fold into text from an option left out.
         - An entry with a comment it never closes is left (`invalid-text`), and a partial Errand's close keeps one too:
           removing it took the entries that the comment hid. `removePartialOrigin` now takes the Errand's name.
+        - After the author check, the entry that stays is read together with the one removed. Two reads could miss it
+          while it moved between lists.
 
     - `[x]` **2.5.b Find past removals**
         - `arc entry removals <id>...` or `--since <date>` runs on a new store read, `pastRemovals`, which searches commit
@@ -260,6 +267,8 @@ refusal fails without the observation wherever the store alone would merge the o
 
     - `[x]` **3.1.c Repair a damaged queue**
         - The listing's refusal carries the conflicts, and its remedy says to name them.
+        - After the author check, a queue whose comment is never closed counts as damaged, and the repair closes the
+          comment.
 
 ### `[x]` **3.2 A full start is held to the entry it was given — D1.1, D1.4, D1.5, D1.10**
 
@@ -271,6 +280,8 @@ refusal fails without the observation wherever the store alone would merge the o
         - A conflict that cannot be read, and so may be about another entry, stays open. A start of a member that is in
           conflict but no longer in the queue leaves its conflict too.
         - A landed start warns about a list that is nearly full, which 5.2.b asks for.
+        - After the author check, a start repeated by name alone only resumes, and one that names a version is judged
+          again when another session's Errand of that name got there first (`judgeEntryAgain`).
 
     - `[x]` **3.2.b Hand on the offer's version, and work the offer out again**
         - `ErrandOfferSchema` in `offer-reference.ts` is the one shape of an offer. The version is left out for state kept
@@ -301,6 +312,8 @@ refusal fails without the observation wherever the store alone would merge the o
           Errand's record from the transition that writes it.
         - A repeated link of an entry that the Errand already holds still counts as done, unless it names a version. A
           damaged queue refuses a link, because the link takes the entry off it.
+        - After the author check, a versioned link is judged again when another session linked first, and every start,
+          link and return reads both of its lists back before it lands (`readBackMove`).
 
     - `[x]` **3.4.b Return the entries of an abandoned Errand**
         - `prepareErrandReturn` runs before the checkout is freed, and again inside the write that ends the Errand. An
@@ -488,6 +501,8 @@ triage of a mixed batch moves only what the design lets go ahead and stops once 
         - A late edit that only adds text is carried without asking. The design names a stop only for one that could drop
           work already routed.
         - A fold is always in the ask, a note that adds one line included.
+        - After the author check, entries that need the person are set apart before the automatic moves, not after
+          them.
 
     - `[x]` **5.3.c Review the project inbox, ten at a time**
         - The four reports come from the review read itself.
