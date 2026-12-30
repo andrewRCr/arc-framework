@@ -126,11 +126,12 @@ it shows beside an entry.
 | The project's, one per project           | `.arc/backlog/DIRECTION.PROJECT.md`      | `project-direction`  |
 | A person's, for each person who wants it | `.arc/user/<identity>/DIRECTION.USER.md` | `personal-direction` |
 
-Neither exists until its first item is written, by command or by saving a new file at that path. Nothing is migrated and
-no command creates an empty one. No command removes one either: when its last item leaves, an empty document stays
-stored, and ARC shows it everywhere as one not written yet. A commitment that others rely on belongs in the project's
-document. The Errand queue stays the one ordered list of a person's Errands. When a design unit has one of these command
-names as its slug, the unit is reached by its UID, as one named `project` or `personal` is today (`resolveEntryList`).
+Neither exists until it is first written, by a command that adds an item or by saving a new file at that path. Nothing
+is migrated and no command creates an empty one. No command removes one either. A document with no item, because its
+last one left or because its file was saved without any, stays stored, and ARC shows it everywhere as one not written
+yet. A commitment that others rely on belongs in the project's document. The Errand queue stays the one ordered list of a
+person's Errands. When a design unit has one of these command names as its slug, the unit is reached by its UID, as one
+named `project` or `personal` is today (`resolveEntryList`).
 
 The project document is a shared editing surface: `readProjectionEditRights` treats it as it treats the project inbox. A
 personal document is editable by its owner alone.
@@ -173,6 +174,8 @@ that here._
   in the file, and ARC writes it at the end.
 - **An item's ID is eight hex digits** that ARC stamps at the write, as it does for other entries (`stampEntryIds`). An
   outcome is known by its ID, so renaming its heading changes no entry.
+- **An item keeps its ID only while it stays what it is.** One whose heading changes level, from an outcome to an entry
+  or back, is a new item, and the save gives it a new ID.
 - **The heading `## No outcome` is fixed** and is part of the format. What ARC prints for that group is a label of its
   own, "No outcome yet", which can change without touching a document.
 - **An item's version** covers its own text and not its place, so moving an entry or renaming an outcome changes no
@@ -535,9 +538,10 @@ personal entry's line still prints. A session that starts a unit which is in no 
 started" gives up to three design units: those that are planned, not started and held by no recorded dependency, each
 once under its first entry. The states come from the full listing that the checkout sweep reads at the same start,
 whether or not a unit is active (`selectStoreWorktreeCleanup`). When the sweep could not read a complete one, the list
-is left out. A dependency missing from that listing counts as unmet, and the Direction block says why. The person's own
-document comes first and then the project's, three in all. The list stands before `in-flight-work-units` and is
-informational. A session anywhere else with no work item gets none.
+is left out. A dependency missing from that listing counts as unmet. The Direction block says why, unless it follows the
+name through a rename to a unit that meets it (`resolveStoreProjectDependencies`). It then shows as ready a unit that
+this list leaves out. The person's own document comes first and then the project's, three in all. The list stands before
+`in-flight-work-units` and is informational. A session anywhere else with no work item gets none.
 
 Session start says nothing about the document being old, and nothing about work running out of order.
 
@@ -598,10 +602,10 @@ own, wherever this spec writes the command short.
   `--under none`, or no place at all, puts it at the end of the last list.
 - **An outcome's place** is `--before <outcome>` or `--after <outcome>`. With neither it goes after the last outcome.
 - Placing an entry beside an outcome, or an outcome beside an entry, is refused as `invalid-input`.
-- **An add that names a place decides from the document as it stands at the write,** as a move does (§ D5.2). The
-  document is among the records it checks, where an insertion today leaves its destination out (`insertDecision`). A
-  neighbor that has moved is found where it stands now. When it is gone the add is refused as `place-gone`, and nothing
-  is written.
+- **An add decides from the document as it stands at the write,** as a move does (§ D5.2), whether or not it names a
+  place. The document is among the records it checks, where an insertion today leaves its destination out
+  (`insertDecision`). A neighbor that has moved is found where it stands now. When it is gone the add is refused as
+  `place-gone`, and nothing is written.
 - **When two people write a document's first item at once,** the second decides again over the first.
   `decisionWentStale` allows that for the project inbox alone today.
 
@@ -703,8 +707,11 @@ A person writes these documents. ARC changes one by itself in three cases and no
   change to a personal entry is reported only to its owner, on screen, and written nowhere shared.
 - **In doubt it changes nothing.** An unsettled conflict in the document is doubt in all three cases. For a landing, so
   is a name on the entry that fits no unit or more than one. For a rename or a split, the old name fitting no unit
-  afterwards is expected, and doubt is another open unit that also holds it, because the entry may mean that one. ARC
-  sees that in the listing the act already reads, and a resumed rename asks it again (`readStoreRenameSubject`).
+  afterwards is expected. For a split, doubt is another open unit that also holds it, because the entry may mean that
+  one, and ARC sees that in the listing the split already reads. For a rename, doubt is an old name that meant another
+  unit, or may have. The rename already works that out for the other records that name the unit
+  (`readRenameResolution`). A resumed one works it out from the listing it reads, as if the unit still had its old name
+  (`readStoreRenameSubject`).
 
 #### D6.2 — A landing removes a delivered entry
 
@@ -734,8 +741,8 @@ outcome.
 
 #### D6.3 — A rename rewrites the name
 
-ARC puts the new name in place of the old one wherever an entry's `Work` lists it exactly, unless another open unit
-holds the old name (§ D6.1).
+ARC puts the new name in place of the old one wherever an entry's `Work` lists it exactly, unless the old name meant
+another unit, or may have (§ D6.1).
 
 #### D6.4 — A split adds the units the work went to
 
@@ -775,10 +782,11 @@ holds the old name (§ D6.1).
 After the review of the project inbox, housekeeping (`arc-housekeep`) does this for the project document and the
 person's own, and skips a document that does not exist:
 
-1. **It runs `arc direction tidy`** and reports what left. It asks nothing.
-2. **It makes each repair that `arc direction check` returned** for a flagged name and reports it.
-3. **It puts every other flag to the person in one ask,** each with a recommendation. An outcome with no entry beneath
-   it is among them: is it done? So is a unit running in no entry: where does it go?
+1. **It makes each repair that `arc direction check` returns** for a flagged name and reports it.
+2. **It runs `arc direction tidy`** and reports what left. It asks nothing. This comes second because a repair can show
+   that all of an entry's work has shipped.
+3. **It puts every flag that is left to the person in one ask,** each with a recommendation. An outcome with no entry
+   beneath it is among them: is it done? So is a unit running in no entry: where does it go?
 4. **It asks whether the order still holds,** when `Order confirmed` is 30 days old or more, reads `unconfirmed`, or
    holds no date. It shows the whole order once. On a yes it runs `arc direction confirm` with the version it showed.
    When that refuses because the document changed, it shows the order again.
@@ -797,9 +805,10 @@ what changed: added, removed, moved, its text or a field, with the text before a
 - **A change is reported once, under the version that made it.** That version is known by its commit, because the same
   text can come back later. A version made from one other is compared with it.
 - **A version a sync made from two copies** is compared with what § D2 gives for those two and the version they parted
-  from, or an empty document when each copy was begun on its own. Only a difference from that is reported. So a sync
-  that only brings two copies together reports nothing of its own, and one that settled something reports only that. A
-  save from a stale file is not one of these: the store records only the version it was written over
+  from, or an empty document when each copy was begun on its own. The published copy is the current one there, as it was
+  in the sync (`reconcileSyncRecords`). Only a difference from that is reported. So a sync that only brings two copies
+  together reports nothing of its own, also when it leaves a conflict open, and one that settled something reports only
+  that. A save from a stale file is not one of these: the store records only the version it was written over
   (`prepareRefCommits`), so it is compared with that, and what it brought is reported under it.
 - **What moved** is decided by the longest runs of § D2.2. When several are equally long, an item counts as moved unless
   all of them hold it. So two neighbors that swapped both show as moved, because the store does not record which of them
@@ -1031,8 +1040,8 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
 - **ARC's own changes:** each of the three with the document absent, readable, conflicted, unreadable and changing
   throughout; in each the act succeeds and says what was not updated. Two units on one entry land from two sessions and
   from two clones, an archive is repeated, and a remote refuses the document's ref alone. A rename runs with another
-  open unit holding the old name. A split refuses that before it starts, as today (`acquireDecomposeOrigin`), so its
-  rule is tested on the document's update alone.
+  unit holding the old name, once an open one and once one that shipped later. A split refuses two open holders before
+  it starts, as today (`acquireDecomposeOrigin`), so its rule is tested on the document's update alone.
 - **Moving an entry out of its outcome:** `--under none` puts it in the last list, empty or not, with its ID and version
   unchanged.
 - **Going on after a refusal:** a tidy that wrote one document of two finishes the other when it is run again, and an
