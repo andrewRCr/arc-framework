@@ -11,6 +11,7 @@ import { StateVersionSchema, type StateVersion } from "../identity.js";
 import { isArchiveRef } from "./archive-read.js";
 import { HistoryRefSchema } from "../refusal.js";
 import { matchesFamilyRef, matchesFamilyRefDirectory } from "./codec.js";
+import { isTokenFamily } from "./path-decode.js";
 import { readRefTips } from "./batch-read.js";
 import type { RefBackendContext } from "./context.js";
 
@@ -39,19 +40,25 @@ export async function readObjectFormat(context: RefBackendContext): Promise<Obje
   return format;
 }
 
-/** Select registered state refs while excluding history and machine-local/control refs. */
+/** select the refs a state token names: the registered ones it covers and the archive, never history or machine-local and
+ * control refs */
 export function isManifestRef(ref: string): boolean {
-  return FAMILY_IDS.some((family) => matchesFamilyRef(ref, family)) || isArchiveRef(ref);
+  return FAMILY_IDS.some((family) => isTokenFamily(family) && matchesFamilyRef(ref, family)) || isArchiveRef(ref);
+}
+
+/** whether a ref holds state as it stands: one that a token names, or one that every token leaves out. history is none */
+export function isLiveStateRef(ref: string): boolean {
+  return isManifestRef(ref) || FAMILY_IDS.some(family => matchesFamilyRef(ref, family));
 }
 
 /** A directory prefix that can lead to a registered live ref or archive quarter. */
 export function isManifestDirectory(ref: string): boolean {
-  return ref === "refs/arc/archive" || FAMILY_IDS.some(family => matchesFamilyRefDirectory(ref, family));
+  return ref === "refs/arc/archive" || FAMILY_IDS.some(family => isTokenFamily(family) && matchesFamilyRefDirectory(ref, family));
 }
 
 /** A logical state ref: a registered live ref, or an item's retained history ref in exactly the history grammar. */
 export function isStateRef(ref: string): boolean {
-  return isManifestRef(ref) || HistoryRefSchema.safeParse(ref).success;
+  return isLiveStateRef(ref) || HistoryRefSchema.safeParse(ref).success;
 }
 
 /** Compute Git's exact object IDs for a ref manifest, retaining its writable tree entries. */

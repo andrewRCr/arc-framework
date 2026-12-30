@@ -14,7 +14,7 @@ import type { FamilyId } from "../catalog.js";
 import { FAMILY_REGISTRY } from "../registry.js";
 import { readBatchObjects, readRefTips, readRefTrees, type BatchObject, type RefTreeEntry } from "./batch-read.js";
 import { decodeRecord, decodeReference, matchesFamilyRef, recordPlacement, refOwner, refOwnerNamed, rootFamily, validateRecord, type RefRecordDecodeOptions } from "./codec.js";
-import { isProjectFamily } from "./path-decode.js";
+import { isProjectFamily, isTokenFamily } from "./path-decode.js";
 import { canonicalPrimaryKind, parseRefMetadata, readRefMetadata, type RecordMetadata, type RefMetadata } from "./metadata.js";
 import type { RefBackendContext } from "./context.js";
 import { saveCapturedManifest } from "./manifest.js";
@@ -212,10 +212,11 @@ async function listCapturedRecords(context: RefBackendContext, input: ListInput)
   const resolved = await resolveRefListInput(context, input, captured);
   if (resolved.status === "refused") return resolved;
   input = resolved.result;
-  const asOf = await saveCapturedManifest(context, captured);
-  if (identity === undefined) return { status: "ok", result: { status: "absent", asOf } };
+  // a listing carries the token it can be read at again, and no token covers a family outside it
+  const asOf = isTokenFamily(input.family) ? await saveCapturedManifest(context, captured) : undefined;
+  if (identity === undefined) return { status: "ok", result: absentListing(asOf) };
   const tips = selectLiveListingTips(captured, input, identity);
-  if (tips.size === 0) return { status: "ok", result: { status: "absent", asOf } };
+  if (tips.size === 0) return { status: "ok", result: absentListing(asOf) };
   const trees = await readRefTrees(context, tips);
   const projectFamily = isProjectFamily(input.family);
   // an owner's listing decodes only its own archive folders, so the rest of each quarter stays unread
@@ -244,10 +245,14 @@ async function listCapturedRecords(context: RefBackendContext, input: ListInput)
   return { status: "ok", result: liveListingOutcome(input, { records, diagnostics, hasExcluded }, asOf) };
 }
 
-function liveListingOutcome(input: ListInput, result: DecodedRecords, asOf: StateVersion): ListingOutcome {
+function liveListingOutcome(input: ListInput, result: DecodedRecords, asOf: StateVersion | undefined): ListingOutcome {
   const listing = readableRefListing(input, result, asOf);
   return listing.status === "complete" && listing.records.length === 0 && listing.diagnostics.length === 0
-    ? { status: "absent", asOf } : listing;
+    ? absentListing(asOf) : listing;
+}
+
+function absentListing(asOf: StateVersion | undefined): ListingOutcome {
+  return { status: "absent", ...asOf === undefined ? {} : { asOf } };
 }
 
 function selectLiveListingTips(captured: ReadonlyMap<string, string>, input: ListInput, identity: string | null): Map<string, string> {
@@ -269,9 +274,9 @@ function decodeArchivedListing(context: RefBackendContext, input: ListInput, sta
 
 /** assemble kind-scoped absence and diagnostics for captured listings */
 export function readableRefListing(input: ListInput, { records, diagnostics, hasExcluded }: DecodedRecords, asOf?: StateVersion): ListingOutcome {
-  const anchor = asOf === undefined ? {} : { asOf };
-  if (input.kind !== undefined && records.length === 0 && !hasExcluded && diagnostics.length === 0) return { status: "absent", ...anchor };
-  return { status: "complete", records, diagnostics: diagnostics.map(publicRefDiagnostic), missed: diagnostics.length > 0, ...anchor };
+  if (input.kind !== undefined && records.length === 0 && !hasExcluded && diagnostics.length === 0) return absentListing(asOf);
+  return { status: "complete", records, diagnostics: diagnostics.map(publicRefDiagnostic), missed: diagnostics.length > 0,
+    ...asOf === undefined ? {} : { asOf } };
 }
 
 function includesListingPlacement(input: ListInput, placement: ReadPlacement | undefined): boolean {

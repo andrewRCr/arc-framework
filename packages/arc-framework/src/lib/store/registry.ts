@@ -164,6 +164,9 @@ export interface FamilyDefinition {
   lifecycle: "work-item" | "cohort" | "claim" | "permanent";
   profiles: { standard: "stored" | "tracked"; ghost: "stored" };
   reserved: boolean;
+  /** a state token leaves this family's ref out, since an older build in the clone could not read a token that named it.
+   * so no token tells that one of its records changed, and none can be read at one. */
+  outsideToken?: true;
 }
 const stored = { standard: "stored", ghost: "stored" } as const;
 const project = { scope: "project", sync: "project", retention: "permanent", lifecycle: "permanent", profiles: stored, reserved: false } as const;
@@ -178,7 +181,7 @@ export const FAMILY_REGISTRY: Readonly<Record<FamilyId, FamilyDefinition>> = {
   lineage: { ...project, id: "lineage", ref: { subtreeOf: "project-registry", path: "lineage" } },
   personal: { ...personal, id: "personal", ref: { pattern: "refs/arc/user/<id>/personal" } },
   claims: { ...personal, id: "claims", ref: { pattern: "refs/arc/user/<id>/claims" }, lifecycle: "claim" },
-  "project-vector": { ...project, id: "project-vector", ref: { pattern: "refs/arc/project/direction" } },
+  "project-vector": { ...project, id: "project-vector", ref: { pattern: "refs/arc/project/direction" }, outsideToken: true },
   "user-vector": { ...personal, id: "user-vector", ref: null, reserved: true },
   "user-configuration": { ...personal, id: "user-configuration", ref: null, reserved: true },
   "project-machinery": { ...project, id: "project-machinery", ref: null, profiles: { standard: "tracked", ghost: "stored" } },

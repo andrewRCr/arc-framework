@@ -4,7 +4,7 @@ import type { ReadPlacement } from "../placement.js";
 import type { RefBackendContext } from "./context.js";
 import type { RefWriteGroup } from "./write-commits.js";
 import { readBatchObjects, readRefTrees, type BatchObject, type RefTreeEntry } from "./batch-read.js";
-import { isManifestRef } from "./manifest.js";
+import { isLiveStateRef } from "./manifest.js";
 import { canonicalPrimaryKind, parseRefMetadata, readRefMetadata, type RefMetadata, type RefMetadataRead } from "./metadata.js";
 import { FAMILY_IDS, type FamilyId } from "../catalog.js";
 import { expandStoredPath, type StoredRecordHome } from "../stored-path.js";
@@ -27,7 +27,7 @@ const REGISTRY_REF = "refs/arc/project/registry";
  */
 export async function captureRefViewState(context: RefBackendContext, tips: ReadonlyMap<string, string>,
   options: { identityOnly?: boolean } = {}): Promise<RefViewState> {
-  const selected = new Map([...tips].filter(([ref]) => isManifestRef(ref)));
+  const selected = new Map([...tips].filter(([ref]) => isLiveStateRef(ref)));
   const whole = options.identityOnly ? withoutRegistry(selected) : selected;
   const trees = whole.size ? await readRefTrees(context, whole) : new Map<string, RefTreeEntry[]>();
   if (options.identityOnly) await addProjectIdentity(context, selected, trees);

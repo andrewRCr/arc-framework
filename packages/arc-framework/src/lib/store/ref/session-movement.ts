@@ -3,7 +3,7 @@ import type { RefBackendContext } from "./context.js";
 import { readRefRepository, storeDirectoryVanished } from "./repository.js";
 import { StoreRefusalError, storeMovedRefusalFrom } from "../refusal-error.js";
 import type { StoreMovedRefusal } from "../refusal.js";
-import { isManifestRef, isStateRef } from "./manifest.js";
+import { isLiveStateRef, isStateRef } from "./manifest.js";
 import type { StoreReadLocation } from "../handle-sessions.js";
 
 /** compare the current selection against the bound read session's directory */
@@ -32,7 +32,7 @@ export async function readSessionMove(bound: RefBackendContext, error: unknown):
 /** keep a pull's next session on the same state */
 export function checkPulledState(opened: StoreReadLocation, before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>): void {
   const changed = [...before].some(([ref, tip]) => isStateRef(ref) && after.get(ref) !== tip);
-  const added = [...after.keys()].some(ref => isManifestRef(ref) && !before.has(ref));
+  const added = [...after.keys()].some(ref => isLiveStateRef(ref) && !before.has(ref));
   if (changed || added) {
     throw new StoreRefusalError(storeMovedRefusal(opened.gitDir ?? opened.commonDir, "state"), true);
   }

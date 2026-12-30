@@ -10,7 +10,7 @@ import { readRefManifest } from "./manifest-read.js";
 import { captureRefPointViewState, captureRefViewState, type RefViewState } from "./view-state.js";
 import { capturedRefView } from "./write-views.js";
 import { matchesFamilyRef, rootFamily } from "./codec.js";
-import { isProjectFamily, refOwnerType } from "./path-decode.js";
+import { isProjectFamily, isTokenFamily, refOwnerType } from "./path-decode.js";
 import { refListingRefusal } from "./read.js";
 import { isArchiveRef } from "./archive-read.js";
 import { missingHistoryRefs } from "./missing-history.js";
@@ -23,6 +23,7 @@ export async function readSnapshotRecord(context: RefBackendContext, input: Read
   if (!input.asOf) throw new Error("A snapshot read requires a state version");
   const invalid = checkRefKey(input.reference, context.registry, false);
   if (invalid) return { status: "refused", refusal: invalid };
+  if (!isTokenFamily(context.registry[input.reference.kind].family)) return outsideSavedState();
   const asOf = input.asOf;
   return restartOnVanishedStore(context, async (bound) => {
     const tips = await snapshotTips(bound, asOf, { family: bound.registry[input.reference.kind].family, owner: input.reference.owner });
@@ -41,6 +42,7 @@ export async function listSnapshotRecords(context: RefBackendContext, input: Lis
   if (!input.asOf) throw new Error("A snapshot listing requires a state version");
   const unsupported = refListingRefusal(input);
   if (unsupported) return { status: "refused", refusal: unsupported };
+  if (!isTokenFamily(input.family)) return outsideSavedState();
   const asOf = input.asOf;
   return restartOnVanishedStore(context, async (bound) => {
     const loaded = await snapshotView(bound, asOf, input);
@@ -49,6 +51,12 @@ export async function listSnapshotRecords(context: RefBackendContext, input: Lis
     return listing.status === "refused" || listing.result.status === "unreadable" ? listing
       : { status: "ok", result: { ...listing.result, asOf } };
   });
+}
+
+/** no token names the ref such a record is on, so none says what the record held then */
+function outsideSavedState(): StoreResult<never> {
+  return { status: "refused", refusal: { code: "unsupported", class: "recoverable", case: "uncovered-state-version",
+    condition: "A saved state does not cover a direction document.", remedy: { text: "Read the document as it stands instead." } } };
 }
 
 async function snapshotView(context: RefBackendContext, version: StateVersion, input: ListInput): Promise<StoreResult<StoreView>> {

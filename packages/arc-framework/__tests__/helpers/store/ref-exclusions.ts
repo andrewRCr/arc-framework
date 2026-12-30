@@ -1,5 +1,5 @@
 /** Permanent applicability and remaining synchronization exclusions for ref conformance. */
-import { KIND_REGISTRY, type FamilyId } from "../../../src/lib/store/index.js";
+import { FAMILY_REGISTRY, KIND_REGISTRY, type FamilyId } from "../../../src/lib/store/index.js";
 import type { FixtureDeclarations } from "./fixture-contract.js";
 
 /** Ref mutations are local and support observations, history, placement, links, and UID rename. */
@@ -8,7 +8,7 @@ export const refRefusalExclusions: FixtureDeclarations["refusalExclusions"] = {
   "store-imported": "The ref store is the import's destination; only the interim backend's writes are sealed.",
   "tracked-state": "The store selection refuses before it builds the ref backend; a ref store built directly never sees the tree.",
   "unsupported:cross-substrate-batch": "Every ref batch publishes through one local ref transaction.",
-  "unsupported:uncovered-state-version": "Ref manifests cover every served family.",
+  "unsupported:uncovered-state-version": "Ref manifests cover every served family but the direction documents, whose refusal has a test of its own.",
   "unsupported:work-item-kind-required": "Ref listings enumerate every registered kind in the family.",
   "unsupported:projection-admission": "Ref batches replay prepared projection decisions at serialized publication.",
   "unsupported:open-work": "Ref storage returns all open work from its live refs' metadata.",
@@ -28,8 +28,9 @@ export const refRefusalExclusions: FixtureDeclarations["refusalExclusions"] = {
 };
 
 export function refFamilyExclusions(families: readonly FamilyId[]): FixtureDeclarations["familyExclusions"] {
-  const items = { 5: "Every state ref is published in one Git transaction.", 8: "Ref state versions cover every served family." };
-  const exclusions: FixtureDeclarations["familyExclusions"] = Object.fromEntries(families.map((family) => [family, { items, assertions: {} }]));
+  const items = { 5: "Every state ref is published in one Git transaction.", 8: "Ref state versions cover every served family but the direction documents." };
+  const exclusions: FixtureDeclarations["familyExclusions"] = Object.fromEntries(families.map((family) => [family, { assertions: {},
+    items: FAMILY_REGISTRY[family].outsideToken ? { ...items, 7: "No state token covers this family, so none names a change to its records or what one held." } : items }]));
   const add = (family: FamilyId, name: string, reason: string): void => {
     const target = exclusions[family];
     if (target) (target.assertions ??= {})[name] = reason;

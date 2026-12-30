@@ -1,14 +1,18 @@
 /** the project's direction document in the ref store: one record on a ref of its own, whose items the store identifies */
 import { describe, expect, it } from "vitest";
+import { createStoreHandle } from "../../src/lib/store/create.js";
+import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { createKindRegistry } from "../../src/lib/store/registry.js";
-import { OwnerIdentitySchema, recordReferences, type StoreRecord, type WriteCheck } from "../../src/lib/store/index.js";
+import { OwnerIdentitySchema, recordReferences, type RecordVersion, type StoreRecord, type WriteCheck } from "../../src/lib/store/index.js";
 import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
+import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { removalRecord } from "../helpers/store/removal-writes.js";
 import { seed, success, testProvenance, update } from "../helpers/store/suite-tools.js";
 
 const REF = "refs/arc/project/direction";
+const INBOX = "## Inbox\n\n### **Concern**\n- _Created:_ `2026-01-01`\n- _Id:_ `12345678`\n\nProse\n";
 const DOCUMENT = "# Direction: the project's order\n\n## Ready by spring\n\n### A shared inbox\n\n- _Work:_ `shared-inbox`\n\n## No outcome\n\n### Tidy the help\n";
 
 async function fixture(check?: WriteCheck) {
@@ -76,6 +80,72 @@ describe("the project's direction document", () => {
     success(await f.store.batch({ writes: [{ action: "put", reference, expected: version, content: f.document.content.slice(0, f.document.content.indexOf("### Tidy")) }],
       provenance: { verb: "entry-remove", lifecycleAction: "remove", removals: [removal] } }));
     expect(success(await f.store.history({ reference }))[0]?.provenance).toMatchObject({ removals: [removal] });
+  });
+
+  describe("beside the state token", () => {
+    it("is no part of it, so a token is one value with and without the document", async () => {
+      const f = await createRefFixture(createKindRegistry(PRODUCTION_REGISTRATIONS));
+      await seed(f, f.reference("project-registry/identity"));
+      const before = await f.settle(), document = await seed(f, f.reference("project-vector/direction"), DOCUMENT);
+      expect(await f.settle()).toBe(before);
+      success(await f.store.write(update(f, document, document.content.replace("Tidy the help", "Tidy the command help"))));
+      expect(await f.settle()).toBe(before);
+      await seed(f, f.reference("project-inbox/inbox"), INBOX);
+      expect(await f.settle()).not.toBe(before);
+    });
+
+    it("is never named by what changed between two of them", async () => {
+      const f = await fixture(), from = await f.settle();
+      success(await f.store.write(update(f, f.document, f.document.content.replace("Tidy the help", "Tidy the command help"))));
+      const inbox = await seed(f, f.reference("project-inbox/inbox"), INBOX), to = await f.settle();
+      expect(success(await f.store.changes({ from, to })).map(({ reference }) => reference)).toEqual([inbox.reference]);
+    });
+
+    it("is refused at one, alone and in a listing, and the remedy is to read the document as it stands", async () => {
+      const f = await fixture(), asOf = await f.settle(), { reference } = f.document;
+      const refused = { status: "refused", refusal: { code: "unsupported", class: "recoverable", case: "uncovered-state-version",
+        condition: "A saved state does not cover a direction document.", remedy: { text: "Read the document as it stands instead." } } };
+      expect(await f.store.read({ reference, asOf })).toEqual(refused);
+      expect(await f.store.list({ family: "project-vector", asOf })).toEqual(refused);
+      expect(success(await f.store.read({ reference }))).toEqual(f.document);
+      expect(success(await f.store.list({ family: "project-vector" }))).toEqual({ status: "complete", records: [f.document], diagnostics: [], missed: false });
+    });
+
+    it("is still seen by the check of a write to it, before the write and after it", async () => {
+      const seen: unknown[] = [];
+      const f = await fixture(async ({ reference, before, after }) => {
+        for (const view of [before, after]) seen.push(await view.read({ reference }), await view.list({ family: "project-vector", kind: "project-vector/direction" }));
+        return [];
+      });
+      const changed = f.document.content.replace("Tidy the help", "Tidy the command help");
+      seen.length = 0;
+      success(await f.store.write(update(f, f.document, changed)));
+      expect(seen).toMatchObject([f.document.content, changed].flatMap(content => [{ status: "ok", result: { content } },
+        { status: "ok", result: { status: "complete", records: [{ content }] } }]));
+    });
+
+    it.each(["added", "moved"] as const)("still shows a command that the store moved when a pull brings the document %s", async change => {
+      const h = await refSyncFixture(), owner = OwnerIdentitySchema.parse({ type: "project", name: "project" });
+      const put = async (content: string, expected: RecordVersion | null) => success(await h.a.store.write({ action: "put", content, expected, provenance: testProvenance,
+        reference: recordReferences["project-vector/direction"](owner) }));
+      const publish = async () => { success(await h.a.store.push()); };
+      await publish();
+      success(await h.b.store.pull());
+      if (change === "moved") {
+        await put(DOCUMENT, null);
+        await publish();
+        success(await h.b.store.pull());
+      }
+      const handle = createStoreHandle(createDefaultStorePorts({ checkoutRoot: h.b.root, exec: h.b.exec }));
+      try {
+        const version = success(await handle.store.version());
+        const held = await h.a.store.read({ reference: recordReferences["project-vector/direction"](owner) });
+        await put("## No outcome\n\n### Another item\n", held.status === "ok" ? held.result.version : null);
+        await publish();
+        expect(await handle.store.pull()).toMatchObject({ status: "refused", refusal: { code: "store-moved" } });
+        expect(success(await h.b.store.version())).toBe(version);
+      } finally { await handle.close(); }
+    });
   });
 
   it.todo("merges a stale write item by item when another write changed other items");

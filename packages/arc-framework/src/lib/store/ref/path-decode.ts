@@ -27,6 +27,11 @@ export function isProjectFamily(family: FamilyId): boolean {
   return refOwnerType(family) === "project" && rootFamily(family) === family;
 }
 
+/** whether a state token names the ref that holds the family's records */
+export function isTokenFamily(family: FamilyId): boolean {
+  return FAMILY_REGISTRY[rootFamily(family)].outsideToken !== true;
+}
+
 /** Read an origin's canonical name from the registry's UID-keyed lineage map. */
 export function lineageOwner(metadata: RefMetadata, uid: string | undefined): OwnerIdentity {
   return OwnerIdentitySchema.parse({ type: "work-item", uid, name: uid ? metadata.lineage?.[uid] : undefined });
