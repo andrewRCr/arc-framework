@@ -103,7 +103,7 @@ random-merge test passes, and every other entry list merges byte for byte as it 
         - `confirmEditedOrder` runs once the IDs are restored. A date typed by hand gives way to today's when an item was
           added, moved or removed, and stands when it was typed over `unconfirmed`.
 
-### `[ ]` **1.6 Merge whole documents at random — D2.1, D2.2, D2.3**
+### `[x]` **1.6 Merge whole documents at random — D2.1, D2.2, D2.3**
 
 - _Goal:_ The merge's promises hold over documents that nobody thought to write a case for.
 
