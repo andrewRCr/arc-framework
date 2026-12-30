@@ -1190,6 +1190,19 @@
   `payload.provisionalPassAssessment.laneOffer`.
 - _Captured during:_ `landing-review-tests-by-reach` (#1675)
 
+### `[ ]` **Run only the affected E2E tests locally when a change edits `arc-checks.yml`**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `f215b088`
+
+- _Observation:_ `arc check increment` selects `test:e2e:local`, and an edit to `.arc/system/arc-checks.yml` makes that
+  check run the whole E2E suite, whatever the edit is. On `landing-review-tests-by-reach`, which added one check, that
+  took 63 minutes, and the pull request's own run repeats it.
+- _Approach:_ Leave the check declaration out of what widens the local E2E run, or widen only when the edit changes that
+  check's own entry, as the reach checks already do for theirs.
+- _Files:_ `.arc/system/arc-checks.yml`, `packages/arc-framework/src/lib/local-vitest-runner.ts`
+- _Captured during:_ `landing-review-tests-by-reach` (#1675)
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
