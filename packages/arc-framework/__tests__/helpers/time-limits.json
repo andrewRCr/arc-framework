@@ -44,7 +44,17 @@
     "darwin": 1
   },
   "hookClass": null,
-  "settings": {},
+  "settings": {
+    "linuxFloorMs": 500,
+    "percentile": 0.02,
+    "classRatio": 1.5,
+    "margin": 1.5,
+    "ceilingShare": 0.6,
+    "nights": 5,
+    "nearLimitShare": 0.8,
+    "rederivationDays": 14,
+    "successNights": 5
+  },
   "wrappers": [
     {
       "wrapper": "caseTest",
@@ -59,7 +69,38 @@
       "declarationModule": "__tests__/helpers/store/projection-burst-fixture.ts"
     }
   ],
-  "floors": [],
+  "floors": [
+    {
+      "reference": {
+        "kind": "binding",
+        "file": "__tests__/helpers/project-time-limits.ts",
+        "name": "E2E_HOOK_TIMEOUT"
+      },
+      "platform": "win32",
+      "effectiveMs": 900000,
+      "revision": "1e4a313bf2c273c847a3475f1ca5f5ecc2084587"
+    },
+    {
+      "reference": {
+        "kind": "binding",
+        "file": "__tests__/helpers/project-time-limits.ts",
+        "name": "INTEGRATION_HOOK_TIMEOUT"
+      },
+      "platform": "win32",
+      "effectiveMs": 900000,
+      "revision": "1e4a313bf2c273c847a3475f1ca5f5ecc2084587"
+    },
+    {
+      "reference": {
+        "kind": "binding",
+        "file": "__tests__/helpers/project-time-limits.ts",
+        "name": "UNIT_HOOK_TIMEOUT"
+      },
+      "platform": "win32",
+      "effectiveMs": 900000,
+      "revision": "1e4a313bf2c273c847a3475f1ca5f5ecc2084587"
+    }
+  ],
   "reviewedInputs": [
     {
       "kind": "pair",
