@@ -5204,6 +5204,10 @@ a small one at the review limit, has no rule that fits the rules around it.
 
 - _Created:_ `2026-12-30`
 - _Id:_ `386096c9`
+- _Kind:_ `Improve`
+- _Area:_ `Tests and CI`
+
+People building on `main` can meet a break between two merged changes that no Linux run has shown for up to a week.
 
 - _Observation:_ a push to `main` runs the build, lint, types, unit tests, every store suite and the landing review
   tests. The integration tier and the other end-to-end tests run on `main` only in Monday's scheduled run, or by hand.
