@@ -124,7 +124,7 @@ through. The wait comes here too, since the checkpoint's own stop is the first t
 _Mode:_ `slice` through Phase 3 — closes on a design unit that is asked for once, when the host allows its merge, and
 that then lands under that approval or says what holds it.
 
-### `[ ]` **2.1 Review status answers whether review is done — D2**
+### `[x]` **2.1 Review status answers whether review is done — D2**
 
 - _Goal:_ A finished review reads as settled whatever ARC makes of a required check, and a branch that names no required
   check still waits for its own runs.
