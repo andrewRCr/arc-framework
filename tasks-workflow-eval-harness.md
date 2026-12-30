@@ -797,7 +797,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
     - `[ ]` **5.4.d The session that resumes from a handoff**
         - Three trials, about 1 million tokens. The first one's reading checks the ARC files its session read.
 
-### `[ ]` **5.5 Take the five counts from records — D1.10**
+### `[x]` **5.5 Take the five counts from records — D1.10**
 
 - _Goal:_ Each question the records can answer has a count, with what was left out counted beside it.
 
@@ -820,7 +820,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
           open. The line between those two is not firm: second readers often drew it elsewhere.
         - Many plan reviews record the repair and not the finding. Those are left out as having no text.
 
-    - `[ ]` **5.5.d Whether a fresh reader can answer why something was done**
+    - `[x]` **5.5.d Whether a fresh reader can answer why something was done**
         - 18 of 20 reasons were found and cited. In the other two the reader gave another reason or a part of it, and it
           never said that it could find none.
 
