@@ -806,18 +806,18 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
 - _Approach:_ Each count follows its committed file in `evals/measures/` and leaves a table with one row for each item
   counted or left out. A file that turns out wrong is changed by a reviewed commit first, and the count then says so.
 
-    - `[ ]` **5.5.a What each stop's reply was**
+    - `[x]` **5.5.a What each stop's reply was**
         - 824 stops in the sessions of twelve finished units: 638 got a bare yes, 102 a yes with something added, 64 a
           change or a question. A second reader gave the same label to all 40 that were read twice.
         - Stops about review findings are 352 of them, and 16 of those were changed or questioned. That is a lead for
           asking less often there, and no reason by itself to drop one.
 
-    - `[ ]` **5.5.b What an independent read of the success criteria adds**
+    - `[x]` **5.5.b What an independent read of the success criteria adds**
         - In all six units whose walk was kept, the second read found a criterion unmet that the walk had passed. Three
           of those walks were by a session that had built nothing.
         - Three units kept no walk with a verdict on each criterion, and three had no such review.
 
-    - `[ ]` **5.5.c What review findings were worth**
+    - `[x]` **5.5.c What review findings were worth**
         - Of 100 findings of each kind, 91 on code and 77 on plans would have led to a wrong result or had left one
           open. The line between those two is not firm: second readers often drew it elsewhere.
         - Many plan reviews record the repair and not the finding. Those are left out as having no text.
@@ -825,7 +825,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
     - `[ ]` **5.5.d Whether a fresh reader can answer why something was done**
         - Any model calls its file names wait for the person's yes.
 
-    - `[ ]` **5.5.e What a planning fix check found, and whether the repair had caused it**
+    - `[x]` **5.5.e What a planning fix check found, and whether the repair had caused it**
         - 143 of 164 checks found something critical or major, and in 129 a repair had caused at least one of them.
           Later rounds did no better than first ones.
         - The causes were read twice. The first readers had been told to trust the record's own account before the saved
