@@ -1175,6 +1175,21 @@
 - _Files:_ `packages/arc-framework/src/lib/ci-check-runner.ts`, `packages/arc-framework/src/lib/ci-check-plumbing.ts`
 - _Captured during:_ the review of `landing-review-tests-by-reach`
 
+### `[ ]` **Say in a findings report that the merge waits for another review or an accepted stop**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `57b257ee`
+
+- _Observation:_ When a complete pass finds something critical or major on an Errand or a singleton, the merge waits for
+  another complete pass or an accepted stop, but publication does not. The report's Decisions block lists both as
+  choices beside `Recommended:` and never says that the merge needs one of them. A session read it as optional, told the
+  Owner that nothing more was owed, and learned otherwise only from `arc review resolve` with `errandAct: "merge"` after
+  the pull request was open. The fix check's report has the same gap.
+- _Approach:_ Where the lane's count leaves the bar unmet, have the block state that the change can be published now and
+  that its merge waits for one of the two. The response already carries what it needs, in
+  `payload.provisionalPassAssessment.laneOffer`.
+- _Captured during:_ `landing-review-tests-by-reach` (#1675)
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
