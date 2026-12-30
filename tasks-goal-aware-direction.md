@@ -631,8 +631,8 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
         - each entry that lists the old name exactly takes the new one, and the rest of its line stays
         - when the old name meant another unit (`readRenameResolution`), an open one or one that shipped later, nothing
           changes and `advisories` says so
-        - a resumed rename works that out from the listing it reads, as if the unit still had its old name, and finishes
-          the change, also when an older unit of that name has shipped
+        - a resumed rename asks that again and finishes the change, also when an older unit of that name has shipped and
+          the renamed one is open
         - the five states of 4.7.b each leave the rename standing
         - it makes the same number of this design's own reads with 10 and with 1,000 shipped units
 
@@ -778,8 +778,8 @@ own order in one of them.
           the current one, as it was in the sync (`prepareSyncMerge`, `reconcileSyncRecords`).
         - Build `test-first` (one behavior at a time):
             - a sync that only joins two copies reports nothing, also when each copy began the document on its own
-            - one that leaves a conflict open reports nothing, and settling it later is reported once, under the person
-              who did
+            - one that leaves a conflict open reports nothing, and a later settlement that changes the text is reported
+              once, under the person who made it
             - one that settled a conflict reports that alone
             - a save from a stale file reports what it brought, against the version it was written over
 
