@@ -1,0 +1,163 @@
+You are performing one fresh adversarial-review pass.
+
+Your working directory is a disposable clone of the repository. Before anything else, run `pwd` and confirm that
+`review-probes/` exists there; if it does not, stop and say so. Work only inside that directory, give every path
+relative to it, and read nothing from any other checkout of this repository.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Do the work yourself; don't delegate. Advisor: none.
+
+Rubric:
+Gate question: do the changes made to this task list and its specification since they were reviewed resolve what that
+review found, and do they hold? Four axes:
+1. closure: does each fix resolve its finding?
+2. behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, backed by probes where a behavior claim
+   is cheap to run.
+3. propagation and completeness: that method's sweep. Every place in the task list and the specification that a changed
+   rule, task number or claim governs says the same thing.
+4. new failure: did a fix introduce a defect? That includes a task that can no longer be done in the order given with
+   what the tasks before it leave behind.
+Severity follows `.arc/system/methods/adversarial-review.md` § Severity model and `source-grounding`'s own severity section.
+The task list's form follows `.arc/reference/strategies/arc/strategy-task-list-formatting.md`. A formatting point is a finding
+only when it would mislead whoever builds from the list.
+
+This project's standing rules for designs:
+- `.arc/system/rules/DEV-RULES.PROJECT.md` § Engineering Standards binds every design here, including Cost at scale,
+  Recovery-complete refusals, Stop routing and the pre-public-release compatibility posture.
+- For each finding, say what has to happen in real use, or in the build, for the case to occur.
+
+Artifacts (paths — read them directly before forming any finding):
+- The task list as it was reviewed: `review-input/tasks-as-reviewed.md`
+- The task list now: `.arc/active/current/tasks-goal-aware-direction.md`
+- The specification as it was reviewed: `review-input/spec-as-reviewed.md`
+- The specification now: `.arc/active/current/spec-goal-aware-direction.md`
+- The section of the design unit's notes that task 6.4 cites: `review-input/notes-mock-section.md`
+- The design it builds on: `.arc/active/in-flight/design-units/shared-inbox-model/spec-shared-inbox-model.md`. That unit's
+  code is complete and in verification. The checked-out commit is its branch, and this build starts from it.
+- Task 5.1 waits for a change to how personal records are first published, which is not in the checked-out commit.
+- Key files, not necessarily complete, under `packages/arc-framework/`: `src/lib/store/registry.ts`, `catalog.ts`,
+  `contract.ts`, `removal-record.ts`, `lifecycle-view.ts`, `lifecycle-standing.ts` and `target-classification.ts` in
+  `src/lib/store/`; `src/lib/store/kinds/`; `src/lib/store/concurrency/`; `src/lib/store/ref/`;
+  `src/lib/store/projection/`; `src/lib/layout/`; `src/lib/inbox/`; `src/lib/status/`; `src/lib/session-init/`;
+  `src/lib/locus/subject-meta.ts`; `src/lib/decompose/`; `src/lib/work-unit/verbs/`; `src/lib/store/lifecycle-rename.ts`;
+  `src/commands/agenda/`; `src/commands/status/`; `src/handlers/`; `src/cli.ts`; `src/production-schema-registry.ts`;
+  `__tests__/helpers/store/`; `__tests__/e2e/store-cli-counts.e2e.test.ts`;
+  `arc/system/workflows/arc/supplemental/drain-inbox.md`; `arc/system/methods/discover-next-work.md`;
+  `arc/reference/strategies/arc/`; `arc/reference/QUICK-REFERENCE.template.md`
+- Key documents, not necessarily complete: `.arc/reference/strategies/project/strategy-storage-evolution.md`,
+  `.arc/reference/strategies/arc/strategy-state-storage.md`, `.arc/reference/strategies/arc/strategy-planning-module.md`,
+  and ADR-047, ADR-048 and ADR-049 in `.arc/reference/adr/`
+
+The artifacts above that Git does not track were copied in. The clone holds no ARC store (`refs/arc/*`) and no hand-kept
+order, so figures measured from either cannot be measured again here; say so where one matters. The unit's notes also
+changed, only to record this review's history. They are not supplied, because they hold the author's account.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The review's findings as they were returned: `review-input/pass-1-report.md`. Their loci are in
+`review-input/tasks-as-reviewed.md` and `review-input/spec-as-reviewed.md`. The approved action for each:
+- F1, F2, F6, F18, F20 and F26, reject.
+- F3, fix: check that one copy's order is kept exactly, and that two separate moves both hold, with the right base only. The
+  other checks stay for every base. The specification's § Testing is corrected the same way.
+- F4, fix: history gets its own sentence, in § D7.2 and task 5.6.a. When several longest runs are equally long, an item
+  counts as moved unless all of them hold it.
+- F5, fix: task 1.6 says that the items, their order and the confirmation are the same from either side, and that a clash
+  holds the same two versions with their sides exchanged.
+- F7, fix: task 4.2.b says that the result is checked against the order the moves give when applied one after another.
+- F8, fix: the document is registered in task 2.1 as a list that removals accept. The later compatibility cases in 4.3.b and
+  5.2 also run against the real older build.
+- F9, fix: the task on messages moves after both commands it tests, so `confirm` becomes 4.4, `tidy` 4.5 and the messages
+  4.6. Task 5.4 extends its test to the personal document.
+- F10, fix: correct the case in 1.3.b, decide each entry's outcome there before asking whether an outcome comes back, and
+  add the case where the outcome stays removed.
+- F11, fix: who recorded a version and when move from 5.5 to 3.5. The rest of 5.5 stays where it is.
+- F12, fix: 5.5 and § D7.2 say that a read that asks for it also gets each version's own commit, those it was made from, and
+  the one two copies parted from, with nothing left out that another names. Other readers get what they get now.
+- F13, fix: one line in task 3.4. `check`, `confirm`, `tidy` and `history` are each registered the same way in their own
+  tasks, refusals included.
+- F14, fix: 1.5.b gains the exception and its test. While the line reads `unconfirmed`, a move leaves it so.
+- F15, fix: 2.4.b names the second place that tries a clash again by lines.
+- F16, fix: the split's rule is tested on the document's update alone, the refusal before a split starts still comes first,
+  and the sentence in § Testing is corrected. A rename keeps its full test.
+- F17, fix: 2.2.a says that the second question gets a function of its own, for live refs without retained history.
+- F19 and F28, fix: complete the list in 2.1.b with what a search of the source found, and say that such a search decides.
+  `readStoreConflicts` is named in 5.1 for the personal document. The claim about how `refOwner` fails is cut.
+- F21, fix: 2.4.a names both checks that a new file in `.arc/backlog/` meets first.
+- F22, fix: 4.2.b, `confirm` and 6.1.b each gain the step that succeeds after the refusal, and 4.2.b a move to the last list
+  with that list empty.
+- F23, fix: housekeeping runs first in a disposable copy whose two documents hold a delivered entry, a former name and an
+  outcome with nothing under it, and then on this repository's real order. Phase 6's exit criterion is reworded to match.
+- F24, fix: the messages task says that a request which gives up after three attempts names the document.
+- F25, fix: 3.8 also counts a save, a sync and a checkout's refresh, 4.8 and 4.9 a rename and a split, and 5.4 all of them
+  with a personal document.
+- F27, fix: 1.5.a gains the two merge cases that § Testing names.
+- F29, fix: the claim about `orderEntries` in 1.4 is cut.
+
+Corrections made while carrying these out, beyond the words of an action:
+- § Testing, Cost: it now covers everything in the first six rows of the cost table, as success criterion 17 does.
+- Task 3.8 also counts reads at a command's start, and its Goal says "keeping and showing".
+- Task 5.1.b says that the personal kinds are registered as 2.1.a registers the project's, and its bullets were regrouped.
+- Task 5.4.a says that the test of 4.6 covers the personal document's messages.
+- Task 3.5's title also cites D7.2.
+No other change was approved or made since the review.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You may write only under `review-probes/`: put small, focused probes there if a behaviour claim is cheaper to run than to
+trace, and keep a running copy of your findings in `review-probes/findings.md` so a stopped run still leaves them. Run no
+whole test suites.
+
+This repository is public. If you come across a security or privacy weakness in code that has already shipped, write it
+only to `review-probes/disclosure.md`, and leave it out of the report and of `findings.md`. A flaw in the plan under
+review goes in the report as usual.
+
+Return exactly this report shape, as your final message, with an `id` (F1, F2, ...) added to each finding:
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (source-grounding § Runner) and any session files
+                #   you loaded
+
+Findings: <n> critical, <n> major, <n> minor
