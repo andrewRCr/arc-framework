@@ -357,7 +357,7 @@ repository and for one that can merge.
     - The status read and the `hostReview` guidance are gone, which leaves the file about 860 bytes inside its read
       budget. The need for direction before dismissing a review or settling someone else's thread stays.
 
-### `[ ]` **5.3 The shared rules and reference — D8**
+### `[x]` **5.3 The shared rules and reference — D8**
 
 - _Goal:_ Every shipped text that describes who decides a merge, and when an approval is needed, says what the commands
   now do.
