@@ -26,8 +26,12 @@ export function withLastListLast(content: string, config: OutcomeListConfig): st
   return [...before, ...heads, ...entries].filter(text => text !== "").join(`${newline}${newline}`) + newline;
 }
 
-/** drop a heading's marks and name, keeping any comment beside them and everything below */
-function withoutHeading(text: string, name: string): string {
+/** drop a heading's marks and name, keeping any comment beside them and everything below
+ * @param text - a text that starts with the heading
+ * @param name - the heading's name
+ * @returns the rest, from its first line that is not blank
+ */
+export function withoutHeading(text: string, name: string): string {
   const at = maskComments(text).indexOf(name);
   return `${text.slice("##".length, at)}${text.slice(at + name.length)}`.replace(/^[ \t]+/u, "").replace(/^(?:[ \t]*\r?\n)+/u, "");
 }

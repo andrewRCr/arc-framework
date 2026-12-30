@@ -1,0 +1,149 @@
+/** the merge of two changed copies of a list whose headings are its items: what an item says and where it stands merge apart,
+ * so that a move in one copy and an edit in the other both hold */
+import type { TextConflictRecord } from "../conflict.js";
+import { BLANK_END, outcomeBlocks, type OutcomeListConfig } from "./entries.js";
+import { orderItems } from "./item-order.js";
+import { withoutHeading } from "./last-list.js";
+import { mergeLineText, type MergeTextInput, type MergeTextResult } from "./line-merge.js";
+import { entryConflict, mapConflicts } from "./merge-conflicts.js";
+import { LAST, OUTCOMES, readOutcomeDocument, TOP, type HeldItem, type OutcomeDocument } from "./outcome-document.js";
+
+/** the documents of one merge */
+interface Sides { readonly base: OutcomeDocument; readonly current: OutcomeDocument; readonly incoming: OutcomeDocument }
+/** what the merge makes of an item: its text, and the place it ends up in */
+interface ChosenItem { readonly bytes: string; readonly place: string }
+
+/** merge two changed copies of an outcome list, keeping the current side's version of an item or a line they clash over
+ * @param input - the base and the two copies
+ * @param config - the list's grammar
+ * @returns the merged document, its last list last, and the clashes. which copy is called current decides nothing but the
+ *   version of a clash that the document shows. when one copy alone differs from the base, the document is that copy.
+ * @throws when an item of the base or of a copy has no ID, or two of one kind share one
+ */
+export function mergeOutcomeText(input: MergeTextInput, config: OutcomeListConfig): MergeTextResult {
+  const sides = { base: readOutcomeDocument(input.base, config), current: readOutcomeDocument(input.current, config), incoming: readOutcomeDocument(input.incoming, config) };
+  const changed = threeWay(sides.base.content, sides.current.content, sides.incoming.content);
+  if (changed !== undefined) return { content: changed, conflicts: [] };
+  const conflicts: TextConflictRecord[] = [], chosen = chooseItems(sides, input, conflicts), order = orderBlocks(sides, chosen);
+  const top = mergeTexts(input, sides, ({ texts }) => texts.get(TOP) ?? ""), last = mergeLastText(input, sides, config, order.at(-1) !== LAST);
+  conflicts.push(...top.conflicts, ...last.conflicts);
+  const texts = new Map([...chosen].map(([key, { bytes }]) => [key, bytes]));
+  texts.set(TOP, top.content);
+  if (last.content !== undefined) texts.set(LAST, last.content);
+  return { content: joinBlocks(order.filter(key => texts.has(key)), texts, sides), conflicts };
+}
+
+/** take what one copy changed, or what both agree on
+ * @returns undefined when they changed it apart
+ */
+function threeWay<T>(base: T, current: T, incoming: T): T | undefined {
+  if (current === incoming || incoming === base) return current;
+  return current === base ? incoming : undefined;
+}
+
+/** choose each item's text and place. a removal wins over a move alone and gives way to an edit. */
+function chooseItems({ base, current, incoming }: Sides, input: MergeTextInput, conflicts: TextConflictRecord[]): Map<string, ChosenItem> {
+  const chosen = new Map<string, ChosenItem>();
+  for (const key of new Set([...base.items.keys(), ...current.items.keys(), ...incoming.items.keys()])) {
+    const original = base.items.get(key), left = current.items.get(key), right = incoming.items.get(key);
+    const apart = !sameText(left, right) && !sameText(left, original) && !sameText(right, original);
+    const item = apart ? left ?? right : sameText(left, original) ? right : left;
+    if (item === undefined) continue;
+    if (apart && left !== undefined && right !== undefined) conflicts.push(entryConflict(input, item.entry.id ?? "", original?.entry, left.entry, right.entry));
+    chosen.set(key, { bytes: item.entry.bytes, place: choosePlace(original, left, right) ?? item.place });
+  }
+  return withOutcomes(chosen, [current, incoming]);
+}
+
+/** bring back whole each outcome that one copy took out and an entry ends up under */
+function withOutcomes(chosen: ReadonlyMap<string, ChosenItem>, copies: readonly OutcomeDocument[]): Map<string, ChosenItem> {
+  const all = new Map(chosen);
+  for (const { place } of chosen.values()) {
+    const outcome = all.has(place) ? undefined : copies.map(({ items }) => items.get(place)).find(item => item !== undefined);
+    if (outcome !== undefined) all.set(place, { bytes: outcome.entry.bytes, place: OUTCOMES });
+  }
+  return all;
+}
+
+function sameText(one: HeldItem | undefined, other: HeldItem | undefined): boolean { return one?.entry.bytes === other?.entry.bytes; }
+
+/** choose the place that the copy which moved an item gave it. when both moved it apart, an outcome goes before none, the
+ * space above the first outcome before the last list, and of two outcomes the one with the smaller ID is taken. */
+function choosePlace(original: HeldItem | undefined, left: HeldItem | undefined, right: HeldItem | undefined): string | undefined {
+  if (left === undefined || right === undefined) return (left ?? right)?.place;
+  const rank = (place: string) => place === TOP ? 1 : place === LAST ? 2 : 0;
+  return threeWay(original?.place, left.place, right.place)
+    ?? [left.place, right.place].sort((one, other) => rank(one) - rank(other) || (one < other ? -1 : 1))[0];
+}
+
+/** put every block in its place: the outcomes in their one order, each with the entries that end up under it */
+function orderBlocks({ base, current, incoming }: Sides, chosen: ReadonlyMap<string, ChosenItem>): string[] {
+  const group = (place: string): string[] => {
+    const held = (items: ReadonlyMap<string, { readonly place: string }>) => [...items].flatMap(([key, item]) => item.place === place ? [key] : []);
+    return orderItems({ base: held(base.items), current: held(current.items), incoming: held(incoming.items), kept: new Set(held(chosen)) });
+  };
+  return [TOP, ...group(TOP), ...group(OUTCOMES).flatMap(outcome => [outcome, ...group(outcome)]), LAST, ...group(LAST)];
+}
+
+/** merge one text of the documents by lines, as every list merges the text around its entries, except that blank lines never
+ * clash: one stands where both copies left nothing else. the result has no blank line at its end. */
+function mergeTexts(input: MergeTextInput, sides: Sides, textOf: (side: OutcomeDocument) => string): MergeTextResult {
+  const written = (side: OutcomeDocument) => textOf(side) === "" ? "" : `${textOf(side)}${side.newline ?? "\n"}`;
+  const texts = { ...input, base: written(sides.base), current: written(sides.current), incoming: written(sides.incoming) };
+  const isBlank = (conflict: TextConflictRecord) => `${conflict.current.content}${conflict.incoming.content}`.trim() === "";
+  let { content, conflicts } = mergeLineText(texts);
+  if (conflicts.some(isBlank)) {
+    const blank = lineEnd(sides).slice(0, -1);
+    ({ content, conflicts } = mergeLineText({ ...texts, conflictMarkers: { length: 0,
+      render: ({ current, incoming }) => [...current.lines, ...incoming.lines].join("").trim() === "" ? [blank] : current.lines } }));
+  }
+  return { content: `${content}${content.endsWith("\n") ? "" : "\n"}`.replace(BLANK_END, ""), conflicts: conflicts.filter(conflict => !isBlank(conflict)) };
+}
+
+/** merge the last list's own text. its heading stays when that text, an entry or a clash over the text needs it, and goes or
+ * comes as one copy changed it otherwise. */
+function mergeLastText(input: MergeTextInput, sides: Sides, config: OutcomeListConfig, hasEntries: boolean): { content: string | undefined; conflicts: TextConflictRecord[] } {
+  const has = ({ texts }: OutcomeDocument) => texts.has(LAST);
+  if (![sides.base, sides.current, sides.incoming].some(has)) return { content: undefined, conflicts: [] };
+  // a document without the list stands in with the bare heading, so that only what is written below it can clash
+  const { content, conflicts } = mergeTexts(input, sides, ({ texts }) => texts.get(LAST) ?? `## ${config.lastList}`);
+  const stays = hasEntries || conflicts.length > 0 || withoutHeading(content, config.lastList) !== "" || threeWay(has(sides.base), has(sides.current), has(sides.incoming));
+  return { content: stays ? content : undefined, conflicts: inLastList(conflicts, input.base, config) };
+}
+
+/** place the clashes over the last list's text by the lines of the base as it was stored, whose last list may stand anywhere
+ * in it, or at its end when it has none */
+function inLastList(conflicts: TextConflictRecord[], base: string, config: OutcomeListConfig): TextConflictRecord[] {
+  const list = outcomeBlocks(base, config).find(({ kind }) => kind === "last-list");
+  if (list === undefined) {
+    const end = lineCount(base);
+    return conflicts.map(conflict => "baseVersion" in conflict ? { ...conflict, base: "", location: { kind: "hunk", start: end, end } } : conflict);
+  }
+  const first = lineCount(base.slice(0, list.start)), lines = lineCount(base.slice(list.start, list.end));
+  return mapConflicts(conflicts, line => first + Math.min(line, lines));
+}
+
+function lineCount(text: string): number { return text === "" ? 0 : text.replace(/\n$/u, "").split("\n").length; }
+
+/** write the blocks one after the other. the blank lines between two that all three documents have are those of the copy that
+ * changed them, and one blank line stands everywhere else. */
+function joinBlocks(blocks: readonly string[], texts: ReadonlyMap<string, string>, sides: Sides): string {
+  const { base, current, incoming } = sides, newline = lineEnd(sides);
+  const isKept = (key: string) => [base, current, incoming].every(side => side.items.has(key) || side.texts.has(key));
+  let content = "";
+  for (const [index, key] of blocks.entries()) {
+    const text = texts.get(key) ?? "", next = blocks[index + 1];
+    content += text;
+    if (next === undefined) return content + (threeWay(base.end, current.end, incoming.end) ?? newline);
+    const gap = isKept(key) && isKept(next) ? threeWay(base.gaps.get(key), current.gaps.get(key), incoming.gaps.get(key)) : undefined;
+    // only a text above the first item that says nothing goes without a line end
+    content += gap !== undefined && (text === "" || gap.includes("\n")) ? gap : text === "" ? "" : `${newline}${newline}`;
+  }
+  return content;
+}
+
+/** choose the line end for what the merge writes itself */
+function lineEnd({ base, current, incoming }: Sides): "\n" | "\r\n" {
+  return threeWay(base.newline, current.newline ?? base.newline, incoming.newline ?? base.newline)
+    ?? ([current.newline, incoming.newline].includes("\r\n") ? "\r\n" : "\n");
+}

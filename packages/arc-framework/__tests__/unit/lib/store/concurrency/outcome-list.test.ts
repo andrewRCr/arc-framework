@@ -2,10 +2,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { rejoinEntryList, splitEntryList, type ListEntry } from "../../../../../src/lib/store/concurrency/entries.js";
-import { mergeEntryText } from "../../../../../src/lib/store/concurrency/entry-merge.js";
 import { withLastListLast } from "../../../../../src/lib/store/concurrency/last-list.js";
 import { stampEntryIds } from "../../../../../src/lib/store/concurrency/stamp.js";
-import { keyedReference, OwnerIdentitySchema } from "../../../../../src/lib/store/identity.js";
 import { DIRECTION_CONFIG } from "../../../../../src/lib/store/kinds/entry-configs.js";
 
 const newlines = ["\n", "\r\n"];
@@ -100,12 +98,6 @@ it("takes an ID on an item that has none, as a bullet below the fields its list 
   const content = "## Goal\n\n- _Why here:_ First,\n  by far.\n\n- _Kind:_ `Fix`\n\n### One\n\nText.\n", draws = [0.25, 0.5];
   expect(stampEntryIds(content, DIRECTION_CONFIG, () => draws.shift() ?? 0))
     .toBe("## Goal\n\n- _Why here:_ First,\n  by far.\n- _Id:_ `40000000`\n\n- _Kind:_ `Fix`\n\n### One\n- _Id:_ `80000000`\n\nText.\n");
-});
-
-it("is not merged by the rules of the lists whose entries stand in sections", () => {
-  const record = keyedReference(OwnerIdentitySchema.parse({ type: "person", name: "owner" }), "personal/document", "list.md"), label = { actor: "someone", time: "2026-10-01T00:00:00Z" };
-  expect(() => mergeEntryText({ record, baseVersion: null, base: "", current: "", incoming: "", currentLabel: label, incomingLabel: label }, DIRECTION_CONFIG))
-    .toThrow("A list whose headings are its items cannot be merged yet");
 });
 
 describe("any document", () => {

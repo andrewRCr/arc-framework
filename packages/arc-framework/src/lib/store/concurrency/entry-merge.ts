@@ -5,26 +5,28 @@ import { entryFrame, type EntryFrame } from "./entry-frame.js";
 import { orderEntries } from "./entry-order.js";
 import { entrySection, retainEntrySections } from "./entry-sections.js";
 import { mergeLineText, relocateTextOffsets, type MergeTextInput, type MergeTextResult } from "./line-merge.js";
+import { entryConflict, mapConflicts } from "./merge-conflicts.js";
+import { mergeOutcomeText } from "./outcome-merge.js";
 
 function same(left: ListEntry | undefined,right: ListEntry | undefined): boolean {
   return left === undefined ? right === undefined : right !== undefined && left.bytes === right.bytes && left.section === right.section;
 }
 
-/** Merge identity-keyed entries, keeping the current side of a same-entry clash.
+/** Merge identity-keyed entries, keeping the current side of a same-entry clash. a list whose headings are its items merges by
+ * rules of its own, which keep its order.
  * @param input - Common base and labelled current and incoming documents.
  * @param config - Entry grammar and containing section names.
  * @returns The merged document and preserved whole-entry or prose conflicts.
- * @throws for an outcome list, whose order these rules would lose
  */
 export function mergeEntryText(input: MergeTextInput, config: EntryListConfig): MergeTextResult {
-  if (config.shape === "outcomes") throw new Error("A list whose headings are its items cannot be merged yet");
+  if (config.shape === "outcomes") return mergeOutcomeText(input,config);
   const base = entryFrame(input.base,config);
   const current = entryFrame(input.current,config);
   const incoming = entryFrame(input.incoming,config);
   const conflicts: TextConflictRecord[] = [];
   const selected = chooseEntries(base,current,incoming,input,conflicts);
   const prose = mergeLineText({...input,base:base.skeleton,current:current.skeleton,incoming:incoming.skeleton});
-  conflicts.push(...mapConflicts(prose.conflicts,base.lineOrigins));
+  conflicts.push(...mapConflicts(prose.conflicts,(line)=>base.lineOrigins[line] ?? base.lineOrigins.at(-1) ?? 0));
   const skeleton = retainEntrySections(prose.content,selected,[current,incoming,base]);
   const content = renderEntries(config,selected,base,current,incoming,skeleton,input,conflicts);
   return {content,conflicts};
@@ -48,22 +50,6 @@ function chooseEntries(base:EntryFrame,current:EntryFrame,incoming:EntryFrame,in
   }
   return chosen;
 }
-
-function entryConflict(input:MergeTextInput,id:string,base:ListEntry|undefined,current:ListEntry,incoming:ListEntry): TextConflictRecord {
-  return {record:input.record,location:{kind:"entry",id},base:base?.bytes ?? "",baseSection:base?.section ?? null,
-    current:{content:current.bytes,section:current.section,label:input.currentLabel},
-    incoming:{content:incoming.bytes,section:incoming.section,label:input.incomingLabel}};
-}
-
-function mapConflicts(conflicts:TextConflictRecord[],origins:readonly number[]): TextConflictRecord[] {
-  return conflicts.map((conflict)=> {
-    if (!("baseVersion" in conflict)) return conflict;
-    const {start,end} = conflict.location;
-    return {...conflict,location:{kind:"hunk",start:origins[start] ?? origins.at(-1) ?? 0,
-      end:end === start ? origins[start] ?? origins.at(-1) ?? 0 : (origins[end-1] ?? origins.at(-1) ?? 0)+1}};
-  });
-}
-
 
 function renderEntries(config:SectionListConfig,selected:Map<string,ListEntry>,base:EntryFrame,current:EntryFrame,incoming:EntryFrame,prose:string,input:MergeTextInput,conflicts:TextConflictRecord[]): string {
   const chunks: {position:number;bytes:string;order:number}[] = [];
