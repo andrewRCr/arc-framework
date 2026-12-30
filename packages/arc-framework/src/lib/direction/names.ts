@@ -33,6 +33,24 @@ export async function readNames(names: Iterable<string>, records: UnitRecords): 
   })));
 }
 
+/** find the units that no name given means: each that is running, in the order of their names, and how many are ready. a
+ * unit whose own name is not settled is in neither. it reads no task list. */
+export function findUnnamed(names: ReadonlySet<string>, records: UnitRecords): { readonly running: readonly string[]; readonly ready: number } {
+  const waits = waitsOf(records), running: string[] = [];
+  let ready = 0;
+  for (const unit of records.standing.entries) {
+    const { name } = unit.reference.owner, kind = names.has(name) ? undefined : stateKind(unit, waits);
+    if (kind === "ready") ready++;
+    else if (kind !== undefined && RUNNING.has(kind)) running.push(name);
+  }
+  return { running: running.sort(), ready };
+}
+
+const RUNNING: ReadonlySet<UnitState["kind"]> = new Set(["in-design", "building", "landing"]);
+
+/** say whether a unit in a state is running: started, not shipped, and neither paused nor parked */
+export function isRunning({ kind }: UnitState): boolean { return RUNNING.has(kind); }
+
 /** match a name by the rule that already chose the standing units: the open unit of that name, or else the latest shipped one */
 function matchNames({ entries, clashes, failClosedNames }: StandingLifecycleSelection): (name: string) => LifecycleEntry | UnsettledName {
   const units = new Map<string, LifecycleEntry>(entries.map(unit => [unit.reference.owner.name, unit]));

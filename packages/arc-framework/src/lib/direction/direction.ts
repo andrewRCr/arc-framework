@@ -1,0 +1,75 @@
+/** everything that a display of a project's order prints beside the document: labels, counts, states and flags */
+import type { RecordReference } from "../store/identity.js";
+import { DIRECTION_CONFIG } from "../store/kinds/entry-configs.js";
+import { writeEntryList, type ParsedEntryList, type ParsedListEntry } from "../store/kinds/entry-list.js";
+import { readOrderConfirmed } from "../store/kinds/order-confirmed.js";
+import { flagConflict, flagEntry, flagOutcome, flagUnconfirmed, flagUnnamedUnit } from "./flags.js";
+import { findUnnamed, isRunning, readNames, type NameReading, type UnitRecords, type UnsettledName } from "./names.js";
+import { readOrder, type OrderGroup, type PlacedItem } from "./order.js";
+import type { Direction, DirectionEntry, DirectionOutcome } from "./schema.js";
+
+/** a project's direction document, and what its flags and states come from */
+export interface DirectionInput extends UnitRecords {
+  /** the document, parsed by the grammar of direction documents */
+  readonly document: ParsedEntryList;
+  /** the records of each item's open conflicts, by the item's ID */
+  readonly conflicts: ReadonlyMap<string, readonly RecordReference[]>;
+  /** the date on the local calendar, as YYYY-MM-DD */
+  readonly today: string;
+}
+
+/** work out what every display of the order prints. it reads the task list of each unit that is building and named, and
+ * nothing else.
+ * @returns the readable order, or `absent` for a document that holds no item
+ */
+export async function workOutDirection(input: DirectionInput): Promise<Direction> {
+  const order = readOrder(input.document), entries = order.flatMap(group => group.entries.map(({ item }) => item));
+  if (order.length === 0) return { kind: "absent" };
+  const readings = await readNames(entries.filter(item => conflictsOf(item, input).length === 0).flatMap(namesOf), input);
+  // an entry in conflict still names its units, so none of them runs unseen
+  const unnamed = findUnnamed(new Set(entries.flatMap(namesOf)), input);
+  const orderConfirmed = readOrderConfirmed(writeEntryList(input.document), DIRECTION_CONFIG) ?? null;
+  return { kind: "readable", orderConfirmed, flags: orderConfirmed === "unconfirmed" ? [flagUnconfirmed()] : [],
+    groups: order.map(group => workOutGroup(group, readings, input)),
+    unnamed: { running: unnamed.running.map(name => ({ name, flags: [flagUnnamedUnit(name)] })), ready: unnamed.ready } };
+}
+
+type Readings = ReadonlyMap<string, NameReading>;
+type Group = Extract<Direction, { kind: "readable" }>["groups"][number];
+
+function namesOf({ work = [] }: ParsedListEntry): readonly string[] { return [...new Set(work)]; }
+
+function conflictsOf({ id }: ParsedListEntry, { conflicts }: DirectionInput): readonly RecordReference[] {
+  return id === undefined ? [] : conflicts.get(id) ?? [];
+}
+
+function workOutGroup({ outcome, entries }: OrderGroup, readings: Readings, input: DirectionInput): Group {
+  const read = entries.map(placed => workOutEntry(placed, readings, input));
+  const waiting = outcome !== null && read.some(({ running }) => running) ? "next" : "later";
+  const labelled = read.map(({ entry, running }): DirectionEntry => ({ ...entry, label: running === null ? null : running ? "now" : waiting }));
+  return { outcome: outcome === null ? null : workOutOutcome(outcome, labelled, input), entries: labelled };
+}
+
+/** an entry without its label, and whether it is running, which an entry in conflict does not say */
+function workOutEntry({ item, place }: PlacedItem, readings: Readings, input: DirectionInput): { entry: Omit<DirectionEntry, "label">; running: boolean | null } {
+  const names = namesOf(item), conflicts = conflictsOf(item, input), base = describeItem(item, place);
+  if (conflicts.length > 0) return { running: null, entry: { ...base, names: names.map(name => ({ name, state: null })), flags: [flagConflict(item, conflicts)] } };
+  const unsettled = new Map<string, UnsettledName>(), states: DirectionEntry["names"] = [];
+  for (const name of names) {
+    const reading = readings.get(name) ?? { unsettled: "unmatched" };
+    if ("unsettled" in reading) unsettled.set(name, reading.unsettled);
+    states.push({ name, state: "state" in reading ? reading.state : null });
+  }
+  const shipped = states.length > 0 && states.every(({ state }) => state?.kind === "shipped");
+  return { running: states.some(({ state }) => state !== null && isRunning(state)), entry: { ...base, names: states, flags: flagEntry(item, { unsettled, shipped }) } };
+}
+
+function workOutOutcome({ item, place }: PlacedItem, entries: readonly DirectionEntry[], input: DirectionInput): DirectionOutcome {
+  const conflicts = conflictsOf(item, input), count = (label: DirectionEntry["label"]): number => entries.filter(entry => entry.label === label).length;
+  return { ...describeItem(item, place), counts: { now: count("now"), next: count("next"), later: count("later") },
+    flags: conflicts.length > 0 ? [flagConflict(item, conflicts)] : flagOutcome(item, { entries: entries.length, today: input.today }) };
+}
+
+function describeItem({ id, version, title, fields }: ParsedListEntry, place: number): Pick<DirectionEntry, "id" | "version" | "place" | "title" | "fields"> {
+  return { id: id ?? null, version, place, title, fields };
+}

@@ -1,0 +1,62 @@
+/** what ARC can detect as wrong in a project's order, each with the command or the edit that puts it right */
+import { formatConflictToken } from "../status/conflict-token.js";
+import type { RecordReference } from "../store/identity.js";
+import type { ParsedListEntry } from "../store/kinds/entry-list.js";
+import type { UnsettledName } from "./names.js";
+import type { Flag } from "./schema.js";
+
+/** the project document's name in commands */
+const LIST = "project-direction";
+
+/** flag what is wrong with an outcome
+ * @param item - the outcome, not in conflict
+ * @param setting - how many entries stand beneath it, and the date on the local calendar as YYYY-MM-DD
+ */
+export function flagOutcome(item: ParsedListEntry, { entries, today }: { readonly entries: number; readonly today: string }): Flag[] {
+  const { fields: { By: by }, misplaced = [], version } = item, id = item.id ?? "<id>", found: Flag[] = [];
+  if (misplaced.length > 0) found.push(flagItem("work-on-outcome", item, "Put the work in an entry beneath the outcome."));
+  if (by !== undefined && by < today) found.push(flagItem("by-passed", item,
+    `Give the outcome a new date: arc entry edit ${id} --in ${LIST} --expected-version ${version} --by <date>.`));
+  if (entries === 0) found.push(flagItem("outcome-empty", item,
+    `Decide whether the outcome is done. If it is, remove it: arc entry remove ${id} --from ${LIST} --expected-version ${version} --as done --reason <why>.`));
+  return found;
+}
+
+/** flag what is wrong with an entry
+ * @param item - the entry, not in conflict
+ * @param setting - the names it gives that settle on no unit, and whether it names units and all of them have shipped
+ */
+export function flagEntry(item: ParsedListEntry, { unsettled, shipped }: { readonly unsettled: ReadonlyMap<string, UnsettledName>; readonly shipped: boolean }): Flag[] {
+  const names = [...unsettled].map(([name, reason]): Flag => ({ code: `name-${reason}`, about: { kind: "name", name },
+    remedy: { text: `See what the records show about the name: arc direction check ${name}.`, argv: ["arc", "direction", "check", name] } }));
+  const fields = [...new Set((item.misplaced ?? []).map(({ field }) => field))]
+    .map(field => flagItem("outcome-field-on-entry", item, `Put \`${field}\` on an outcome. It does nothing on an entry.`));
+  return [...shipped ? [flagItem("all-shipped", item, "Remove every entry whose work has all shipped: arc direction tidy.", ["arc", "direction", "tidy"])] : [],
+    ...names, ...fields];
+}
+
+/** flag an item in conflict, which is settled in the document's file as an entry of any other list is
+ * @param item - the outcome or the entry
+ * @param conflicts - the records of its open conflicts, at least one
+ */
+export function flagConflict(item: ParsedListEntry, conflicts: readonly RecordReference[]): Flag {
+  const tokens = conflicts.map(formatConflictToken), each = (command: string): string => tokens.map(token => `${command} ${token}`).join("; ");
+  return flagItem("conflict", item, `View both versions: ${each("arc status --conflicts")}. Edit the document's file to the text you want and delete the conflict markers, `
+    + `then run arc save and arc sync. If the file shows a notice instead of markers, run ${each("arc save --resolve")} in place of arc save.`,
+  ["arc", "status", "--conflicts", ...tokens.slice(0, 1)]);
+}
+
+/** flag a unit that is running in no entry */
+export function flagUnnamedUnit(name: string): Flag {
+  return { code: "unit-in-no-entry", about: { kind: "unit", name }, remedy: { text: `Add an entry that names the unit: arc route --to ${LIST}.` } };
+}
+
+/** flag an order that a merge left for a person to confirm */
+export function flagUnconfirmed(): Flag {
+  return { code: "order-unconfirmed", about: { kind: "order" },
+    remedy: { text: "Read the order with arc direction, then confirm it: arc direction confirm --expected-version <version>." } };
+}
+
+function flagItem(code: Flag["code"], { id }: ParsedListEntry, text: string, argv?: string[]): Flag {
+  return { code, about: { kind: "item", id: id ?? null }, remedy: { text, ...argv === undefined ? {} : { argv } } };
+}
