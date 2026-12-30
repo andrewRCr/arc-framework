@@ -31,12 +31,12 @@ GitHub shows for them.
     - `__tests__/helpers/stacked-delivery-github.ts` holds the scripted GitHub answers.
     - These cases stay as written. One that a later task would have to change is a finding, not an update.
 
-### `[ ]` **1.2 The host's verdict and what it decides — D1, D2**
+### `[x]` **1.2 The host's verdict and what it decides — D1, D2**
 
 - _Goal:_ ARC can ask whether the host would accept one exact merge, gets the answer in its own words, and turns it into
   one decision that only a verdict the host gave can make permissive.
 
-    - `[ ]` **1.2.a The port and its GitHub adapter**
+    - `[x]` **1.2.a The port and its GitHub adapter**
         - `scripts/review-gate/host-merge-verdict.ts` holds the six verdicts, `HostMergeReading` and
           `HostMergeVerdictPort`. `hosts/github/host-merge-verdict.ts` is the only file that names GitHub's states, and
           reads one pull request through `runGhRead`, up to three times while GitHub computes.
@@ -44,7 +44,7 @@ GitHub shows for them.
           branch is `target-mismatch` with the coordinates seen; without an expected branch, the reading reports it.
         - `hosts/github/merge-observation.ts` exports its read limit and pause, and changes in nothing else.
 
-    - `[ ]` **1.2.b `decideHostMerge`**
+    - `[x]` **1.2.b `decideHostMerge`**
         - In the same module: proceed, explain, reconcile, retry or stop. A draft with the lock off stops first, then a
           `rebase` the host cannot do, and only then does the verdict decide. Only `allowed` can proceed.
         - A conflict is a retry here; what a conflict asks for belongs to the step that reads it.
