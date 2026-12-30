@@ -576,10 +576,12 @@ reviewed diff names (A9).
 - **Routing** follows the known-failures process (§ 13): to that process's open intake while it is open, to its per-file
   Errand queue once it lands, and, once its verification Errand closes, to a personal § Errand capture that
   `project-manager.ARC` ranks and whose fix runs as an Errand. The capture carries the case, its runs and logs, and its
-  passing durations against its limit, and a known-failures entry cites it. Until the check counts time limits and marks
-  hangs (§ 13), a time limit leaves the nightly green unlisted, and an entry whose case passes three scheduled nightlies
-  in a row turns the nightly red as cleanup until the entry leaves, so the capture is what keeps an intermittent suspect
-  visible.
+  passing durations against its limit. Until the check counts time limits and marks hangs (§ 13), a time limit leaves
+  the nightly green unlisted, and an entry whose case passes at a single attempt in three scheduled nightlies running
+  turns the nightly red as cleanup until the entry leaves. So until then a known-failures entry cites the capture only
+  for a suspect with no passing sample on its platform among the runs read, which stops every night; an intermittent
+  suspect's capture alone keeps it visible, and its entry goes on with the change that makes the check count time
+  limits (A14).
 - **The reader** of the nightly suspects, once that verification Errand has closed, is the session running the inbox
   drain (`primary.ARC` by default). At each drain it runs the derivation script and reads the nightly check for new
   suspects, then writes their captures and list entries; naming the drain rather than a session keeps the duty through
@@ -651,8 +653,8 @@ is merged into this branch. This spec and build step 1 do not wait for them; ste
   a single attempt in all three is red as cleanup, each such night until its entries leave. The check reports time
   limits without counting them until its verification Errand's last change, which follows this change's landing; from
   then on an unlisted time limit is red. That same change sets how the list marks a hang and matches a time limit to it;
-  until then a suspected hang's entry is an ordinary entry, whose cause is its capture's ID, or `per-file` while a
-  queued Errand holds it.
+  until then a suspected hang that takes an entry (§ 10, A14) takes an ordinary one, whose cause is its capture's ID,
+  or `per-file` while a queued Errand holds it.
 - **The timing jobs** run `test:file`, write no shard record and have no list; a nightly is green only when both pass.
 - **Routing stages.** A hang goes to that change's intake while it is open, to its per-file Errand queue once it lands,
   and to a personal capture once its verification Errand closes (§ 10).
@@ -925,6 +927,9 @@ This change lands when:
 19. **The come-down list offers only what § 8.4 allows** (A13): the script's tests cover each condition of § 8.4's first
     item for a declaration, a default and a factor, among them a case the known-failures list hides, each lowering
     tested alone from the value the run leaves after its own raises, and the floors and ordered pairs.
+20. **Only a suspect that never passes is listed before time limits count** (A14): until the known-failures check counts
+    time limits, the list holds an entry citing its capture for each suspected hang with no passing sample on its
+    platform among the runs read, and none for a suspect that passed there, which its capture alone holds.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
@@ -977,3 +982,5 @@ the Linux leg's shard count.
   _Supersedes:_ none. _Trigger:_ 6.3 door. _Work:_ 5.R4. _Revalidated:_ pending → 5.6.
 - **A13** — 2026-12-28 — design: what could come down. _Supersedes:_ § 1.6 ¶3, § 1.8 ¶4, § 6 ¶1, ¶4, § 8.3 ¶8, § 8.4 ¶2,
   § 8.6 ¶1, § 12 ¶8, § 13 ¶3, § Stated limits ¶4. _Trigger:_ 6.3 door. _Work:_ 6.3.R. _Revalidated:_ pending → 6.6.
+- **A14** — 2026-12-30 — design: until the check counts time limits, only a suspected hang with no pass takes an
+  entry. _Supersedes:_ § 10 ¶2. _Trigger:_ 5.5.c door. _Work:_ 5.R6. _Revalidated:_ pending → 5.6.
