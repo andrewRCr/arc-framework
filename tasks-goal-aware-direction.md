@@ -49,29 +49,20 @@ random-merge test passes, and every other entry list merges byte for byte as it 
 - _Goal:_ Two changed copies keep every edit and lose no item, and a clash over one item's text is a conflict in that
   item alone.
 
-- _Approach:_ `mergeEntryText` picks the new merge from the configuration's form, so all six of its callers get it. The
-  other lists keep the path they have.
-
     - `[ ]` **1.3.a Text and removals**
-        - Build `test-first` (one behavior at a time):
-            - a move in one copy and an edit in the other both hold
-            - different edits of one item keep both versions as a conflict in that item
-            - a removal wins over a move alone, and an edit survives a removal
-            - text that belongs to no item merges by lines, as in every list
+        - `mergeEntryText` hands this form to `mergeOutcomeText`, which works on a document taken apart by
+          `readOutcomeDocument`. An outcome and an entry with one ID stay two items.
+        - Blank lines never clash. The last list's heading stays while an entry, its own text or a clash over that text
+          needs it, and otherwise goes or comes as one copy changed it.
 
     - `[ ]` **1.3.b An outcome that comes back**
-        - Which outcome each entry ends up under is decided first, by § D2.2. Where it stands there is 1.4's.
-        - Build `test-first` (one behavior at a time):
-            - one copy removes an outcome and the other edits it: it returns whole, with its ID, reason, date and test
-            - one copy removes it with its entries, and the other adds one or edits one there: it returns the same way
-            - one copy turns it into an entry, which has a new ID by 1.2, and the other adds an entry under it: it
-              returns, and both entries are there
-            - entries that the removal moved elsewhere stay there, unless the other copy moved them too, and an outcome
-              that nobody edited and nothing ends up under stays removed
+        - Each entry's outcome is chosen first, and an outcome that an entry then needs is taken whole from the copy that
+          still has it.
 
     - `[ ]` **1.3.c Every other list, unchanged**
-        - The existing merge tests hold as they are. A comparison over the other lists' fixtures shows the same bytes
-          before and after.
+        - `entryConflict` and `mapConflicts` moved to `merge-conflicts.ts`, which both merges use. For one run the merge
+          also ran as it was before on every input of another list, over the unit suites, the store suites that merge,
+          and random merges for each configuration, and nothing differed.
 
 ### `[ ]` **1.4 Merge where items stand — D2.2**
 
