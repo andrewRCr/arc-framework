@@ -600,11 +600,11 @@ area and any wait.
         - An entry added on an older build before this lands arrives without a sentence. Those get theirs with 6.4.c.
 
     - `[x]` **6.4.c Hand over to the shipped rules**
-        - Delete the working-memory entry `a84df9d5`, on the Owner's word.
-        - Add one project inbox entry for each of the two outcomes that show only in use, each waiting for a date. The
-          first date is a month after reviews start coming due. The second is when every live checkout should have
-          merged this, and its entry says to check that first. Queue both on the Owner's word, so that the queue's offer
-          brings each one up once its date has passed.
+        - The working-memory entry `a84df9d5` is deleted. The maintainers' shared rules hold its text until every
+          checkout has this unit.
+        - Two project inbox entries are queued, each waiting for its date: `8708da93` checks that reviews keep up,
+          from 2027-04-30, and `fe214eaf` checks a triage beside Errand starts and closes, from 2027-01-15.
+        - Done before the reviews rather than just before the merge, since two success criteria rest on it.
 
 ### `[x]` **6.5 No old term is left** — validate exit criterion at segment scope
 
