@@ -93,8 +93,8 @@ random-merge test passes, and every other entry list merges byte for byte as it 
 
 ### `[ ]` **1.4 Merge where items stand — D2.2**
 
-- _Goal:_ When each copy moved a different item, both moves hold whenever an item that neither moved stands between
-  them, and the result is the same whichever copy is called current.
+- _Goal:_ When a merge has the right base and each copy moved a different item, both moves hold whenever an item that
+  neither moved stands between them. With any base, the order is the same whichever copy is called current.
 
 - _Context:_ `orderEntries` stays for the other lists.
 
@@ -270,7 +270,7 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
 
     - `[ ]` **2.4.b A save that clashes**
         - `mergeCheckoutBase` tries a clash again by lines. For this list it does not, and shows the conflict in the
-          file. Nor does `mergeCandidate`, which compares the bases a save may have had.
+          file.
         - Build `test-first` (one behavior at a time):
             - a stale save that moves an entry another save edited keeps both
             - a second save from an editor that was never reloaded, with an entry in conflict, shows the conflict
@@ -380,9 +380,8 @@ shows every entry with its state, label and flags, and a session started on a na
       settles it.
     - `--json` returns the block's `direction`, and whether the order is due to be confirmed and why: 30 days or more
       since the date, `unconfirmed`, or no date.
-    - The command, its help, its schema and its place in the command inventory are registered as `arc entry` is. The
-      tasks that build `check`, `confirm`, `tidy` and `history` each register theirs the same way, with every result and
-      refusal in `--json`.
+    - The command, its help, its schema and its place in the command inventory are registered as `arc entry` is, with
+      every result and refusal in `--json`.
 
 ### `[ ]` **3.5 Say what the records show about a name — D5.6, D7.2**
 
@@ -403,6 +402,8 @@ shows every entry with its state, label and flags, and a session started on a na
             - two open holders are each listed with a UID
             - a unit whose record cannot be read gives the failure and its repair
             - a name that two retired units once had, or records held in part, offers no edit
+        - `arc direction check` is registered in every place `arc direction` is, with every result and refusal in
+          `--json`.
 
     - `[ ]` **3.5.c Where a split sent the work**
         - A retired unit's destinations are read from its cut map's history, since its lineage lists only the units the
@@ -547,6 +548,8 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
 
 - _Goal:_ `Order confirmed` takes a day by command only for the exact order the person was shown.
 
+    - `arc direction confirm` is registered in every place `arc direction` is, with every result and refusal in
+      `--json`.
     - Build `test-first` (one behavior at a time):
         - `arc direction confirm` at the current version writes the day and changes nothing else
         - it refuses when the document has changed, says to read the order again, and does not go again by itself. With
@@ -573,7 +576,8 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
             - it is recorded as `done`, with the names, and a list too long for the reason says how many more
             - an outcome never goes, and an entry with no name never goes
             - `Order confirmed` stays as it was
-        - `arc direction tidy` prints what it removed, and what it left with the reason.
+        - `arc direction tidy` prints what it removed, and what it left with the reason. It is registered in every place
+          `arc direction` is, with every result and refusal in `--json`.
 
 ### `[ ]` **4.6 Point every other command to one that works — D5.2, D5.3**
 
@@ -584,7 +588,8 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
     - A message about this list or an entry of it names `arc direction` where the shared ones name `arc inbox`, the
       warning that a list is filling up among them.
     - A request that gives up after three attempts names the document, says that nothing was written and says to run it
-      again. `recordsKeptChanging` says only "the records" today.
+      again. `recordsKeptChanging` says only "the records" today. A test forces three collisions and finds nothing
+      written. It then runs the same request again and finds the change made once.
     - A test takes every command that a flag, a refusal or a printed line can name, and finds that the CLI accepts it.
 
 ### `[ ]` **4.7 A landing removes the entry it completes — D6.1, D6.2, D6.5**
@@ -634,6 +639,7 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
             - a name already on the line is not repeated, and a cohort's document is not added
             - the origin's name fitting no unit afterwards is no doubt, and another open holder of it is. The second is
               tested on the document's update alone, because a split still refuses two open holders before it starts
+              (`acquireDecomposeOrigin`)
 
     - `[ ]` **4.9.b The preview**
         - Both previews show each entry's title, its `Work` before and after, and any destination not added.
@@ -672,9 +678,12 @@ own order in one of them.
         - `user-vector/direction` and its conflict record take the ref `refs/arc/user/<id>/direction`, outside the state
           token, and are registered as 2.1.a registers the project's. The test of 2.1.b over every registered family
           now covers it.
-        - `readProjectionEditRights` gives it to its owner alone, and `readStoreConflicts` reads its conflicts under
-          that person's identity alone. It gets a layout address at `.arc/user/<identity>/DIRECTION.USER.md`. The
-          Markdown checks leave it out, as they do that person's other files (`isMarkdownPathExcluded`).
+        - `readProjectionEditRights` gives it to its owner alone. It gets a layout address at
+          `.arc/user/<identity>/DIRECTION.USER.md`. The Markdown checks leave it out, as they do that person's other
+          files (`isMarkdownPathExcluded`).
+        - Every check that limits or refuses `personal` or `claims` records by name asks the family's `scope` in
+          `FAMILY_REGISTRY` instead, so it covers this one. A test opens one of its conflicts by token with no identity
+          set, is told to set one, does so and reads the conflict.
         - The checkout's own record of what it holds takes the second tip, and a save or a refresh of one document
           leaves the other alone.
         - The template's title and note are those of § D1.2.
@@ -730,10 +739,12 @@ own order in one of them.
 - _Goal:_ A reader of a record's history can say which versions each one was made from, and where two copies parted.
 
     - A read that asks for it also gets each version's own commit and those it was made from, and for one made from two
-      copies the version they parted from. It leaves out nothing that another version names. Every other reader gets
-      what it gets now (`historyDetails`).
+      copies the version they parted from, or that there is none. It leaves out nothing that another version names.
+      Every other reader gets what it gets now (`historyDetails`).
     - Build `test-first` (one behavior at a time):
         - a version made from one other names it, and one a sync made from two copies names both and where they parted
+        - two copies that each began the document parted from none, and a failed read is not taken for that
+          (`syncRefMergeBase`)
         - a merge that changed nothing is there when a later version was made from it
         - the search for a stale file's base still stops as early as it did
 
@@ -752,15 +763,16 @@ own order in one of them.
 
     - `[ ]` **5.6.b What a sync settled**
         - A version made from two copies is compared with what the merge gives for them and the version they parted
-          from.
+          from, or an empty document when there is none.
         - Build `test-first` (one behavior at a time):
-            - a sync that only joins two copies reports nothing
+            - a sync that only joins two copies reports nothing, also when each copy began the document on its own
             - one that settled a conflict reports that alone
             - a save from a stale file reports what it brought, against the version it was written over
 
     - `[ ]` **5.6.c The command**
         - `arc direction history` covers the document, or one item by ID, newest first, with `--personal` and `--json`.
-          It finds an item that has left.
+          It finds an item that has left. It is registered in every place `arc direction` is, with every result and
+          refusal in `--json`.
 
 ## **Phase 6:** Housekeeping, shipped text and this repository's order
 
@@ -843,7 +855,8 @@ the third. A run over this repository's own order then leaves nothing in it that
 
     - The copy is a disposable clone with a store of its own. Its entries are written after the landing and the rename
       they need, since ARC would otherwise have updated them already.
-    - Run `arc check segment`, and record both runs and their results. The maintainer answers each run's one ask.
+    - Run `arc check segment`, and record both runs and their results. The maintainer answers what each run asks, which
+      is one ask in the copy and may be none after it.
 
 ## **Phase 7:** Verification
 
@@ -865,11 +878,12 @@ the third. A run over this repository's own order then leaves nothing in it that
 - `[ ]` A session start in a design unit's checkout names the entry the unit serves, or says none does, when the project
   has a direction document. It never stops an automatic start.
 
-- `[ ]` Two copies that each move a different entry merge with both moves whenever an item that neither moved stands
-  between them, and the order then reads `unconfirmed`.
+- `[ ]` Two copies that each move a different entry merge with both moves, when the merge has the version they parted
+  from and an item that neither moved stands between them. The order then reads `unconfirmed`.
 
-- `[ ]` No random merge loses an item, depends on which copy is current, leaves an order that differs from both copies
-  unmarked, or leaves a date over an order or an item its own copy did not hold.
+- `[ ]` No random merge loses an item, lets which copy is current decide the items, their order or the confirmation,
+  leaves an order that differs from both copies unmarked, or leaves a date over an order or an item its own copy did not
+  hold.
 
 - `[ ]` An outcome that a merge brings back keeps its ID, reason, date and test.
 
@@ -899,8 +913,8 @@ the third. A run over this repository's own order then leaves nothing in it that
 - `[ ]` An item's history reports each change once, with its date and author, and a sync that only joins two copies
   reports none.
 
-- `[ ]` The reads this design adds do not grow with finished work at a command's start, in a checkout's refresh, in
-  `arc status --project`, at either kind of session start, or in a landing, a rename or a split.
+- `[ ]` The reads this design adds do not grow with finished work at a command's start, in a save, in a sync, in a
+  checkout's refresh, in `arc status --project`, at either kind of session start, or in a landing, a rename or a split.
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
