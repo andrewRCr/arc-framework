@@ -491,11 +491,10 @@ there is no round cap. The primary recommends, and the Owner decides:
   whatever follows. Recommend declining only on the fixes' own merits: minor-only repairs, or an accepted re-entry or
   pending rewrite that will supersede them. Propose the fix check and the successor decision together as separate asks.
 - Later rounds: recommend another round whenever the last round's approved fixes include a verified material finding;
-  recommend stopping only on those same merits, where review-model stops repairs of a cause
-  ([recurrence][review-model-recurrence], [a cut-back][review-model-successor-passes]), or where the round only found
-  the next missing member of a list a stated rule governs. Fix that by naming the rule as what decides membership, or by
-  completing the list from a search for everything the rule covers, and recommend stopping the rounds. Tags inform the
-  recommendation without changing materiality.
+  recommend stopping only on those same merits, or where the round only found the next missing member of a list a stated
+  rule governs. Fix that by naming the rule as what decides membership, or by completing the list from a search for
+  everything the rule covers, and recommend stopping the rounds. Tags inform the recommendation without changing
+  materiality.
 
 A following pass, approved or under the cap, is never a reason to decline. Fix-check rounds converge before the
 successor pass launches. Whether a complete pass follows them is the successor-pass recommendation above, never their
@@ -719,5 +718,4 @@ the same source verification, disposition, and exit-gate rules as a standard pas
 [one-ask]: review-triage.md#one-ask-for-a-look
 [review-model-trend]: review-model.md#trend
 [review-model-shared-causes]: review-model.md#shared-causes
-[review-model-recurrence]: review-model.md#recurrence
 [review-model-successor-passes]: review-model.md#successor-passes
