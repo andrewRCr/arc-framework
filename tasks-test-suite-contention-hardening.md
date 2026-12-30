@@ -709,7 +709,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29
 
-    - `[ ]` **5.5.a Locate every case at the head**
+    - `[x]` **5.5.a Locate every case at the head**
         - The locating run is `52632778017`, a whole-suite `full-portability.yml` dispatch at `c538e6679b`, after the
           base merge `add563b3c9` and 5.R5. Its 138,309 rows map to their declarations at that head, and the 5,897 it
           leaves listed are nearly all in the families 5.5.b reads as one each (`notes-test-suite-contention-hardening.md`
