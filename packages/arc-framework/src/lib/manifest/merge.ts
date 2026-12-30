@@ -51,17 +51,17 @@ export async function mergeFileContents(
   updated: string,
 ): Promise<ContentMergeResult> {
   // where Git converted the file's line endings after its base was stored, every line would differ. it converts all of
-  // them, so a file that mixes endings is merged as it stands.
+  // them, so an edited file that mixes endings is merged as it stands.
   const converted = current.includes("\r\n") && !/(?<!\r)\n/u.test(current);
-  const [local, start, incoming] = [converted ? toLf(current) : current, toLf(base), toLf(updated)];
+  const [text, start, incoming] = [toLf(current), toLf(base), toLf(updated)];
 
   // fast path: both sides identical (same change, or neither changed)
-  if (local === incoming) {
+  if (text === incoming) {
     return { content: current, status: "unchanged" };
   }
 
   // fast path: no adopter changes — take the new framework version
-  if (start === local) {
+  if (start === text) {
     return { content: updated, status: "clean" };
   }
 
@@ -71,7 +71,7 @@ export async function mergeFileContents(
   }
 
   // general case: both sides changed differently — delegate to git merge-file
-  const { content, hasConflicts } = await merge(local, start, incoming);
+  const { content, hasConflicts } = await merge(converted ? text : current, start, incoming);
   return {
     content: converted ? content.replaceAll("\n", "\r\n") : content,
     status: hasConflicts ? "conflict" : "clean",

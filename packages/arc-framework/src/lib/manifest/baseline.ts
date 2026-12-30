@@ -14,7 +14,7 @@
 
 import { readConfigurableCopy, renderTemplate, type RenderContext } from "./apply.js";
 import type { FileChangePlan, PlannedMerge } from "./plan.js";
-import { findRecordedText, toLf } from "./recorded-text.js";
+import { findRecordedText, previousTextKey, toLf } from "./recorded-text.js";
 import { UserFacingError } from "../errors.js";
 import type { ReadFileFn } from "../template/index.js";
 import type { Manifest } from "../types.js";
@@ -28,8 +28,8 @@ export interface BaselineReads {
 /** corrections to the stored baselines, and the customized files left with none */
 export interface MissingBaselineResolution {
   /**
-   * baselines keyed by output path, to assign over the pristine store before planning again. undefined clears a stored
-   * text that the manifest does not record.
+   * entries to assign over the pristine store before planning again: each corrected baseline by output path, and the
+   * stored text it displaces as the file's earlier one. undefined clears a stored text that the manifest does not record.
    */
   recovered: Record<string, string | undefined>;
   /** output paths whose upstream changes a merge would drop */
@@ -65,7 +65,13 @@ export async function resolveMissingBaselines(
       renderCtx.tokens, renderCtx.config, renderCtx.configKeyOverrides,
       reads.readFile,
     ));
-    if (baseline !== entry.pristineContent) resolution.recovered[entry.outputPath] = baseline;
+    if (baseline !== entry.pristineContent) {
+      resolution.recovered[entry.outputPath] = baseline;
+      // the displaced text is the right base again if Git takes the manifest back to it
+      if (baseline !== undefined && entry.pristineContent !== undefined) {
+        resolution.recovered[previousTextKey(entry.outputPath)] = entry.pristineContent;
+      }
+    }
     if (edited) resolution.edits.push(entry.outputPath);
   }
   return resolution;

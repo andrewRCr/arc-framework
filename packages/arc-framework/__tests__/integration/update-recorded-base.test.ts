@@ -108,6 +108,19 @@ describe("an update undone where Git writes Windows line endings", () => {
     expect(await p.read()).toBe(crlf(rules("one", "two")));
   });
 
+  it.each([
+    { name: "only the line that changes", current: rules("one", "one").replace("Last: one\n", "Last: one\r\n") },
+    { name: "every line but one", current: crlf(rules("one", "one")).replace("middle\r\n", "middle\n") },
+  ])("takes the new text of an unedited file with Windows endings on $name", async ({ current }) => {
+    for (const stored of [rules("one", "one"), "not the installed text\n"]) {
+      const p = await project(rules("one", "one"), current);
+      await p.store(stored);
+
+      expect(await p.update(rules("one", "two"))).toMatchObject({ updated: 1, conflicts: [] });
+      expect(await p.read()).toBe(rules("one", "two"));
+    }
+  });
+
   it("changes only its own line in a file with mixed endings", async () => {
     const mixed = rules("ours", "one").replace("First: ours\n", "First: ours\r\n");
     const p = await project(rules("one", "one"), mixed);
@@ -178,6 +191,20 @@ describe("a checkout whose stored base is older than the update it pulled", () =
     expect(await p.update(installed)).toMatchObject({ unchanged: 1, conflicts: [], pristineRebuilt: [] });
     expect(await p.read()).toBe(rules("ours", "two"));
     expect((await readPristineStore(p.cwd))[PATH]).toBe(installed);
+  });
+
+  it("still has the older base once Git takes the pulled update away again", async () => {
+    const p = await project(stale, rules("ours", "one"));
+    const older = await readPristineStore(p.cwd);
+    await p.update(installed);
+    await commitAll(p.cwd);
+    await writePristineStore(p.cwd, older);
+    expect(await p.update(installed)).toMatchObject({ updated: 0, unchanged: 1 });
+
+    await makeGitExec(p.cwd)("git", ["checkout", "HEAD~1", "--", ".arc"], { cwd: p.cwd });
+    await commitAll(p.cwd);
+    expect(await p.update(installed)).toMatchObject({ updated: 1, conflicts: [] });
+    expect(await p.read()).toBe(rules("ours", "two"));
   });
 });
 

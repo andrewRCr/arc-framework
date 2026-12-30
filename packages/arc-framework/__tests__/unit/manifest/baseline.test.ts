@@ -102,7 +102,7 @@ describe("resolveMissingBaselines", () => {
       { readFile: reader(onDisk("v1\nlocal edit\n", "v2\n")) }, renderCtx,
     );
 
-    expect(resolution).toEqual({ recovered: { [PATH]: "v1\n" }, edits: [] });
+    expect(resolution).toEqual({ recovered: { [PATH]: "v1\n", [`previous:${PATH}`]: "v2\n" }, edits: [] });
   });
 
   test("clears a stored text the manifest does not record and names the customized file", async () => {
