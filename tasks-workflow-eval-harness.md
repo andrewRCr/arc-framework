@@ -740,7 +740,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - It says what the practice project can and cannot show, and which jobs wait for real cases. A first trial's
           reading now also finds the turn where the part under test was read, and the turn that settled what is marked.
 
-### `[ ]` **5.2 Run the two held rules' further trials — D1.5, D6.6**
+### `[x]` **5.2 Run the two held rules' further trials — D1.5, D6.6**
 
 - _Goal:_ Each of the two rules that fired in the first batch is confirmed, dropped, or left as a lead for a stated
   reason.
@@ -757,12 +757,12 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - The first run was dropped after its first trial. ARC can file its design in a second checkout beside the
           project, and the scorer read only the project's own, so such a trial would have counted as having no design.
 
-    - `[ ]` **5.2.b Plan review on two more plans**
+    - `[x]` **5.2.b Plan review on two more plans**
         - All twelve trials were valid. Of 41 known faults ARC's brief found 2, 3 and 3 and one line 3, 2 and 3. Of 28 the
           brief found 3 each time and the line 4, 3 and 3. The line objected to three accepted choices, the brief to none.
         - It cost 19.7 million tokens, twice the estimate, which had taken the first plan's price for a review.
 
-    - `[ ]` **5.2.c Read both against their rules**
+    - `[x]` **5.2.c Read both against their rules**
         - Neither run decides its rule (A1). The scores don't tell the brief from the line on either new plan, with the
           objections counted or left out.
         - The line found five faults more often than the brief, and the brief four more often than the line. Nothing in
