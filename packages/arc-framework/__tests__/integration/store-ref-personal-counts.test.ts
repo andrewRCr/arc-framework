@@ -9,9 +9,10 @@ import { makeCapturingSyncOutput } from "../helpers/sync-output.js";
 import { identity, personal, projectId, provenance } from "../helpers/store/remote-move.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { clearPersonalAnswer, seedPersonalAnswer } from "../helpers/store/personal-answer.js";
+import { selectPersonal } from "../helpers/store/personal-publication.js";
 import { success } from "../helpers/store/suite-tools.js";
 
-it("counts Git starts for changed, current and kept state during sync", async () => {
+it("counts Git starts for changed, unanswered, current and kept state during sync", async () => {
   const { a, origin } = await refSyncFixture();
   const commonDir = (await readStoreGitDirectories(a.ports)).commonDir;
   await clearPersonalAnswer(commonDir);
@@ -24,6 +25,8 @@ it("counts Git starts for changed, current and kept state during sync", async ()
   try {
     process.chdir(a.root);
     const changed = await countSync(a, "changed");
+    const waiting = await countSync(a, "waiting");
+    const asked = await countSync(a, "asked");
     await seedPersonalAnswer(a.root, commonDir, "andrew", origin);
     success(await a.store.push());
     const saved = success(await a.store.read({ reference: personal }));
@@ -33,6 +36,9 @@ it("counts Git starts for changed, current and kept state during sync", async ()
     const kept = await countSync(a, "kept");
     expect(changed.length).toBeGreaterThan(0);
     expect(current.length).toBeGreaterThan(0);
+    expect(waiting.length).toBeGreaterThan(0);
+    // a question that is put off reads the address it names, and nothing more
+    expect(asked.length - waiting.length).toBeLessThanOrEqual(5);
     // reading the answer and the changed refs is all that a kept change adds
     expect(kept.length - current.length).toBeLessThanOrEqual(4);
     expect(kept.some(args => args.includes("get-url") && args.includes("--push"))).toBe(false);
@@ -48,7 +54,8 @@ async function countSync(a: Awaited<ReturnType<typeof refSyncFixture>>["a"], pha
   vi.stubEnv("GIT_TRACE2_EVENT", trace);
   vi.stubEnv("GIT_TRACE2_PARENT_SID", undefined);
   try {
-    await handleSync({}, makeCapturingSyncOutput().output, makeInteractionContext({ noInput: phase === "changed" }), a.store);
+    await handleSync({}, makeCapturingSyncOutput().output, makeInteractionContext({ noInput: phase === "changed" || phase === "waiting" }), a.store,
+      { renderer: selectPersonal("not-now") });
     expect(process.exitCode ?? 0).toBe(0);
   } finally {
     vi.unstubAllEnvs();

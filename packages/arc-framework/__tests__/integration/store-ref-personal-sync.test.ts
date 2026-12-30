@@ -104,6 +104,20 @@ it.each(["publish", "keep"] as const)("goes on with project state when the %s an
   expect(await runStorePersonal(h.a.ports, { choice: "keep" })).toMatchObject({ status: "refused", refusal: { remedy: { text: saved } } });
 }, personalTimeout);
 
+it.each(["publish", "keep"] as const)("goes on when the identity stops being valid before the %s answer", async choice => {
+  const h = await personalFixture();
+  await writeMixedBatch(h.a.store);
+  const { output, stderr } = makeCapturingSyncOutput();
+  const input = { store: h.a.store, cwd: h.a.root, context: makeInteractionContext(), output };
+  const result = await runStateLeg(input, { renderer: selectPersonal(choice, async () => { await h.a.git(["config", "arc.identity", "New Name"]); }) });
+  expect(stderr.filter(line => line.startsWith("warn: The answer was not saved: "))).toHaveLength(1);
+  expect(result).toMatchObject({ failed: true, state: { push: { action: "push", result: "failed" } } });
+  expect(await h.remoteTips()).toBe("");
+  await h.a.git(["config", "arc.identity", "andrew"]);
+  const next = await runStateLeg(input, { renderer: selectPersonal("not-now") });
+  expect(next).toMatchObject({ failed: false, state: { push: { result: "success", personalHeld: { reason: "unanswered" } } } });
+}, personalTimeout);
+
 it("reports the hold in non-interactive text, JSON and the summary with exit zero", async () => {
   const h = await personalFixture();
   await writeMixedBatch(h.a.store);

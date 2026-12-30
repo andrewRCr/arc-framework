@@ -11,6 +11,7 @@ it("normalizes network credentials, queries and relative addresses", () => {
   expect(normalizePersonalAddress("https://me:token@example.test:8443/repo?auth=/data", cwd)).toBe("https://example.test:8443/repo");
   expect(normalizePersonalAddress("https://me:token@example.test?auth=/data", cwd)).toBe("https://example.test");
   expect(normalizePersonalAddress("https://example.test/repo?auth=token#part", cwd)).toBe("https://example.test/repo#part");
+  expect(normalizePersonalAddress("file:///srv/state?one", cwd)).toBe("file:///srv/state?one");
   expect(normalizePersonalAddress("person@example.test:repo", cwd)).toBe("example.test:repo");
   expect(normalizePersonalAddress("../repo", cwd)).toBe(resolve(cwd, "../repo"));
 });

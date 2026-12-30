@@ -27,9 +27,6 @@ export interface SyncPersonalPorts {
 export async function offerPersonalPublication(held: UnansweredPersonalHold, input: { cwd: string; context: InteractionContext; output: SyncOutput },
   visibility: (address: string) => Promise<string>, ports: SyncPersonalPorts): Promise<void> {
   const { cwd, context, output } = input;
-  const store = createStoreCommandPorts(cwd);
-  const current = await runStorePersonal(store, { to: held.address }, held.identity);
-  if (current.status !== "ok" || current.result.answer !== "unanswered") return;
   const answer = await prompt(syncPersonalPromptSite, context, {
     message: `Publish your records to ${held.address}? This sends ${personalRecords}. ${await visibility(held.address)}`,
     options: [
@@ -41,9 +38,14 @@ export async function offerPersonalPublication(held: UnansweredPersonalHold, inp
     runtimeDefault: "not-now",
   }, ports.renderer);
   if (answer.kind !== "answered" || (answer.value !== "publish" && answer.value !== "keep")) return;
-  const result = await runStorePersonal(store, { choice: answer.value, to: held.address }, held.identity);
-  if (result.status === "refused") {
-    const refusal = result.refusal.code === "store" ? result.refusal.refusal : result.refusal;
-    output.log.warn(`${refusal.condition} ${refusal.remedy.text}`);
+  try {
+    const result = await runStorePersonal(createStoreCommandPorts(cwd), { choice: answer.value, to: held.address }, held.identity);
+    if (result.status === "refused") {
+      const refusal = result.refusal.code === "store" ? result.refusal.refusal : result.refusal;
+      output.log.warn(`${refusal.condition} ${refusal.remedy.text}`);
+    }
+  } catch (error) {
+    // the records stay held, and the push and the branch still go on and report for themselves
+    output.log.warn(`The answer was not saved: ${error instanceof Error ? error.message : String(error)}`);
   }
 }

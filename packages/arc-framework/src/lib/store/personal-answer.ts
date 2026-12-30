@@ -21,7 +21,9 @@ export function normalizePersonalAddress(address: string, checkout: string): str
   const url = /^([a-z][a-z\d+.-]*:\/\/)([^/?#]*)(.*)$/isu.exec(address);
   if (url?.[1] !== undefined && url[2] !== undefined && url[3] !== undefined) {
     const authority = url[2];
-    return url[1] + authority.slice(authority.lastIndexOf("@") + 1) + url[3].replace(/^([^?#]*)\?[^#]*/u, "$1");
+    // git reads the whole of a file address as a path, so only a network address has a query to leave out
+    const rest = /^file:/iu.test(url[1]) ? url[3] : url[3].replace(/^([^?#]*)\?[^#]*/u, "$1");
+    return url[1] + authority.slice(authority.lastIndexOf("@") + 1) + rest;
   }
   if (isAbsolute(address)) return resolve(checkout, address);
   if (/^[a-z]:[\\/]/iu.test(address)) return address;
