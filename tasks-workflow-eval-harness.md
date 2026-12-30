@@ -840,18 +840,13 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
 - _Goal:_ A reader can recompute every figure in a published account from the tables beside it.
 
     - `[ ]` **5.6.a Write `evals/publish.py`**
-        - It reads a result's tables and a dated price table kept with them, and fills in the figures of the account.
-        - Build `test-first` (one behavior at a time):
-            - a changed table changes the figure
-            - a figure in the account that no table gives fails the run
-            - the spread is given beside the mean for calls and for stops
-            - trials that differ in model or reasoning level are never put in one figure, a version is counts only when
-              another model answered any of its trials or their levels differ, and two versions of a locked tool are
-              shown side by side
-            - two cases of one scenario are never put in one figure, cost included
-            - a figure that shares a call's cost among its parts is labeled an allocation
-            - a dropped run's trials are shown as counts only with the reason its row gives, also when none had ended,
-              and a run that is neither complete nor dropped is refused
+        - `collect` writes a result's trials and runs from its batches, `fill` puts the figures in its account, and
+          `check` fails when the two differ. A number in the account that no table gives is refused, unless it is marked
+          as no figure.
+        - Trials of different cases, models, levels or tool versions never share a figure. A version with a missing trial
+          gives counts only, as the harness's own reading rules say.
+        - A void attempt's tokens stand in a column of their own. Added to the trial, a slip by the simulated person would
+          be charged to the version under test.
 
     - `[ ]` **5.6.b Make the first trials' tables**
         - A row for each trial, from its own record in the unit's runs folder. Their "replies" become stops, which is
