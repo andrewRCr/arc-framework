@@ -1,8 +1,8 @@
 # Metadata: Goal-Aware Direction
 
-| **State**  | **Owner** | **Branch** | **Class** | **Priority** |
-| ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
+| **State** | **Owner** | **Branch**                  | **Class** | **Priority** |
+| --------- | --------- | --------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `feat/goal-aware-direction` | `Heavy`   | `P2`         |
 
 - **Cohort:** [none]
 - **Depends On:** `shared-inbox-model`
@@ -11,12 +11,12 @@
 - **Design:** `spec-goal-aware-direction.md`
 - **Task List:** `tasks-goal-aware-direction.md`
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** activate-design-unit Step 4 — Publish the work branch
 
 - **State at Handoff:** `083182bff21f2d1e3cd001c2bea11d2fba2ddf46`
 - **Commit at Handoff:** `49137131f9bd3b41955603de71fb3f0ef9e039de`
