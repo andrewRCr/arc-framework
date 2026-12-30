@@ -1,0 +1,187 @@
+findings:
+  - id: F1
+    title: The corrected merge-base restriction stops at the tests
+    severity: major
+    locus: Task 1.4 Goal, specification D2.2 and success criterion 5 in both artifacts
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:159–164` and
+      `.arc/active/current/spec-goal-aware-direction.md:1005–1010` restrict both movement guarantees to the right base.
+      Tasks lines 97–98 and 869–870 and specification lines 290–293 and 1063–1064 still promise both separated moves
+      unconditionally. `review-probes/order.mjs` produced copies BACDE and ABCED from both ABCDE and BACED.
+      Keeping both swaps requires BACED in the first history and ABCDE in the second. C separates the swaps in both.
+    rationale: >-
+      When a save loses its stamp and `recoverBase` selects an older version predating these items, the merge cannot
+      distinguish those histories. It can satisfy the corrected test and fail the written success criterion. Carry the
+      correct-base condition into the governing movement rules and both acceptance lists.
+    fails: >-
+      Propagation and completeness. The approved restriction has not reached every statement of the guarantee.
+
+  - id: F2
+    title: The history contract requires a common version even when the two first writes have none
+    severity: major
+    locus: Tasks 5.5 and 5.6.b, specification D7.2
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:733–738,755–759` and
+      `.arc/active/current/spec-goal-aware-direction.md:800–815` require the version two copies parted from.
+      In `packages/arc-framework/src/lib/store/ref/`, `write-commits.ts:36–38,58–62` permits parentless first writes,
+      `sync-graph.ts:32–40` returns null for unrelated roots, `sync-tree.ts:107–113` supplies an empty base,
+      `sync-records.ts:150–153` uses empty content, and `sync-merge.ts:156–166` retains both parents.
+      `review-probes/history.py` reproduced a two-parent join with no merge base.
+    rationale: >-
+      Two clones can independently create the project document before syncing. A history reader cannot supply a common
+      commit for that join. Specify how it distinguishes a proven absent base from unavailable history and test replay
+      from empty content, so that a pure join reports no change of its own.
+    fails: >-
+      Closure and behavioral grounding. The expanded history contract still leaves a supported sync shape undefined.
+
+  - id: F3
+    title: The final task-list cost criterion still omits save and sync
+    severity: major
+    locus: Task-list success criterion 17, tasks 3.8 and 5.4.c, specification Cost and Testing
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:453–457,726–727` adds the measurements, but lines 903–904
+      omit save and sync. `.arc/active/current/spec-goal-aware-direction.md:948–954,1041–1042,1085–1086` includes
+      them. `.arc/system/methods/validate-criteria.md:43–60` binds the terminal walk to the task-list criteria.
+      `packages/arc-framework/__tests__/helpers/store/cli-invocations.ts:24–48` and
+      `packages/arc-framework/__tests__/e2e/store-cli-counts.e2e.test.ts:131–149,170–195` do not count these commands.
+    rationale: >-
+      An `arc save` adding a dependency reaches `input.after.lookup` in
+      `packages/arc-framework/src/lib/store/kinds/meta/reference-rules.ts:28`, then `ref/write-views.ts:43–65`
+      and `ref/view-state.ts:25–29`. Selecting retained history there would add tree reads as finished units accumulate.
+      `arc sync` also has its own `prepareSyncMerge` path. The written final criterion can pass without evidence about
+      either operation. Include both and distinguish the new measurements from the existing CLI count inventory.
+    fails: >-
+      Propagation and completeness, including Cost at scale. The strengthened verification and final acceptance
+      requirement have different scopes.
+
+  - id: F4
+    title: The instruction assigning four later command registrations disappears when task 3.4 closes
+    severity: major
+    locus: Task 3.4 final description bullet and tasks 3.5, 4.4, 4.5 and 5.6.c
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:384–386` puts the new assignment exclusively in 3.4.
+      `.arc/reference/strategies/arc/strategy-task-list-formatting.md:229–242` and
+      `.arc/system/workflows/arc/process-task-loop.md:85–112` remove that description on completion and exclude
+      forward planning from outcomes. In `packages/arc-framework/src/`, `cli.ts:1662–1676`,
+      `lib/cli-help-content.ts:210–217`, `handlers/store-command-input.ts:47` and `lib/inbox/registry.ts:26–27`
+      implement distinct registration surfaces.
+    rationale: >-
+      A fresh session starting a later command after 3.4 closes loses the explicit instruction covering its help,
+      inventory and JSON refusal variants. Part 5 retains a general schema requirement. Put the complete assignment
+      in each implementing task or a shared requirement that survives task completion.
+    fails: >-
+      Closure and propagation. The repair does not survive the prescribed execution order.
+
+  - id: F5
+    title: The three-attempt refusal still lacks a successful recovery test
+    severity: major
+    locus: Tasks 4.6 and 5.4.a, specification Failure behavior
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:587–589,712–714` requires the message and tests whether
+      suggested commands are accepted. `packages/arc-framework/src/lib/inbox/decision.ts:100–125` returns a prose
+      retry instruction without a command. `review-probes/decisions.mjs` reproduced this with two planned writes and
+      three injected conflicts. `packages/arc-framework/__tests__/e2e/store-inbox-concurrent-triage.e2e.test.ts:125–141`
+      retries only if an existing inbox race happens to refuse.
+    rationale: >-
+      When unrelated changes to a direction document exhaust retries during a mixed edit, a syntax check cannot
+      establish that the whole batch remained unwritten or that the same request subsequently succeeds. Force three
+      collisions while the requested entries remain current, check the document-specific text and JSON refusal,
+      stop the rival and verify that repeating the request applies both edits once.
+    fails: >-
+      Closure and Recovery-complete refusals. The message is assigned, but verification of the repaired path is missing.
+
+  - id: F6
+    title: The newly named second conflict path cannot run for either direction file
+    severity: major
+    locus: Task 2.4.b, the added instruction concerning `mergeCandidate`
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:273–274` assigns direction-specific behavior to
+      `mergeCandidate`. In `packages/arc-framework/src/lib/store/projection/`, `stampless-base.ts:26–43,63–78,141–156`
+      reaches it through `selectStamplessBase`. Its only caller, `base-selection.ts:40–63`, selects that route only for
+      paths without the `.md` suffix. `review-probes/projection.mjs` exercised the selector with a retained copy and
+      missing stamp. Both D1.1 paths reached `recoverBase`, while the non-Markdown control entered `selectStamplessBase`.
+    rationale: >-
+      Even when a person loses the stamp on either direction file, changing this candidate comparator has no effect
+      on the save. A builder could implement and directly test an unreachable exception. Keep the regression on the
+      Markdown recovery paths through `prepareContent` in `write-back.ts:210–219` and their actual merge routines.
+    fails: >-
+      Behavioral grounding and new failure. The repair relies on an incorrect reachability claim about the shipped code.
+
+  - id: F7
+    title: Task 6.5 assumes that the real housekeeping run always has a question
+    severity: minor
+    locus: Phase 6 exit criterion and task 6.5 final bullet
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:771–773,835–847` seeds an empty outcome in the disposable
+      copy but requires the maintainer to answer each run's one ask. Specification D4.6 and D7.1 in
+      `.arc/active/current/spec-goal-aware-direction.md:555–567,774–790` make questions conditional on flags and
+      confirmation standing. `review-input/notes-mock-section.md` reports that the mock covered every running unit.
+    rationale: >-
+      Immediately after 6.4, the real order can be freshly confirmed, cover every running unit and have no remaining
+      flags or personal document. That leaves no direction question. Require the one ask in the prepared scenario and
+      record whatever questions actually arise on the real run. The clone lacks the store and hand-kept order needed
+      to determine the real flags.
+    fails: >-
+      Propagation and completeness, including Stop routing. The revised exit criterion allows a clean real run,
+      while the execution instruction presupposes a question.
+
+  - id: F8
+    title: The split refusal is correctly described but its source actor is unnamed
+    severity: minor
+    locus: Task 4.9.a and specification Testing, ambiguous split origin
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:636–637` and
+      `.arc/active/current/spec-goal-aware-direction.md:1035–1036` rely on today's early refusal without naming its
+      actor. In `packages/arc-framework/src/lib/`, `decompose/acquire-origin.ts:42` calls `readWorkUnit` by slug,
+      `store/ref/lookup-ranking.ts:10–13` retains live ties and `store/ref/lookup.ts:58–70` rejects them through
+      `lookupCapturedRefTrees`. `review-probes/decisions.mjs` returned `ambiguous-match` for two synthetic live primaries.
+    rationale: >-
+      When reproducing this boundary during implementation, the builder needs to distinguish origin acquisition from
+      the later document update. Cite the enforcing lookup in both explanations.
+    fails: >-
+      Behavioral grounding under source-grounding's Name the actor rule. The behavior holds once the actor is located.
+
+  - id: F9
+    title: Personal conflict lookup has a separate identity gate that the family sweep misses
+    severity: major
+    locus: Tasks 2.1.b and 5.1.b, personal conflict handling
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:187–196,672–678` names `readStoreConflicts`.
+      `packages/arc-framework/src/handlers/status/conflicts.ts:20–21` routes a supplied token directly to
+      `lib/status/store-conflict-token.ts:7–20`, whose missing-identity guard names only personal and claims.
+      `lib/store/ref/read.ts:155–157,208–216` returns an absent listing without identity.
+      `review-probes/decisions.mjs` simulated admission of the new kind and that absent listing. The user-vector
+      token produced `not-found` while both existing personal families produced the identity remedy.
+    rationale: >-
+      When someone follows a personal direction conflict token in a checkout without a configured identity,
+      updating the aggregate listing alone leaves the command reporting an unknown token. Extend the token-specific
+      guard and `packages/arc-framework/__tests__/unit/status/store-conflict-token.test.ts:34–50` to cover the new
+      family, including successful lookup after identity configuration.
+    fails: >-
+      Propagation and completeness, including Recovery-complete refusals. An independent consumer of the changed
+      family classification remains uncovered.
+
+withstood:
+  - >-
+    The two kept-version diffs match the supplied substantive change account. I found no additional substantive
+    change outside it.
+  - >-
+    Task 1.6's normalized conflict comparison and the separate history movement rule held under focused probes.
+    Reversing a text clash exchanged its displayed alternatives, and the two longest runs of a neighboring swap
+    correctly attributed movement to both items.
+  - >-
+    Registering removal kinds before 2.6 makes its fixtures constructible. The later folded-removal case now reaches
+    both older-build checks, and the renumbered message test follows confirm and tidy.
+  - >-
+    The separate live-ref predicate in 2.2.a avoids the retained-history expansion through `isStateRef`.
+    Task 2.1.b now names both the handoff measurement producer and warning consumer.
+  - >-
+    Moving recorded actor and time to 3.5 supplies the earlier abandonment lookup. The existing snapshot reader
+    already acquires commit objects, and the focused label probe confirmed actor and committer-time extraction.
+  - >-
+    The publishing prerequisite remains explicit in 5.1.a. Its future implementation and the repository-specific
+    timing and order measurements cannot be independently reproduced from this clone.
+
+verdict: Andrew, the changes do not fully resolve the prior review. Scope fold, runner independent, no session files loaded. The supplied notes excerpt was reviewed.
+
+Findings: 0 critical, 7 major, 2 minor
