@@ -300,27 +300,18 @@ that then lands under that approval or says what holds it.
   the merge, and otherwise with what to do first.
 
     - `[ ]` **4.1.a The three reads**
-        - `resolveErrandActClosure` (`scripts/review-gate/runtime/errand-act-closure.ts`) reads the final plan that
-          `mergeErrand` reads, then closure at that plan's base, then `readHostMerge`. `handlers/review.ts` passes the
-          reads in, because `errand-merge-composition.ts` already imports from the review gate. The push act keeps its
-          own reads.
-        - It takes the method from `merge.strategy`, which the `rebase` decision needs.
-        - Build `test-first` (one behavior at a time):
-            - each decision gives the result in D4's row, and `act-ready` needs all three reads to pass
-            - `act-ready` carries the verdict and any note, for the ask to show
-            - a final plan that cannot be read, in either form Task 3.2.a names, gives a retry, and one that stops gives
-              the merge command's explanation
-            - on a branch that names no required check, a run in progress waits and a failed one stops
-            - an unresolved thread stops the act where the branch requires threads to be resolved, and not elsewhere
+        - `resolveErrandActClosure` is now `resolveErrandPushAct` and `resolveErrandMergeAct`. The merge act reads the
+          merge command's own final plan, review at that plan's base, the head's checks and the host, in
+          `scripts/review-gate/runtime/errand-merge-act.ts`. `handlers/errand-merge-act.ts` passes the reads in.
+        - `act-ready` for a merge carries the verdict and any note, and the text output shows both.
+        - What clears each of the host's reasons is said once, in `scripts/review-gate/host-clearing.ts`, for the
+          checkpoint, the merge command and the act.
 
     - `[ ]` **4.1.b `merge-not-ready`**
-        - The command's result schema in `review-resolve-envelope.ts` gains it, with `await`, `stop`, `retry` and the
-          two reconcile actions. Each carries the findings and a continuation, which the continuation inventory checks.
-          A plan can answer before closure is read, so closure is optional there.
-        - Build `test-first` (one behavior at a time):
-            - `await` prints the `--for-merge` wait
-            - a missing review says who can merge on GitHub and what ARC closes, and offers the release-only route
-            - a conflict stops with the command that starts its merge by hand
+        - One arm of the result schema for each next action, each with its own reasons and a continuation. `closure` is
+          absent where the plan answered before review was read.
+        - Where a required review is missing under the draft lock, `release` holds the command that lifts the lock, for
+          the approver to direct. It is apart from `retry`, which a session runs without asking.
 
 ### `[ ]` **4.2 The base merge before the ask — D4, D7 (A1, A2)**
 
