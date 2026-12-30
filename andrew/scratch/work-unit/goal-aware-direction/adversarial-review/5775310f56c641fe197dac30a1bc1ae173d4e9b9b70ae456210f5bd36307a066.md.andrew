@@ -1,0 +1,147 @@
+findings:
+  - id: F1
+    title: "A retried move can confirm an order nobody saw"
+    severity: critical
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:179–181,224–234,300–313,574–590"
+    evidence: "D1.2 excludes place from an item's version. D1.5 dates a person's move. D5.2 recalculates placement over the current document. ../packages/arc-framework/src/lib/inbox/decision.ts:106–124 retries the decision with fresh records. The two-copy equivalent in merges.mjs produces BACED, unconfirmed."
+    rationale: "Two people see ABCDE. One moves B before A and the other moves E before D. Both item versions remain valid. A retried command produces BACED and dates it, bypassing D2.3 entirely. Neither person saw that order. Bind automatic dating to the order observed by the person, or leave the rebased result unconfirmed. Test both arrival orders."
+    fails: "Design-audit efficacy, goal 6. The settled mechanism permits an order nobody chose to pass as confirmed."
+
+  - id: F2
+    title: "The second publish after a landing rereads archive folders and retained unit histories"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:685–689,914,928–936,995–996,1038–1039"
+    evidence: "../packages/arc-framework/src/lib/store/ref/push.ts:110,227–233 pulls again. sync-pull-lifecycle.ts:51–66 calls primeLifecycleHolds and readPendingArchiveHistories. sync-lifecycle-evidence.ts:27–34,56–85 gathers histories through Git log. sync-archive-histories.ts:12–20 compares the entries of shared archive folders."
+    rationale: "Whenever a connected archive removes an entry, the additional publish repeats reconciliation over finished work, even with constant direction history and document size. The repaired exception covers listing refs only. Bound or explicitly account for the additional archive and history work. Measure records and log rows processed at both scales."
+    fails: "Source-grounding, Engineering Standards § Cost at scale and criterion 17. Equal process counts cannot establish the proposed bound."
+
+  - id: F3
+    title: "Registering the two families leaves incompatible owner mappings on captured reads and sync"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:331–339,394–399,836–841"
+    evidence: "../packages/arc-framework/src/lib/store/ref/read.ts:382–391 constructs a project owner for an unfamiliar family. codec.ts:41–45 treats only personal and claims as person-owned and only project-inbox and project-registry as project-owned. sync-records.ts:194–203 calls refOwner. ../packages/arc-framework/src/lib/store/identity.ts:19–21,57–64 enforces the owner namespaces."
+    rationale: "On the first two-sided direction sync, user-vector receives a project prototype and both vector families can reach an invalid owner type. The project listing paths in read.ts:219 and write-views.ts:121 also select project binding by an existing closed list. Specify the owner mappings across these paths and exercise checked writes, listings and genuinely divergent syncs for both documents."
+    fails: "Source-grounding propagation and detailed-spec binding completeness. Part 3's registry changes do not cover the existing independent owner classifications."
+
+  - id: F4
+    title: "A subsequent stale-buffer save can discard the entry merge and its conflict decision"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:238–245,300–325"
+    evidence: "../packages/arc-framework/src/lib/store/projection/taken-in.ts:152–166,204–221 retains an unstored input when the landed content differs. write-back.ts:210–218 sends such a base to checkout-merge.ts:35–55, which replaces an entry merge containing conflicts with a line merge."
+    rationale: "After one stale save has merged, keep editing the original buffer while another checkout edits a different field of the same entry. On the next save a line merge can combine those edits cleanly, despite D2.1 requiring an item conflict, and discard the direction merge's order and confirmation result. Require direction semantics or a held edit on this path and test the second save."
+    fails: "Design-audit failure behavior and source-grounding propagation. The claim that all three edit paths merge identically misses an existing fallback."
+
+  - id: F5
+    title: "The reason-only removal remedy can put a personal direction reference on a shared commit"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:600–607,897–898,950–953"
+    evidence: "../.arc/active/current/draft-goal-aware-direction.md:435–438 extends the personal-entry restriction to direction. ../packages/arc-framework/src/lib/inbox/remove.ts:27–36,151–166 permits folded without a kept reference. ../packages/arc-framework/src/lib/store/commit-provenance.ts:21–32 persists its reason. inbox/left-entry.ts:107–111 offers a move that D5 excludes for direction."
+    rationale: "Remove a project inbox entry with a personal direction entry as the proposed survivor. D5.3's general remedy tells the person to name that entry in the shared reason. The retry succeeds without the structured privacy check. Give the personal case precedence for every shared source and supply a retry that discloses no personal reference and uses supported operations. Verify the resulting commit."
+    fails: "Design-audit trust and fit, draft fidelity, shared-inbox-model D1.7/A1 and Recovery-complete refusals."
+
+  - id: F6
+    title: "A recovered base newer than the actual edit can silently delete a concurrent addition"
+    severity: critical
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:238–248,315–318,969–972,1019–1020"
+    evidence: "merges.mjs gives BAC, unconfirmed, for base AB and copies ABC and BA. With inferred base ABC it gives BA with a date. On origin/main, ../packages/arc-framework/src/lib/store/projection/base-recovery.ts:81–94,112–138 compares the newest five stored versions plus indexed and retained candidates. base-selection.ts:47–79 selects the recovered base. ../review-input/figures/documents.mjs tests older and empty bases and computes required survivors from the supplied base."
+    rationale: "Leave an edited AB buffer open. Another checkout adds C and makes four same-length prose edits to C. Refresh the first checkout with no earlier retained input, then save the old reordered buffer without its stamp. Every candidate can contain C and the newest wins a tie. The save can be admitted as current and delete C. Preserve uncertain destructive edits for reconciliation, or state the actual loss, exposure and recovery. Test recovery from the real version history."
+    fails: "Design-audit efficacy, goal 6 and the proportionality method's unobservable-history rule. The stated safety claim excludes a base the actual recovery algorithm can choose."
+
+  - id: F7
+    title: "Several complete retirement records can match one name without yielding a unique repair"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:629–646,745–747,1028–1029"
+    evidence: "../packages/arc-framework/src/lib/store/creation-admission.ts:26–45 and store/kinds/work-item/slug-edges.ts:19–32,69–91 allow name reuse without surviving dependency edges. store/ref/lookup.ts:144–154 returns all matching lineage generations. D5.6 checks the destinations' uniqueness but supplies no rule for multiple retired origins."
+    rationale: "Retire A into B, reuse A, retire that generation into C, then check an old Work line naming A. Both maps can be readable and both destinations uniquely identifiable. Housekeeping has two defensible edits and no authority to choose. Return both generations, withhold automatic repair and route the choice to the person."
+    fails: "Design-audit failure handling, detailed-spec completeness and Engineering Standards § Stop routing."
+
+  - id: F8
+    title: "Partial clones can walk the entire direction history on an unchanged sync"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:934–946,1038–1039"
+    evidence: "../packages/arc-framework/src/lib/store/ref/fetch.ts:78–92,105–106 checks completeness for partial or promisor repositories. fetch-target.ts:26–28 requests verbose porcelain. ../packages/arc-framework/src/lib/git/fetch.ts:23–26 retains unchanged rows. store/ref/fetch-completeness.ts:26–44 passes their tips to rev-list --objects --missing=print without a lower bound."
+    rationale: "In a repository configured for partial clone, run arc sync repeatedly with unchanged direction refs. Each fetch can traverse the documents' complete reachable histories. The cost inventory names first fetch, divergent copies and withdrawal, leaving this recurring case unstated. Account for its frequency and bound or explicitly include it in the accepted history exception."
+    fails: "Source-grounding and Engineering Standards § Cost at scale. The recurring history-dependent path is missing from the design's cost account."
+
+  - id: F9
+    title: "An open Errand can be mistaken for delivered work and its direction entry removed"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:211–220,447–455,632–634,678–682,920–921"
+    evidence: "../packages/arc-framework/src/lib/errand/store-runtime.ts:116–145 explicitly permits opening an Errand over a completed design unit's name. store/lifecycle-index.ts:49–54 lists only work-item/meta. store/lifecycle-standing.ts:48–59 therefore selects the completed design unit when no live design unit holds that name."
+    rationale: "After a unit ships, open an Errand under its name and type that name on a direction entry. Alternatively, retain the name alongside a second unfinished unit. The specified listing sees shipped work, so tidy or the second landing can remove the entry instead of flagging the Errand. Provide the missing live-name evidence within the cost budget or state and address this specific loss."
+    fails: "Design-audit partial efficacy and source-grounding. D1.4's promised Errand flag cannot be derived from the stipulated listing in this case."
+
+  - id: F10
+    title: "The older-build stand-in retains the new removal parser and personal fetch rules"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:394–420,979–982,1030–1031"
+    evidence: "../packages/arc-framework/src/lib/store/removal-record.ts:6–7 declares LIST_KINDS independently of the family registry. store/ref/fetch.ts:35–39 and fetch-target.ts:31–35 use literal personal ref patterns. store/identity.ts:35–37 derives admitted kinds from the separate catalog."
+    rationale: "During mixed-build testing, disabling the two registry families alone leaves the new parser and fetch patterns compiled into the simulated older reader. A leaked direction reference can pass that parser while breaking an actual older build. Test an unchanged pre-direction reader or a fixture preserving all these independent contracts, including projection and removal decoding."
+    fails: "Spec-review verification quality, source-grounding propagation and ADR-047 compatibility. The prescribed test cannot establish the claimed older-build behavior."
+
+  - id: F11
+    title: "The one-record read budget omits the evidence needed to identify conflicted entries"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:322–325,501–518,910–914"
+    evidence: "../packages/arc-framework/src/lib/store/read.ts:14–20 returns conflict references. store/ref/write-conflicts.ts:48–51 assigns random UUID keys. store/ref/conflicts-read.ts:47–65 retains the references after examining the blobs. inbox/conflicts.ts:30–37 reads each conflict separately to identify its entry."
+    rationale: "Sync a conflict on one of two entries, then open project status or start a session. ARC must distinguish the conflicted entry from its healthy neighbor. Today's public document result lacks that information. Expose the locations from the existing conflict read or account for the extra reads and test a mixture of healthy and conflicted entries."
+    fails: "Detailed-spec binding completeness and Engineering Standards § Cost at scale. The status and session cost claims omit work that grows with open conflicts."
+
+  - id: F12
+    title: "A primary checkout with no active units misses the lifecycle listing cited for session start"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:513–518,913,920–924,995–996"
+    evidence: "../packages/arc-framework/src/lib/session-init/paused-work.ts:54–59 first requests only active metas. store/ref/read.ts:243–246 converts a clean empty result to absent, so readPausedWork returns before readLifecycleView. session-init/store-worktree-selection.ts:23 obtains a full inventory on a separate successful sweep path."
+    rationale: "Start between units with planned work and many shipped units but none active. The short list is required precisely here, yet its cited evidence source returned early. Specify how to share an available complete inventory or provide a bounded fallback when the sweep is unavailable. Test this workload at both shipped-unit scales."
+    fails: "Source-grounding and Engineering Standards § Cost at scale. The assumed existing read is conditional, and the design supplies no acquisition rule for the missing case."
+
+  - id: F13
+    title: "Simultaneous archive publications contend on shared refs before both can succeed"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:690–692,989–992"
+    evidence: "../packages/arc-framework/src/lib/store/ref/write-archive.ts:68,118–125 updates the quarter ref. write-build.ts:135–136 and write-manifest.ts:47–67 also advance the project registry for an archive. push-listing.ts:60–81 selects changed tips. ../packages/arc-framework/src/lib/git/push.ts:63–70 publishes them atomically. store/ref/push.ts:104–110,133–142 retries a lost race with a fresh pull."
+    rationale: "Two connected clones starting from the same state cannot independently publish incompatible tips on the shared registry, even across quarters. One must reconcile or fail. D6.2 predicts that simultaneous publication leaves the completed entry behind. Specify the actual retry and refusal outcomes and identify a supported interleaving that leaves cleanup outstanding, if one exists."
+    fails: "Behavior-grade source-grounding and detailed-spec coherence. The stated two-clone failure model does not follow from the publication protocol."
+
+  - id: F14
+    title: "Session start gives conflicting instructions when only a personal document exists"
+    severity: minor
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:130–137,501–511,1015–1016"
+    evidence: "D1.1 permits independent creation. D4.4 requires a separate line when the personal document names the unit, then says no line is printed without a project document. ../.arc/active/current/draft-goal-aware-direction.md:439 requires the personal line."
+    rationale: "A person maintaining their own order on a project without shared direction starts a named unit. Implementers can reasonably suppress every line or display the personal one. Define absence separately for each document and test the personal-only start."
+    fails: "Spec-review coherence and draft fidelity."
+
+  - id: F15
+    title: "Changing a heading level can produce duplicate IDs from two individually valid documents"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:170–181,249–252,322–325,969–977"
+    evidence: "merges.mjs reproduces abcd1234 as both a restored outcome and an entry. ../review-input/figures/rules.mjs distinguishes outcome IDs with a prefix, and gen.mjs never changes an item's kind. ../packages/arc-framework/src/lib/store/ref/sync-records.ts:138–155 checks each input for duplicate IDs before merging."
+    rationale: "One clone changes an empty outcome into a third-level entry under No outcome while retaining its ID. Another adds a child to the original outcome. Both copies have unique IDs. The prototype restores the outcome and keeps the entry with the same ID. Specify how identity survives a heading-level change and how to preserve both edits safely when the merged result would violate uniqueness."
+    fails: "Design-audit failure behavior and detailed-spec binding completeness. The input conflict rule does not settle a collision created by the merge itself."
+
+  - id: F16
+    title: "Merging a direction ref scans unrelated project lineage"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:934–945,1038–1039"
+    evidence: "../packages/arc-framework/src/lib/store/ref/sync-tree.ts:62–74 calls readLineageOwners for every non-archive group merge, then uses its result to identify a retired work ref. lineage-resolution.ts:13–30 reads the registry tree and maps every recorded lineage UID. view-state.ts:42 explicitly identifies registry growth from abandoned and split units."
+    rationale: "Give each clone one new direction commit and run arc sync. Even with fixed direction history, merging that ref adds work proportional to unrelated retired origins. Skip the lookup when the ref cannot be a retired work item and check the incremental cost with growing lineage."
+    fails: "Source-grounding and Engineering Standards § Cost at scale. Neither accepted exception accounts for this additional processing of project history."
+
+  - id: F17
+    title: "Removal results can misidentify both direction documents as inboxes"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:594–596,979–982"
+    evidence: "../packages/arc-framework/src/lib/inbox/past-removals.ts:105–112 maps every person-owned list to personal and other non-inbox lists to the owner's name. store/ref/project-identity.ts:122–124 names the project owner project. store/past-removals.ts:52–54 scopes only personal/inbox to the configured identity."
+    rationale: "After an entry removal or automatic landing, search for the ID. Expanding LIST_KINDS and the ref walk as specified leaves the existing renderer identifying project-direction as project and personal-direction as personal. The same applies to kept entries. Specify the new names in both result positions, restrict the added searches to their intended scopes and test the returned records."
+    fails: "Source-grounding propagation and detailed-spec completeness. The proposed removal changes stop before the result consumer and search-scope filter."
+
+withstood:
+  - "The position-based order and deterministic tie rules have substantial support. Rerunning the supplied two-move scripts reproduced 98.68% versus 0.13% over 150,000 trials and preserved both separated moves in all 155,480 trials. The focused repaired cases in merges.mjs also preserved the agreed swap, surviving edit and marking of independent additions."
+  - "The supplied whole-document and confirmation generators produced no additional loss, asymmetry or uncovered confirmation in the reruns within their generated cases. Their base and identity domains remain material limits, as F6 and F15 show."
+  - "The separate refs and exclusion from the state token have a concrete compatibility rationale. The existing manifest reader rejects unknown entries, and placing an unknown list kind in a shared removal trailer can invalidate that commit's removal evidence. I found no simpler composition that preserves those obligations."
+  - "The change cited as #1663 on origin/main does implement growing commit batches for an identified historical endpoint in ../packages/arc-framework/src/lib/store/ref/history.ts:68–95. The specification correctly retains the cost of enumerating the graph."
+  - "The clone has no refs/arc/* store. I could trace the older-build and cost mechanisms, but could not reproduce the store timings, the original mixed-build runs, or the figures derived from the unavailable hand-kept order and mock."
+
+verdict: "Andrew, the specification is not ready for task generation. The design still permits silent entry loss and confirmation of unseen orders, with material storage, recovery and cost gaps. Runner independent. No session files loaded."
+
+Findings: 2 critical, 14 major, 1 minor
