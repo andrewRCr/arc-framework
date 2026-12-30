@@ -372,7 +372,7 @@ repository and for one that can merge.
     - `strategy-configurability-architecture.md` no longer says that only interlocks and permissions stand before a
       merge where `merge.lock` is `none`.
 
-### `[ ]` **5.4 ADR-054 — D8**
+### `[x]` **5.4 ADR-054 — D8**
 
 - _Goal:_ The four decisions and the one reason the design lists are recorded where a later reader will look for them,
   and nothing in an accepted record still says otherwise.
