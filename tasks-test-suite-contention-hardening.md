@@ -687,7 +687,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   move could reverse it, which leaves out ordinary nesting and fixed deadlines that a scaled limit waits through. Five
   pairs a first build recorded on that pattern were dropped, as was its split of `hosted-admission-e2e.ts`'s CLI limit.
 
-### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
+### `[x]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
 - _Goal:_ One reviewed diff sets the derived classes, factors, named settings, hook class, helper classes and project
   defaults and every declaration's class, removes the interim classes and `nestedRunLimit`, and every suspect it flags
@@ -725,7 +725,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           takes a name `execa-time-limits.test.ts`'s 2,000 ms mock replaces, and the tests that move with the interim
           form are in the notes (A2, T1).
 
-    - `[ ]` **5.5.c Route the derivation's suspects and too-slow cases**
+    - `[x]` **5.5.c Route the derivation's suspects and too-slow cases**
         - The 29 suspected hangs the head registers, in 15 files, go to the per-file queue (§ 10): 14 project-inbox
           captures, one a file, and `615ef867` for `candidate-lineage`'s, which already held that file's Windows limits.
           Each case's known-failures entry cites its capture, 27 on Windows and 2 on macOS; the notes' § Task 5.5's
