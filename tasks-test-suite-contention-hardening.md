@@ -773,6 +773,25 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   `time-limit-source-index.test.ts` passes at a 1.5 GB heap. A dump of the index, its sites and class calls is
   byte-identical before and after, and indexing takes 1.09 times as long.
 
+### `[ ]` **5.8 Keep the derivation's own unit tests passing on hosted Windows — § 2, § 8.5**
+
+- _Goal:_ On hosted Windows, `table-file.test.ts` reads `time-limits.json` as the bytes it writes, and
+  `location-fixtures.test.ts` and `rewrite-path.test.ts`, which each start a nested Vitest, run in a tier that lets a
+  test start a process. All three pass there, and each of their cases and hooks keeps the limit 5.5's derivation gave
+  it.
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29, "5.5.a's locating
+  run"
+
+    - `.gitattributes` checks `packages/arc-framework/__tests__/helpers/time-limits.json` out with LF line endings,
+      since its byte-identical write meets a CRLF checkout under `* text=auto`.
+    - `location-fixtures.test.ts` and `rewrite-path.test.ts` move to the integration tier. A nested Vitest has Vite
+      run `net use` on Windows, which the unit tier's launch guard refuses; the unit allowlist only shrinks, and would
+      mark both files idle on Linux and macOS, where they launch nothing.
+    - The task runs after 5.5.b's derivation, so the files 5.5.a's run located stay as dispatched until it is written;
+      5.6's dispatch is the three files' hosted Windows evidence.
+    - Request `arc check increment`.
+
 ### `[ ]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
 - _Goal:_ The derived limits hold on a whole-suite run: on Windows and macOS no case ends at a time limit beyond the
