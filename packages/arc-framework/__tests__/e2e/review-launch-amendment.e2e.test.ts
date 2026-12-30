@@ -2,6 +2,7 @@
 import { expect, it, onTestFinished } from "vitest";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { criteriaFinding } from "../fixtures/review-report-input.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
 import { launchSizing, invoke } from "../helpers/review-protocol.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -78,7 +79,7 @@ it("recovers the exact bounded criteria scope from stored launch versions in a f
   const { rubric, pass, report } = header;
   const ask = await invoke(root, ["review", "respond", "-", "--json"], {
     schemaVersion: 1, source: { kind: "criteria", launchId: bounded.launch.id,
-      dispositions: [{ findingId: "receipt", action: "fix", account: "Retain the receipt." }],
+      findings: [criteriaFinding("receipt", "Retain the receipt.")],
       record: { rubric, pass, report, stopReason: null } },
   });
   expect(ask).toMatchObject({ state: "awaiting-approval", payload: {

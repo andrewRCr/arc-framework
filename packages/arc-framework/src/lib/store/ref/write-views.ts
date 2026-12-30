@@ -53,7 +53,7 @@ export function createRefWriteViews(context: RefBackendContext, tips: ReadonlyMa
     return point;
   };
   return { before: { ...capturedRefView(context, before),
-    history: input => readCapturedRefHistory(context, input.reference, tips) }, after: capturedRefView(context, after) };
+    history: input => readCapturedRefHistory(context, input.reference, tips, input.through) }, after: capturedRefView(context, after) };
 }
 
 /** Read only immutable captured trees, using the same selection in checks and saved-state reads. */

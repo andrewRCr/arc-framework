@@ -28,7 +28,7 @@ async function installed(manager: Manager, prefix = "arc-update-hooks-"): Promis
   const root = await createTempRepo(prefix);
   roots.push(root);
   const path = join(root, manager === "lefthook" ? "lefthook.yml" : ".pre-commit-config.yaml");
-  await writeFile(path, manager === "lefthook" ? "{}\n" : "repos: []\n");
+  await writeFile(path, manager === "lefthook" ? "# hooks\n" : "repos: []\n");
   const init = await runArc(["init", "--yes", "--name", "update-hook-test"], root);
   expect(init.exitCode, init.stdout + init.stderr).toBe(0);
   return { root, path, config: yaml.load(await readFile(path, "utf8")) as Config };
@@ -43,7 +43,6 @@ it.each(managers)("upgrades generated %s entries and names the rewritten configu
       delete hook.always_run;
       delete hook.pass_filenames;
       delete hook.require_serial;
-      if (hook.id === "arc-commit-msg") hook.files = "^$";
     }
   }
   await writeFile(path, yaml.dump(config));
@@ -55,12 +54,30 @@ it.each(managers)("upgrades generated %s entries and names the rewritten configu
   else {
     const hooks = upgraded.repos!.flatMap(repo => repo.hooks);
     expect(hooks.find(hook => hook.id === "arc-pre-commit")).toMatchObject({ always_run: true, pass_filenames: false, require_serial: true });
-    expect(hooks.find(hook => hook.id === "arc-commit-msg")).not.toHaveProperty("files");
     expect(hooks.find(hook => hook.id === "arc-pre-push")).toMatchObject({ always_run: true });
     expect(upgraded.default_install_hook_types).toEqual(["pre-commit", "commit-msg", "pre-push"]);
     expect(summaryText(update.stdout + update.stderr)).toContain(summaryText("Run pre-commit install"));
   }
   expect(summaryText(update.stdout + update.stderr)).toContain(summaryText(path));
+}, timeLimit("derived65685ms"));
+
+it("shows the entries when an old one has a filter to take out, and is content once it is gone", async () => {
+  const { root, path, config } = await installed("pre-commit");
+  const hook = config.repos!.flatMap(repo => repo.hooks).find(({ id }) => id === "arc-commit-msg")!;
+  hook.files = "^$";
+  const original = yaml.dump(config);
+  await writeFile(path, original);
+  await commitAll(root);
+  const update = await runArc(["update", "--quiet"], root);
+  expect(update.exitCode, update.stdout + update.stderr).toBe(0);
+  expect(await readFile(path, "utf8")).toBe(original);
+  expect(summaryText(update.stdout + update.stderr)).toContain(summaryText("Edit it so that its ARC entries match these"));
+  delete hook.files;
+  await writeFile(path, yaml.dump(config));
+  const repaired = await runArc(["update", "--quiet"], root);
+  expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
+  expect(summaryText(repaired.stdout + repaired.stderr)).not.toContain(summaryText("its ARC entries"));
+  expect(await readFile(path, "utf8")).toBe(yaml.dump(config));
 }, timeLimit("derived65685ms"));
 
 it.each(managers.flatMap(manager => ["linux", "xterm-256color"].map(term => ({ manager, term }))))(

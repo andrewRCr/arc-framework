@@ -3,7 +3,10 @@
 import type { Store } from "../contract.js";
 import type { StoreCommandResult, StoreRemoteResult, StoreRemoteView } from "../commands.js";
 import type { RefBackendContext } from "./context.js";
-import { ambiguousDesignation, readRefDesignation, type RefDesignation, type RefRemoteDesignation } from "./designation.js";
+import type { Remedy } from "../refusal.js";
+import { displayRemoteAddress } from "../remote-address.js";
+import { quoteShellArgument } from "../../release/commit-message-retry.js";
+import { ambiguousDesignation, readRefDesignation, statePublisher, type RefDesignation } from "./designation.js";
 import { readRefRepository, restartOnVanishedStore } from "./repository.js";
 import { designatedStoreLayout } from "./layout-state.js";
 import { moveRefLayout } from "./migrate-layout.js";
@@ -15,8 +18,12 @@ import { setRefBacking } from "./remote-backing.js";
 export async function remoteView(context: RefBackendContext): Promise<StoreRemoteView> {
   return restartOnVanishedStore(context, async (repository) => {
     const designation = await readRefDesignation(context);
+    const publisher = statePublisher(designation), pointer = publisher ? await context.backingRepository() : null;
     return { layout: repository.repository?.gitDir ? "separate" : "default",
-      remotes: [...designation.codeRemotes, ...designation.backing ? [designation.backing] : []] };
+      remotes: [...designation.codeRemotes, ...designation.backing ? [designation.backing] : []]
+        .map(remote => ({ ...remote, url: displayRemoteAddress(remote.url) })),
+      ...publisher && pointer && pointer !== publisher.url
+        ? { pointerMismatch: { remote: publisher.name, repository: publisher.repository, pointer: displayRemoteAddress(pointer) } } : {} };
   });
 }
 
@@ -37,23 +44,25 @@ function otherPublisherRefusal(designation: RefDesignation, setting: LayoutSetti
   const other = [...designation.codeRemotes, ...designation.backing ? [designation.backing] : []]
     .find(({ name, role, repository }) => name !== setting.remote && role === "push" && (name !== "backing" || repository === "backing"));
   if (setting.role === "push" && other) return { status: "refused", refusal: { code: "role-conflict", class: "recoverable",
-    condition: `${other.name} already carries push; moving its designation alone would strand state.`,
-    remedy: { text: otherPushRemedy(other, setting.remote), argv: ["arc", "store", "migrate", "--to", setting.remote] } } };
+    condition: `${other.name} is the configured state publisher.`,
+    remedy: otherPushRemedy(other.repository, setting.remote) } };
 }
 
-function otherPushRemedy(other: RefRemoteDesignation, remote: string): string {
-  if (other.repository !== "backing") {
-    return `Run arc store migrate --to ${remote}, or arc store remote ${other.name} off then arc store remote ${remote} push to designate this clone's state.`;
-  }
-  return `Run arc store migrate --to ${remote}. If the backing repository is gone, run arc store migrate --leave-source --to ${remote} where ${remote} `
-    + `holds the project's state, or else arc store remote backing off and then arc store remote ${remote} push.`;
+/** an address given in place of a name can hold a password, so its remedy repeats neither it nor a command with it */
+function otherPushRemedy(repository: "code" | "backing", remote: string): Remedy {
+  const hidden = displayRemoteAddress(remote) !== remote, holder = hidden ? "that address" : remote;
+  const operand = hidden ? "with that address" : /^[\w][\w./-]*$/u.test(remote) ? remote : quoteShellArgument(remote);
+  const move = `Run arc store migrate --to ${operand} to move state and its designation.`;
+  const text = repository === "code" ? move
+    : `${move} If the backing repository is gone and ${holder} holds the project's state, run arc store migrate --leave-source --to ${operand}.`;
+  return hidden ? { text } : { text, argv: ["arc", "store", "migrate", "--to", remote] };
 }
 
 async function applyCodeSetting(context: RefBackendContext, store: Store, designation: RefDesignation,
   setting: LayoutSetting, ownState?: boolean): Promise<StoreRemoteResult> {
   const codeRemotes = designation.codeRemotes.filter(({ name }) => name !== "backing");
   const remote = codeRemotes.find(({ name }) => name === setting.remote);
-  if (!remote) return remoteRefusal("request-invalid", `Remote ${setting.remote} is not configured.`);
+  if (!remote) return remoteRefusal("request-invalid", `Remote ${displayRemoteAddress(setting.remote)} is not configured.`);
   const pointer = setting.role === "push" ? await context.backingRepository() : null;
   if (pointer && !ownState) return { status: "confirmation-needed", repository: pointer,
     condition: `Publish this clone's store on ${setting.remote} instead of ${pointer}: everything it holds, including any project state pulled from that repository, stays published.`,

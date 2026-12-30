@@ -31,7 +31,7 @@ export async function createHookManagerRepository(
     const require = createRequire(import.meta.url);
     const huskyDirectory = dirname(require.resolve("husky"));
     if (manager === "husky") await mkdir(join(root, ".husky"));
-    if (manager === "lefthook") await writeFile(join(root, "lefthook.yml"), "{}\n");
+    if (manager === "lefthook") await writeFile(join(root, "lefthook.yml"), "# hooks\n");
     if (manager === "pre-commit") await writeFile(join(root, ".pre-commit-config.yaml"), "repos: []\n");
     await writeFile(join(root, "package.json"), JSON.stringify({ private: true,
       scripts: { prepare: "node node_modules/husky/bin.js" } }));

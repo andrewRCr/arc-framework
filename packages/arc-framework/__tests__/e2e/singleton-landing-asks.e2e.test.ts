@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 
+import { criteriaFinding } from "../fixtures/review-report-input.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
@@ -270,7 +271,7 @@ it("records a published repair through its findings question and shows the bound
     text: expect.stringContaining("arc review respond"),
   } });
   expect(await f.criteriaPasses()).toHaveLength(1);
-  const proposal = { schemaVersion: 1, source: { kind: "criteria", launchId: gapLaunch, record, dispositions: repairs } };
+  const proposal = { schemaVersion: 1, source: { kind: "criteria", launchId: gapLaunch, record, findings: [criteriaFinding(findingId, "Land the empty case.")] } };
   const question = readResult(await f.review(["respond"], proposal), 0);
   expect(question.payload.postPublicationFixQuestions).toEqual([{ read: "criteria", findingId }]);
   const { reference, revision } = question.payload.ask;

@@ -162,6 +162,9 @@ describe("Claude Code compaction recovery hook recipe", () => {
     expect(output.hookSpecificOutput?.additionalContext).toContain("=== ARC post-compaction recovery ===");
     // Recovery is mandatory even when residual context feels sufficient — compaction loss is silent.
     expect(output.hookSpecificOutput?.additionalContext).toContain("mandatory even if your context");
+    // the kept messages follow the summary, so work done before the compaction reads as if it came after
+    expect(output.hookSpecificOutput?.additionalContext).toContain("Everything above this message");
+    expect(output.hookSpecificOutput?.additionalContext).toContain("first command after this message is on time");
   });
 
   it("injects recovery only into the session that compacted, never into a subagent", () => {

@@ -42,7 +42,7 @@ export async function readBaseContent(context: BaseSelectionContext, entry: Reco
 export async function readHistoricalBaseContent(
   context: BaseSelectionContext, entry: RecordEntry, version: RecordVersion,
 ): Promise<StoreResult<string>> {
-  const history = await (context.memo ?? createHistoryMemo(context.store)).read(entry.reference);
+  const history = await (context.memo ?? createHistoryMemo(context.store)).read(entry.reference, { version });
   if (history.status === "refused") return history;
   const content = history.result.find(each => each.version === version)?.content;
   if (content !== undefined && content !== null) return { status: "ok", result: content };

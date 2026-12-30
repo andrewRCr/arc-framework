@@ -116,7 +116,7 @@ it.for(cases.map((testCase, index) => ({ ...testCase, buildFixture: index === 0 
   if (source === "withdrawn") {
     expect(resumed.status, JSON.stringify(resumed)).toBe("refused");
     if (resumed.status !== "refused") throw new Error("Expected designation refusal");
-    expect.soft(resumed.refusal).toMatchObject({ code: "role-conflict", remedy: { argv: ["arc", "store", "migrate", "--to", current] } });
+    expect.soft(resumed.refusal).toMatchObject({ code: "role-conflict", remedy: { argv: ["arc", "store", "migrate", "--to", "backing"] } });
     const report = MigrateReportSchema.safeParse(resumed.refusal.report);
     expect.soft(report.success, JSON.stringify(resumed)).toBe(true);
     if (report.success) expect.soft(report.data.notices.filter(row => row.condition.includes(advisory.condition))).toEqual([expect.objectContaining({ remedy: advisory.remedy })]);

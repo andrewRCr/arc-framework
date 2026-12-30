@@ -271,7 +271,7 @@ it.each(["layout", "refs/arc/tmp/seen/backing"] as const)("names genuinely accep
         ...lock === "layout" ? {} : { cause: "timeout" }, condition: expect.stringContaining(h.ref) },
     });
     if (result.status === "refused") {
-      expect(result.refusal.condition).toMatch(/accepted/iu);
+      expect(result.refusal.condition).toMatch(/^Remote backing: .*accepted/isu);
       expect(result.refusal.condition).not.toMatch(/unpublished|remain local/iu);
       expect(result.refusal.remedy.text).toMatch(/retry/iu);
     }

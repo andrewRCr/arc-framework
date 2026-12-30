@@ -396,6 +396,8 @@ never loses the thought.
 
 Document significant architectural decisions as ADRs in `.arc/reference/adr/`. See [ADR Methodology
 Strategy][adr-methodology] for decision criteria, the three-tier stability model, and amendment vs. supersession.
+Number a new ADR when you write its file: after a `git fetch`, `npm run -s lint:adr -- next` prints the next number free
+on every branch this clone holds.
 
 ---
 

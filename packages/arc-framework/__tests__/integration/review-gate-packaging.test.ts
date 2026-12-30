@@ -67,6 +67,7 @@ describe("review-gate package boundary", () => {
       "semver",
       "string-width",
       "which-command",
+      "yaml",
       "zod",
     ]);
     expect(cli).not.toMatch(/review-gate|coderabbit|provider-registry/iu);

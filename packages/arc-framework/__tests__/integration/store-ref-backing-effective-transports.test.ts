@@ -79,8 +79,9 @@ it("refuses an ambiguous source push receiver without changing its state and con
   const tips = () => h.a.git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"]);
   const before = (await tips()).stdout;
   expect(await invokeStoreMigrate(["--to", h.to], h.ports)).toMatchObject({ status: "refused", refusal: {
-    code: "role-conflict", class: "recoverable", condition: expect.stringMatching(/multiple.*push/iu),
-    remedy: { text: expect.stringMatching(/one push URL/iu) },
+    code: "store", refusal: { code: "multiple-push-addresses", class: "recoverable",
+      condition: `Remote backing has multiple push addresses: ${h.origin}, ${h.destinationDirectory}.`,
+      remedy: { text: expect.stringContaining("Leave one push address for backing") } },
   } });
   expect((await tips()).stdout).toBe(before);
   expect(success(await h.store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
