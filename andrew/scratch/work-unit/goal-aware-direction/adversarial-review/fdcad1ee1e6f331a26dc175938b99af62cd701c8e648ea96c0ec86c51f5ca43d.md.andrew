@@ -1,0 +1,68 @@
+findings:
+  - id: F1
+    title: "Typing a date still confirms the order on a save that changes no item"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:224–237,629–634"
+    evidence: "The approved F1 action allows only `arc direction confirm` or an order-changing file save to set the date. D1.5 retains the rule that typing a date over `unconfirmed` counts as confirmation."
+    rationale: "A person can change only the date line and save. D1.5 accepts that date and can postpone the next housekeeping question. An implementation following the approved action leaves the date alone."
+    fails: "Closure and propagation of prior F1."
+
+  - id: F2
+    title: "An older recovered base can silently drop a restored entry"
+    severity: critical
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:318–323,974–977"
+    evidence: "`merge-fold.mjs` exercised the supplied rules in `../review-input/figures/rules.mjs:33–39`. With the true base AB and copies ABC and BA, the result is BAC, unconfirmed. With an older ABC base, it is BA with a date. The generator in `../review-input/figures/gen.mjs:3–15` always gives new additions fresh IDs. On `origin/main`, `recoverBase` in `../packages/arc-framework/src/lib/store/projection/base-recovery.ts:81–135` can choose among historical candidates by line distance."
+    rationale: "One person opens AB after C was removed and reorders it to BA. Another restores C from history with its original ID and text. If recovery cannot resolve the editor's stamp, it can favor the older ABC version, for example when the edit also reverts enough prose to resemble it. The older base makes C look deliberately deleted, so the merge silently drops the restored entry."
+    fails: "Behavioral grounding and closure of prior F6. The revised safety claim and its test domain omit an older-base loss case."
+
+  - id: F3
+    title: "The project-direction privacy refusal can still direct the user to an unsupported move"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:572–574,612–620"
+    evidence: "The reason-only `folded` retry is specified for a removal from an inbox or another list that names a direction entry. The preceding bullet separately assigns `kept-private` to removals from project direction. `keptPrivate` in `../packages/arc-framework/src/lib/inbox/left-entry.ts:104–109` suggests moving the kept item from the personal inbox."
+    rationale: "Remove a project-direction entry and name a personal-direction entry as the survivor. The applicable privacy guard has no specified retry. Reusing `keptPrivate` points to the wrong list, and substituting the direction selectors yields a move that D5 prohibits."
+    fails: "Closure and propagation of prior F5, and Engineering Standards § Recovery-complete refusals."
+
+  - id: F4
+    title: "The lineage lookup can return one retired origin while hiding another"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:636–660,756–765,1039–1040"
+    evidence: "`lineageCandidates` in `../packages/arc-framework/src/lib/store/ref/lookup.ts:144–154` searches former names only when no retirement name matches directly. `lineage-fold.mjs` exercised that source with both kinds of match and got one result. `../packages/arc-framework/src/lib/store/ref/write-rename.ts:75–81` retains former names, and `../packages/arc-framework/src/lib/store/kinds/work-item/slug-edges.ts:19–38,69–91` allows reuse when surviving dependency edges permit it."
+    rationale: "Rename Old to Renamed and retire it into B. Reuse Old for a new unit and retire that one into C. An older `Work` line naming Old has two defensible destinations, but the normal lineage lookup returns only C's origin. The repair contract needs to require both match tiers before housekeeping acts. Criterion 12 also needs to cover incomplete evidence, where the retirement row otherwise calls for a repair."
+    fails: "Behavioral grounding and propagation of prior F7, and Engineering Standards § Stop routing."
+
+  - id: F5
+    title: "The session short list can scan every shipped unit without adding a store read"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:521–527,921–935,1005–1006,1049–1050"
+    evidence: "`selectStoreWorktreeCleanup` in `../packages/arc-framework/src/lib/session-init/store-worktree-selection.ts:19–36` checks the inventory's completeness but builds no name index. `../packages/arc-framework/src/lib/store/lifecycle-index.ts:102–121` indexes UID-bearing records by UID. `selectStandingLifecycleEntries` in `../packages/arc-framework/src/lib/store/lifecycle-standing.ts:21–58` visits all generations to resolve names. `readPausedWork` can skip that work when no unit is active."
+    rationale: "Start in the primary checkout with no active units and one direction entry naming a planned unit that depends on a shipped unit. Passing the sweep's inventory to a new standing-name pass adds work as the archive grows. The proposed equal-read-count test passes even if the new pass walks every shipped unit."
+    fails: "Behavioral grounding and propagation of prior F12 and F2, and Engineering Standards § Cost at scale."
+
+  - id: F6
+    title: "The removal search extension leaves the narrower inbox searches unqualified"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:602–608,918–929"
+    evidence: "`readRefPastRemovals` in `../packages/arc-framework/src/lib/store/ref/past-removals.ts:26–39,47–55` shares a commit walk across `all`, `inboxes` and `live`. The callers in `../packages/arc-framework/src/lib/inbox/past-removals.ts:57–91` and `../packages/arc-framework/src/lib/inbox/review-reports.ts:90` exercise those scopes. The existing `live` filter in `../packages/arc-framework/src/lib/store/past-removals.ts:52–57` would admit direction removals if the ref walk supplied them."
+    rationale: "Once direction has accumulated removals, someone runs inbox triage or project review. Adding the two refs to the shared walk without restricting them to `all` can add direction history reads to those commands and put direction removals in the inbox review report. The boundary needs to reach both ref selection and result filtering."
+    fails: "Propagation and completeness of prior F17 and the F2 cost boundary."
+
+  - id: F7
+    title: "The session success criterion still implies a line when neither document exists"
+    severity: minor
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:507–519,1025–1026"
+    evidence: "D4.4 suppresses the project line when its document is absent and shows a personal line when a personal entry names the unit. Criterion 4 still requires session start to name an entry or say none does."
+    rationale: "A project that has never written either document starts a design unit. D4.4 produces no Direction line, while criterion 4 can require an explicit no-entry line."
+    fails: "Propagation of prior F14 into the success criteria."
+
+withstood:
+  - "The revised dating rule closes the original command-retry case. Concurrent moves can land without advancing the confirmation date."
+  - "The retained-copy save reaches `mergeCheckoutBase`, which currently falls back to line merge after an entry conflict. D2.4's prohibition and the named second-save regression case cover that path for both documents."
+  - "Competing archive pushes to the same state remote advance a shared registry ref. The atomic push and fresh-pull retry support the revised closeout ordering when publication succeeds."
+  - "The storage cost exception now covers generic per-record work and the full second publication, including archive reconciliation."
+  - "The compatibility plan requires a real pre-direction build for each case alongside the expanded stand-in. The clone has no `refs/arc/*` store, so the original mixed-build runs and store measurements could not be reproduced here."
+  - "The supplied probes reproduced 98.68% versus 0.13% for arbitrary single moves on each side and preserved both moves in all 155,480 separated cases. The seeded whole-document and confirmation reruns held within their generated input domain."
+
+verdict: "Andrew, several fixes hold, but the fold leaves a silent entry-loss case and gaps in confirmation, refusal recovery, name resolution and cost. Runner independent. No session files loaded."
+
+Findings: 1 critical, 5 major, 1 minor
