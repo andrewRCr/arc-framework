@@ -166,19 +166,17 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
           on the same ref.
 
     - `[ ]` **2.1.b Every fixed list that says whose a record is**
-        - Many places decide from a fixed list of families or kinds. A search of `src/` for `personal`, `claims`,
-          `project-inbox` and `project-registry`, in quotes and inside refs, decides which have to change. The ones in
-          `src/lib/inbox/` belong to 4.1 to 4.3, and later tasks name a few more. It finds these for this one.
-        - In the store: `refOwner`, `metadataStem`, `projectListInput`, and the listings that bind a project's records
-          to the project (`ref/read.ts`, `ref/snapshot-read.ts`, `ref/write-views.ts`).
-        - In a checkout: `readProjectionEditRights`, `projectionRecordPath` and `classifyStoreAddress`. Elsewhere:
-          `fillingListWarnings`, `record-links.ts`, and the handoff's warning about growing refs, both where it measures
-          them (`maintainBoundStore`) and where it judges them (`isNeverRetiringRef`).
-        - A test walks every registered family that has a ref, and fails when one of these does not answer for it.
+        - `refOwnerType` and `isProjectFamily` read the owner from the registered `scope`, and the ref store's lists ask
+          them, so another family needs no line of its own there.
+        - `projectDocumentPath` names the file of each document the project owns. The edit rights, the projected path and
+          the link check ask it.
+        - `PERMANENT_REF_PATTERNS` lists the refs that no finished work retires, for the handoff's warning about growth.
+        - `registered-families.test.ts` and `store-ref-registered-families.test.ts` walk the registry, so a new family
+          that one of these leaves out fails there.
 
     - `[ ]` **2.1.c The file's address**
-        - `.arc/backlog/DIRECTION.PROJECT.md` has a layout address, is recognized from its path, and is checked as
-          projected Markdown is. Anyone may edit it, as with the project inbox.
+        - The layout address is `{ kind: "direction", scope: { kind: "project" } }`. The Markdown checks needed no change,
+          because no table of theirs names the project inbox.
 
 ### `[ ]` **2.2 Leave its ref out of the state token — D3.2**
 
