@@ -1,0 +1,488 @@
+kind,reported_severity,checked_severity,worth,second,declined,undone,repair_group,left_out
+code,critical,,,,,,,no text
+code,critical,,,,,,,no text
+code,critical,,,,,,,no text
+code,critical,,,,,,,no text
+code,critical,,,,,,,no text
+code,critical,,,,,,,no text
+code,critical,,,,,,,no text
+code,critical,,,,,,,no text
+code,critical,,,,,,,put off
+code,critical,,,,,,,put off
+code,critical,,,,,,,put off
+code,critical,,,,,,,put off
+code,critical,critical,wrong result,,no,no,,
+code,critical,critical,wrong result,,no,no,,
+code,critical,critical,wrong result,,no,no,,
+code,critical,critical,wrong result,wrong result,no,no,,
+code,critical,major,wrong result,,no,no,,
+code,critical,major,wrong result,,no,no,,
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,no text
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,,,,,,,put off
+code,major,major,left open,,yes,no,,
+code,major,major,left open,left open,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,no,,
+code,major,major,wrong result,,no,yes,,
+code,major,major,wrong result,,yes,no,,
+code,major,major,wrong result,,yes,no,,
+code,major,major,wrong result,,yes,no,,
+code,major,major,wrong result,,yes,no,,
+code,major,major,wrong result,,yes,no,,
+code,major,major,wrong result,wrong result,no,no,,
+code,major,major,wrong result,wrong result,no,no,,
+code,major,major,wrong result,wrong result,no,no,,
+code,major,major,wrong result,wrong result,no,no,,
+code,major,major,wrong result,wrong result,no,no,,
+code,major,major,wrong result,wrong result,no,no,,
+code,major,major,wrong result,wrong result,yes,no,,
+code,major,major,wrong result,wrong result,yes,no,,
+code,major,major,wrong result,wrong result,yes,no,,
+code,major,minor,left open,,no,no,,
+code,major,minor,left open,left open,yes,no,,
+code,major,minor,unknown,unknown,no,yes,,
+code,major,minor,upkeep,left open,yes,no,,
+code,major,minor,wrong result,,no,no,,
+code,major,minor,wrong result,,no,no,,
+code,major,minor,wrong result,,no,no,,
+code,major,minor,wrong result,,no,no,,
+code,major,minor,wrong result,,no,no,,
+code,major,minor,wrong result,,no,no,,
+code,major,minor,wrong result,,no,no,,
+code,major,minor,wrong result,,no,no,,
+code,major,minor,wrong result,,no,no,,
+code,major,minor,wrong result,,yes,no,,
+code,major,minor,wrong result,,yes,no,,
+code,major,minor,wrong result,,yes,no,,
+code,major,minor,wrong result,,yes,no,,
+code,major,minor,wrong result,,yes,no,,
+code,major,minor,wrong result,wrong result,no,no,,
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,no text
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,,,,,,put off
+code,minor,,not a fault,,no,no,,
+code,minor,minor,left open,,no,no,,
+code,minor,minor,left open,,no,no,,
+code,minor,minor,left open,,no,no,,
+code,minor,minor,left open,,no,no,,
+code,minor,minor,left open,,no,no,,
+code,minor,minor,left open,,no,no,,
+code,minor,minor,left open,,no,no,,
+code,minor,minor,left open,,no,no,,
+code,minor,minor,left open,,yes,no,,
+code,minor,minor,left open,,yes,no,,
+code,minor,minor,left open,,yes,no,,
+code,minor,minor,left open,,yes,no,,
+code,minor,minor,left open,left open,no,no,,
+code,minor,minor,left open,wrong result,yes,no,,
+code,minor,minor,not a fault,,no,no,,
+code,minor,minor,not a fault,,no,no,,
+code,minor,minor,not a fault,,no,no,,
+code,minor,minor,unknown,,no,yes,,
+code,minor,minor,upkeep,,no,no,,
+code,minor,minor,upkeep,wrong result,yes,no,,
+code,minor,minor,wrong result,,no,no,,
+code,minor,minor,wrong result,,no,no,,
+code,minor,minor,wrong result,,no,no,,
+code,minor,minor,wrong result,,no,no,,
+code,minor,minor,wrong result,,no,no,,
+code,minor,minor,wrong result,,no,no,,
+code,minor,minor,wrong result,,no,no,,
+code,minor,minor,wrong result,,no,no,,
+code,minor,minor,wrong result,,no,no,,
+code,minor,minor,wrong result,,yes,no,,
+code,minor,minor,wrong result,,yes,no,,
+code,minor,minor,wrong result,,yes,no,,
+code,minor,minor,wrong result,,yes,no,,
+code,minor,minor,wrong result,wrong result,no,no,,
+code,minor,minor,wrong result,wrong result,yes,no,,
+plan,,,,,,,,no text
+plan,,,,,,,,no text
+plan,,,,,,,,no text
+plan,,,,,,,,no text
+plan,,,,,,,,no text
+plan,,,,,,,,no text
+plan,,,,,,,,no text
+plan,,,,,,,,no text
+plan,,,,,,,,no text
+plan,,,,,,,,no text
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,,,,,,put off
+plan,,,left open,,no,no,,
+plan,,,upkeep,,no,no,,
+plan,,,upkeep,,yes,no,,
+plan,,,wrong result,,no,no,,
+plan,,,wrong result,,no,no,,
+plan,,,wrong result,,no,no,,
+plan,,,wrong result,,no,no,,
+plan,,,wrong result,,no,no,,
+plan,,,wrong result,,no,no,,
+plan,,,wrong result,,no,no,,
+plan,,critical,left open,,no,no,,
+plan,,critical,wrong result,,no,no,,
+plan,,major,,,,,,no text
+plan,,major,,,,,,no text
+plan,,major,,,,,,no text
+plan,,major,left open,,no,no,,
+plan,,major,left open,,no,no,,
+plan,,major,left open,,no,no,,
+plan,,major,left open,,no,no,,
+plan,,major,upkeep,,no,no,,
+plan,,major,wrong result,,no,no,,
+plan,,major,wrong result,,no,no,,
+plan,,major,wrong result,,no,no,,
+plan,,major,wrong result,,no,no,,
+plan,,major,wrong result,left open,no,no,,
+plan,,major,wrong result,wrong result,no,no,,
+plan,,major,wrong result,wrong result,no,no,,
+plan,,minor,upkeep,,no,no,,
+plan,,minor,upkeep,,no,no,,
+plan,,minor,upkeep,,no,no,,
+plan,,minor,wrong result,,yes,no,,
+plan,critical,critical,,,,,,no text
+plan,critical,critical,left open,left open,no,no,,
+plan,critical,critical,wrong result,,no,no,,
+plan,critical,critical,wrong result,,no,no,,
+plan,critical,critical,wrong result,,no,no,,
+plan,critical,major,left open,,no,no,,
+plan,critical,major,wrong result,wrong result,no,no,,
+plan,critical,minor,upkeep,,no,no,,
+plan,critical,minor,wrong result,,no,no,,
+plan,major,,,,,,,no text
+plan,major,,,,,,,no text
+plan,major,,,,,,,no text
+plan,major,,left open,,no,no,,
+plan,major,,left open,,no,no,,
+plan,major,,left open,,no,no,group 3,
+plan,major,,left open,,no,no,group 3,
+plan,major,,unknown,,yes,no,,
+plan,major,,wrong result,,no,no,,
+plan,major,,wrong result,left open,no,no,group 1,
+plan,major,,wrong result,wrong result,no,no,group 1,
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,,,,,,no text
+plan,major,major,left open,,no,no,,
+plan,major,major,left open,,no,no,,
+plan,major,major,left open,,no,no,,
+plan,major,major,left open,,no,no,,
+plan,major,major,left open,,no,no,,
+plan,major,major,left open,,no,no,,
+plan,major,major,left open,,yes,yes,,
+plan,major,major,left open,left open,no,no,,
+plan,major,major,not a fault,wrong result,no,no,,
+plan,major,major,upkeep,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,,no,no,,
+plan,major,major,wrong result,left open,no,no,,
+plan,major,major,wrong result,wrong result,no,no,,
+plan,major,major,wrong result,wrong result,no,no,,
+plan,major,major,wrong result,wrong result,no,no,,
+plan,major,minor,,,,,,no text
+plan,major,minor,,,,,,no text
+plan,major,minor,,,,,,no text
+plan,major,minor,,,,,,no text
+plan,major,minor,,,,,,no text
+plan,major,minor,,,,,,no text
+plan,major,minor,,,,,,no text
+plan,major,minor,,,,,,no text
+plan,major,minor,,,,,,no text
+plan,major,minor,left open,,yes,no,,
+plan,major,minor,left open,left open,no,no,,
+plan,major,minor,left open,left open,no,no,group 2,
+plan,major,minor,left open,left open,yes,no,,
+plan,major,minor,left open,wrong result,no,no,,
+plan,major,minor,not a fault,,no,no,,
+plan,major,minor,unknown,,yes,no,,
+plan,major,minor,upkeep,,no,no,,
+plan,major,minor,upkeep,,no,no,,
+plan,major,minor,upkeep,,no,no,,
+plan,major,minor,upkeep,,yes,no,,
+plan,major,minor,wrong result,,no,no,group 2,
+plan,major,minor,wrong result,left open,no,no,,
+plan,minor,,,,,,,no text
+plan,minor,minor,,,,,,no text
+plan,minor,minor,,,,,,no text
+plan,minor,minor,,,,,,no text
+plan,minor,minor,,,,,,no text
+plan,minor,minor,,,,,,no text
+plan,minor,minor,,,,,,no text
+plan,minor,minor,,,,,,no text
+plan,minor,minor,left open,,no,no,,
+plan,minor,minor,left open,,no,no,,
+plan,minor,minor,left open,,no,no,,
+plan,minor,minor,left open,,no,no,,
+plan,minor,minor,left open,,no,no,,
+plan,minor,minor,left open,,no,yes,,
+plan,minor,minor,not a fault,upkeep,no,no,,
+plan,minor,minor,upkeep,,no,no,,
+plan,minor,minor,upkeep,,no,no,,
+plan,minor,minor,upkeep,,no,no,,
+plan,minor,minor,upkeep,,no,no,,
+plan,minor,minor,upkeep,,no,no,,
+plan,minor,minor,upkeep,upkeep,no,no,,
+plan,minor,minor,wrong result,,no,no,,
+plan,minor,minor,wrong result,,no,no,,

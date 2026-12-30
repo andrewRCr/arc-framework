@@ -1,0 +1,13 @@
+walk,class,overturned,other_critical,other_major,other_minor,record_only,rejected,undecided,left_out
+,,,,,,,,,no review
+,,,,,,,,,no review
+,,,,,,,,,no review
+kept,built,1,0,0,0,0,2,0,
+kept,built,2,0,0,3,0,1,0,
+kept,built,5,0,3,4,0,2,0,
+kept,fresh,3,0,0,0,0,2,0,
+kept,fresh,3,0,0,0,0,2,0,
+kept,fresh,6,0,0,1,0,5,0,
+not kept,built,,,,,,,,no walk
+not kept,built,,,,,,,,no walk
+not kept,fresh,,,,,,,,no walk
