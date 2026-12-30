@@ -19,7 +19,7 @@ _Exit criterion:_ Through fakes of the ports, every verdict and finding in the d
 Through the GitHub adapters, two open pull requests on this repository, one blocked and one that can merge, give what
 GitHub shows for them.
 
-### `[ ]` **1.1 Pin what a delivery reads and returns — D1, D2, D6**
+### `[x]` **1.1 Pin what a delivery reads and returns — D1, D2, D6**
 
 - _Goal:_ From here on, a change to what a stacked delivery reads, in what order, or what it returns fails a test.
 
