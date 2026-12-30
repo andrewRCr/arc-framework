@@ -119,8 +119,8 @@ export function describeHeldMerge({ request, target, final: { baseOid } }: Plann
   const { outcome } = answer, { detail } = outcome;
   const evidence = hostEvidence(outcome);
   if (outcome.outcome === "wait") {
-    return describeAwaitedChecks({ request, target, baseOid }, { observationKind: "pending", checks: unfinishedChecks(outcome), diagnosticFailures: [] },
-      detail, evidence);
+    return describeAwaitedChecks({ request, target, baseOid }, { observationKind: "pending", checks: unfinishedChecks(outcome),
+      diagnosticFailures: checks?.state === "pending" ? checks.diagnosticFailures : [] }, detail, evidence);
   }
   if (outcome.reason === "checks-unavailable" && checks?.state === "unavailable") {
     return describeAwaitedChecks({ request, target, baseOid }, { observationKind: "unavailable", cause: checks.cause, detail: checks.detail,

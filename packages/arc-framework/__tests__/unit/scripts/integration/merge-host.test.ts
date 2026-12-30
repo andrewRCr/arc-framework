@@ -56,6 +56,13 @@ describe("the host's answer before the lock is lifted", () => {
     expect(host).toMatchObject({ locked: true, lifts: 0, merges: 0 });
   });
 
+  it("keeps the failed runs its own reading found beside the check it waits for", async () => {
+    const diagnosticFailures = [{ name: "E2E shard 3", state: "failed" as const }];
+    const { merge } = approvedUnit({ verdict: () => held, ports: explaining({}, [running]),
+      checks: () => ({ ...observed, state: "pending", nextAction: "retry", checks: [running], diagnosticFailures }) });
+    await expect(merge()).resolves.toMatchObject({ state: "awaiting-checks", payload: { checks: [running], diagnosticFailures } });
+  });
+
   it("keeps the approval where the host does not answer in time", async () => {
     vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
     const { host, merge } = approvedUnit({ verdict: outOfTime });
