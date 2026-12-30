@@ -423,3 +423,24 @@ Approved dispositions:
 | F1      | major | `log-read`       | a read source beside a publisher holds an ending the reconciled log lacks | new design: the step is used only where a clone fetches state from nowhere but its own publisher; the limit is stated as one rule |
 | F2      | major | `review-records` | the rewrite counted every look with findings                              | local correction: the scope is put back, a look a launch names                                                                    |
 | F3      | minor |                  | the limit spoke of a clone's ID without the identity                      | local correction: clone means that ID                                                                                             |
+
+### Draft review, loop 3, pass 2 of 2 (2026-12-30)
+
+- **Reviewer:** independent, a fresh headless run on the disposable clone, moved to the base branch's tip at
+  `9f226366a7`. It is given the draft, the upstream chain, the three earlier looks' reports as returned, the draft as
+  each of them read it, and an account of what changed for each finding. These notes are not given to it.
+- **Kept files,** in the same folder: the prompt, `31ce90ae4d0cba0aaccca849eec34692c3c54f9f4958a95ec5462f0f673f5092.md`,
+  and the report, `6f5792f3edbee5075b1e077893d9c7d70e9fa963b3ff8aff737996f656ac680b.md`.
+- **Reviewed versions,** kept until the loop ends: the draft,
+  `54ca4e2033ae2c9e92d26b6e4dfd9bec37c99610757c5e2714af8b8e2555b446`; these notes as they stood at the launch,
+  `2977281ed08fe25f0d06f7c307933f162333bd1b721018c5259db815d0910e86`.
+- **Result:** 5 findings, all verified at source, none refuted: 3 major and 2 minor, at the reviewer's grades. The
+  overlap read's inventory comes from the records this clone's store holds, so a pushed branch whose record is
+  unpublished is never read; the review condition's settled rule and review's own closure disagree about a fix set
+  withdrawn at an accepted stop; the asks that can give a word leave out the standalone report for a run that was not
+  recorded; the limit on unseen entries is wrong for two identities in one directory; and the ask overstates what review
+  will have read. The reviewer's verdict is that the draft is not ready to formalize.
+- **Status:** the findings are verified and their dispositions are proposed, five fixes. This was the last pass the cap
+  allows and it did not converge. How the draft states review's answer has drawn a major finding at every look of this
+  loop, so its form goes to the unit's Owner as a design question, with the choice at the cap. Nothing is approved or
+  folded.
