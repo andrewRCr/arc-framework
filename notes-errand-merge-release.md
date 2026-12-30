@@ -182,11 +182,23 @@ list that stops at 100 of its 172 files; read from Git, that merge touches a nam
 So the paths stop 24 and size 2 more, and the total of 37 is unchanged. Both readers of changed paths give the same set
 on all 70 merges, and none holds a copy.
 
-- **A review the host requires, not yet given, halts.** As the draft stood the condition failed, so the merge ask came
-  and ended the word, and where a host requires a review a word would seldom have reached a merge. The halt keeps the
-  word standing, as it does for a check not yet reported, and a review that asked for changes still fails the condition.
-  Rejected: leaving the ask; and dropping the condition, since today's merge does not read the host's review requirement
-  and an actor allowed past the base branch's rules could land past it.
+- **A review the host requires that is still missing brings the ask.** A halt with the word standing was added and then
+  cut. Where the draft lock is on, a host asks for its review only when the request leaves draft (ADR-031), and the lock
+  is released only as the merge runs, so the halt would wait for a review that nothing can request. Today's merge ask is
+  where a person can release the request for that review (`run-errand`, its integration interlock). The cost is stated
+  in the draft: where a host requires a review, a word will seldom reach a merge. Rejected: a word that also releases
+  the lock, which gives it a second authority and leaves the request unlocked through review; and dropping the
+  condition, since today's merge does not read the host's review requirement and an actor allowed past the base branch's
+  rules could land past it. A required check that runs only once the request leaves draft would keep the checks halt
+  waiting the same way; nothing is changed for it, since it takes checks configured to skip drafts, the halt names the
+  repair, and the ask the session then makes ends the word like any other.
+- **Switch-on waits for review to store a pass chosen inside the ceiling.** Where a findings ask offers another complete
+  pass inside the ceiling, review keeps no record that the person chose it (`spec-autonomy-levels.md`, § Prerequisites).
+  A word given in the same answer could then outlast the pass if the session ended before launching it. Past the ceiling
+  the choice is stored and holds a merge through review's closure (`heldPassClosure`), so storing it inside the ceiling
+  too closes the gap with nothing built here, and the review condition's four things stay as they are. Rejected: a rule
+  that an answer choosing a further pass gives no word, which this unit would carry only until review's fix lands; and
+  stating the gap as a limit, since the loss is a merge without a review pass the person asked for.
 - **`autonomy-levels` builds the check that a log shows a grant, in either order.** Its own merge rule needs the check
   (`spec-autonomy-levels.md`, D2.4). A build of this unit that lands first halts on a grant entry as on any entry it
   does not know.
@@ -552,7 +564,17 @@ on the sentence it faults.
   one sentence promises that a settings change holds for every clone once it lands, which the seconds before the host's
   merge do not bear out. The reviewer lists as withstood the one-clone rule and its publisher test, the path list, the
   rule on required checks, the counts and the cost. Its verdict is that the draft is not ready to formalize.
-- **Status:** the findings are verified and their dispositions are proposed. Nothing is approved or folded. The pass was
-  approved by name as one over the limit, in place of a second check of pass 2's fixes.
+- **Status:** dispositions approved, three fixes, and folded. A fourth pass and a return to shaping were both offered
+  and not taken. One check of the fixes follows, set as the review's last look.
+- **Corrections made while grounding the fixes:** § Planning Continuity's Readiness and Next lines follow.
+
+Approved dispositions. The reviewer graded F3 major; it is graded minor here because the decision, that the settings are
+read from the base branch's copy, does not change.
+
+| Finding | Grade | Cause            | What it found                                                                                             | Approved action                                                                                           |
+| ------- | ----- | ---------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| F1      | major |                  | the halt for a required host review waits for a review that the draft lock keeps from being requested     | local correction: the halt is cut, a missing required review brings the ask again, and the cost is stated |
+| F2      | major | `review-records` | a further pass chosen inside the ceiling is not stored, so a word given in the same answer can outlast it | new design: review's fix for it is added to what must land before switch-on                               |
+| F3      | minor |                  | a sentence promises that a settings change holds for every clone once it lands                            | local correction: the clause says every clone reads the same copy                                         |
 - **Correction made before the launch:** under Cost, "each with its project inbox entry" reads "each with its capture",
   since `725e88ea` has left the inbox for an Errand.
