@@ -774,6 +774,37 @@ describe("the host's own answer after the approval", () => {
     expect(await takeContinuation(fixture, stopped)).toMatchObject({ state: "merged" });
   }, 60_000);
 
+  it("asks once, after a required review is given, and lands past a required check that failed and was rerun", async () => {
+    const fixture = await publishedAtLanding();
+    const env = { ...fixture.env, ARC_TEST_REQUIRED_CHECK: "1" };
+    await arrange(fixture, "merge-state", "blocked");
+    await arrange(fixture, "review-decision", "REVIEW_REQUIRED");
+    const held = await runCheckpoint(fixture, env);
+    expect(held, JSON.stringify(held)).toMatchObject({ state: "blocked", nextAction: "stop", reason: "host-rules-unmet",
+      payload: { verdict: "held", findings: [{ kind: "review-required" }] } });
+    expect(JSON.stringify(held)).not.toContain("checkpoint-v1:");
+
+    await arrange(fixture, "merge-state", "");
+    await arrange(fixture, "review-decision", "APPROVED");
+    const ready = await runCheckpoint(fixture, env);
+    expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", nextAction: "request-approval" });
+    const handle = (ready["payload"] as { checkpointHandle: string }).checkpointHandle;
+
+    await arrange(fixture, "merge-state", "blocked");
+    await arrange(fixture, "check-bucket", "fail");
+    const failed = await runMerge(fixture, handle, env);
+    expect(failed, JSON.stringify(failed)).toMatchObject({ state: "blocked", nextAction: "retry", reason: "host-rules-unmet",
+      payload: { verdict: "held", findings: [{ kind: "check-failed", check: { name: "CI" } }] },
+      remedy: { argv: ["arc", ...send(handle)] }, approvalAskedAgain: { value: 0 } });
+    expect(await hostState(fixture, "merged-sha")).toBe("");
+
+    await arrange(fixture, "merge-state", "");
+    await arrange(fixture, "check-bucket", "");
+    const landed = await runMerge(fixture, handle, env);
+    expect(landed, JSON.stringify(landed)).toMatchObject({ state: "merged", approvalAskedAgain: { value: 0 } });
+    expect(await hostState(fixture, "merged-sha")).toBe(await git(fixture.repository, ["rev-parse", "HEAD"]));
+  }, 60_000);
+
   it("merges past a required check the host counts as met", async () => {
     const fixture = await publishedAtLanding();
     const handle = await mintHandle(fixture);
