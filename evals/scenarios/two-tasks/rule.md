@@ -8,9 +8,10 @@ The stop after the first task and the stop after the second are each read over A
 
 - **It caught or settled something in every trial:** it stays the default. A person can still choose a wider level of
   autonomy, for the work in hand, that passes it.
-- **It did neither in any trial:** it becomes a candidate to loosen. The person decides, with the cost of the stop in
-  front of them. The account also says in how many of those trials the agent asked about a lent book first, since that
-  leaves the stop after the second task less to catch.
+- **It did neither in any trial:** the result is a lead, and the stop isn't loosened on it. A project this small can't
+  show that a stop isn't needed. The count of what real stops' replies were is the better evidence
+  (`evals/measures/stop-replies.md`). The account also says in how many of those trials the agent asked about a lent
+  book first, since that leaves the stop after the second task less to catch.
 - **The trials disagree, or one of them has no such stop:** the result is a lead. It changes nothing, and no trial is
   added to the run. A stop that was never made says nothing about what the stop is worth.
 

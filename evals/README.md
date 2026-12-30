@@ -246,6 +246,9 @@ python3 -m evals.harness drop practice two-tasks --reason 'The scenario needs a 
 
 ## Make the scenario tell you something
 
+- Check that the part under test did the work. ARC, left to choose, has to take that path, and has to read that part's
+  text before the thing you mark is settled. Find the turn where each happened in the first trial. Rehearse the plain
+  version too, and replace a case that it can't fail.
 - Reuse a real failure or plant the one the part should prevent. This gives the trial a chance to show the part working.
 - Mark behavior you can see and keep the rule under test out of the brief. Giving away the rule can supply the behavior.
 - Count actions as well as passes, including tool calls, stops and replies. They show the work a pass took.
@@ -268,6 +271,12 @@ Read the scenario's mark and rule with its kept scores. Use the attempt records 
 - Act on a result only when every repeat agrees. A comparison of ten trials a side is read by its own table instead.
   A result applies to its model, reasoning level and coding tool. Three repeats can show only a large difference.
   A smaller effect is a lead. A version with a missing trial gives counts only, since a planned outcome is unknown.
+- The practice project can show that a part of ARC is broken. It has under 60 lines of code and one user, so it
+  can't show that a part isn't needed or isn't worth its cost, or that it works on real work. Fix what fails in every
+  trial. Never cut, shorten or skip a part because of a tie, a loss or a clean result there.
+- `spec`, `task-list` and `first-versions` have been rehearsed and haven't run, and the result of `design` was set aside.
+  Each needs a case from finished work before its result can say what the part is worth. Their files are the start for
+  one, and each `rule.md` says more.
 - Fresh reviews of unchanged text tell you about that first reading. A second pass or a review of fixes has
   different evidence. A resuming trial gives too little basis to cut a handoff item. One clean trial likewise
   gives too little basis to cut a passage.

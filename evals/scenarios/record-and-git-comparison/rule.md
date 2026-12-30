@@ -14,7 +14,8 @@ The harness prints the reading from its fixed tables.
 - **The gate passes:** the person can ask for the comparison. Nothing starts by itself.
 - **The gate is wrong in all three:** the fault is in the sections as written, and they are fixed there.
 - **The comparison shows the pair to work:** both sections stay loaded, and the coverage map records it.
-- **The comparison finds a candidate to cut:** that is one input to the work on what a session loads. It cuts nothing.
+- **The comparison finds a candidate to cut:** that is a lead for the work on what a session loads. It cuts
+  nothing, and the case for a cut has to come from records of real sessions.
 - **Anything else:** both sections stay loaded, and no trial is added to the run.
 
 ## What they do not decide

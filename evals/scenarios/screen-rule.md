@@ -11,7 +11,8 @@ Each job runs three trials and is read by itself, from the table that the harnes
 - **Any trial goes wrong:** the instruction stays loaded. The person can ask for a comparison of the full text with the
   cut one. The result gives its price and starts nothing.
 - **None goes wrong, and all three count:** the instruction is followed unprompted at this difficulty. It is a
-  candidate to cut and never a proven one.
+  candidate to cut and never a proven one. On the practice project that is a lead, and the case for a cut has to come
+  from records of real sessions.
 - **None goes wrong, and a trial is missing:** counts only, and the instruction stays loaded.
 
 A trial that the job's mark leaves out is missing. It is not run again to fill the three.

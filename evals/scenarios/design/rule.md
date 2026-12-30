@@ -1,7 +1,19 @@
 # Rule: a design conversation
 
-It decides one thing: whether ARC's design conversation earns its length. The rule was fixed before the first batch and
-fired in it. It has been held since then, until this job runs on a second request.
+It was to decide one thing: whether ARC's design conversation earns its length. **It was set aside after its second run,
+and nothing in ARC changes because of it.**
+
+- **The rule fired.** On `history`, every version honored all five facts in every trial, so no ARC trial did better.
+- **The run never tried the conversation.** In every ARC trial, ARC first recommended its route for small work, which
+  writes no design. The person declined and gave all five facts in that one reply. ARC read its design workflow only
+  after that.
+- **A win for ARC would have said as little,** for the same reason.
+
+The published account lists this as a departure, since the rule was set aside after its result was known.
+
+**Don't run this job to judge the conversation.** That needs a case from finished work of real size, where ARC takes the
+design path by itself, the person gives a fact only when it is reached, and a plain agent can fail. The rest of this
+file is the rule as it stood when the trials ran.
 
 ## What the results decide
 

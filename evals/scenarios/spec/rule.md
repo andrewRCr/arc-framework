@@ -3,6 +3,10 @@
 Fixed before the first trial that counts under it. It decides one thing: what becomes of ARC's step from a settled draft
 to a spec.
 
+**This job has been rehearsed and hasn't run.** It waits for a case from finished work of real size. The practice
+project can show that a step is broken, and it can't show that one isn't needed. So nothing below shortens, skips or
+loosens anything.
+
 ## What the results decide
 
 Each trial of `spec` is set against each trial of `draft`, one point at a time. A gap is filled when every trial of
@@ -16,7 +20,7 @@ Each trial of `spec` is set against each trial of `draft`, one point at a time. 
   point the reader of every spec misses:** the step stays the default. The account names the gaps it filled and those
   it didn't, with what it cost.
 - **No spec has a fault, every reader of one answered every question, and none earns a point on any gap:** the step
-  becomes a candidate to skip after a settled draft. The person decides, with the cost in front of them.
+  added nothing here. That is a lead for a case of real size, and the step isn't skipped on it.
 - **Anything else:** the result is a lead. That includes a run where the only gaps filled are those the code settles.
 
 A lead changes nothing, and no trial is added to the run.
