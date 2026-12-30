@@ -30,6 +30,7 @@ export const MARKDOWN_SELECTION = {
     ".arc/user/**/WORKING-MEMORY.md",
     ".arc/user/**/USER-INBOX.md",
     `.arc/user/**/${PERSONAL_INBOX_FILE}`,
+    resolveArcPath({ kind: "inbox", scope: { kind: "project" } }),
     ".arc/**/temp-*.md",
     "arc/**",
   ],
