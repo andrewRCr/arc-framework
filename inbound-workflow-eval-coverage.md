@@ -200,5 +200,5 @@
   unit left it. This was decided once its plan reviews had been read. The three keys hold 3, 7 and 8 faults, too few to
   tell two versions apart, so the run waits for the further cases above. It was priced at about 19 million tokens.
 - _What the plan reviews showed:_ on two more plans, at three trials a side, the known faults found don't tell the brief
-  from the line. The brief reported 22 findings outside the keys and the line 70, unchecked, for about the same tokens.
+  from the line. As written, the brief's reviews hold 39 findings and the line's 74, for about the same tokens.
 - _Captured during:_ a review of the first unit's amended plan, 2026-12-30.
