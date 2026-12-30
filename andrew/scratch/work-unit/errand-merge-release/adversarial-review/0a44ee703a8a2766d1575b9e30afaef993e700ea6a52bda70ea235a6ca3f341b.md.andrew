@@ -1,0 +1,35 @@
+findings:
+  - title: A replacement publisher can make a log appear whole while the former publisher holds an ending
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:180–193, 197–209, and 252–259
+    evidence: |
+      `settingLayout` in packages/arc-framework/src/lib/store/ref/remote-setting.ts:101–111 permits a read source beside a publisher. The designation check in packages/arc-framework/src/lib/store/ref/designation-project.ts:34–58 checks project identity and forwarding, so a same-project replacement can qualify without holding the Errand's latest log. `pullRemote` in packages/arc-framework/src/lib/store/ref/pull.ts:84–130 fetches both sources but reconciles only the publisher. The focused probe in review-probes/fold-behavior.mjs fetched an ending from the former publisher in its read role and reconciled only the replacement's older log. The same probe confirmed that ordinary `readRefTips` omits the read-source namespace that the overlap inventory would need to consult.
+    rationale: |
+      A clone can satisfy the revised whole-read condition after a withdrawal published before the fetch. The publisher-off limit addresses loss of publishing, but leaves admission through a replacement publisher unspecified. The overlap rule likewise promises to cover every visible tip without saying how tips in the separately fetched namespace affect completeness.
+    fails: F1 closure, behavioral grounding, and propagation to the overlap read.
+
+  - title: The review rewrite makes historical findings part of the merge admission rule
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:164–175
+    evidence: |
+      review-inputs/draft-as-checked.md:164–169 limited settlement to looks checked by merge closure. The settled draft says every look with findings. `readCodeBlockers` in packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:154–186 excludes outcomes without a current matching launch before checking their response. The probe in review-probes/fold-behavior.mjs produced an undisposed-findings blocker only when the outcome had a matching launch. review-probes/archive-census.py found four retained findings outcomes outside current launch requests on two archived Errands that also had current launches. ADR-051 rule 9 treats older unlaunched looks as history.
+    rationale: |
+      Reading every retained outcome can indefinitely halt an otherwise settled Errand over a historical response that review no longer requires. Reading only outcomes whose responses review still requires preserves the checked version's admission rule. Which looks can hold the merge is a design decision that the field-free rewrite needs to retain.
+    fails: F3 propagation, completeness, and new failure.
+
+  - title: The same-clone exception still assumes linked worktrees share an ID across identities
+    severity: minor
+    locus: .arc/active/current/draft-errand-merge-release.md:99–103 and 244–250
+    evidence: |
+      The revised issuance rule names the identity in the clone. The later exception still says linked worktrees share a clone's ID without that qualification. `machineIdPath` and `getOrCreateMachineId` in packages/arc-framework/src/lib/store/machine-id.ts:21–34 include the configured identity, which the production caller supplies in packages/arc-framework/src/lib/store/default-ports.ts:43–48. The focused probe returned different IDs for two identities in one common Git directory. review-inputs/spec-autonomy-levels.md D2.3 repeats the unqualified shared-ID premise.
+    rationale: |
+      A second identity can write an ending in the same physical clone. Comparing the recorded IDs treats that ending as foreign, while applying the linked-worktree exception literally can leave a later word eligible. The issuance wording fixes the primitive's description, but the eligibility rule still gives two answers for that case.
+    fails: F5 behavioral grounding and propagation.
+
+withstood:
+  - A clone with a read source alone now takes the merge ask. The focused pull probe confirmed that this layout can report a successful fetch without reconciling the writable log.
+  - The review-on requirement closes the prior code-bar gap. The focused probe still credited a complete pass with review off, and the revised condition expressly excludes that result. A separately held additional pass still triggers the existing merge refusal and open-review halt.
+  - Both steps require an explicitly named path list, including an explicitly empty one. Only the queue step's use of the switch remains open.
+  - All 6,542 commits reachable from the clone's retained ARC refs carried the same recorded writer ID. Those refs included 258 archived Errand trees.
+
+verdict: "Andrew, the changes do not all hold at fold scope. Runner independent. No session files loaded."
