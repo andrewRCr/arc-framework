@@ -15,6 +15,7 @@ import { isMarkdownPathExcluded, validateMarkdownPath } from "./authority.js";
 const PERSONAL_INBOX_FILE = basename(resolveArcPath({
   kind: "inbox", scope: { kind: "identity", identity: SlugSchema.parse("person") },
 }));
+const PROJECT_INBOX_PATH = resolveArcPath({ kind: "inbox", scope: { kind: "project" } });
 
 /** canonical Markdown patterns, which lint entry points pass explicitly */
 export const MARKDOWN_PATH_GLOBS = ["**/*.md"] as const;
@@ -30,11 +31,16 @@ export const MARKDOWN_SELECTION = {
     ".arc/user/**/WORKING-MEMORY.md",
     ".arc/user/**/USER-INBOX.md",
     `.arc/user/**/${PERSONAL_INBOX_FILE}`,
-    resolveArcPath({ kind: "inbox", scope: { kind: "project" } }),
+    PROJECT_INBOX_PATH,
     ".arc/**/temp-*.md",
     "arc/**",
   ],
 } as const;
+
+/** whether a canonical Markdown path is excluded from style checks */
+export function isMarkdownStylePathExcluded(path: ManagedPath): boolean {
+  return path === PROJECT_INBOX_PATH || isMarkdownPathExcluded(path);
+}
 
 interface MarkdownPathStat {
   isFile(): boolean;
@@ -83,6 +89,7 @@ export interface EnumerateTrackedMarkdownPathsOptions {
   readonly root: string;
   readonly exec: GitExec;
   readonly source: "worktree" | "index";
+  readonly styleCheck?: true;
 }
 
 /** dependencies for resolving the repository that owns a Markdown operation */
@@ -365,7 +372,7 @@ async function assertRegularFileTarget(
  * worktree view includes untracked non-ignored files (`--others --exclude-standard`) so
  * `lint:md` composition cannot false-green over new Markdown that only exists on disk.
  * index view stays index-only for staged certification. shared ignore policy still applies
- * via {@link isMarkdownPathExcluded}.
+ * via {@link isMarkdownPathExcluded}, with style checks using {@link isMarkdownStylePathExcluded}.
  *
  * @param options - repository root, Git boundary, and selected Git view
  * @returns NUL-safely decoded repository-relative paths in Git order
@@ -385,11 +392,12 @@ export async function enumerateTrackedMarkdownPaths(
     });
   }
 
+  const isExcluded = options.styleCheck ? isMarkdownStylePathExcluded : isMarkdownPathExcluded;
   const selected: ManagedPath[] = [];
   for (const rawPath of stdout.split("\0")) {
     if (rawPath.length === 0 || !rawPath.endsWith(".md")) continue;
     const path = validateMarkdownPath(rawPath);
-    if (!isMarkdownPathExcluded(path)) selected.push(path);
+    if (!isExcluded(path)) selected.push(path);
   }
   if (selected.length === 0) {
     throw selectionError("The Markdown selection is empty", "markdown.empty-selection");
