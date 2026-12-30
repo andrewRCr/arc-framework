@@ -7,7 +7,8 @@ counts, and what went wrong on the way. The records were frozen at the end of 28
 ## For every table
 
 - Delegated readers on another vendor's model made the first extraction, with word-for-word quotes that a script checked
-  against the record. The session that counted settled the labels that a rate rests on.
+  against the record. The session that counted settled the labels for stops, criteria and code findings. The labels for
+  plan findings, and all but a few of the causes in the fix checks, stand as the readers gave them.
 - The one who counted works on ARC, with ARC. These are ARC's own records, about work on ARC itself by one person.
 
 ## `stop-replies.csv`
@@ -29,13 +30,17 @@ counts, and what went wrong on the way. The records were frozen at the end of 28
 
 - **The first readers' brief had the order wrong.** It put the record's own account of a fault's cause before the saved
   versions of the plan, where the measure puts the versions first. All of the causes were read again from the versions.
-  A script checked that each quote stands in the version it names and, for a repair, that the version before it lacks
-  those words.
+  Where a cause rests on a version, a script checked that the quote stands in it and, for a repair, that the version
+  before lacks those words. Two failed. One is now `unknown`. The other stays `repair`, because a later repair had made
+  a line of the first draft untrue.
 - Where a plan was repaired twice between two saves, no version can settle the cause. The record's account does then.
+  **Of the 129 rounds where a repair had caused something serious, 105 show it in a saved version and 24 rest on the
+  record's account alone.** That account is the one that had blamed repairs too often, so 129 may be too high.
 - A record that gives only the number of its findings leaves their causes `unknown`, unless it says that all of them
   came from repairs. In one round, two of four findings were major and three of the four came from a repair. One of the
   two is counted as `repair` and the other as `unknown`.
-- Four reviews had been saved twice. The older copy of each is dropped, here and in the next table.
+- Three reviews had been saved more than once, which made four extra copies. Only the newest of each is counted, here
+  and in the next table.
 - Two reviews have no row of their own, because the next review's record holds their checks.
 
 ## `review-findings.csv`
@@ -45,6 +50,10 @@ counts, and what went wrong on the way. The records were frozen at the end of 28
   none for those further down that nobody looked at.
 - A test that leaves a temporary folder behind is `left open`, because nobody gets a wrong result from it.
 - A finding about cost alone, with a right result, has no label in the measure and is `unknown`.
-- `undone` is marked only where a reader saw that the protection is gone, so it is a lower bound.
+- `undone` is marked only where a reader saw that the protection is gone, so it is a lower bound. A finding that was
+  declined had no repair, and is never marked.
+- The second readings were first drawn as every fifth finding. The shared rules say the lowest keys, so twenty of each
+  kind were drawn again that way, and only those are in the table. The two draws agreed with the first reading about
+  equally often.
 - **The line between `wrong result` and `left open` is not firm, above all for plans.** Most of the second readings that
   differ do so there. The two together are a steadier figure than either.
