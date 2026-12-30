@@ -191,40 +191,24 @@ one blocked pull request on this repository and for one that can merge.
   refuses one over a check the host counts as met.
 
     - `[ ]` **3.1.a The order**
-        - Outside a delivery, `runIntegrationMerge` (`scripts/integration/merge.ts`) reads the final plan, then review
-          closure, then `readHostMerge` with a fresh check reading, all before the lock is lifted. The new steps go in a
-          module of their own, and a delivery keeps its order.
-        - A failed check gives `blocked / retry` from here on: `host-rules-unmet` where it is required and
-          `checks-failed` otherwise. The result names the check, and its run and attempt where the check reading carries
-          them.
-        - `IntegrationMergeResultSchema` ties each `blocked` reason to one next action. The reasons that now retry still
-          stop on a delivery, so that rule has to allow both. A failed check is not one of them: on a delivery it stays
-          `invalidated`.
-        - Build `test-first` (one behavior at a time):
-            - each decision gives the result in D4's row for `mergeIntegration`
-            - on `held`, a `mergePinned` that would succeed is never called
-            - a pending or failed reading of a check the host counts as met does not stop the merge
-            - an open review is reported while a check runs
-            - a check reading that finds another head or repository still gives `head-mismatch`
-            - the end-to-end cases that expect a failed check to end the approval, in
-              `singleton-review-closure.e2e.test.ts` and `integrate-base-movement.e2e.test.ts`, now expect the retry,
-              and the first one merges on the same handle
+        - Outside a delivery, `runIntegrationMerge` asks the host after the final plan and review closure, through
+          `scripts/integration/merge-host.ts`, with a fresh check reading. `stopDeliveryOnChecks` keeps the old order
+          for a delivery.
+        - A check that failed, a missing review and a draft give `blocked / retry` with the same handle. A state ARC
+          does not recognize and a head the host cannot rebase still stop. The result names each finding, and the run
+          and attempt of a failed check where the reading has them.
+        - `checks-failed` counts an approval asked again only where it ended the approval, as it does on a delivery.
 
     - `[ ]` **3.1.b The last read**
-        - Build `test-first` (one behavior at a time):
-            - after the lock is lifted, the verdict is read once more; where none was lifted, it is not
-            - anything but `allowed` puts the lock back and gives D4's result, and a pull request still shown as a draft
-              gives a retry
-            - another head or target branch puts the lock back and ends the approval
-            - a required check that was green before the lock was lifted, and that lifting it restarted, is named as
-              unfinished with the way out; where the branch requires none, only the verdict is read again
+        - Where this attempt lifted the lock, the verdict is read once more, without the check reading. Anything but
+          `allowed` puts the lock back before the result is given. A pull request that was retargeted is locked again
+          by the target the host reported, since the approved one no longer finds it.
+        - An answer that holds the merge before the lock is lifted leaves the lock alone, so a pull request that
+          someone marked ready stays ready.
 
     - `[ ]` **3.1.c After a refusal**
-        - Build `test-first` (one behavior at a time):
-            - with nothing moved, the verdict is read once to explain the refusal, and the result has the host's message
-              and any findings
-            - `mergePinned` is called once
-            - a base that moved keeps today's path
+        - With nothing moved, the lock goes back and the verdict is read once. `host-refused` then carries the host's
+          own message and what explains it, and is a retry unless that answer says another try cannot help.
 
 ### `[ ]` **3.2 What keeps a design unit's approval, and what ends it — D6, D7 (A2, A3)**
 
