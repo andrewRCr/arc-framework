@@ -2,7 +2,7 @@
 
 import type { SideLabel } from "../conflict.js";
 import type { RefBackendContext } from "./context.js";
-import { readBatchObjects } from "./batch-read.js";
+import { readBatchObjects, type BatchObject } from "./batch-read.js";
 
 /** Label the actual stored change and this clone's incoming write. */
 export async function readMergeLabels(context: RefBackendContext, revision: string): Promise<{ currentLabel: SideLabel; incomingLabel: SideLabel }> {
@@ -20,6 +20,11 @@ export async function readMergeLabels(context: RefBackendContext, revision: stri
 export async function readStoredMergeLabel(context: RefBackendContext, revision: string): Promise<SideLabel> {
   const commit = (await readBatchObjects(context, [revision])).get(revision);
   if (commit?.type !== "commit") throw new Error("A captured change commit became unavailable");
+  return storedCommitLabel(commit);
+}
+
+/** read who saved a change and when from its commit, for a caller that already holds it */
+export function storedCommitLabel(commit: BatchObject): SideLabel {
   const raw = new TextDecoder().decode(commit.bytes);
   const committer = /^committer .* <([^>]*)> (\d+) [+-]\d{4}$/mu.exec(raw);
   // Git lines end only at a newline, and the subject holds the caller's verb, so only a later line can name the actor.

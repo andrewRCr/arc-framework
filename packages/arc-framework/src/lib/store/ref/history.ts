@@ -11,7 +11,7 @@ import { expandStoredPath, type StoredRecordHome } from "../stored-path.js";
 import { parseStoreCommitProvenance } from "../commit-provenance.js";
 import type { RefBackendContext } from "./context.js";
 import { projectIdentityQueries, projectOwnerFromObjects, admitProjectReference } from "./project-identity.js";
-import { readBatchObjects, readRefTips } from "./batch-read.js";
+import { readBatchObjects, readRefTips, type BatchObject } from "./batch-read.js";
 import { checkRefKey } from "./path-admission.js";
 import { resolveReadReference } from "./read.js";
 import { resolveArchivedReferences } from "./archive-resolution.js";
@@ -21,25 +21,29 @@ import { readHistoryPaths } from "./history-paths.js";
 import { retiredHistoryHome } from "./retired-history.js";
 import { parseHistoryRows, orderHistoryCommits, type HistoryCommit } from "./history-order.js";
 import { readHistorySnapshots, type HistoricalSnapshot } from "./history-snapshots.js";
+import { storedCommitLabel } from "./side-labels.js";
 
 /** A landed state paired with the commit that changed it. */
-export interface RefHistoryDetail { entry: HistoryEntry; revision: string }
+export interface RefHistoryDetail { entry: HistoryEntry; revision: string; commit: BatchObject }
+
+/** what a history read asks for besides the record */
+type HistoryRequest = Omit<HistoryInput, "reference">;
 
 /** Resolve a record and read its newest-first landed states from its own ref. */
 export async function historyRefRecord(context: RefBackendContext, input: HistoryInput): Promise<StoreResult<HistoryEntry[]>> {
   const key = checkRefKey(input.reference, context.registry, false);
   if (key) return { status: "refused", refusal: key };
-  return restartOnVanishedStore(context, async (bound) => readCapturedRefHistory(bound, input.reference, await readRefTips(bound, { includeHistory: true }), input.through));
+  return restartOnVanishedStore(context, async (bound) => readCapturedRefHistory(bound, input.reference, await readRefTips(bound, { includeHistory: true }), input));
 }
 
 /** Resolve record history solely against the caller's immutable namespace capture. */
 export async function readCapturedRefHistory(context: RefBackendContext, requested: RecordReference,
-  tips: ReadonlyMap<string, string>, through?: HistoryEnd): Promise<StoreResult<HistoryEntry[]>> {
+  tips: ReadonlyMap<string, string>, request: HistoryRequest = {}): Promise<StoreResult<HistoryEntry[]>> {
   const evidence = new StoreCreationReceiptReader();
   const located = await locateRecordHistory(context, requested, tips, evidence);
   if (located.status === "refused") return located;
   const { reference, home, tip } = located.result;
-  return tip ? readRefHistory({ ...context, replayObjects: true }, reference, home, tip, evidence, tips, through) : { status: "ok", result: [] };
+  return tip ? readRefHistory({ ...context, replayObjects: true }, reference, home, tip, evidence, tips, request) : { status: "ok", result: [] };
 }
 
 /** where a record's versions are: its resolved reference, and the ref that holds them, live or retained. a ref that does not exist has no tip. */
@@ -76,9 +80,15 @@ export async function locateRecordHistory(context: RefBackendContext, requested:
 /** Read a record log using the immutable metadata landed in every historical commit. */
 async function readRefHistory(context: RefBackendContext, reference: RecordReference,
   home: StoredRecordHome, tip: string, evidence = new StoreCreationReceiptReader(), current?: ReadonlyMap<string, string>,
-  through?: HistoryEnd): Promise<StoreResult<HistoryEntry[]>> {
+  { through, attribution }: HistoryRequest = {}): Promise<StoreResult<HistoryEntry[]>> {
   const history = await readRefHistoryDetails(context, reference, home, tip, evidence, undefined, current, through ? [through] : []);
-  return history.status === "refused" ? history : { status: "ok", result: history.result.map(({ entry }) => entry) };
+  return history.status === "refused" ? history : { status: "ok",
+    result: history.result.map(({ entry, commit }) => attribution ? attributedEntry(entry, commit) : entry) };
+}
+
+function attributedEntry(entry: HistoryEntry, commit: BatchObject): HistoryEntry {
+  const { actor, time } = storedCommitLabel(commit);
+  return { ...entry, author: actor, date: time };
 }
 
 /** how many of the newest commits a search for a state reads first, before each further step doubles it */
@@ -114,7 +124,7 @@ export async function readRefHistoryDetails(context: RefBackendContext, referenc
 
 function landedDetail(revision: string, after: HistoricalSnapshot, before: HistoricalSnapshot["state"] | undefined): RefHistoryDetail {
   const reference = after.state.version === null ? before?.reference ?? after.state.reference : after.state.reference;
-  return { revision, entry: { ...after.state, reference, provenance: parseStoreCommitProvenance(after.message, reference),
+  return { revision, commit: after.commit, entry: { ...after.state, reference, provenance: parseStoreCommitProvenance(after.message, reference),
     ...(after.creationReceipt ? { creationReceipt: after.creationReceipt } : {}) } };
 }
 

@@ -24,7 +24,9 @@ export const HistoryInputSchema = z.strictObject({ reference: RecordReferenceSch
    * lets the backend leave out versions older than this state, for a caller that looks for it alone. the whole history
    * still comes back when no version matches, so an answer without it means the record never held it.
    */
-  through: HistoryEndSchema.optional() });
+  through: HistoryEndSchema.optional(),
+  /** asks for each version's `author` and `date`; a read that leaves it out does not work them out */
+  attribution: z.literal(true).optional() });
 /** Changes between saved states, optionally bound to named records. */
 export const ChangesInputSchema = z.strictObject({ from: StateVersionSchema, to: StateVersionSchema, references: z.array(RecordReferenceSchema).optional(),
   /**
@@ -35,7 +37,11 @@ export const ChangesInputSchema = z.strictObject({ from: StateVersionSchema, to:
   limit: z.number().int().positive().optional() });
 /** Exact landed record content and provenance; removals pair null version and content. */
 export const HistoryEntrySchema = z.strictObject({ reference: RecordReferenceSchema, version: RecordVersionSchema.nullable(), content:z.string().nullable(), provenance: StoredProvenanceSchema,
-  creationReceipt: BatchCreationReceiptSchema.optional() })
+  creationReceipt: BatchCreationReceiptSchema.optional(),
+  /** who saved this version, for a read that asked and a store that records it */
+  author: z.string().min(1).optional(),
+  /** when it was saved, by the clock of whoever saved it, for such a read */
+  date: z.iso.datetime().optional() })
   .refine((entry)=>(entry.version === null) === (entry.content === null),"Removal pairs null content with a null version")
   .refine(entry => entry.creationReceipt === undefined || ("verb" in entry.provenance
     && entry.provenance.batchId === entry.creationReceipt.batchId), "Creation receipt must match structured provenance batchId");

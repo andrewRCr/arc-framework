@@ -26,8 +26,8 @@ import { unreadRecordRemedy } from "../unread-record-remedy.js";
 
 /** Exact state at a commit before attaching the commit's provenance. */
 export type HistoricalState = Pick<HistoryEntry, "reference" | "version" | "content">;
-/** Captured record state and verbatim commit message. */
-export interface HistoricalSnapshot { state: HistoricalState; message: string; creationReceipt?: HistoryEntry["creationReceipt"] }
+/** Captured record state, its commit as read and that commit's verbatim message. */
+export interface HistoricalSnapshot { state: HistoricalState; commit: BatchObject; message: string; creationReceipt?: HistoryEntry["creationReceipt"] }
 
 /**
  * What a replay over one set of captured objects would otherwise repeat for every record at every revision: each
@@ -95,7 +95,7 @@ export async function readHistorySnapshots(context: RefBackendContext, reference
       namespaces.recordFree.has(revision), current, memo);
     if (state.status === "refused") return state;
     const creationReceipt = receipts.result.get(revision);
-    snapshots.set(revision, { state: state.result, message: capturedCommitMessage(commit),
+    snapshots.set(revision, { state: state.result, commit, message: capturedCommitMessage(commit),
       ...(creationReceipt ? { creationReceipt } : {}) });
   }
   return { status: "ok", result: snapshots };
