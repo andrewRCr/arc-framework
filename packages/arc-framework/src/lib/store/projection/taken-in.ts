@@ -65,9 +65,10 @@ function sameHeading(entry: ListEntry, candidate: ListEntry, config: EntryListCo
   return headingOf(entry, config) === headingOf(candidate, config);
 }
 
+/** the heading with its marks, so an outcome and an entry never share one, or a field-header list's title paragraph */
 function headingOf(entry: ListEntry, config: EntryListConfig): string {
   const lines = maskComments(entry.bytes).split("\n");
-  if (config.shape === "heading") return (lines[0] ?? "").trimEnd();
+  if (config.shape !== "field-header") return (lines[0] ?? "").trimEnd();
   const header = fieldHeaderSpans(lines).find((span) => span.problem === null);
   return header === undefined ? "" : lines.slice(header.start, header.end + 1).map((line) => line.trim()).join(" ");
 }
@@ -258,9 +259,9 @@ function carriedIds(split: SplitEntryList): Set<string> {
 /** Remove only the entry's managed ID, including the boundary introduced when it was appended at the end. */
 function withoutEntryId(entry: ListEntry, config: EntryListConfig): string {
   if (entry.id === undefined) return entry.bytes;
-  const pattern = config.shape === "heading"
-    ? /^[ \t]*-[ \t]+_Id:_[ \t]*`([0-9a-f]{8})`[ \t]*$/u
-    : /^[ \t]*_Id:_[ \t]*`([0-9a-f]{8})`[ \t]*$/u;
+  const pattern = config.shape === "field-header"
+    ? /^[ \t]*_Id:_[ \t]*`([0-9a-f]{8})`[ \t]*$/u
+    : /^[ \t]*-[ \t]+_Id:_[ \t]*`([0-9a-f]{8})`[ \t]*$/u;
   const lines = [...maskComments(entry.bytes).matchAll(/[^\n]*(?:\n|$)/gu)];
   const line = lines.find((line) => pattern.exec(line[0].replace(/\r?\n$/u, ""))?.[1] === entry.id);
   if (line === undefined) return entry.bytes;

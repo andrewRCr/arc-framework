@@ -15,26 +15,41 @@ export function createEntryIdStream(reference: RecordReference, base: string, co
   };
 }
 
-/** Repair duplicates before matching missing IDs, retaining the stream for first-persist stamping. */
+/** Repair duplicates before matching missing IDs, retaining the stream for first-persist stamping. in a list whose headings
+ * are its items, one that changed kind since the base takes a new ID in between, since it is another item now. */
 export function restoreWriteBackIds(input: {
   reference: RecordReference; base: string; content: string; grammar: EntryListConfig;
 }): { content: string; random: () => number } {
   const random = createEntryIdStream(input.reference, input.base, input.content);
   const split = splitEntryList(input.content, input.grammar);
   const used = new Set(split.parts.flatMap(part => part.kind === "entry" && part.id !== undefined ? [part.id] : []));
-  const seen = new Set<string>();
-  const parts = split.parts.map(part => {
-    if (part.kind !== "entry" || part.id === undefined) return part;
-    if (!seen.has(part.id)) {
-      seen.add(part.id);
-      return part;
-    }
+  const renewed = (part: ListEntry): ListEntry => {
     const id = drawId(used, random);
     used.add(id);
     return { ...part, id, bytes: replaceId(part, id) };
+  };
+  const seen = new Set<string>();
+  const distinct = split.parts.map(part => {
+    if (part.kind !== "entry" || part.id === undefined) return part;
+    if (seen.has(part.id)) return renewed(part);
+    seen.add(part.id);
+    return part;
   });
+  const changedKind = kindChanges(input.base, input.grammar);
+  const parts = distinct.map(part => part.kind === "entry" && changedKind(part) ? renewed(part) : part);
   const content = restoreEntryIds(rejoinEntryList({ parts }), input.base, input.grammar);
   return { content, random };
+}
+
+/** tell the items that hold an ID which the base gives to an outcome where they are entries, or to an entry where they are
+ * outcomes. a list whose entries stand in sections has one kind of item, and none that changed. */
+function kindChanges(base: string, grammar: EntryListConfig): (entry: ListEntry) => boolean {
+  if (grammar.shape !== "outcomes") return () => false;
+  const kinds = new Map<string, Set<string | undefined>>();
+  for (const part of splitEntryList(base, grammar).parts) {
+    if (part.kind === "entry" && part.id !== undefined) kinds.set(part.id, new Set([...kinds.get(part.id) ?? [], part.item?.role]));
+  }
+  return ({ id, item }) => id !== undefined && kinds.get(id)?.has(item?.role) === false;
 }
 
 function replaceId(entry: ListEntry, id: string): string {
