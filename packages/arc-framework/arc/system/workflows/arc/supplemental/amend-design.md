@@ -224,8 +224,8 @@ The grammar is closed and defined here only. A row runs two lines at most, in th
   needs no corrective work.
 - `_Revalidated:_` — the closing check: a task id, `verify-design-unit`, `review-fix`, `pending → X.Z`, or
   `pending → verify-design-unit`. For `_Work:_ generate-tasks`, use `pending → verify-design-unit` until the archive,
-  then record `verify-design-unit`. For `_Work:_ none`, use `pending → X.Z` until the next covering verifier passes, then
-  record that verifier's id.
+  then record `verify-design-unit`. For `_Work:_ none`, use `pending → X.Z` until the next covering verifier passes, or
+  until the archive where that verifier is the terminal task, then record that verifier's id.
 
 ### Where the change lands in the record
 
@@ -360,7 +360,8 @@ The hit list is greppable wherever parent titles cite the design element they re
 A detour with a corrective parent stays open while that parent is open. Its closing check reruns the check that
 opened the detour. The parent and closing check coincide at the member site and can diverge elsewhere. For
 `_Work:_ none` and `_Work:_ generate-tasks`, the detour stays open while `_Revalidated:_` is pending and closes
-when the named verifier passes, or at the archive where that verifier is `verify-design-unit`.
+when the named verifier passes, or [at the archive][archive-design-unit] where that verifier is terminal verification,
+named by its workflow or by its task ID.
 
 | Site                     | `_Revalidated:_`                            | What the re-record contains                                 |
 | ------------------------ | ------------------------------------------- | ----------------------------------------------------------- |
@@ -452,6 +453,7 @@ appended supersession lines — the same extent rule parent Goals follow. Stated
 [deliver-stack]: deliver-stack.md
 [task-list-formatting]: ../../../../reference/strategies/arc/strategy-task-list-formatting.md
 [verify-design-unit]: ../design-unit-lifecycle/verify-design-unit.md
+[archive-design-unit]: ../design-unit-lifecycle/archive-design-unit.md
 [prepare-design-unit]: ../design-unit-lifecycle/prepare-design-unit.md
 [source-grounding]: ../../../methods/source-grounding.md
 

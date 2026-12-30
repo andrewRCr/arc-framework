@@ -50,10 +50,11 @@ continuing.
 For recovery, run the archive retry a refusal named, or `arc archive {name}` when none was named, to settle the
 persisted archive and recover its cohort report.
 
-Before an initial archive, close the amendments that terminal verification covered: in the design's `## Amendments` log,
-change each `_Revalidated:_ pending → verify-design-unit` to `verify-design-unit`, then run `arc save`. Never do this
-before the merge: once the review launch has recorded the criteria marks, any edit to the design asks for all of them
-again.
+Before an initial archive, close the amendments that terminal verification covered: in the design's amendment log, drop
+`pending →` from each `_Revalidated:_` that still awaits it, whether the row names `verify-design-unit` or that task's
+ID. Run `arc save`, and continue only when `arc status --json` shows a ready projection with no `files` or `copies`
+entry for the design. Never do this earlier: once the review launch has recorded the criteria marks, any edit to the
+design asks for all of them again.
 
 For an initial archive, run the `arc archive` command the merge's result named as its continuation, or the command below
 when it named none. It computes the dated, numbered archive placement, moves the design unit's records there, flips
