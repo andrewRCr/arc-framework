@@ -725,21 +725,20 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
   plan and code reviews replace the reviewer brief, and each job that waits for a real case says so (A1).
 
     - `[ ]` **5.R.a Change the rules of the two review jobs**
-        - The result of plan review, and of code review if it runs, says where the brief falls short of the line. It
-          keeps or replaces nothing. The person reviews both files before their commit, which comes before any trial.
-        - The plan review's rule says that it had fired against the brief before it was changed.
+        - Both now list, for each known fault, how many trials of each version found it. They say when the brief is worth
+          improving, and keep or replace nothing.
+        - The plan review's rule says that it had fired against the brief before it was changed, by choice.
 
     - `[ ]` **5.R.b Change the rules of the practice-project jobs that could cut**
-        - Design, two tasks, spec, task list and the two wrong first versions. A tie or a clean result becomes a lead,
-          and a fault in every trial can still call for a fix. The design rule keeps its first words and says that it
-          was set aside. The three jobs that have not run say what they wait for.
-        - The files stay, with their marks, keys, scorers and tests, as the start for real cases.
-        - The shared rule of the screens, and that of the handoff comparison, say that a clean result here is a lead,
-          and that the case for a cut comes from records of real sessions.
+        - In the two tasks, the spec, the task list and the two wrong first versions, a clean result is a lead. A fault
+          in every trial can still call for a fix. The last three say that they haven't run and what they wait for.
+        - The design rule says that it was set aside and why, above its text as it stood when the trials ran.
+        - For the screens and the handoff comparison, the case for a cut now comes from records of real sessions.
+        - Marks, keys, scorers and tests are unchanged.
 
     - `[ ]` **5.R.c State the limit in the harness's README**
-        - What the practice project can and cannot show, which jobs wait for real cases, and that a first trial's
-          reading checks that the part under test did the work.
+        - It says what the practice project can and cannot show, and which jobs wait for real cases. A first trial's
+          reading now also finds the turn where the part under test was read, and the turn that settled what is marked.
 
 ### `[ ]` **5.2 Run the two held rules' further trials — D1.5, D6.6**
 
