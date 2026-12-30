@@ -60,3 +60,17 @@
 
 - _Captured during:_ `cutover-flip`'s pre-import tidy (Owner, 2026-11-30, 8:27 am).
 
+### `[ ]` **Publish only from a commit that has passed every test on every platform**
+
+- _Shapes:_ `Scope, "Release automation": which commit a release is cut from.`
+- _Created:_ `2026-12-30`
+- _Id:_ `48f94407`
+
+- _Observation:_ no single run covers everything. A push to `main` runs the build, lint, types, unit tests, every store
+  suite and the landing review tests, but not the integration tier or the other end-to-end tests. The nightly
+  `Full portability` run covers Windows and macOS only.
+- _Requirement:_ every npm publication, the first prerelease included, is cut from one `main` commit that has both a
+  green nightly `Full portability` run and a green full CI run on Linux, dispatched at that same commit. The release
+  notes name what the nightly excused: listed known failures and cases stopped at a time limit.
+- _If `main` has moved:_ use the nightly's commit, not the newest one. A later fix waits for the next such commit.
+- _Captured during:_ release planning, 2026-12-30.
