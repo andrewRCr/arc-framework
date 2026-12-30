@@ -1,6 +1,6 @@
 # Notes: Goal-Aware Direction
 
-## What the two reviews settled
+## What the draft's two reviews settled
 
 Two reviews read the draft, and neither converged. The first ended by a return to shaping. Its first pass found 24
 things and the check of their fixes 16 more, and 16 of those 40 each patched one case of a rule the draft never stated:
@@ -51,7 +51,7 @@ Choices made on the way that the draft does not spell out, with what was set asi
 **The risk accepted when the review stopped.** No independent look has read the last 13 answers. One of them leaves a
 major finding as a stated limit: a checkout that goes back to an older build fails once a projected direction file
 changes. Cost, older builds and split-off work each drew findings in three or four looks whatever was repaired, and each
-was settled at the end by taking text out. The spec's review reads the storage and cost claims again.
+was settled at the end by taking text out. The spec's review read the storage and cost claims again.
 
 ## What was measured and probed
 
@@ -116,106 +116,68 @@ Each probe ran the build at `49137131f9` on a disposable copy of this repository
 - **The scan behind the short list.** Grouping a listing by name in memory, as `selectStandingLifecycleEntries` does,
   took 0.08 ms for 1,000 units and 0.6 ms for 5,000, on made-up units.
 
-## The spec's review, while it runs
+## What the spec's review settled
 
-Pass 1 of 2 read the whole spec from outside. It found 23 things, and all 23 held at source: 3 critical, 13 major and 7
-minor as graded there. 22 were fixed in place, each as a correction to a decision the spec already made, and one was
-left. No finding changed the draft's purpose, scope or success signals.
+Three full reviews read the spec, each followed by a check of its fixes. They are recorded as spec-finalization passes 1
+to 3, each with its check's set attached. With a shared cause counted once, the full reviews found 10, 5 and 2 major
+problems, and the last check found none. Every fix corrected a decision the spec already made.
 
-- **Merging and confirming** (F1, F2, F15, F16, F17). An order both copies agree on is kept, and only an item both still
-  hold can be a fixed point. Adding counts as changing the order, so a confirmation never covers an entry its giver had
-  not seen. Anything that comes back marks the order. Ties and competing homes each have one stated answer. The figures
-  were replaced, because the first ones counted merges in which one side had not changed.
+What was decided on the way, with what was set aside:
 
-- **What ARC decides from** (F3, F7, F9, F11). A landing's removal moved from before the archive publishes to its
-  closeout, so the second of two landings sees both. It then publishes on its own. A rename or a split is in doubt only
-  when another open unit holds the old name. A split's destinations are read from its map, because lineage lists only
-  the units it made.
+- **A command that moves an entry does not confirm the order.** In the draft, any change a person makes restarts the 30
+  days. A command names one item and places it in an order that someone else may have changed since, so its date would
+  cover an order nobody had seen. Typing a date in the file still confirms, because the whole order is in front of the
+  person there.
 
-- **The personal document's publication** (F8, F12). One rule replaced two: it is published where and when that person's
-  other records are.
+- **One rule in place of a list of cases.** The cost account, the repair after a split, and the remedy for an entry that
+  another one covers each drew a finding in every look while they listed cases. Each now states the rule that decides. A
+  return to shaping over them was weighed and set aside, since no design question was open.
 
-- **Older builds and the way back** (F4, F13, F14). No removal outside a direction document names a direction entry. A
-  waiting direction entry stops an older build's refresh of that checkout, which is now a stated limit. The way back is
-  deleting the projection index. The draft says that removing the document undoes the write, and no command removes one,
-  so the spec corrects that sentence.
+- **A landing's removal comes after the archive has published.** The first form made it before, and then two landings
+  that complete one entry could each miss the other and leave it.
 
-- **Commands and refresh** (F18, F19, F20). `arc direction tidy` reports each document on its own. An add that names a
-  place decides from the current document. The check for a changed document also runs after a write and after a sync.
+- **No ban on merging by lines.** One was written and withdrawn. It would also have stopped the refresh of a file that
+  already shows a conflict, which holds one item twice and so cannot be merged item by item. What stays is narrower: a
+  save that finds a conflict is not merged again by lines.
 
-- **Statements only** (F6, F10, F21, F22, F23). The listing of refs at a write is a named cost. A reused name can hide a
-  missed split. The base search reads in doubling steps. The fixed 30 days has its reason back. The claim about roles
-  names its code.
+- **The way back to an older build is deleting files in the checkout.** The draft says that removing the document undoes
+  the write. No command removes one, so the spec corrects that sentence.
 
-- **Left as it is** (F5). A direction document that changed inside every attempt of another write could hold that write
-  up. It needs another process to act in each short window, costs time and loses nothing, and is already so for every
-  stored ref.
+- **The first merge figures were wrong.** They counted merges in which one side had not changed. The figures above
+  replaced them.
 
-**The check of those fixes** found 11 more things, and all 11 held at source: 3 major and 8 minor as graded there. Nine
-were fixed, each in a sentence or two, and two were left. Most were in text the fixes had just added.
+Left as they are, each needing an unlikely sequence or already true of every entry list:
 
-- **Fixed.** A gap that both copies fill in different orders is filled from the front. An outcome comes back only when
-  it was edited or an entry ends up under it. Two copies that reach one order by different moves keep their date. An
-  inbox entry that a direction entry covers is removed as `folded`, because a `duplicate` must name the entry that
-  stays. A split's repair is offered only while every name in its map fits one unit. A save from a stale file is
-  compared with the version it was written over. A document the remote refuses would hold the next archive's push, as
-  the project inbox would today. The second publish after a landing is a named cost. The size of the base search's first
-  step was cut.
+- A direction document that changes inside every attempt of another write can hold that write up. It costs time and
+  loses nothing.
 
-- **Left as they are.** A shipped unit's name given to new work between a landing's listing and its removal: contrived,
-  and the entry's text stays in the history. A save by another checkout that refreshes this one just before its own sync
-  does: its direction file is one command late, and nothing is lost.
+- A shipped unit's name given to new work between a landing's listing and its removal takes the entry out early. Its
+  text stays in the history.
 
-**Pass 2 of 2,** over the whole spec, found 17 things, and all 17 held at source: 5 major and 12 minor as graded there.
-Fourteen were fixed and three left. Four of the five majors were in text pass 1 had also read. The rules for order
-inside a merge drew nothing. Three parts had drawn findings in three looks and were cut back to one rule each: the cost
-account, the repair after a split, and an inbox entry that a direction entry covers.
+- A save by another checkout that refreshes this one just before its own sync does leaves the direction file one command
+  late.
 
-- **A change to the draft's rule on confirming** (F1). In the draft, any change a person makes restarts the 30 days. In
-  the spec a command that adds, moves or removes an item leaves the date alone, because it names one item and the person
-  may not have seen the rest. A save of the file, or a confirmation, sets it.
+- An Errand named after a shipped unit reads as that unit's work.
 
-- **Rules corrected** (F4, F5, F6, F7, F13). Neither document takes a line-by-line merge. The remedy for a covered inbox
-  entry never asks for the direction entry's name. The claim of safety names the bases it covers. A repair is returned
-  only when the records give one answer. The later of two landings always sees the earlier.
+- An outcome's heading turned into an entry's in one copy, while another adds beneath it, leaves two items with one ID.
+  The document then reads as in conflict, and nothing is lost.
 
-- **Session start, removals and tests** (F10, F12, F14, F17). The short list comes from the listing the checkout sweep
-  reads, because the paused-work check stops when no unit is active. Each document's line depends on that document
-  alone. Removals name each document as commands do. The stand-in for an older build loses everything this design adds,
-  and each case also runs against a real one.
+- Two copies near the size limit can merge past it at a sync, which checks no size. Personal inbox entry `42e354e6`
+  holds that for every list.
 
-- **Cost** (F2, F8, F11, F16). The list of paths that grow became one rule: these are two more stored records, and the
-  design adds no such reading of its own. A read for each open conflict joined the table.
+- A unit whose slug is `project-direction` or `personal-direction` is not told apart everywhere: some commands make that
+  switch only for `project` and `personal`.
 
-- **Left as they are.** The fixed lists in the store that decide who owns a record (F3): the build meets them at its
-  first sync. An Errand named after a shipped unit (F9). An outcome's heading turned into an entry's while another copy
-  adds beneath it (F15): the document then reads as in conflict, and nothing is lost.
+- A first personal order that was never saved is not written again after a checkout goes to an older build and back.
+  Saving a copy at the same path creates it.
 
-**The check of those fixes** found 7 more things, and all 7 held at source: 1 major and 6 minor as graded there. Six
-were fixed and one was left.
+**For the build.** The store decides who owns a record from fixed lists in more than one place (`refOwner` among them),
+so registering the two families is not enough: the first sync that merges two changed copies would give them the wrong
+kind of owner.
 
-- **Fixed.** Both refusals of an entry named as the one that stays give the same remedy. The merge is called safe with
-  the right base only: with any other, an entry the other copy added or put back can read as removed. A repair counts
-  every unit that holds a name or ever held it. The scan in memory behind the short list is a named cost. Only
-  `arc entry removals` searches the two documents. The criterion on session start applies where a project has a
-  direction document.
-
-- **Left as it is.** Typing a date in the file confirms the order, because the whole order is in front of the person.
-
-**Pass 3,** over the whole spec, was one past the usual two, because pass 2 still found majors in text pass 1 had read.
-It found 11 things, and all 11 held at source: 2 major and 9 minor as graded there. Nine were fixed and two were left.
-The full passes found 10, 5 and 2 majors, and no fourth is planned. None of the 11 changed how orders merge, where the
-documents are stored or what ARC changes by itself.
-
-- **Fixed.** Conflicts follow the project inbox's rules, with one difference: nothing stored comes from a line-by-line
-  merge. The rule pass 2 added had also banned the refresh of a file that already shows a conflict. `--under none` takes
-  an entry out of its outcome. The way back to an older build deletes the direction files with the index. Every message
-  names a command that works on the document it is about. A unit running in no entry is flagged, as the draft says. An
-  open conflict's read is stated once for the whole cost table. The decision record keeps the case where both copies end
-  with one order.
-
-- **Left as they are.** Two copies near the size limit that a sync merges past it, which every entry list allows today.
-  A design unit named as one of the two documents is in commands.
+**The risk accepted when the review stopped.** No full review has read the fixes to its last two major findings, and
+only the author has read the last check's four. The cost section and the paragraph on conflicts drew a finding in nearly
+every look, so the task list's review and the code reviews are where both get checked against real code.
 
 ## For whoever grounds the spec
 
