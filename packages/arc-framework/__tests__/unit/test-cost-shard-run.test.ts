@@ -8,12 +8,15 @@ const durationFile = join(packageRoot, "handed-e2e.json");
 const workflow = 'jobs:\n  e2e:\n    strategy:\n      matrix:\n        shard: [1,2,3,4]\n';
 const dependencies: E2EShardRunDependencies = {
   readWorkflow: async () => workflow,
+  readLeftOut: async () => ["own-job-*.test.ts"],
   execute: async (_command, args, options) => {
     const nativeJson = args.includes("--json") && !args.includes("--filesOnly");
     const handed = options.env.ARC_TEST_DURATION_FILE === durationFile && options.env.ARC_E2E_SKIP_BUILD === "1";
     const shard = args.find((argument) => argument.startsWith("--shard="));
     const index = shard === undefined ? undefined : Number(shard.split(/[=/]/u)[1]);
-    const files = nativeJson && handed ? index === undefined ? ["a", "b", "c", "d"] : ["abcd"[index - 1]] : ["wrong"];
+    // a shard divides only the files it is given by name
+    const named = args.filter((argument) => argument.endsWith(".test.ts")).map((path) => path.slice(0, -".test.ts".length));
+    const files = nativeJson && handed ? index === undefined ? ["a", "b", "c", "d", "own-job-e"] : [named[index - 1]] : ["wrong"];
     return { stdout: JSON.stringify(files.flatMap((file) => ["one", "two"].map((name) => ({
       file: join(packageRoot, `${file}.test.ts`), projectName: "e2e", name,
     })))) };
@@ -21,7 +24,7 @@ const dependencies: E2EShardRunDependencies = {
 };
 
 describe("duration-balanced native membership collection", () => {
-  it("collects the whole tier and each shard with the same handed input", async () => {
+  it("collects the tier's files, less those with their own job, and each shard with the same handed input", async () => {
     expect(await deriveEffectiveE2EShards({ packageRoot, workflowPath: "ci.yml", env: {}, durationFile }, dependencies))
       .toEqual({ wholeTier: ["a.test.ts", "b.test.ts", "c.test.ts", "d.test.ts"], legs: [
         { shard: 1, files: ["a.test.ts"] }, { shard: 2, files: ["b.test.ts"] },

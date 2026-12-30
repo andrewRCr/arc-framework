@@ -17,7 +17,7 @@ export function prepareDurationInputs(directory: string): void {
 }
 
 /** A writer shard's artifact: a Linux tier's, or one platform's portability shard, which writes the `portability` tier. */
-const WRITER_ARTIFACT = /^(?:duration-results-(unit|integration|e2e)-(?:store-)?\d+|portability-results-(?:Windows|macOS)-\d+)$/u;
+const WRITER_ARTIFACT = /^(?:duration-results-(unit|integration|e2e)-(?:(?:store|landing)-)?\d+|portability-results-(?:Windows|macOS)-\d+)$/u;
 
 /**
  * Merge downloaded shard artifacts into the duration cache directory.

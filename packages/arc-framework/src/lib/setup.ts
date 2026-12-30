@@ -32,7 +32,7 @@ export interface GitIntegrationOptions {
  * and join need this.
  *
  * @param options - Git integration options with injectable I/O
- * @returns Native hook-manager installation instructions
+ * @returns what is left for a person to do: hook entries to add by hand, and native hook-manager installation
  */
 export async function configureGitIntegration(
   options: GitIntegrationOptions,

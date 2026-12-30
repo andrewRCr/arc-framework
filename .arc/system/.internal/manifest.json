@@ -406,7 +406,7 @@
     },
     "system/methods/disposition-report.md": {
       "classification": "Configurable",
-      "pristine_hash": "92b7d8653880b559d499da426871b0a6c94e798ecf7083c6c31d20650a17fdcb"
+      "pristine_hash": "c9b94c810983fa02b84e41c51d5dd07b9a1cf798c7547ee8ff12fa91e31ea0f6"
     },
     "system/methods/implementation-audit.md": {
       "classification": "Configurable",
@@ -446,11 +446,11 @@
     },
     "system/methods/review-response.md": {
       "classification": "Configurable",
-      "pristine_hash": "0c47ff27d8ec291319120055cdeea98bde7c46c861010e91afa52e526c21d775"
+      "pristine_hash": "f94fc39b3fb10306d57250b3d2a2a22bc024dff0130bbfd1ff4cc32dcbde7f1c"
     },
     "system/methods/review-triage.md": {
       "classification": "Configurable",
-      "pristine_hash": "0d88da9eca8940350192fcbce6902ab2e8786f1331eac60ef7a5d6cffe71d91e"
+      "pristine_hash": "d9e1d5d9dd3247ef3a5892c18d61fc7b4eaebe13c38b8d0ea67242a44536bb1b"
     },
     "system/methods/route-discovered-work.md": {
       "classification": "Configurable",

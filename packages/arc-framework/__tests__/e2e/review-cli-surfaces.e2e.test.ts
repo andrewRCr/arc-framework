@@ -69,7 +69,8 @@ describe("packaged review CLI surfaces", () => {
     const finding = { findingId: "p1-F1", locus: "draft.md", verificationRefs: ["draft.md"], title: "Two owners", issue: "Both claim it.",
       recommendation: "Name one.", rationale: "Read both.", openQuestions: [], fails: "Grounding", sourceVerification: "verified",
       verifiedSeverity: "major", disposition: "defer" };
-    const request = { schemaVersion: 1, review: { kind: "design", pass: 1, passLimit: 2 }, findings: [finding] };
+    const request = { schemaVersion: 1, review: { kind: "design", pass: 1, passLimit: 2 }, findings: [finding],
+      recommendation: "Name one owner." };
     const input = join(await mkdtemp(join(tmpdir(), "arc-review-report-")), "request.json");
     await writeFile(input, JSON.stringify(request));
     const refused = await runCli(["review", "report", input], { cwd: fixtureRoot });

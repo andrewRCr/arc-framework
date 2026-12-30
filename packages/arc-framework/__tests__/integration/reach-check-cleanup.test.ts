@@ -24,7 +24,7 @@ it("closes a discovered controller once when its sequencer throws, then runs aft
     await writeFile(script, `
 import { runReachSuites } from ${module("src/lib/reach-check.ts")};
 const input = { checkoutRoot: ${JSON.stringify(fixture.root)}, packageRoot: process.cwd(),
-  declaration: { name: "fixture suites" }, arguments: ["--shard=1/1"], env: process.env };
+  declaration: { name: "fixture suites", tier: "store" }, arguments: ["--shard=1/1"], env: process.env };
 try { await runReachSuites(input, ["packages/arc-framework/tests/integration-selected.test.mjs"]); }
 catch (error) { console.error(error); process.exitCode = 1; }
 finally { process.exit(process.exitCode || 0); }

@@ -6,6 +6,7 @@ import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import { renderDispositionEvidence, renderDispositionReport } from
   "../../../../../src/scripts/review-gate/core/disposition-report.js";
 import { createDispositionSet } from "../../../../../src/scripts/review-gate/core/dispositions.js";
+import { WRITE_UP_LIMIT } from "../../../../../src/scripts/review-gate/core/findings-report.js";
 import { ProposedDispositionSetSchema } from
   "../../../../../src/scripts/review-gate/core/disposition-records.js";
 import type { NormalizedReviewFinding } from
@@ -95,7 +96,7 @@ function fixture() {
 describe("disposition report", () => {
   it("renders a bold header, the table, exception-only status lines, decisions, and the approval question last", () => {
     const input = { ...fixture(), header: { title: "Complete pass 1 of 2", details: ["🟠 1 major", "🟡 1 minor"] },
-      decisions: ["Recommended: Stop after the approved response."], closer: "Approve: 2 defers?",
+      recommendation: "Stop after the approved response. Nothing here needs another look.", closer: "Approve: 2 defers?",
       fails: [{ findingId: "finding-z", fails: "Correctness and failure behavior" },
         { findingId: "finding-a", fails: "none — advisory polish" }],
       triggers: [{ findingId: "finding-z", class: "seen" as const }, { findingId: "finding-a", class: "contrived" as const }] };
@@ -107,7 +108,8 @@ describe("disposition report", () => {
     expect(report).toContain("### F1 — Title for finding-z\n\n🟠 major · trigger already seen · DEFER · fails Correctness and failure behavior");
     expect(report).toContain("🟡 minor nit · contrived trigger · DEFER · none — advisory polish\n\n**Finding:** Claim for finding-a.");
     expect(report).toContain("**Finding:** Claim for finding-z.\n\n**Action:** Bounded action for finding-z.");
-    expect(report.endsWith("**Decisions**\n- Recommended: Stop after the approved response.\n\nApprove: 2 defers?")).toBe(true);
+    expect(report.endsWith("**Decisions**\n\n**Recommended: Stop after the approved response.** "
+      + "Nothing here needs another look.\n\nApprove: 2 defers?")).toBe(true);
     for (const omitted of ["**Fails:**", "**Verification:**", "Confirmed", "blocking", "record-only", "provisional"]) {
       expect(report).not.toContain(omitted);
     }
@@ -239,8 +241,8 @@ describe("disposition report", () => {
     expect(exerciseReport).toBe(renderDispositionReport({ dispositionSet, producerFindings,
       header: { title: "Standard code review — pass 1, delegated agent (local)", details: ["1 not supported"] },
       fails: [{ findingId: "finding-1", fails: "none — the cited branch is unreachable" }],
-      decisions: ["Recommended: Do not request another standard pass from this unsupported finding; request a named next "
-        + "pass only if it identifies a new expected signal worth the reviewer cost."],
+      recommendation: "Do not request another standard pass from this unsupported finding. Request a named next "
+        + "pass only if it identifies a new expected signal worth the reviewer cost.",
       closer: "Approve: 1 reject?" }));
     expect(exerciseEvidence).toBe(renderDispositionEvidence({ dispositionSet, producerFindings }));
   });
@@ -307,6 +309,49 @@ describe("disposition report", () => {
       "**Detail:** Standalone account for finding-a.",
     ].join("\n"));
     expect(report).not.toContain("**Evidence**");
+  });
+
+  it("keeps a held decline to its row, naming the finding it repeats, unless ordinary use reaches it or it was seen", () => {
+    const { dispositionSet: original, producerFindings } = fixture();
+    const { dispositionSetId: _id, findings, ...fields } = original;
+    void _id;
+    const dispositionSet = createDispositionSet({ ...fields, findings: findings.map(item => ({ ...item, disposition: "reject" as const })) });
+    const render = (trigger: "seen" | "normal-use" | "unusual" | "contrived") => renderDispositionReport({ dispositionSet, producerFindings,
+      triggers: [{ findingId: "finding-z", class: trigger }, { findingId: "finding-a", class: "unusual" }],
+      earlierFindingNotes: new Map([["finding-z", "repeats F4 from complete pass 1"]]), heldDeclines: new Set(["finding-z"]) });
+
+    for (const trigger of ["unusual", "contrived"] as const) {
+      const report = render(trigger);
+      expect(report).toContain(`| F1 | 🟠 major | ${trigger} | Title for finding-z (repeats F4 from complete pass 1) | REJECT |`);
+      expect(report.match(/^### .*$/gmu)).toEqual(["### F2 — Title for finding-a"]);
+    }
+    for (const trigger of ["seen", "normal-use"] as const) {
+      const report = render(trigger);
+      expect(report).toContain(" | Title for finding-z | REJECT |");
+      expect(report).toContain("· REJECT · repeats F4 from complete pass 1\n\n**Finding:** Claim for finding-z.");
+    }
+    const deferred = renderDispositionReport({ dispositionSet: original, producerFindings, heldDeclines: new Set(["finding-z"]) });
+    expect(deferred).toContain("### F1 — Title for finding-z");
+  });
+
+  it("gives a held decline its row even when it is the only finding", () => {
+    const { dispositionSet: original, producerFindings } = fixture();
+    const { dispositionSetId: _id, findings, ...fields } = original;
+    void _id;
+    const [only] = findings.filter(({ findingId }) => findingId === "finding-z");
+    if (only === undefined) throw new Error("expected the finding");
+    const report = renderDispositionReport({ producerFindings: producerFindings.filter(({ findingId }) => findingId === "finding-z"),
+      dispositionSet: createDispositionSet({ ...fields, findings: [{ ...only, disposition: "reject" }] }),
+      earlierFindingNotes: new Map([["finding-z", "repeats F4 from complete pass 1"]]), heldDeclines: new Set(["finding-z"]) });
+    expect(report).toBe("| # | Grade | Finding | Action |\n|---|---|---|---|\n"
+      + "| F1 | 🟠 major | Title for finding-z (repeats F4 from complete pass 1) | REJECT |");
+  });
+
+  it("keeps the bold to the recommendation's first sentence, whatever emphasis it carries", () => {
+    const { dispositionSet, producerFindings } = fixture();
+    const render = (recommendation: string) => renderDispositionReport({ dispositionSet, producerFindings, recommendation }).split("**Decisions**\n\n")[1];
+    expect(render("Fix all three, then stop.")).toBe("**Recommended: Fix all three, then stop.**");
+    expect(render("Run `arc check`. It is **cheap**.")).toBe("**Recommended: Run \\`arc check\\`.** It is \\*\\*cheap\\*\\*.");
   });
 
   it("renders the evidence separately, one line per finding under its report label", () => {
@@ -486,14 +531,15 @@ describe("disposition report", () => {
     });
     const input = { dispositionSet, producerFindings,
       header: { title: "Standard code review — pass 2, Codex (hosted)", details: ["🟠 1 major", "🟡 1 minor"] },
-      decisions: ["After the fix: standard complete pass 3. Recommended: Stop after the approved response.",
-        "Recommended: Stop after the approved response."], closer: "Approve: 2 defers?",
+      recommendation: "Stop after the approved response. The repairs stay local.",
+      decisions: ["After the fix: standard complete pass 3."], closer: "Approve: 2 defers?",
       trend: { reading: "converging — repairs stay local", series: ["Standard pass 1: 2", "Standard pass 2: 1 (this look)"] },
       fails: dispositionSet.findings.map(item => ({ findingId: item.findingId, fails: "Correctness" })),
       triggers: dispositionSet.findings.map(item => ({ findingId: item.findingId, class: "unusual" as const })) };
     const report = renderDispositionReport(input);
     const quiet = renderDispositionReport({ ...input, trend: { ...input.trend, series: [] } });
-    const rendered = [...report.split("\n"), ...quiet.split("\n"), ...renderDispositionEvidence(input).split("\n")]
+    const long = renderDispositionReport({ ...input, findingCount: WRITE_UP_LIMIT + 1 });
+    const rendered = [...report.split("\n"), ...quiet.split("\n"), ...long.split("\n"), ...renderDispositionEvidence(input).split("\n")]
       .filter((line) => line !== "");
     const shared = shippedMethod("disposition-report");
     const codeReview = shippedMethod("review-triage");

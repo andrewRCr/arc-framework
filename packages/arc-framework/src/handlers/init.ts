@@ -13,7 +13,7 @@ import { readFile } from "node:fs/promises";
 
 import { runInit, buildPostInitMessage, isArcInstalled } from "../commands/init.js";
 import { resolveInitCommandInput, type InitCommandOptions } from "../commands/init-input.js";
-import { runReconfigure } from "../commands/reconfigure.js";
+import { refuseOlderPackage, runReconfigure } from "../commands/reconfigure.js";
 import { runInitPrompts } from "../prompts/init-prompts.js";
 import { loadRecipeFile } from "../lib/template/index.js";
 import { readManifest } from "../lib/manifest/index.js";
@@ -264,6 +264,7 @@ async function requireReconfigureConfig(cwd: string, io: IOContext): Promise<Ins
   let manifest;
   try {
     manifest = await readManifest(manifestPath, io.readFile);
+    if (manifest) refuseOlderPackage(manifest.framework_version);
   } catch (err) {
     p.log.error(formatError(err instanceof UserFacingError ? err : new UserFacingError({
       code: "MANIFEST_INVALID",
