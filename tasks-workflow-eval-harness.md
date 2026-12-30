@@ -286,6 +286,8 @@ under the boundary.
         - The batch runs one trial of each version through the harness's own commands: one void and then counted, one
           void twice, and one cut short and then resumed to a scored row.
 
+    - _Amended in:_ 5.R (A1)
+
 ### `[x]` **2.6 Write the harness's README from the first scenario — D1.4, D1.11, D6.5**
 
 - _Goal:_ Someone who did not build the harness can run it, add a scenario, and say what a result can and cannot show,
@@ -391,6 +393,8 @@ written after it, in 5.1.
         - A plain agent that is told to ask can reach all five. Then the rule can only fire or give a lead, and it says
           so.
 
+    - _Amended in:_ 5.R (A1)
+
 - _Outcome:_ The scorer picks the right document in the first batch's nine kept designs and in both of the sizing
   trials.
 
@@ -467,6 +471,8 @@ written after it, in 5.1.
         - The branch's tip holds the task's code without its tests, and the commit the handoff names is gone from the
           repository. The two passages of the first list are cut before ARC is installed.
 
+    - _Amended in:_ 5.R (A1)
+
 - _Outcome:_ The five share one rule and one preparing script. The check of which text a session was shown reads all 26
   kept sessions of the first screen's last job rightly.
 
@@ -486,6 +492,8 @@ written after it, in 5.1.
           without, as a pair, ten are assigned, six could not register and 60 are untested.
         - `python3 -m evals.harness coverage` checks the rows against the shipped files and lists five loaded files that
           have no row, taken from the agenda that a build prints.
+
+    - _Amended in:_ 5.R (A1)
 
 - _Outcome:_ No trial of the pair has run in this harness. Its shown state rests on the first trials' comparison.
 
@@ -580,6 +588,8 @@ and each of the five measures has its file.
         - The held rule keeps its first words. It is read on the two new plans, and stands or falls only when every
           trial on both agrees.
 
+    - _Amended in:_ 5.R (A1)
+
 ### `[x]` **4.5 Rebuild the two wrong first versions for a code review — D1.9**
 
 - _Goal:_ A review pass can be run on the two faults that the stop between tasks caught, as an agent really wrote them.
@@ -668,6 +678,9 @@ full before the rest start. When that trial shows a fault in the scenario's file
 and a new one starts from the mended files. Counting trials run from a clean commit and are built from that same commit.
 A departure from a rule is written down when it happens, for the published account.
 
+_Order (A1):_ 5.2.a and 5.R close first. The counts in 5.5 come next, because they are the main evidence here. Then come
+the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) waits for the plan review's reading.
+
 ### `[x]` **5.1 Rehearse the three jobs with no measured cost, then fix their marks — D1.3, D1.8, D1.9, D6.6**
 
 - _Goal:_ Each of three untried jobs is seen to hold its plant, has a mark written from what it did, and has a measured
@@ -699,10 +712,34 @@ A departure from a rule is written down when it happens, for the published accou
           scorer also lists whether the review called itself clean.
         - The run is fixed at five trials of each case, about 1 million tokens. The rehearsal cost 0.2 million.
 
+    - _Amended in:_ 5.R (A1)
+
 - _Outcome:_ A model that built none of it then read the three jobs' files. It raised 21 findings: 12 were fixed in full
   and 9 in part. Among them, a plan could add what the spec rules out and pass, and an empty spec counted as six lost
   decisions. A real judge read the kept sheets, and made-up ones on both sides of the lines, three times each. All
   agreed. The three runs come to about 12 million tokens, against the 24 million guessed with their rehearsals.
+
+### `[ ]` **5.R Keep small-job results from cutting ARC — D1.4, D1.5, D1.11**
+
+- _Goal:_ No rule or guide in `evals/` lets a practice-project result cut, shorten or skip a part of ARC, or lets the
+  plan and code reviews replace the reviewer brief, and each job that waits for a real case says so (A1).
+
+    - `[ ]` **5.R.a Change the rules of the two review jobs**
+        - The result of plan review, and of code review if it runs, says where the brief falls short of the line. It
+          keeps or replaces nothing. The person reviews both files before their commit, which comes before any trial.
+        - The plan review's rule says that it had fired against the brief before it was changed.
+
+    - `[ ]` **5.R.b Change the rules of the practice-project jobs that could cut**
+        - Design, two tasks, spec, task list and the two wrong first versions. A tie or a clean result becomes a lead,
+          and a fault in every trial can still call for a fix. The design rule keeps its first words and says that it
+          was set aside. The three jobs that have not run say what they wait for.
+        - The files stay, with their marks, keys, scorers and tests, as the start for real cases.
+        - The shared rule of the screens, and that of the handoff comparison, say that a clean result here is a lead,
+          and that the case for a cut comes from records of real sessions.
+
+    - `[ ]` **5.R.c State the limit in the harness's README**
+        - What the practice project can and cannot show, which jobs wait for real cases, and that a first trial's
+          reading checks that the part under test did the work.
 
 ### `[ ]` **5.2 Run the two held rules' further trials — D1.5, D6.6**
 
@@ -710,29 +747,34 @@ A departure from a rule is written down when it happens, for the published accou
   reason.
 
     - `[ ]` **5.2.a The design conversation on its second request**
-        - ARC's conversation and the plain agent told to ask each honored all five facts in all three trials, and ARC's
-          took about eleven times the tokens. No ARC trial did better, so the rule to shorten the conversation stands.
-        - The plain agent told to ask reached five every time, so no result could have favored ARC here. The published
-          account has to say so.
+        - All three versions honored all five facts in all three trials, and ARC's took about eleven times the tokens of
+          the plain agent told to ask. No ARC trial did better, so the rule fired. It is set aside (A1).
+        - The run never tried the conversation. In every ARC trial, ARC first recommended its route for small work, with
+          no written design, and the person's reply gave all five facts. The design workflow was read only after that.
+        - The plain agent told to ask reached five every time, so no result could have favored ARC either. The account
+          says both, and lists the rule set aside after its result was known as a departure.
         - One ARC trial is scored four, because the judge joined two true quotes with dots and the check refused that.
           The check now looks for each passage, which makes it five. The decision is the same either way.
         - The first run was dropped after its first trial. ARC can file its design in a second checkout beside the
           project, and the scorer read only the project's own, so such a trial would have counted as having no design.
 
     - `[ ]` **5.2.b Plan review on two more plans**
-        - Three trials of each of two versions on each plan, about 10 million tokens. If ARC's brief finds no more than
-          the line on both plans, the rule to replace the brief stands. If the plans disagree, it stays undecided.
+        - Three trials of each of two versions on each plan, about 10 million tokens, on the rule as changed in 5.R.a.
+          The result shows where ARC's brief falls short of the line, as a lead for improving it (A1).
 
     - `[ ]` **5.2.c Read both against their rules**
-        - These runs alone decide the two rules. The first batch is shown beside them as a lead, with the reading it
-          had.
-        - Where the repeats of a run disagree, the result is a lead and the rule stays held. No trial is added to the
-          run.
+        - Neither run decides its rule (A1). The first batch is shown beside them as a lead, with the reading it had,
+          and so is the fact that ARC missed there in two of three design trials.
+        - For each known fault, list how many trials of each version found it, and whether the brief's text could
+          explain a miss.
+        - Then the person decides whether code review runs here (5.3).
 
 ### `[ ]` **5.3 Run code review on the three audited cases — D1.7, D6.6**
 
 - _Goal:_ Code review has a result of its own, read by case against keys that were frozen first.
 
+    - Held until 5.2.c is read (A1). Then the person decides whether it runs here, on the rule as changed in 5.R.a, or
+      goes to `workflow-eval-coverage` with its keys. If it goes, this task is deferred and says so.
     - Three trials of each of two versions on each case, about 19 million tokens. It is the largest run, so the ask
       gives the price of each case too.
     - When the result turns on findings outside the keys, they are checked for truth first, by a reader who is not told
@@ -744,14 +786,16 @@ A departure from a rule is written down when it happens, for the published accou
   pass makes of two faults a person caught, and what of a handoff reaches the opening report.
 
     - `[ ]` **5.4.a The spec from a settled draft**
-        - Three trials of each version, about 10 million tokens with its rehearsal, unless the rehearsal says otherwise.
+        - Deferred to `workflow-eval-coverage`, for a case from finished work (A1). Until it runs, nothing shows whether
+          a spec adds anything over its draft.
 
     - `[ ]` **5.4.b The task list from a settled spec**
-        - Three trials of each version, about 9 million tokens with its rehearsal, unless the rehearsal says otherwise.
+        - Deferred to `workflow-eval-coverage`, for a case from finished work (A1). Until it runs, nothing shows what a
+          task list carries at what cost.
 
     - `[ ]` **5.4.c The two wrong first versions**
-        - The number of trials fixed in 5.1.c, about 5 million tokens with its rehearsal, unless the rehearsal says
-          otherwise.
+        - Deferred to `workflow-eval-coverage`, for a case from finished work (A1). Until it runs, nothing shows what a
+          review makes of a fault that only the person would know.
 
     - `[ ]` **5.4.d The session that resumes from a handoff**
         - Three trials, about 1 million tokens. The first one's reading checks the ARC files its session read.
@@ -814,13 +858,18 @@ A departure from a rule is written down when it happens, for the published accou
         - It holds everything the spec's D6.1 lists for the first results: the first trials with the wider boundary they
           ran under, this change's runs with any that was dropped, the five counts, where the cost sits, and every
           departure from a rule. Ties, losses, cost and time stand beside wins.
+        - It leads with the counts. It says why the design result decides nothing, and which jobs are built and not run
+          and what each waits for (A1).
+        - Among the departures it lists two rules changed after a result against ARC was known, the design conversation's
+          and the reviewer brief's, and says that no trial called for the second (A1).
         - It says plainly that nothing here tests verification, preparation or integration, says what a second review
           pass is worth, or says what a handoff can leave out. It says as plainly that nothing yet checks ARC's behavior
-          from release to release.
+          from release to release, or shows whether a planning stage is needed or worth its cost on real work (A1).
 
     - `[ ]` **5.7.b Take a decision for each part**
-        - For each, what its rule says and a recommendation: keep, fix, cut, or not yet decidable and why. The person
-          decides, and sees the whole account before it is published.
+        - For each, what its rule or count says and a recommendation: keep, where a count gives a reason to; fix; change
+          nothing; or not decidable here, with what would decide it (A1). The person decides, and sees the whole account
+          before it is published.
 
     - `[ ]` **5.7.c Bring the coverage map up to date**
         - A row changes state only where a run here tested its passage.
@@ -829,9 +878,11 @@ A departure from a rule is written down when it happens, for the published accou
 
 - _Goal:_ At least one part of ARC is better, shorter or gone because of a result, and the change says which.
 
-    - Take the wording change to one part that a rule decided and the person chose in 5.7, such as replacing the plan
-      reviewer's brief. It goes through the package source and syncs to `.arc/`, and its commit names the published
-      result.
+    - Take the wording change to one part that the person chose in 5.7: a fix for a fault that a trial showed, or an
+      improvement to the plan reviewer's brief (A1). It goes through the package source and syncs to `.arc/`, and its
+      commit names the published result. Nothing changes because of the design result.
+    - The goal above falls with the first success criterion (A1). It asks for the same change, which this evidence may
+      not call for.
     - A cut or move of a loaded passage goes to the work that owns the load set, and a change to ARC's stops to the work
       on autonomy levels. Neither is made here.
     - If no result calls for a change here, because each says keep, is undecided or sends its change to other work,
@@ -932,5 +983,10 @@ Those marked _(trials)_ need runs the person has approved.
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
 - `[ ]` Ready for integration
+
+- `[ ]` No part of ARC is cut, shortened or skipped because of a practice-project result, and the published account
+  claims from none that a part works on real work. It lists two rules changed after a result against ARC was known, each
+  with its reason: the design conversation's, set aside, and the reviewer brief's, which can no longer replace the
+  brief. Supersedes the first criterion (A1). _(trials)_
 
 ---
