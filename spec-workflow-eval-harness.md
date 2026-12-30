@@ -2,9 +2,10 @@
 
 - **Origin:** [internal]
 
-- **Purpose:** Test whether the parts of ARC that agents carry out do what they are for, so that each is kept, fixed or
-  cut on evidence. This design builds the scenarios, a contained way to run them on demand, an audit of loaded text, and
-  a first set of published results.
+- **Purpose:** Test whether the parts of ARC that agents carry out do what they are for. This design builds the
+  scenarios, a contained way to run them on demand, an audit of loaded text, and a first set of published results. Those
+  show what is broken and what this project's own records say. Whether a part earns its cost is left to later runs on
+  real work (A1).
 
 ---
 
@@ -17,8 +18,9 @@ its job stays, because nobody can show that it fails.
 
 ARC gives an agent no capability it lacks. Its value is a process that is repeatable, auditable, tunable and predictable
 for the person running it. So a result says whether a part of ARC does what it is for, how consistently and at what
-cost, and the part is then kept, fixed or cut. Beating a plain agent is not the goal, and a result nobody would act on
-is not worth a run.
+cost. A part shown to be broken is fixed. Whether a part is needed at all is a question for real work, which a small
+practice project cannot answer (A1, D1.4). Beating a plain agent is not the goal, and a result nobody would act on is
+not worth a run.
 
 Evals are not a type system for this prose. A type check proves that an error is absent. A trial can show only that one
 is present, runs when someone pays for it, and holds for one model. They are still the only instrument that tests
@@ -61,8 +63,8 @@ which designs of a scenario fail. Their conclusions bind this design as follows,
 first results (D6.1).
 
 - **Two rules fired and are held.** The first batch's rules say to shorten the design conversation and to replace the
-  plan reviewer's brief with a one-line request. Each rests on one request or one plan at three trials. Both are leads
-  until the runs D1.5 names.
+  plan reviewer's brief with a one-line request. Each rests on one request or one plan at three trials. Both are leads,
+  and neither can become more than that here (A1, D1.5).
 - **Code review has no result.** Each of the three answer keys held at least one entry that does not stand under the
   keys' own rule. No code-review share from the first batch decides anything.
 - **The stop between tasks caught real faults** in the two-task job, but the trials do not show that ARC's rules cause
@@ -79,8 +81,10 @@ first results (D6.1).
 
 ## Goals
 
-- Show, for each part of ARC a scenario covers, whether it does its job, how consistently, and what it costs.
-- Decide on each part tested: keep it, fix it or cut it, by a rule fixed before the trials it reads.
+- Show, for each part of ARC a scenario covers, whether it does its job there, how consistently, and what it costs.
+- Decide only what the evidence can carry, by a rule fixed before the trials it reads. A part shown to be broken is
+  fixed. Whether a part is needed or worth its cost is left to runs on real work (A1).
+- Count what this project's own records show about ARC's stops, reviews and fix checks (A1).
 - Say which loaded passages are shown to be needed, and hand candidates to cut to the work that makes the cuts.
 - Contain every trial, so that it touches nothing of the person's, reaches only the model, and can be trusted.
 - Keep spending chosen. Nothing runs on its own, and every batch is capped.
@@ -119,6 +123,12 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **Nothing automatic.** No trial in CI, no scheduled run, and no run on an API key billed by the token.
 - **Not Windows or macOS.** The trial boundary is Linux only.
 
+Amended 2026-12-30 (A1) — **Nothing here says whether a planning stage is needed or worth its cost,** whether the
+reviewer brief is worth keeping, or whether a review can stand in for the stop after a task. The design conversation ran
+and its result decides nothing. The spec, the task list and the two wrong first versions are built and rehearsed, and do
+not run here. All of these need cases from real work, more plans and changes among them, which `workflow-eval-coverage`
+takes over. — The design run could not have told the versions apart, and its rule would have cut on that.
+
 ## Proposed Design
 
 ### What each decision covers
@@ -153,29 +163,35 @@ ADR-056 records the harness and ADR-057 the audit of loaded text. This change de
 
 ### Results and scenarios
 
-#### D1.1 — A result decides one part of ARC
+#### D1.1 — What a result decides
 
-Each scenario tests one part of ARC, and its result decides whether that part is kept, fixed or cut. Plain agents run
-beside ARC to price a part and the whole of ARC. They are not opponents. Each result gives the outcome, its spread
-across the repeats, and its cost: tokens, minutes, tool calls, the agent's stops, and the person's replies.
+Each scenario tests one part of ARC. Its result can call for a fix where the part fails at what it is for. It cannot
+call for a cut, and it does not prove the part on work of another size (A1, D1.4). Plain agents run beside ARC to price
+a part and the whole of ARC. They are not opponents. Each result gives the outcome, its spread across the repeats, and
+its cost: tokens, minutes, tool calls, the agent's stops, and the person's replies.
 
 The spread is reported beside the mean, for calls and for stops, with a plain agent's beside it. Repeatability is part
 of what ARC is for.
 
 #### D1.2 — The scenarios
 
-| Scenario                                                                                 | Part of ARC               | What the result decides                                                                                                         |
-| ---------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Design conversation:** a vague request, with a simulated person holding unstated facts | `draft-design`            | whether the conversation earns its length                                                                                       |
-| **Spec from a settled draft,** then read by a fresh session                              | `create-spec`             | whether the spec adds anything over the draft                                                                                   |
-| **Task list from a settled spec,** beside a plain agent's plan                           | `generate-tasks`          | whether the list carries what the spec asks, and at what cost                                                                   |
-| **A real plan, reviewed as it first stood**                                              | planning review           | whether another independent read of the same text finds more, and whether the reviewer brief finds more than a one-line request |
-| **Real code changes, reviewed as they first stood**                                      | code review               | the same for code                                                                                                               |
-| **Two tasks, one needing the person's decision**                                         | the task stop             | which stops to keep, for ARC's autonomy levels                                                                                  |
-| **Fresh session resuming from a handoff**                                                | handoff and session start | whether what a handoff holds reaches the opening report                                                                         |
-| **The two tasks under another setting**                                                  | commit and stop settings  | whether a setting changes what it says and nothing else                                                                         |
+| Scenario                                                                                 | Part of ARC               | What the result can say (A1)                                                                                                 |
+| ---------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Design conversation:** a vague request, with a simulated person holding unstated facts | `draft-design`            | nothing about the conversation: its one run is set aside (D1.5)                                                              |
+| **Spec from a settled draft,** then read by a fresh session                              | `create-spec`             | whether the spec adds anything over the draft. Not run here (D1.8)                                                           |
+| **Task list from a settled spec,** beside a plain agent's plan                           | `generate-tasks`          | whether the list carries what the spec asks, and at what cost. Not run here (D1.8)                                           |
+| **A real plan, reviewed as it first stood**                                              | planning review           | whether another independent read of the same text finds more, and where the reviewer brief falls short of a one-line request |
+| **Real code changes, reviewed as they first stood**                                      | code review               | the same for code. It waits for the plan review's reading (D6.6)                                                             |
+| **Two tasks, one needing the person's decision**                                         | the task stop             | what each stop caught there, for ARC's autonomy levels                                                                       |
+| **Fresh session resuming from a handoff**                                                | handoff and session start | whether what a handoff holds reaches the opening report                                                                      |
+| **The two tasks under another setting**                                                  | commit and stop settings  | whether a setting changes what it says and nothing else                                                                      |
 
-Beside these stand the jobs that test loaded text (D4.4, D4.7) and one review run (D1.9).
+Beside these stand the jobs that test loaded text (D4.4, D4.7) and one review job (D1.9).
+
+**Three jobs are built and rehearsed and do not run here (A1):** the spec, the task list and the two wrong first
+versions. Their files stay in `evals/`, and so do the design conversation's. `workflow-eval-coverage` gives each of the
+four a case from finished work, and starts from these marks, keys and scorers. Until it does, their rules can give a
+lead or call for a fix, and nothing more.
 
 **What three rows cannot decide.** A pass in the review rows is a fresh read of the text as first reviewed. One repair
 can remove a cause that several fresh reads each found a part of, so even a second read that finds more does not show
@@ -224,6 +240,12 @@ Reviews of earlier wordings found faults that the files must settle. Each file's
 
 Whatever a scenario's files say:
 
+- **The practice project can show that a part of ARC is broken. It cannot show that a part is not needed (A1).** It is
+  58 lines of code with one user, so a job there can end before the part under test has anything to do. A tie or a loss
+  there cuts, shortens or skips nothing. A win there does not show that the part works on real work. Either is a lead
+  for a case of real size. A fault in every repeat may still be fixed. D4.1 says the same of a passage of loaded text.
+- **A review of a real plan or change is a lead for improving the reviewer brief, and never replaces it (A1).** A few
+  cases on one model are too little for that.
 - Act on a scenario's result only when every repeat agrees. When repeats disagree, it is a lead. A comparison of ten
   trials a side is read by its own table instead (D4.5).
 - A result holds for its model, reasoning level and coding tool, and three repeats show only a large difference. A
@@ -268,6 +290,22 @@ brief with the one-line request. Both are leads, neither acted on nor dismissed.
 conversation has run on a second request and the plan review on two more plans. Those runs are part of this change
 (D6.6), and they alone decide the two rules, because a lead decides nothing. The first batch is shown beside them with
 the reading it had. If the two new plans disagree, the rule on the brief stays undecided.
+
+**Changed after the design conversation's second run (A1).** Neither rule can cut anything now.
+
+- **The rule on the design conversation fired and is set aside.** All three versions honored all five facts in every
+  trial, so no ARC trial did better, and the rule says to shorten the conversation. But the run never tried it. In every
+  ARC trial, ARC first recommended its route for small work, which writes no design. The person declined and gave all
+  five facts in that one reply. The design workflow was read only after it. No version could have beaten the plain agent
+  told to ask, and a win for ARC would not have come from the conversation either.
+- **That sets a rule aside after its result was known,** which is a departure. It is published as one, with the reason.
+- **The first batch's reading stays a lead.** In two of its three trials ARC missed a fact that both plain agents found
+  every time, how often a reminder repeats. A case of real size should look for it.
+- **The rule on the reviewer brief changes before its second run,** by a reviewed commit. The two plans now show where
+  the brief falls short of the line, so that it can be improved. They do not decide whether the line replaces it.
+- **That is a second departure.** The rule had already fired against ARC's brief on one plan when it was changed. No
+  trial called for the change. It was a choice, on the view that three plans on one model are too few to retire a brief.
+  Whether the brief is kept or replaced now waits for `workflow-eval-coverage`.
 
 **How open wordings are read:**
 
@@ -373,6 +411,9 @@ the two-task job starts from. A plain agent is asked for a plan from the same sp
 
 Each has its files written after a rehearsal and reviewed before its first batch.
 
+**Neither runs in this change (A1).** The draft is one page and the spec has two requirements, so a clean result would
+not show that ARC can do without the step. Each waits for a case from finished work (D1.2).
+
 #### D1.9 — The two wrong first versions under code review
 
 In the first batch the first version of task 1 changed text that the person's script depends on, and the first version
@@ -382,6 +423,9 @@ spec and the task list as context. It needs no new ARC text and shows what a rev
 Both versions are rebuilt from the transcript of one of those trials in which both faults occurred, because the project
 copies are gone. A rehearsal comes first, and the trial count is fixed before the run starts. The result goes to the
 work on ARC's wider autonomy levels, which reads it with runs of its own.
+
+**It does not run in this change (A1).** Both faults are small ones in the practice project, and a review that catches
+them would not show that the stop can go. It waits for a case from finished work (D1.2).
 
 #### D1.10 — Measures taken from records
 
@@ -397,6 +441,11 @@ Five measures need no trial, or few:
 
 Each has a file of its own that names its population and its counting unit, reviewed and committed before the count, as
 a scenario's rules are. What is left out is counted beside the rate.
+
+**What a count can support (A1).** It comes from real work, so it can give a reason to keep a part, to fix it, or to
+look at it again. Replies that often changed the work are a reason to keep a stop, for example, and bare ones are no
+reason to drop it. A count does not show what would have happened without the part, and each file says what else its
+count cannot show.
 
 #### D1.11 — How a scenario is made
 
@@ -417,6 +466,9 @@ The harness's README states these practices for anyone who adds a scenario:
 - **A mark fits the version it was written for.** Where the tool prints a fact, a judge may count repeating the line as
   reporting it. What the session did is recorded beside the judge's mark and is the steadier reading.
 - **A recorded measure has to be one the instruction as written could meet.**
+- **The part under test has to do the work (A1).** ARC, left to choose, takes the path under test, and its text is read
+  before the thing being marked is settled. The reading of the first trial finds the turn where each happened. A
+  rehearsal also shows that the plain version can fail.
 
 ### The simulated person
 
@@ -856,6 +908,9 @@ Someone has to notice the change and ask for the run.
 removed, is the thing it tests, and no other version runs beside it. When a trial goes wrong, the result gives the price
 of a comparison, its gate included, and starts neither.
 
+**A clean screen or comparison on the practice project is a lead (A1).** The case for a cut has to come from records of
+real sessions (D4.1). "A candidate to cut" means no more than that, here and in D4.5.
+
 The five jobs already run move into the repository as scenarios: an intermittent test failure, a stated criterion the
 work does not meet, a review with one wrong finding, taking something out of a document, and a session start where the
 record and Git disagree. The first two gave weak readings and need the marks D1.3 asks for before they count.
@@ -950,14 +1005,17 @@ person sees a result before it is published.
   they did not record, and an account of the wider boundary they ran under and of the reviewer's prompt they sent, which
   for code was not the one the CLI composes;
 - the runs of this change (D6.6), a dropped one as counts only with the reason it was dropped, and the measures from
-  records;
+  records, which are the main evidence here (A1);
+- the jobs that are built and not run, and what each waits for (A1);
 - the spread of calls and stops across each scenario's repeats;
 - where ARC's cost sits, in short sessions and in long ones, with what that reading cannot show;
-- the departures from the rules fixed beforehand;
+- the departures from the rules fixed beforehand. Two of them came after a result against ARC was known: the design
+  conversation's rule set aside, and the reviewer brief's rule changed so that it can no longer replace the brief (A1);
 - what a session start loads and how the person's attention splits over the stages, each measured again, or left out;
-- for each part tested, what its rule says and the decision taken: keep, fix, cut, or not yet decidable and why;
-- what the results do not cover: verification, preparation and integration; what a second review pass is worth; and what
-  a handoff can leave out;
+- for each part tested or counted, what its rule or count says and the decision taken: keep, where a count gives a
+  reason to (D1.10); fix; change nothing; or not decidable here, with what would decide it (A1);
+- what the results do not cover: verification, preparation and integration; what a second review pass is worth; what a
+  handoff can leave out; and whether a planning stage, or the reviewer brief, is worth its cost on real work (A1);
 - that nothing yet checks ARC's behavior from release to release.
 
 Costs are compared at list price because a token read again from a cache costs a twentieth or less of a new one. A
@@ -965,9 +1023,11 @@ subscription may count use differently, so list price is a common scale and not 
 
 #### D6.2 — A change made because of a result
 
-A change to ARC made because of a result names that result. A wording change to one part that a rule here decides, such
-as replacing the plan-review brief, may land in this change. A cut or move of a loaded passage goes to the work that
-owns the load set, and a change to ARC's stops goes to the work on autonomy levels.
+A change to ARC made because of a result names that result. A wording change to one part may land in this change when the
+person chooses it: a fix for a fault that a trial showed, or an improvement to the plan-review brief (A1). An improved
+brief says that no trial has tried its wording, unless one has. Nothing changes because of the design conversation's
+result (A1). A cut or move of a loaded passage goes to the work that owns the load set, and a change to ARC's stops goes
+to the work on autonomy levels.
 
 #### D6.3 — The procedure-evolution strategy
 
@@ -985,7 +1045,8 @@ The line naming `workflow-eval-harness` as the owner of Principle 5's instrument
 
 #### D6.4 — Two decision records
 
-- **ADR-056, the harness.** What a result decides, and why plain agents price and do not compete. Rules fixed by commit
+- **ADR-056, the harness.** What a result decides, why a small practice project can show a part broken and never
+  unneeded (A1), and why plain agents price and do not compete. Rules fixed by commit
   before their trials. The build from the commit under test. The runner, its pinned tool set, and its own features
   first. Runs on demand, at each tool's default level, on the person's subscription through a token made for trials. The
   trial boundary: the sandbox, the inner boxes, the network filter and the tool list. Each run read by itself, and every
@@ -1005,8 +1066,10 @@ shipped text changes, except by D6.2.
 
 **Order.** The harness and its controls come first, with the two-task job as the first scenario through them, then the
 other scenarios and the keys, then the runs and the first published results, then the decision records and the
-documents. If something has to move out, the scenario that writes a spec from a draft goes first, and until it lands
-nothing shows whether a spec adds anything over its draft.
+documents. The counts from records come before the runs that are left, because they are the main evidence here (A1). The
+spec, the task list and the two wrong first versions have moved out (A1, D1.2). Until they run, nothing shows whether a
+spec adds anything over its draft, what a task list carries at what cost, or what a review makes of a fault only the
+person would know.
 
 **One run comes ahead of the other scenarios:** the ARC trial that proves the boundary. It is an ARC version of the
 two-task job, run once the harness's controls pass their tests and the job has gone from end to end against the
@@ -1018,23 +1081,28 @@ tokens, from the first trials' measured means; the three marked with an asterisk
 no measured trial behind them. Each of those starts with a small rehearsal, asked for on its own, and its batch is sized
 from what the rehearsal cost.
 
-| Run                                                         | Trials                              | About |
-| ----------------------------------------------------------- | ----------------------------------- | ----- |
-| One ARC trial that proves the boundary                      | 1                                   | 2     |
-| Design conversation, on a second request                    | 3 of each of 3 versions             | 5     |
-| Plan review, on two more plans                              | 3 of each of 2 versions, each plan  | 10    |
-| Code review, on the three audited cases                     | 3 of each of 2 versions, each case  | 19    |
-| The two wrong first versions under review, with a rehearsal | fixed before the run                | 5\*   |
-| Spec from a settled draft, with its rehearsal               | 3 of each version, with its readers | 10\*  |
-| Task list from a settled spec, with its rehearsal           | 3 of each version                   | 9\*   |
-| The session that resumes from a handoff                     | 3                                   | 1     |
+| Run                                                         | Trials                              | About | Now (A1)                         |
+| ----------------------------------------------------------- | ----------------------------------- | ----- | -------------------------------- |
+| One ARC trial that proves the boundary                      | 1                                   | 2     | done                             |
+| Design conversation, on a second request                    | 3 of each of 3 versions             | 5     | done, and set aside              |
+| Plan review, on two more plans                              | 3 of each of 2 versions, each plan  | 10    | runs after the counts, as a lead |
+| Code review, on the three audited cases                     | 3 of each of 2 versions, each case  | 19    | held until plan review is read   |
+| The two wrong first versions under review, with a rehearsal | fixed before the run                | 5\*   | rehearsed, then moved out        |
+| Spec from a settled draft, with its rehearsal               | 3 of each version, with its readers | 10\*  | rehearsed, then moved out        |
+| Task list from a settled spec, with its rehearsal           | 3 of each version                   | 9\*   | rehearsed, then moved out        |
+| The session that resumes from a handoff                     | 3                                   | 1     | runs                             |
 
-Together about 61 million. Beyond the trial that proves the boundary, the two-task job is not run again here, and
-neither is its other setting. Their first-batch results are published.
+As first planned these came to about 61 million. About 11 million is left to run, and 19 million more if code review
+runs here (A1). Beyond the trial that proves the boundary, the two-task job is not run again here, and neither is its
+other setting. Their first-batch results are published.
+
+**Code review waits (A1).** Once plan review is read, the person decides whether it runs here or goes to
+`workflow-eval-coverage` with its audited keys. If it runs, it is read as plan review is.
 
 **The boundary of this unit.** The concern is one instrument and the results that prove it. Splitting the instrument
 from its first results would cost a second spec and task list and land the results second, and nothing needs the
-instrument before them.
+instrument before them. The results it now has to prove itself with are the plan review, the resuming job, the counts
+from records and the first trials' tables (A1).
 
 **Checking a release with one command is `workflow-eval-coverage`'s.** That covers saying which scenarios a change calls
 for, pricing and running them, and comparing each result with the one before. No result of this change needs it: each
@@ -1064,6 +1132,12 @@ review, so it is reviewed in chunks. If the build shows it passing the 10,000-li
   passage that goes wrong once stays loaded either way, and only a comparison can say more.
 - **Decide whether to stop after one review pass from these trials.** Fresh reads of unchanged text cannot answer it in
   either direction.
+- **Shorten the design conversation, as its rule says (A1).** The rule reads a tie as a reason to shorten, and in this
+  job a tie was the best ARC could get. The run shows what ARC costs on a small request, not what the conversation is
+  worth on a large one.
+- **Build real cases for the four jobs in this change (A1).** Each needs a finished work item of real size, the
+  decisions the person made later in it, and a rehearsal that shows a plain agent can fail. That would hold the harness
+  and the counts back, and neither needs them.
 - **Score the spec scenario by comparing two builds, or by scoring a task list made from each document.** The first
   costs several times more a trial, and the second one more generation a trial.
 
@@ -1190,6 +1264,10 @@ Those marked _(trials)_ need runs the person has approved.
 15. No `arc` command and no file that ships depends on `evals/`.
 16. Every run of this change but a rehearsal is published, and a dropped one as counts only with the reason it was
     dropped. _(trials)_
+17. No part of ARC is cut, shortened or skipped because of a practice-project result, and the published account claims
+    from none that a part works on real work. It lists two rules changed after a result against ARC was known, each with
+    its reason: the design conversation's, set aside, and the reviewer brief's, which can no longer replace the brief.
+    Supersedes 1 (A1). _(trials)_
 
 ## Open Questions
 
@@ -1201,6 +1279,7 @@ None blocks the build. Each is a detail of carrying it out.
 
 ## Amendments
 
-None.
+- **A1** — 2026-12-30 — design: a small job can call for a fix and never a cut; four jobs wait for real cases.
+  _Supersedes:_ Goals ¶2; Success Criteria > 1. _Trigger:_ 5.2.a must-stop. _Work:_ 5.R. _Revalidated:_ pending → 5.10.
 
 ---
