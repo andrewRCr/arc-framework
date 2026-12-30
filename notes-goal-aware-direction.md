@@ -223,54 +223,51 @@ kind of owner.
 only the author has read the last check's four. The cost section and the paragraph on conflicts drew a finding in nearly
 every look, so the task list's review and the code reviews are where both get checked against real code.
 
-## The task list's review, while it runs
+## What the task list's review settled
 
-Pass 1 of 2 found 29 things in the task list. Checked against the code, 10 are major, 18 minor and one is not supported.
-The approved answers are 23 fixes and 6 left as they are, then one check of the fixes, then pass 2 once that check is
-settled. The brief and the report are the look files `7c24df80022536f022460f8e92365dcde38dbe8c10a95a2d724c0a8273afb451.md`
-and `1831c08e232012c7a99d0b6c6d30fd6353f95343edc84fcada711d1b9fc4524c.md` in the unit's `adversarial-review/` scratch
-folder.
+Two full reviews read the task list, each followed by a check of its fixes. They are recorded as task-generation passes
+1 and 2, each with its check's set attached. With a shared cause counted once, the full reviews found 7 and 2 major
+problems, and the checks 1 and 1. No finding changed the purpose, the scope or a success signal.
 
-- **Fixed, each a local correction:** F3 to F5, F7 to F17, F19, F21 to F25 and F27 to F29.
-- **Left:** F1, F2 and F18, which the spec's review had already accepted; F20, whose text ARC never stores itself; F26,
-  which changes nothing that is built. F6 is not supported: equal text is the order the person saw.
-- **Three shared causes:** a task that needs what a later one builds (F8 to F11), a case the spec names and the tasks
-  left out (F13, F14, F22, F24, F25, F27), and lists of record families kept by hand in the source (F19, F21, F28).
-- **Made while carrying these out:** the spec's § Testing now counts reads for every row that success criterion 17
-  covers, as F25's tasks do.
+What was decided on the way, with what was set aside:
 
-**The check of those fixes** read them alone and found 9 things, all real: 1 major and 8 minor. All 9 were approved as
-local corrections, with no second check, because the major one removes a sentence and the others are a line or two each.
-Its brief and report are the look files `e1a155e1394ed58c970eacc4cee8603067143f564fa6bc978d2cfb61e5ac5dd6.md`
-and `e7694eb20ee4656d99dc2fd8826924a46c2ba02e040ca766fe0fe90a29f82079.md`.
+- **An item whose heading changes level is a new item.** The spec's review had left as a limit that an outcome turned
+  into an entry in one copy, while the other adds beneath it, gives two items one ID. Nothing made sure that no entry
+  was lost there. A new ID takes the same line as a test of the limit, and lets the rule for a removed outcome bring it
+  back.
 
-- **F6, major, a fix that was wrong:** the action for pass 1's F15 named `mergeCandidate`, which runs only for files that
-  don't end in `.md`. The sentence is gone.
-- **F1, F3, F4 and F5, fixes that had not reached every place:** the right-base condition in § D2.2, task 1.4's Goal and
-  success criterion 5, with the like gap in criterion 6; a save and a sync in the tasks' criterion 17; the registration
-  line in each of the four tasks that need it; and the request that works after it gave up.
-- **F2, F7, F8 and F9:** two copies with no version in common, a run that may ask nothing, the code behind a split's
-  early refusal, and checks by a family's `scope` in place of its name.
+- **A file with a comment that is never closed is refused.** ARC reads everything after such a comment as part of the
+  item it opens in. In a test with three entries it saw one, and removing that one took the other two. The other lists
+  accept such a file and refuse to remove the entry (`leaveHiding`). That is too late here, because a landing removes
+  entries with nobody there.
 
-**Pass 2 of 2** read the whole list again and found 12 things, all real: 2 major and 10 minor. The approved answers are
-10 fixes and 2 left as they are, then one check of the fixes, and no third full review. Its brief and report are the
-look files `2299b21e6e57e8739d5ba0065025bf6c977212c3911f924f7f4dd5454bdb13ed.md` and
-`bf5106243a66d8fb42027ef2d6762c16a61f0c93ce166675897558da8b4a4bf9.md`.
+- **Code blocks are not treated apart.** The task list first had headings inside one count as no items. An open block
+  could then hide an item that a merge puts after it, and no other list does this.
 
-- **F1, major, a new rule:** an item whose heading changes level gets a new ID, so an outcome turned into an entry comes
-  back when the other copy added an entry under it. The spec's review had accepted that case as a limit, on the basis
-  that nothing would be lost, and nothing in the task list made sure of it.
-- **F8, major:** a sync's published copy is the current one when the history replays it.
-- **F2 to F7, F9 and F11, minor:** code blocks hide no heading, a rename follows `readRenameResolution`, a file saved
-  without items makes an empty document, housekeeping repairs names before it tidies, the short list can leave out a unit
-  the Direction block shows as ready, every add checks the document it read, who recorded a version comes from commits
-  already read, and a split's existing unit counts only when work went to it.
-- **Left:** F10, an Errand named after a shipped unit, which the spec's review had accepted; F12, since the first test of
-  an edit fails at once without it.
-- **Made while carrying these out:** a resumed rename asks `readRenameResolution` again, which answers the same after the
-  rename for an open unit. The test of a settled conflict covers only a settlement that changes the text.
-- **Why no third full review:** pass 1 found tasks out of order and tests that could not pass, and pass 2 found neither.
-  What was left is how existing code meets unusual cases, which the build's own tests and the code reviews also check.
+- **A rename asks ARC's own question about the old name** (`readRenameResolution`), and asks it again when it is
+  resumed. A rule of this design's own was written for a resumed rename and withdrawn. The two differ only when another
+  unit has had the same name.
+
+- **The build order follows what each task needs.** The older-build tests, the message tests and the date an abandoned
+  unit shows each once stood before the task that builds what they use.
+
+Left as they are:
+
+- When two shipped units had one name and one of them is renamed, an entry can keep the old name or come to mean the
+  other unit. It reads as shipped either way.
+
+- After an outcome was turned into an entry, a second save from an editor that was never reloaded brings the old ID
+  back. If another copy also added an entry under that outcome, the document reads as in conflict, and nothing is lost.
+
+- When other sessions keep changing a document through three attempts of `arc direction tidy`, housekeeping can ask
+  about an entry that ARC would have removed.
+
+**For the build.** The checks that read one written item put a section heading above it (`readWritten`, `readNewEntry`,
+`withEntryText`). In these lists that heading is an item too, so each needs this form's own reading.
+
+**The risk accepted when the review stopped.** No full review has read the fixes to its last two major findings, and
+only the author has read the last check's four, the refusal of an unclosed comment among them. A fix that did not reach
+every place that states its rule was the commonest fault in both checks.
 
 ## For whoever grounds the spec
 
