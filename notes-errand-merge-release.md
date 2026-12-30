@@ -453,9 +453,8 @@ Approved dispositions:
   withdrawn at an accepted stop; the asks that can give a word leave out the standalone report for a run that was not
   recorded; the limit on unseen entries is wrong for two identities in one directory; and the ask overstates what review
   will have read. The reviewer's verdict is that the draft is not ready to formalize.
-- **Status:** dispositions approved, five fixes, and folded. The loop stops at its cap with no third pass and no return
-  to shaping, both offered and declined. A check of the fixes is next, then the draft's readiness gate; a major finding
-  against the review condition there sends that paragraph back to shaping.
+- **Status:** dispositions approved, five fixes, and folded. A third pass and a return to shaping were both offered and
+  declined at this ask. A check of the fixes followed, and after it a third complete pass, over the limit, was approved.
 - **Corrections made while grounding the fixes:** § Planning Continuity's Readiness and Next lines follow; under § For
   the spec the review line names four things and the closure's `acceptedStop`.
 
@@ -486,5 +485,6 @@ Approved dispositions:
   left undisposed with review off; a sentence saying every other ask writes an ending, against the rule that a held
   commit or push writes none; the limit's claim that an entry arrives only through a shared publisher; and the ask's
   account of when a fix is read.
-- **Status:** the findings are verified and their dispositions are proposed: four fixes, each a cut, and two won't fix.
-  Nothing is approved or folded.
+- **Status:** the four cuts (F2, F3, F4, F6) are approved and folded, with F1 proposed as left to the spec and F5 as not
+  fixed. No second check follows: a third complete pass, over the limit, is approved in its place. Before it, a read
+  outside the review looks for the sentences most likely to draw findings.
