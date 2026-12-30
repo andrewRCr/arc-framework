@@ -307,11 +307,16 @@ async function checkReusedReady(context: Context, candidate: ChangeRequestCandid
   const lock = await context.port.readMergeLock();
   if (lock.state === "blocked") return lockBlocked(context, lock);
   if (lock.state !== "locked") return undefined;
-  const detail = `Pull request #${candidate.number} (${candidate.url}) is ${observed.state.toLowerCase()} and not a draft `
-    + "under a draft merge lock. Its ready state may be intentional.";
+  const pull = `Pull request #${candidate.number} (${candidate.url})`;
+  const evidence = { candidates: [candidate], observed };
+  if (observed.state !== "OPEN") {
+    const detail = `${pull} was open at lookup. The host now reports it ${observed.state.toLowerCase()}.`;
+    return blockedOpen(context.targetRef, "unconfirmed", detail, retry(context, detail), evidence);
+  }
+  const detail = `${pull} is open and not a draft under a draft merge lock. Its ready state may be intentional.`;
   return blockedOpen(context.targetRef, "draft-unconfirmed", detail, spineRemedy(detail,
     "Confirm with the Owner before returning it to draft on the host, then run the verb again",
-    context.request.argv, context.request.stdin), { candidates: [candidate], observed });
+    context.request.argv, context.request.stdin), evidence);
 }
 
 type WriteFacts = { effect: Effect; draft: boolean; ready?: boolean; failure?: string; reservedSources?: readonly string[];

@@ -1,5 +1,5 @@
 /** opening one exact head's change request under the live merge lock */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { resolveChangeRequest, type ChangeRequestCandidate } from "../../../../src/scripts/review-gate/change-request.js";
 import {
@@ -134,6 +134,27 @@ describe("opening a change request", () => {
       remedy: { argv, text: expect.stringContaining("Confirm with the Owner") },
     });
     expect(fixture.state.writes).toEqual([]);
+  });
+
+  it.each([
+    { state: "CLOSED", resumed: { state: "open", effect: "reopened", draft: true }, writes: ["reopen 41", "ready --undo 41"] },
+    { state: "MERGED", resumed: { state: "merged-at-head", nextAction: "complete" }, writes: [] },
+  ] as const)("looks up the request again on retry when the host view shows it as $state", async ({ state, resumed, writes }) => {
+    const fixture = host({ pulls: [pullAt()], lock: { state: "value", value: "draft" } });
+    const view = fixture.port.view;
+    vi.spyOn(fixture.port, "view").mockImplementationOnce(candidate => {
+      fixture.pull(candidate.number).state = state;
+      return view(candidate);
+    });
+
+    expect(await open(fixture)).toMatchObject({
+      state: "blocked", nextAction: "stop", reason: "unconfirmed",
+      observed: { number: 41, state, isDraft: false }, remedy: { argv, text: expect.stringContaining("Run the verb again") },
+    });
+    expect(fixture.state.writes).toEqual([]);
+
+    expect(await open(fixture)).toMatchObject({ ...resumed, candidate: { number: 41 } });
+    expect(fixture.state.writes).toEqual(writes);
   });
 
   it("reports a request merged at the head as complete without reading closure or writing", async () => {
