@@ -159,3 +159,24 @@
   Measure what is left once they land.
 
 - _Captured during:_ reading a large change's last findings report before its approval.
+
+### `[ ]` **Test whether a planning stage earns its cost on real work, not on the practice project**
+
+- _Shapes:_ `Scope, "Scenarios seeded from session records", and which jobs come first.`
+- _Created:_ `2026-12-30`
+- _Id:_ `f77292bb`
+
+- _Observation:_ the first unit's practice project is 58 lines of code. Its design job was too easy to separate the
+  versions: each honored every fact, and in all five ARC trials ARC first recommended an Errand with no written design.
+  The scripted person then listed every fact in one message, before the design workflow had loaded. So the job says
+  nothing about the design conversation. The spec, task-list and wrong-first-version jobs use the same project.
+- _Principle:_ an easy trial can show that a part of ARC is broken, never that it isn't needed. A tie is a lead at most.
+- _What a case needs:_
+    - It comes from a finished work item of real size, at the commit where that stage began.
+    - ARC, left to choose, takes the path under test.
+    - The facts to find are decisions the person made later in that item, and the scripted person gives one only when it
+      is reached. Several in one unasked message void the trial.
+    - A rehearsal shows that the plain version can fail it. If it can't, the case is replaced before any trial counts.
+- _Jobs this takes over:_ the design conversation, the spec from a settled draft, the task list from a settled spec, and
+  the two wrong first versions under a code review.
+- _Captured during:_ a review of the first unit's results, 2026-12-30.
