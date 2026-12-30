@@ -5132,6 +5132,11 @@ Someone checking a design unit's review is told to finish an old review that its
 
 - _Created:_ `2026-12-30`
 - _Id:_ `890624aa`
+- _Kind:_ `Improve`
+- _Area:_ `Tests and CI`
+
+People waiting on the shared check runners wait longer because sessions run end-to-end tests that the pull request runs
+again.
 
 - _Observation:_ `DEV-RULES.PROJECT` § Increment feedback tells a session to run an end-to-end test when it changes code
   that the test drives, and to plan broader feedback as the change grows. It sets no upper bound, so sessions search for
