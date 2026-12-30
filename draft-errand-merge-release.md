@@ -178,20 +178,21 @@ when that work reaches the second step, the step moves here as this unit's last 
   remote or the base branch's settings cannot be read; and while the merge command cannot show that it read the log
   whole. One rule decides that, the one `autonomy-levels` holds its own records to (`spec-autonomy-levels.md`, §
   Authority and trust): a read is whole only where this fetch reconciled the clone's log with its state publisher, or
-  the clone has neither a publisher nor a read source; where the store holds no open conflict on the log
-  (`readBoundContent`); where every entry can be read (`readEntryList` sets one it cannot read aside as `malformed`) and
-  is of a type and fields this build knows, as a grant that a later build wrote is not; and where every ending a word
-  lists is there. The repair is the store's own remedy, updating ARC, or bringing in the missing entries. The overlap
-  read's fetch takes the same test. A condition in the table that fails for any other reason brings today's merge ask,
-  with the condition named. What the merge command refuses today keeps the step it gives today: a conflict, or a base to
-  merge in first, is resolved as now, and the commit that makes leaves the head with no word. A repository whose base
-  branch requires no check does not use this step: no word is offered there, and a word that reaches a merge there
-  brings the ask. Neither does a clone that reads a state remote without publishing to one, since nothing a read source
-  holds reaches the clone's log (`pullRemote`): that arrangement is standing, so it takes the ask and no halt. Each
-  required check passes by the host's own verdict, as at any merge today, which counts a skipped or neutral check as
-  passed (`checkState`). At least one of them must also have run and succeeded at this head, so that a machine's result
-  stands where no person is looking, and a change whose required checks were all skipped brings the ask.
-  `merge-confirmation` adds one more condition when it lands: no confirmation owed (`draft-merge-confirmation.md`).
+  the clone has neither a publisher nor a read source (one with a read source alone is outside the step, below); where
+  the store holds no open conflict on the log (`readBoundContent`); where every entry can be read (`readEntryList` sets
+  one it cannot read aside as `malformed`) and is of a type and fields this build knows, as a grant that a later build
+  wrote is not; and where every ending a word lists is there. The repair is the store's own remedy, updating ARC, or
+  bringing in the missing entries. The overlap read's fetch takes the same test. A condition in the table that fails for
+  any other reason brings today's merge ask, with the condition named. What the merge command refuses today keeps the
+  step it gives today: a conflict, or a base to merge in first, is resolved as now, and the commit that makes leaves the
+  head with no word. A repository whose base branch requires no check does not use this step: no word is offered there,
+  and a word that reaches a merge there brings the ask. Neither does a clone that reads a state remote without
+  publishing to one, since nothing a read source holds reaches the clone's log (`pullRemote`): that arrangement is
+  standing, so it takes the ask and no halt. Each required check passes by the host's own verdict, as at any merge
+  today, which counts a skipped or neutral check as passed (`checkState`). At least one of them must also have run and
+  succeeded at this head, so that a machine's result stands where no person is looking, and a change whose required
+  checks were all skipped brings the ask. `merge-confirmation` adds one more condition when it lands: no confirmation
+  owed (`draft-merge-confirmation.md`).
 - **The overlap read.** It passes only on positive evidence: for every other in-flight work item, at every tip this
   clone can see for it, a path read that loses nothing, all on one observation (`detectForeignArtifactOverlap`;
   `spec-autonomy-levels.md`, § Prerequisites and D3.9). It opens by fetching what it reads, since today's inventory is
