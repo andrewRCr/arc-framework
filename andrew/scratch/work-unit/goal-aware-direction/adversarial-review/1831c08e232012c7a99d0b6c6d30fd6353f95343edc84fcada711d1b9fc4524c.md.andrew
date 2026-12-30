@@ -1,0 +1,496 @@
+findings:
+  - id: F1
+    title: A changing direction ref can keep the underlying act retrying indefinitely
+    severity: critical
+    locus: Tasks 2.2.a and 4.6–4.9, specification D3.2 and D6.1
+    evidence: >-
+      In `packages/arc-framework/src/lib/store/ref/`, `write-admission.ts:8–16` compares every state ref,
+      `write-build.ts:110–123` retries on any change and `write.ts:151–199` loops under the target locks.
+      `write-retry.ts:39–62` counts only movements of history destinations. A focused probe of that counter
+      consumed zero losses in 20 direction-only changes, while changes to the history destination stopped
+      on the third attempt.
+    rationale: >-
+      Another session can update the independently locked direction ref between capture and admission on
+      every archive, rename or split attempt. The act keeps restarting before reaching the three-attempt
+      document update. Specify safe revalidation for unrelated direction movement and exercise this
+      interleaving at admission.
+    fails: >-
+      Source grounding and masked design decisions. The proposed state-ref treatment defeats the progress
+      guarantee in D6.1 and success criterion 8.
+
+  - id: F2
+    title: A newer document can be pruned using a lifecycle view that predates its work
+    severity: critical
+    locus: Tasks 4.6.a and 4.7.a, specification D6.1–D6.2
+    evidence: >-
+      `packages/arc-framework/src/lib/work-unit/verbs/archive-store.ts:120–134` takes the closeout listing.
+      `packages/arc-framework/src/lib/store/creation-admission.ts:37–40` permits reuse of a completed current
+      name. `packages/arc-framework/src/lib/inbox/decision.ts:65–85` observes only the records supplied
+      by the decision.
+    rationale: >-
+      After closeout sees A and B shipped, another session can create a new B and add its name to an entry
+      naming A. The subsequent document read or retry sees the new entry while the original listing still
+      says B shipped. Observing the former B alone misses the new owner. Bind the lifecycle evidence to
+      the document write or decline the update when that evidence has changed, within the cost constraint.
+    fails: >-
+      Interface contracts and correctness. Success criterion 3 requires the entry containing open work to stay.
+
+  - id: F3
+    title: Exact one-sided movement is unobservable with an older or absent merge base
+    severity: critical
+    locus: Task 1.6, specification D2.2, Testing and success criterion 6
+    evidence: >-
+      `tasks-goal-aware-direction.md:151–157` applies the exact-order property to runs with the right
+      base, an older base and none. `spec-goal-aware-direction.md:265–291` infers movement from base
+      identities and settles competing additions by ID.
+    rationale: >-
+      Given copies AB and BA and no base, either AB or BA could have been the original order. Each
+      history has exactly one mover and requires a different result for the identical inputs. An older
+      base predating both IDs has the same problem. Define the exact-order guarantee against available
+      evidence and separate the properties that remain provable without the correct base.
+    fails: >-
+      Masked design decisions and test strategy. The Phase 1 exit requires a property that no symmetric
+      merge can satisfy as written.
+
+  - id: F4
+    title: History's swap test contradicts the movement rule it invokes
+    severity: major
+    locus: Task 5.6.a and specification D7.2
+    evidence: >-
+      Task 5.6.a requires both swapped neighbors to show as moved by the rule of 1.4.
+      `spec-goal-aware-direction.md:265–280` defines movement by a longest base-ordered subsequence
+      with deterministic tie breaks.
+    rationale: >-
+      For AB becoming BA, one of A and B belongs to a longest retained subsequence. The base-order tie
+      break retains A. Only B counts as moved under that rule. Define the distinct history attribution
+      rule for ambiguous swaps and test it alongside insertions and deletions.
+    fails: >-
+      Masked design decisions and interface contracts. Two reasonable implementations produce different
+      histories for the same edit.
+
+  - id: F5
+    title: The random symmetry check has no definition for a text conflict
+    severity: major
+    locus: Tasks 1.3.a and 1.6, specification D2.1 and success criterion 6
+    evidence: >-
+      `packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:31–54` selects the current
+      text on a clash. `packages/arc-framework/src/lib/store/projection/conflict-placement.ts:49–56`
+      requires the displayed bytes to match `conflict.current`. A focused call to `chooseEntries`
+      confirmed that reversing the arguments reverses the selected text.
+    rationale: >-
+      When both copies edit the same item differently, swapping the inputs changes the displayed bytes
+      and labelled sides. Specify whether symmetry compares ordering and normalized alternatives, or
+      requires canonical selection of displayed text and corresponding conflict evidence.
+    fails: >-
+      Interface contracts and test strategy. The specified whole-document equality check lacks a usable
+      conflict oracle.
+
+  - id: F6
+    title: Confirmation cannot detect a change followed by a return to the same text
+    severity: major
+    locus: Tasks 3.4 and 4.5, specification D5.5 and success criterion 11
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/record-version.ts:8–15` derives a non-primary record's
+      version from its blob and format. `packages/arc-framework/src/lib/store/record-observations.ts:23–39`
+      compares that version and current conflict references.
+    rationale: >-
+      Another session can edit the document and restore its original bytes before confirmation. The
+      original expected version passes again. Decide whether identical current content is sufficient
+      or whether the promise requires a revision-bound confirmation, and test the change-and-revert case.
+    fails: >-
+      Masked design decisions. The stated changed-since guarantee is stronger than the available record
+      version comparison.
+
+  - id: F7
+    title: Sequential moves can invalidate an earlier requested adjacency before read-back
+    severity: major
+    locus: Task 4.2.b and specification D5.2
+    evidence: >-
+      Task 4.2.b requires moves in request order and read-back against requested places.
+      `packages/arc-framework/src/lib/inbox/list-readback.ts:30–38,55–72` validates the final prepared
+      document. `packages/arc-framework/src/lib/inbox/named-lists.ts:36–49` permits different entries
+      in one request.
+    rationale: >-
+      Starting with ABC, move C immediately after A, then B immediately after A. Sequential execution
+      produces ABC, where the first adjacency no longer holds. Checking every original adjacency on the
+      finished text would reject or drop a valid move. Specify comparison with the result of replaying
+      the accepted operations in order, including partial refusals.
+    fails: >-
+      Interface contracts. The two acceptance conditions admit materially different implementations.
+
+  - id: F8
+    title: Older-build cases require removal support before it exists
+    severity: major
+    locus: Tasks 2.6.b–c, 4.3.a–b and 5.2
+    evidence: >-
+      The first D3.5 row includes a recorded direction removal.
+      `packages/arc-framework/src/lib/store/removal-record.ts:6–7` accepts four existing list kinds.
+      Task 4.3.a first adds the new one. Task 4.3.b specifies the older-build stand-in for the folded
+      remedy. The personal kind arrives in 5.1.
+    rationale: >-
+      At the Phase 2 real-build run, the normal removal writer cannot construct all the required
+      evidence. The refusal followed by a folded removal is only implemented later. Supply valid fixture
+      construction or stage these checks with their producers, and explicitly repeat every later
+      compatibility case against the real older build.
+    fails: >-
+      Ordering and dependency risks and Testing's requirement that each compatibility case run against
+      a real pre-change build.
+
+  - id: F9
+    title: The test of every suggested command precedes two commands it must exercise
+    severity: major
+    locus: Tasks 3.2, 4.4–4.6 and 5.4
+    evidence: >-
+      D4.6 assigns `arc direction tidy` to all-shipped flags and `arc direction confirm` to
+      unconfirmed orders. Task 4.4 requires the CLI to accept every command a flag can name.
+      Tasks 4.5 and 4.6 introduce those commands.
+    rationale: >-
+      A builder completing 4.4 in order must either implement future tasks early or exclude known
+      remedies from the test. Run the complete check after both commands exist and extend it to the
+      personal forms in Phase 5.
+    fails: >-
+      Ordering and dependency risks. The stated acceptance test cannot pass at its assigned point.
+
+  - id: F10
+    title: Outcome restoration tests the other copy before deciding where the entry ends up
+    severity: major
+    locus: Tasks 1.3.b and 1.4.c, specification D2.1–D2.2
+    evidence: >-
+      `tasks-goal-aware-direction.md:85–87` says an outcome returns when the other copy keeps an entry
+      under it. `spec-goal-aware-direction.md:252–255,282–287` makes restoration depend on the final
+      resolved parent. Task 4.3.a moves children of a removed outcome to the last list.
+    rationale: >-
+      Remove O and send E to the last list while the other copy leaves E under O and edits elsewhere.
+      The task restores an empty O and marks the order unconfirmed. The specification leaves O removed
+      because E ends up elsewhere and O was unedited. Make restoration consume the resolved parent
+      decision and test both cases.
+    fails: >-
+      Ordering and specification coverage. The earlier task prescribes a different merge result.
+
+  - id: F11
+    title: Checking when a unit was abandoned needs the history date two phases early
+    severity: major
+    locus: Tasks 3.5.b and 5.5, specification D5.6
+    evidence: >-
+      `packages/arc-framework/src/lib/work-unit/verbs/abandon-store.ts:26–31` writes terminal lineage.
+      `packages/arc-framework/src/lib/store/kinds/lineage/schema.ts:24–33` contains no date.
+      `packages/arc-framework/src/lib/store/contract.ts:37` and `links.ts:74–79` expose no history
+      timestamp. `ref/side-labels.ts:20` requires a backend context and commit revision.
+    rationale: >-
+      A real abandoned unit cannot be dated through the Phase 3 store contract. Move the necessary
+      history evidence ahead of the checking command, or explicitly stage that result and its
+      unavailable-evidence behavior later.
+    fails: >-
+      Unexposed assumptions and ordering. The D5.6 abandonment answer has no available producer.
+
+  - id: F12
+    title: History lacks the commit graph needed to identify and replay a sync
+    severity: major
+    locus: Tasks 5.5–5.6 and specification D7.2
+    evidence: >-
+      `packages/arc-framework/src/lib/store/contract.ts:37–42` has no revision field.
+      `ref/record-version.ts` permits repeated versions for identical text.
+      `ref/history.ts:76–81,121–140` strips revisions and can omit a merge equal to the preceding
+      visited state. `ref/history-paths.ts` limits the walk to record and metadata paths.
+      `ref/sync-merge.ts:156–166` actually creates two-parent merges.
+    rationale: >-
+      After a no-op merge followed by another edit, the parent needed for attribution can be absent from
+      the returned history. Adding author, time and parents does not establish each returned commit's
+      own identity or make its merge base available. Supply resolvable commit, parent and base evidence
+      for full history while retaining the bounded stale-base search.
+    fails: >-
+      Interface contracts and source grounding. Success criterion 16 cannot be demonstrated from the
+      planned history shape.
+
+  - id: F13
+    title: The command surface leaves several result schemas and JSON contracts unassigned
+    severity: major
+    locus: Tasks 3.4–3.5, 4.5–4.6, 5.6.c and specification Part 5
+    evidence: >-
+      Task 3.4 registers the whole-document read. Task 3.5 describes answers, 4.5 and 4.6 describe
+      behavior, and 5.6.c names JSON. `packages/arc-framework/src/cli.ts`,
+      `src/production-schema-registry.ts` and `src/lib/inbox/registry.ts` bind commands and register
+      schemas through distinct surfaces.
+    rationale: >-
+      A builder can complete the listed behaviors while leaving `check`, `confirm`, `tidy` or `history`
+      without registered machine-readable success and refusal results. Housekeeping then lacks a reliable
+      contract for automated repairs and partial completion. Assign each binding and schema explicitly.
+    fails: >-
+      Propagation and missing acceptance criteria. Part 5 requires registered JSON results for every command.
+
+  - id: F14
+    title: The file-save rule overwrites an outstanding request for confirmation
+    severity: major
+    locus: Tasks 1.5.b and 2.4.a, specification D1.5
+    evidence: >-
+      `tasks-goal-aware-direction.md:140–145` assigns today's date whenever a file edit adds, moves
+      or removes an item. `spec-goal-aware-direction.md:226–235` says only confirmation clears
+      `unconfirmed` and explicitly excludes another move.
+    rationale: >-
+      Reorder the file after a divergent sync while leaving the confirmation line untouched. Applying
+      the task literally clears the outstanding question until the next review period. Specify the
+      marker's precedence and test untouched `unconfirmed` separately from a date typed over it.
+    fails: >-
+      Interface contracts and specification coverage. The save behavior can defeat the confirmation safeguard.
+
+  - id: F15
+    title: The no-line-retry rule misses a second save path
+    severity: major
+    locus: Task 2.4.b and specification D2.4
+    evidence: >-
+      `packages/arc-framework/src/lib/store/projection/checkout-merge.ts:47–55` is the named retry.
+      `projection/stampless-base.ts:26–45,140–156` independently compares possible bases through
+      `mergeCandidate`, retries entry conflicts by lines and draws line conflicts.
+    rationale: >-
+      With a retained copy and a lost base stamp, edits to different lines of one item can count as
+      clean agreement between candidate bases even though the item merge found a clash. Apply the
+      direction-specific policy to candidate comparison and drawing as well, and test multiple possible bases.
+    fails: >-
+      Source-grounding propagation. Changing the named save routine alone does not cover the recovery path.
+
+  - id: F16
+    title: The split with another open holder cannot reach the specified test through ordinary selection
+    severity: major
+    locus: Tasks 4.9.a and 4.9.c, specification D6.1 and Testing
+    evidence: >-
+      `packages/arc-framework/src/lib/decompose/finish.ts:24` and `acquire-origin.ts:42` call
+      `readWorkUnit` by slug. `src/lib/store/lifecycle-write.ts:39–51` and
+      `store/ref/lookup.ts:65–70,135–141` refuse two live current-name holders.
+      `decompose/check-terminal-origin.ts:15` requires the bound origin name.
+    rationale: >-
+      Creating both holders first stops the split before its direction notice. Introducing another
+      holder after acquisition escapes the old listing. Specify a reachable interleaving with fresh
+      evidence and separately verify that the existing ambiguous-origin refusal remains intact.
+    fails: >-
+      Unexposed assumptions and test strategy. The required successful split scenario lacks a reachable setup.
+
+  - id: F17
+    title: The proposed state test can pull every retained history tree into a save
+    severity: major
+    locus: Task 2.2.a and specification D3.2
+    evidence: >-
+      In `packages/arc-framework/src/lib/store/ref/`, `manifest.ts:43–54` includes retained history
+      in `isStateRef`. `write.ts:175` captures history, `write-checks.ts:23` passes those tips to
+      `write-views.ts:43–65`, and `view-state.ts:25–29,82–85` reads every selected tree and its blobs.
+      `store/kinds/meta/reference-rules.ts:28` requests that full view for a new dependency.
+    rationale: >-
+      On `arc save` adding a dependency, replacing the view's manifest filter with the general state
+      predicate adds tree and object work per retained history ref. Specify a live-state selection that
+      includes direction and excludes retained history, and test that save path at both history sizes.
+    fails: >-
+      Cost at scale and success criterion 17. Token membership, live-view membership and retained state
+      membership have distinct requirements.
+
+  - id: F18
+    title: Reserving the two list names blocks review launch for units with those slugs
+    severity: major
+    locus: Tasks 4.1.a, 4.4, 5.4.a and 6.2
+    evidence: >-
+      `packages/arc-framework/src/scripts/review-gate/runtime/review-launch-captures.ts:19–20` uses
+      a UID only for `personal` and `project`, then rejects a refused `listInbox` result.
+      `review-launch-command.ts:125` invokes it. Shipped `arc/system/workflows/arc/create-spec.md:84`,
+      `generate-tasks.template.md:58` and `supplemental/drain-inbox.md:125` teach the same two-name exception.
+    rationale: >-
+      Review of a unit named `project-direction` or `personal-direction` selects the newly reserved
+      list even when its inbound work is empty. Extend the reserved-selector rule to internal consumers
+      and shipped instructions, and exercise real review launch for both slugs.
+    fails: >-
+      Source-grounding propagation and D1.1. Demonstrating that a person can manually use the UID does
+      not preserve existing automated callers.
+
+  - id: F19
+    title: The handoff growth check never receives measurements for the new refs
+    severity: major
+    locus: Tasks 2.1.b and 5.1.b
+    evidence: >-
+      `packages/arc-framework/src/lib/handoff/tripwires.ts:23–37` applies `isNeverRetiringRef` to
+      measurements already supplied. `packages/arc-framework/src/lib/store/ref/maintain.ts:17–27`
+      measures a separate hardcoded set of four refs.
+    rationale: >-
+      A direction ref can exceed either growth threshold without producing a warning even when the
+      planned family-classification test passes. Include the measurement producer and verify handoff
+      output for the project and current identity's direction refs.
+    fails: >-
+      Source-grounding propagation. The consumer and producer have independent complete-list assumptions.
+
+  - id: F20
+    title: The stored-ID conflict rule runs only after shortcuts have selected a side
+    severity: major
+    locus: Task 2.5 and specification D2.4
+    evidence: >-
+      In `packages/arc-framework/src/lib/store/ref/`, `sync-records.ts:96–126` returns
+      `unchangedSideChoice` before `wholeRecordRequired`. `sync-tip.ts:13–19` and
+      `namespace-health.ts:16–31` validate metadata on a fast-forward. `write-merge.ts:32–34`
+      refuses historical entry-ID faults.
+    rationale: >-
+      A malformed incoming document with an unchanged local copy bypasses the named whole-record
+      conflict check. A stale write encounters a different failure route. Specify which paths must
+      produce the promised conflict and exercise divergent, one-sided and stale-save inputs.
+    fails: >-
+      Source grounding and failure coverage. The stated unconditional stored-ID behavior is unsupported.
+
+  - id: F21
+    title: The first project file has two backlog gates ahead of the named adoption routine
+    severity: major
+    locus: Tasks 2.1.c and 2.4.a
+    evidence: >-
+      In `packages/arc-framework/src/lib/store/projection/`, `adoption-intent.ts:20–25` and
+      `admission-selection.ts:23–31` independently dispatch only cohort documents and inboxes directly
+      under backlog. A focused call to `container-ownership.ts:208` returned no candidate container for
+      `.arc/backlog/DIRECTION.PROJECT.md`.
+    rationale: >-
+      A distinct direction layout address falls into work-item ownership resolution before
+      `resolveLocatedAdoption`. Updating the latter alone leaves the first unindexed save refused.
+      Carry the address through both initial selection and admission revalidation, and exercise the
+      complete first-file save.
+    fails: >-
+      Source-grounding propagation. D1.1's creation route requires both dispatch decisions.
+
+  - id: F22
+    title: Several refusal tests stop before the repaired request succeeds
+    severity: major
+    locus: Tasks 4.2.b, 4.5 and 6.1.b
+    evidence: >-
+      Task 4.2.b checks `place-gone` and the rest of a request landing. Only 4.1.b explicitly retries
+      with a present neighbor. Tasks 4.5 and 6.1.b stop at stale confirmation or redisplay.
+      `spec-goal-aware-direction.md:1031–1034` and `.arc/system/rules/DEV-RULES.PROJECT.md`
+      § Recovery-complete refusals require successful continuation.
+    rationale: >-
+      A move or confirmation could remain stuck after rereading while these tests pass. Prove that the
+      corrected move succeeds without replaying landed edits, that moving to the last list works both
+      empty and populated, and that a fresh approved confirmation succeeds.
+    fails: >-
+      Test strategy and recovery-complete refusals.
+
+  - id: F23
+    title: Phase 6 has no setup that can demonstrate its housekeeping exit
+    severity: major
+    locus: Phase 6 exit criterion and tasks 6.4–6.5
+    evidence: >-
+      Task 6.4 requires every Work name to match open work and a freshly confirmed order. Task 6.5
+      specifies no contents for the optional personal document. `review-input/notes-mock-section.md`
+      supplies no shipped or uniquely repairable cases for the exit run.
+    rationale: >-
+      With a clean or absent personal order and no intervening lifecycle changes, housekeeping has
+      nothing to remove or repair. Specify representative inputs and expected evidence for all three
+      outcomes, using a disposable scenario where necessary alongside the real migration. The clone
+      contains neither the actual ARC store nor the hand-kept order to establish those inputs.
+    fails: >-
+      Exit executability and missing acceptance criteria. The phase can finish without demonstrating
+      its required behavior.
+
+  - id: F24
+    title: The generic three-attempt message does not name the affected document
+    severity: major
+    locus: Tasks 4.1–4.4 and the specification's Failure behavior table
+    evidence: >-
+      `packages/arc-framework/src/lib/inbox/decision.ts:98–102,110–125` returns a generic retry message
+      from `recordsKeptChanging`. `src/lib/inbox/entry-set-result.ts` preserves underlying provenance
+      separately. Task 4.6.a specifies document-specific reporting for automatic changes, and 4.4 checks
+      command syntax.
+    rationale: >-
+      When a mixed edit exhausts retries, the caller needs the responsible document and the scope of
+      the unwritten request. Require that information on the command's text and JSON surfaces and
+      verify the successful retry after contention ends.
+    fails: >-
+      Recovery-complete refusals and missing acceptance criteria. The ordinary command failure contract
+      is unassigned.
+
+  - id: F25
+    title: The read budget is never checked on later write paths or both documents together
+    severity: major
+    locus: Tasks 3.8, 4.7.c, 4.8–4.9 and Phase 5
+    evidence: >-
+      Task 3.8 exercises project status and starts before personal support. Task 4.7.c exercises landing.
+      `packages/arc-framework/__tests__/helpers/store/cli-invocations.ts:25–48` drives
+      `__tests__/e2e/store-cli-counts.e2e.test.ts:41,131–149` with read commands, omitting save, sync,
+      rename and split.
+    rationale: >-
+      A new full lifecycle listing during a rename or split, or history-dependent work during a
+      changed-tip refresh, would escape those checks. Verify design-owned work for the remaining cost
+      rows at both history sizes, including the personal document once implemented.
+    fails: >-
+      Test strategy, Cost at scale and success criterion 17, which covers the first six cost-table rows.
+
+  - id: F26
+    title: The second fetch list controls negotiation, not the refs requested
+    severity: minor
+    locus: Task 5.2 and specification D3.4
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/fetch-target.ts:33–40` produces `--negotiation-tip`
+      arguments from locally held refs. `ref/fetch.ts:36–37,79` supplies the fetch refspecs.
+    rationale: >-
+      On first fetch there may be no local matching tip. Distinguish initial acquisition from later
+      negotiation when implementing and testing the two lists.
+    fails: >-
+      Source-grounding precision. The two mechanisms have different effects.
+
+  - id: F27
+    title: The named merge matrix loses the combined removal, edit and reorder case
+    severity: minor
+    locus: Tasks 1.3.a, 1.4 and 1.5.a
+    evidence: >-
+      `spec-goal-aware-direction.md:1006–1011` calls for an entry removed on one side and edited on the
+      other while both reorder, and an add beside a confirmation. The task behaviors cover the component
+      operations separately.
+    rationale: >-
+      The random generator need never exercise these specific interactions. Add deterministic cases
+      checking the surviving item, its position and the resulting confirmation together.
+    fails: >-
+      Testing coverage. The intended behavior is inferable, but the named regression cases are incomplete.
+
+  - id: F28
+    title: The owner fallback throws instead of producing a work-item owner
+    severity: minor
+    locus: Task 2.1.b
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/codec.ts:41–45` passes the unrecognized family root
+      itself as the owner type. `src/lib/store/identity.ts:19–23` rejects `project-vector` and
+      `user-vector` as owner types.
+    rationale: >-
+      When a new family reaches this fallback, decoding aborts. Describe the actual failure so the
+      family test demonstrates successful parsing and the expected owner.
+    fails: >-
+      Source-grounding precision. The task identifies the correct repair site but misstates its failure.
+
+  - id: F29
+    title: The baseline order fallback is stated too broadly
+    severity: minor
+    locus: Task 1.4 Context
+    evidence: >-
+      `packages/arc-framework/src/lib/store/concurrency/entry-order.ts:25–28` retains identical moved
+      orders. A focused call from ABCD returned BACD for two BACD copies and ABCD for BACD against ABDC.
+    rationale: >-
+      When both sessions make the same move, the current implementation already retains it. Qualify
+      the fallback as applying to differing changed orders so the baseline comparison is accurate.
+    fails: >-
+      Source-grounding precision.
+
+withstood:
+  - >-
+    The two reserved family names and their ownership scopes exist in `packages/arc-framework/src/lib/store/registry.ts:180–181`.
+    The separate ref design fits that registration model and avoids changing the four existing list kinds' stored records.
+  - >-
+    The shared-inbox observation mechanism supports rereading a decision and checking both record versions
+    and conflict sets. Its reuse for ordinary entry edits is grounded in `src/lib/inbox/decision.ts` and
+    `src/lib/store/record-observations.ts` under `packages/arc-framework/`.
+  - >-
+    The primary-checkout sweep obtains a lifecycle listing before selecting individual cleanup candidates.
+    Reusing that listing for the short list is supported by `packages/arc-framework/src/lib/session-init/store-worktree-selection.ts`.
+  - >-
+    The decision-record tasks cover the specified ADR, the Principle 7 departure and all five named
+    storage-coupling entries. The existing strategy expressly assigns fractional ranks to ordered queues.
+  - >-
+    Task 5.1.a explicitly waits for the pending personal-publication change and requires reconciliation
+    before implementation. Its eventual behavior cannot be verified on this commit.
+  - >-
+    The clone has no ARC store or hand-kept order. The historical store counts, latency figures, mock
+    classifications and migration outcome could not be reproduced here. The supplied mock excerpt was
+    examined as design evidence.
+
+verdict: >-
+  Andrew, the task list cannot be built as written to deliver the whole specification. The independent
+  runner used artifact-scope source grounding at full task-audit depth on commit 37f0e2b846, with no
+  session files loaded and only the supplied notes excerpt. Findings are retained in `review-probes/findings.md`.
+
+Findings: 3 critical, 22 major, 4 minor
