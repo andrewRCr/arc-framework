@@ -1122,6 +1122,23 @@
 
 - _Captured during:_ `host-policy-evidence` Task 4.2
 
+### `[ ]` **Find why `check-package-sync` warns about a file whose two copies both changed**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `e691f5b1`
+
+- _Observation:_ `arc check new-head`, run after merging `main` at `dc69946a76` into a branch, warned that
+  `run-errand.md` was edited in `.arc/` without its package counterpart. Both copies had come from `main`, identical and
+  changed in the same commit. The check passed, since the warning is advisory, so the false report shows only in its
+  output.
+
+- _Approach:_ The cause is not established. In `scripts/check-package-sync.sh` the warning needs the `.arc/` path in the
+  selection, no inherited blob from a merged parent, and the package path missing from the selection. Check what
+  `new-head` passes for the paths and for `ARC_CHECK_MERGED`. Do it with `55108b6a`, which would make this warning
+  visible on a passing run.
+
+- _Captured during:_ `host-policy-evidence`, merging `main` during Phase 2
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
