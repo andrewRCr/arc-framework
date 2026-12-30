@@ -693,20 +693,6 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   defaults and every declaration's class, removes the interim classes and `nestedRunLimit`, and every suspect it flags
   is routed.
 
-- _Note:_ 5.5 starts once `review-orchestration-right-sizing` has landed on `main` and that `main` is merged here, so
-  the last base merge before 5.5.a carries its test files and their limits; the Phase 6 and 7 tasks that need no derived
-  limit can run first.
-
-- _Note:_ `verify-integrity.test.ts` runs much faster on `main` since #1649 (merge `0d8d8ab1e8`): hosted Windows run
-  `52006417727` took 50.4 s for the file, its first case 7.4 s and the other ten about 3.1 to 3.7 s (61.0 s and 3.8 to
-  3.9 s in run `52001314479`), where before it those eleven cases took over 10 s every night (`51553991889`,
-  `51761829993`, `51927156129`). Durations read before the merge that brings it here overstate the file; a new
-  measurement adds samples and retires none, so the first derivation sizes the file from its runs as read, at most a
-  raise, and its declarations can become eligible to come down once those runs leave the window.
-
-- _Note:_ 5.5.a starts once 6.3 has landed, since the revision the first derivation records must hold the lists its
-  replay reproduces.
-
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29
 
     - `[x]` **5.5.a Locate every case at the head**
@@ -740,12 +726,15 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           form are in the notes (A2, T1).
 
     - `[ ]` **5.5.c Route the derivation's suspects and too-slow cases**
-        - Each suspected hang the derivation flags is routed as 4.6 routes the lifted run's (§ 10), and each case too
-          slow to fit the ceiling is captured to be split or sped up (§ 1.7).
-        - A flag or listing on a case its source no longer registers takes a recorded retirement with its evidence,
-          not a capture or a known-failures entry (S1).
-        - For a declaration too slow to fit, each case's stops are also checked against that case's own passes, and
-          one that fits is named in the capture as a suspected hang (M2).
+        - The 29 suspected hangs the head registers, in 15 files, go to the per-file queue (§ 10): 14 project-inbox
+          captures, one a file, and `615ef867` for `candidate-lineage`'s, which already held that file's Windows limits.
+          Each case's known-failures entry cites its capture, 27 on Windows and 2 on macOS; the notes' § Task 5.5's
+          audit, "5.5.c's routing", lists them with their stops and passes.
+        - The two hangs and two stops in the deleted `candidate-lineage-settlement.e2e.test.ts`, and a stop on a
+          `review-candidate-supersession` case the head no longer registers, are retired there with their runs (S1).
+        - No case is too slow to fit, so none takes a too-slow capture and M2's check does not arise. The stops list
+          takes no move: each helper's class covers its old limit times 1.33, and the runs time no call.
+          `errand-review-fix-closure`'s CLI stop, with no Windows pass, is the one 5.6 most likely meets.
 
 ### `[x]` **5.7 Keep the live source index within hosted macOS's heap — § 8.1, § 8.5**
 
