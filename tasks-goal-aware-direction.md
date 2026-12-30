@@ -64,24 +64,24 @@ random-merge test passes, and every other entry list merges byte for byte as it 
           also ran as it was before on every input of another list, over the unit suites, the store suites that merge,
           and random merges for each configuration, and nothing differed.
 
-### `[ ]` **1.4 Merge where items stand — D2.2**
+### `[x]` **1.4 Merge where items stand — D2.2**
 
 - _Goal:_ When a merge has the right base and each copy moved a different item, both moves hold whenever an item that
   neither moved stands between them. With any base, the order is the same whichever copy is called current.
 
-    - `[ ]` **1.4.a What each copy moved**
+    - `[x]` **1.4.a What each copy moved**
         - `unmovedItems` in `item-order.ts` gives the run that the two settling steps choose. `surelyUnmovedItems` gives
           the items that every longest run holds, for the document's history.
         - An item that one copy removed and the other edited stays, but holds nothing still, because step 2 of § D2.2
           reads only what both copies hold. Two moves with only such an item between them can disturb each other, and the
           order then reads `unconfirmed`.
 
-    - `[ ]` **1.4.b Where moved, added and kept items go**
+    - `[x]` **1.4.b Where moved, added and kept items go**
         - `orderItems` orders one group from the IDs in each document. "The smaller ID first" is asked again for each
           part of a gap that shared items divide.
         - A plain version of the rules, written out in the test, agrees with it on every small merge.
 
-    - `[ ]` **1.4.c Outcomes first, then the entries under each**
+    - `[x]` **1.4.c Outcomes first, then the entries under each**
         - `outcome-merge.ts` calls it for the outcomes, for each outcome's entries, and for the two groups without one.
         - An item that both copies moved the same way still gets one blank line on each side, and so does the last entry
           of an outcome that moved.
