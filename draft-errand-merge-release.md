@@ -15,7 +15,7 @@
   the limits it states and what it does not keep; what precedes switching it on.
 - **Open:** nothing in the design. `autonomy-levels` amends its spec to follow this draft (§ The merge given ahead,
   where the word lives), and how an entry states its type is settled with that unit before this unit's spec is reviewed.
-  Whether the second step takes this step's setting is that unit's to settle (§ The merge given ahead, what the second
+  Whether the second step takes this step's settings is that unit's to settle (§ The merge given ahead, what the second
   step shares).
 - **Next:** a check of the first pass's fixes, the second pass, then create-spec.
 
@@ -210,7 +210,7 @@ when that work reaches the second step, the step moves here as this unit's last 
   are the first step's alone: its head and its endings, since a word given with a queue names no head and any stop ends
   it for good (`spec-autonomy-levels.md`, D3.11); and that the log shows no grant, since the second step runs only under
   one. Both steps hold to one clone: a grant names the clone that runs it (`spec-autonomy-levels.md`, D2.3), and a word
-  its own. Whether the second step also takes this step's setting is `autonomy-levels`' to settle with its amendment.
+  its own. Whether the second step also takes this step's settings is `autonomy-levels`' to settle with its amendment.
   Its grant holds it (D2.3), yet `autonomy.ceiling` allows grants by default (§ Rollout and compatibility), so a project
   that never turned this step on could otherwise take a merge given with a queue.
 - **Turning it on, and stopping it.** A person stops a merge given ahead by taking the word back (what ends it, above).
