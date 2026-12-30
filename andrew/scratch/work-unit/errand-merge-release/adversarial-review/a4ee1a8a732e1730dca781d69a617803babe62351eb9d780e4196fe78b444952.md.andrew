@@ -1,0 +1,372 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The fire-point is draft readiness. Gate question: is this draft ready to formalize into a specification? Apply these
+four rubric methods to the draft, reading each whole first:
+
+- `.arc/system/methods/assess-draft-readiness.md`: its divergence test and the rest of its bar, the project override
+  included.
+- `.arc/system/methods/assess-design-proportionality.md`.
+- `.arc/system/methods/design-audit.md`.
+- `.arc/system/methods/source-grounding.md`, at `artifact` scope.
+
+The draft's `## For the spec` section is context only: do not grade its lines, except where one holds a decision that
+is still open. `.arc/system/workflows/arc/draft-design.md` § What a draft holds says what belongs in a draft.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `.arc/active/current/draft-errand-merge-release.md`: the draft under review. It is not tracked, and was copied into
+  this clone.
+- Its upstream chain, copied into this clone and not tracked:
+  - `review-inputs/spec-autonomy-levels.md`: the specification the draft cites by decision number;
+  - `review-inputs/cohort-approval-flow-refinement.md`: the record of the cohort the draft's unit belongs to;
+  - `review-inputs/draft-merge-confirmation.md`: a sibling unit's draft that the draft cites;
+  - `review-inputs/draft-merge-approval-carry.md`: a sibling unit's draft that the draft cites, with
+    `review-inputs/inbound-merge-approval-carry.md`, the entries waiting in that unit's inbound list;
+  - `review-inputs/INBOX.PROJECT.md`: the project inbox, whose entries the draft cites by ID.
+- Key files, not necessarily complete:
+  - `.arc/reference/adr/adr-051-land-changes-through-one-head-bound-sequence.md`
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+  - `.arc/reference/strategies/arc/strategy-integration.md`
+  - `.arc/system/methods/code-review.md`
+  - `.arc/system/rules/DEV-RULES.ARC.md`
+  - `.arc/system/rules/DEV-RULES.PROJECT.md`
+  - `.arc/system/workflows/arc/supplemental/run-errand.md`
+  - `.arc/system/arc-config.yml`
+  - `.arc/reference/strategies/arc/strategy-configurability-architecture.md`
+  - `.arc/reference/strategies/arc/strategy-workflow-authoring.md`
+  - `packages/arc-framework/src/handlers/errand.ts`
+  - `packages/arc-framework/src/lib/change-stats.ts`
+  - `packages/arc-framework/src/lib/config/status-reader.ts`
+  - `packages/arc-framework/src/lib/errand/store-overlap.ts`
+  - `packages/arc-framework/src/lib/evidence-applicability/path-treatment.ts`
+  - `packages/arc-framework/src/lib/git/accepted-stop-starting-point.ts`
+  - `packages/arc-framework/src/lib/git/base-overlap.ts`
+  - `packages/arc-framework/src/lib/git/checkout-work.ts`
+  - `packages/arc-framework/src/lib/git/foreign-artifact-detection.ts`
+  - `packages/arc-framework/src/lib/git/in-flight-store.ts`
+  - `packages/arc-framework/src/lib/git/review-comparison.ts`
+  - `packages/arc-framework/src/lib/reach-check.ts`
+  - `packages/arc-framework/src/lib/store/concurrency/entry-merge.ts`
+  - `packages/arc-framework/src/lib/store/concurrency/entry-order.ts`
+  - `packages/arc-framework/src/lib/store/kinds/entry-configs.ts`
+  - `packages/arc-framework/src/lib/store/kinds/entry-list.ts`
+  - `packages/arc-framework/src/lib/store/kinds/review/evidence/schema.ts`
+  - `packages/arc-framework/src/lib/store/kinds/review/launch/starting-point.ts`
+  - `packages/arc-framework/src/lib/store/kinds/review/outcome/settlement.ts`
+  - `packages/arc-framework/src/lib/store/projection/desired-paths.ts`
+  - `packages/arc-framework/src/lib/store/ref/archive-read.ts`
+  - `packages/arc-framework/src/lib/store/ref/path-decode.ts`
+  - `packages/arc-framework/src/lib/store/ref/read.ts`
+  - `packages/arc-framework/src/lib/store/ref/sync-records.ts`
+  - `packages/arc-framework/src/lib/store/ref/view-state.ts`
+  - `packages/arc-framework/src/lib/store/registry.ts`
+  - `packages/arc-framework/src/scripts/integration/checkpoint.ts`
+  - `packages/arc-framework/src/scripts/integration/errand-merge-composition.ts`
+  - `packages/arc-framework/src/scripts/integration/errand-merge.ts`
+  - `packages/arc-framework/src/scripts/integration/merge-composition.ts`
+  - `packages/arc-framework/src/scripts/review-gate/change-request.ts`
+  - `packages/arc-framework/src/scripts/review-gate/checks-await.ts`
+  - `packages/arc-framework/src/scripts/review-gate/core/advisory-records.ts`
+  - `packages/arc-framework/src/scripts/review-gate/core/disposition-records.ts`
+  - `packages/arc-framework/src/scripts/review-gate/core/review-response-ask.ts`
+  - `packages/arc-framework/src/scripts/review-gate/hosts/github/change-request.ts`
+  - `packages/arc-framework/src/scripts/review-gate/hosts/github/checks-await.ts`
+  - `packages/arc-framework/src/scripts/review-gate/hosts/github/host-review.ts`
+  - `packages/arc-framework/src/scripts/review-gate/hosts/github/published-head-runs.ts`
+  - `packages/arc-framework/src/scripts/review-gate/review-closure-schema.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/native-hosted-settlement.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/respond-command.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts`
+  - `packages/arc-framework/src/scripts/review-gate/status-errand.ts`
+  - `.arc/reference/strategies/arc/strategy-state-storage.md`
+  - `.arc/system/methods/review-model.md`
+  - `packages/arc-framework/src/lib/store/machine-id.ts`
+  - `packages/arc-framework/src/lib/store/pull-consumption.ts`
+  - `packages/arc-framework/src/lib/store/ref/designation-first.ts`
+  - `packages/arc-framework/src/lib/store/ref/pull.ts`
+  - `packages/arc-framework/src/lib/store/ref/remote-setting.ts`
+  - `packages/arc-framework/src/lib/store/ref/side-labels.ts`
+  - `packages/arc-framework/src/scripts/review-gate/core/review-convergence.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/accepted-stop-policy.ts`
+  - `packages/arc-framework/read-budget.json`
+- Stored records of archived Errands are in this clone under `refs/arc/history/work/*`. Each ref's tree holds the
+  Errand's `errand-*.json` and, where it was reviewed, its `review/launch-*.json`, `review/outcome-*.json` and
+  `review/evidence-*.json`.
+- The raw records of the replay the draft cites, the Errand runner's session log among them, are not in this clone.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass three of this review loop. Five earlier looks read this draft, and their findings are in this clone
+exactly as their reviewers returned them:
+
+- `review-inputs/pass-1-report.md`: pass one, 8 findings, numbered here P1 to P8 in that file's order;
+- `review-inputs/fix-check-1-report.md`: a check of the changes made for pass one, 5 findings, numbered A1 to A5;
+- `review-inputs/fix-check-2-report.md`: a check of the changes made for that check, 3 findings, numbered B1 to B3;
+- `review-inputs/pass-2-report.md`: pass two, 5 findings, numbered Q1 to Q5;
+- `review-inputs/fix-check-3-report.md`: a check of the changes made for pass two, 6 findings, numbered C1 to C6.
+
+Every finding took the approved action `fix`, except A2, C1 and C5, which took `reject`. The draft as each look read it
+is `review-inputs/draft-at-pass-1.md`, `review-inputs/draft-at-fix-check-1.md`, `review-inputs/draft-at-fix-check-2.md`,
+`review-inputs/draft-at-pass-2.md` and `review-inputs/draft-at-fix-check-3.md`: each is what the look before it left
+once its fixes were made. The draft under review is what the third check's fixes left, with the further changes listed
+last below. Each list gives a change's locus and what changed at the time, and later changes altered some of the same
+text again. All of this is context, and not your search frontier.
+
+Changes made for pass one's findings:
+
+- P1. Locus: "What a word names and covers"; "Not kept: a word across clones", a new item; "What ends it"; the
+  conditions table's first row; "What the second step shares"; "A limit: an ask the log does not show, or shows
+  unanswered"; "A limit: an ending the merge command has not read"; § Scope Boundary; § For the spec. Changed: a word
+  counts only in the clone that wrote it, and only while every word and ending in the log is that clone's own;
+  otherwise the merge ask comes. Each word and each ending names its clone. A word still lists the endings its writer
+  had read. No word is kept across clones. Two cases are stated as limits: two sessions in one clone with asks open at
+  once, and an entry another clone wrote that this one has not fetched. The verb that takes a word back says, where it
+  is run in another clone, to take it back in the clone that holds the word. The unit's Owner decided this rule.
+- P2. Locus: "Halts and asks"; the conditions table's first row; § For the spec. Changed: the merge command goes by the
+  log only on a whole read of it and halts wherever it cannot show one. A read is whole only where the store reports
+  this clone's log reconciled with its state remote at this fetch, or reports that the clone has no state remote. The
+  overlap read's fetch takes the same test.
+- P3. Locus: "Halts and asks". Changed: the same rule decides it, in place of a list of halts with members added one
+  at a time. An open conflict on the log is one case where the read is not whole.
+- P4. Locus: the conditions table's checks row; "Halts and asks", the sentences on required checks; § For the spec.
+  Changed: each required check passes by the host's own verdict, and at least one of them must have run and succeeded
+  at this head. A change whose required checks were all skipped brings the ask. The unit's Owner decided which results
+  pass.
+- P5. Locus: "Review's own answer"; § For the spec. Changed: the description of what the closure credits is cut. The
+  condition names the closure's verdict for a merge at this head, with every look with findings settled. How the
+  closure reaches that verdict is a line under For the spec.
+- P6. Locus: "Turning it on, and stopping it"; "What it rests on"; § The decision record; § Scope Boundary; § For the
+  spec. Changed: the step is on only where the project has set both the switch and its list of paths. A project that
+  wants no path excluded names an empty list, and no list ships. The unit's Owner decided this.
+- P7. Locus: "Where the word lives", the sentence on the close entry. Changed: the close names the landing, and the act
+  entries for that request and head are read from the log beside it. The promise that the close names every act entry
+  is cut.
+- P8. Locus: § The decision record, last paragraph. Changed: the `none` disposition of the starting size names its
+  kind, a tactical choice.
+
+Corrections the author made while grounding those changes, each with its locus and what changed:
+
+- "Review's own answer": the closure's verdict is named by its `blockers` and its `codeBar`, the complete pass it
+  credits. `review-model` is cited for what closes a review, and two sentences say that a critical or major finding in
+  that pass does not fail the condition where review's terms close on clean reads of its fixes.
+- "Not kept: a word across clones": an Errand that is given a word or shown an ask in two clones is offered no further
+  word.
+- "What it rests on": the replay's thresholds are described as the size limit and a path list of this project's own.
+- "What the second step shares" and § Planning Continuity: "this step's setting" reads "this step's settings".
+- § The decision record's list of what the new record holds, and § Scope Boundary: "setting" reads "settings".
+- § Inbound dispositions: the pointer for `c7e99aaa` names the limit by its new title.
+
+Changes made for the first check's findings:
+
+- A1, `fix`. Locus: § The merge given ahead, "Halts and asks"; "A limit: an ending the merge command has not read";
+  § For the spec. Changed: the rule for a whole read of the log is stated by the roles a state remote can have. A read
+  is whole where this fetch reconciled the clone's log with its state publisher, or where the clone has neither a
+  publisher nor a read source. A clone that reads a state remote without publishing to one does not use the step: no
+  word is offered there, and a word that reaches a merge there brings the ask, where the checked version halted. The
+  limit gains a sentence: a clone whose publisher is switched off while a word stands fetches no ending from then on.
+  Which store answers show each case is a line under For the spec.
+- A2, `reject`. Nothing changed for it.
+- A3, `fix`. Locus: "Review's own answer"; § For the spec. Changed: the test by the closure's fields is cut. The
+  paragraph states five things review's answer must establish: review is on for the project; review counts a complete
+  pass as covering this head; the terms that pass ran under ask for no further pass; the response of every look with
+  findings is settled; and no accepted stop stands in place of a pass. The closure's fields and readers are a line
+  under For the spec. The unit's Owner decided both parts: that the draft states what the answer must establish and
+  names no field, and that review's own terms decide whether a further pass is owed.
+- A4, `fix`. Locus: § Planning Continuity, Open; "What the second step shares". Changed: the path condition reads the
+  list the project named in both steps, so where none is named no merge given ahead passes it. The question left to
+  `autonomy-levels` is whether the second step also takes this step's switch.
+- A5, `fix`. Locus: "What ends it". Changed: the ID is described as the one ARC keeps for an identity in a clone.
+
+Corrections the author made while grounding those changes, each with its locus and what changed:
+
+- "Halts and asks": the rule for a whole read points to the sentence that puts a clone with a read source alone
+  outside the step.
+- "What the second step shares": the last sentence names a project that named its paths and left the switch off.
+
+Other changes since the checked version, each approved by the unit's Owner:
+
+- "Not kept: a word across clones": the count of archived Errands is cut. The sentence says every stored change under
+  the project's ARC refs names one clone.
+
+Changes made for the second check's findings:
+
+- B1, `fix`. Locus: § The merge given ahead, "Halts and asks"; "A limit: an ending the merge command has not read";
+  § Scope Boundary; § For the spec. Changed: the step is used only where a clone fetches state from nowhere but its
+  own publisher. A clone with a read source, alone or beside a publisher, does not use the step and takes the ask. The
+  limit is restated as one rule: an entry another clone writes reaches this clone only through a publisher both publish
+  to, and whatever breaks that path leaves the entry unseen and the word standing. The unit's Owner decided this rule.
+- B2, `fix`. Locus: "Review's own answer"; § For the spec. Changed: the fourth of the five things reads "every look
+  with findings that review counts for this merge", and a sentence says a look counts only where a launch names it.
+- B3, `fix`. Locus: "What ends it"; "A limit: an ask the log does not show, or shows unanswered". Changed: a sentence
+  says that clone, in this rule and its limits, means the ID, so a second identity working in the same directory counts
+  as another clone. The limit says linked worktrees share that ID for one identity.
+
+Changes made for pass two's findings:
+
+- Q1. Locus: § The merge given ahead, "The overlap read". Changed: what the read covers is stated by one rule, the work
+  this clone's store holds an active record of. A fetched branch that no record names is not read and does not fail
+  the condition. The first of the two limits is restated by the same rule: work the store holds no record of is outside
+  any read, whether another machine has not pushed it or pushed its branch before its next `arc sync` published the
+  record. The paragraph says what would close that limit for pushed work. The unit's Owner decided this over failing
+  the condition on any fetched branch that no record names.
+- Q2. Locus: "Review's own answer"; "Halts and asks", the sentence on review still open; § For the spec. Changed: the
+  condition is cut back to review's own closure for a merge at this head. It asks four things where it asked five:
+  review is on for the project; the closure holds nothing against the merge; it credits a complete pass as covering
+  this head; and no accepted stop stands in place of a pass. The requirement that every counted look's response is
+  settled by review's stored-outcome rule is cut, and so are the sentences that restated which looks count and what
+  review's terms owe. The halt for a hosted response awaiting its receipts is cut: the merge halts where the closure
+  holds something against it. The unit's Owner decided this.
+- Q3. Locus: "Three asks can give it"; "No new word at any other ask". Changed: the three asks are stated as the whole
+  list. Every ask outside them writes an ending and gives no word, and a standalone report other than the author
+  check's is named among those. The unit's Owner decided this over a word at every standalone report's ask.
+- Q4. Locus: "A limit: an ending the merge command has not read". Changed: the limit speaks of an entry written in
+  another copy of the repository, and of a publisher switched off or replaced in either copy. A sentence says that two
+  identities working in one directory share its store. The advice on taking a word back follows.
+- Q5. Locus: "Three asks can give it", the sentence on what giving a word with fixes costs; "A limit: the session relays
+  the answer". Changed: both say that review must count the fixed change as covered, which is a read of the fixes
+  except where its comparison shows the same content would land.
+
+Corrections the author made while grounding those changes, each with its locus and what changed:
+
+- § For the spec: the line on review's answer names four things and the closure's `acceptedStop`, and drops the readers
+  the cut requirement used.
+
+Changes made for the third check's findings:
+
+- C1, `reject`. Nothing changed for it.
+- C2, `fix`. Locus: "Review's own answer". Changed: the reason attached to the sentence that a word given at a findings
+  ask needs no other witness is cut, and the sentence is kept.
+- C3, `fix`. Locus: "Review's own answer"; § For the spec. Changed: the sentence saying that no refusal comes where
+  review is switched off, where an accepted stop holds, or where the store keeps no state off the branch is cut. That no
+  closure is read where the store keeps no state off the branch is a clause under For the spec.
+- C4, `fix`. Locus: "No new word at any other ask". Changed: the sentence reads "No ask outside the three gives a word",
+  and no longer says that every such ask writes an ending.
+- C5, `reject`. Nothing changed for it.
+- C6, `fix`. Locus: "Three asks can give it". Changed: the sentence on what giving a word with fixes costs says that a
+  merge on that word still needs the review condition to pass at the head the fixes leave, and no longer restates when
+  a fix is read.
+
+Other changes since the third check's version, each approved by the unit's Owner as one list. Most delete or narrow a
+sentence. Where a change adds or alters a rule, its line says so:
+
+- Opening paragraph of § The merge given ahead: the sentence comparing a word to a host's auto-merge is cut, and so is
+  the clause that a word changes nothing else about the merge.
+- "Three asks can give it": the clause saying each of the three is where the person approves the change is cut; "The
+  three are the whole list" is cut, and the rule stays in "No new word at any other ask"; "offered each time and" is
+  cut.
+- "What a word names and covers": the clause that no word is written for a head that conflicts with the base is cut;
+  the cite of `ErrandMergeRequestSchema` is cut.
+- "Not kept: a word across a base merge": "any merge of the base" reads "a merge of the base"; the three listed cases
+  of the merge command's own base merge are cut; "its count" reads "the count".
+- "Not kept: a word across clones": the summary reads "an Errand whose log two clones have written to takes the merge
+  ask"; the sentence on telling a second clone's answered ask from its open one is cut.
+- "What ends it": the clause that `autonomy-levels` records every ask of a granted run is cut; "reads the log first"
+  reads "reads the log".
+- "No new word at any other ask" and "What it rests on": the clauses saying an Errand's review no longer makes four of
+  the five asks are cut, and so is the figure of 41 merges.
+- "Why a word may be given again": "the form the author check's fixes take" is cut.
+- "Where the word lives": the gloss on what `autonomy-levels` defines the log as is cut. "The merge's record is the one
+  that spec gives a merge given ahead (D3.11)" is cut, and the sentence opens "This unit adds no entry for the merge's
+  record". A rule is altered: `autonomy-levels` builds the check that a log shows a grant, in either landing order,
+  where the text said "the other" of the two units.
+- "The conditions, checked by the CLI at the exact head": "at that head" is cut from the sentence on what each
+  condition passes on; the size row no longer states 400.
+- "Review's own answer": "and this unit restates none of them" is cut. The sentence on the session's statement and the
+  obligation's state is cut from the paragraph, and its content is a clause under For the spec.
+- "Halts and asks": "no ask comes" reads "no merge ask comes". The attribution of the whole-read rule to
+  `autonomy-levels`' § Authority and trust is cut. A rule is added: the merge halts while a review the host requires has
+  not yet been given, where one that asked for changes fails the condition. Before it, a missing required review failed
+  the condition and brought the ask. The sentence on which clones use the step reads "since nothing a read source holds
+  is reconciled into the log it reads".
+- "The overlap read": the cite of `detectForeignArtifactOverlap` is cut, and so is the clause on what the advisory read
+  reports. A rule is altered: "Two limits stay open" is cut, and the first limit reads "What another machine has not
+  pushed is outside any read from this clone, and so is work whose branch it pushed before its next `arc sync`
+  published the record". That adds commits not yet pushed on work the store does record.
+- "Turning it on, and stopping it": "reads the three" reads "reads these settings".
+- "A limit: the session relays the answer": its first sentence, that each limit lies outside what the merge command can
+  read, is cut.
+- "A limit: an ask the log does not show, or shows unanswered": the sentence on what an ending says reads "An ending
+  never says that an ask was answered."
+- "A limit: an ending the merge command has not read": the sentence on two identities working in one directory is cut.
+- "A limit: an older build": "A build without the log's kind" reads "An older build"; the sentence on companion files
+  is cut.
+- "A limit: a conversation on the pull request": "where today's merge ask has the person look" is cut.
+- "What it rests on": "an answer other than yes 1" reads "an answer other than yes at an earlier ask 1".
+- "Cost": "each with its project inbox entry" reads "each with its capture", since one of the three has left the inbox
+  for an Errand.
+- § The decision record: "in two places" is cut; "every decision" reads "the decisions"; the list of shipped texts
+  known today is a line under For the spec, without the cohort record's floor; "The starting size of 400 lines" reads
+  "The starting size limit".
+- § Scope Boundary: the item on where a word is given opens "In the first step", and its sentence on what an ending
+  says is cut.
+- § For the spec: the clause on a word that cannot fit is cut; the clause on what the read does at a tip that keeps
+  moving is cut; "a warning" among the overlap read's shortfalls reads "a warning other than that of a branch no record
+  names"; two lines or clauses are added by the moves above.
+
+Other changes across these looks: § Planning Continuity's Readiness, Resolved and Next lines were updated after each.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope (artifact), the runner
+                #   (author | separation-failure | independent, by source-grounding.md § Runner), and any
+                #   session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+How this run works:
+
+- You are in a disposable clone, detached at commit `9ac849aabecf3072df5ef6348d98bf1114439741`. Change no file under
+  review. Write only under `review-probes/`, for probe scripts and working notes.
+- Give every path relative to the clone's root, never an absolute path.
+- Run focused probes only, such as reading stored records or tracing a code path. Run no test tier or suite.
+- Keep working notes in `review-probes/notes.md` as you go, so a stopped run still leaves findings. Your final message
+  is the report, in the shape above and nothing else.
+- Advisor: none. Do the work yourself; do not delegate.
