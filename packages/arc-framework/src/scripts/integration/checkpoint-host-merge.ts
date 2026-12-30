@@ -3,11 +3,11 @@
 import { z } from "zod";
 
 import type { RequiredChecksObservationResult } from "../review-gate/checks-await.js";
+import { describeHostClearing, type HeldOutcome } from "../review-gate/host-clearing.js";
 import { HostHoldFindingSchema, type HostHoldPorts } from "../review-gate/host-hold.js";
 import { readHostMerge, type HostMergeInput, type HostMergeOutcome } from "../review-gate/host-merge-reading.js";
 import { HostMergeVerdictSchema } from "../review-gate/host-merge-verdict.js";
 import type { MergeMethod } from "../review-gate/merge-method.js";
-import { describeMergeWithoutReview } from "../review-gate/merge-without-review.js";
 import type { CheckpointMovementObservation, CheckpointReadyComposition } from "./checkpoint.js";
 import { checkpointResumeArgv, spineRemedy, type SpineRemedy } from "./spine-refusal.js";
 
@@ -40,8 +40,6 @@ export interface CheckpointHostAnswer {
   mergeLock: "draft" | "none";
 }
 
-/** an answer that does not allow the merge now, and calls for no base merge */
-export type HeldOutcome = Extract<HostMergeOutcome, { outcome: "wait" | "stop" | "retry" }>;
 type CheckpointHostReason = typeof CHECKPOINT_HOST_REASONS[number] | "host-pending";
 
 /** a stop's own fields, for the checkpoint to place under its frame */
@@ -66,22 +64,6 @@ export async function readCheckpointHostMerge({ composition, checks, method, hea
 }, port: CheckpointHostMergePort): Promise<CheckpointHostAnswer> {
   const { approvedHead: headSha, statusSummary: { changeRequest: { repository, pullRequest, baseRef } } } = composition;
   return askHost({ target: { repository, pullRequest, headSha, baseRef }, method, headContainsBase, lockLifted: false, checks }, port);
-}
-
-/** what clears each of the host's own reasons whose detail does not say it already */
-const CLEARING: Partial<Record<NonNullable<HeldOutcome["reason"]>, string>> = {
-  "host-state-unrecognized": "Check the pull request on GitHub, and clear what it reports there.",
-  "pull-request-draft": "Mark it ready for review on GitHub.",
-  "rebase-unavailable": "Push a head it can rebase, or set `merge.strategy` to another method the branch allows.",
-};
-
-/** say what clears an answer that does not allow the merge, where its detail does not say it already */
-export function describeHostClearing({ outcome: { reason, findings }, mergeLock }: {
-  outcome: HeldOutcome; mergeLock: "draft" | "none";
-}): string[] {
-  if (findings.some(({ kind }) => kind === "review-required")) return [describeMergeWithoutReview({ workItem: "design-unit", mergeLock })];
-  const clearing = reason === undefined ? undefined : CLEARING[reason];
-  return clearing === undefined ? [] : [clearing];
 }
 
 /** the observation of a head the host calls behind its base, as a plan makes it where the branch must contain its base */
@@ -113,7 +95,7 @@ export function describeCheckpointHostStop(
   const { verdict, findings, unread, otherRules, detail } = outcome;
   return {
     reason, detail, payload: { verdict, findings, unread, otherRules, detail },
-    remedy: spineRemedy(detail, [...describeHostClearing({ outcome, mergeLock }), "To check again, re-run the checkpoint"].join(" "),
+    remedy: spineRemedy(detail, [...describeHostClearing({ outcome, mergeLock, workItem: "design-unit" }), "To check again, re-run the checkpoint"].join(" "),
       checkpointResumeArgv(workUnit)),
   };
 }

@@ -213,6 +213,8 @@ export type ErrandMergeFinalPlan =
       readonly baseOid: string;
       readonly observation: CheckpointMovementObservation;
       readonly plan: CheckpointMovementPlan;
+      /** whether the head already contains the base, where the movement read said */
+      readonly headContainsBase?: boolean;
     }
   | {
       readonly status: "unavailable";
@@ -446,7 +448,8 @@ export function errandMergeOperationRefusal(
       { unavailable: "The merge stopped before it compared the approved binding." }) };
 }
 
-function finalPlanIsExact(
+/** whether a final plan and everything it observed describe exactly this target */
+export function finalPlanIsExact(
   final: Extract<ErrandMergeFinalPlan, { status: "available" }>,
   target: IntegrationMergeTarget,
 ): boolean {
@@ -490,6 +493,19 @@ async function withReheldTarget(
   }
 }
 
+/** the command that starts one base merge, which carries the merge request it was planned for */
+export function errandBaseReconcileCommand(
+  request: Omit<ErrandMergeRequest, "mergeMethod">,
+  expectedBase: string,
+  manual: boolean,
+  plan?: ReconcilePlan,
+) {
+  return {
+    argv: ["arc", "errand", "merge", request.identity.slug, "-", "--json"],
+    stdin: { kind: "reconcile-base", request, expectedBase, manual, ...(plan === undefined ? {} : { plan }) },
+  };
+}
+
 function errandBaseReconcileRemedy(
   request: ErrandMergeRequest,
   expectedBase: string,
@@ -498,8 +514,21 @@ function errandBaseReconcileRemedy(
   correction: string,
   plan?: ReconcilePlan,
 ) {
-  return spineRemedy(invariant, correction, ["arc", "errand", "merge", request.identity.slug, "-", "--json"],
-    { kind: "reconcile-base", request, expectedBase, manual, ...(plan === undefined ? {} : { plan }) });
+  const { argv, stdin } = errandBaseReconcileCommand(request, expectedBase, manual, plan);
+  return spineRemedy(invariant, correction, argv, stdin);
+}
+
+/** say why the merge command does not act on a blocked plan */
+export function describeBlockedErrandPlan({ reason, detail }: Extract<CheckpointMovementPlan, { state: "blocked" }>): string {
+  if (detail !== undefined) return detail;
+  switch (reason) {
+    case "host-pending": return "Host admission remains unresolved for the exact approved target.";
+    case "host-refused": return "The host refused the exact approved Errand merge.";
+    case "conflict": return "The exact Errand merge has substantive conflicts.";
+    case "unsafe-reconcile":
+    case "base-unrelated":
+      return "The exact evidence does not authorize a safe reconcile.";
+  }
 }
 
 function manualBaseReconcile(
@@ -720,7 +749,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
         state: "host-pending",
         nextAction: "retry",
         reason: "host-admission-unresolved",
-        detail: final.plan.detail ?? "Host admission remains unresolved for the exact approved target.",
+        detail: describeBlockedErrandPlan(final.plan),
         continuation: exactRetry(
           request,
           "Host admission must resolve for the exact approved Errand target.",
@@ -734,7 +763,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
         state: "host-refused",
         nextAction: "stop",
         reason: "host-refused",
-        detail: final.plan.detail ?? "The host refused the exact approved Errand merge.",
+        detail: describeBlockedErrandPlan(final.plan),
         continuation: exactRetry(
           request,
           "The host must accept the exact approved Errand target under its configured policy.",
@@ -748,9 +777,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
       state: "conflict",
       nextAction: "stop",
       reason: final.plan.reason === "conflict" ? "substantive-conflict" : "unsafe-reconcile",
-      detail: final.plan.detail ?? (final.plan.reason === "conflict"
-        ? "The exact Errand merge has substantive conflicts."
-        : "The exact evidence does not authorize a safe reconcile."),
+      detail: describeBlockedErrandPlan(final.plan),
       paths,
       continuation: manualBaseReconcile(request, final) ?? {
         kind: "terminal-explanation",

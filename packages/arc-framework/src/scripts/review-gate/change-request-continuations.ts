@@ -29,8 +29,8 @@ export interface ChecksAwaitChoices {
   pollIntervalMs?: string;
 }
 
-/** the command that waits again: a wait for a merge keeps the call's options, and one on the checks alone names its head */
-function waitAgainArgv(
+/** the command that waits on one head: a wait for a merge keeps the call's options, and one on the checks alone names its head */
+export function checksAwaitArgv(
   { repository, pullRequest, headSha }: RequiredChecksObservationInput, { forMerge, timeoutMs, pollIntervalMs }: ChecksAwaitChoices,
 ): string[] {
   const argv = ["arc", "review", "checks", "await", "--repository", repository, "--pull-request", String(pullRequest),
@@ -58,12 +58,12 @@ const MERGE_AGAIN: Partial<Record<ChecksResult["state"], Guidance>> = {
 export function continueChecksAwait(result: ChecksResult, choices: ChecksAwaitChoices = {}): ContinuedResult<ChecksResult> {
   const guidance = (choices.forMerge === true ? MERGE_AGAIN : CHECKS_AGAIN)[result.state];
   if (guidance === undefined || result.state === "blocked") return result;
-  return { ...result, continuation: reviewContinuation({ ...guidance, argv: waitAgainArgv(result, choices) }) };
+  return { ...result, continuation: reviewContinuation({ ...guidance, argv: checksAwaitArgv(result, choices) }) };
 }
 
 /** name the wait to run again where the wait itself failed */
 export function checksAwaitRemedy(target: RequiredChecksObservationInput, choices: ChecksAwaitChoices): SpineRemedy {
-  const argv = waitAgainArgv(target, choices);
+  const argv = checksAwaitArgv(target, choices);
   return choices.forMerge === true
     ? spineRemedy("A wait for a merge must be able to read the host and the project's merge lock.",
       "Repair what the detail names, then re-run", argv)

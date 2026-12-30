@@ -118,6 +118,10 @@ const NOT_WALKED: Record<string, string[]> = {
     "review change-request resolve closed-unmerged / reopen-change-request", "review checks await pending / await",
     "review checks await unavailable / retry",
   ],
+  "a merge its command would not send yet": [
+    "review resolve merge-not-ready / await", "review resolve merge-not-ready / stop", "review resolve merge-not-ready / retry",
+    "review resolve merge-not-ready / reconcile-base", "review resolve merge-not-ready / reconcile-regenerable",
+  ],
   "a landing that must commit its boundary, settle a Candidate's applicability, or stop": [
     "integrate checkpoint candidate-publication-commit-required / commit-boundary",
     "integrate checkpoint candidate-applicability / request-authority", "integrate checkpoint candidate-applicability / rerun-checkpoint",

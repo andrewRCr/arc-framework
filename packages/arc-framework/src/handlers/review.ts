@@ -53,7 +53,8 @@ import { hasDeliveryReviewPlan, olderReviewProducer, readAcceptedStopComparison,
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import { launchOwedReadAt, type ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { projectReviewResolveCommandResult, projectReviewTerms } from "../scripts/review-gate/review-resolve-envelope.js";
-import { resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
+import { resolveErrandMergeAct, resolveErrandPushAct } from "../scripts/review-gate/runtime/errand-act-closure.js";
+import { createErrandMergeActReads, errandMergeActFacts } from "./errand-merge-act.js";
 import { allocateFreshReviewPass } from "../scripts/review-gate/core/review-pass-allocation.js";
 import { readResolveNextPassContext, readHostedErrandNextPassContext } from "./review-next-pass-context.js";
 import { createNativeMemberTerminusBindings } from "../scripts/review-gate/runtime/native-member-terminus.js";
@@ -1496,13 +1497,16 @@ function defaultReviewResolveDependencies(exec: GitExec, invocation: ReviewInvoc
   const invocationFor = createReviewInvocationResolver(exec, invocation);
   return {
     ...defaultReviewHandlerBoundary(),
+    write: (text) => { writeCommandResult(text, errandMergeActFacts); },
     resolve: async (request, root) => {
       await requireReviewRepository(exec, root);
       const context = invocationFor(root);
       if (request.errandAct !== undefined) {
         if (request.terminus !== undefined) throw handComposedReviewStopError();
         const input = { ...context, cwd: root };
-        return resolveErrandActClosure({ ...input, ...resolveReviewInvocation(input, request) }, request, request.errandAct);
+        const bound = { ...input, ...resolveReviewInvocation(input, request) };
+        return request.errandAct === "push" ? resolveErrandPushAct(bound, request)
+          : resolveErrandMergeAct(bound, request, createErrandMergeActReads(bound));
       }
       const bound = await resolveReviewPolicyInvocation({ ...context, cwd: root }, request);
       return resolveConfiguredReviewPolicy(request, root, bound.exec, bound)

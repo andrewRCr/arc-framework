@@ -16,8 +16,8 @@ import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { runArcAnchored } from "./helpers.js";
 import { printedRespond } from "../helpers/printed-respond.js";
 import { launchSizing } from "../helpers/review-protocol.js";
-import { scenarioTimeout, reviewedPath, reviewRequest, errand, type Fixture, records, approval, checkAsks, checkMergeBlocked, checkReady,
-  finishMerge, standardReview } from "../helpers/errand-review-closure-e2e.js";
+import { scenarioTimeout, reviewedPath, reviewRequest, errand, type Fixture, records, approval, checkAct, checkAsks, checkMergeBlocked, checkReady,
+  finishMerge, merge, standardReview } from "../helpers/errand-review-closure-e2e.js";
 
 const fixedPath = "retained.ts";
 
@@ -427,8 +427,12 @@ it("carries an approved code repair once base already holds its edit", async () 
   await f.git("cherry-pick", fixedHead);
   await f.git("push", "origin", "HEAD:main");
   await f.git("switch", f.branch);
-  await checkAsks(f, fixedHead, { blockers: [], comparison: { kind: "carries" },
-    creditedLook: { producerId: first.operationId, headSha: f.head } }, false);
+  await checkAct(f, "push", fixedHead, { state: "act-ready", nextAction: "push", closure: { blockers: [], comparison: { kind: "carries" },
+    creditedLook: { producerId: first.operationId, headSha: f.head } } });
+  // the base edited the same path, which the merge command merges in before it lands anything
+  await checkAct(f, "merge", fixedHead, { state: "merge-not-ready", nextAction: "reconcile-base", reason: "base-reconcile-required" });
+  expect(readResult(await merge(f, await approval(f, fixedHead)), 0)).toMatchObject({ state: "reconcile-base", nextAction: "reconcile-base" });
+  expect(await f.host.merges()).toEqual([]);
 }, scenarioTimeout);
 
 it("approves a full Errand fix without a verification scope", async () => {

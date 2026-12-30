@@ -2,13 +2,12 @@
 
 import type { AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import type { RequiredCheck, RequiredChecksObservationResult } from "../review-gate/checks-await.js";
+import { describeHostClearing, type HeldOutcome } from "../review-gate/host-clearing.js";
 import { readForHold, type HostHoldFinding } from "../review-gate/host-hold.js";
 import type { HostMergeOutcome } from "../review-gate/host-merge-reading.js";
 import type { HostMergeVerdict } from "../review-gate/host-merge-verdict.js";
 import type { MergeMethod } from "../review-gate/merge-method.js";
-import {
-  askHost, describeHostClearing, type CheckpointHostAnswer, type CheckpointHostMergePort, type HeldOutcome,
-} from "./checkpoint-host-merge.js";
+import { askHost, type CheckpointHostAnswer, type CheckpointHostMergePort } from "./checkpoint-host-merge.js";
 import type { CheckpointMovementObservation } from "./checkpoint.js";
 import type { IntegrationFinalPlan, IntegrationMergeRequest, IntegrationMergeTarget } from "./merge.js";
 import { spineRemedy } from "./spine-refusal.js";
@@ -104,7 +103,7 @@ export function describeHeldMerge({ request, target, final: { baseOid } }: Plann
     ...resultFrame(request), state: "blocked", nextAction: ENDS_ATTEMPT.has(outcome.reason) ? "stop" : "retry",
     reason: outcome.outcome === "stop" ? outcome.reason : "host-pending", detail,
     coordinates: { approvedTarget: target, observedTarget: target, observedBaseOid: baseOid },
-    remedy: spineRemedy(detail, [...describeFailedRuns(findings), ...describeHostClearing(answer), SEND_AGAIN].join(" "), sendAgainArgv(request)),
+    remedy: spineRemedy(detail, [...describeFailedRuns(findings), ...describeHostClearing({ ...answer, workItem: "design-unit" }), SEND_AGAIN].join(" "), sendAgainArgv(request)),
     payload: { checkpointHandle: request.checkpointHandle, target, baseOid, ...evidence, detail },
   };
 }
@@ -120,7 +119,7 @@ function explainRefusal({ outcome, mergeLock }: CheckpointHostAnswer): { evidenc
     case "retry": {
       const { verdict, findings, unread, otherRules, detail, reason } = outcome;
       return { evidence: { verdict, findings, unread, otherRules }, ends: ENDS_ATTEMPT.has(reason),
-        says: [detail, ...describeFailedRuns(findings), ...describeHostClearing({ outcome, mergeLock })] };
+        says: [detail, ...describeFailedRuns(findings), ...describeHostClearing({ outcome, mergeLock, workItem: "design-unit" })] };
     }
   }
 }

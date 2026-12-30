@@ -59,7 +59,7 @@ export function composeErrandFinalPlan(input: {
   readonly drift: Pick<
     BaseDriftResult,
     "verdict" | "baseOid" | "headOid" | "movement" | "integrationEvidence" | "overlap"
-  >;
+  > & Partial<Pick<BaseDriftResult, "behind">>;
   readonly target: IntegrationMergeTarget;
   readonly feasibility: GitMergeFeasibility;
   readonly admission: ChangeRequestMergeObservation;
@@ -91,6 +91,7 @@ export function composeErrandFinalPlan(input: {
     baseOid: input.drift.baseOid,
     observation,
     plan: composeCheckpointMovementPlan(observation),
+    ...(input.drift.behind === undefined ? {} : { headContainsBase: input.drift.behind === 0 }),
   };
 }
 
