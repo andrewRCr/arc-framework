@@ -720,7 +720,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           the six pairs. Test source stays as dispatched until 5.5.b's derivation; the settings commit changes none
           (O2).
 
-    - `[ ]` **5.5.b Run the first derivation**
+    - `[x]` **5.5.b Run the first derivation**
         - The settings commit `ce28184e30` sets percentile 0.02, class ratio 1.5, margin 1.5, a 500 ms Linux floor,
           ceiling share 0.6, five nights, near-limit share 0.8, re-derivation at 14 days and a five-night success run,
           and the lifted run's hook bound as a 900,000 ms Windows floor on each project's hook default (A13). The
