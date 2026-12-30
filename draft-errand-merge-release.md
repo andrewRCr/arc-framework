@@ -8,8 +8,8 @@
 
 ## Planning Continuity
 
-- **Readiness:** formalization-ready by the author's check, with the fixes of a fresh review's two passes, and of two
-  checks of the first's, folded. A check of the second pass's fixes has not come back.
+- **Readiness:** formalization-ready by the author's check, with the fixes of a fresh review's two passes, and of the
+  checks of them, folded. A third pass has not come back.
 - **Resolved:** which asks give the word; that a word binds its exact head and counts in one clone; what ends it and
   where it lives; the conditions and the merge's record; where the step's settings live; what the second step shares;
   the limits it states and what it does not keep; what precedes switching it on.
@@ -17,7 +17,7 @@
   where the word lives), and how an entry states its type is settled with that unit before this unit's spec is reviewed.
   Whether the second step takes this step's switch is that unit's to settle (§ The merge given ahead, what the second
   step shares).
-- **Next:** a check of the second pass's fixes, then create-spec.
+- **Next:** a third pass, then create-spec.
 
 ## Problem / Motivation
 
@@ -57,8 +57,7 @@ when that work reaches the second step, the step moves here as this unit's last 
   alone: it covers the change as it stands once that ask's answer is carried out, and rests on no earlier word. So a
   word given with fixes covers the whole change with those fixes in, anything committed since the last gate included.
   The ask says so, and says what giving it there costs: the person has seen the proposed fixes and not the fixed change,
-  which review must count as covered before any merge: by a read of the fixes, except where its comparison shows the
-  same content would land (ADR-051).
+  and a merge on that word still needs the review condition to pass at the head the fixes leave (the conditions, below).
 - **What a word names and covers.** The session writes the word once its answer is carried out. The word names the head
   that answer left: the commit it released, the gate's or the approved fixes', or, where it released none, the head the
   ask was about. If the session ends first, there is no word, and none is written for a head that conflicts with the
@@ -110,14 +109,14 @@ when that work reaches the second step, the step moves here as this unit's last 
   override) can give a new word like any findings ask, and an accepted stop chosen there still fails the review
   condition. A fix committed with no ask moves the head, so the unasked review rounds that `errand-review-release`
   builds for a granted Errand are the second step's to settle.
-- **No new word at any other ask.** Every ask outside the three writes an ending and gives no word: a base conflict
-  resolved by hand, a direction on a host's review, a ceiling choice asked alone, a question the session asks of its
-  own, and a standalone report other than the author check's, such as the one for a review run that was not recorded
-  (`code-review`, § Local operation; `review-triage`). Giving the word there is cut. What is lost is that the merge is
-  asked for after one of them, as today: five of the 70 replayed merges met such an ask after their last word, four of
-  them an ask that an Errand's review no longer makes (what it rests on, below), and none that the replay passes met a
-  base conflict. No unit takes it up. It is reopened if the count of the first 30 merges shows those fallbacks matter
-  (capture `41e9d70b`), which the project manager measures.
+- **No new word at any other ask.** No ask outside the three gives a word: a base conflict resolved by hand, a direction
+  on a host's review, a ceiling choice asked alone, a question the session asks of its own, and a standalone report
+  other than the author check's, such as the one for a review run that was not recorded (`code-review`, § Local
+  operation; `review-triage`). Giving the word there is cut. What is lost is that the merge is asked for after one of
+  them, as today: five of the 70 replayed merges met such an ask after their last word, four of them an ask that an
+  Errand's review no longer makes (what it rests on, below), and none that the replay passes met a base conflict. No
+  unit takes it up. It is reopened if the count of the first 30 merges shows those fallbacks matter (capture
+  `41e9d70b`), which the project manager measures.
 - **Why a word may be given again.** `autonomy-levels` ends a merge given with a queue's approval at any stop, a
   findings ask included (`spec-autonomy-levels.md`, D3.11), and a log holds every ask there. Here that rule would leave
   the word seldom reaching a merge, because a local review's first look usually finds something. Among this project's
@@ -172,11 +171,8 @@ when that work reaches the second step, the step moves here as this unit's last 
   be the look that read this head. And no accepted stop stands in place of a pass. Which looks count, what settles a
   look's response, what a fix set withdrawn at an accepted stop leaves, and whether a further pass is owed are review's
   rules (`review-model`, § Convergence and permission; ADR-051), and this unit restates none of them. A word given at a
-  findings ask needs no other witness, since the closure holds the merge until review's records show that set approved
-  and its fixes made. A missing refusal is not the answer because none comes where review is switched off, where an
-  accepted stop holds, or where the store keeps no state off the branch, and none of those is a settled review, so each
-  brings the merge ask. The condition never takes the session's statement, or the obligation's state, which reads
-  settled when review is switched off (`readErrandRoutedObligation`).
+  findings ask needs no other witness. The condition never takes the session's statement, or the obligation's state,
+  which reads settled when review is switched off (`readErrandRoutedObligation`).
 - **Halts and asks.** Where a condition in the table cannot be read yet, the word stands and no ask comes: the merge
   command halts and names what to repair. That holds while review is still open, which is wherever its closure holds
   something against the merge, each with its own remedy; while a wait for checks has ended with a required check
@@ -390,9 +386,9 @@ once the step is on.
   already reads (`readActReviewClosure`, which `createErrandMergeDependencies` calls before every Errand merge; its
   `blockers`, `codeBar` and `acceptedStop`; `spec-autonomy-levels.md`, D3.10), which alone does not show that review is
   on, since where no review source is configured it still credits a recorded pass and raises no blocker for one still
-  owed (`owedPassBlockers`); how the closure reaches the pass it credits, from the look at the head back through the
-  chain of fix reads to a complete look (`creditedClosureLook`, `readCreditedCodeBar`); and how the review state is read
-  from the store;
+  owed (`owedPassBlockers`), and which is not read at all where the store keeps no state off the branch; how the closure
+  reaches the pass it credits, from the look at the head back through the chain of fix reads to a complete look
+  (`creditedClosureLook`, `readCreditedCodeBar`); and how the review state is read from the store;
 - where the read that the base branch requires a check comes from (`readConfiguredContexts`), since a green result can
   come from the request's own runs where none is required (`projectPublishedHeadRuns`), and how it tells a check that
   ran and succeeded from a skipped or neutral one, which `checkState` reads as green alike;
