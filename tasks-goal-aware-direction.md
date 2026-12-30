@@ -86,12 +86,12 @@ random-merge test passes, and every other entry list merges byte for byte as it 
         - An item that both copies moved the same way still gets one blank line on each side, and so does the last entry
           of an outcome that moved.
 
-### `[ ]` **1.5 Keep or clear the order's confirmation — D1.5, D2.3**
+### `[x]` **1.5 Keep or clear the order's confirmation — D1.5, D2.3**
 
 - _Goal:_ `Order confirmed` holds a date only for an order that a person had in front of them, after a save and after
   any merge.
 
-    - `[ ]` **1.5.a After a merge**
+    - `[x]` **1.5.a After a merge**
         - `chooseConfirmation` in `order-confirmation.ts` holds the five rules. The list's configuration brings the
           functions that take the line out and put it back (`ConfirmationLine`), because `concurrency/` may not import
           from `kinds/`.
@@ -99,7 +99,7 @@ random-merge test passes, and every other entry list merges byte for byte as it 
         - The text around the items is one clash when merging it by lines would cut a comment open. An item below an open
           comment is hidden from every reader.
 
-    - `[ ]` **1.5.b After an edit of the file**
+    - `[x]` **1.5.b After an edit of the file**
         - `confirmEditedOrder` runs once the IDs are restored. A date typed by hand gives way to today's when an item was
           added, moved or removed, and stands when it was typed over `unconfirmed`.
 
