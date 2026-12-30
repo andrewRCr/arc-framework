@@ -62,7 +62,7 @@ GitHub shows for them.
     - `otherRules` leaves out rules that cannot hold a pull request's merge, such as branch creation and deletion and
       the repository-level ones, and the check and review rules, which are explained elsewhere.
 
-### `[ ]` **1.4 Why the host holds a merge — D3**
+### `[x]` **1.4 Why the host holds a merge — D3**
 
 - _Goal:_ A held merge comes with everything ARC can find that holds it, and with an honest account of what it could not
   judge, and no finding ever permits a merge.
