@@ -289,23 +289,23 @@ that then lands under that approval or says what holds it.
         - Where a required review is missing under the draft lock, `release` holds the command that lifts the lock, for
           the approver to direct. It is apart from `retry`, which a session runs without asking.
 
-### `[ ]` **4.2 The base merge before the ask — D4, D7 (A1, A2)**
+### `[x]` **4.2 The base merge before the ask — D4, D7 (A1, A2)**
 
 - _Goal:_ An Errand that needs its base merged in gets the exact command for it before anyone is asked, after its open
   reviews, and without counting an approval that was never given.
 
-    - `[ ]` **4.2.a Review first**
+    - `[x]` **4.2.a Review first**
         - Before a clean base merge, whether the plan or the host calls for it, the merge act reads closure and names an
           open review first. A conflict, one in generated files alone included, still gives the base merge's result.
         - `waitsForBase` moved to `scripts/review-gate/review-closure-schema.ts`, which the checkpoint shares. The act
           also lets through a comparison or a fix's owed read that two merge bases stop, since neither can run until
           that base is merged in.
 
-    - `[ ]` **4.2.b The printed command**
+    - `[x]` **4.2.b The printed command**
         - The act prints what `errandBaseReconcileCommand` builds, with the merge method for the caller to supply. A
           failure before the base merge starts gives `base-merge`, `blocked / stop`, with the same input again.
 
-    - `[ ]` **4.2.c The count before an approval**
+    - `[x]` **4.2.c The count before an approval**
         - `beforeApproval` on the reconcile's input says that nobody has approved the merge yet. The conflict record and
           its continuation keep it, and the act's command carries it.
 
