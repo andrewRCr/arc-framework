@@ -191,3 +191,41 @@ Approved dispositions:
 Also approved, outside any finding: the merge command halts on a log entry its build does not know, which closes a gap
 the session of `autonomy-levels` found between the two units' landings. And today's merge path, which does not recognize
 a landing when a closed request sits beside the merged one, is captured as project inbox entry `14115948`.
+
+### Draft review, loop 2, pass 2 of 2 (2026-12-30)
+
+- **Reviewer:** independent, a fresh headless run on a disposable clone at `007d0d8893`, the base branch's tip, with no
+  session files loaded. It was given the draft, its upstream chain as it stood that morning, the project inbox, the
+  three earlier reports of this loop and the account of their fixes. It could not read the live inbound list or the
+  replay's raw records from that clone.
+- **Kept files,** in the same folder: the prompt, `482c186d5aff3d7575d544cc6685eaa358f91011fb6280ccd4db810a73deeff3.md`,
+  and the report, `c53b89199d7bc743dbc9d9d4d0767629a486a7426e691a7d85200bc937a4a638.md`.
+- **Reviewed versions,** kept until the loop ends: the draft,
+  `c351401b729e20dd3bc70292eee09e54b287f9e3558d8dadb0f7e0fe39de0eaf`, and these notes,
+  `b5a39bd80687e133a577c23f8940689862755156c00afd8a2398cd70a85236f3`.
+- **Result:** 7 findings, all verified at source, none refuted: 2 critical, 4 major and 1 minor, at the reviewer's
+  grades. Both critical findings sit in the word's binding: what a word covers once the head moves, and what ends it
+  when more than one writer holds the log. Round 2's four cut-backs held.
+- **Status:** dispositions are proposed and not yet approved, with a return to shaping recommended for the word's
+  binding and the switch. Nothing is folded.
+
+Proposed dispositions:
+
+| Finding | Grade    | Cause            | What it found                                                                            | Proposed fix                                                                           |
+| ------- | -------- | ---------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| F1      | critical | `word-covers`    | under rebase a carried word can release a landing the comparison called the same         | shaping: bind a word to its exact head, or keep the carry outside rebase               |
+| F2      | critical | `word-ending`    | two clones' endings can both name an old word and leave a new one standing               | shaping: a word names the endings it has read, or two stated limits                    |
+| F3      | major    | `word-ending`    | between an answer and its word there is no word for an ending to name                    | settled with F2                                                                        |
+| F4      | major    | `review-records` | review's closure does not read the receipts that settle a hosted response                | one reader, `reviewOutcomeIsSettled`, for the review condition and a findings-ask word |
+| F5      | major    | `hold`           | no setting is both project-wide and changeable without a merge                           | shaping: a personal switch, or a project switch in stored state                        |
+| F6      | major    | `eligibility`    | two readers of changed paths differ on a copied file; the offer's count has two readings | say which paths count; the offer is an estimate and decides nothing                    |
+| F7      | minor    | none             | the author-check count of 28 predates a merge on the evening of the 29th                 | correct it to 29                                                                       |
+
+Measured for those choices. All 37 replayed merges that pass merged at the head their last word names, with no base
+merge on the branch after it; the base had moved in 20 of them, which this repository's host allows, since it does not
+require a current branch. In a scratch repository, a merge and a squash land the composed tree for both heads of the
+reviewer's case and a rebase of the later head does not. Both path readers give the same path set on all 70 replayed
+merges, and none holds a copy. The replay's own path verdict was wrong for one merge, pull request 1586, whose file list
+from the host stops at 100 of 172 files: it touches a named path as well as exceeding the size, so the paths stop 24 and
+size 2 more, and the total of 37 is unchanged. An Errand's merge reads review's closure alone, so today's merge ask also
+goes ahead while a hosted response awaits its receipts.
