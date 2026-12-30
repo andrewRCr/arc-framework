@@ -31,7 +31,7 @@ random-merge test passes, and every other entry list merges byte for byte as it 
             - everything from an item's heading to the next one is its own, a `---` line and a comment among it
             - an entry above the first outcome serves none, as does one in the last list
             - the last list reads as last wherever its heading stands, and is written at the end
-            - headings inside a code block or a comment are no items
+            - a heading inside a comment is no item, and one inside a code block is, as in every other list
             - text that belongs to no item, above the first one or under the last list's heading, comes back as it was
 
     - `[ ]` **1.1.b Fields, by the item they belong to**
@@ -62,6 +62,7 @@ random-merge test passes, and every other entry list merges byte for byte as it 
         - `restoreWriteBackIds` gives a new ID to the later of two items with one ID in a file, whichever kind each is,
           and the first keeps the old one
         - an item whose ID line was deleted gets its old ID back, by the match other lists use
+        - an item whose heading changed level since the base, from an outcome to an entry or back, gets a new ID
         - two copies in one file, one under another outcome, are still two items
 
 ### `[ ]` **1.3 Merge what items say, and which remain — D2.1**
@@ -84,6 +85,8 @@ random-merge test passes, and every other entry list merges byte for byte as it 
         - Build `test-first` (one behavior at a time):
             - one copy removes an outcome and the other edits it: it returns whole, with its ID, reason, date and test
             - one copy removes it with its entries, and the other adds one or edits one there: it returns the same way
+            - one copy turns it into an entry, which has a new ID by 1.2, and the other adds an entry under it: it
+              returns, and both entries are there
             - entries that the removal moved elsewhere stay there, unless the other copy moved them too, and an outcome
               that nobody edited and nothing ends up under stays removed
 
@@ -265,8 +268,9 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
           send other new files in `.arc/backlog/` to a work item, and both let this one through:
           `resolveProjectionAdoptionIntent` and `selectProjectionAdmissionSubject`.
         - A save gives IDs, and sets `Order confirmed` by the rule of 1.5.b.
-        - A value that does not fit is refused naming the item and the field, and the edit stays in the file. Deleting
-          the last item leaves an empty document stored, which reads everywhere as one not written yet.
+        - A value that does not fit is refused naming the item and the field, and the edit stays in the file.
+        - Deleting the last item, or saving a new file with none, leaves an empty document stored, which reads
+          everywhere as one not written yet.
 
     - `[ ]` **2.4.b A save that clashes**
         - `mergeCheckoutBase` tries a clash again by lines. For this list it does not, and shows the conflict in the
@@ -391,8 +395,9 @@ shows every entry with its state, label and flags, and a session started on a na
     - `[ ]` **3.5.a Every unit that holds the name, or held it**
         - The lookup gathers the open units, the shipped ones, former names, retired units and their lineage, cohorts
           and Errands, and notes what this clone does not hold in full.
-        - `HistoryEntry` gains who recorded a version and when, optional for a store that can't give them. Both are read
-          as `readStoredMergeLabel` reads them for one commit.
+        - `HistoryEntry` gains who recorded a version and when, optional for a store that can't give them. Both come
+          from the commits that `readHistorySnapshots` already holds, by the rule of `readStoredMergeLabel`. They take
+          no read of their own, however long the history, and a test counts that.
 
     - `[ ]` **3.5.b What each case says**
         - Build `test-first` (one behavior at a time):
@@ -407,7 +412,8 @@ shows every entry with its state, label and flags, and a session started on a na
 
     - `[ ]` **3.5.c Where a split sent the work**
         - A retired unit's destinations are read from its cut map's history, since its lineage lists only the units the
-          split made. A name in the map must still fit one unit, or no edit is offered.
+          split made. An existing unit counts only when the map sends work to it. A name in the map must still fit one
+          unit, or no edit is offered.
 
 ### `[ ]` **3.6 Name the entry a unit serves at session start — D4.4, D4.5**
 
@@ -492,12 +498,14 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
             - `Order confirmed` stays as it was
 
     - `[ ]` **4.1.b While others write**
-        - An add that names a place checks the version of the document it read. An insertion today leaves its
-          destination out.
+        - Every add checks the version of the document it read, whether or not it names a place. An insertion today
+          leaves its destination out (`insertDecision`).
         - Build `test-first` (one behavior at a time):
             - a neighbor moved by another session is found where it stands now
             - a neighbor that is gone refuses the add as `place-gone`, and one beside an item that is there then lands
             - two sessions write the document's first item at once, and both items are in it
+            - two sessions add to the end of a last list that has items: the later one stands last, and the
+              `Order confirmed` line stays as it was
 
 ### `[ ]` **4.2 Edit and move an item — D5.2**
 
@@ -621,8 +629,10 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
 
     - Build `test-first` (one behavior at a time):
         - each entry that lists the old name exactly takes the new one, and the rest of its line stays
-        - with another open unit holding the old name nothing changes, and `advisories` says so
-        - a rename that is resumed asks again and finishes the change
+        - when the old name meant another unit (`readRenameResolution`), an open one or one that shipped later, nothing
+          changes and `advisories` says so
+        - a resumed rename works that out from the listing it reads, as if the unit still had its old name, and finishes
+          the change, also when an older unit of that name has shipped
         - the five states of 4.7.b each leave the rename standing
         - it makes the same number of this design's own reads with 10 and with 1,000 shipped units
 
@@ -635,7 +645,8 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
         - Build `test-first` (one behavior at a time):
             - a split that retires its origin puts the new units in the origin's place, and one that keeps it puts them
               after
-            - an existing unit that took work is added, also when the work went into its draft
+            - an existing unit that took work is added, also when the work went into its draft, and one that the map
+              names and sends nothing is not
             - a name already on the line is not repeated, and a cohort's document is not added
             - the origin's name fitting no unit afterwards is no doubt, and another open holder of it is. The second is
               tested on the document's update alone, because a split still refuses two open holders before it starts
@@ -763,9 +774,12 @@ own order in one of them.
 
     - `[ ]` **5.6.b What a sync settled**
         - A version made from two copies is compared with what the merge gives for them and the version they parted
-          from, or an empty document when there is none.
+          from, or an empty document when there is none. The published copy, which is the version's second parent, is
+          the current one, as it was in the sync (`prepareSyncMerge`, `reconcileSyncRecords`).
         - Build `test-first` (one behavior at a time):
             - a sync that only joins two copies reports nothing, also when each copy began the document on its own
+            - one that leaves a conflict open reports nothing, and settling it later is reported once, under the person
+              who did
             - one that settled a conflict reports that alone
             - a save from a stale file reports what it brought, against the version it was written over
 
@@ -790,8 +804,8 @@ the third. A run over this repository's own order then leaves nothing in it that
 
     - `[ ]` **6.1.a The step**
         - `drain-inbox.md` gains it after the review of the project inbox, for the project's document and the person's
-          own, and skips one that does not exist. It runs `arc direction tidy`, then makes each edit that
-          `arc direction check` returned, then puts the other flags in one ask with a recommendation for each.
+          own, and skips one that does not exist. It makes each edit that `arc direction check` returns, then runs
+          `arc direction tidy`, then puts the flags that are left in one ask with a recommendation for each.
         - It asks whether the order still holds when `arc direction --json` says it is due, and confirms with the
           version it showed. When that refuses, it shows the order again.
         - The workflow's own opening, the skill's and the close's report say what the step adds.
@@ -854,7 +868,8 @@ the third. A run over this repository's own order then leaves nothing in it that
 - _Goal:_ The segment's exit criterion holds in a prepared copy, and then on this repository's own order.
 
     - The copy is a disposable clone with a store of its own. Its entries are written after the landing and the rename
-      they need, since ARC would otherwise have updated them already.
+      they need, since ARC would otherwise have updated them already. One former name belongs to a unit that has
+      shipped, so its repair is followed by the entry's removal in the same run.
     - Run `arc check segment`, and record both runs and their results. The maintainer answers what each run asks, which
       is one ask in the copy and may be none after it.
 
