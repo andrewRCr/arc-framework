@@ -319,6 +319,7 @@ python3 -m evals.publish check <result>
 | `{count stops reply=bare}`                      | The number of rows. Only `count?` may print a zero.            |
 | `{share stops reply=bare of left_out=}`         | `638 of 824 (77%)`. The filters after `of` pick the whole.     |
 | `{sum runs ended}`, `{millions trials tokens}`  | The sum of a column.                                           |
+| `{percent calls allocated_work of cost}`        | One column's sum as a part of another's.                       |
 | `{mean trials stops version=arc}`               | The mean, always with the lowest and the highest.              |
 | `{list trials checks.score version=arc}`        | The value of each row in turn.                                 |
 | `{cost trials tokens version=arc}`              | The cost at list price. `agent_tokens` leaves out other roles. |

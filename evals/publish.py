@@ -286,6 +286,8 @@ class _Tables:
             verb, table, *words = shlex.split(text)
             column = "" if verb in ("count", "count?", "share") else words.pop(0)
             split = words.index("of") if verb == "share" else 0
+            whole = words.pop(words.index("of", 0, 1) + 1) if verb == "percent" else ""
+            words = words[1:] if whole else words
         except (ValueError, IndexError):
             raise _Problem(_NO_FORM) from None
         if table not in self.rows:
@@ -297,14 +299,14 @@ class _Tables:
         chosen = _narrowed(table, rows, words[:split])
         if not chosen and verb != "count?":
             raise _Problem("no row matches. Write count? where none is an answer")
-        if column:
-            _known(table, rows, column)
+        for named in filter(None, (column, whole)):
+            _known(table, rows, named)
         if table == "trials":
             self.compared(rows, counts=verb in ("count", "count?"), block=verb == "table")
         reasons = "; ".join(self.dropped(table, rows).values())
-        allocated = any(name.startswith("allocated_") for word in (column, *words)
+        allocated = any(name.startswith("allocated_") for word in (column, whole, *words)
                         for name in re.split("[=!>]", word)[0].split("+"))
-        return self.printed(verb, rows, chosen, column) + " (an allocation)" * allocated + (
+        return self.printed(verb, rows, chosen, column, whole) + " (an allocation)" * allocated + (
             f" (dropped: {reasons})" if reasons else "")
 
     def compared(self, rows: list[dict], *, counts: bool, block: bool) -> None:
@@ -338,13 +340,17 @@ class _Tables:
         return {run["name"]: " ".join(run["reason"].split()).rstrip(".") for run in self.rows.get("runs", ())
                 if run["name"] in names and run["status"] == "dropped"}
 
-    def printed(self, verb: str, rows: list[dict], chosen: list[dict], column: str) -> str:
+    def printed(self, verb: str, rows: list[dict], chosen: list[dict], column: str, whole: str) -> str:
         match verb:
             case "count" | "count?":
                 return f"{len(rows):,}"
             case "share":
                 percent = _rounded(Decimal(100 * len(chosen)) / len(rows), 0)
                 return f"{len(chosen):,} of {len(rows):,} ({percent}%)"
+            case "percent":
+                if not (total := sum(_number(row, whole) for row in rows)):
+                    raise _Problem(f"{whole} adds up to nothing")
+                return f"{_shown(100 * sum(_number(row, column) for row in rows) / total)}%"
             case "sum":
                 return _shown(sum(_number(row, column) for row in rows))
             case "millions":

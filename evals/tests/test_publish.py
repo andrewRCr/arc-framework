@@ -365,6 +365,18 @@ class FigureTests(AccountTests):
         self.refused("{sum stops reply left_out=}", "reply holds bare", stops=STOPS)
         self.refused("{mean trials checks.pass}", "checks.pass holds true", trials=[trial(checks={"pass": True})])
 
+    def test_a_part_of_a_sum_is_a_percentage(self):
+        calls = [dict(session=1, cost=2, allocated_text=0.5, runs="yes"), dict(session=2, cost=6, allocated_text=2.5, runs="")]
+        self.assertEqual(self.filled("{percent calls allocated_text of cost}; {percent calls allocated_text of cost "
+                                     "session=1}", calls=calls), "37.5% (an allocation); 25% (an allocation)")
+        for figure, reason in (("{percent calls allocated_text cost}", "no such figure"),
+                               ("{percent calls cost of}", "no such figure"),
+                               ("{percent calls cost of price}", "no column price"),
+                               ("{percent calls cost of allocated_none}", "no column allocated_none")):
+            self.refused(figure, reason, calls=calls)
+        self.refused("{percent calls cost of allocated_text}", "adds up to nothing",
+                     calls=[dict(cost=2, allocated_text=0)])
+
     def test_an_allocation_says_so(self):
         work = [dict(kind="plan", allocated_hours=2, hours=3), dict(kind="code", allocated_hours=0, hours=3)]
         for figure, printed in (("{sum work allocated_hours}", "2"), ("{mean work allocated_hours}", "1.0 (0 to 2)"),
