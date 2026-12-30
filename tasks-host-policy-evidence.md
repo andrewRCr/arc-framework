@@ -185,12 +185,12 @@ handle. Once the review is given it is asked for once, a required check that fai
 needs no second approval, and the merge lands. With the verdict read live, the checkpoint reports what GitHub shows for
 one blocked pull request on this repository and for one that can merge.
 
-### `[ ]` **3.1 The merge command asks the host last — D2, D4, D5**
+### `[x]` **3.1 The merge command asks the host last — D2, D4, D5**
 
 - _Goal:_ `arc integrate merge` never sends a merge the host reports as held, whoever's account it runs under, and never
   refuses one over a check the host counts as met.
 
-    - `[ ]` **3.1.a The order**
+    - `[x]` **3.1.a The order**
         - Outside a delivery, `runIntegrationMerge` asks the host after the final plan and review closure, through
           `scripts/integration/merge-host.ts`, with a fresh check reading. `stopDeliveryOnChecks` keeps the old order
           for a delivery.
@@ -199,14 +199,14 @@ one blocked pull request on this repository and for one that can merge.
           and attempt of a failed check where the reading has them.
         - `checks-failed` counts an approval asked again only where it ended the approval, as it does on a delivery.
 
-    - `[ ]` **3.1.b The last read**
+    - `[x]` **3.1.b The last read**
         - Where this attempt lifted the lock, the verdict is read once more, without the check reading. Anything but
           `allowed` puts the lock back before the result is given. A pull request that was retargeted is locked again
           by the target the host reported, since the approved one no longer finds it.
         - An answer that holds the merge before the lock is lifted leaves the lock alone, so a pull request that
           someone marked ready stays ready.
 
-    - `[ ]` **3.1.c After a refusal**
+    - `[x]` **3.1.c After a refusal**
         - With nothing moved, the lock goes back and the verdict is read once. `host-refused` then carries the host's
           own message and what explains it, and is a retry unless that answer says another try cannot help.
 
