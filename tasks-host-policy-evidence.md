@@ -210,12 +210,12 @@ one blocked pull request on this repository and for one that can merge.
         - With nothing moved, the lock goes back and the verdict is read once. `host-refused` then carries the host's
           own message and what explains it, and is a retry unless that answer says another try cannot help.
 
-### `[ ]` **3.2 What keeps a design unit's approval, and what ends it — D6, D7 (A2, A3)**
+### `[x]` **3.2 What keeps a design unit's approval, and what ends it — D6, D7 (A2, A3)**
 
 - _Goal:_ A design unit's approval is asked for again only where something it covers changed, and the result and the
   count both say so correctly.
 
-    - `[ ]` **3.2.a The rows that keep it**
+    - `[x]` **3.2.a The rows that keep it**
         - Each row of D7's table gives a retry on the same handle, built in
           `scripts/integration/merge-approval-kept.ts`. A plan that cannot be read says so and no longer reports
           `drift-reconcile`.
@@ -224,20 +224,20 @@ one blocked pull request on this repository and for one that can merge.
         - An owner of the checkpoint that could not be read is a failed read. A checkpoint of another generation keeps
           its stop, since no retry can use it.
 
-    - `[ ]` **3.2.b The merge method**
+    - `[x]` **3.2.b The merge method**
         - The fingerprint is compared only on a delivery. A method now forbidden, or a merge queue, ends the approval
           with the resolver's own detail and remedy, and rules that cannot be read give a retry.
 
-    - `[ ]` **3.2.c A change that is undone, and a changed meta**
+    - `[x]` **3.2.c A change that is undone, and a changed meta**
         - `record-moved` reports a changed meta alone. With the head, the pull request, the repository or a branch
           changed too, the reason stays `head-mismatch`.
 
-    - `[ ]` **3.2.d A lock left off**
+    - `[x]` **3.2.d A lock left off**
         - `relock-failed` is a retry whose command is the lock's, with the target last read, and whose text says to run
           the merge command after it. A pull request that is closed, or whose repository was renamed, can take no lock,
           so that result says what stopped the merge and leaves the lock out.
 
-    - `[ ]` **3.2.e The count**
+    - `[x]` **3.2.e The count**
         - `ApprovalBindingMemberSchema` gains `record` and `settlement`. `integrationApprovalAskedAgain` is told whether
           the unit is outside a delivery, where no result that keeps the approval counts one.
 
