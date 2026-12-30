@@ -770,7 +770,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
           lead: its long form for each finding may hold it back, and no trial has tried another.
         - Code review does not run here (5.3).
 
-### `[ ]` **5.3 Run code review on the three audited cases — D1.7, D6.6**
+### `[~]` **5.3 Run code review on the three audited cases — D1.7, D6.6**
 
 - _Goal:_ Code review has a result of its own, read by case against keys that were frozen first.
 
