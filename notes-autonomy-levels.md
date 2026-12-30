@@ -395,14 +395,26 @@ Prerequisites) is one of them.
   that command writes no ending when a condition fails: the merge ask that follows ends the word. On a merge given with
   a queue it logs the end, as D3.11 says.
 - **Every condition about the change and the host is shared** (D2.2, D2.8, D3.11). The base branch, the merge method,
-  the host's merge policy, the paths and the size are each compared with what the person was shown. A path counts where
-  the change adds, changes or removes a file, a rename at both ends, and a copy's unchanged source does not. The review
-  condition is five things: review is on for the project, a complete pass covers the head, that pass's terms ask for no
-  further pass, every look with findings that review counts for this merge is settled (`reviewOutcomeIsSettled`), and no
-  accepted stop stands in place of a pass. A look counts only where a launch names it. The closure's own answer is not
-  enough: with no review source configured it still credits a recorded pass and raises no blocker (`owedPassBlockers`),
-  and it asks less of a response than settlement does (`responseBlockers`). D3.11 is stricter, since any look with
-  findings brings the merge ask. The conditions about the word itself are the first step's alone.
+  the host's merge policy, the paths and the size are each compared with what the person was shown. A path counts
+  where the change adds, changes or removes a file, a rename at both ends, and a copy's unchanged source does not. The
+  conditions about the word itself are the first step's alone.
+- **The review condition is review's own closure for a merge at the head** (`readActReviewClosure`, as D3.10 reads
+  it). It passes where four things hold: review is on for the project, the closure holds nothing against the merge, it
+  credits a complete pass as covering the head, and no accepted stop stands in place of a pass. The first is read
+  apart, since with no review source configured the closure still credits a recorded pass and raises no blocker
+  (`owedPassBlockers`). Which looks count, what settles a response and what a further pass owes are review's rules,
+  and the amendment restates none of them. The stored-outcome rule (`reviewOutcomeIsSettled`) is no part of it: it
+  never reads a fix set withdrawn at an accepted stop as settled, where the closure lets the merge go once a later
+  pass replaces the stop. Where the closure holds something against the merge, the merge command halts and the merge
+  given ahead stands, as D3.11 has it for a review still open. Any other failure of this condition brings the merge
+  ask. D3.11 stays stricter, since any look with findings brings the merge ask.
+- **The overlap read covers the work this clone's store holds an active record of, and nothing else**
+  (`deriveStoreInFlight`; § Prerequisites, D3.9, D3.10). Parked work is not read. A fetched branch that no record
+  names is neither read nor a failure (`addResidue`), so the merge ask doesn't list it among what the read could not
+  settle. Where some of the records could not be read, the read is incomplete, as now. The spec says "every other
+  in-flight work item" with no such bound. The amendment states it with its limit: a run neither stops nor asks over
+  work that another machine has not pushed, or whose branch it pushed before its next `arc sync` published the record.
+  The ask that carries the amendment says so, since D3.9's stop and the merge ask rest on this read as the merge does.
 - **Where a project has named no path list, no merge given ahead passes,** with a queue or without. An empty list counts
   as named, and ARC ships none. So the queue's confirmation offers no merge there (D2.8, D3.11; Task 5.5), which is part
   of the cut below.
