@@ -750,7 +750,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   `time-limit-source-index.test.ts` passes at a 1.5 GB heap. A dump of the index, its sites and class calls is
   byte-identical before and after, and indexing takes 1.09 times as long.
 
-### `[ ]` **5.8 Keep the derivation's own unit tests passing on hosted Windows — § 2, § 8.5**
+### `[x]` **5.8 Keep the derivation's own unit tests passing on hosted Windows — § 2, § 8.5**
 
 - _Goal:_ On hosted Windows, `table-file.test.ts` reads `time-limits.json` as the bytes it writes, and
   `location-fixtures.test.ts` and `rewrite-path.test.ts`, which each start a nested Vitest, run in a tier that lets a
