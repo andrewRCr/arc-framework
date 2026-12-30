@@ -206,10 +206,11 @@ a landing when a closed request sits beside the merged one, is captured as proje
 - **Result:** 7 findings, all verified at source, none refuted: 2 critical, 4 major and 1 minor, at the reviewer's
   grades. Both critical findings sit in the word's binding: what a word covers once the head moves, and what ends it
   when more than one writer holds the log. Round 2's four cut-backs held.
-- **Status:** dispositions are proposed and not yet approved, with a return to shaping recommended for the word's
-  binding and the switch. Nothing is folded.
+- **Status:** dispositions approved, seven fixes, and the pass is recorded. The loop ended as re-entered: the word's
+  binding (F1, F2, F3) and the switch (F5) return to shaping, and F4, F6 and F7 fold with the rewrite that follows it.
+  Nothing is folded yet. A fresh loop takes these findings as its context.
 
-Proposed dispositions:
+Approved dispositions:
 
 | Finding | Grade    | Cause            | What it found                                                                            | Proposed fix                                                                           |
 | ------- | -------- | ---------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
