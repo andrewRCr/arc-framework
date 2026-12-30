@@ -378,9 +378,10 @@ Two consequences:
   records, so another person opening the same entry has no grant. It is called an entry grant here, and it also keeps
   the entry's text as approved, so that a later start can show what changed.
 - **One log record for each work item,** not one for each entry, so the count of records does not grow with a run.
-- **A record this build cannot read whole releases nothing.** Each carries a format version. A newer build may add a
-  member, and an older build that meets it treats the grant as suspended and says to update. So a later field, such as
-  stops a person names inside a run, needs no place reserved for it now.
+- **A record this build cannot read whole releases nothing.** Each grant carries a format version. A newer build may
+  add a member to one, and an older build that meets it treats the grant as suspended and says to update. So a later
+  field, such as stops a person names inside a run, needs no place reserved for it now. The log carries no version of
+  its own, since each entry shows by its type and its fields whether a build can read it (D2.5; A19).
 - **The kinds are registered in `main` before any build writes one,** as a change of their own. A build without them
   reads the first two as the work item's own companion files (`decodeCompanion`), and reports the third as a path it
   cannot place, so its views go stale until it updates. `review/launch` was registered ahead of its first write in the
@@ -533,14 +534,26 @@ cannot settle breaks out (D3.9; A3). A break-out leaves the grant in force and h
 One list for a work item. Each entry has its own ID, as an inbox entry has (`drawEntryId`), and is never edited. Its
 time is for reading, and no rule goes by it. A change to the grant and its entry are written in one batch.
 
-| Entry       | Written when                                                                                                                                                                                    |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `deviation` | the agent classified a signal, corrected something inside the concern, chose a reading, met a stall, or took a provisional decision                                                             |
-| `stop`      | the run stopped: the boundary, the break-out or the other ask (A11), the level, the head it was shown at, who imposed it, whether it carried a decision, and for a merge ask its request (D2.4) |
-| `answer`    | the person answered: the stop or the provisional decision it names, and what they said                                                                                                          |
-| `act`       | an act was released under the grant (D2.4), a commit and a base reconcile included                                                                                                              |
-| `change`    | the grant was given, suspended, resumed, moved or ended, or its merge given ahead was: the grant, the verb and the reason                                                                       |
-| `close`     | the span closed: on the person's merge approval, on a merge given ahead, on proof that nothing changed, or because the Errand was abandoned or promoted or its start rolled back                |
+| Entry        | Written when                                                                                                                                                                                    |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deviation`  | the agent classified a signal, corrected something inside the concern, chose a reading, met a stall, or took a provisional decision                                                             |
+| `stop`       | the run stopped: the boundary, the break-out or the other ask (A11), the level, the head it was shown at, who imposed it, whether it carried a decision, and for a merge ask its request (D2.4) |
+| `answer`     | the person answered: the stop or the provisional decision it names, and what they said                                                                                                          |
+| `act`        | an act was released under the grant (D2.4), a commit and a base reconcile included                                                                                                              |
+| `change`     | the grant was given, suspended, resumed, moved or ended, or its merge given ahead was: the grant, the verb and the reason                                                                       |
+| `close`      | the span closed: on the person's merge approval, on a merge given ahead, on proof that nothing changed, or because the Errand was abandoned or promoted or its start rolled back                |
+| `merge-word` | a person gave an Errand's merge ahead at one of its own asks, or that word ended. The first step (§ Prerequisites) writes it and settles its fields (A19)                                       |
+
+**How an entry states its type (A19).** Below its title and ID, an entry holds one JSON object on a single line. Its
+`type` names one of the types in the table, and its other members are that type's fields. The title is for a person,
+and no rule reads it. Each `<` is stored as `\u003c`, so text inside the object never reads as another entry, a heading
+or a comment (`splitEntryList`, `maskComments`).
+
+**An entry this build does not know** has no such object, a `type` outside the table, or members other than its type's.
+While the log holds one, nothing is released: the command halts, says to update ARC, and logs no stop. A write that
+only records, or only takes authority away, still goes in. The store checks an entry's ID and never its type
+(`parseEntryList`), so an older build can still add to the log. A type checked there would refuse that write
+(`prepareRefPut`).
 
 **What the person owes an answer to is held here, and not in the grant.** Two things are owed: an answer to a stop, and
 a word on a provisional decision. Each boundary and each acting command reads the log for them before it reads the
@@ -572,7 +585,8 @@ The rest of the log's rules:
 - **An answer is acceptance and not proof of reading.** The entry says that the person accepted the span.
 - **A run that closed with no ask is not counted among the stops.** Its close entry names the merge's record, or the
   proof that nothing changed, and is written before the claim is retired.
-- **An entry's text is at most 2,000 characters.** The log is for what happened, and never a second transcript.
+- **An entry is at most 2,000 characters,** counted whole as stored. The log is for what happened, and never a second
+  transcript.
 - **A log alone is no sign of a grant:** its `change` entries are. The always-on commit command can keep the answers of
   an Errand that never had one in the same list.
 
@@ -614,8 +628,8 @@ Every boundary result keeps three audiences apart:
 Its `state` is one of three:
 
 - **`continue`.** The act is released. `continuation` carries the command.
-- **`stop`.** The run waits, with the kind (D1.2), the suspension (D2.3) or the stop still unanswered (D2.5), the reason
-  and the ask.
+- **`stop`.** The run waits, with the kind (D1.2), the suspension (D2.3), the stop still unanswered or the log entry
+  this build does not know (D2.5), the reason and the ask. The last of these asks for nothing but an update.
 - **`break-out`.** A stop the level does not control, with the signal that caused it.
 
 **Where `publish` and `merge` come (A3).** Each is asked once `arc review resolve` answers `act-ready` for that act.
@@ -1326,6 +1340,7 @@ Every refusal names what was found, whether the run can go on, and the command t
 | a merge given ahead that D3.11 rules out                                                                | any correction a reversal still needs, and then the merge ask                    |
 | a merge or a promotion in an answer that reverses a decision, or a promotion before that is carried out | the correction, and then that ask again                                          |
 | a grant this build cannot read                                                                          | updating the CLI                                                                 |
+| an act while the log holds an entry this build does not know (A19)                                      | updating the CLI                                                                 |
 | an answer a stop did not offer                                                                          | the answers it offers                                                            |
 
 A run never becomes a dead end: any grant this build can read can be ended, and an Errand with none is at today's stops,
@@ -1559,5 +1574,7 @@ None blocks the build. Each is implementation detail this design leaves open.
   D3.5. _Trigger:_ pass 2 F10 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 - **A18** — 2026-12-29 — design: the settings alone decide a run's commits and pushes, without the wrapper opt-in.
   _Supersedes:_ D3.6. _Trigger:_ F2, F5 review. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A19** — 2026-12-30 — design: a log entry holds its type in its data, and an unknown one releases nothing.
+  _Supersedes:_ D2.1; D2.5; D2.7. _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 
 ---
