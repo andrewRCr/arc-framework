@@ -136,42 +136,6 @@ it("names the command that stores the review where every finding was declined, a
   expect(await f.session().act("push", progress)).toMatchObject({ state: "closure-open", closure: { blockers: expect.arrayContaining([passOwed]) } });
 }, testTimeout);
 
-it("refuses a review taken again after a stop ended it, and stores it by the command once the fix is recorded", async () => {
-  const f = await fullErrand({ ceiling: 3 });
-  const d = f.session();
-  await d.approveChange("fix: land the fix");
-  const values = errandReads(f, d, ["findings"], taken);
-  const ask = await follow(d, await d.lane(), { values, before: stopAt("awaiting-approval") });
-  const { source, proposal, report } = namedCommand(ask)?.stdin as { source: object; proposal: { findings: object[] }; report: object };
-  const first = await d.next(ask, await values(ask)) as { payload: { dispositions: { dispositionSet: {
-    dispositionSetId: string; findings: { findingId: string }[] } } } };
-  const { dispositionSetId, findings } = first.payload.dispositions.dispositionSet;
-  const keyOf = async (kind: string) => (await f.decisions()).find(({ choice }) => choice.kind === kind)?.key;
-  const offer = await d.enter(["review", "stop", "-"], { schemaVersion: 1, action: "offer", terms: { fixes: [], heldPass: await keyOf("held-additional-pass"),
-    withdrawals: [{ kind: "code", dispositionSetId, findingIds: findings.map(({ findingId }) => findingId) }] } });
-  await d.enter(["review", "stop", "-"], { schemaVersion: 1, action: "accept", offerReference: (offer.payload as { offerReference: string }).offerReference,
-    judgment: { mode: "owner-accepted", covers: "The remaining review.", reason: "Stop here." } });
-
-  // the same findings are answered afresh, and the answer takes the review the stop ended
-  const again = await d.enter(["review", "respond", "-"], { schemaVersion: 1, source, report, proposal: { ...proposal,
-    findings: proposal.findings.map(finding => ({ ...finding, rationale: "New evidence confirms the wrong default." })) },
-    supersedes: { predecessorDispositionSetId: dispositionSetId, expectedFixPaths: [] } });
-  const answer = await values(again);
-  const refused = await d.next(again, answer, 1);
-  expect(refused, JSON.stringify(refused)).toMatchObject({ error: { code: "invalid-input", message: expect.stringContaining("was ended by a stop") } });
-  expect(await choices(f)).toHaveLength(1);
-
-  const approved = await d.next(again, { ...answer, "reply.conditionalNextPassAuthorization": undefined });
-  expect(approved).toMatchObject({ state: "ready-to-fix" });
-  await follow(d, approved ?? {}, { values, before: async result => result.state === "errand-advanced" ? "stop" : commitsErrandFix(f, d)(result) });
-  const target = { repository: errandRepository, pullRequest: null, headSha: await f.head() };
-  const chosen = await d.lane({ completedPasses: 1, attempts: [] }, { additionalPassAuthorization: { target, lane: "standard",
-    basis: { kind: "accepted-stop", decisionKey: await keyOf("accepted-stop") }, completedPasses: 1, nextPass: 2 } });
-  expect(await choices(f)).toHaveLength(2);
-  expect(await d.next(chosen, await values(chosen))).toMatchObject({ nextAction: "launch-review" });
-  expect(readsHeld(await f.launches())).toEqual([false, true]);
-}, testTimeout);
-
 it("says when pre-publication leaves the choice unsaved, and stores it once the fixes are recorded", async () => {
   const f = await singleton({ maxPasses: 2 });
   const d = f.session();

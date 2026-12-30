@@ -13,7 +13,7 @@ import type { NativeReviewFactPorts } from "../core/ports.js";
 import type { ReviewResult } from "../core/review-result.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
 import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
-import { hasNamedStop, readHeldPassState } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
+import { readHeldPassState } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { corroborateLocalReviewOwner, readLocalReviewLiveContext } from "../hosts/local/live-context.js";
 import { resolveLocalReviewVehicle } from "../hosts/local/review-authority.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
@@ -327,25 +327,12 @@ Promise<(() => Promise<void>) | undefined> {
   const { completedPasses, subject: { headSha }, facts, actor } = input;
   if (headSha === null) return undefined;
   const change = await answeredPassCheckout(invocation, input, basis);
-  if (change === undefined) return undefined;
-  await refuseStoppedChoice(change, input, basis);
-  return () => withHoldLock(change, async () => {
+  return change === undefined ? undefined : () => withHoldLock(change, async () => {
     const taken = (await readExtraPassDecisions(input)).some(({ choice }) => choice.kind === "held-additional-pass"
       && sameAdditionalPassBasis(choice.basis, basis));
     const { outstanding, latest } = await readHeldPassState(change, facts.decisions);
     if (!taken && outstanding === undefined) await createHeldPass(change, facts, { basis, latest, headSha, completedPasses, actor });
   });
-}
-
-/** refuse a pass taken again after a stop ended it, since the store holds one choice for each look and would drop this one */
-async function refuseStoppedChoice(change: HoldCheckout, input: NativeExtraPassInput, basis: HeldAdditionalPassBasis): Promise<void> {
-  const { latest } = await readHeldPassState(change, input.facts.decisions);
-  if (latest === undefined || !sameAdditionalPassBasis(latest.value.choice.basis, basis)
-    || !hasNamedStop(latest.value.choice, latest.reference.key, await readExtraPassDecisions(input))) return;
-  throw Object.assign(new Error("The complete review taken with these findings was ended by a stop, so this answer cannot take it again. "
-    + "Send the approval without conditionalNextPassAuthorization and any ceilingOverride. Once its fixes are recorded, choose the review with the "
-    + "stop as its basis: additionalPassAuthorization in arc review resolve, or for a design unit in arc review pre-publication, or "
-    + "arc review status --additional-pass once the pull request is open."), { code: "invalid-input" });
 }
 
 /** the checkout that holds a pass taken after this look, where its change can hold one */
