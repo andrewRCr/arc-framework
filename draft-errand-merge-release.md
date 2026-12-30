@@ -96,18 +96,18 @@ when that work reaches the second step, the step moves here as this unit's last 
   by ID, every ending its writer had read when the ask that gave it was shown, that ask's own included, and the merge
   goes by a word only while the log holds no other ending. An ending names no word. So an ask shown before a word is
   written ends it from the start. One clone is the rule between clones: each word and each ending names the clone it was
-  written in, by the ID ARC keeps for each clone (`getOrCreateMachineId`), as a grant names the clone that runs it
-  (`spec-autonomy-levels.md`, D2.3). The merge goes by a word only in the clone that wrote it, and only while every word
-  and ending in the log is that clone's own; otherwise today's merge ask comes. So an ask or a word in a second clone
-  brings the ask whether or not that clone's question was answered, and no rule here orders what two clones wrote. The
-  merge command writes no ending: a failed condition brings the merge ask (halts and asks, below), whose own ending ends
-  the word. A merge attempt ends nothing: every run of the merge command reads the log first and checks every condition
-  afresh, and a run that finds the merge already landed only closes the Errand (`runErrandMerge`). Three cases are
-  named. A commit or push that the project's settings hold for the person is a release and no decision about the change
-  (`strategy-integration`, § Where Integration Stops), so it writes no ending and gives no word. A findings ask that
-  also carries the ceiling choice (`code-review`, § Ceiling override) can give a new word like any findings ask, and an
-  accepted stop chosen there still fails the review condition. A fix committed with no ask moves the head, so the
-  unasked review rounds that `errand-review-release` builds for a granted Errand are the second step's to settle.
+  written in, by the ID ARC keeps for each clone (`getOrCreateMachineId`). The merge goes by a word only in the clone
+  that wrote it, and only while every word and ending in the log is that clone's own; otherwise today's merge ask comes.
+  So an ask or a word in a second clone brings the ask whether or not that clone's question was answered, and no rule
+  here orders what two clones wrote. The merge command writes no ending: a failed condition brings the merge ask (halts
+  and asks, below), whose own ending ends the word. A merge attempt ends nothing: every run of the merge command reads
+  the log first and checks every condition afresh, and a run that finds the merge already landed only closes the Errand
+  (`runErrandMerge`). Three cases are named. A commit or push that the project's settings hold for the person is a
+  release and no decision about the change (`strategy-integration`, § Where Integration Stops), so it writes no ending
+  and gives no word. A findings ask that also carries the ceiling choice (`code-review`, § Ceiling override) can give a
+  new word like any findings ask, and an accepted stop chosen there still fails the review condition. A fix committed
+  with no ask moves the head, so the unasked review rounds that `errand-review-release` builds for a granted Errand are
+  the second step's to settle.
 - **No new word at any other ask.** Those are a base conflict resolved by hand, a direction on a host's review, a
   ceiling choice asked alone, and a question the session asks of its own. Giving the word there is cut. What is lost is
   that the merge is asked for after one of them, as today: five of the 70 replayed merges met such an ask after their
@@ -144,17 +144,17 @@ when that work reaches the second step, the step moves here as this unit's last 
   among them. A word supplies the approval, and the conditions in the table are added because no person is looking when
   it runs. Each passes only on a result the CLI read at that head, and where it has none the condition does not pass.
 
-| Condition                                                                                           | Read from                                           |
-| --------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| A word for this head, written in this clone, that no ending or second clone has ended               | the log, read whole after the merge command's fetch |
-| The step on, and the path and size settings as the word names them                                  | the base branch's copy of the settings              |
-| No file in a path the project names                                                                 | the paths the change adds, changes or removes       |
-| Size within the project's limit, 400 changed lines to start                                         | `resolveChangeStats`, merge base to head            |
-| A code review settled at this head                                                                  | review's own answer                                 |
-| A check required on the base branch, every required check passed, and one of them run and succeeded | the host's rules and results at this head           |
-| No review the host requires missing                                                                 | the host                                            |
-| No grant shown in the log                                                                           | the log                                             |
-| An overlap read, complete and clean                                                                 | the overlap read                                    |
+| Condition                                                          | Read from                                     |
+| ------------------------------------------------------------------ | --------------------------------------------- |
+| A word for this head and this clone, not ended                     | the log, read whole after the fetch           |
+| The step on, and the path and size settings as the word names them | the base branch's copy of the settings        |
+| No file in a path the project names                                | the paths the change adds, changes or removes |
+| Size within the project's limit, 400 changed lines to start        | `resolveChangeStats`, merge base to head      |
+| A code review settled at this head                                 | review's own answer                           |
+| Every required check passed, and at least one run and succeeded    | the host's rules and results at this head     |
+| No review the host requires missing                                | the host                                      |
+| No grant shown in the log                                          | the log                                       |
+| An overlap read, complete and clean                                | the overlap read                              |
 
 - **Paths and size.** Both are read over one range, from the head's merge base with the base branch to the head. A path
   counts where the change adds, changes or removes a file; a rename counts at both ends, and the unchanged source of a
@@ -209,10 +209,10 @@ when that work reaches the second step, the step moves here as this unit's last 
   with what the person was shown: the word here, the queue's confirmation there. The conditions about the word itself
   are the first step's alone: its head and its endings, since a word given with a queue names no head and any stop ends
   it for good (`spec-autonomy-levels.md`, D3.11); and that the log shows no grant, since the second step runs only under
-  one. Both steps hold to one clone: a grant names the clone that runs it (D2.3), and a word its own. Whether the second
-  step also takes this step's setting is `autonomy-levels`' to settle with its amendment. Its grant holds it (D2.3), yet
-  `autonomy.ceiling` allows grants by default (§ Rollout and compatibility), so a project that never turned this step on
-  could otherwise take a merge given with a queue.
+  one. Both steps hold to one clone: a grant names the clone that runs it (`spec-autonomy-levels.md`, D2.3), and a word
+  its own. Whether the second step also takes this step's setting is `autonomy-levels`' to settle with its amendment.
+  Its grant holds it (D2.3), yet `autonomy.ceiling` allows grants by default (§ Rollout and compatibility), so a project
+  that never turned this step on could otherwise take a merge given with a queue.
 - **Turning it on, and stopping it.** A person stops a merge given ahead by taking the word back (what ends it, above).
   A project turns this step on in its tracked settings file (`arc-config.yml`, beside `merge.strategy`) with two
   settings: the switch, and the list of paths the step never takes. The step is on only where both are set: an absent
