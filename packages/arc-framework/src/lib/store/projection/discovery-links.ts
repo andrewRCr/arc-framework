@@ -74,7 +74,5 @@ function withoutPhysicalEdit(entry: IndexEntry): IndexEntry | null {
   if (entry.kind === "ownerless") return entry.minted === undefined ? null : entry;
   const recovery = entry.adoption?.kind === "read-back" || entry.copies.length > 0 || entry.inProgress !== null;
   if (entry.stat === null && (recovery || !entry.pending && entry.refused === null)) return entry;
-  // a swap whose outcome is unknown keeps its staged file's identity, which tells what the path showed once the link is gone
-  if (entry.pending && entry.stat !== null && entry.copies.at(-1)?.linked === entry.written) return entry;
   return { ...entry, stat: null, ...(recovery ? {} : { pending: false, refused: null }) };
 }

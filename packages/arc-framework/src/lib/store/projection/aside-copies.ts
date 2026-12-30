@@ -273,13 +273,13 @@ async function deleted(input: AsideCopySettling, entry: RecordEntry): Promise<Co
 }
 
 /**
- * give each entry back the rendering its file still shows where a stop may have kept a swap's new version out of its path:
- * the version was recorded but never installed, so what it would have shown, such as a conflict, has not been seen. a file
- * that is the staged one, or holds marker lines only the new version draws, did show it. otherwise it did not where the
- * staged file still waits, since a swap deletes one it did not install only after the index is settled, where something
- * hides whether it waits, or where no copy was made and the path holds what the swap was to move. a save that replaced the
- * file and removed the markers can look the same, and the conflict is then shown again. a file behind a link is left
- * undecided until the link is gone. every command that takes up an index does this before anything reads it
+ * give each entry back the rendering its file still shows where a stop kept a swap's new version out of its path: the
+ * version was recorded but never installed, so what it would have shown, such as a conflict, has not been seen. a file that
+ * is the staged one, or holds the opening line of a set only the new version draws, did show it. a staged file that waits
+ * while nothing was moved aside proves that it did not, since a swap moves the old file first. where the old file has moved,
+ * or something hides whether the staged file waits, the new version may have come and gone: a file that still holds a marker
+ * line of it keeps its entry, so that the line is not saved as content, and any other conflict is shown again. nothing is
+ * read through a link. every command that takes up an index does this before anything reads it
  * @returns the index with those renderings, or the same index where no swap was left so
  */
 export async function restoreUninstalledRenderings(checkout: string, initial: ProjectionIndex, format: ObjectFormat): Promise<ProjectionIndex> {
@@ -288,8 +288,7 @@ export async function restoreUninstalledRenderings(checkout: string, initial: Pr
   const blocked = await readProjectionLinkBoundary(checkout, swaps.flatMap(({ path }) => [path, asideFolderOf(path)]));
   let index = initial;
   for (const swap of swaps) {
-    // a file behind a link can't be read, so nothing is decided until the link is gone; the sweep keeps the staged file for it
-    if (blocked(swap.path) !== null || !await wasNeverInstalled(checkout, swap, blocked, format)) continue;
+    if (!await wasNeverInstalled(checkout, swap, blocked, format)) continue;
     index = withProjectionEntry(index, swap.path, { ...swap.entry, ...swap.shown });
   }
   return index;
@@ -320,29 +319,29 @@ function unsettledSwap(index: ProjectionIndex, path: string): UnsettledSwap | un
 }
 
 async function wasNeverInstalled(checkout: string, swap: UnsettledSwap, blocked: ProjectionLinkBoundary, format: ObjectFormat): Promise<boolean> {
-  const { path, staged, copy } = swap, file = join(checkout, path), folder = asideFolderOf(path);
-  if ((await readStat(file))?.ino === staged || await holdsNewMarkers(file, swap)) return false;
+  const { path, staged, copy } = swap, file = join(checkout, path), folder = asideFolderOf(path), readable = blocked(path) === null;
+  const markers = readable ? await newMarkers(file, swap) : null;
+  if (markers === "a set" || readable && (await readStat(file))?.ino === staged) return false;
   let nearest = folder, held = await readStat(join(checkout, nearest));
   while (held === null) { nearest = dirname(nearest); held = await readStat(join(checkout, nearest)); }
-  // a link or a file where the folder belongs, or above it, hides what waits there, so nothing says the version was shown
-  if (blocked(folder) !== null || held.type !== "other") return true;
-  if (nearest === folder && await waitsStaged(checkout, folder, staged)) return true;
-  if (copy === null || await readStat(join(checkout, copy.name)) !== null) return false;
+  const hidden = blocked(folder) !== null || held.type !== "other", waits = !hidden && nearest === folder && await waitsStaged(checkout, folder, staged);
+  const moved = !hidden && copy !== null && await readStat(join(checkout, copy.name)) !== null;
+  if (waits && !moved) return true;
+  if (!readable) return false;
+  if (waits || hidden) return markers === null;
+  if (copy === null || moved) return false;
   const holding = await readPathHolding(file, format);
   return holding.kind === "file" && holding.blob === copy.moving;
 }
 
-/**
- * whether a file holds any marker line that only the swap's new version draws, as one saved over the drawn file can. what
- * the file showed before can't account for such a line, so it would be saved as content
- */
-async function holdsNewMarkers(file: string, { entry: { markers }, shown }: UnsettledSwap): Promise<boolean> {
-  const before = new Set(shown.markers?.sets.map(markerSource));
-  const drawn = (markers?.sets ?? []).map(markerSource).filter(source => !before.has(source));
-  if (markers === null || drawn.length === 0 || (await readStat(file))?.type !== "file") return false;
-  const content = (await readFile(file, "utf8")).replaceAll("\r\n", "\n");
-  return drawn.some(source => content.includes(source))
-    || (shown.markers?.length !== markers.length && scanMarkers(content, markers.length).controls.length > 0);
+/** what a file holds of the markers only the swap's new version draws: the opening line of a set, or only lines of their length */
+async function newMarkers(file: string, { entry: { markers }, shown }: UnsettledSwap): Promise<"a set" | "a line" | null> {
+  if (markers === null || (await readStat(file))?.type !== "file") return null;
+  const content = (await readFile(file, "utf8")).replaceAll("\r\n", "\n"), sameLength = shown.markers?.length === markers.length;
+  const before = new Set(sameLength ? shown.markers?.sets.map(markerSource) : []), opening = `${"<".repeat(markers.length)} `;
+  const drawn = markers.sets.map(markerSource).filter(source => !before.has(source));
+  if (content.split("\n").some(line => line.startsWith(opening) && drawn.some(source => line.endsWith(source)))) return "a set";
+  return !sameLength && scanMarkers(content, markers.length).controls.length > 0 ? "a line" : null;
 }
 
 /** whether an aside folder holds the staged file with this identity */

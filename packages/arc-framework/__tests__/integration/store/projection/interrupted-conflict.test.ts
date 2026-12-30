@@ -133,6 +133,13 @@ describe.each(["Markdown file", "attachment", "archived Markdown file", "archive
     });
   });
 
+  it("is drawn though the file was edited since to hold a line that looks like a marker", async () => {
+    const h = await conflictedFile(kind), content = `${STORED}Summary\n=======\n`;
+    await h.stop("afterRecheck"); await h.edit(content);
+    await h.command(); await h.command();
+    await h.expectDrawn(content);
+  });
+
   it("is drawn though the new version the stopped command had ready is gone", async () => {
     const h = await conflictedFile(kind);
     await h.stop("afterRecheck"); await h.dropStaged();
@@ -269,10 +276,15 @@ describe.each(["Markdown file", "attachment"] as const)("a conflict settled by a
   });
 });
 
-it("is drawn when a deleted file's rebuild stops and a save brings the file back", async () => {
-  const h = await conflictedFile("Markdown file");
+it.each(["", ", though a link stood in place of its folder for one command"])("is drawn when a deleted file's rebuild stops and a save brings the file back%s", async linked => {
+  const h = await conflictedFile("Markdown file"), folder = dirname(h.file), elsewhere = join(h.input.checkout, "elsewhere");
   await rm(h.file);
   await h.stop("beforeRebuildLink"); await h.replace(EDITED);
+  if (linked !== "") {
+    await rename(folder, elsewhere); await symlink(elsewhere, folder, "junction");
+    await startProjection(h.input); await endProjection(h.input);
+    await rm(folder); await rename(elsewhere, folder);
+  }
   await h.command(); await h.command();
   await h.expectDrawn(EDITED);
 });
@@ -356,6 +368,21 @@ describe.each(["Markdown file", "attachment"] as const)("a save that replaces a 
     await rm(folder); await rename(elsewhere, folder);
     await h.command(); await h.command();
     await h.expectDrawn(EDITED);
+  });
+
+  it("leaves the conflict open and the markers out of the record where it had just been drawn again with longer ones", async () => {
+    const h = await conflictedFile(kind), content = `${STORED}Long\n=========\n`;
+    await h.command();
+    const { reference, version } = await h.stored();
+    success(await h.input.store.write({ action: "put", reference, expected: version, content, provenance: { verb: "save", lifecycleAction: "save" } }));
+    await h.stopBeforeDeletingStaged();
+    await change(h, drawn => `${drawn.replace(/^<!-- arc-resolve-by-hand.*\n/mu, "")}an edit\n`);
+    await h.command(); await h.command();
+    // an attachment's edit can wait in the file for its base to be chosen, since it carries no stamp
+    const record = await h.stored();
+    expect(record.conflicts).toEqual([expect.anything()]);
+    expect(record.content.replace("an edit\n", "")).toBe(content);
+    expect(await readFile(h.file, "utf8")).toContain("an edit\n");
   });
 
   it("leaves the markers out of the record where a regular file hides whether a later version waits", async () => {

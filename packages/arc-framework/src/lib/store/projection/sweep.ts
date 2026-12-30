@@ -104,7 +104,7 @@ export async function sweepAsideFolder(input: SweepInput): Promise<SweepResult> 
   const found = await listAsideFolder(input.checkout, input.checkpoint);
   const destinations = [
     ...Object.entries(input.index?.entries ?? {}).flatMap(([path, entry]) => entry.kind === "record" && entry.copies.length > 0 ? [path] : []),
-    ...found.flatMap(copy => { const named = parseAsideFile(copy); return named === undefined ? [] : [named.path]; }),
+    ...found.flatMap(copy => { const named = parseAsideFile(copy); return named?.role === "aside" ? [named.path] : []; }),
   ];
   const observed = await readProjectionLinkBoundary(input.checkout, destinations.filter(writable));
   const judges: SweepJudges = { writerOf: judgeWriters(input), writable,
@@ -112,7 +112,7 @@ export async function sweepAsideFolder(input: SweepInput): Promise<SweepResult> 
   if (input.index === null) return { ignores, ...await sweepWithoutIndex(input, found, judges) };
   const recorded = await takeOverRecorded(input, input.index, judges);
   const unrecorded = await takeOverUnrecorded(input, recorded.index, found, judges);
-  await deleteStagedFiles(input, found, judges);
+  await deleteStagedFiles(input, found, judges.writerOf);
   const observedIndex = recordProjectionIgnoreCheck(releaseDeletedWithheldCopies(recorded.index, found), ignores);
   const index = recorded.swept.length === 0 ? observedIndex : await commitReturnedCopies({
     location: input.location, checkout: input.checkout, checkpoint: input.checkpoint,
@@ -258,7 +258,7 @@ async function sweepWithoutIndex(
     withheld.push(location);
     left.push(await retainedCopy(input.checkout, named.path, location, "withheld"));
   }
-  await deleteStagedFiles(input, found, judges);
+  await deleteStagedFiles(input, found, writerOf);
   return { index: null, swept: [], left, withheld, copies: [] };
 }
 
@@ -290,11 +290,12 @@ async function deleteIfUnedited(input: SweepInput, location: string, named: Asid
   return unedited;
 }
 
-/** delete the staged files a writer that has exited left, but keep one whose path is behind a link, which may yet need it */
-async function deleteStagedFiles(input: SweepInput, found: readonly string[], judges: SweepJudges): Promise<void> {
+/** Delete the staged files a writer that has exited left. */
+async function deleteStagedFiles(
+  input: SweepInput, found: readonly string[], writerOf: (name: string) => WriterState,
+): Promise<void> {
   for (const location of found) {
-    const named = parseAsideFile(location);
-    if (named?.role === "staged" && judges.writerOf(location) === "exited" && judges.blockedByLink(named.path) === null) {
+    if (parseAsideFile(location)?.role === "staged" && writerOf(location) === "exited") {
       await input.checkpoint?.();
       await removeProjectionAsideFile(input.checkout, location, input.checkpoint);
     }
