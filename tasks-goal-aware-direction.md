@@ -373,15 +373,12 @@ shows every entry with its state, label and flags, and a session started on a na
 - _Goal:_ A session in the primary checkout with nothing in hand sees up to three units the order puts first and
   nothing recorded holds back.
 
-    - The states come from the listing that `selectStoreWorktreeCleanup` reads at that start, handed on and not read
-      again. The envelope carries the units found and never the listing. The surface stands before
-      `in-flight-work-units` and is informational.
-    - Build `test-first` (one behavior at a time):
-        - each unit is listed once, under its first entry
-        - a unit that is started, paused, provisional or waiting is passed over, and so is one whose dependency the
-          listing lacks
-        - it prints when no unit is active anywhere
-        - it is left out when the sweep has no complete listing, and in a linked checkout with no work item
+    - `findFirstReady` works them out from the listing that the cleanup sweep hands on (`onUnitsListed`), with no read of
+      its own. The surface `direction-first` stands before `in-flight-work-units`.
+    - "Nothing in hand" is a primary checkout that is free, unmanaged or on an ended unit. One that holds an Errand gets
+      no list.
+    - A dependency renamed since it was written down counts as missing here, because following the name takes more reads.
+      The project view may show that unit as ready.
 
 ### `[ ]` **3.8 Hold the reads steady as work finishes**
 
