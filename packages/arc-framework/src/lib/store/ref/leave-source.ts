@@ -3,9 +3,11 @@ import type { Store } from "../contract.js";
 import type { MigrateReport, StoreCommandResult, StoreMigrateInput } from "../commands.js";
 import type { Remedy } from "../refusal.js";
 import type { RefBackendContext } from "./context.js";
-import { migrationCodeContext, readMoveRecord, saveMoveRecord, removeMoveRecord, type RecordedLeaveSource, type RecordedMove } from "./migrate-record.js";
+import { migrationCodeContext, readMoveRecord, saveMoveRecord, removeMoveRecord, type MoveTransports, type RecordedLeaveSource, type RecordedMove } from "./migrate-record.js";
 import { MigrationRefusal } from "./migrate-refusal.js";
-import { resolveLeaveSource, leaveSourceInvalid, type LeaveSourceView } from "./leave-source-target.js";
+import type { PersonalMoveAuthority } from "../personal-move.js";
+import { confirmPersonalMove, PersonalMoveRefusal } from "./personal-move.js";
+import { resolveLeaveSource, readLeaveSourceView, leaveSourceInvalid, type LeaveSourceView } from "./leave-source-target.js";
 import { fetchMigrationRemote } from "./migrate-remote-fetch.js";
 import { checkCopyProject, copyProjectId, prepareRemoteReCopy, remoteCopyChanges, atomicMigrationPush, copyPushLanded,
   remoteCopyReport, retainCopiedTips, readRemoteCopyReport, clearRemoteGathering, clearUnrecordedGathering, prepareRemoteGathering, registryHoldsMove } from "./migrate-remote-copy.js";
@@ -19,7 +21,7 @@ import { accountCopyJournal } from "./migrate-copy-account.js";
 
 /** The caller holds the clone's move lock; a recorded departure resumes only its already landed copy. */
 export async function leaveRefSource(context: RefBackendContext, store: Store, input: Pick<StoreMigrateInput, "to" | "trial"> = {},
-  resume?: RecordedLeaveSource, readRemedy?: Remedy): Promise<StoreCommandResult<MigrateReport>> {
+  resume?: RecordedLeaveSource, copy: DepartureCopyOptions = {}): Promise<StoreCommandResult<MigrateReport>> {
   const code = await migrationCodeContext(context);
   const { to } = input;
   try {
@@ -37,9 +39,11 @@ export async function leaveRefSource(context: RefBackendContext, store: Store, i
       await accountCopyJournal(code, report);
     }
     else {
-      const view = await resolveLeaveSource(context, code, to);
+      const approved = await approveDeparture(context, code, to, copy);
+      if (approved.status === "refused") return approved;
+      const view = await readLeaveSourceView(context, code, approved.result);
       await prepareRemoteGathering(code, true);
-      report = await copyLastSourceView(code, view, readRemedy);
+      report = await copyLastSourceView(code, view, copy.readRemedy);
       await code.migrateStep?.("leave.record");
       resume = await saveMoveRecord(code, view.record, null);
       await releaseCopyJournal(code);
@@ -52,10 +56,27 @@ export async function leaveRefSource(context: RefBackendContext, store: Store, i
     await clearRemoteGathering(code);
     return { status: "ok", result: report };
   } catch (error) {
-    await clearUnrecordedGathering(code);
+    if (!(error instanceof PersonalMoveRefusal)) await clearUnrecordedGathering(code);
     if (!(error instanceof MigrationRefusal)) throw error;
     return { status: "refused", refusal: error.refusal };
   }
+}
+
+interface DepartureCopyOptions {
+  authority?: PersonalMoveAuthority;
+  readRemedy?: Remedy;
+  check?: (url: string) => Promise<Extract<StoreCommandResult<null>, { status: "refused" }> | undefined>;
+}
+
+async function approveDeparture(context: RefBackendContext, code: RefBackendContext, to: string | undefined,
+  copy: DepartureCopyOptions): Promise<StoreCommandResult<MoveTransports>> {
+  const capture = () => resolveLeaveSource(context, code, to);
+  const initial = await capture();
+  const refused = await copy.check?.(initial.destination.url);
+  if (refused) return refused;
+  const confirmed = await confirmPersonalMove(context, initial, capture, copy.authority);
+  const rechecked = confirmed !== initial ? await copy.check?.(confirmed.destination.url) : undefined;
+  return rechecked ?? { status: "ok", result: confirmed };
 }
 
 async function copyLastSourceView(code: RefBackendContext, view: LeaveSourceView, readRemedy?: Remedy): Promise<MigrateReport> {

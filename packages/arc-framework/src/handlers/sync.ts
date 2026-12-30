@@ -11,9 +11,12 @@
  * @module
  */
 
+import { formatPushDestination, type PushDestination } from "../lib/store/sync.js";
 import { access } from "node:fs/promises";
 import type { Store } from "../lib/store/contract.js";
 import { restoreSyncProjection } from "../lib/store/projection/sync-materialization.js";
+import { syncPersonalPromptSite, type SyncPersonalPorts } from "./sync-personal.js";
+import { formatPersonalHeld } from "../lib/store/personal-report.js";
 
 import type { UserIOContext } from "../commands/user.js";
 import { reconcileErrandPush, type ErrandPushOutcome } from "../lib/errand/index.js";
@@ -74,6 +77,7 @@ export const syncCommandInputPolicyDeclarations = [{
       mutationBoundary: "output selection", subprocess: "none",
     }),
     syncStoreDesignationSite,
+    syncPersonalPromptSite,
     storeDesignationRunSite,
   ],
 }] satisfies readonly CommandInputDeclaration[];
@@ -212,7 +216,7 @@ function cellNameFor(worktree: WorktreeAction): string {
 }
 
 /** One leg's action and result, with the detail and push-gate refusal that explain a failure. */
-export interface LegOutcomeRecord {
+export interface LegOutcomeRecord extends Partial<PushDestination> {
   action: string;
   result: "success" | "skipped" | "blocked" | "failed" | "noop";
   detail?: string;
@@ -241,7 +245,7 @@ export interface SyncOutcome {
   errand?: LegOutcomeRecord;
   /**
    * top-of-Confirm-Handoff line. it names a diverged branch (`**Reconcile required:** ...`), each change the state leg
-   * set aside (`**Set aside:** ...`), or both, and is null when there is neither. the workflow renders it verbatim above
+   * set aside (`**Set aside:** ...`), and any state published (`**State:** ...`). the workflow renders it verbatim above
    * `**Sync:**`.
    */
   recommendedSummaryLine: string | null;
@@ -267,7 +271,7 @@ type ExecutedOutcome = Omit<
 export async function handleSync(
   opts: SyncOptions = {},
   output: SyncOutput = createSyncOutput(opts.json === true),
-  context: InteractionContext, store: Store, designationPorts: StoreDesignationPorts = {},
+  context: InteractionContext, store: Store, designationPorts: StoreDesignationPorts & SyncPersonalPorts = {},
 ): Promise<void> {
   output.intro("arc sync");
 
@@ -399,7 +403,7 @@ interface StoreSyncRun {
   recommendedSummaryLine: string | null;
   worktreeAction: WorktreeAction;
   baseBranch: string;
-  designationPorts: StoreDesignationPorts;
+  designationPorts: StoreDesignationPorts & SyncPersonalPorts;
   leg: BranchLegContext;
 }
 
@@ -443,11 +447,15 @@ async function finishStoreSync(run: StoreSyncRun): Promise<void> {
   emitStoreSyncOutcome(run, outcome);
 }
 
-/** add each change the state leg set aside to the branch's own summary line */
+/** add state publication and each set-aside change to the branch summary */
 function summarizeStoreSync(branchLine: string | null, state: StateLegOutcome | undefined): string | null {
   const setAside = (state?.notices ?? []).filter(notice => notice.kind === "conflict-filed")
     .map(notice => `**Set aside:** ${renderPullNotice(notice)}`);
-  const lines = [...branchLine === null ? [] : [branchLine], ...setAside];
+  const push = state?.push;
+  const published = push?.remote && push.address
+    ? [`**State:** published to ${formatPushDestination({ ...push, remote: push.remote })}.`] : [];
+  const held = push?.personalHeld?.reason === "unanswered" ? [formatPersonalHeld(push.personalHeld, push.personalVisibility)] : [];
+  const lines = [...branchLine === null ? [] : [branchLine], ...published, ...setAside, ...held];
   return lines.length === 0 ? null : lines.join(" ");
 }
 

@@ -67,10 +67,11 @@ and a save refuses other files there.
 
 Your personal records, including accepted `scratch/` files, are stored under your identity beside the project's state.
 A scratch edit becomes available to sync on another machine after the store accepts it through `arc save` and
-`arc sync` publishes it to the state remote. Anyone with read access to the designated state remote can read published
-personal records. In the default setup, state uses the code repository's remote, so a public code repository makes
-those records public. A separate state repository can be private even when the code repository is public. In local-only
-mode, ARC publishes no state. Keep secrets out of your personal workspace.
+`arc sync` publishes it to the state remote. An interactive `arc sync` asks before it first publishes your records to an
+address, and `arc store personal` shows or changes the answer. Anyone with read access to the designated state remote
+can read published personal records. In the default setup, state uses the code repository's remote, so a public code
+repository makes those records public. A separate state repository can be private even when the code repository is
+public. In local-only mode, ARC publishes no state. Keep secrets out of your personal workspace.
 
 ## Adding Team Members
 

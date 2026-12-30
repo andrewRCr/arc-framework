@@ -144,3 +144,14 @@ export function sameReference(left: RecordReference, right: RecordReference): bo
   }
   return left.key === right.key;
 }
+
+/**
+ * a map key two references share exactly when `sameReference` holds: it keeps exact key strings and gives a UID
+ * primary's two roles one key.
+ */
+export function logicalReferenceKey(reference: RecordReference): string {
+  const owner = reference.owner;
+  const primary = owner.type === "work-item" && owner.uid !== undefined && ["work-item/meta", "work-item/record"].includes(reference.kind);
+  return JSON.stringify([owner.type, "uid" in owner ? owner.uid ?? owner.name : owner.name,
+    primary ? "work-item/primary" : reference.kind, reference.key ?? null]);
+}

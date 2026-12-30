@@ -1,4 +1,5 @@
 /** Remote copies gather the publisher's complete state without adopting it locally. */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -35,7 +36,9 @@ async function copyFixture(layout: "default" | "separate" = "default") {
 it.each(["default", "separate"] as const)("copies unseen personal and history refs without local adoption in the %s layout", async layout => {
   const h = await copyFixture(layout);
   const personal = RecordReferenceSchema.parse({ kind: "personal/document", key: "unseen.md", owner: { type: "person", name: "beth" } });
-  const beth = createRefStore({ ...h.b.ports, identity: async () => SlugSchema.parse("beth") });
+  const bethPorts = { ...h.b.ports, identity: async () => SlugSchema.parse("beth") };
+  const beth = createRefStore(bethPorts);
+  expect(await runStorePersonal(bethPorts, { choice: "publish", to: h.origin })).toMatchObject({ status: "ok" });
   success(await beth.write({ action: "put", reference: personal, expected: null, content: "Unseen personal state.\n", provenance }));
   const created = success(await h.b.store.write({ action: "put", expected: null,
     reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "ended" } }),

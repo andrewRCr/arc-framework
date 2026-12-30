@@ -2,19 +2,25 @@
 import { stripVTControlCharacters } from "node:util";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { reportHandoffTripwires, type HandoffTripwireReport } from "../lib/handoff/tripwires.js";
+import { displayRemoteAddress } from "../lib/store/remote-address.js";
 import type { Store } from "../lib/store/contract.js";
 import { pullResultNotices, type PullResult } from "../lib/store/operational-sync.js";
 import { projectPull, pullSelectedStore } from "../lib/store/operational-sync-bindings.js";
 import { consumePull, pullDesignation, pullOutcomeNotices, renderExplained, uniquePullNotices } from "../lib/store/pull-consumption.js";
 import type { StoreRefusal, StoreResult } from "../lib/store/refusal.js";
-import type { PullNotice, PushResult } from "../lib/store/sync.js";
+import { formatPushDestination, type PullNotice, type PushResult } from "../lib/store/sync.js";
 import type { SyncOutput } from "../lib/sync-output.js";
 import { syncStoreDesignationSite } from "../prompts/sync-store-designation.js";
 import { offerStoreDesignation, type StoreDesignationPorts } from "./store-designation.js";
+import { formatPersonalHeld, type PersonalHeld, type UnansweredPersonalHold } from "../lib/store/personal-report.js";
+import { personalVisibility } from "../lib/store/personal-visibility.js";
+import { offerPersonalPublication, type SyncPersonalPorts } from "./sync-personal.js";
 import type { LegOutcomeRecord } from "./sync.js";
 
 /** the state leg's pull and push, with the notices their merges raised, when there are any */
-export interface StateLegOutcome { readonly pull: LegOutcomeRecord; readonly push: LegOutcomeRecord; readonly notices?: readonly PullNotice[] }
+export interface StateLegOutcome { readonly pull: LegOutcomeRecord; readonly push: StatePushRecord; readonly notices?: readonly PullNotice[] }
+
+interface StatePushRecord extends LegOutcomeRecord { personalHeld?: PersonalHeld; personalVisibility?: string }
 
 /** The leg's records, whether it failed, and the push's figures over their bounds, when any are. */
 export interface StateLegResult {
@@ -26,7 +32,7 @@ export interface StateLegResult {
 /** Pull and consume the store, ask for or report a remote's designation, then push and report the push's figures.
  * A stopping pull, a designation left unmade, or a failed push publishes no state, or none further, and fails the leg.
  */
-export async function runStateLeg(input: StateLegInput, ports: StoreDesignationPorts = {}): Promise<StateLegResult> {
+export async function runStateLeg(input: StateLegInput, ports: StoreDesignationPorts & SyncPersonalPorts = {}): Promise<StateLegResult> {
   const raised: PullNotice[] = [];
   const result = await pullThenPublish(input, ports, raised);
   const notices = uniquePullNotices(raised);
@@ -35,11 +41,13 @@ export async function runStateLeg(input: StateLegInput, ports: StoreDesignationP
 
 interface StateLegInput { readonly store: Store; readonly cwd: string; readonly context: InteractionContext; readonly output: SyncOutput }
 
-async function pullThenPublish(input: StateLegInput, ports: StoreDesignationPorts, raised: PullNotice[]): Promise<StateLegResult> {
+async function pullThenPublish(input: StateLegInput, ports: StoreDesignationPorts & SyncPersonalPorts, raised: PullNotice[]): Promise<StateLegResult> {
   const { output } = input;
-  let pulled: PullResult;
+  let pulled: PullResult, question: UnansweredPersonalHold | undefined;
+  const visibility = personalVisibility(ports.personalVisibilityRequest);
   try {
-    pulled = await pullSelectedStore(input.store);
+    pulled = await pullSelectedStore(input.store, undefined,
+      input.context.interaction === "allowed" ? held => { question = held; } : undefined);
   } catch (error) {
     return unpushed(operationError("pull", error, output), "pull-stopped");
   }
@@ -54,18 +62,22 @@ async function pullThenPublish(input: StateLegInput, ports: StoreDesignationPort
     return unpushed({ action: "pull", result: "failed", detail: consumed.reason }, "pull-stopped");
   }
   const pull = pullRecord(pulled);
-  if (designation !== undefined) {
-    const offered = await offerStoreDesignation(syncStoreDesignationSite, designation, input.cwd, input.context, ports);
-    if (offered.status !== "designated") {
-      const remedy = renderExplained([`Remote ${designation.remote} needs a store designation; no state was published.`], designation.remedy);
-      output.log.error(offered.status === "failed" ? `${offered.argv.join(" ")} ${offered.reason}. ${remedy}` : remedy);
-      return unpushed(pull, "designation-needed");
-    }
-  }
-  return publish(input.store, pull, output, raised);
+  if (designation && !await designateForSync(designation, input, ports)) return unpushed(pull, "designation-needed");
+  if (question) await offerPersonalPublication(question, input, visibility, ports);
+  return publish(input.store, pull, output, raised, visibility);
 }
 
-async function publish(store: Store, pull: LegOutcomeRecord, output: SyncOutput, raised: PullNotice[]): Promise<StateLegResult> {
+async function designateForSync(designation: NonNullable<ReturnType<typeof pullDesignation>>, input: StateLegInput,
+  ports: StoreDesignationPorts): Promise<boolean> {
+  const offered = await offerStoreDesignation(syncStoreDesignationSite, designation, input.cwd, input.context, ports);
+  if (offered.status === "designated") return true;
+  const remedy = renderExplained([`Remote ${designation.remote} needs a store designation; no state was published.`], designation.remedy);
+  input.output.log.error(offered.status === "failed" ? `${offered.argv.join(" ")} ${offered.reason}. ${remedy}` : remedy);
+  return false;
+}
+
+async function publish(store: Store, pull: LegOutcomeRecord, output: SyncOutput, raised: PullNotice[],
+  visibility: ReturnType<typeof personalVisibility>): Promise<StateLegResult> {
   let pushed: StoreResult<PushResult>;
   try {
     pushed = await store.push();
@@ -76,21 +88,30 @@ async function publish(store: Store, pull: LegOutcomeRecord, output: SyncOutput,
     raised.push(...pushed.result.pulls.flatMap(each => each.notices));
     for (const notice of pullOutcomeNotices(pushed.result.pulls)) output.log.warn(notice);
   }
-  const push = pushRecord(pushed);
+  const { destination, personalHeld } = pushed.status === "ok" ? pushed.result : {};
+  const push = { ...pushRecord(pushed), ...destination };
   const failed = push.result === "failed" || push.result === "blocked";
-  switch (push.result) {
-    case "failed": case "blocked": output.log.error(`State push ${push.result}: ${push.detail}`); break;
-    case "skipped": output.log.info("State push skipped because no state push remote is designated."); break;
-    case "success": output.log.info("State pushed."); break;
-    case "noop": output.log.info("State already current on its remote."); break;
-  }
+  reportPush(output, push);
   const tripwires = pushed.status === "ok" ? contention(pushed.result) : undefined;
   if (tripwires?.contention) output.log.warn(tripwires.contention.text);
-  return { state: { pull, push }, failed, ...(tripwires === undefined ? {} : { tripwires }) };
+  const access = personalHeld?.reason === "unanswered" ? await visibility(personalHeld.address) : undefined;
+  if (personalHeld?.reason === "unanswered") output.log.warn(formatPersonalHeld(personalHeld, access));
+  if (personalHeld?.reason === "keep") output.log.info(formatPersonalHeld(personalHeld));
+  return { state: { pull, push: { ...push, ...(personalHeld ? { personalHeld } : {}), ...(access ? { personalVisibility: access } : {}) } },
+    failed, ...(tripwires === undefined ? {} : { tripwires }) };
+}
+
+function reportPush(output: SyncOutput, push: LegOutcomeRecord): void {
+  if (push.remote && push.address) output.log.info(`State pushed to ${formatPushDestination({ ...push, remote: push.remote })}.`);
+  if (push.result === "failed" || push.result === "blocked") output.log.error(`State push${push.remote ? ` to ${push.remote}` : ""} ${push.result}: ${push.detail}`);
+  else if (push.result === "skipped") output.log.info("State push skipped because no state push remote is designated.");
+  else if (!push.address) output.log.info(push.remote
+    ? `No state changes to publish to ${push.remote}.` : push.result === "success" ? "State pushed." : "State already current on its remote.");
 }
 
 function operationError(action: "pull" | "push", error: unknown, output: SyncOutput): LegOutcomeRecord {
-  const message = error instanceof Error ? error.message : String(error);
+  const raw = error instanceof Error ? error.message : String(error);
+  const message = action === "push" ? displayRemoteAddress(raw) : raw;
   const detail = `${message} Resolve the reported store error, then retry with arc sync.`;
   output.log.error(`State ${action} failed: ${detail}`);
   return { action, result: "failed", detail };
@@ -114,7 +135,7 @@ function pushRecord(result: StoreResult<PushResult>): LegOutcomeRecord {
   for (const publish of result.result.publishes) {
     if (publish.status === "failed") return failedPush(publish.failure);
     // A conflict explains itself; a published or current family does not.
-    if ("condition" in publish) return { action: "push", result: "failed", detail: `${publish.condition} ${publish.remedy.text}` };
+    if ("condition" in publish) return { action: "push", result: "failed", detail: displayRemoteAddress(`${publish.condition} ${publish.remedy.text}`) };
   }
   return result.result.publishes.some(publish => publish.status === "pushed" || publish.status === "reconciled")
     ? { action: "push", result: "success" } : { action: "push", result: "noop" };
@@ -129,7 +150,7 @@ function stoppedPushRecord(result: PushResult): LegOutcomeRecord | undefined {
       detail: renderExplained([`Remote ${designation.remote} needs a store designation.`], designation.remedy) };
   }
   if ((observed.status === "unreachable" || observed.status === "incomplete") && consumePull(observed).kind === "stop") {
-    return { action: "push", result: "failed", detail: renderExplained([observed.condition], observed.remedy) };
+    return { action: "push", result: "failed", detail: displayRemoteAddress(renderExplained([observed.condition], observed.remedy)) };
   }
   if (result.states.some(state => state.status === "no-remote")) {
     return { action: "push", result: "skipped", detail: "no-remote" };
@@ -140,7 +161,7 @@ function stoppedPushRecord(result: PushResult): LegOutcomeRecord | undefined {
 function failedPush(failure: StoreRefusal): LegOutcomeRecord {
   const parts = [failure.condition];
   if ("message" in failure && failure.message !== failure.condition) parts.push(failure.message);
-  const detail = stripVTControlCharacters(renderExplained(parts, failure.remedy)).replace(/(?![\n\t])\p{Cc}/gu, "");
+  const detail = displayRemoteAddress(stripVTControlCharacters(renderExplained(parts, failure.remedy))).replace(/(?![\n\t])\p{Cc}/gu, "");
   return { action: "push", result: "failed", detail };
 }
 

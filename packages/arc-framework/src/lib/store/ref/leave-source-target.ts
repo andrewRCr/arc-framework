@@ -1,6 +1,6 @@
 /** Select a source departure from local configuration and acquire only its retained local view. */
 import type { RefBackendContext } from "./context.js";
-import type { LeaveSourceMoveRecord } from "./migrate-record.js";
+import type { LeaveSourceMoveRecord, MoveTransports } from "./migrate-record.js";
 import { ambiguousDesignation, readRefDesignation } from "./designation.js";
 import { captureLiteralMoveRemote, captureMoveRemote, sharesMoveUrl, resolveBackingTarget } from "./migrate-remote-target.js";
 import { readRefRepository } from "./repository.js";
@@ -17,8 +17,8 @@ export interface LeaveSourceView {
   forwarding: ForwardingRecord | null;
 }
 
-/** No transport to the departed source occurs while selecting or acquiring this view. */
-export async function resolveLeaveSource(context: RefBackendContext, code: RefBackendContext, to?: string): Promise<LeaveSourceView> {
+/** resolve the departure destination and layout from local configuration */
+export async function resolveLeaveSource(context: RefBackendContext, code: RefBackendContext, to?: string): Promise<MoveTransports> {
   const designation = await unambiguousLeaveDesignation(context);
   const pushes = designation.codeRemotes.filter(remote => remote.name !== "backing" && remote.role === "push");
   const old = designation.backing ?? (pushes.length === 1 ? pushes[0] : undefined);
@@ -35,6 +35,14 @@ export async function resolveLeaveSource(context: RefBackendContext, code: RefBa
   const destination = candidate ? await captureMoveRemote(context, code, candidate)
     : await captureLiteralMoveRemote(code, target);
   if (sharesMoveUrl(destination, source)) throw leaveSourceInvalid("The destination URL is the old source's URL; choose a different remote with --to.");
+  const physical = await readRefRepository(context);
+  return { source, destination, sourceLayout: physical.repository?.gitDir ? "separate" : "default",
+    destinationLayout: publisherLayout(destination, designation.codeRemote) };
+}
+
+/** acquire only the retained view of the source selected for departure */
+export async function readLeaveSourceView(context: RefBackendContext, code: RefBackendContext, transports: MoveTransports): Promise<LeaveSourceView> {
+  const { source } = transports;
   const physical = await readRefRepository(context), root = `refs/arc-remotes/${source.name}/`;
   const tracking = await readSyncRefs(physical, root), local = await readSyncRefs(physical, "refs/arc/project/registry");
   const heads = await captureMoveHeads(code, source);
@@ -44,9 +52,7 @@ export async function resolveLeaveSource(context: RefBackendContext, code: RefBa
   const forwarding = await readForwardingRecord(code, forwardingTip, source.name);
   if (forwarding.status === "refused") throw new MigrationRefusal(forwarding.refusal);
   incoming.delete(FORWARDING_REF);
-  return { incoming, local, heads, forwarding: forwarding.result, record: { kind: "leave-source", source, destination,
-    sourceLayout: physical.repository?.gitDir ? "separate" : "default",
-    destinationLayout: publisherLayout(destination, designation.codeRemote), ...forwardingTip ? { forwardingTip } : {} } };
+  return { incoming, local, heads, forwarding: forwarding.result, record: { kind: "leave-source", ...transports, ...forwardingTip ? { forwardingTip } : {} } };
 }
 
 async function unambiguousLeaveDesignation(context: RefBackendContext) {

@@ -5,17 +5,25 @@ import type { PullResult as StorePullResult, SyncState } from "./sync.js";
 import type { Remedy } from "./refusal.js";
 import { HistoryRefSchema } from "./refusal.js";
 import { StoreRefusalError } from "./refusal-error.js";
+import { comparedPersonalPublication } from "./personal-comparison.js";
+import type { UnansweredPersonalHold } from "./personal-report.js";
 
 interface Issue { condition: string; remedy: Remedy }
 type ReportedState = Exclude<SyncState, { status: "no-remote" }>;
 const projectedPulls = new WeakMap<StorePullResult, PullResult>();
 
 /** Pull through the exact selected store, forwarding only the history names the caller supplied. */
-export async function pullSelectedStore(store: Pick<Store, "pull">, refs?: readonly string[]): Promise<PullResult> {
-  const pulled = await store.pull(refs === undefined ? undefined : { history: refs.map(ref => HistoryRefSchema.parse(ref)) });
+export async function pullSelectedStore(store: Pick<Store, "pull">, refs?: readonly string[],
+  onPersonal?: (held: UnansweredPersonalHold) => void): Promise<PullResult> {
+  const pulled = await store.pull(refs === undefined && !onPersonal ? undefined : {
+    ...(refs === undefined ? {} : { history: refs.map(ref => HistoryRefSchema.parse(ref)) }),
+    ...(onPersonal ? { personalQuestion: true } : {}),
+  });
   if (pulled.status === "refused" && pulled.refusal.code === "store-moved") throw new StoreRefusalError(pulled.refusal, true);
   if (pulled.status === "refused") return { status: pulled.refusal.code === "unreachable" ? "unreachable" : "incomplete",
     condition: pulled.refusal.condition, remedy: pulled.refusal.remedy };
+  const question = onPersonal ? comparedPersonalPublication(pulled.result) : undefined;
+  if (question) onPersonal?.(question);
   return projectPull(pulled.result);
 }
 

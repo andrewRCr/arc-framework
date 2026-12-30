@@ -1,5 +1,6 @@
 /** Explicit remote role settings through the ref-store command entry. */
 
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -123,7 +124,7 @@ it("keeps another check's advanced temporary tip while refusing the project its 
 it("repoints backing push without altering code configuration or local records", async () => {
   const h = await refSyncFixture("separate"), destination = await refSyncFixture();
   const config = (await h.a.exec("git", ["config", "--null", "--list", "--local"])).stdout;
-  const moved = (await invokeStoreRemote(["backing", "push", "--json"], { cwd: h.a.root,
+  const moved = (await invokeStoreRemote(["backing", "push", "--personal", "publish", "--json"], { cwd: h.a.root,
     ports: { ...h.a.ports, backingRepository: async () => destination.origin } })).result;
   expect(moved).toMatchObject({ status: "ok", result: { remotes: expect.arrayContaining([
     { name: "backing", role: "push", url: destination.origin, repository: "backing" },
@@ -215,6 +216,7 @@ it.each(["fetch-and-push", "pushurl", "backing-off"] as const)("designates a for
   expect(set).toMatchObject({ status: "ok", result: { layout: "separate" } });
   expect(success(await h.a.store.pull()).pulls).toContainEqual(expect.objectContaining({ remote: "upstream", role: "state", status: "pulled" }));
   expect(success(await h.a.store.read({ reference: made.reference })).content).toBe("# Project Inbox\n");
+  expect(await runStorePersonal(h.a.ports, { choice: "publish", to: target })).toMatchObject({ status: "ok" });
   const pushed = success(await h.a.store.push({ carry: { ref: carriedBranch } }));
   expect(pushed.carry).toMatchObject({ status: "pushed" });
   expect(pushed.publishes).toContainEqual(expect.objectContaining({ status: "pushed", families: ["personal"] }));
@@ -312,7 +314,7 @@ it.each(["off", "read", "undesignated", "absent"] as const)("asks before publish
   const before = (await h.a.git(["config", "--null", "--list", "--local"])).stdout;
   const requested = await runStoreRemote(ports, { remote: "origin", role: "push" });
   expect(requested).toMatchObject({ status: "confirmation-needed", repository: h.origin,
-    condition: expect.stringContaining("everything"), remedy: { text: expect.stringContaining("--own-state"),
+    condition: expect.stringContaining("project state pulled from that repository"), remedy: { text: expect.stringContaining("--own-state"),
       argv: ["arc", "store", "remote", "origin", "push", "--own-state"] } });
   if (requested.status !== "confirmation-needed") throw new Error("Publication confirmation missing");
   expect(requested.remedy.text).toContain("arc store remote backing push");
@@ -392,10 +394,11 @@ it.each(["default", "separate"] as const)("refuses a second push designation wit
   const target = layout === "default" ? "other" : "origin";
   const other = layout === "default" ? "origin" : "backing";
   const result = await runStoreRemote(h.a.ports, { remote: target, role: "push" });
+  const move = `Run arc store migrate --to ${target} to move state and its designation.`;
+  const remedy = layout === "default" ? move
+    : `${move} If the backing repository is gone and ${target} holds the project's state, run arc store migrate --leave-source --to ${target}.`;
   expect(result).toMatchObject({ status: "refused", refusal: { code: "role-conflict", class: "recoverable",
-    condition: expect.stringContaining(other), remedy: { text: expect.stringContaining(`arc store migrate --to ${target}`) } } });
-  if (result.status !== "refused" || !("remedy" in result.refusal)) throw new Error("Role conflict missing");
-  expect(result.refusal.remedy.text).toContain(`arc store remote ${other} off`);
+    condition: `${other} is the configured state publisher.`, remedy: { text: remedy } } });
   expect((await h.a.exec("git", ["config", "--null", "--list", "--local"])).stdout).toBe(codeConfig);
   expect((await h.a.git(["config", "--null", "--list", "--local"])).stdout).toBe(storeConfig);
   expect((await runStoreRemote(h.a.ports, { remote: other, role: "off" })).status).toBe("ok");
@@ -424,9 +427,7 @@ it("names leaving a gone backing repository for a code remote that holds the pro
   const refused = await runStoreRemote(h.a.ports, { remote: "origin", role: "push" });
   expect(refused).toMatchObject({ status: "refused", refusal: { code: "role-conflict", condition: expect.stringContaining("backing"),
     remedy: { argv: ["arc", "store", "migrate", "--to", "origin"] } } });
-  for (const route of ["arc store migrate --leave-source --to origin", "arc store remote backing off"]) {
-    expect(refused).toMatchObject({ refusal: { remedy: { text: expect.stringContaining(route) } } });
-  }
+  expect(refused).toMatchObject({ refusal: { remedy: { text: "Run arc store migrate --to origin to move state and its designation. If the backing repository is gone and origin holds the project's state, run arc store migrate --leave-source --to origin." } } });
 });
 
 it.each([{ remote: "origin" }, { role: "push" as const }, { remote: "", role: "push" as const }])("refuses the incomplete or invalid setting %j as invalid input naming the remote command", async (input) => {

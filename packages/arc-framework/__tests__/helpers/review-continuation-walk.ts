@@ -122,6 +122,11 @@ export function continuationWalk(input: { cli: Cli; git(args: string[]): Promise
     : value === "<body-file>" ? input.files.body : value);
   const record = (verb: string, ran: { exitCode: number; stdout: string; stderr: string }, exit?: number): Printed => {
     const result = readResult(ran, exit) as Printed;
+    // an Errand's close prints a terminal result, which names an outcome and has no reading of this kind
+    if (verb === "errand close") {
+      arms.push(`${verb} ${String(result.outcome)}`);
+      return result;
+    }
     // the reading the command prints without the flag is rendered from this same result
     const { stream, text } = readCommandResult(result);
     const rendered = { exitCode: ran.exitCode, stdout: stream === "stdout" ? `${text}\n` : "",

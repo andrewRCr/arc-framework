@@ -66,7 +66,7 @@ export async function runReachSuites(input: Pick<ReachCheckInput, "checkoutRoot"
       if (held.length === 0) return;
     }
     executionOwnsController = true;
-    await executeVitestSelection(discovered, { cwd: input.packageRoot, env: input.env, tier: "store",
+    await executeVitestSelection(discovered, { cwd: input.packageRoot, env: input.env, tier: input.declaration.tier,
       packageRoot: input.packageRoot });
   } finally {
     if (!executionOwnsController) await closeVitestController(discovered.controller);
@@ -74,14 +74,15 @@ export async function runReachSuites(input: Pick<ReachCheckInput, "checkoutRoot"
 }
 
 /**
- * Discover selected suites in the store tier's projects, configured by the forwarded arguments.
+ * Discover selected suites in the projects of the declaration's tier, configured by the forwarded arguments.
  * @param input - Repository root, declaration, and forwarded arguments
  * @param suites - Repository-relative selected suites
  * @returns The controller and its selection, every selected suite in it
  */
 export async function discoverReachSuites(input: Pick<ReachCheckInput, "checkoutRoot" | "declaration" | "arguments">,
   suites: readonly string[]): Promise<VitestSelection> {
-  const { filter, options } = parseCLI(["vitest", "run", ...localVitestTierArguments("store"), ...input.arguments]);
+  const { filter, options } = parseCLI(["vitest", "run", ...localVitestTierArguments(input.declaration.tier),
+    ...input.arguments]);
   // Vitest refuses more shards than files; a small selection leaves some shards nothing, and those pass on their report.
   const configured = options.shard === undefined ? options : { ...options, passWithNoTests: true };
   const wanted = new Set(suites.map(suite => resolve(input.checkoutRoot, suite)));

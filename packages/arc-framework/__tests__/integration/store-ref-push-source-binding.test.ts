@@ -1,4 +1,5 @@
 /** Accepted publication belongs to its actual receiver across later source and layout changes. */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { join } from "node:path";
 import { readFile, writeFile } from "node:fs/promises";
 import { expect, it } from "vitest";
@@ -123,6 +124,7 @@ it("publishes to a relative URL matching a code remote's name from the separate 
   const ref = "refs/arc/user/andrew/personal", accepted = await tip(h.a, ref);
   // Git itself admits this literal relative operand in the actual physical repository before the public push.
   expect((await h.a.git(["push", "--dry-run", "--porcelain", "--", "upstream", `${ref}:${ref}`])).stdout).toContain(`${ref}:${ref}`);
+  expect(await runStorePersonal(h.a.ports, { choice: "publish", to: receiver })).toMatchObject({ status: "ok" });
   const result = success(await h.a.store.push());
   expect(result.publishes).toContainEqual(expect.objectContaining({ status: "pushed", families: ["personal"] }));
   expect((await h.a.exec("git", [`--git-dir=${receiver}`, "rev-parse", ref])).stdout.trim()).toBe(accepted);
@@ -270,7 +272,7 @@ it.each(["layout", "refs/arc/tmp/seen/backing"] as const)("names genuinely accep
         ...lock === "layout" ? {} : { cause: "timeout" }, condition: expect.stringContaining(h.ref) },
     });
     if (result.status === "refused") {
-      expect(result.refusal.condition).toMatch(/accepted/iu);
+      expect(result.refusal.condition).toMatch(/^Remote backing: .*accepted/isu);
       expect(result.refusal.condition).not.toMatch(/unpublished|remain local/iu);
       expect(result.refusal.remedy.text).toMatch(/retry/iu);
     }

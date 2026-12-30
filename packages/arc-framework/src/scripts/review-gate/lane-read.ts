@@ -21,7 +21,7 @@ export function projectLaneRejections(input: LaneHistoryInput) {
     ?? progress.flatMap(owner => owner.attempts.map(attempt => attempt.attemptId)));
   const dispositions = input.dispositions.filter(record => producers.has(record.operationId));
   const rejections: ReviewLaneRejection[] = dispositions.flatMap(record => currentApprovedDispositionNode(record).approvedDisposition
-    .dispositionSet.findings.filter(finding => finding.disposition === "reject").map(finding => ({ lane: "standard" as const,
+    .dispositionSet.findings.filter(finding => finding.disposition === "reject").map(finding => ({ lane: "standard" as const, producerId: record.operationId,
       findingId: finding.findingId, locus: finding.locus, reason: finding.rationale, sourceVerification: finding.sourceVerification,
       ...(finding.title === undefined ? {} : { title: finding.title }) })));
   return { progress, dispositions, rejections };

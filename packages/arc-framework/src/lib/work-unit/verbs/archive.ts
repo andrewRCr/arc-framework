@@ -35,6 +35,7 @@
 import { usesOffBranchState } from "../../store/lifecycle-write.js";
 import { runStoreArchive } from "./archive-store.js";
 import { archivePrUrlWarnings, PR_URL_PLACEHOLDER, resolveArchiveFinalizeFacts } from "./archive-finalize.js";
+import type { PersonalVisibilityRequest } from "../../store/personal-visibility.js";
 import type { StoreRefusal, Remedy } from "../../store/refusal.js";
 import type { OwnerIdentity } from "../../store/identity.js";
 import type { SpineRemedy } from "../../../scripts/integration/spine-refusal.js";
@@ -72,6 +73,8 @@ export interface ArchiveContext {
   fs: CompletedIndexFs;
   /** Reference clock — the quarter grouping comes from `clock()`. */
   clock: Clock;
+  /** request port for the archive publication notice */
+  personalVisibilityRequest?: PersonalVisibilityRequest;
 }
 
 /** The operational inputs an `archive` supplies. */
@@ -119,6 +122,7 @@ export type ArchiveResult =
       nestedParentSwept: string | null;
       /** Non-fatal advisories (e.g. the absent-`--pr-url` backfill notice). */
       warnings: string[];
+      published?: string;
       /** Retry for workspace cleanup after the archived records have persisted. */
       continuation?: { kind: "user-close"; argv: ["arc", "user", "close", string]; reason: string };
 

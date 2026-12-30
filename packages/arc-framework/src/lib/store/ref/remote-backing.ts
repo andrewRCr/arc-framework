@@ -13,10 +13,11 @@ import { checkRemoteProject } from "./remote-project.js";
 import { leaveRefSource } from "./leave-source.js";
 import { withRefFetchKeepers } from "./fetch-seen.js";
 import { repointBackingRemote } from "./backing-configuration.js";
+import type { PersonalMoveAuthority } from "../personal-move.js";
 
 /** Check the pointer, physical layout and project before installing or changing backing. */
 export async function setRefBacking(context: RefBackendContext, store: Store, designation: RefDesignation,
-  role: "push" | "read" | "off"): Promise<StoreCommandResult<MigrateReport | null>> {
+  role: "push" | "read" | "off", personal?: PersonalMoveAuthority): Promise<StoreCommandResult<MigrateReport | null>> {
   const pointer = await context.backingRepository();
   const configured = refDesignationStop(designation);
   if (configured?.status === "move-incomplete") return heldStateRefusal(configured.condition, configured.remedy);
@@ -29,13 +30,16 @@ export async function setRefBacking(context: RefBackendContext, store: Store, de
   if (!pointer && (!designation.backing || role === "push")) return noBackingPointer(context);
   const url = pointer ?? designation.backing?.url;
   if (!url) throw new Error("An admitted backing setting has no URL");
+  if (pointer && designation.backing && designation.backing.url !== pointer && role === "push") return leaveRefSource(context, store, {}, undefined, {
+    authority: personal,
+    check: async target => checkRemoteProject(context, { name: "backing", url: target, repository: "backing" }, await readRefDesignation(context)),
+    readRemedy: { text: `Repair access to backing (${url}), then retry arc store remote backing push.`,
+      argv: ["arc", "store", "remote", "backing", "push"] },
+  });
   if (role === "push") {
     const refused = await checkRemoteProject(context, { name: "backing", url, repository: "backing" }, designation);
     if (refused) return refused;
   }
-  if (pointer && designation.backing && designation.backing.url !== pointer && role === "push") return leaveRefSource(context, store, {}, undefined, {
-    text: `Repair access to backing (${url}), then retry arc store remote backing push.`, argv: ["arc", "store", "remote", "backing", "push"],
-  });
   return await applyBackingSetting(context, pointer, url, role) ?? { status: "ok", result: null };
 }
 
@@ -43,9 +47,10 @@ type BackingRefusal = Extract<StoreCommandResult<null>, { status: "refused" }>;
 
 function publisherRefusal(publisher: RefRemoteDesignation, pointer: string | null): BackingRefusal {
   return { status: "refused", refusal: { code: "role-conflict", class: "recoverable",
-    condition: `${publisher.name} already carries push; backing needs a state move.`,
-    remedy: { text: `Run arc store migrate --to ${pointer ?? "<URL>"} to move state and its designation.`,
-      ...pointer ? { argv: ["arc", "store", "migrate", "--to", pointer] } : {} } } };
+    condition: `${publisher.name} is the configured state publisher.`,
+    remedy: pointer
+      ? { text: "Run arc store migrate --to backing to move state and its designation.", argv: ["arc", "store", "migrate", "--to", "backing"] }
+      : { text: "Set storage.backing_repository to the intended state repository, then run arc store migrate --to backing." } } };
 }
 
 function heldStateRefusal(condition = "State remains in the code repository's refs; backing requires the separate store.", remedy: Remedy = layoutRecoveryRemedy()): BackingRefusal {

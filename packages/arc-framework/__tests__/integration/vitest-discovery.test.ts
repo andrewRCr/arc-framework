@@ -1,7 +1,8 @@
 /** Native discovery precedes admission and retains the controller closing boundary. */
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { makeVitestControllerFixture, runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
@@ -79,3 +80,29 @@ it("keeps mixed discovery heavy when native pre-parsing is disabled", async () =
     expect(events).toContain("closed");
   } finally { await removeGitBackedDir(fixture.root); }
 }, nestedRunLimit(30_000));
+
+it("leaves out of a run only what that run excludes, whatever ran before it in the process", async () => {
+  const script = `
+import { basename } from "node:path";
+import { parseCLI } from "vitest/node";
+import { localVitestTierArguments, localVitestTierRunArguments } from "./src/lib/local-vitest-runner.ts";
+import { closeVitestController } from "./src/lib/vitest-closing.ts";
+import { discoverVitestSelection } from "./src/lib/vitest-discovery.ts";
+const whole = localVitestTierArguments("e2e");
+const found = [];
+for (const selectors of [whole, await localVitestTierRunArguments(process.cwd(), "e2e", {}), whole]) {
+  const { filter, options } = parseCLI(["vitest", "run", ...selectors]);
+  const { controller, specifications } = await discoverVitestSelection(filter, options);
+  found.push(specifications.filter(({ moduleId }) => basename(moduleId).startsWith("landing-review-")).length);
+  await closeVitestController(controller);
+}
+console.log("FOUND:" + JSON.stringify(found));
+`;
+  const result = await execaWithTimeLimit(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script],
+    { cwd: resolve(import.meta.dirname, "../.."), reject: false, timeout: 60_000 });
+  expect(result.exitCode, result.stderr).toBe(0);
+  const [first, excluded, last] = JSON.parse(/^FOUND:(.*)$/mu.exec(result.stdout)?.[1] ?? "[]") as number[];
+  expect(first).toBeGreaterThan(0);
+  expect(excluded).toBe(0);
+  expect(last).toBe(first);
+}, nestedRunLimit(60_000));

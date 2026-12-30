@@ -24,7 +24,7 @@ it("returns a Candidate's rejection reason and verification status from its lane
     nextPassContext: { completePasses: 1, convergence: "pending", responseDue: true, incremental: null }, target: delta.target, sources: ["delegated-agent"], ceiling: 4,
     exec: async () => { throw new Error("Git unavailable"); } });
   expect(result).toMatchObject({ state: "ready", payload: { lineage: delta.lineage,
-    rejections: [{ lane: "standard", findingId: "finding-1", locus: "src/example.ts:1",
+    rejections: [{ lane: "standard", producerId: delta.operationId, findingId: "finding-1", locus: "src/example.ts:1",
       sourceVerification: "not-supported", reason: "The source check established this disposition." }],
     facts: { completePasses: 1 }, nextLooks: { state: "enabled", incremental: null, completePass: "admitted", responseDue: true, refusal: null } } });
   expect({ progress, record }).toEqual(before);

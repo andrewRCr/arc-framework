@@ -9,7 +9,7 @@ import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launc
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js";
 import type { ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
-import type { CriteriaResponseProposal } from "../core/adversarial-record-schema.js";
+import { criteriaPassDispositions, type CriteriaResponseProposal } from "../core/adversarial-record-schema.js";
 import type { AcceptedStopOffer } from "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import type { OfferedReviewStop, ResponseStopPreview } from "../core/review-stop-command-schema.js";
 import type { ResponseStopFacts } from "./response-report.js";
@@ -91,7 +91,7 @@ export function bindResponseStopPreview({ offer, criteriaFixFindingIds }: Respon
 
 /** identify the criteria repairs proposed for release or stop coverage */
 export function proposedCriteriaFixIds(criteria: CriteriaResponseProposal | undefined): string[] {
-  return (criteria?.dispositions ?? []).filter(finding => finding.action === "fix").map(finding => finding.findingId);
+  return (criteria?.findings ?? []).filter(finding => finding.disposition === "fix").map(finding => finding.findingId);
 }
 
 /** the launch of a local read whose criteria read is not yet recorded, which the response to its findings answers too */
@@ -153,7 +153,7 @@ Pick<RespondCommandDependencies, "readLaunchConclusion" | "readProposalCriteriaL
     },
     recordProposalCriteria: async (criteria, { approvedBy, approvedAt }) => (await recordApprovedAdversarialPass({
       schemaVersion: 1, activity: "criteria", workUnit: owner.name, launchId: criteria.launchId,
-      ...criteria.record, dispositions: criteria.dispositions, approvedBy, approvedAt,
+      ...criteria.record, dispositions: criteriaPassDispositions(criteria), approvedBy, approvedAt,
     }, input)).payload,
     readProposalAmendment: async (result, launchId) => {
       const launch = (await readReviewLaunch(input.store, owner, launchId))?.value;

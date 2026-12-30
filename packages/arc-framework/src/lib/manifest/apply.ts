@@ -15,6 +15,7 @@ import { UserFacingError } from "../errors.js";
 
 import type { FileChangePlan, PlannedMerge } from "./plan.js";
 import { hashContent } from "./hash.js";
+import { findRecordedText, previousTextKey, toLf } from "./recorded-text.js";
 import { mergeFileContents } from "./merge.js";
 import type { FileMergeFn } from "./merge.js";
 import { ensureDir } from "../template/index.js";
@@ -65,7 +66,7 @@ export interface ApplyResult {
   skipped: number;
   /** new manifest file entries (keyed by output path) */
   newManifestFiles: Record<string, FileEntry>;
-  /** new pristine store (keyed by output path) */
+  /** new pristine store (keyed by output path), with the text each Configurable file's last change replaced */
   newPristineStore: Record<string, string>;
 }
 
@@ -246,6 +247,16 @@ function buildEntry(classification: Classification, content: string): FileEntry 
   return entry;
 }
 
+/** record the package's text as what a Configurable file now starts from, keeping the text it replaces */
+function recordInstalledText(entry: PlannedMerge, updated: string, oldManifest: Manifest, result: ApplyResult): void {
+  const { outputPath, classification, pristineContent, previousContent } = entry;
+  const replaced = findRecordedText([pristineContent, previousContent], oldManifest.files[outputPath]?.pristine_hash);
+  const previous = replaced === undefined || replaced === updated ? previousContent : replaced;
+  result.newPristineStore[outputPath] = updated;
+  if (previous !== undefined && previous !== updated) result.newPristineStore[previousTextKey(outputPath)] = previous;
+  result.newManifestFiles[outputPath] = buildEntry(classification, updated);
+}
+
 async function applyMerge(entry: PlannedMerge, context: {
   updated: string;
   configurableCopy: string | undefined;
@@ -287,8 +298,7 @@ async function applyMerge(entry: PlannedMerge, context: {
   if (configurableCopy === undefined) {
     await ensureDir(dirname(currentPath), io.mkdir);
     await io.writeFile(currentPath, updated);
-    result.newPristineStore[entry.outputPath] = updated;
-    result.newManifestFiles[entry.outputPath] = buildEntry(entry.classification, updated);
+    recordInstalledText(entry, updated, oldManifest, result);
     result.updated++;
     return;
   }
@@ -297,7 +307,7 @@ async function applyMerge(entry: PlannedMerge, context: {
 
   // with no stored baseline, the update stands in as the base, so the merge keeps the local content
   const effectiveBase = entry.pristineContent ?? updated;
-  const keptLocal = entry.pristineContent === undefined && current !== updated;
+  const keptLocal = entry.pristineContent === undefined && toLf(current) !== toLf(updated);
 
   const merged = await mergeFileContents(mergeFn, current, effectiveBase, updated);
 
@@ -312,14 +322,8 @@ async function applyMerge(entry: PlannedMerge, context: {
     result.pristineRebuilt.push(entry.outputPath);
   }
 
-  if (merged.status !== "conflict") {
-    result.newPristineStore[entry.outputPath] = updated;
-    result.newManifestFiles[entry.outputPath] = buildEntry(entry.classification, updated);
-  } else {
-    result.newPristineStore[entry.outputPath] = effectiveBase;
-    const existing = oldManifest.files[entry.outputPath];
-    result.newManifestFiles[entry.outputPath] = existing ?? buildEntry(entry.classification, effectiveBase);
-  }
+  // a conflicted file holds both versions, so whatever the project settles on starts from the new one
+  recordInstalledText(entry, updated, oldManifest, result);
 
   switch (merged.status) {
     case "clean":

@@ -32,10 +32,10 @@ const REFERENCES = [
 
 // Dormant in-repo arms still emit these commands. Remove each entry with its arm.
 const DORMANT_EMITTED_COMMANDS = [
-  "handlers/lifecycle.ts:1537: arc user close",
+  "handlers/lifecycle.ts:1538: arc user close",
   "lib/user-surface-migration.ts:111: arc user status",
   "lib/work-unit/lifecycle-executor.ts:778: arc user close",
-  "lib/work-unit/verbs/archive.ts:251: arc user close",
+  "lib/work-unit/verbs/archive.ts:255: arc user close",
 ];
 
 const BOUNDARY_ACTION_SOURCE = "scripts/review-gate/policy/integration-boundary-locus-shared.ts";
@@ -251,7 +251,7 @@ describe("documented command surface", () => {
   it.each(REFERENCES)("keeps obsolete notes policy out of the $label store guidance", async ({ path }) => {
     const content = await readFile(path, "utf8");
     const portability = referenceSection(content, "Session State Portability");
-    expect(portability).toMatch(/`arc sync` publishes them/u);
+    expect(portability).toMatch(/`arc sync` asks before it first publishes them/u);
     const remoteAccess = referenceSection(content, "Command Prerequisites and Remote Access");
     expect(remoteAccess).toContain("passive code-head evidence");
     expect(`${remoteAccess}\n${portability}`).not.toMatch(/\[Session Operations\s+Strategy\]|\]\[session-ops\]/iu);

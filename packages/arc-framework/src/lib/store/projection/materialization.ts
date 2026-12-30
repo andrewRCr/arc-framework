@@ -1,7 +1,7 @@
 /** Materialize stored records under one target worktree's projection lease. */
 import { observeMaterialization } from "./materialization-observation.js";
 import { recordProjectionSweep } from "./end-work.js";
-import { projectionTimingNow, recordProjectionTiming, reportProjectionTripwires } from "./timings.js";
+import { projectionTimingNow, recordProjectionTiming } from "./timings.js";
 import { prepareMaterializationSelection, refreshMaterializationLinks } from "./materialization-selection.js";
 import { projectionSettings } from "./settings.js";
 import { dirname, join } from "node:path";
@@ -154,7 +154,6 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
     index: materializationTimings(input, { ...index, state: !input.onlyDeleted && whole && !unlaid
       && projectionArrivalsInstalled(index, arrivals) ? input.version : input.index?.state ?? null }, startedAt),
     checkpoint: root.context.checkpoint });
-  reportProjectionTripwires(root, index);
   if (input.index === null) reportRebuildMarks(root, index);
   await refreshMaterializationLinks(root, selection.links);
   root.ready = true;

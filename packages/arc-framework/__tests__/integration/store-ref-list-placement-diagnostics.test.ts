@@ -51,7 +51,7 @@ it.each(["malformed", "unknown-format-version"] as const)("reports excluded cont
   await expectDiagnostic(f, { family: "work-item", kind: "work-item/meta" }, defect === "malformed"
     ? { kind: defect, key, condition: "Expected the valid test machine-record JSON format.", remedy: repair(key) }
     : { kind: defect, key, condition: "Stored format version is newer than this build supports.",
-      remedy: { text: "Return to the merge base or rebuild with support for this format version." } });
+      remedy: { text: `If a newer ARC build wrote ${key}, update this checkout's ARC CLI and retry. If the record is damaged, restore a valid version and retry.` } });
 });
 
 it("reports an excluded conflict that names another owner", async () => {

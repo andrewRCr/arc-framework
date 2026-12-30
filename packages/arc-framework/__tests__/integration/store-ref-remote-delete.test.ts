@@ -1,4 +1,5 @@
 /** Licensed delete rounds leave the departed receiver with its forwarding record alone. */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { describe, expect, it } from "vitest";
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -27,6 +28,7 @@ it.each(directions)("finishes the move from $source to $destination with only it
   expect(forwardRegistry).not.toBe("");
   await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "merge-base", "--is-ancestor", forwardRegistry, "refs/arc/project/registry"]);
   expect(success(await h.store.pull()).states).toEqual([]);
+  expect(await runStorePersonal(h.ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
   expect(success(await h.store.push()).states).toEqual([]);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout).toContain("Pending local state.");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
@@ -36,7 +38,9 @@ it("keeps both receivers untouched until a follower restores the move, then re-c
   const h = await switchFixture();
   success(await h.b.store.pull());
   const writer = await createRemoteMover(h, h.origin, "unseen-publisher");
-  const beth = createRefStore({ ...writer.ports, identity: async () => SlugSchema.parse("beth") });
+  const bethPorts = { ...writer.ports, identity: async () => SlugSchema.parse("beth") };
+  const beth = createRefStore(bethPorts);
+  expect(await runStorePersonal(bethPorts, { choice: "publish", to: h.origin })).toMatchObject({ status: "ok" });
   const unseen = RecordReferenceSchema.parse({ ...personal, owner: { type: "person", name: "beth" }, key: "unseen.md" });
   success(await beth.write({ action: "put", reference: unseen, expected: null, content: "Beth's only published copy.\n", provenance }));
   success(await beth.push());
@@ -79,6 +83,7 @@ it("keeps both receivers untouched until a follower restores the move, then re-c
   expect(await invokeStoreMigrate([], followerPorts)).toMatchObject({ status: "refused", refusal: { code: "move-unfinished" } });
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(source);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout).toBe("");
+  expect(await runStorePersonal(followerPorts, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
   expect(success(await follower.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", "refs/arc/user/beth/", "refs/arc/history/"])).stdout).toBe("");
   expect((await invokeStoreMigrate([], followerPorts)).status).toBe("ok");
@@ -292,6 +297,7 @@ it("merges a re-copy onto a changed destination, retries its lease, and preserve
     registry: { ...registry, "personal/document": { ...registry["personal/document"], check } }, migrateStep: async step => {
       if (step === "remote.switched") {
         await landPreparedOldPush(h, before, after);
+        expect(await runStorePersonal(h.ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
         success(await h.store.write({ action: "put", reference: destination, expected: null, content: "Destination since copy.\n", provenance }));
         success(await h.store.push());
       }
@@ -353,6 +359,7 @@ it("retains the source when corrupt metadata prevents a complete re-copy and res
   let broken = "", destination = "";
   const refused = await invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
     if (step !== "remote.switched") return;
+    expect(await runStorePersonal(h.ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
     success(await h.store.push());
     expect(good.filter(entry => /(^|\/)metadata-/u.test(entry.path))).toHaveLength(1);
     const entries: PlantTreeEntry[] = good.map(entry => /(^|\/)metadata-/u.test(entry.path) ? { path: entry.path, content: "not metadata JSON" } : entry);
