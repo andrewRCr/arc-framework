@@ -1,0 +1,40 @@
+findings:
+  - title: A missing required host review can wait indefinitely for the draft release that would request it
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:166–170, Halts and asks
+    evidence: |
+      The draft retains the word and suppresses the merge ask while a required host review is missing. .arc/system/arc-config.yml:107–113 enables the draft lock and identifies review automation that waits for release. .arc/reference/adr/adr-031-lock-merges-with-draft-state.md:54–61,77–78,96–99 describes suppressed review requests, including CODEOWNERS requests, and the alternative of routing review manually. .arc/system/workflows/arc/supplemental/run-errand.md:362–391 offers release-only for asynchronous host review at the integration interlock. packages/arc-framework/src/scripts/integration/errand-merge.ts:772–825 releases the lock immediately before the terminal merge.
+    rationale: |
+      Consider a locked Errand with green checks whose required reviewer is requested only when the pull request becomes ready. Retrying the halt cannot initiate that request. One implementation could release the lock on the early approval and leave the request unlocked through review. Another could require explicit release-only direction, which would itself end the word under lines 86–105. Keeping the lock and requiring manual review routing has a different cost and availability. The draft needs to settle which authority permits the handoff and what happens to the word.
+    fails: |
+      assess-draft-readiness criterion 1, needs-design. design-audit failure modes and system coherence. The new wait removes the ordinary route to an operation that can be necessary for progress.
+
+  - title: A word given with fixes can survive the loss of a complete review pass chosen in the same answer
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:53–63,158–165,277–280, Findings asks, Review's own answer and activation prerequisites
+    evidence: |
+      .arc/system/methods/code-review.md:185–188,241–243 requires a chosen complete pass to survive head movement until it concludes or an accepted stop names it. review-inputs/spec-autonomy-levels.md:69–73 identifies the missing persistence inside the ceiling and makes its repair a prerequisite for review under a grant. The draft's first step needs no grant, accepts closure alone and names an unspecified repair to recording a result.
+      packages/arc-framework/src/scripts/review-gate/runtime/provisional-pass-assessment.ts:146–159 and core/review-convergence.ts:83–96 offer another complete pass for a fix requiring a hosted reader. runtime/approval-policy-request.ts:63–72 and runtime/approved-held-pass.ts:67–74 hold the choice through the ceiling override. runtime/review-closure.ts:319–333,432–466 can credit the original complete pass when the comparison carries the fix. review-probes/pass.mjs reproduced the offer below the ceiling, absent ceiling authorization and absence of a further pass obligation for a performed minor fix with a carrying comparison.
+    rationale: |
+      After the fixes are recorded, a session can end before the chosen pass launches. A resumed session following the stored closure can find a credited complete pass, no blocker and no accepted stop, although the person chose another pass. One reading of “once its answer is carried out” delays the word until that choice is secured. Another writes it at the fixed commit and relies on the closure. Establish whether the first step waits for the same persistence repair or otherwise withholds the word until review can enforce the choice.
+    fails: |
+      assess-draft-readiness criterion 1, needs-design. design-audit mechanism validity and failure modes. source-grounding propagation of the known review prerequisite to the grant-free path.
+
+  - title: The project switch promises an effective time that the host merge cannot enforce
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:215–229, Turning it on, and stopping it
+    evidence: |
+      The draft says a settings change holds for every clone once it lands and identifies these settings as the project's hold. .arc/reference/adr/adr-051-land-changes-through-one-head-bound-sequence.md:147–161 and .arc/reference/strategies/arc/strategy-integration.md:129–138 document base movement after the final observation. packages/arc-framework/src/scripts/integration/merge-composition.ts:511–521 sends the host the head SHA and merge method without a base OID. The draft's limit at lines 243–250 concerns unseen log entries.
+    rationale: |
+      A disjoint change switching the step off or tightening its path exclusions can land after the command's last settings read and before the host merges the approved head. Where the host permits a behind branch, that merge can still land under the old settings. The project could rely on the stated hold when an outstanding admission remains effective. Tie the promise to the last observed base, state the exposure for an already running merge and identify what would close it.
+    fails: |
+      design-audit failure modes and efficacy of the stated hold. assess-design-proportionality, What the system cannot observe. A fresh client read leaves the same final window, so the design needs an explicit limit.
+
+withstood:
+  - The clone-local rule and publisher reconciliation requirement compose with the store's distinction between fetching a read source and merging a publisher's records. The draft also states the remaining loss when publication is interrupted.
+  - The explicit path list, including the distinction between an absent list and an empty one, now applies consistently to both steps. The draft assigns ownership of the remaining queue-switch decision.
+  - The required-check rule distinguishes a host-green verdict from evidence of an actual successful run. The current checkState projection loses that distinction, and the draft expressly requires the stronger evidence.
+  - The archive probe reproduced the stated first-look proportions using stored outcome dates and the 29 merged Errands with the stated author-check commit pattern. Twelve archived Errands have launches, eight with findings, providing a separate population for the activation comparison.
+  - The project cost override and ADR disposition requirements are addressed. The draft identifies the historical read paths, bounds the accepted metadata growth and conditions production writes on measurement.
+
+verdict: "Andrew, the draft is not ready to formalize into a specification. Scope artifact, runner independent, no session files loaded. The live inbound pending count and raw 70-merge replay could not be independently verified from this clone."
