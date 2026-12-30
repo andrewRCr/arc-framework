@@ -3366,7 +3366,6 @@ commit is missing from the branch.
 - _Id:_ `ad8939dd`
 - _Kind:_ `Improve`
 - _Area:_ `Errands and inbox`
-- _Waits on:_ `review-orchestration-right-sizing`, which changes how a moved base is judged
 
 Someone merging an Errand repeats checks and CI when both branches change the same generated file, even if Git combines
 the edits cleanly.
