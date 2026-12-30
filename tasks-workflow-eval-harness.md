@@ -792,7 +792,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - Deferred to `workflow-eval-coverage`, for a case from finished work (A1). Until it runs, nothing shows what a
           task list carries at what cost.
 
-    - `[ ]` **5.4.c The two wrong first versions**
+    - `[~]` **5.4.c The two wrong first versions**
         - Deferred to `workflow-eval-coverage`, for a case from finished work (A1). Until it runs, nothing shows what a
           review makes of a fault that only the person would know.
 
