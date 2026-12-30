@@ -163,14 +163,10 @@ not wait for a complete pass to come back clean. Two recommendations end the rep
 
 - **A cut-back** removes over-specified text, never capability. Reworking a design is not narrowing it. Dropping
   behavior the work's purpose names is a separate scope decision: put it to the Owner as one, and say where that
-  behavior goes. While the last complete pass found something critical or major and the cap allows another, the next one
-  is still the recommendation, and it reads the cut text. With no pass left, recommend a fix check of that text. If a
-  later look draws the same cause again, recommend no further repair of it; if the next pass finds as much as the one
-  before, recommend no further pass. Either way, put the design to the Owner. Other approved repairs still get their
-  checks.
+  behavior goes. What look follows is decided as after any other fix.
 - **A finding that only adds one more member to a list** a stated rule governs is fixed by naming the rule as what
-  decides membership, or by completing the list from a search for everything the rule covers. Recommend no further
-  round on the list, since each one finds one more member.
+  decides membership, or by completing the list from a search for everything the rule covers. Recommend stopping there,
+  since each further round finds one more member.
 
 Recommend on engineering grounds first, beside the last complete pass's critical and major count, then name any cost,
 time, or ceiling constraint separately for the Owner to weigh. Use your own judgment within this default: you may
