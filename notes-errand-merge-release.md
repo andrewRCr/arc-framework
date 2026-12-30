@@ -12,10 +12,10 @@ five decisions replaced it.
   record kind of its own had the same properties as the log but made a second home beside it. A decision among review's
   records, beside the accepted stop, would have put a merge approval among review's evidence, which the cohort keeps
   apart.
-- **Each word stands alone and names what would land.** The chain of commits was dropped: it had to trust each recorded
-  fix interval, tell a clean base merge from a resolved one, and remember earlier stops. Comparing what two heads would
-  land, as an accepted stop does, needs none of that. The cost is that a word given with fixes covers the whole change
-  as it then stands, which the ask says.
+- **Each word stands alone and binds its exact head.** The chain of commits was dropped: it had to trust each recorded
+  fix interval, tell a clean base merge from a resolved one, and remember earlier stops. A comparison of what two heads
+  would land replaced it and was dropped in turn (the word's binding, below). The cost of standing alone is that a word
+  given with fixes covers the whole change as it then stands, which the ask says.
 - **The word names the head its answer left,** written once the answer is carried out: the commit it released, or the
   head the ask was about where it released none. Recording the content a gate showed
   was the stricter option. It closes the gap between an answer and its commit at a gate only, since at an ask for fixes
@@ -56,17 +56,18 @@ Four more choices, each with what was measured. A word names no pull request, si
 request carries it, and it changes nothing about how the request is identified. Today's merge path identifies it in
 three places (`checkActTarget`, `liveTarget`, `readMerged`), which disagree when a closed request sits beside the open
 one, so the draft states the outcome alone: where identification fails, nothing merges on the word and the word stands.
-The disagreement is there under today's ask too, and is project inbox entry `14115948`. A word from a findings ask is
-honored only where review's own records show the set approved and the head its response left, and which record shows it
-on each path is the spec's: six archived hosted sets with no fix hold receipts and no performance record. The checks
-condition is two reads, that the host requires a check on the base branch and that every required check passed, because
-a green result can come from optional runs where none is required; a repository that requires none is outside the step,
-and this one requires `ci-ok`, which passed on all 37 merges the replay passes. Size is what `resolveChangeStats` counts
-from the merge base. Describing the count in words left two readings of a copied file, since a copy of an unchanged
-451-line file counts 451 lines or none by the copy detection used, so the draft names the function. Its count equals the
-host's on all 70 replayed merges, which gives the replay's verdict at 400 lines on each, and counting against the base
-branch's tip differs on 12. It reads a committed range, so the offer at a change gate counts some other way, and the
-merge's count decides. An older build lays no file for an Errand's log, so no word can be written there by hand.
+The disagreement is there under today's ask too, and is project inbox entry `14115948`. A word from a findings ask takes
+review's settled outcome as its witness, the same read the review condition makes (the word's binding, below). Naming a
+record for each path was tried first and was faulted in three looks running, since six archived hosted sets with no fix
+hold receipts and no performance record. The checks condition is two reads, that the host requires a check on the base
+branch and that every required check passed, because a green result can come from optional runs where none is required;
+a repository that requires none is outside the step, and this one requires `ci-ok`, which passed on all 37 merges the
+replay passes. Size is what `resolveChangeStats` counts from the merge base. Describing the count in words left two
+readings of a copied file, since a copy of an unchanged 451-line file counts 451 lines or none by the copy detection
+used, so the draft names the function. Its count equals the host's on all 70 replayed merges, which gives the replay's
+verdict at 400 lines on each, and counting against the base branch's tip differs on 12. It reads a committed range, so
+the offer at a change gate counts some other way, and the merge's count decides. An older build lays no file for an
+Errand's log, so no word can be written there by hand.
 
 Two more. What `autonomy-levels`' spec must change is stated as a rule, that every passage restating this unit's asks,
 conditions or record follows the draft, because a list of passages missed one in three reviews running. Known today, for
@@ -77,6 +78,51 @@ checks, the size count and the host's merge policy being shown. And the merge co
 fields its build does not know. The log's kind manages no fields, so today's parser checks an entry's ID alone
 (`parseEntryList`), and a build from between the two units' landings would otherwise merge on a word after a later build
 gave the Errand a grant. Stating that as a limit was the alternative; halting costs one refusal with a remedy.
+
+## The word's binding, settled after two reviews
+
+Two rules drew a finding at every look of two review loops: what a word covers once the head moves, and what ends it.
+Each repair at the fault added text that the next look faulted, so both were cut back to a shape other tools already
+use. The survey of those tools was read from their documentation and source and not checked line by line, apart from
+Gitea's advisory and Gerrit's classifier.
+
+- **A word binds its exact head.** Carrying a word to a later head that would land the same content, by the comparison
+  review makes for an accepted stop, was tried and dropped. That comparison composes a merge, and a host that lands by
+  rebase can land another tree. In a scratch repository a correction added and undone after the word, with the base
+  adding the same file on its own, gave equal compositions, and a rebase of the later head deleted the file, where a
+  merge and a squash landed the composed tree. The carry bought nothing in the record: all 37 replayed merges that pass
+  merged at the head their last word names, with the base moved under 20 of them. Tools that merge unattended bind an
+  approval to one commit and drop it on any new head (bors, homu, Zuul, Mergify's queue). Those that carry an approval
+  across a head change do it for review votes, and each has shipped a fault in the comparison: Gitea's let approvals
+  survive a push that reverted target changes, and under rebase merging content nobody reviewed reached the protected
+  branch (GHSA-55cc-42g6-4gp4). Gerrit carries a review vote across a trivial rebase and, by default, not a test
+  verdict. What the exact head costs is the merge ask after any base merge, which `merge-approval-carry` may take up.
+- **A word lists the endings its writer had read.** An ending that names its word cancels only what its writer had seen,
+  so a word given in another clone survives it, and nothing can name a word not yet written. Modelled over the store's
+  own entry merge on eleven cases, that rule gives the wrong answer in seven. A count of endings in place of the list is
+  wrong in three, where an entry is missing or unreadable, and the list in one, where the unseen ending is itself
+  unreadable. So the merge also halts on an entry it cannot read and on a word that lists an ending the log lacks, and
+  then no case merges wrongly. This is the remove-wins shape of a replicated set, and its cost is that words given apart
+  in two clones end each other. A rule that one clone at a time runs the Errand was set aside: a stale clone cannot see
+  the rule it breaks, and a lease needs an issuer the store does not have.
+- **An ending before every ask, from the first offer.** With endings naming no word, one rule covers an ask shown before
+  a word is written and an ask in a clone that has not read the word. Writing an ending only where a word stands needed
+  a second rule for the first case. The merge command writes none: a failed condition brings the merge ask, whose own
+  ending ends the word.
+- **One project setting, read from the base branch.** A hold that a person could change without a merge had no home,
+  since project settings are tracked and personal ones are per clone. A switch of each person's own would let no project
+  rule the step out, and no tool surveyed has one: GitHub's is a repository setting, off by default, with a person
+  arming each pull request, which is what a word is. Reading the base branch's copy settles who may change the setting
+  and when a change takes effect, and keeps a change from loosening the path and size settings for its own merge, as
+  Mergify, Kodiak and CODEOWNERS read policy from the base. What is not kept is a hold that takes effect with no merge.
+- **Review's settled outcome is the second read.** The review condition named review's closure, which checks that
+  findings are disposed and fixes performed and reads no hosted receipts. Today's merge ask has that gap too (project
+  inbox `c6f8af86`). The condition adds review's own measure of a settled response.
+
+Two corrections to the replay's breakdown. Its path verdict for one merge, pull request 1586, was read from a host file
+list that stops at 100 of its 172 files; read from Git, that merge touches a named path as well as exceeding the size.
+So the paths stop 24 and size 2 more, and the total of 37 is unchanged. Both readers of changed paths give the same set
+on all 70 merges, and none holds a copy.
 
 ## Review history
 
