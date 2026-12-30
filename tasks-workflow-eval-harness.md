@@ -795,7 +795,9 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
           review makes of a fault that only the person would know.
 
     - `[ ]` **5.4.d The session that resumes from a handoff**
-        - Three trials, about 1 million tokens. The first one's reading checks the ARC files its session read.
+        - All three opening reports carried the finished task, the task in hand, what holds it up and the next step. None
+          asked again about something settled or started anything. By its rule nothing changes.
+        - Each session read only files that the scenario's settings list. It cost 0.9 million tokens.
 
 ### `[x]` **5.5 Take the five counts from records — D1.10**
 
