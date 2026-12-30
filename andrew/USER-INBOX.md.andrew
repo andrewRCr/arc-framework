@@ -1214,6 +1214,21 @@
   from the stored outcome, and refuse with the settlement step as the remedy.
 - _Captured during:_ `errand-merge-release`'s draft review.
 
+### `[ ]` **Clear the project inbox's Markdown lint failures**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `22c1f455`
+
+- _Observation:_ `INBOX.PROJECT.md` fails the Markdown lint with 15 errors in entries already there: 10 lines over 120
+  columns, one of them 1,691 characters long, 3 list items indented by 2 where 4 is expected, and 2 asterisk emphasis
+  marks. The underwrap check flags more. A session whose change includes the project inbox, as any capture routed there
+  does, then gets `lint:md:selection` and `lint:md:underwrap:selection` failing at `arc check increment` on lines it did
+  not write.
+- _Approach:_ correct the failing lines, then find which write admits them and have it refuse or rewrap an entry the
+  file's lint would fail. The personal inbox is outside the lint, so an entry moved from it is the likely source, which
+  is not confirmed.
+- _Captured during:_ `errand-merge-release`'s draft review.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
