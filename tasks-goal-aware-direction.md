@@ -269,6 +269,8 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
           `resolveProjectionAdoptionIntent` and `selectProjectionAdmissionSubject`.
         - A save gives IDs, and sets `Order confirmed` by the rule of 1.5.b.
         - A value that does not fit is refused naming the item and the field, and the edit stays in the file.
+        - A comment that is never closed is refused the same way, naming the item it opens in, since it would hide every
+          item after it (`openCommentAt`). A test covers that and the save that goes through once it is closed.
         - Deleting the last item, or saving a new file with none, leaves an empty document stored, which reads
           everywhere as one not written yet.
 
@@ -395,9 +397,10 @@ shows every entry with its state, label and flags, and a session started on a na
     - `[ ]` **3.5.a Every unit that holds the name, or held it**
         - The lookup gathers the open units, the shipped ones, former names, retired units and their lineage, cohorts
           and Errands, and notes what this clone does not hold in full.
-        - `HistoryEntry` gains who recorded a version and when, optional for a store that can't give them. Both come
-          from the commits that `readHistorySnapshots` already holds, by the rule of `readStoredMergeLabel`. They take
-          no read of their own, however long the history, and a test counts that.
+        - A read that asks for it gets who recorded each version and when, as optional fields of `HistoryEntry` for a
+          store that can't give them. Both come from the commits that `readHistorySnapshots` already holds, by the rule
+          of `readStoredMergeLabel`. They take no read of their own, however long the history, and a test counts that.
+          No other read works them out, in a save and a refresh too.
 
     - `[ ]` **3.5.b What each case says**
         - Build `test-first` (one behavior at a time):
@@ -412,8 +415,8 @@ shows every entry with its state, label and flags, and a session started on a na
 
     - `[ ]` **3.5.c Where a split sent the work**
         - A retired unit's destinations are read from its cut map's history, since its lineage lists only the units the
-          split made. An existing unit counts only when the map sends work to it. A name in the map must still fit one
-          unit, or no edit is offered.
+          split made. An existing unit counts only when the map sends work to it. The map holds that unit by name alone,
+          so the name must still fit one unit, or no edit is offered. A unit that got no work holds no edit back.
 
 ### `[ ]` **3.6 Name the entry a unit serves at session start — D4.4, D4.5**
 
@@ -749,8 +752,8 @@ own order in one of them.
 
 - _Goal:_ A reader of a record's history can say which versions each one was made from, and where two copies parted.
 
-    - A read that asks for it also gets each version's own commit and those it was made from, and for one made from two
-      copies the version they parted from, or that there is none. It leaves out nothing that another version names.
+    - A read can also ask for each version's own commit and those it was made from, and for one made from two copies the
+      version they parted from, or that there is none. It leaves out nothing that another version names.
       Every other reader gets what it gets now (`historyDetails`).
     - Build `test-first` (one behavior at a time):
         - a version made from one other names it, and one a sync made from two copies names both and where they parted
@@ -804,8 +807,9 @@ the third. A run over this repository's own order then leaves nothing in it that
 
     - `[ ]` **6.1.a The step**
         - `drain-inbox.md` gains it after the review of the project inbox, for the project's document and the person's
-          own, and skips one that does not exist. It makes each edit that `arc direction check` returns, then runs
-          `arc direction tidy`, then puts the flags that are left in one ask with a recommendation for each.
+          own, and skips one that does not exist or holds no item. It makes each edit that `arc direction check`
+          returns, then runs `arc direction tidy`, then puts the flags that are left in one ask with a recommendation
+          for each.
         - It asks whether the order still holds when `arc direction --json` says it is due, and confirms with the
           version it showed. When that refuses, it shows the order again.
         - The workflow's own opening, the skill's and the close's report say what the step adds.
