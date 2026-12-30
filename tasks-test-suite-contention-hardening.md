@@ -693,6 +693,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   defaults and every declaration's class, removes the interim classes and `nestedRunLimit`, and every suspect it flags
   is routed.
 
+    - _Amended in:_ 5.R6 (A14)
+
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29
 
     - `[x]` **5.5.a Locate every case at the head**
@@ -768,6 +770,19 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
       keeps the limit 5.5 gave it.
     - The move follows 5.5.b's write, so the files 5.5.a's run located stayed as dispatched; the three files' hosted
       Windows evidence is 5.6's dispatch at this head.
+
+### `[ ]` **5.R6 List only the suspects that never pass before time limits count — § 10 (A14)**
+
+- _Goal:_ Until the known-failures check counts time limits, the list holds an entry for each suspected hang with no
+  pass on its platform among the runs read and none for an intermittent one, whose capture alone holds it (A14).
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendment A14
+
+    - Take the 20 intermittent suspects' entries off `portability-known-failures.json`, keeping the nine with no pass in
+      the list's layout.
+    - Correct the ten intermittent captures' `_Known failures:_` and `_Approach:_` lines to say the capture alone holds
+      the case until the check counts time limits.
+    - Request `arc check increment`.
 
 ### `[ ]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
@@ -1025,6 +1040,9 @@ behavior under test and their Git process starts counted, and each fix found is 
 - `[ ]` The script's tests cover each condition of § 8.4's first item for a declaration, a default and a factor, among
   them a case the known-failures list hides, each lowering tested alone from the value the run leaves, and the floors
   and ordered pairs (A13).
+
+- `[ ]` Until the known-failures check counts time limits, the list holds an entry for each suspected hang with no pass
+  on its platform among the runs read, and none for one that passed there, which its capture alone holds (A14).
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
