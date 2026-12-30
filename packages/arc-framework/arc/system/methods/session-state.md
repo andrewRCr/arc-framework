@@ -25,7 +25,8 @@ Read/write session state at session boundaries:
   handoff by `arc handoff write`, which records `State at Handoff` and `Commit at Handoff` itself.
 - **Personal records** (`user/{identity}/`) — `WORKING-MEMORY.md` and the personal inbox, stored under the person's
   identity and projected into each checkout. Edits persist with `arc save`.
-- **Sync** — `arc sync` pulls state and publishes it, project and personal alike, beside the branch push.
+- **Sync** — `arc sync` pulls state and publishes it beside the branch push. Personal records publish once this clone
+  has an answer for the state remote's address, and the result names any it left out.
 
 ---
 

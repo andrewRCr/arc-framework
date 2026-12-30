@@ -1,4 +1,6 @@
 /** Configuration absence/no-op requires completed evidence before publication or repoint continues. */
+import { seedPersonalAnswer } from "../helpers/store/personal-answer.js";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { switchFixture, personal, provenance } from "../helpers/store/remote-move.js";
@@ -65,6 +67,7 @@ it.each(failures)("holds a repoint after a $label unset-all failure and retries 
   expect((await h.remote("git", ["rev-parse", "refs/arc/user/andrew/personal"])).stdout).toBe(before);
   broken = false;
   expect((await invokeStoreMigrate([], ports)).status).toBe("ok");
+  await seedPersonalAnswer(h.a.root, join(h.a.root, ".git"), "andrew", h.destinationDirectory);
   success(await h.store.push());
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Pending local state.");

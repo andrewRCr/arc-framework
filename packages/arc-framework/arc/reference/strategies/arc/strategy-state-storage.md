@@ -68,7 +68,10 @@ backing pointer requires consent to publish what the clone already holds, includ
 pulled into it.
 
 Use `arc store migrate` when moving state to a different destination. `arc store remote` can refuse a second
-publisher and direct you to migration so the state and its publication destination move together.
+publisher and direct you to migration so the state and its publication destination move together. A move that copies
+state asks once before it starts, since the copy holds everything this clone last saw at the old home, everyone's
+personal records included. So does `arc store remote backing push` when it copies state to a changed backing
+repository. Where no one can be asked, pass `--personal publish`.
 
 ## What a Checkout Projects
 
@@ -128,6 +131,18 @@ current identity's personal records and claims. The publisher's incoming changes
 sources refresh their own views. ARC checks the publication basis again before pushing. The state exchange precedes
 the branch synchronization leg, whose policy and result are independent. A branch push can run even when state
 publication is blocked. [Session Handoff][session-handoff] governs when the workflow invokes sync.
+
+ARC publishes a person's own records, claims among them, once that person has answered for this clone. An interactive
+`arc sync` that has such changes to publish shows the address and asks:
+
+- `publish` covers that address. A changed push address needs a new answer.
+- `keep` holds the changes in this clone, whatever the address.
+- "Not now" saves nothing, and a later sync asks again.
+
+Each identity has one answer per clone, which the clone's worktrees share. `arc store personal` shows it, and
+`arc store personal publish` or `arc store personal keep` sets it, which also answers where no one can be asked. Until
+there is an answer, project state still publishes, and `arc sync` and `arc archive` name what they left out and how to
+answer.
 
 ARC also pulls state during `arc init` and `arc join` as part of state remote setup, at session initialization when
 remote sync is enabled, before `arc handoff write` writes, and when a status view explicitly requests a fetch. A handoff

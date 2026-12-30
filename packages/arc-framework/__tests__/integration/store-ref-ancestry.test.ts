@@ -1,3 +1,4 @@
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { keeperDeleteFault } from "../helpers/store/keeper-delete-fault.js";
 import { runStoreMigrate } from "../../src/lib/store/index.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -165,7 +166,9 @@ describe.each(["default", "separate"] as const)("rewrite refusal in the %s layou
       return notice.remedy.text;
     };
     await h.b.git(["config", "--replace-all", key, "two\nlines"]);
-    expect(await pulledRemedy()).toContain("'push'");
+    const unreadable = await pulledRemedy();
+    expect(unreadable).toMatch(/^Take theirs[\s\S]*Merge both/u);
+    expect(unreadable).not.toContain("'push'");
     await h.b.git(["config", "--unset-all", key]);
     await applyRemedy(h, await pulledRemedy(), "Keep ours");
     expect((await h.remote("git", ["rev-parse", h.ref])).stdout.trim()).toBe((await h.b.git(["rev-parse", h.ref])).stdout.trim());
@@ -717,6 +720,7 @@ it("keeps ours at the designated remote's push URL when it differs from its fetc
   await h.b.git(["config", "remote.state.arc-state", "push"]);
   await h.b.git(["config", "remote.state.pushurl", target]);
   expect((await runStoreMigrate(h.b.ports)).status).toBe("ok");
+  expect(await runStorePersonal(h.b.ports, { choice: "publish", to: target })).toMatchObject({ status: "ok" });
   await h.b.git(["update-ref", "refs/arc-remotes/state/user/andrew/personal", h.second]);
   const notice = success(await h.b.store.pull()).pulls.flatMap(({ notices }) => notices).find(({ kind }) => kind === "history-diverged");
   if (notice?.kind !== "history-diverged") throw new Error("Missing rewrite refusal");

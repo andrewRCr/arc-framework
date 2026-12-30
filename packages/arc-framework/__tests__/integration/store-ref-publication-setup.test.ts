@@ -20,7 +20,9 @@ it.each([true, false])("names the state publishing setting in init and join (pub
   const initialized = await runArcNoTty(["--no-input", "init", "--yes", "--name", "test", "--pm-mode", "none", "--tools", "codex", "--identity", "andrew"], a.root, options);
   expect(initialized.exitCode, initialized.stdout + initialized.stderr).toBe(0);
   expect(initialized.stdout.split(expected)).toHaveLength(2);
+  expect(initialized.stdout).toContain("arc sync will ask whether to publish them");
   const joined = await runArcNoTty(["--no-input", "join", "--contributor", "--tools", "", "--identity", "andrew"], b.root, options);
   expect(joined.exitCode, joined.stdout + joined.stderr).toBe(0);
   expect(joined.stdout.split(expected)).toHaveLength(2);
+  expect(joined.stdout).toContain("arc sync will ask whether to publish them");
 }, 120_000);

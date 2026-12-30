@@ -1,4 +1,5 @@
 /** Native followers retain unpublished state while a different clone moves the shared project. */
+import { runStorePersonal } from "../../../src/lib/store/personal-command.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, onTestFinished } from "vitest";
@@ -120,6 +121,7 @@ export async function convergeFollowers(destination: string, clones: readonly { 
     }
     expect((await invokeStoreRemote(["--json"], { cwd: clone.root, ports })).result).toMatchObject({ status: "ok",
       result: { remotes: expect.arrayContaining([expect.objectContaining({ role: "push", url: destination })]) } });
+    expect(await runStorePersonal(ports, { choice: "publish", to: destination })).toMatchObject({ status: "ok" });
     const pushed = success(await store.push());
     expect(pushed.states).toEqual([]);
     expect(pushed.publishes.every(({ status }) => status !== "failed")).toBe(true);
