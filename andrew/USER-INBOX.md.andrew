@@ -1187,6 +1187,20 @@
   `packages/arc-framework/src/lib/store/ref/session-movement.ts`
 - _Captured during:_ landing `state-remote-naming` and `adr-number-clash`
 
+### `[ ]` **Keep the push listing's lock retake from being refused on hosted Windows**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `c5f400d3`
+
+- _Observation:_ `store-ref-push-listing.test.ts`'s case "push listing in the separate layout releases its initial
+  locks and retakes a grown listing without deadlocking a batch writer" fails on hosted Windows: the push is refused
+  `lock-held` on `refs/arc/user/<identity>/claims.lock`, "The lock remained held for 500ms." It failed on `main`'s
+  nightlies `51927156129` and `52489873174` and on the dispatch `52632778017`, and `portability-known-failures.json`
+  does not list it.
+- _Approach:_ Find whether the 500 ms lock wait is too short for hosted Windows or the batch writer holds the lock past
+  the retake, and fix that; otherwise list the case with this capture.
+- _Captured during:_ test-suite-contention-hardening, reading the whole-suite run that locates every case.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
