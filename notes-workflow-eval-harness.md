@@ -594,6 +594,51 @@ Where the spec or the task list states a decision, its reason is there. This is 
   fixes. A fault outside them would show in the build. The last wording changes, to the gate's table and to a version
   that another model answered, had no independent read.
 
+## What amendment A1 changed
+
+The second run of the design conversation showed that its job could not try the conversation. Checking why showed the
+same limit in every job on the practice project.
+
+- **What the records show.** The `history` request ran five ARC trials that got as far as a design, two of them in a run
+  that was dropped. In all five, ARC's first reply recommended an Errand, its route for work that needs no written
+  design. The simulated person declined and gave all five facts in that one reply. `draft-design.md` was first read in
+  the turn after it. The three plain versions honored all five as well.
+- **Why the first trial's reading missed it.** It checked the plants, the person and the score. It did not ask whether
+  the facts were settled before the part under test had been read. That check is now one of the practices (D1.11).
+- **The principle was already here for loaded text** (D4.1): a clean trial never shows that a passage is safe to cut. The
+  first batch's rules are older and read a tie as a reason to shorten. D1.4 now says it for every job, for a win as much
+  as for a loss.
+- **What still stands.** A test for a break does not need a large project, because it asks only whether a text has an
+  effect. So the resuming job, the commit setting, the screens and the comparison on a handoff that names a missing
+  commit keep their tables. A clean result of the last two is a lead, and records of real sessions make the case for a
+  cut.
+- **What is lost (a cut).** The unit set out to say of each part whether to keep, fix or cut it. It now finds breaks and
+  counts what the records hold. Until `workflow-eval-coverage` runs real cases, nothing shows whether the design
+  conversation, the spec or the task list is needed or worth its cost, whether the reviewer brief is worth keeping, or
+  whether a review can stand in for the stop after a task. What that stop itself catches is still counted here, from
+  real replies (D1.10). No published result here may lead to a change in ARC at all.
+- **The rule on the reviewer brief was changed by choice.** It had fired against ARC's brief on one plan, and no trial
+  called for the change. The first batch's figures stand and are published: the line found 5, 5 and 6 of 24 known
+  faults, and the brief 2, 4 and 3. They are a reason to look at the brief. Three plans at three trials a side, on one
+  model, are too few to retire it.
+- **Set aside: delete the files of the jobs that do not run.** Their marks and scorers were reviewed and tried on real
+  sheets, and a real case can start from them. The task-list job is also the one that was added from the README's steps
+  alone.
+- **Set aside: keep the first success criterion.** It asks for at least one part changed or cut because of a published
+  result. Left in place it would press for a change that this evidence cannot carry.
+
+The text it replaced:
+
+- Purpose: "Test whether the parts of ARC that agents carry out do what they are for, so that each is kept, fixed or cut
+  on evidence."
+- Goals: "Decide on each part tested: keep it, fix it or cut it, by a rule fixed before the trials it reads."
+- D1.1: "Each scenario tests one part of ARC, and its result decides whether that part is kept, fixed or cut."
+- D1.2, what each result decides: the design conversation, "whether the conversation earns its length"; the plan review,
+  "whether the reviewer brief finds more than a one-line request"; the two tasks, "which stops to keep".
+- D6.1: "for each part tested, what its rule says and the decision taken: keep, fix, cut, or not yet decidable and why".
+- D6.2: "A wording change to one part that a rule here decides, such as replacing the plan-review brief, may land in
+  this change."
+
 ## What the spec review settled
 
 Where the spec states a decision, its reason is there. This is what stands beside it.
