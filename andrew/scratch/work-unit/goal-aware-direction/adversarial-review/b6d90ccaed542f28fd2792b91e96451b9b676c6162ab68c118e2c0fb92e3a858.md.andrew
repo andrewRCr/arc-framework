@@ -1,0 +1,155 @@
+You are performing one fresh adversarial-review pass.
+
+Your working directory is a disposable clone of the repository. Before anything else, run `pwd` and confirm that
+`review-probes/` exists there; if it does not, stop and say so. Work only inside that directory, give every path
+relative to it, and read nothing from any other checkout of this repository.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Do the work yourself; don't delegate. Advisor: none.
+
+Rubric:
+Gate question: do the changes made to this specification since it was reviewed resolve what that review found, and do they
+hold? Four axes:
+1. closure: does each fix resolve its finding?
+2. behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, backed by probes where a behavior claim
+   is cheap to run.
+3. propagation and completeness: that method's sweep. Every place in the specification that a changed rule governs says the
+   same thing.
+4. new failure: did a fix introduce a defect?
+Severity follows `.arc/system/methods/adversarial-review.md` § Severity model and `source-grounding`'s own severity section.
+
+This project's standing rules for designs:
+- New designs prefer a strong default with an explicit override over a hard invariant.
+- `.arc/system/rules/DEV-RULES.PROJECT.md` § Engineering Standards binds every design here, including Cost at scale,
+  Recovery-complete refusals, Stop routing and the pre-public-release compatibility posture.
+- For each finding, say what has to happen in real use for the case to occur.
+
+Artifacts (paths — read them directly before forming any finding):
+- The specification as it was reviewed: `review-input/spec-as-reviewed.md`
+- The specification now: `.arc/active/current/spec-goal-aware-direction.md`
+- The approved draft it formalizes, unchanged: `.arc/active/current/draft-goal-aware-direction.md`. One decision was changed
+  with approval after the draft: the order is kept by position and no rank is stored, where the draft has ranks ARC stores.
+- The design it builds on: `.arc/active/in-flight/design-units/shared-inbox-model/spec-shared-inbox-model.md`. That unit is
+  still being built. The checked-out commit is on its branch, so what it has built is in the working tree, and what it has
+  not built is known from its specification only.
+- The change the specification cites as #1663 is on `origin/main` and not in the checked-out commit: read it with
+  `git show origin/main:<path>`.
+- The scripts that produced the figures in the specification's § D2.2 and § D2.3, in `review-input/figures/`:
+  `rules.mjs` (a prototype of the rules), `gen.mjs` (the random generator), `documents.mjs <seed> <ms>` (whole documents),
+  `two-moves.mjs` and `two-moves-apart.mjs` (one move in each copy), `confirmation.mjs <seed> <ms>` (the confirmation line
+  with a right, an older and no base) and `confirmation-chains.mjs <seed> <ms>` (merges that build on one another). Each
+  runs with `node` from its own folder as it stands.
+- Key files, not necessarily complete, under `packages/arc-framework/src/lib/`: `store/ref/`, `store/projection/`,
+  `store/concurrency/`, `store/removal-record.ts`, `store/commit-provenance.ts`, `store/lifecycle-rename.ts`,
+  `store/lifecycle-standing.ts`, `store/lifecycle-view.ts`, `inbox/`, `decompose/`, `work-unit/verbs/archive-store.ts`,
+  `session-init/`, `errand/store-runtime.ts`
+- Key documents, not necessarily complete: `.arc/reference/strategies/project/strategy-storage-evolution.md` and ADR-047
+  and ADR-049 in `.arc/reference/adr/`
+
+The files above that Git does not track were copied in. The clone holds no ARC store (`refs/arc/*`), so figures measured
+from one cannot be measured again here; say so where one matters. The unit's notes also changed, only to record this
+review's history and its measurements. They are not supplied, because they hold the author's account.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The review's findings as they were returned: `review-input/pass-2-report.md`. Their loci are line numbers in
+`review-input/spec-as-reviewed.md`. It was the second complete review of this specification. The approved action for each:
+- F1, fix: § D1.5, a command that adds, moves or removes an entry leaves the date alone. Only `arc direction confirm`, or a
+  save of the file that changes the order, sets it. Housekeeping asks once the date is 30 days old, or when there is none.
+  This changes the draft, where any change by a person restarts the 30 days, and the change is approved.
+- F2, fix: § Cost, the list of known cases becomes one rule. Each document is one more stored record, so whatever the store
+  does for every record, write or publish it does for these two as well, and some of that grows with history. The design adds
+  no such reading of its own. The two things that add a share are named: a write, and the second publish after a landing
+  removed an entry. Success criterion 17 counts only the reads this design makes itself.
+- F3, reject.
+- F4, fix: neither list ever takes the line-by-line result; the conflict is shown in the file for the person to settle. A
+  test of a second save from the same editor.
+- F5, fix: § D5.3, the remedy is to remove the entry as `folded`, with a reason in the person's own words. It no longer says
+  to name the direction entry. The refusal for a personal entry uses the same remedy.
+- F6, fix: § D2.3, the rules are safe with an older base or none, and a newer one can drop an entry. No mechanism is added.
+- F7, fix: § D5.6, one rule replaces the separate conditions: a repair is returned only when the records give exactly one
+  answer. Otherwise the command lists what they show and offers none.
+- F8, fix: closed by the action for F2.
+- F9, reject.
+- F10, fix: the stand-in for an older build loses everything this design adds: the families, the list names and the fetch
+  patterns. Each case is also run once against a real build from before this change.
+- F11, fix: one read for each open conflict joins the cost table's rows for `arc status --project` and session start.
+- F12, fix: § D4.4, the short list comes from the full listing the checkout sweep reads at the same start. When the sweep
+  could not read one, the list is left out. A test of a start with no active unit.
+- F13, fix: § D6.2, the sentence on two landings published at the same moment is cut; the later landing sees the earlier one
+  and removes the entry.
+- F14, fix: § D4.4, each document's line depends on that document alone.
+- F15, reject.
+- F16, fix: closed by the action for F2.
+- F17, fix: § D5.3, a removal found in either document, and an entry it names as the one that stays, carries that document's
+  own command name, and the personal one is searched only for its owner.
+
+Corrections made while carrying these out, beyond the words of an action:
+- § D1.5: a document whose first item came by command starts without a date.
+- § D7.1 step 4, and success criteria 11, 12 and 15: brought into line with the actions for F1 and F7.
+- § D6.2: the item on two clones says why the slower publish sees the other's landing.
+- § Testing: a new item for session start, a named merge case for F4, and new wording for the cost item.
+- § Cost: the figure for the project inbox's versions is kept as one sentence, and the table's row for a landing no longer
+  names refs.
+No other change was approved or made since that review.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You may write only under `review-probes/`: put small, focused probes there if a behaviour claim is cheaper to run than to
+trace, and keep a running copy of your findings in `review-probes/findings.md` so a stopped run still leaves them. Run no
+whole test suites.
+
+This repository is public. If you come across a security or privacy weakness in code that has already shipped, write it
+only to `review-probes/disclosure.md`, and leave it out of the report and of `findings.md`. A flaw in the design under
+review goes in the report as usual.
+
+Return exactly this report shape, as your final message, with an `id` (F1, F2, ...) added to each finding:
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (source-grounding § Runner) and any session files
+                #   you loaded
+
+Findings: <n> critical, <n> major, <n> minor
