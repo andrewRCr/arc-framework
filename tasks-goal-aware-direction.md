@@ -368,7 +368,7 @@ shows every entry with its state, label and flags, and a session started on a na
         - `compileStartDirection` reads the document of the project whose unit starts. When it can't be read, the start
           says so in place of the offer.
 
-### `[ ]` **3.7 List what stands first and has not started — D4.4**
+### `[x]` **3.7 List what stands first and has not started — D4.4**
 
 - _Goal:_ A session in the primary checkout with nothing in hand sees up to three units the order puts first and
   nothing recorded holds back.
