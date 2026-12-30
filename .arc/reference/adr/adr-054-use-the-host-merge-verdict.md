@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (2026-12-30)
 
 Delivered with the change that completes `host-policy-evidence`.
 
