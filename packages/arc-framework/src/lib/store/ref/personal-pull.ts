@@ -14,8 +14,8 @@ import { clonePersonalDecision, publicationDecision } from "./personal-publicati
 
 /** capture a question address before comparing with this publisher */
 export async function personalComparisonAddress(context: RefBackendContext, remote: RefRemoteDesignation, identity: Slug | null,
-  local: ReadonlyMap<string, string> | undefined, basis: RefFetchBasis): Promise<string | undefined> {
-  if (!identity || !local || ![...local].some(([ref, tip]) => tip !== basis.tracking.get(`refs/arc-remotes/${remote.name}/${ref.slice("refs/arc/".length)}`))) return;
+  local: ReadonlyMap<string, string>, basis: RefFetchBasis): Promise<string | undefined> {
+  if (!identity || ![...local].some(([ref, tip]) => tip !== basis.tracking.get(`refs/arc-remotes/${remote.name}/${ref.slice("refs/arc/".length)}`))) return;
   if (await clonePersonalDecision(context, identity) === "keep") return;
   const owner = remote.repository === "backing" ? context : context.repository?.source ?? context;
   try {

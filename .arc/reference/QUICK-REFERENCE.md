@@ -448,10 +448,11 @@ arc sync
 arc store personal [publish|keep] [--to <address>]
 
 # Inspect or set the state remote's roles; --own-state picks this remote for the clone's project state
-arc store remote [remote] [role] [--own-state] [--personal publish]
+arc store remote [remote] [role] [--own-state]
 
-# Move state to another remote or backing URL; --personal publish confirms the copy where no one can be asked
+# Move state to another remote or a changed backing URL; --personal publish confirms the copy where no one can be asked
 arc store migrate --to <remote-or-url> [--personal publish] [--trial]
+arc store remote backing push [--personal publish]
 
 # Inspect a conflict. --discard keeps the current state and removes the retained alternative at <uid> <kind> <id>.
 arc store conflict <uid> <kind> <id> [--discard]

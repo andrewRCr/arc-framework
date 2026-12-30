@@ -2,6 +2,7 @@
 
 import { refSyncCleanupContext } from "./sync-deadline.js";
 import { personalComparisonAddress } from "./personal-pull.js";
+import { personalFamilyRefs } from "../personal-answer.js";
 import type { Slug } from "../../kernel/schema/slug.js";
 import type { PullNotice } from "../sync.js";
 import { refFetchArgs, refFetchNegotiation, refFetchTarget } from "./fetch-target.js";
@@ -54,11 +55,17 @@ export async function fetchRefHistories(context: RefBackendContext, remote: RefR
  */
 async function fetchRefPatterns(context: RefBackendContext, remote: RefRemoteDesignation, designation: RefDesignation,
   patterns: readonly string[], identity: Slug | null, signal?: AbortSignal, personalQuestion = false): Promise<RefFetchOutcome> {
-  let local: ReadonlyMap<string, string> | undefined;
-  const negotiation = await refFetchNegotiation(context, identity, personalQuestion ? tips => { local = tips; } : undefined);
+  const negotiation = await refFetchNegotiation(context, identity);
   return withRefFetchKeepers(context, remote.name, async () => {
     const tracking = `refs/arc-remotes/${remote.name}/`, seen = `refs/arc/tmp/seen/${remote.name}/`;
-    const previous = await readSyncRefs(context, tracking);
+    // the identity's own tips join this listing by name, so asking adds two rows however much work the store holds
+    const own = personalQuestion && identity ? personalFamilyRefs(identity) : [];
+    const previous = await readSyncRefs(context, [tracking, ...own]);
+    const local = new Map<string, string>();
+    for (const ref of own) {
+      const tip = previous.get(ref);
+      if (tip !== undefined && previous.delete(ref)) local.set(ref, tip);
+    }
     const basis = await readRefFetchBasis(context, remote.name, patterns);
     const personalAddress = await personalComparisonAddress(context, remote, identity, local, basis);
     const fetched = await fetchKeptRefPatterns(context, remote, designation, patterns, negotiation, basis, signal);

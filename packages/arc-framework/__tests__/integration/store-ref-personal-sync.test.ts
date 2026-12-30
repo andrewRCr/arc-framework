@@ -34,21 +34,24 @@ it.each(["publish", "keep", "not-now"] as const)("asks after comparing and appli
   expect(await runStorePersonal(h.a.ports)).toMatchObject({ status: "ok", result: { answer: choice === "not-now" ? "unanswered" : choice } });
 }, personalTimeout);
 
-it("lists a tip for the identity's own refs alone before it asks", async () => {
-  const h = await personalFixture(), listings: string[] = [];
+it("adds only the identity's own refs to one listing before it asks", async () => {
+  const h = await personalFixture(), listings: { args: readonly string[]; rows: string[] }[] = [];
   await writeMixedBatch(h.a.store);
   const store = createRefStore({ ...h.a.ports, exec: async (...args) => {
     const result = await h.a.ports.exec(...args);
-    if (args[1][0] === "for-each-ref" && args[1].includes("refs/arc/history/work/")) listings.push(result.stdout);
+    if (args[1][0] === "for-each-ref") listings.push({ args: args[1], rows: result.stdout.split(/\r?\n/u).filter(Boolean) });
     return result;
   } });
-  let questions = 0;
-  const renderer = selectPersonal("not-now", async () => { questions++; });
+  let asked = 0;
+  const renderer = selectPersonal("not-now", async () => { asked = listings.length; });
   await runStateLeg({ store, cwd: h.a.root, context: makeInteractionContext(), output: makeCapturingSyncOutput().output }, { renderer });
-  expect(questions).toBe(1);
-  const rows = listings[0]?.split("\n") ?? [];
-  expect(rows).toContain("refs/arc/project/registry");
-  expect(rows.filter(row => row.includes(" ")).map(row => row.split(" ")[0])).toEqual([claimRef, personalRef]);
+  expect(asked).toBeGreaterThan(0);
+  const before = listings.slice(0, asked);
+  // the listing of every held ref reads names alone, as it does for a sync that can't ask
+  expect(before.find(({ args }) => args.includes("refs/arc/history/work/"))?.args[1]).toBe("--format=%(refname)");
+  const own = before.filter(({ args }) => args.includes(personalRef) && args.includes("refs/arc-remotes/origin/"));
+  expect(own).toHaveLength(1);
+  expect(own[0]?.rows.map(row => row.split(" ")[0]).filter(ref => !ref?.startsWith("refs/arc-remotes/origin/"))).toEqual([claimRef, personalRef]);
 }, personalTimeout);
 
 it("asks on the sync following a designation made after the pull", async () => {
