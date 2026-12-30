@@ -7,7 +7,7 @@ import { timeLimit } from "../../../helpers/time-limit.js";
 const object = "a".repeat(40);
 const objectType = ["cat-file", "-t", object];
 const checkout = process.cwd();
-const caseLimit = timeLimit("interim2s");
+const caseLimit = timeLimit("derived2563ms");
 
 afterEach(() => vi.unstubAllEnvs());
 

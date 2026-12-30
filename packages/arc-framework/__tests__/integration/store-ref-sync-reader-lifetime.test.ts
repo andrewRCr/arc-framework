@@ -74,7 +74,7 @@ describe.each(["default", "separate"] as const)("sync operation readers (%s)", (
     expect(success(await h.b.store.read({ reference: seeded.reference })).content).toBe(makeMetaFixture("alpha"));
     if (operation === "push") expect(readOwnCommit).toBe(true);
     if (operation === "push") expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/user/"])).stdout).toContain("personal");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 it.each(["default", "separate"] as const)("preserves an unknown execInput option through the scoped %s context", async (layout) => {
@@ -100,4 +100,4 @@ it.each(["default", "separate"] as const)("preserves an unknown execInput option
   expect(invoked).toBe(true);
   expect(observed).toMatchObject({ futureDeadline });
   expect(success(await store.read({ reference: record.reference })).content).toBe(makeMetaFixture("alpha"));
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

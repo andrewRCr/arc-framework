@@ -118,7 +118,7 @@ describe.each(["default", "separate"] as const)("atomic native admission in %s l
     expect(success(await f.store.read({ reference: target.reference })).content).toBe("published\n");
     const counter = f.reference("project-registry/counter");
     expect(success(await f.store.read({ reference: counter })).content).toBe(f.content(counter));
-  }, timeLimit("interim15s"));
+  }, timeLimit("derived19462ms"));
 
   it("rechecks read-only evidence published by a pull after capture", async () => {
     const check: WriteCheck = async ({ before }) => {
@@ -151,5 +151,5 @@ describe.each(["default", "separate"] as const)("atomic native admission in %s l
     success(await f.store.write(update(f, current, f.content(current.reference))));
     success(await store.write(update(f, target, "changed\n")));
     expect(success(await f.store.read({ reference: target.reference })).content).toBe("changed\n");
-  }, timeLimit("interim15s"));
+  }, timeLimit("derived19462ms"));
 });

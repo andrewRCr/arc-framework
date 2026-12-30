@@ -119,7 +119,7 @@ it("proves a fix when the range selects its check and excludes files brought in 
   ]);
   const tree = await git(root, ["rev-parse", "HEAD^{tree}"]);
   expect(readFixCheckEvidence(evidence, tree, base)).toEqual({ reference: `arc-check:new-head:${tree}` });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("checks the files a merge brought in that the remote base branch does not carry", async () => {
   const root = await createDeclaredCheckRepository({ files: { command: echoAndFail, gate: "commit", mode: "files", inputs: ["src/**"] } });

@@ -61,4 +61,4 @@ it.each([false, true])("recovers the original role-write cut after source moveme
   expect((await git("git", ["rev-parse", "HEAD"])).stdout.trim()).toBe(cut);
   expect((await git("git", ["rev-parse", "refs/heads/chore/errand-source"])).stdout.trim()).toBe(moved);
   expect(lifecycleSuccess(await h.store.read({ reference: primary.reference }))).toEqual(meta);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

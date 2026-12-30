@@ -109,7 +109,7 @@ it("owes completion notes for a launched fix after publication until they are co
   expect(await f.read()).toEqual(expected);
   await f.compose();
   expect(await f.read()).toEqual({ review: [], checkpoint: [] });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("owes completion notes for a fix given with a stop until they are composed", async () => {
   const f = await publishedSingleton();
@@ -144,4 +144,4 @@ it("owes completion notes for a fix given with a stop until they are composed", 
   expect(await f.read()).toEqual(expected);
   await f.compose();
   expect(await f.read()).toEqual({ review: [], checkpoint: [] });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -194,7 +194,7 @@ it("refuses changed supporting prose before writing and reconciles only managed 
       const timer = setTimeout(() => {
         watcher.close();
         reject(new Error("Reconcile did not reach the held notes lock"));
-      }, timeLimit("interim20s"));
+      }, timeLimit("derived29193ms"));
       void cli.then(result => {
         clearTimeout(timer);
         watcher.close();

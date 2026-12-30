@@ -28,4 +28,4 @@ it("compares live edits while an unchanged archive tree is unavailable, then ret
     expect(changes).toMatchObject([expect.objectContaining({ reference: note.reference, content: "After.\n" })]);
   } finally { await rename(held, object); }
   expect(success(await f.store.changes({ from, to }))).toEqual(changes);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

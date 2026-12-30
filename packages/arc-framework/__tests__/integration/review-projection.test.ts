@@ -88,7 +88,7 @@ describe("review-projection.sh", () => {
   }
 
   function run(repo: string, ...args: string[]): Promise<RunScriptResult> {
-    return runScript(REVIEW_PROJECTION_SCRIPT, args, { cwd: repo, timeout: timeLimit("interim30s") });
+    return runScript(REVIEW_PROJECTION_SCRIPT, args, { cwd: repo, timeout: timeLimit("derived43790ms") });
   }
 
   function parse(stdout: string): ProjectionLine[] {

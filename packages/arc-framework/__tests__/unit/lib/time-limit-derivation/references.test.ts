@@ -10,6 +10,7 @@ import { mapRows, type RowMapping } from "../../../../src/lib/time-limit-derivat
 import { indexTestSources, type SourceIndexInput,
   type TestSourceIndex } from "../../../../src/lib/time-limit-derivation/source-index.js";
 import { packageSourcePort } from "../../../../src/lib/time-limit-derivation/test-sources.js";
+import { NESTED_HELPER_PATH, NESTED_HELPER_SOURCE } from "../../../helpers/time-limit-fixture-helpers.js";
 
 const disk = packageSourcePort(fileURLToPath(new URL("../../../../", import.meta.url)));
 const file = "__tests__/integration/references.test.ts";
@@ -46,7 +47,8 @@ function where(source: string, needle: string): { line: number; column: number }
 // the source indexed and mapped through a locating run whose rows sit where the runner locates each name's call
 function mapped(source: string, rows: Readonly<Record<string, string>>): Mapped {
   const files: Record<string, string> = { "vitest.config.ts": config, [file]: source };
-  for (const path of ["__tests__/helpers/time-limit.ts", "__tests__/helpers/call-limit.ts"]) files[path] = disk.read(path) ?? "";
+  files["__tests__/helpers/time-limit.ts"] = disk.read("__tests__/helpers/time-limit.ts") ?? "";
+  files[NESTED_HELPER_PATH] = NESTED_HELPER_SOURCE;
   const index = indexTestSources({ port: { list: directory => Object.keys(files).filter(path => path.startsWith(`${directory}/`)),
     read: path => files[path] }, table, defaultExclude: [] });
   const report = JSON.stringify({ testResults: [{ name: `packages/arc-framework/${file}`,

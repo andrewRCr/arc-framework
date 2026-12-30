@@ -55,7 +55,7 @@ it.each((["code", "backing"] as const).flatMap(source => (["copy", "cleanup"] as
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   success(await h.store.pull());
   expect(success(await h.store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it.each(["code", "backing"] as const)("retains a follow cleanup capacity refusal from %s", async source => {
   const h = await lateFollowFixture(true, source), follower = h.follower;
@@ -70,7 +70,7 @@ it.each(["code", "backing"] as const)("retains a follow cleanup capacity refusal
   expect(retried.status, JSON.stringify(retried)).toBe("ok");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it.each(["code", "backing"] as const)("retains the source-withdrawal capacity remedy from %s", async source => {
   const h = await switchFixture(source, "backing");
@@ -90,4 +90,4 @@ it.each(["code", "backing"] as const)("retains the source-withdrawal capacity re
     expect(retried.status, JSON.stringify(retried)).toBe("ok");
     expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/project/moved"])).stdout).toBe("");
   } finally { await rename(h.destinationDirectory + ".offline", h.destinationDirectory); }
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

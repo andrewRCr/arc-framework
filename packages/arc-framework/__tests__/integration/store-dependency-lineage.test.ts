@@ -29,4 +29,4 @@ it.each([false, true])("activates with an edge held by a cohort or a cohort/Erra
     links: { branches: [expect.objectContaining({ ref: "feat/dependent" })] } });
   expect(lifecycleSuccess(await h.store.read({ reference: cohort.reference }))).toEqual(cohort);
   if (errand !== undefined) expect(lifecycleSuccess(await h.store.read({ reference: errand.reference }))).toEqual(errand);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -51,4 +51,4 @@ it("continues a native delivery publication through its stored boundary without 
   expect((await readSubmissionBoundaryVersioned(checkout.cwd, "example", { store: h.store, owner: primary.reference.owner })).boundary)
     .toEqual(boundary);
   await expect(access(join(checkout.cwd, ".arc/system/.internal/candidates/example.boundary.json"))).rejects.toMatchObject({ code: "ENOENT" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

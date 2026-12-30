@@ -238,7 +238,7 @@ it("settles an Errand's local review by deferring a finding without changing the
   } finally {
     await errand.capture.finish();
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 function errandHost(headSha: string, baseSha: string, open: boolean) {
   const api = `repos/${repository}`;
@@ -331,7 +331,7 @@ it("settles an Errand's hosted review after replying to its deferred finding on 
   } finally {
     await errand.capture.finish();
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived98527ms"));
 
 /** Store a deferring approval of the current head as an older build wrote it, with the flag `true`. */
 async function storeOlderApproval(errand: ErrandCheckout, source: ResponsePolicySource,
@@ -381,7 +381,7 @@ it("replays an older local response while requiring a launched Errand review", a
   } finally {
     await errand.capture.finish();
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("settles an older hosted thread while requiring a launched Errand review", async () => {
   const errand = await errandCheckout("coderabbit-pr", "errand-older-hosted");
@@ -425,7 +425,7 @@ it("settles an older hosted thread while requiring a launched Errand review", as
   } finally {
     await errand.capture.finish();
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("refuses an Errand's local preparation with its remedy beside competing frontline approvals", async () => {
   const errand = await errandCheckout("delegated-agent", "errand-frontline-roots");
@@ -444,7 +444,7 @@ it("refuses an Errand's local preparation with its remedy beside competing front
     error: { code: "invalid-input", message: new FrontlineReviewWorkError().message },
     remedy: { text: new FrontlineReviewWorkError("Errand").remedy.text },
   });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([
   ["resume", handleReviewLocalResume],
@@ -470,7 +470,7 @@ it.each([
       error: { code: "invalid-input", message: new FrontlineReviewWorkError().message },
       remedy: { text: new FrontlineReviewWorkError("Errand").remedy.text },
     });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
 /** Two clones each approve one frontline pass without seeing the other; the merge leaves two roots and no selector. */
 async function seedCompetingFrontlineApprovals(errand: ErrandCheckout, outcome: ReturnType<typeof ReviewOutcomeSchema.parse>) {

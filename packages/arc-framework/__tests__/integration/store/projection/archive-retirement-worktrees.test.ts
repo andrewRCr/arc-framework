@@ -45,7 +45,7 @@ it.each(["forced", "new"] as const)("reports an unopened %s archive file and ref
   expect(await h.remove()).toEqual({ kind: "removed" });
   await expect(stat(h.checkout)).rejects.toMatchObject({ code: "ENOENT" });
   expect(success(await h.f.store.read({ reference })).content).toBe(content);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("persists an opened archived edit while physically removing its linked checkout", async () => {
   const h = await fixture();
@@ -59,4 +59,4 @@ it("persists an opened archived edit while physically removing its linked checko
   const stored = success(await h.f.store.read({ reference: h.primary.reference }));
   expect(stored.content).toBe(content);
   expect(stored.version).not.toBe(before.version);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

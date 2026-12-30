@@ -99,7 +99,7 @@ wait "$helper"
   } finally {
     for (const pid of pids) try { process.kill(pid, "SIGKILL"); } catch { /* The canceled process is gone. */ }
   }
-}, timeLimit("interim15s"));
+}, timeLimit("derived19462ms"));
 
 it.each(["default", "separate"] as const)("a hook declining code preserves its text and lets state publish (%s)", async (layout) => {
   const h = await refCarryFixture(layout);

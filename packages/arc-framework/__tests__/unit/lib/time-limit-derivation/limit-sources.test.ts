@@ -4,10 +4,11 @@ import { expect, it } from "vitest";
 import type { LimitSite, LimitSource } from "../../../../src/lib/time-limit-derivation/limit-sources.js";
 import { indexTestSources, type SourceIndexInput } from "../../../../src/lib/time-limit-derivation/source-index.js";
 import { packageSourcePort, type TestSourcePort } from "../../../../src/lib/time-limit-derivation/test-sources.js";
+import { NESTED_HELPER_PATH, NESTED_HELPER_SOURCE } from "../../../helpers/time-limit-fixture-helpers.js";
 
 const packageRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const disk = packageSourcePort(packageRoot);
-const helpers = ["__tests__/helpers/time-limit.ts", "__tests__/helpers/call-limit.ts"];
+const helpers = ["__tests__/helpers/time-limit.ts"];
 const table: SourceIndexInput["table"] = {
   classes: { interim5s: 5000, interim30s: 30_000, interim60s: 60_000, interim90s: 90_000 },
   factors: { linux: 1, win32: 1.5, darwin: 1 },
@@ -20,7 +21,8 @@ const imports = [
 ];
 
 function memoryPort(files: Readonly<Record<string, string>>): TestSourcePort {
-  const all = { ...Object.fromEntries(helpers.map(path => [path, disk.read(path) ?? ""])), ...files };
+  const all: Readonly<Record<string, string>> = { ...Object.fromEntries(helpers.map(path => [path, disk.read(path) ?? ""])),
+    [NESTED_HELPER_PATH]: NESTED_HELPER_SOURCE, ...files };
   return { list: directory => Object.keys(all).filter(path => path.startsWith(`${directory}/`)), read: path => all[path] };
 }
 

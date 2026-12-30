@@ -69,7 +69,7 @@ describe.each(["default", "separate"] as const)("partial pull deadline in the %s
       await Promise.race([ready, pending.then(() => { throw new Error("Pull ended before its queued Git call"); })]);
       clock.advance(120_000);
       const waiting = Symbol("waiting");
-      const ended = await Promise.race([pending, delay(timeLimit("interim1s")).then(() => waiting)]);
+      const ended = await Promise.race([pending, delay(timeLimit("derived1140ms")).then(() => waiting)]);
       expect(ended).not.toBe(waiting);
       if (typeof ended === "symbol") throw new Error("The queued Git call did not honor the deadline");
       const result = success(ended);
@@ -120,7 +120,7 @@ it.each(["default", "separate"] as const)("reports a timed-out tracking acknowle
     await Promise.race([ready, pending.then(() => { throw new Error("Push ended before acknowledging its accepted tip"); })]);
     clock.advance(120_000);
     const waiting = Symbol("waiting");
-    const ended = await Promise.race([pending, delay(timeLimit("interim1s")).then(() => waiting)]);
+    const ended = await Promise.race([pending, delay(timeLimit("derived1140ms")).then(() => waiting)]);
     expect(ended).not.toBe(waiting);
     if (typeof ended === "symbol") throw new Error("The acknowledgment did not honor the deadline");
     expect(success(ended).publishes).toEqual([expect.objectContaining({ status: "failed",

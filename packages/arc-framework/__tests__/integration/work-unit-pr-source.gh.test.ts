@@ -33,6 +33,6 @@ describe("createGhWorkUnitPrSource (real gh)", () => {
         expect(err).toBeInstanceOf(Error);
       }
     },
-    timeLimit("interim30s"),
+    timeLimit("derived43790ms"),
   );
 });

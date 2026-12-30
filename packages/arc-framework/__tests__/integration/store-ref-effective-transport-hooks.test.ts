@@ -45,4 +45,4 @@ it.each(["default", "separate"] as const)("uses the authorized literal preimage 
   expect((await h.a.exec("git", [`--git-dir=${join(h.b.root, ".git")}`, "grep", "-F", "Intended receiver only.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Intended receiver only.");
   expect(await tips(decoy)).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -40,7 +40,7 @@ it("carries a reopen's owed history delete when repointing away from a deleted b
   expect(success(await follower.push()).states).toEqual([]);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", history])).stdout).toBe("");
   expect(success(await follower.read({ reference: made.reference })).placement).toEqual({ kind: "active" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("sets push after a read follow without a pre-copy and refuses a stale checkout's backing pointer", async () => {
   const h = await followFixture(undefined, "backing"), follower = h.follower;
@@ -59,7 +59,7 @@ it("sets push after a read follow without a pre-copy and refuses a stale checkou
   await writeFile(follower.config, follower.pointer);
   expect(success(await follower.store.push()).states).toEqual([]);
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("lets a local-only clone follow after a moved publisher is added as a read source", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -72,7 +72,7 @@ it("lets a local-only clone follow after a moved publisher is added as a read so
   expect((await invokeStoreRemote(["backing", "read", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
   expect(success(await follower.store.pull()).states).toEqual([{ status: "no-remote" }]);
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("names backing off then code push when the lost backing's state never reached that code remote", async () => {
   const h = await switchFixture("backing", "code");
@@ -87,4 +87,4 @@ it("names backing off then code push when the lost backing's state never reached
   expect((await invokeStoreRemote(["backing", "off", "--json"], { cwd: h.a.root, ports: h.ports })).result.status).toBe("ok");
   expect((await invokeStoreRemote(["origin", "push", "--own-state", "--json"], { cwd: h.a.root, ports: h.ports })).result.status).toBe("ok");
   expect(success(await h.store.push()).states).toEqual([]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

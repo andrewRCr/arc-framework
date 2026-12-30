@@ -20,7 +20,7 @@ afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
 
 const SIDE_FILE = ".arc/user/andrew/scratch/.DS_Store";
 const LOCAL_BYTES = "Finder's own bytes.\n";
-const SIDE_FILE_TIMEOUT_MS = timeLimit("interim120s");
+const SIDE_FILE_TIMEOUT_MS = timeLimit("derived147790ms");
 
 const expired = StoreRefusalSchema.parse({ code: "state-unresolvable", class: "recoverable", historyRefs: [],
   condition: "The saved projection anchor expired.", remedy: { text: "Rebuild from current state." } });

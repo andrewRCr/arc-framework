@@ -36,7 +36,7 @@ it.each(["default", "separate"] as const)("returns a live conflict's Missing his
   const restored = await f.ports.rawExec([...scope, "hash-object", "-t", "blob", "-w", "--stdin"], { input: bytes });
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(oid);
   expect(success(await runStoreConflict(ports, input))).toMatchObject({ status: "present", reference: conflict });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("preserves the point-read refusal and its separate history diagnostic listing in a batch", async () => {
   const f = await createRefFixture();

@@ -32,4 +32,4 @@ it.each(["default", "separate"] as const)("refuses an extra producer selector an
     { currentDispositionSetId: f.fix.value.dispositionSet.dispositionSetId },
   ]);
   expect((await f.nativeB.responses.list()).evidence.map(record => record.value)).toEqual([f.fix.value]);
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));

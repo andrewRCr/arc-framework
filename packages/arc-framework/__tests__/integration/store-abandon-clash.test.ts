@@ -39,7 +39,7 @@ it.each([false, true])("abandons while an Integrating edge is held, coordinating
   expect(lifecycleSuccess(await h.store.read({ reference: other.reference }))).toEqual(beforeOther);
   expect(lifecycleSuccess(await h.store.read({ reference: recordReferences["lineage/transition"](retiring.reference.owner) })).fields)
     .toMatchObject({ kind: "abandon" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("refuses an unavailable dependency lookup before mutation, then abandons after repair", async () => {
   const f = await repairCliFixture(), h = createLifecycleHarness();
@@ -61,4 +61,4 @@ it("refuses an unavailable dependency lookup before mutation, then abandons afte
   expect(retried.exitCode ?? 0, retried.stdout + retried.stderr).toBe(0);
   expect(await h.store.read({ reference: retiring.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference }))).toEqual(dependent);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

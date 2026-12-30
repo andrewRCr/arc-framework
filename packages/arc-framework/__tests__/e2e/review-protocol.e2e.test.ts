@@ -245,7 +245,7 @@ describe("built review protocol", () => {
       schemaVersion: 1,
       ...continuation(prepared),
     })).resolves.toMatchObject({ state: "advisory-complete", nextAction: "none" });
-  });
+  }, timeLimit("derived65685ms"));
 
   it("cancels a pending dispatch and accepts a fresh evaluator without settling the old review", async () => {
     const root = await fixture();
@@ -282,7 +282,7 @@ describe("built review protocol", () => {
       schemaVersion: 1, ...continuation(replacement),
     })).resolves.toMatchObject({ state: "review-complete", nextAction: "reduce" });
     expect(await git(root, ["status", "--porcelain"])).toBe("");
-  }, timeLimit("interim180s"));
+  }, timeLimit("derived221684ms"));
 
   it("settles local findings and replays the approved disposition through public verbs", async () => {
     const root = await fixture();
@@ -326,7 +326,7 @@ describe("built review protocol", () => {
       schemaVersion: 1,
       ...continuation(prepared),
     })).resolves.toMatchObject({ state: "settled", nextAction: "none" });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("serializes concurrent expiry sweeps and physically releases the source", async () => {
     const root = await fixture();
@@ -372,7 +372,7 @@ describe("built review protocol", () => {
       ...continuation(renewed),
       result: localResult(renewed, "clean"),
     })).resolves.toMatchObject({ state: "attested-current", nextAction: "reduce" });
-  });
+  }, timeLimit("derived65685ms"));
 
   it("keeps a renewed source live while an expiry sweep runs concurrently", async () => {
     const root = await fixture();

@@ -470,7 +470,7 @@ describe("review status over a base advanced under the work unit", () => {
 });
 
 // Two hosted reviews, applicability decisions, convergence, and base advances share one test deadline.
-const HOSTED_REVIEW_LIFECYCLE_TIMEOUT_MS = timeLimit("interim180s");
+const HOSTED_REVIEW_LIFECYCLE_TIMEOUT_MS = timeLimit("derived221684ms");
 
 async function hostedStatusLaunch({ root, headSha }: { root: string; headSha: string }) {
   if (!onStore()) return {};

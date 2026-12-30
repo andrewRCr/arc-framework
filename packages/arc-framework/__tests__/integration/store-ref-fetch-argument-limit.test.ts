@@ -30,5 +30,5 @@ describe.each(["default", "separate"] as const)("fetched closure argument bounds
       expect(success(await store.read({ reference: item.reference })).content).toBe(makeMetaFixture(`closure-${i}`));
     }
     expect(success(await store.pull()).pulls.every(({ status }) => status !== "failed")).toBe(true);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

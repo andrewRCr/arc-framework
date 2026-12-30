@@ -26,7 +26,7 @@ beforeAll(async () => {
   expect(init.exitCode, JSON.stringify(init)).toBe(0);
   await git(root, ["add", "-A"]);
   await git(root, ["-c", "core.hooksPath=/dev/null", "commit", "-m", "initialize"]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 afterAll(async () => { if (root !== "") await cleanupTempDir(root); });
 
 it("leaves the in-repo store override unset in the end-to-end worker", () => {

@@ -81,7 +81,7 @@ it("reuses identical populations while executing newly enabled timing and burst 
   }
   expect(outcomes[1]?.output).toBe(outcomes[0]?.output);
   expect(outcomes[3]?.output).toBe(outcomes[2]?.output);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("keys real declared passes to their ask while reusing each unchanged form", async () => {
   const harness = await storeCheckHarness(), outcomes: DeclaredCheckResult[] = [];
@@ -93,7 +93,7 @@ it("keys real declared passes to their ask while reusing each unchanged form", a
     expect(every).not.toContain(file);
     expect(full).toContain(file);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("declares routed store selector values and a captured native duration file", async () => {
   const actual = CheckDeclarationSchema.parse(load(await readFile(join(checkoutRoot, ".arc/system/arc-checks.yml"), "utf8")));

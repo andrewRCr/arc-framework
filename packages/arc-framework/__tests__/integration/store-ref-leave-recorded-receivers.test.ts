@@ -33,7 +33,7 @@ it.each([false, true])("does not withdraw a source when the destination answers 
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: h.b.root, ports })).result.status).toBe("ok");
   for (const store of [h.store, follower]) expect(success(await store.pull()).states).toEqual([]);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("ends read-only source cleanup without unpublishing it, then permits another move and layout setting", async () => {
   const h = await switchFixture(), hook = join(h.origin, "hooks", "pre-receive");
@@ -53,4 +53,4 @@ it("ends read-only source cleanup without unpublishing it, then permits another 
   expect((await invokeStoreRemote(["origin", "push", "--json"], { cwd: h.a.root, ports: h.ports })).result.status).toBe("ok");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/user/andrew/personal"])).stdout.trim()).toBe("refs/arc/user/andrew/personal");
   await rm(hook);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

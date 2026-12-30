@@ -409,7 +409,7 @@ it("holds a file a no-index rebuild could not place under its held remedy and pa
   expect(await startProjection(repaired)).toMatchObject({ kind: "ready" });
   await endProjection(repaired);
   expect(await checkProjectionRemoval(target.checkout, target.context)).toEqual({ kind: "passes" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("holds unfinished accepted-input recording locally until a save-mode command finishes it", async () => {
   const { target, command, repair } = await unfinishedRecording();

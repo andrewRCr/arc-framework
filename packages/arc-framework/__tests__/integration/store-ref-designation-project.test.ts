@@ -85,7 +85,7 @@ describe("automatic designation project check", () => {
       clock.advance(119_999);
       expect(await Promise.race([pending, delay(20).then(() => waiting)])).toBe(waiting);
       clock.advance(1);
-      const ended = await Promise.race([pending, delay(timeLimit("interim1s")).then(() => waiting)]);
+      const ended = await Promise.race([pending, delay(timeLimit("derived1140ms")).then(() => waiting)]);
       expect(ended).not.toBe(waiting);
       if (typeof ended === "symbol") throw new Error("The designation fetch outlived its deadline");
       if (entry === "automatic") {
@@ -105,7 +105,7 @@ describe("automatic designation project check", () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await pending.catch(() => undefined);
     }
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
 
 
   it.each((["automatic", "setting"] as const).flatMap(entry => (["initial", "post-fetch"] as const).map(phase => ({ entry, phase }))))(
@@ -209,7 +209,7 @@ describe("automatic designation project check", () => {
     expect((await h.b.exec("git", ["config", "--list"])).stdout).not.toContain("remote.origin.arc-state");
     await unlink(lock);
     expect(success(await store.pull()).pulls).toMatchObject([{ status: "pulled", role: "state" }]);
-  }, timeLimit("interim15s"));
+  }, timeLimit("derived19462ms"));
 
   it.each(["matching", "absent"] as const)("designates a remote whose project ID is %s", async (mode) => {
     const h = await refSyncFixture();
@@ -315,7 +315,7 @@ describe("automatic designation project check", () => {
     expect(success(await store.pull()).pulls).toMatchObject([{ role: "state", status: "pulled" }]);
     expect(missingBeforeDesignation).toBe(false);
     await partial.exec("git", ["cat-file", "-e", blob], { objectAccess: "local-only" });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it.each(["automatic", "setting"] as const)("names the local identity's repair when this store's own identity is malformed through the %s path", async (entry) => {
     const h = await refSyncFixture();

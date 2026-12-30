@@ -33,8 +33,8 @@ const repository = "owner/repo";
 const pullRequest = 42;
 const stackTip = { branch: "delivery/counted-unit/second", pull: 43 };
 const singletonSlug = "counted-unit";
-const landingLimit = process.platform === "win32" ? timeLimit("interim360s") : timeLimit("interim120s");
-const cliLimit = process.platform === "win32" ? timeLimit("interim120s") : timeLimit("interim40s");
+const landingLimit = process.platform === "win32" ? timeLimit("derived498789ms") : timeLimit("derived147790ms");
+const cliLimit = process.platform === "win32" ? timeLimit("derived147790ms") : timeLimit("derived43790ms");
 
 async function checkout(kind: "singleton" | "errand" | "member") {
   const slug = kind === "errand" ? errandSlug : singletonSlug;

@@ -61,4 +61,4 @@ it.each(["unrelated live tip", "partial atomic outcome"] as const)("retains inte
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", journal])).stdout).toBe("");
   success(await h.store.pull({ history: [history] }));
   expect(success(await h.store.read({ reference: made.reference })).placement?.kind).toBe("active");
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

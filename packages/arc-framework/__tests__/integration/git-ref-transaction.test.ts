@@ -38,7 +38,7 @@ async function holdLock(path: string) {
     const path = process.argv[1];
     fs.writeFileSync(path, "held", { flag: "wx" });
     const release = () => { fs.rmSync(path, { force: true }); process.exit(0); };
-    setTimeout(release, ${timeLimit("interim5s")});
+    setTimeout(release, ${timeLimit("derived5767ms")});
     process.stdin.resume();
     process.stdin.on("end", release);
     process.stdout.write("ready\\n");
@@ -145,7 +145,7 @@ describe.each(["files", "reftable"])("Git ref transactions (%s)", (format) => {
       child.stdin.end();
       await closed;
     }
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
 
   it("keeps a directory-collision error instead of mistaking a descendant for the requested ref", async () => {
     const { ports, first, second } = await repository(format);

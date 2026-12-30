@@ -63,7 +63,7 @@ it("gives the criteria read the spec the launch bound, as text", async () => {
     launch: { artifacts: { design: [{ part: "spec", version: spec?.version }] }, criteriaRead: expect.any(Object) },
     design: [{ part: "spec", version: spec?.version, content: "# Design\n" }],
   } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("gives the criteria read both companions of a layered design", async () => {
   const { parts: [prd, rfc], launch } = await launchCheckout(true);
@@ -72,14 +72,14 @@ it("gives the criteria read both companions of a layered design", async () => {
     { part: "prd", version: prd?.version, content: "# Design PRD\n" },
     { part: "rfc", version: rfc?.version, content: "# Design RFC\n" },
   ] } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("gives no design text where the launch admits no criteria read", async () => {
   const { launch } = await launchCheckout();
   const result = await launch({ criteriaReaderUnavailable: true });
   expect(result).toMatchObject({ state: "recorded", payload: { launch: { skippedReads: [{ read: "criteria", reason: "no-reader" }] } } });
   expect(result).not.toHaveProperty("payload.design");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("returns both bound design parts when a recorded fix round replays", async () => {
   const { owner, launch } = await launchCheckout(true);
@@ -92,4 +92,4 @@ it("returns both bound design parts when a recorded fix round replays", async ()
   expect(await launch({ fixRound })).toMatchObject({ state: "recorded", payload: {
     launch: { id: payload.launch.id }, design: payload.design,
   } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

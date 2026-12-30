@@ -123,5 +123,5 @@ describe("runTestCostMeasurement", () => {
       if (artifactHolder !== undefined) await releaseAdvisoryLock(artifactHolder);
       await rm(checkout.root, { recursive: true, force: true });
     }
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

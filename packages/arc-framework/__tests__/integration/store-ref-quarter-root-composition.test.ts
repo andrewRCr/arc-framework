@@ -57,7 +57,7 @@ describe.each(["default", "separate"] as const)("exclusive composed quarter root
       metadata: expect.objectContaining({ slug: "repaired", endBatch: localMetadata.find(row => row.path.endsWith(`metadata-${h.secondUid}.json`))?.metadata.endBatch }) });
     expect((await paths(receiver)).filter(path => path.startsWith("01a_cohort-third/"))).toEqual([`01a_cohort-third/metadata-${h.firstUid}.json`]);
     expect(success(await receiver.store.list({ family: "cohort" }))).toMatchObject({ status: "complete", diagnostics: [] });
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 });
 
 async function publishedCohorts(layout: "default" | "separate") {

@@ -74,7 +74,7 @@ it.each(["close", "abandon"])("%s leaves unrelated missing detached and branched
     const result = await runArcAnchoredSequence([
       ["errand", "open", slug, "--json"],
       ["errand", operation, slug, "--json"],
-    ], repository, { timeout: timeLimit("interim60s") });
+    ], repository, { timeout: timeLimit("derived65685ms") });
 
     expect(result.exitCode, result.stderr || result.stdout).toBe(0);
     expect(result.results).toMatchObject([
@@ -91,7 +91,7 @@ it.each(["close", "abandon"])("%s leaves unrelated missing detached and branched
   } finally {
     await removeGitBackedDirs(roots);
   }
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it("refuses a locked missing branch holder, then closes after its registration is intentionally retired", async () => {
   const repository = await initializedRepository("initialized-and-committed");
@@ -109,7 +109,7 @@ it("refuses a locked missing branch holder, then closes after its registration i
       { command: ["git", "worktree", "lock", "--reason", "portable storage", missing] },
       { command: [process.execPath, "-e", "require('node:fs').rmSync(process.argv[1],{recursive:true})", missing] },
       ["errand", "close", slug, "--json"],
-    ], repository, { timeout: timeLimit("interim60s") });
+    ], repository, { timeout: timeLimit("derived65685ms") });
     expect(result.exitCode, result.stdout + result.stderr).toBe(1);
     const refusal = result.results.at(-1);
     expect(refusal).toMatchObject({
@@ -124,7 +124,7 @@ it("refuses a locked missing branch holder, then closes after its registration i
     await git(repository, ["worktree", "prune"]);
     const retried = await runArcAnchoredSequence([
       ["errand", "close", slug, "--confirm-foreign-generation", `errand-v1/${slug}/${record.claimId}`, "--json"],
-    ], repository, { timeout: timeLimit("interim60s") });
+    ], repository, { timeout: timeLimit("derived65685ms") });
     expect(retried.exitCode, retried.stdout + retried.stderr).toBe(0);
     expect(retried.results.at(-1)).toMatchObject({ outcome: "applied", operation: "errand-close" });
     expect(await git(repository, ["branch", "--list", branch])).toBe("");
@@ -132,4 +132,4 @@ it("refuses a locked missing branch holder, then closes after its registration i
   } finally {
     await removeGitBackedDirs(roots);
   }
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

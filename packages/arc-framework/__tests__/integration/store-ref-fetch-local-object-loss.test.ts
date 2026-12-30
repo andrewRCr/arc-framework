@@ -41,7 +41,7 @@ it.each(["default", "separate"] as const)("confirms a lost commit when the remot
   expect(success(await h.b.store.pull()).pulls).toMatchObject([{ status: "pulled", notices: [expect.objectContaining({ kind: "history-diverged", ref })] }]);
   expect(success(await h.b.store.read({ reference })).content).toBe("Retained local edit.\n");
   expect(await h.b.store.read({ reference: late })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each((["default", "separate"] as const).flatMap(layout => (["state", "code", "temporary", "detached HEAD"] as const).map(kind => ({ layout, kind }))))(
   "reports a lost $kind tip in the $layout layout and resumes after restoration", async ({ layout, kind }) => {
@@ -73,7 +73,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["state", "code", 
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(tip);
   expect(success(await h.b.store.pull()).pulls).toEqual([expect.objectContaining({ status: "pulled" })]);
   expect(success(await h.b.store.read({ reference })).content).toBe("Incoming state.\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["default", "separate"] as const)("confirms a failed fetch's named missing parent in %s and resumes after restoration", async layout => {
   const h = await refSyncFixture(layout);
@@ -104,4 +104,4 @@ it.each(["default", "separate"] as const)("confirms a failed fetch's named missi
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(missing);
   expect(success(await h.b.store.pull()).pulls).toEqual([expect.objectContaining({ status: "pulled" })]);
   expect(success(await h.b.store.read({ reference })).content).toBe("Third state.\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

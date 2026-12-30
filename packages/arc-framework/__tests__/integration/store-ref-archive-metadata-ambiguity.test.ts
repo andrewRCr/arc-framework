@@ -68,5 +68,5 @@ describe.each(["default", "separate"] as const)("ambiguous archive metadata in %
     await f.ports.exec("git", [...scope, "push", remote, `${repaired.tip}:${home.ref}`]);
     expect(success(await peer.pull()).pulls.flatMap(outcome => outcome.notices)).toEqual([]);
     expect(success(await peer.read({ reference: primary.reference })).content).toBe(primary.content);
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 });

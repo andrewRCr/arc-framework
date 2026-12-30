@@ -15,7 +15,7 @@ import { qualifyGatePair, summarizeGateSamples } from "../helpers/gate-qualifica
 import type { GateArm, GateSample, GateTrial } from "../helpers/gate-qualification/model.js";
 import { timeLimit, unscaledTimeLimit } from "../helpers/time-limit.js";
 
-const PREPARATION_POLL_LIMIT = timeLimit("interim8s");
+const PREPARATION_POLL_LIMIT = timeLimit("derived8650ms");
 // eslint-disable-next-line arc/time-limit-class -- the trial must hit the controller deadline while preparation is stalled
 const CONTROLLER_DEADLINE = unscaledTimeLimit(10_000);
 
@@ -59,7 +59,7 @@ if(process.env.FAIL_NATIVE==='1')process.exit(7);
     expected: { head, tree, base: head }, gate: "merge", scope: { kind: "all" }, environment: { FAIL_NATIVE: null },
     nativeChecks: [], requiredPassedChecks: ["local", "indexed", "routed"], observerConfig: "unused-no-native-tests",
     runnerConfiguration: { file: join(scratch, "machine.yml"), argv: [process.execPath, LOCAL_RUNNER_EXAMPLE, "--state-root", join(scratch, "runner-state")] },
-    outputDirectory: join(scratch, id), timeoutMs: timeLimit("interim60s") });
+    outputDirectory: join(scratch, id), timeoutMs: timeLimit("derived65685ms") });
   return { original, scratch, checkout, declaration, tree, trial };
 }
 
@@ -102,7 +102,7 @@ localIt("runs complete forced gate children from the actual unchanged declaratio
     expect(events.filter(event => event.kind === "local")).toHaveLength(3);
     expect(events.filter(event => event.kind === "indexed")).toHaveLength(3);
   } finally { await removeGitBackedDirs([f.original, f.scratch]); }
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 localIt("retains a real failed gate and excludes unsuccessful or coverage-unqualified samples from timing statistics", async () => {
   const f = await fixture();
@@ -126,7 +126,7 @@ localIt("retains a real failed gate and excludes unsuccessful or coverage-unqual
     expect(summary.batches.every(batch => batch.qualifiedMakespanMs === null)).toBe(true);
     expect(summary.batches.reduce((sum, batch) => sum + batch.completed, 0)).toBe(1);
   } finally { await removeGitBackedDirs([f.original, f.scratch]); }
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 
 localIt("refuses stale evidence directories and accepts an explicit fresh retry", async () => {
@@ -148,7 +148,7 @@ localIt("refuses stale evidence directories and accepts an explicit fresh retry"
     expect(mismatched.report).toBeUndefined();
     expect(mismatched.rejectedReport).toMatchObject({ id: "wrong trial" });
   } finally { await removeGitBackedDirs([f.original, f.scratch]); }
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 async function nativeFixture() {
   const f = await fixture();
@@ -210,7 +210,7 @@ localIt("accepts a real matched-profile native baseline/matrix while reusable ad
     expect(distributed.report!.captures[0]!.runtime).toBeNull();
     expect(distributed.report!.telemetry.missingPlanIds).toEqual([]);
   } finally { await removeGitBackedDirs([f.original, f.scratch]); }
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it("records native context refused by the fixture provider's required mode without executing checks", async () => {
   const f = await nativeFixture();
@@ -223,7 +223,7 @@ it("records native context refused by the fixture provider's required mode witho
     expect(summarizeGateSamples([sample]).nativeContext).toHaveLength(1);
     expect(sample.processExit.exitCode).not.toBe(0);
   } finally { await removeGitBackedDirs([f.original, f.scratch]); }
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 interface StalledPreparation { planId: string; source: { root: string; manifest: string }; pid: number; birth: string }
 
@@ -236,7 +236,7 @@ async function stopStalledProvider(preparation: StalledPreparation | undefined, 
         const fields = (await io.readStat(preparation.pid)).split(")").at(-1)!.trim().split(/\s+/u);
         if (fields[19] === preparation.birth && Number(fields[2]) === preparation.pid) io.killGroup(preparation.pid);
       } catch (cause) { if (!["ENOENT", "ESRCH"].includes((cause as NodeJS.ErrnoException).code ?? "")) throw cause; }
-      const stoppedBy = performance.now() + timeLimit("interim5s");
+      const stoppedBy = performance.now() + timeLimit("derived5767ms");
       for (;;) {
         try {
           const fields = (await io.readStat(preparation.pid)).split(")").at(-1)!.trim().split(/\s+/u);
@@ -331,7 +331,7 @@ lines.on('line',line=>{const request=JSON.parse(line);if(request.method==='check
     await stopStalledProvider(preparation);
     await removeGitBackedDirs([f.original, f.scratch]);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 sigtermIt("rejects by default after the gate controller finishes shutting down", async () => {
   const f = await fixture();
@@ -379,7 +379,7 @@ sigtermIt("settles at the limit when a descendant holds the stopped controller's
     expect(JSON.parse(await readFile(join(request.outputDirectory, "sample.json"), "utf8")))
       .toMatchObject({ processExit: { timedOut: true, exitCode: 23 } });
   } finally { await removeGitBackedDirs([f.original, f.scratch]); }
-}, timeLimit("interim15s"));
+}, timeLimit("derived19462ms"));
 
 it.each([false, true])("keeps the gate controller exit (output held open: %s)", async (held) => {
   const f = await fixture();
@@ -401,4 +401,4 @@ it.each([false, true])("keeps the gate controller exit (output held open: %s)", 
     expect(sample).toMatchObject({ processExit: { timedOut: false, exitCode: 7 }, stderr: "gate exit" });
     expect(sample.collectionMs).toBeLessThan(4_000);
   } finally { await removeGitBackedDirs([f.original, f.scratch]); }
-}, timeLimit("interim10s"));
+}, timeLimit("derived12975ms"));

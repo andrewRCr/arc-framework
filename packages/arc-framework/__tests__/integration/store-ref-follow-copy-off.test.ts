@@ -10,7 +10,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 it.for((["code", "backing"] as const).flatMap(source => (["forwarded", "withdrawn", "unreadable"] as const)
   .flatMap(state => (["confirmed", "unknown"] as const).map(outcome => ({ source, state, outcome })))))(
-  "ends a $source follow with $outcome history when turning its $state old source off", { timeout: timeLimit("interim30s") }, async ({ source, state, outcome }, { expect }) => {
+  "ends a $source follow with $outcome history when turning its $state old source off", { timeout: timeLimit("derived43790ms") }, async ({ source, state, outcome }, { expect }) => {
   const f = await followAccountFixture(source); await interruptFollowAccount(f, outcome);
   if (state === "withdrawn") await f.h.remote("git", ["update-ref", "-d", "refs/arc/project/moved"]);
   const before = await followAccountRemoteRefs(f, f.h.destinationDirectory), old = await followAccountRemoteRefs(f, f.h.origin);

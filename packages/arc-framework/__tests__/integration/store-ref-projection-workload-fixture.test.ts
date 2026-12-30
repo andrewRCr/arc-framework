@@ -14,7 +14,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 // a hang guard only: these cases check what the fixture holds, not how fast it builds. Windows builds the templates
 // several times slower, up to 59 s a case.
-const FIXTURE_TIMEOUT_MS = process.platform === "win32" ? timeLimit("interim300s") : timeLimit("interim90s");
+const FIXTURE_TIMEOUT_MS = process.platform === "win32" ? timeLimit("derived332526ms") : timeLimit("derived98527ms");
 const reducedCounts = {
   backlog: 6, active: 1, archived: 2, quarters: 2, archiveExtra: 0,
   lifecycle: {

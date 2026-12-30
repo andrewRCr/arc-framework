@@ -6,10 +6,10 @@ import { mapRows, type RowMapping } from "../../src/lib/time-limit-derivation/ro
 import { indexTestSources } from "../../src/lib/time-limit-derivation/source-index.js";
 import { toTimeLimitFitSettings, type DerivationTableFile } from "../../src/lib/time-limit-derivation/table-file.js";
 import { packageSourcePort, type TestSourcePort } from "../../src/lib/time-limit-derivation/test-sources.js";
+import { PROJECT_DEFAULTS_PATH, PROJECT_DEFAULTS_SOURCE } from "../helpers/time-limit-fixture-helpers.js";
 import { LINUX_REPORT, readNamedRun, runReport } from "../helpers/time-limit-runs.js";
 
 const disk = packageSourcePort(fileURLToPath(new URL("../../", import.meta.url)));
-const defaultsFile = "__tests__/helpers/project-time-limits.ts";
 const locatingRunId = "300";
 const readAt = locatingRunId.padStart(40, "0");
 const settings = { linuxFloorMs: 100, percentile: 1, classRatio: 2, margin: 1.75, ceilingShare: 0.01, nights: 1,
@@ -104,10 +104,11 @@ export function defaultCaseNeeds(mapping: RowMapping, phase: "firstMs" | "laterM
 
 /** a locating run over the assertion fixtures, with the real project membership and default declarations */
 export function projectDefaultFixture() {
-  const helpers = [defaultsFile, "__tests__/helpers/isolated-unit-mock-files.ts", "__tests__/helpers/time-limit.ts"];
+  const helpers = [PROJECT_DEFAULTS_PATH, "__tests__/helpers/isolated-unit-mock-files.ts", "__tests__/helpers/time-limit.ts"];
   const source: TestSourcePort = {
     list: directory => [...Object.keys(files), ...helpers].filter(file => file.startsWith(`${directory}/`)),
-    read: file => files[file] ?? (file === "vitest.config.ts" || helpers.includes(file) ? disk.read(file) : undefined),
+    read: file => file === PROJECT_DEFAULTS_PATH ? PROJECT_DEFAULTS_SOURCE
+      : files[file] ?? (file === "vitest.config.ts" || helpers.includes(file) ? disk.read(file) : undefined),
   };
   const report = runReport(Object.fromEntries(defaultCases.map(({ file, fullName, duration }) => {
     const line = (files[file] ?? "").split("\n").findIndex(text => text.startsWith(`it("${fullName}"`)) + 1;

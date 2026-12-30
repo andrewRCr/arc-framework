@@ -57,7 +57,7 @@ export async function createHookManagerRepository(
     await writeFile(wrapper, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(CLI_PATH)} "$@"\n`);
     await chmod(wrapper, 0o755);
     const installationOptions = { cwd: root,
-      env: { ...environmentForGitCwd(root), PRE_COMMIT_HOME: join(root, ".git/test-pre-commit-cache") }, timeout: timeLimit("interim30s") };
+      env: { ...environmentForGitCwd(root), PRE_COMMIT_HOME: join(root, ".git/test-pre-commit-cache") }, timeout: timeLimit("derived43790ms") };
     if (manager === "husky") {
       await symlink(huskyDirectory, join(root, "node_modules/husky"), "junction");
       await execaWithTimeLimit("npm", ["run", "prepare"], installationOptions);
@@ -74,7 +74,7 @@ export async function createHookManagerRepository(
  */
 export async function commitThroughManager(root: string, message = VALID_MESSAGE, environment: NodeJS.ProcessEnv = {}, commitArguments: string[] = [], options: { timeoutMs?: TimeLimit } = {}): Promise<{ exitCode: number; output: string }> {
   const result = await execaWithTimeLimit("git", ["commit", "-m", message, ...commitArguments], {
-    cwd: root, reject: false, timeout: options.timeoutMs ?? timeLimit("interim30s"), env: { ...environmentForGitCwd(root), FORCE_COLOR: undefined, NO_COLOR: "1", LEFTHOOK: undefined, HUSKY: "1", PRE_COMMIT_HOME: join(root, ".git/test-pre-commit-cache"), ...environment },
+    cwd: root, reject: false, timeout: options.timeoutMs ?? timeLimit("derived43790ms"), env: { ...environmentForGitCwd(root), FORCE_COLOR: undefined, NO_COLOR: "1", LEFTHOOK: undefined, HUSKY: "1", PRE_COMMIT_HOME: join(root, ".git/test-pre-commit-cache"), ...environment },
   });
   if (result.exitCode === undefined) throw result;
   return { exitCode: result.exitCode, output: result.stdout + result.stderr };
@@ -89,7 +89,7 @@ export async function commitThroughManager(root: string, message = VALID_MESSAGE
  */
 export async function pushThroughManager(root: string, args: string[] = ["origin", "refs/heads/feat/native-hooks"], environment: NodeJS.ProcessEnv = {}): Promise<{ exitCode: number; output: string }> {
   const result = await execaWithTimeLimit("git", ["push", ...args], {
-    cwd: root, reject: false, timeout: timeLimit("interim30s"), env: { ...environmentForGitCwd(root), FORCE_COLOR: undefined,
+    cwd: root, reject: false, timeout: timeLimit("derived43790ms"), env: { ...environmentForGitCwd(root), FORCE_COLOR: undefined,
       NO_COLOR: "1", LEFTHOOK: undefined, HUSKY: "1", PRE_COMMIT_HOME: join(root, ".git/test-pre-commit-cache"), ...environment },
   });
   return { exitCode: result.exitCode ?? 2, output: result.stdout + result.stderr };

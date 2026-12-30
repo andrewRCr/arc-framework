@@ -173,4 +173,4 @@ it("corrects owned and shared archive records across native worktrees, then repa
   expect((await index(correction)).index.entries[meta]).not.toHaveProperty("opened");
   expect(await checkProjectionRemoval(correction.checkout, { store: correction.store, identity: correction.identity })).toEqual({ kind: "passes" });
   expect(success(await f.store.read({ reference: h.primary.reference })).content).toBe(content);
-}, timeLimit("interim240s"));
+}, timeLimit("derived332526ms"));

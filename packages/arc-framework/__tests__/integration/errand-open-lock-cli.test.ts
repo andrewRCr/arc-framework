@@ -16,7 +16,7 @@ import { makeInteractionContext } from "../helpers/interaction-context.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
-const TIMEOUT_MS = timeLimit("interim30s");
+const TIMEOUT_MS = timeLimit("derived43790ms");
 
 async function fixture(postCreate = "") {
   const f = await repairCliFixture();

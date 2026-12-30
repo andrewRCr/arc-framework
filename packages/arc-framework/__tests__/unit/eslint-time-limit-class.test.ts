@@ -140,7 +140,7 @@ it.each([
   ["arithmetic on literals", 'it("case", () => {}, 2 * 60_000);', 1],
   ["arithmetic on a name and a literal", 'it("case", () => {}, CALL_LIMIT * 3);', 1],
   ["arithmetic on the class function", 'it("case", () => {}, timeLimit("interim30s") * 2);', 1],
-  ["a literal passed through another call", 'it("case", () => {}, nestedRunLimit(60_000));', 1],
+  ["a literal passed through another call", 'it("case", () => {}, withAllowance(60_000));', 1],
   ["a literal in one branch", 'it("case", () => {}, flag ? 10_000 : CASE_LIMIT);', 1],
   ["a name bound to a literal in the file", 'const LIMIT = 45_000;\nit("case", () => {}, LIMIT);', 2],
   ["a name bound to arithmetic through another name", "const BASE = 30_000;\nconst LIMIT = BASE * 2;\nbeforeAll(() => {}, LIMIT);", 3],

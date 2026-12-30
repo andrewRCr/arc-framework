@@ -23,4 +23,4 @@ it("names no request for a read owed at an earlier head, where the follow-up nee
     JSON.stringify({ repository, headRef: branch, headSha: fixture.headSha }), "--source", "codex-pr"]), 0);
   expect(status, JSON.stringify(status)).toMatchObject({ nextAction: "review-hosted-request" });
   expect(status.action.launch).toMatchObject(FOLLOW_UP);
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));

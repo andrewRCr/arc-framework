@@ -13,7 +13,7 @@ import type { StoreResult } from "../../src/lib/store/refusal.js";
 import { timeLimit } from "./time-limit.js";
 
 export const sessionIdentity = SlugSchema.parse("test-user");
-export const SESSION_COMMAND_TIMEOUT_MS = timeLimit("interim90s");
+export const SESSION_COMMAND_TIMEOUT_MS = timeLimit("derived98527ms");
 
 export function personalRecords(identity: string) {
   const owner = OwnerIdentitySchema.parse({ type: "person", name: identity });

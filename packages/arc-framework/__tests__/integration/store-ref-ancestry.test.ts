@@ -235,7 +235,7 @@ describe.each(["default", "separate"] as const)("rewrite refusal in the %s layou
       await applyRemedy(h, notice.remedy.text, "Take theirs");
       expect(success(await h.b.store.pull()).pulls.flatMap(({ notices }) => notices)).toEqual([]);
       expect(success(await h.b.store.read({ reference: h.reference })).content).toBe("Rewritten remote value.\n");
-    }, timeLimit("interim60s"));
+    }, timeLimit("derived65685ms"));
 
     it("retains the last tip before Git starts its pruning fetch", async () => {
       const h = await rewrittenFixture(layout), seen = `refs/arc/tmp/seen/${h.remoteName}/user/andrew/personal`;
@@ -501,7 +501,7 @@ describe.each(["default", "separate"] as const)("rewrite refusal in the %s layou
     expect(success(await h.b.store.read({ reference: h.reference })).content).toBe("Fourth published value.\n");
     expect(success(await h.b.store.read({ reference: h.other })).content).toBe(h.otherContent);
     expect(success(await store.push()).publishes.every(({ status }) => status !== "failed")).toBe(true);
-  }, timeLimit("interim20s"));
+  }, timeLimit("derived29193ms"));
 
   it("keeps an explicit rejected ancestor rewrite while tracking retains its old tip", async () => {
     const h = await rewrittenFixture(layout);
@@ -519,7 +519,7 @@ describe.each(["default", "separate"] as const)("rewrite refusal in the %s layou
     await applyRemedy(h, notice.remedy.text, "Take theirs");
     expect(success(await store.pull()).pulls.flatMap(({ notices }) => notices)).toEqual([]);
     expect(success(await h.b.store.read({ reference: h.reference })).content).toBe("First published value.\n");
-  }, timeLimit("interim20s"));
+  }, timeLimit("derived29193ms"));
 
   it("accepts an explicit rejected deletion after a sibling already removed tracking", async () => {
     const h = await rewrittenFixture(layout);
@@ -538,7 +538,7 @@ describe.each(["default", "separate"] as const)("rewrite refusal in the %s layou
     expect(success(await store.push()).publishes.every(({ status }) => status !== "failed")).toBe(true);
     expect((await h.remote("git", ["rev-parse", h.ref])).stdout.trim()).toBe(h.second);
     expect(success(await store.pull()).pulls.flatMap(({ notices }) => notices)).toEqual([]);
-  }, timeLimit("interim20s"));
+  }, timeLimit("derived29193ms"));
 
   it("contains a missing rejected-update graph and resumes its explicit rewrite remedy", async () => {
     const h = await rewrittenFixture(layout, true);

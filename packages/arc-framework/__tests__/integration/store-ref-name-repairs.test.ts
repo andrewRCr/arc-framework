@@ -73,7 +73,7 @@ it.each(["work-item/meta", "work-item/record"] as const)("keeps UID access usabl
     success(await f.store.write({ action: "put", reference: companion.reference, expected: companion.version, content, provenance: testProvenance }));
     expect(success(await f.store.read({ reference: companion.reference })).content).toBe(content);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["frame", "archive", "rename"] as const)("%s names the cohort rename when its member's cohort is clashed", async reader => {
   const f = await createRefFixture();

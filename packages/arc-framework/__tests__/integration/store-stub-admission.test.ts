@@ -33,7 +33,7 @@ it("creates a new backlog generation beside the completed owner's lingering boun
   expect(stub).toMatchObject({ placement: { kind: "backlog", commitment: "planned" }, fields: { state: "Planning" } });
   expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);
   expect(await readWorktreeMarker(oldPath)).toEqual(marker);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["live-unit", "live-cohort", "completed-errand", "completed-former"] as const)("refuses %s with creation's remedy before a write", async kind => {
   const h = await fixture();
@@ -61,7 +61,7 @@ it.each(["live-unit", "live-cohort", "completed-errand", "completed-former"] as 
   expect(text).not.toMatch(/rename/iu);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("prints the in-flight dependent edge's write-rule remedy", async () => {
   const h = await fixture(), archived = await h.seedMeta("demo", { state: "Shipped", currentWorkflow: null }, completed);
@@ -73,7 +73,7 @@ it("prints the in-flight dependent edge's write-rule remedy", async () => {
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference }))).toEqual(dependent);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("settles a stub's completed dependency in the batch creating the reused name", async () => {
   const h = await fixture(), archived = await h.seedMeta("demo", { state: "Shipped", currentWorkflow: null }, completed);
@@ -85,7 +85,7 @@ it("settles a stub's completed dependency in the batch creating the reused name"
   expect(created.reference.owner).not.toEqual(archived.reference.owner);
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference }))).toMatchObject({ fields: { dependsOn: [] } });
   expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("mints a narrative internal Origin from the registered command without losing its Markdown", async () => {
   const h = await fixture(), origin = "[internal] — split the `catalog` entry after **review**";
@@ -95,4 +95,4 @@ it("mints a narrative internal Origin from the registered command without losing
   const record = lifecycleSuccess(await h.store.read({ reference: selected.reference }));
   expect(record.content).toContain(`- **Origin:** ${origin}\n`);
   expect(record.fields).toMatchObject({ origin });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

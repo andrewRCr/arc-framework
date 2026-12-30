@@ -15,4 +15,4 @@ it("withholds a pinned hosted member target until its published binding is resto
   expect(await run()).toBeNull();
   expect(await states.publish(h.plan.planId, h.state, 0)).toMatchObject({ status: "ok" });
   expect(await run()).toEqual(h.outcome.target);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

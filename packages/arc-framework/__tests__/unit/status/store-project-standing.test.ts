@@ -92,7 +92,7 @@ it("compares completed archive sequences numerically past two digits", async () 
   const latest = listed.find(entry => entry.placement.kind === "completed" && "sequence" in entry.placement && entry.placement.sequence === "100");
   expect(latest).toBeDefined();
   expect(selectStandingLifecycleEntries(listed, []).entries).toEqual([latest]);
-}, timeLimit("interim20s"));
+}, timeLimit("derived29193ms"));
 
 it("omits both live holders of a clashed slug and names their identities and repair", async () => {
   const h = createLifecycleHarness();

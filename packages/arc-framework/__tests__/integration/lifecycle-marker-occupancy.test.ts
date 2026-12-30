@@ -53,4 +53,4 @@ it.each(["graduate", "materialize"] as const)("%s --here refuses a partial Erran
   }
   expect((await exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
   expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

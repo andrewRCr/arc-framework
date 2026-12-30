@@ -1055,7 +1055,7 @@ async function memberReviewFixture() {
   return fixture;
 }
 
-const MEMBER_REVIEW_TIMEOUT_MS = timeLimit("interim120s");
+const MEMBER_REVIEW_TIMEOUT_MS = timeLimit("derived147790ms");
 
 /** Register each case only in the tier whose boundary it exercises. */
 export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): void {
@@ -2014,7 +2014,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
         value: { sessionType: "integration", currentWorkflow: "integrate-work-unit" },
       },
     });
-  });
+  }, timeLimit("derived98527ms"));
 
   it("replays a durable local verification from the direct pending execution entry", async () => {
     useInRepoDeliveryEntry();
@@ -3072,7 +3072,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       state: "ready",
       nextAction: "request-approval",
     });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived221684ms"));
 
   it("routes review-fix planning through an append-only terminal authoring advance", async () => {
     const fixture = await positionFixture("terminal-authoring");
@@ -4677,7 +4677,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
         effectLog: [],
       });
     }
-  }, timeLimit("interim240s"));
+  }, timeLimit("derived498789ms"));
 
   it("plans a bound terminal correction as ordinary top authoring", async () => {
     const fixture = await positionFixture();

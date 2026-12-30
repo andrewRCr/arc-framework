@@ -53,7 +53,7 @@ it.each(["Active", "Integrating"] as const)("changes nothing for an %s work unit
   // finishing an archive that already ran asks nothing
   const again = await f.archive();
   expect(again.exitCode, again.output).toBe(0);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("archives without asking once the merge is recorded", async () => {
   const f = await fixture();
@@ -65,7 +65,7 @@ it("archives without asking once the merge is recorded", async () => {
 
   expect(archived.exitCode, archived.output).toBe(0);
   expect(await f.read()).toMatchObject({ placement: { kind: "completed" }, links: { landingCommit } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("leaves a work unit the archive refuses to that refusal", async () => {
   const f = await fixture("Planning");
@@ -74,7 +74,7 @@ it("leaves a work unit the archive refuses to that refusal", async () => {
 
   expect(refused.exitCode, refused.output).toBe(1);
   expect(refused.output).not.toContain("No merge is recorded");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["read", "list", "lookup"] as const)("archives nothing without --yes, whichever %s fails once and would then succeed", async (operation) => {
   const f = await fixture(), before = await f.read();
@@ -99,7 +99,7 @@ it.each(["read", "list", "lookup"] as const)("archives nothing without --yes, wh
     expect(held.output, `${operation} ${String(position)}`).toMatch(/The state refs are locked\.|No merge is recorded/u);
     expect(await f.read(), `${operation} ${String(position)}`).toEqual(before);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("never ships a work unit that another command starts while the archive runs", async () => {
   const startedBefore = async (position: number) => {
@@ -122,7 +122,7 @@ it("never ships a work unit that another command starts while the archive runs",
     expect(result.exitCode, `read ${String(position)}: ${result.output}`).toBe(1);
     expect(unit, `read ${String(position)}`).toMatchObject({ placement: { kind: "active" }, fields: { state: "Active" } });
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("names a dependent that still lists the unit the archived one replaced", async () => {
   const f = await fixture();
@@ -135,4 +135,4 @@ it("names a dependent that still lists the unit the archived one replaced", asyn
 
   expect(held.exitCode, held.output).toBe(1);
   expect(held.output).toContain("depend on it: `started`.");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

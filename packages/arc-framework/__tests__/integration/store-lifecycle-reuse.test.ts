@@ -72,4 +72,4 @@ it.each(verbs.flatMap(verb => [false, true].map(former => ({ verb, former }))))(
       case "promote": case "demote": expect(after.placement).toMatchObject({ kind: "backlog", commitment: verb === "promote" ? "planned" : "provisional" }); break;
       case "rename": expect(after.aliases).toContain("example"); break;
     }
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));

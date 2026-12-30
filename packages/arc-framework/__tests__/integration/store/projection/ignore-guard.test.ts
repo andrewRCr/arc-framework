@@ -196,7 +196,7 @@ it("refuses a global-only pattern in a regular nested .gitignore and permits its
   await writeLines(cwd, ".arc/user/.gitignore", ["*/"]);
   expect(await guardProjectionIgnores({ root: cwd, identity, exec: execInput, fs })).toMatchObject({ kind: "passed" });
   expect(await packed()).not.toContain(personal);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 
 it.each([".arc/user/andrew", ".arc/user", ".arc/active"])("names the symbolic link at %s that no retry gets past, and passes once it is replaced", async (link) => {

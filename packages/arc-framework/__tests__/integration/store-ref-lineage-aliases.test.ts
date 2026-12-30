@@ -27,7 +27,7 @@ it.each(["default", "separate"] as const)("retains a retired generation's former
     .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   await seed(fixture, lineage.reference);
   expect(success(await fixture.reopen().lookup({ kind: "lineage", origin: original.reference.owner.name })).reference).toEqual(lineage.reference);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([["default", false], ["default", true], ["separate", false], ["separate", true]] as const)(
   "preserves direct-operation authority after retirement (%s, synced=%s)", async (layout, synced) => {
@@ -58,7 +58,7 @@ it.each([["default", false], ["default", true], ["separate", false], ["separate"
   expect(success(await store.version())).toBe(before);
   expect(success(await store.read({ reference: lineage.reference }))).toEqual(lineage);
   expect(success(await store.lookup({ kind: "lineage", origin: original.reference.owner.name })).reference).toEqual(lineage.reference);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 
 it("ranks current terminal names before ambiguous former names and keeps UUID-shaped origins exact", async () => {
@@ -86,4 +86,4 @@ it("ranks current terminal names before ambiguous former names and keeps UUID-sh
   expect(success(await fixture.store.lookup({ kind: "lineage", origin: firstOwner.uid })).reference).toEqual(first);
   expect(await fixture.store.lookup({ kind: "lineage", origin: unknownUid }))
     .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -21,7 +21,7 @@ import { timeLimit, type TimeLimit } from "./time-limit.js";
 import { TestTimeLimitError } from "./test-time-limit-error.js";
 
 /** Default subprocess timeout in milliseconds. */
-const DEFAULT_TIMEOUT_MS = timeLimit("interim10s");
+const DEFAULT_TIMEOUT_MS = timeLimit("derived12975ms");
 
 /** Optional overrides for a `runCli` invocation. */
 export interface RunCliOptions {

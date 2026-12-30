@@ -19,4 +19,4 @@ it("raises the reserved resume's boundary refusal whole and requests the same ad
   expect(repaired.exits, repaired.output).toEqual([]);
   expect(repaired.result, repaired.output).toMatchObject({ state: "requested", nextAction: "await",
     handle: { admission: { admissionId: h.admitted.admission.admissionId }, target: h.request.target } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

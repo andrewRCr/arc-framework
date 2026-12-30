@@ -13,7 +13,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 // each case took 8 to 16 s on Linux runners, and up to 19 s beside another suite; hosted Windows runs these about six
 // times slower, and the limit still leaves twice that
-const testTimeout = timeLimit("interim240s");
+const testTimeout = timeLimit("derived332526ms");
 
 const ENTRIES = ["review pre-publication", "review changeset resolve"];
 

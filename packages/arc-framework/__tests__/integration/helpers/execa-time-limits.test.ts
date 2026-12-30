@@ -19,7 +19,7 @@ vi.mock(import("../../helpers/call-limit.js"), async (importOriginal) => {
   const { unscaledTimeLimit } = await import("../../helpers/time-limit.js");
   // eslint-disable-next-line arc/time-limit-class -- the cases check each fixture's expiry at this limit and a held exit's return before it
   const limit = unscaledTimeLimit(2_000);
-  return { ...await importOriginal(), NESTED_CALL_LIMIT: limit, nestedRunLimit: () => limit };
+  return { ...await importOriginal(), NESTED_CALL_LIMIT: limit, CI_PRODUCER_CALL_LIMIT: limit };
 });
 const { execa } = await vi.importActual<typeof import("execa")>("execa");
 
@@ -49,7 +49,7 @@ it.each(sites)("%s rejects with the named process time limit", async (_name, run
   const result = run();
   await expect(result).rejects.toThrow(TestTimeLimitError);
   await expect(result).rejects.toMatchObject({ stderr: "fixture diagnostic" });
-}, timeLimit("interim10s"));
+}, timeLimit("derived12975ms"));
 
 // detached, or Windows ends the holder with its parent and the output closes at once
 const holdOutput = `
@@ -64,7 +64,7 @@ for (const held of [false, true]) {
       : { [name === "test-cost fixture" ? "exitCode" : "code"]: 7, stdout: "out", stderr: "err" };
     await expect(run()).resolves.toEqual(expected);
     expect(performance.now() - started).toBeLessThan(4_000);
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
 }
 
 it.each(sites)("%s preserves a launch failure", async (name, run) => {

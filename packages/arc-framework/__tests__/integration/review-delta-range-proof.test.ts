@@ -41,4 +41,4 @@ it.each(["linear", "merge"] as const)("proves only a linear descendant in real G
     headSha: await git("rev-parse", "HEAD"), headTree: await git("rev-parse", "HEAD^{tree}") });
   await expect(proveReviewDeltaRange({ predecessor, current, convergence: "converged", cwd, exec }))
     .resolves.toBe(movement === "linear");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

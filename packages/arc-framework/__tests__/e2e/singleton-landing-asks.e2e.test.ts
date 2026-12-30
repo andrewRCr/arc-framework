@@ -28,7 +28,7 @@ const branch = `feat/${slug}`;
 const repository = "owner/repo";
 const pull = 42;
 // hosted Windows runs these about six times slower than Linux, whose slowest case takes about 20 s
-const testTimeout = timeLimit("interim240s");
+const testTimeout = timeLimit("derived332526ms");
 const changedPath = "src/landed.ts";
 const marks = [{ locus: "Success Criteria > 1", state: "[x]", evidence: changedPath, deviation: null }];
 

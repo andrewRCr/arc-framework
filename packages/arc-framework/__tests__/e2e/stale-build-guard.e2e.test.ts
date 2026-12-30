@@ -71,7 +71,7 @@ async function runStale(bundlePath: string, args: string[], cwd: string, env: No
     const { stdout, stderr } = await execFileWithTimeLimit(process.execPath, [bundlePath, ...args], {
       cwd,
       // A stale run may rebuild the bundle before it runs the command.
-      timeout: timeLimit("interim60s"),
+      timeout: timeLimit("derived65685ms"),
       // CI forbids test-time builds, which the guard's rebuild would refuse.
       env: { ...process.env, NO_COLOR: "1", ARC_E2E_SKIP_BUILD: undefined, ...env },
     });
@@ -126,7 +126,7 @@ describe("stale-build guard", () => {
     expect(fresh.stderr).not.toContain("rebuilding");
     expect({ stdout: stale.stdout, exitCode: stale.exitCode })
       .toEqual({ stdout: fresh.stdout, exitCode: fresh.exitCode });
-  }, timeLimit("interim180s"));
+  }, timeLimit("derived221684ms"));
 
   it("refuses an ordinary command when its stale bundle cannot be rebuilt", async () => {
     const bundle = await contentStaleBundle("\nexport const unbuildable = ;\n");
@@ -137,7 +137,7 @@ describe("stale-build guard", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("error: arc could not rebuild the dev build (the build exited with code 1).");
     expect(result.stderr).toContain("Refusing `arc status` against stale dist; run `npm run build:fast`, then retry.");
-  }, timeLimit("interim150s"));
+  }, timeLimit("derived221684ms"));
 
   it("refuses a stale re-run without rebuilding again", async () => {
     const bundle = await staleBundle();
@@ -150,7 +150,7 @@ describe("stale-build guard", () => {
     expect(result.stderr).not.toContain("rebuilding");
     expect(result.stderr).toContain("Refusing `arc status` against stale dist");
     expect(result.stderr).toContain("run `npm run build:fast`, then retry.");
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 
   it("lets the compaction-seed write proceed and still names the stale build", async () => {
     const bundle = await staleBundle();

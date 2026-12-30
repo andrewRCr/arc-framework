@@ -12,7 +12,7 @@ import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
 import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
-const REFUSAL_TIMEOUT_MS = timeLimit("interim60s");
+const REFUSAL_TIMEOUT_MS = timeLimit("derived65685ms");
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
 
 it("preserves a companion through an unreadable primary and catches up after read repair alone", async () => {

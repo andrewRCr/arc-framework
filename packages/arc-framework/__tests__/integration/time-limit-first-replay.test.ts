@@ -133,4 +133,4 @@ it("replays the committed first write from its table and refuses a changed archi
   } finally {
     cleanupTempDir(repo);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

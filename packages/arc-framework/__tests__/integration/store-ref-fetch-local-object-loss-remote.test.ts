@@ -80,4 +80,4 @@ it.each((["default", "separate"] as const).flatMap(layout => (["none", "parent",
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(remoteMissing);
   expect(success(await h.b.store.pull()).pulls).toMatchObject([{ status: "pulled" }]);
   expect(success(await h.b.store.read({ reference })).content).toBe(content);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

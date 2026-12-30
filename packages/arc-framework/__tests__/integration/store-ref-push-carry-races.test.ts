@@ -67,7 +67,7 @@ describe("carried branch receiver races", () => {
     expect(success(await store.read({ reference: carriedDocument })).content).toBe("State after code race.\n");
     expect((await h.remote("git", ["rev-parse", carriedBranch])).stdout.trim()).toBe(receiverTip);
     await expectRepairedCarry(race, store);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each((["default", "separate"] as const).flatMap(layout =>
     (["canceled", "signaled", "untyped"] as const).map(kind => ({ layout, kind,
@@ -91,7 +91,7 @@ describe("carried branch receiver races", () => {
     expect(observed).toBe(failure);
     expect(success(await store.read({ reference: carriedDocument })).content).toBe("State after code race.\n");
     await expectRepairedCarry(race, store);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each(([
     { point: "listing", kind: "unexpected" }, { point: "listing", kind: "spawn-failure" },
@@ -133,7 +133,7 @@ describe("carried branch receiver races", () => {
     expect((await h.remote("git", ["rev-parse", carriedBranch])).stdout.trim()).toBe(code.tip);
     success(await h.b.store.pull());
     expect(success(await h.b.store.read({ reference: carriedDocument })).content).toBe("State after code race.\n");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
   it("preserves cancellation warnings from the receiver listing and retries after repair", async () => {
     const { h, code, other } = await codeRaceFixture("unleased"), clock = createRefClock(new Date(0), 0);
     let armed = true;

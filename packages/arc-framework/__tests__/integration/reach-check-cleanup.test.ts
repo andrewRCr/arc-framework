@@ -34,7 +34,7 @@ finally { process.exit(process.exitCode || 0); }
     const run = () => execaWithTimeLimit(process.execPath, ["--import", "tsx", script], { cwd: fixture.packageRoot,
       env: { ...process.env, FORCE_COLOR: undefined, CI: "1", ARC_E2E_SKIP_BUILD: "",
         ARC_TEST_DURATION_FILE: duration },
-      reject: false, timeout: timeLimit("interim30s") });
+      reject: false, timeout: timeLimit("derived43790ms") });
     const failed = await run();
     expect(failed.exitCode).toBe(1);
     expect(failed.stderr).toMatch(/JSON|Unexpected token/u);
@@ -52,4 +52,4 @@ finally { process.exit(process.exitCode || 0); }
     expect(repairedEvents).toContain("integration-setup");
     expect(repairedEvents.filter(event => event === "closed")).toHaveLength(3);
   } finally { await removeGitBackedDir(fixture.root); }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

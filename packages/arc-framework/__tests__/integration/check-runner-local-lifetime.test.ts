@@ -29,7 +29,7 @@ async function alive(pid: number): Promise<boolean> {
 async function bounded<T>(promise: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try { return await Promise.race([promise, new Promise<never>((_, reject) => {
-    timer = setTimeout(() => { reject(new Error("Local example did not settle its owned work")); }, timeLimit("interim5s"));
+    timer = setTimeout(() => { reject(new Error("Local example did not settle its owned work")); }, timeLimit("derived5767ms"));
   })]); } finally { clearTimeout(timer); }
 }
 
@@ -60,11 +60,11 @@ localIt.each(["cancel", "EOF", "provider-settle", "cancel-after-failure"] as con
   void request.then(() => { settled = true; });
   let childPid: number | undefined;
   try {
-    await expect.poll(() => readFile(childFile, "utf8").catch(() => ""), { timeout: timeLimit("interim5s") }).toMatch(/^\d+$/u);
+    await expect.poll(() => readFile(childFile, "utf8").catch(() => ""), { timeout: timeLimit("derived5767ms") }).toMatch(/^\d+$/u);
     childPid = Number(await readFile(childFile, "utf8"));
     const parentPid = Number(await readFile(parentFile, "utf8"));
-    await expect.poll(() => alive(parentPid), { timeout: timeLimit("interim5s") }).toBe(false);
-    if (interruption === "cancel-after-failure") await expect.poll(() => execution.observedOutcomes.get("check"), { timeout: timeLimit("interim5s") })
+    await expect.poll(() => alive(parentPid), { timeout: timeLimit("derived5767ms") }).toBe(false);
+    if (interruption === "cancel-after-failure") await expect.poll(() => execution.observedOutcomes.get("check"), { timeout: timeLimit("derived5767ms") })
       .toEqual({ status: "completed", exitCode: 7 });
     expect(await alive(childPid)).toBe(true);
     expect(settled).toBe(false);
@@ -93,9 +93,9 @@ localIt.each(["cancel", "EOF", "provider-settle", "cancel-after-failure"] as con
     await writeFile(gate, "settle");
     await bounded(request);
     await execution.close();
-    if (childPid !== undefined) await expect.poll(() => alive(childPid!), { timeout: timeLimit("interim5s") }).toBe(false);
+    if (childPid !== undefined) await expect.poll(() => alive(childPid!), { timeout: timeLimit("derived5767ms") }).toBe(false);
   }
-}, timeLimit("interim15s"));
+}, timeLimit("derived19462ms"));
 
 localIt("launches no preparation child when the recovery output pipe refuses delivery", async () => {
   const fixture = await selectedExecutionFixture(directories);
@@ -186,7 +186,7 @@ localIt("reports an attempt active when its adapter ends only after its work was
     const inspection = inspect(directory);
     let record: Awaited<ReturnType<typeof open>> | undefined;
     await expect.poll(async () => { record = await open(listed, constants.O_WRONLY | constants.O_NONBLOCK).catch(() => undefined); return record !== undefined; },
-      { timeout: timeLimit("interim5s"), interval: 10 }).toBe(true);
+      { timeout: timeLimit("derived5767ms"), interval: 10 }).toBe(true);
     adapter.kill("SIGKILL");
     await ended;
     await record!.writeFile(JSON.stringify({ pid: 2 ** 22 + 1, birth: "gone", done: true }));

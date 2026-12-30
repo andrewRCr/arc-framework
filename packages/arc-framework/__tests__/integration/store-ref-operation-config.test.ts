@@ -79,7 +79,7 @@ describe.each(["default", "separate"] as const)("operation configuration (%s)", 
     expect(success(await h.a.store.read({ reference: personal })).content).toBe("Pending.\n");
     success(await h.b.store.pull());
     expect(success(await h.b.store.read({ reference: personal })).content).toBe("Pending.\n");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("reads another process's configuration change under the next lock and serves that answer after release", async () => {
     const h = await pending(layout);
@@ -103,7 +103,7 @@ describe.each(["default", "separate"] as const)("operation configuration (%s)", 
     expect(observed.unlocked.get(designation)).toBe(1);
     success(await h.b.store.pull());
     expect(success(await h.b.store.read({ reference: personal })).content).toBe("Pending.\n");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 it("reads the separate store's configuration again after a command writes it", async () => {
@@ -119,7 +119,7 @@ it("reads the separate store's configuration again after a command writes it", a
   expect(reads.some(({ sequence }) => sequence < write!.sequence)).toBe(true);
   expect(reads.find(({ sequence }) => sequence > write!.sequence)?.output).toContain("remote.backing.arc-state\nread");
   expect((await h.a.git(["config", "remote.backing.arc-state"])).stdout).toBe("read");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["default", "separate"] as const)("forwards a zero lock wait through the scoped %s context", async (layout) => {
   const f = await createRefReadFixture();

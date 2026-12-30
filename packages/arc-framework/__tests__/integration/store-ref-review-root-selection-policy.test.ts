@@ -25,4 +25,4 @@ it.each(["default", "separate"] as const)("blocks exclusion of either present em
   expect(await f.nativeB.evidence.list()).toEqual(before);
   await expect(f.nativeB.responses.read(f.outcome.attemptId, "producer-result")).rejects.toMatchObject({
     refusal: { code: "record-malformed", rule: "review.evidence.root" } });
-}, timeLimit("interim180s"));
+}, timeLimit("derived221684ms"));

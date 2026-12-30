@@ -45,7 +45,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
   const restored = await f.ports.rawExec([...scope, "hash-object", "-t", "tree", "-w", "--stdin"], { input: bytes });
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(oid);
   expect(success(await f.store.read({ reference: sibling.reference }))).toEqual(sibling);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["default", "separate"] as const)("applies a prepared lifecycle write beside another owner's unreadable ref in %s", async layout => {
   const f = await createRefFixture({}, layout), selected = await seed(f, f.reference("work-item/meta", "selected"));
@@ -63,4 +63,4 @@ it.each(["default", "separate"] as const)("applies a prepared lifecycle write be
   const restored = await f.ports.rawExec([...scope, "hash-object", "-t", "tree", "-w", "--stdin"], { input: bytes });
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(oid);
   expect(success(await f.store.read({ reference: sibling.reference }))).toEqual(sibling);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

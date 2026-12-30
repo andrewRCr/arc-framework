@@ -36,4 +36,4 @@ it.each(["sha1", "sha256"] as const)("rehearses an edit from a %s store when Git
   } finally {
     preparation.mockRestore();
   }
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));

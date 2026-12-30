@@ -56,7 +56,7 @@ describe.each(["reference", "ref"] as const)("cohort input refusal over %s", bac
     const retry = await f.invoke(["cohort", operation, group.reference.owner.name, "--yes", "--json"]);
     expect(retry.exitCode ?? 0, retry.stdout + retry.stderr).toBe(0);
     expect(retry.result).toMatchObject({ status: operation === "close" ? "closed" : "removed", reference: group.reference });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 describe.each(["reference", "ref"] as const)("cohort conflict admission over %s", backend => {
@@ -101,7 +101,7 @@ describe.each(["reference", "ref"] as const)("cohort conflict admission over %s"
     if (operation === "close") expect(success(await f.store.read({ reference: group.reference })))
       .toMatchObject({ placement: { kind: "completed" }, conflicts: [] });
     else expect(await f.store.read({ reference: group.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 it("removes the renamed cohort while the remaining current-name owner keeps its member", async () => {
@@ -122,7 +122,7 @@ it("removes the renamed cohort while the remaining current-name owner keeps its 
     .toMatchObject({ exitCode: 1, result: { status: "refused", refusal: { condition: expect.stringContaining("held") } } });
   expect(success(await f.store.read({ reference: first })).reference).toEqual(first);
   expect(success(await f.store.read({ reference: member }))).toEqual(held);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("pulls missing completed-cohort history before its confirmed CLI removal", async () => {
   const h = await refSyncFixture(), cli = await repairCliFixture();
@@ -152,7 +152,7 @@ it("pulls missing completed-cohort history before its confirmed CLI removal", as
   expect(result, JSON.stringify(result)).toMatchObject({ result: { status: "removed", reference: live.reference, placement: null } });
   expect(await b.read({ reference: live.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(success(await a.read({ reference: live.reference })).placement?.kind).toBe("completed");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 describe.each(["reference", "ref"] as const)("cohort close over %s", backend => {
   it("previews without writing and closes an empty cohort only with explicit confirmation", async () => {
@@ -178,7 +178,7 @@ describe.each(["reference", "ref"] as const)("cohort close over %s", backend => 
     expect(success(await f.store.history({ reference: group.reference }))[0]?.provenance)
       .toMatchObject({ verb: "cohort-close", lifecycleAction: "close", batchId: expect.any(String) });
     if (f.ref !== undefined) expect((await f.ref.ports.exec("git", ["ls-remote", "origin", "refs/arc/*"], { cwd: f.ref.root })).stdout).toBe("");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each([false, true])("names a holder before confirmation and closes once its open holding settles, former=%s", async former => {
     const f = await fixture(backend), ref = f.reference("cohort/document", "held");
@@ -203,7 +203,7 @@ describe.each(["reference", "ref"] as const)("cohort close over %s", backend => 
     const owner = primary.reference.owner;
     if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected cohort UID");
     expect(await f.invoke(["cohort", "close", owner.uid, "--yes", "--json"])).toMatchObject({ result: { status: "closed", reference: primary.reference } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each(["parent", "child"] as const)("reports the ordered Parent repair when retiring the %s, then admits every edit", async target => {
     const f = await fixture(backend), parentRef = f.reference("cohort/document", "parent"), childRef = f.reference("cohort/document", "child");
@@ -239,7 +239,7 @@ describe.each(["reference", "ref"] as const)("cohort close over %s", backend => 
     if (childOwner.type === "person" || childOwner.uid === undefined) throw new Error("Expected child UID");
     expect(await f.invoke(["cohort", "close", childOwner.uid, "--yes", "--json"])).toMatchObject({ result: { status: "closed", reference: child.reference } });
     expect(await f.invoke(["cohort", "close", "renamed", "--yes", "--json"])).toMatchObject({ result: { status: "closed", reference: renamed } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("names a stored conflict and closes after resolution while refusing a second close", async () => {
     const f = await fixture(backend), ref = f.reference("cohort/document", "disputed");
@@ -265,7 +265,7 @@ describe.each(["reference", "ref"] as const)("cohort close over %s", backend => 
     expect(await f.invoke(["cohort", "close", ref.owner.name, "--yes", "--json"]))
       .toMatchObject({ exitCode: 1, result: { status: "refused", refusal: { condition: expect.stringMatching(/already.*completed/iu) } } });
     expect(success(await f.store.read({ reference: group.reference }))).toEqual(closed);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 it("counts ambiguous own-name holdings before confirming a UID-selected close", async () => {
@@ -286,7 +286,7 @@ it("counts ambiguous own-name holdings before confirming a UID-selected close", 
     .toMatchObject({ result: { status: "closed", reference: first } });
   expect(success(await f.store.read({ reference: first })).placement?.kind).toBe("completed");
   expect(success(await f.store.read({ reference: second })).placement?.kind).not.toBe("completed");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["close", "remove"] as const)("names the own-slug clash and its UID rename when %s meets it, and lands after that rename", async operation => {
   const f = await fixture("ref");
@@ -311,7 +311,7 @@ it.each(["close", "remove"] as const)("names the own-slug clash and its UID rena
     .toMatchObject({ result: { status: operation === "close" ? "closed" : "removed",
       reference: { ...first, owner: { ...first.owner, name: "retired" } } } });
   expect(success(await f.store.read({ reference: member }))).toEqual(held);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([undefined, "root"] as const)("advises no edit for a nested namesake's member under an own-slug clash, Parent %s, and closes after the UID rename",
   async parent => {
@@ -335,7 +335,7 @@ it.each([undefined, "root"] as const)("advises no edit for a nested namesake's m
     expect(await f.invoke(["cohort", "close", uid, "--yes", "--json"]))
       .toMatchObject({ result: { status: "closed", reference: { ...subject, owner: { ...subject.owner, name: "retired" } } } });
     expect(success(await f.store.read({ reference: member }))).toEqual(held);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
 it("closes an unrelated cohort while a member names two other cohorts sharing a slug", async () => {
   const f = await fixture("ref");
@@ -353,7 +353,7 @@ it("closes an unrelated cohort while a member names two other cohorts sharing a 
   expect(success(await f.store.read({ reference: group.reference })).placement?.kind).toBe("completed");
   expect(success(await f.store.read({ reference: member }))).toEqual(held);
   for (const reference of shared) expect(success(await f.store.read({ reference })).placement?.kind).not.toBe("completed");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 /** The confirmation remedy reruns by the previewed cohort's UID, so a slug rebound before --yes cannot redirect it. */
 function uidOf(record: StoreRecord): string {
@@ -385,7 +385,7 @@ describe.each(["reference", "ref"] as const)("cohort remove over %s", backend =>
       .toMatchObject({ result: { status: "removed", reference: group.reference, placement: null } });
     expect(await f.store.read({ reference: group.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     if (f.ref !== undefined) expect((await f.ref.ports.exec("git", ["ls-remote", "origin", "refs/arc/*"], { cwd: f.ref.root })).stdout).toBe("");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each(["member", "subcohort"] as const)("retains a cohort when a completed %s joins at batch admission", async role => {
     const f = await fixture(backend), ref = f.reference("cohort/document", "unheld");
@@ -431,7 +431,7 @@ describe.each(["reference", "ref"] as const)("cohort remove over %s", backend =>
       .toMatchObject({ result: { status: "removed", reference: group.reference } });
     expect(await f.store.read({ reference: group.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     expect(success(await f.store.read({ reference: held.reference })).placement).toEqual(held.placement);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each(["member", "subcohort"] as const)("retains a cohort held by a completed %s and names close", async role => {
     const f = await fixture(backend), ref = f.reference("cohort/document", "retained");
@@ -456,7 +456,7 @@ describe.each(["reference", "ref"] as const)("cohort remove over %s", backend =>
     expect(await f.invoke(["cohort", "remove", ref.owner.name, "--yes", "--json"]))
       .toMatchObject({ exitCode: 1, result: { status: "refused", refusal: { condition: expect.stringContaining(held.reference.owner.name) } } });
     expect(success(await f.store.read({ reference: held.reference }))).toEqual(held);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 describe.each(["reference", "ref"] as const)("cohort retirement notices over %s", backend => {
@@ -476,7 +476,7 @@ describe.each(["reference", "ref"] as const)("cohort retirement notices over %s"
     expect(success(await f.store.read({ reference: parent.reference })).placement?.kind).not.toBe("completed");
     expect(await f.invoke(["cohort", parentOperation, parentRef.owner.name, "--yes", "--json"]))
       .toMatchObject({ result: { status: parentOperation === "close" ? "closed" : "removed", reference: parent.reference } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("reports removal after abandoning the only holder and the reported removal succeeds", async () => {
     const f = await fixture(backend), ref = f.reference("cohort/document", "unused-after-abandon");
@@ -489,7 +489,7 @@ describe.each(["reference", "ref"] as const)("cohort retirement notices over %s"
     expect(result.stdout).not.toContain(`arc cohort close ${ref.owner.name}`);
     expect(await f.invoke(["cohort", "remove", ref.owner.name, "--yes", "--json"]))
       .toMatchObject({ result: { status: "removed", reference: group.reference } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("reports close after abandonment leaves only a completed holder and the reported close succeeds", async () => {
     const f = await fixture(backend), ref = f.reference("cohort/document", "remaining");
@@ -507,7 +507,7 @@ describe.each(["reference", "ref"] as const)("cohort retirement notices over %s"
     expect(success(await f.store.read({ reference: group.reference })).placement?.kind).not.toBe("completed");
     expect(await f.invoke(["cohort", "close", ref.owner.name, "--yes", "--json"]))
       .toMatchObject({ result: { status: "closed", reference: group.reference } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 it("names each tied cohort by UID after abandonment and each reported close succeeds", async () => {
@@ -527,7 +527,7 @@ it("names each tied cohort by UID after abandonment and each reported close succ
   expect(await f.store.read({ reference: subject })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   for (const operand of [uid, otherUid]) expect(await f.invoke(["cohort", "close", operand, "--yes", "--json"]))
     .toMatchObject({ result: { status: "closed" } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("reports the actual UID for a UUID-shaped parent slug and preserves the cohort carrying that slug as its UID", async () => {
   const f = await fixture("ref");
@@ -545,4 +545,4 @@ it("reports the actual UID for a UUID-shaped parent slug and preserves the cohor
     .toMatchObject({ result: { status: "removed", reference: parent } });
   expect(await f.store.read({ reference: parent })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(success(await f.store.read({ reference: other }))).toEqual(kept);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

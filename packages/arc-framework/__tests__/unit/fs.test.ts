@@ -233,7 +233,7 @@ try {
     await publication;
     if (publicationError) throw publicationError;
     expect(await readFile(target, "utf8")).toBe('{\n  "version": 2\n}\n');
-  }, timeLimit("interim15s"));
+  }, timeLimit("derived19462ms"));
 });
 
 describe("retryTransientFileSystemRefusal", () => {

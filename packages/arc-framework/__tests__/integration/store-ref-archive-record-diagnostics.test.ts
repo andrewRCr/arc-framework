@@ -54,4 +54,4 @@ it.each(["malformed", "future", "unavailable"].flatMap(damage => [
     if (saved) expect(await read()).toEqual(refused);
     expect(success(await f.store.read({ reference: target.reference, ...(saved ? { asOf: await f.settle() } : {}) })).content).toBe(target.content);
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

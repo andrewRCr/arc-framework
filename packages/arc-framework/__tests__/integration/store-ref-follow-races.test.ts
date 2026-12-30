@@ -25,7 +25,7 @@ it("drops stale forwarding tracking and runs the answer as an ordinary setting w
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
   expect((await invokeStoreRemote(["origin", "off", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["source", "destination"] as const)("refuses a new %s record left before the follow copy", async changed => {
   const h = await followFixture(), follower = h.follower;
@@ -49,7 +49,7 @@ it.each(["source", "destination"] as const)("refuses a new %s record left before
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
   await writeBackingRepository(follower.root, onward);
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
-}, timeLimit("interim60s"));
+}, timeLimit("derived98527ms"));
 
 it.each(["source", "destination"] as const)("ends a recorded follow whose %s a later move changed, leaving the new move to follow", async changed => {
   const h = await followFixture(), follower = h.follower;
@@ -68,7 +68,7 @@ it.each(["source", "destination"] as const)("ends a recorded follow whose %s a l
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
   await writeFile(follower.config, `storage.backing_repository: '${onward}'\n`);
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["before", "during"] as const)("ends recorded follow cleanup after a move back %s its reads and makes the new follow due", async timing => {
   const h = await followFixture(), follower = h.follower;
@@ -92,7 +92,7 @@ it.each(["before", "during"] as const)("ends recorded follow cleanup after a mov
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: "origin" });
   expect((await invokeStoreRemote(["origin", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
   expect(success(await follower.store.pull()).states).toEqual([]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived98527ms"));
 
 it("merges a late source ref with a follower's independent publication on the new remote, reporting a broken rule", async () => {
   const h = await lateFollowFixture(false), follower = h.follower;
@@ -121,7 +121,7 @@ it("merges a late source ref with a follower's independent publication on the ne
     expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", text, "refs/arc/user/beth/personal"])).stdout).toContain(text);
   }
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("finishes a backing-to-backing follow using the recorded old URL after its switch", async () => {
   const h = await lateFollowFixture(true, "backing"), follower = h.follower;
@@ -135,7 +135,7 @@ it("finishes a backing-to-backing follow using the recorded old URL after its sw
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(destination);
   expect((await invokeStoreMigrate([], follower.ports)).status).toBe("ok");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("always turns the departed backing off even when its old remote cannot be read", async () => {
   const h = await followFixture(undefined, "backing"), follower = h.follower;
@@ -148,7 +148,7 @@ it("always turns the departed backing off even when its old remote cannot be rea
     ]) } });
     expect((await invokeStoreMigrate([], follower.ports)).status).toBe("ok");
   } finally { await rename(h.origin + ".offline", h.origin); }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("propagates a local copy identity read failure without changing roles or remote state and retries", async () => {
   const h = await lateFollowFixture(), follower = h.follower;
@@ -175,7 +175,7 @@ it("propagates a local copy identity read failure without changing roles or remo
     await expect(follower.ports.fs.lstat(join(follower.root, ".git", "arc", directory))).rejects.toMatchObject({ code: "ENOENT" });
   }
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("keeps the original layout and source after a receiver refuses the first copy and retries after repair", async () => {
   const h = await lateFollowFixture(), follower = h.follower, hook = join(h.destinationDirectory, "hooks", "pre-receive");
@@ -193,4 +193,4 @@ it("keeps the original layout and source after a receiver refuses the first copy
   await rm(hook);
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

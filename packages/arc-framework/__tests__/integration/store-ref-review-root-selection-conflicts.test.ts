@@ -78,7 +78,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
   expect(await f.nativeB.evidence.list()).toEqual(before);
   expect(await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId)).toMatchObject({ currentDispositionSetId: apply.selectedRoot });
   expect((await f.nativeB.responses.list()).evidence.map(record => record.value)).toEqual([f.fix.value]);
-}, timeLimit("interim180s"));
+}, timeLimit("derived221684ms"));
 
 async function conflictingSelections(layout: "default" | "separate") {
   const f = await competingReviewRoots(layout), now = () => "2026-11-03T10:00:00Z";
@@ -144,4 +144,4 @@ it.each(["default", "separate"] as const)("refuses a conflict added after inspec
   expect(success(await f.b.store.read({ reference: f.raw.reference })).conflicts).toEqual([]);
   expect(await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId))
     .toMatchObject({ currentDispositionSetId: f.fix.value.dispositionSet.dispositionSetId });
-}, timeLimit("interim180s"));
+}, timeLimit("derived221684ms"));

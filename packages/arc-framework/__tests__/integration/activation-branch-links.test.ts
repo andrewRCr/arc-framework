@@ -16,7 +16,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const ACTIVATION_TIMEOUT_MS = timeLimit("interim30s");
+const ACTIVATION_TIMEOUT_MS = timeLimit("derived43790ms");
 
 it.each([null, "main", "person"])("activates from %s while retaining a different own branch link", async (branch) => {
   root = await createTempRepo(); const exec = makeGitExec(root);

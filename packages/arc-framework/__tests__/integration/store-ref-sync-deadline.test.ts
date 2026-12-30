@@ -70,7 +70,7 @@ describe.each(["default", "separate"] as const)("sync deadline in the %s layout"
       const waiting = Symbol("waiting");
       expect(await Promise.race([pending, delay(20).then(() => waiting)])).toBe(waiting);
       clock.advance(1);
-      const ended = await Promise.race([pending, delay(timeLimit("interim1s")).then(() => waiting)]);
+      const ended = await Promise.race([pending, delay(timeLimit("derived1140ms")).then(() => waiting)]);
       expect(ended).not.toBe(waiting);
       if (typeof ended === "symbol") throw new Error("The deadline did not end the sync");
       const result = success(ended);
@@ -92,7 +92,7 @@ describe.each(["default", "separate"] as const)("sync deadline in the %s layout"
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
 });
 
 it.each(["default", "separate"] as const)("names transport-setting placement for an unreachable push only where the layout isolates config (%s)", async (layout) => {

@@ -66,7 +66,7 @@ it.each([false, true])("reports the former-name tie left by the second rename an
   else expect(resumed.stdout + resumed.stderr).toContain("Former slug: shared");
   expect(success(await f.store.read({ reference: second }))).toEqual(renamed);
   expect(success(await f.store.history({ reference: second }))).toEqual(history);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([
   { promotion: "kept", slug: "origin", aliases: ["origin"] },
@@ -95,7 +95,7 @@ it.each([
   expect(resumed.result).toMatchObject({ status: "renamed", recordBatch: "existing",
     advisories: [expect.stringContaining("`Depends On` edge to `origin`")] });
   expect(success(await f.store.read({ reference }))).toEqual(record);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("holds a heading decision on unreadable cohort evidence and retries after repair", async () => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789def", cohortRef = f.reference("cohort/document", "group");
@@ -135,7 +135,7 @@ it("holds a heading decision on unreadable cohort evidence and retries after rep
   expect(retry.exitCode ?? 0, retry.stdout + retry.stderr).toBe(0);
   expect(success(await f.store.read({ reference: cohort.reference })).content).toContain("### `renamed`");
   expect(success(await f.store.read({ reference: other }))).toEqual(kept);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["none", "holder", "cohort"] as const)("handles a missing foreign cohort with a %s race and a successful retry", async race => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789def", cohortRef = f.reference("cohort/document", "group");
@@ -187,7 +187,7 @@ it.each(["none", "holder", "cohort"] as const)("handles a missing foreign cohort
   ] } });
   expect(success(await f.store.read({ reference: keptCohort.reference }))).toEqual(keptCohort);
   expect(success(await f.store.read({ reference: otherRef }))).toEqual(keptOther);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("refuses a prepared heading rewrite after an active namesake joins, then reports it on retry", async () => {
   const f = await fixture(), selectedUid = "12345678-abcd-4abc-8abc-123456789def";
@@ -224,7 +224,7 @@ it("refuses a prepared heading rewrite after an active namesake joins, then repo
   ] } });
   expect(success(await f.store.read({ reference: cohort.reference }))).toEqual(cohort);
   expect(success(await f.store.read({ reference: otherRef }))).toEqual(other);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([
   { prefix: "```md\n## Example\n### `member`\n```\n\n", closing: "" },
@@ -247,7 +247,7 @@ it.each([
     provenance: save });
   expect(noted).toMatchObject({ status: "ok" });
   expect(document.content).toBe(`${body}### \`renamed\`${closing}\n`);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["current", "former", "ended", "former-cohort", "unrelated-cohort"] as const)("decides member heading ownership from a %s holder", async mode => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789def", cohortRef = f.reference("cohort/document", "group");
@@ -297,7 +297,7 @@ it.each(["current", "former", "ended", "former-cohort", "unrelated-cohort"] as c
     provenance: { verb: "save", lifecycleAction: "edit" } });
   expect(noted).toMatchObject(mode === "former" ? { status: "refused", refusal: { rule: "cohort.member-sections",
     condition: expect.stringContaining("`shared`") } } : { status: "ok" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("rewrites work-item references independently of a cohort holding the same slug", async () => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789abc";
@@ -317,7 +317,7 @@ it("rewrites work-item references independently of a cohort holding the same slu
   expect(result.result).toMatchObject({ report: { references: [] } });
   expect(success(await f.store.read({ reference: source })).reference.owner.name).toBe("renamed");
   expect(success(await f.store.read({ reference: cohort }))).toEqual(kept);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([false, true])("leaves a reused ended subject's references unreported, tied live holders=%s", async tied => {
   const f = await fixture();
@@ -341,7 +341,7 @@ it.each([false, true])("leaves a reused ended subject's references unreported, t
   expect(success(await f.store.read({ reference: source.reference })).reference.owner.name).toBe("renamed");
   expect(success(await f.store.read({ reference: waiting.reference }))).toEqual(waiting);
   expect(success(await f.store.read({ reference: live }))).toEqual(kept);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([false, true])("refuses stale shared-reference authority after archived-name reuse, heading=%s", async heading => {
   const f = await fixture(), sourceRef = recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: "shared" }));
@@ -385,7 +385,7 @@ it.each([false, true])("refuses stale shared-reference authority after archived-
     expect(success(await f.store.read({ reference: group.reference }))).toEqual(group);
     expect(retry.result).toMatchObject({ report: { memberHeadings: [{ document: group.reference, line: 7, replacement: "### `renamed`" }] } });
   } else expect(retry.result).toMatchObject({ report: { references: [], memberHeadings: [] } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["prd", "rfc"].flatMap(half => [false, true].flatMap(generic => [false, true].map(document =>
   ({ half, generic, document })))))("refuses arriving paired-filename interpretations: %j", async ({ half, generic, document }) => {
@@ -432,7 +432,7 @@ it.each(["prd", "rfc"].flatMap(half => [false, true].flatMap(generic => [false, 
   expect(success(await f.store.read({ reference: citation.reference })).content).toContain("`meta-renamed.md`");
   expect(success(await f.store.read({ reference: retained.reference }))).toEqual(retained);
   if (paired !== undefined) expect(success(await f.store.read({ reference: paired.reference }))).toMatchObject({ reference: { owner: { name: "renamed" } } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("keeps target settlement when ambiguous source references are left for authored repair", async () => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789abc";
@@ -458,7 +458,7 @@ it("keeps target settlement when ambiguous source references are left for author
     ] },
   ] } });
   expect(success(await f.store.read({ reference: target.reference }))).toEqual(target);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["work-unit", "errand"] as const)("leaves ambiguous work-item references with repairs under a %s tie", async kind => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789abc", otherUid = "12345678-abcd-4abc-8abc-123456789def";
@@ -498,7 +498,7 @@ it.each(["work-unit", "errand"] as const)("leaves ambiguous work-item references
     ] },
   ]) } });
   expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("shared") })).reference).toEqual(other);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("emits one JSON rename result with the selected reference and report", async () => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789abc";
@@ -510,7 +510,7 @@ it("emits one JSON rename result with the selected reference and report", async 
   expect(result.stdout.trim().split("\n")).toHaveLength(1);
   expect(result.stderr).toBe("");
   expect(success(await f.store.read({ reference })).reference.owner.name).toBe("target");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["missing", "abcdef01-2345-4678-9abc-def012345678"])("emits a missing subject %s as one lifecycle JSON envelope without changing state", async operand => {
   const f = await fixture(), before = success(await f.store.version());
@@ -520,7 +520,7 @@ it.each(["missing", "abcdef01-2345-4678-9abc-def012345678"])("emits a missing su
     refusal: { code: "not-found" }, remedy: { invariant: expect.any(String), text: expect.any(String) } });
   expect(result.stdout.trim().split("\n")).toHaveLength(1); expect(result.stderr).toBe("");
   expect(success(await f.store.version())).toBe(before);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([false, true])("renames the selected UID under a work-unit clash, uppercase=%s", async uppercase => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789abc", otherUid = "12345678-abcd-4abc-8abc-123456789def";
@@ -537,7 +537,7 @@ it.each([false, true])("renames the selected UID under a work-unit clash, upperc
   expect(renamed.reference).toEqual({ ...selected, owner: { ...selected.owner, name: "renamed" } });
   expect(success(await f.store.read({ reference: other }))).toEqual(kept);
   expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("shared") })).reference).toEqual(other);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("refuses an Errand UID with its own exit command before changing records", async () => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789abc";
@@ -550,7 +550,7 @@ it("refuses an Errand UID with its own exit command before changing records", as
   expect(result.exitCode).toBe(1); expect(result.stdout + result.stderr).toContain(`arc errand close ${uid}`);
   expect(success(await f.store.version())).toBe(before);
   expect(success(await f.store.read({ reference }))).toEqual(primary);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("dispatches a cohort UID to its own atomic rename arm", async () => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789abc";
@@ -562,7 +562,7 @@ it("dispatches a cohort UID to its own atomic rename arm", async () => {
   expect(renamed.reference.owner).toEqual({ ...reference.owner, name: "renamed" });
   expect(renamed.content).toBe("# Cohort: `renamed`\n\n**Purpose:** Coordinate.\n");
   expect(result.result).toMatchObject({ status: "renamed", shape: "cohort", reference: renamed.reference });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([false, true])("retains the uppercase UID after a failed push and resumes by the current slug without another record batch, json=%s", async json => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789abc", operand = uid.toUpperCase();
@@ -624,7 +624,7 @@ it.each([false, true])("retains the uppercase UID after a failed push and resume
   expect((await f.cli.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe("feat/target");
   expect((await f.cli.exec("git", ["rev-parse", "HEAD"])).stdout.trim()).toBe(head);
   expect((await f.cli.exec("git", ["ls-remote", "origin", "refs/heads/feat/target"])).stdout).toContain(head);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([false, true])("refuses a fresh same-name request before physical effects, uid=%s", async byUid => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789abc";
@@ -637,7 +637,7 @@ it.each([false, true])("refuses a fresh same-name request before physical effect
   expect(success(await f.store.version())).toBe(before);
   expect(success(await f.store.read({ reference }))).toEqual(primary);
   expect((await f.cli.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["work-item/meta", "cohort/document"] as const)("refuses to rename a %s to a name with the form of a UID before physical effects, then takes another", async kind => {
   const f = await fixture(), target = "12345678-1234-4234-8234-123456789abc";
@@ -653,7 +653,7 @@ it.each(["work-item/meta", "cohort/document"] as const)("refuses to rename a %s 
   expect((await f.cli.exec("git", ["for-each-ref", "refs/heads"])).stdout).toBe(refs);
   const retry = await f.invoke(["rename", "source", "available"]);
   expect(retry.exitCode ?? 0, retry.stdout + retry.stderr).toBe(0);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("refuses a completed cohort arriving at a work-unit destination and retries another name", async () => {
   const f = await fixture(), reference = f.reference("work-item/meta", "origin");
@@ -688,4 +688,4 @@ it("refuses a completed cohort arriving at a work-unit destination and retries a
   expect(retry.exitCode ?? 0, retry.stdout + retry.stderr).toBe(0);
   expect(success(await f.store.read({ reference: primary.reference })).reference.owner.name).toBe("available");
   expect(success(await f.store.read({ reference: holder.reference }))).toEqual(holder);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -203,7 +203,7 @@ it("publishes independent refs beside a stranded tracking lock", async context =
   success(await h.a.store.pull());
   expect(success(await h.a.store.read({ reference: local })).content).toBe("Local.\n");
   expect(success(await h.b.store.read({ reference: personal })).content).toBe("Incoming.\n");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reports a valid excluded publish when a tracking failure replaces a pending-end notice", async context => {
   const h = await filesFixture();
@@ -252,4 +252,4 @@ it("reports a valid excluded publish when a tracking failure replaces a pending-
   success(await h.a.store.pull());
   expect(success(await h.a.store.read({ reference: personal })).content).toBe("Pending personal.\n");
   expect(success(await h.b.store.read({ reference: made.reference })).placement?.kind).toBe("completed");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

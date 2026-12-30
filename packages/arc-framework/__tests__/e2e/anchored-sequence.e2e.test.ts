@@ -34,7 +34,7 @@ describe("anchored command sequences", () => {
     expect(result.timedOut).toBe(true);
     expect(`${result.stdout}${result.stderr}`).toContain("holder started");
     expect(Date.now() - started).toBeLessThan(9_000);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("preserves interior exit lines and valid JSON beside malformed transcript noise", async () => {
     const cwd = await mkdtemp(join(tmpdir(), "arc-anchored-sequence-"));

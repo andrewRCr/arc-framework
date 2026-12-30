@@ -11,8 +11,8 @@ import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { expectedRejection } from "../helpers/expected-rejection.js";
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
-const PROCESS_TIMEOUT_MS = timeLimit("interim15s");
-const REPOSITORY_SCAN_TIMEOUT_MS = timeLimit("interim30s");
+const PROCESS_TIMEOUT_MS = timeLimit("derived19462ms");
+const REPOSITORY_SCAN_TIMEOUT_MS = timeLimit("derived43790ms");
 
 let temporaryRoot: string | undefined;
 
@@ -121,7 +121,7 @@ describe("one-shot TypeScript package scripts", () => {
       stderr: expect.stringContaining("--output requires a path"),
     });
     expect(await readFile(marker, "utf8")).toMatch(/^armed:\d+\n(?:armed:\d+\n)*$/u);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("shows prose formatter usage before validating help as a Markdown path", async () => {
     const result = await execaWithTimeLimit("npm", ["run", "-s", "format:prose", "--", "--help"], {

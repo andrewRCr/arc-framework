@@ -50,7 +50,7 @@ it.each(cases)("turns the $source source off with $fault push transport and $jou
     expect(retry.status, JSON.stringify(retry)).toBe("ok");
     expect(await pending()).toBe("");
   } else expect(await pending()).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["code", "backing"] as const)("types a completed %s transport observation failure and retries after repair", async source => {
   const h = await followFixture(undefined, source), follower = h.follower, name = source === "code" ? "origin" : "backing";
@@ -65,7 +65,7 @@ it.each(["code", "backing"] as const)("types a completed %s transport observatio
   });
   expect((await follower.git(["config", `remote.${name}.arc-state`])).stdout.trim()).toBe("push");
   expect((await invokeStoreRemote([name, "off", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 
 it.each(["code", "backing"] as const)("keeps invalid %s fetch configuration typed and accepts a repaired observation", async source => {
@@ -83,4 +83,4 @@ it.each(["code", "backing"] as const)("keeps invalid %s fetch configuration type
   await sourceGit(["config", `remote.${name}.url`, h.origin]);
   expect((await invokeStoreRemote([name, "off", "--json"], { cwd: follower.root, ports: account.ports })).result.status).toBe("ok");
   expect(await pending()).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

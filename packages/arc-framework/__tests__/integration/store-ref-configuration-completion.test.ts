@@ -47,7 +47,7 @@ describe.each(["default", "separate"] as const)("configuration read completion i
     expect(success(await store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
     expect((await h.remote("git", ["grep", "-F", "Unpublished until configuration is complete.", "refs/arc/user/andrew/personal"])).stdout)
       .toContain("Unpublished until configuration is complete.");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 it.each(failures)("holds a repoint after a $label unset-all failure and retries completed no-key evidence", async ({ evidence }) => {
@@ -69,4 +69,4 @@ it.each(failures)("holds a repoint after a $label unset-all failure and retries 
   success(await h.store.push());
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Pending local state.");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

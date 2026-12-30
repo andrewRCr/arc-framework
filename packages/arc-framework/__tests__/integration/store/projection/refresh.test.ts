@@ -191,7 +191,7 @@ it("reads its header, walked partition, and file stats while the issued store re
   } });
   const start = startProjection({ store, checkout: h.f.root });
   try {
-    await vi.waitFor(() => expect(observation.events).toEqual(expect.arrayContaining(["state-started", "header-read", "partition-read", "file-stat"])), { timeout: timeLimit("interim1s") });
+    await vi.waitFor(() => expect(observation.events).toEqual(expect.arrayContaining(["state-started", "header-read", "partition-read", "file-stat"])), { timeout: timeLimit("derived1140ms") });
     expect(observation.events.indexOf("state-started")).toBeLessThan(observation.events.indexOf("header-read"));
     expect(observation.events).not.toContain("index");
   } finally { release(); await start; }

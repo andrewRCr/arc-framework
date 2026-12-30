@@ -107,4 +107,4 @@ it.each((["default", "separate"] as const).flatMap(layout => [false, true].map(b
   await h.a.git(["push", h.remoteName, `${h.archive}:${h.archive}`]);
   expect(success(await store.pull()).pulls.flatMap(row => row.notices)).toEqual([]);
   expect(success(await store.read({ reference: h.damaged.reference })).content).toBe(makeMetaFixture("damaged"));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -31,10 +31,11 @@ const revisionReviewed = "a".repeat(40);
 const digestOf = (digit: string): string => `sha256:${digit.repeat(64)}`;
 const writeArgs = ["--write", "--run", "120", "--lifted", "130", "--locating-run", "120"];
 const prior: DerivationTableFile = {
-  classes: { interim5s: 5000, interim10s: 10_000, interim15s: 15_000, interim20s: 20_000, interim30s: 30_000 },
+  classes: { interim5s: 5000, interim10s: 10_000, interim20s: 20_000, derived5767ms: 5767, derived12975ms: 12_975,
+    derived19462ms: 19_462, derived29193ms: 29_193, derived43790ms: 43_790 },
   factors: { linux: 1, win32: 1, darwin: 1 },
   hookClass: { className: "interim10s", revision: revisionReviewed },
-  settings: { linuxFloorMs: 500, percentile: 1, margin: 1.2, classRatio: 2, ceilingShare: 0.01, nights: 2,
+  settings: { linuxFloorMs: 500, percentile: 1, margin: 1.2, classRatio: 2, ceilingShare: 0.02, nights: 2,
     nearLimitShare: 0.9, rederivationDays: 30, successNights: 3 },
   wrappers: [{ wrapper: "registerNow", module: `${LOCATION_FIXTURES}/register.ts`, declaration: "REGISTERED_LIMIT",
     declarationModule: `${LOCATION_FIXTURES}/register.ts` }],
@@ -58,10 +59,10 @@ const protectedSource = [
 
 type Archive = readonly [name: string, digit: string, sameLineMs: number, arrayEachMs: number];
 const hosted: Readonly<Record<string, readonly Archive[]>> = {
-  "110": [[windows, "1", 52_000, 18_000], [LINUX_REPORT, "2", 22_000, 8500]],
-  "100": [[macOS, "3", 22_000, 9000]],
-  "120": [[macOS, "4", 21_000, 8500], [windows, "5", 42_000, 16_000], [LINUX_REPORT, "6", 20_000, 8000]],
-  "130": [[LINUX_REPORT, "7", 26_000, 9000]],
+  "110": [[windows, "1", 104_000, 27_000], [LINUX_REPORT, "2", 44_000, 12_750]],
+  "100": [[macOS, "3", 44_000, 13_500]],
+  "120": [[macOS, "4", 42_000, 12_750], [windows, "5", 84_000, 24_000], [LINUX_REPORT, "6", 40_000, 12_000]],
+  "130": [[LINUX_REPORT, "7", 52_000, 13_500]],
 };
 
 function report(fixtures: LocationReport, located: boolean, [, , sameLineMs, arrayEachMs]: Archive): string {
@@ -175,7 +176,7 @@ beforeEach(async () => {
   await commitAll(repo, "Recorded result");
   resultRevision = git("rev-parse", "HEAD").trim();
   writeFileSync(resultFile, git("show", `${resultRevision}:${packagePath}/${TABLE_FILE}`));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 afterEach(() => cleanupTempDir(repo));
 
@@ -194,7 +195,7 @@ function expectedRuns(headSha: string): DerivationTableFile["derivation"]["runs"
 it("commits the independently expected raises and record, then replays the saved result at its source revision", () => {
   const recorded = readTableFile(readFileSync(resultFile, "utf8"));
   expect(recorded).toEqual({
-    ...prior, classes: { ...prior.classes, derived40000ms: 40_000 }, factors: { linux: 1, win32: 2, darwin: 1 },
+    ...prior, classes: { ...prior.classes, derived80000ms: 80_000 }, factors: { linux: 1, win32: 2, darwin: 1 },
     derivation: { sourceRevision, locatingRunId: "120", runs: expectedRuns(sourceRevision),
       outputDigest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u) },
   });
@@ -202,13 +203,13 @@ it("commits the independently expected raises and record, then replays the saved
     .toEqual([`${packagePath}/${casesPath}`, `${packagePath}/${TABLE_FILE}`].sort());
   const original = git("show", `${sourceRevision}:${packagePath}/${casesPath}`);
   const expected = original
-    .replace('it("same-line call", () => {}, timeLimit("interim5s"))',
-      'it("same-line call", () => {}, timeLimit("derived40000ms"))')
-    .replace('])("array each %s", () => {}, timeLimit("interim10s"))',
-      '])("array each %s", () => {}, timeLimit("interim15s"))');
+    .replace('it("same-line call", () => {}, timeLimit("derived5767ms"))',
+      'it("same-line call", () => {}, timeLimit("derived80000ms"))')
+    .replace('])("array each %s", () => {}, timeLimit("derived12975ms"))',
+      '])("array each %s", () => {}, timeLimit("derived19462ms"))');
   const edited = git("show", `${resultRevision}:${packagePath}/${casesPath}`);
-  expect(edited).toContain('it("same-line call", () => {}, timeLimit("derived40000ms"))');
-  expect(edited).toContain('])("array each %s", () => {}, timeLimit("interim15s"))');
+  expect(edited).toContain('it("same-line call", () => {}, timeLimit("derived80000ms"))');
+  expect(edited).toContain('])("array each %s", () => {}, timeLimit("derived19462ms"))');
   expect(edited).toBe(expected);
 
   expect(readListingLines(writeStdout)[0]).toEqual({
@@ -224,7 +225,7 @@ it("commits the independently expected raises and record, then replays the saved
   const replay = run(["--replay", resultFile], replayPort());
   expect(replay).toEqual({ exit: 0, stdout: writeStdout, stderr: `Replay matches ${recorded.derivation.outputDigest}.\n` });
   expect(snapshot()).toEqual(before);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([
   { id: "130", name: LINUX_REPORT, message: "missing", alter: (): ArchiveListing[] => [] },
@@ -248,7 +249,7 @@ it.each([
   expect(run(["--replay", resultFile], port)).toEqual({ exit: 0, stdout: writeStdout,
     stderr: expect.stringMatching(/^Replay matches sha256:[0-9a-f]{64}\.\n$/u) });
   expect(snapshot()).toEqual(before);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([
   { problem: "a different HEAD", prepare: (): void => {}, kind: "head" },
@@ -274,7 +275,7 @@ it.each([
   expect(run(["--replay", resultFile], replayPort())).toEqual({ exit: 0, stdout: writeStdout,
     stderr: expect.stringMatching(/^Replay matches sha256:[0-9a-f]{64}\.\n$/u) });
   expect(snapshot()).toEqual(repaired);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([
   {
@@ -311,4 +312,4 @@ it.each([
   const repaired = snapshot();
   expect(run(writeArgs, hosting(sourceRevision, fixtures))).toMatchObject({ exit: 0, stderr: "" });
   expect(snapshot()).toEqual(repaired);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

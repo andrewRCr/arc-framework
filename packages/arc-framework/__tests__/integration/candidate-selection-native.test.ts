@@ -173,7 +173,7 @@ it.each([
     }
     assertNoCandidateAccess();
     expect(await git("diff", "--cached", "--name-only")).toBe("");
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 it("enters singleton pre-publication after the selection refusal", async () => {
   const { h, cwd, git, invocation, invoke } = await selection();
@@ -187,7 +187,7 @@ it("enters singleton pre-publication after the selection refusal", async () => {
   expect(exits, output).toEqual([]);
   expect(JSON.parse(output)).toMatchObject({ schemaVersion: 3, locus: "review-pending", headSha: await git("rev-parse", "HEAD") });
   assertNoCandidateAccess();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("runs the singleton refusal's remedy for the marked generation beside its live namesake", async () => {
   const { h, cwd, git, primary, invocation, invoke } = await selection({ archived: true, liveNamesake: true, bound: false });
@@ -202,7 +202,7 @@ it("runs the singleton refusal's remedy for the marked generation beside its liv
   expect(JSON.parse(output)).toMatchObject({ schemaVersion: 3, ownerUid: boundWorkUnitSubject(primary).uid,
     headSha: await git("rev-parse", "HEAD") });
   assertNoCandidateAccess();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses both selection families for an Errand before reading a Candidate", async () => {
   const { h, cwd, git, invocation, invoke, versionRequest } = await selection({ errand: true });
@@ -226,7 +226,7 @@ it("refuses both selection families for an Errand before reading a Candidate", a
   expect(exits, output).toEqual([]);
   expect(JSON.parse(output)).toMatchObject({ mode: "review-resolve", closure: { blockers: [] } });
   assertNoCandidateAccess();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("replays a private plan selection until its plan is removed, then refuses before Candidate access", async () => {
   const { h, cwd, git, primary, invoke, invocation } = await selection();
@@ -245,7 +245,7 @@ it("replays a private plan selection until its plan is removed, then refuses bef
   expect(await invoke()).toMatchObject({ exits: [1], result: { detail: expect.stringContaining("takes no coverage choice") } });
   assertNoCandidateAccess();
   expect(await git("diff", "--cached", "--name-only")).toBe("");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 type SelectionFixture = Awaited<ReturnType<typeof selection>>;
 
@@ -310,7 +310,7 @@ it("checks every batch member before reading the owning Candidate and keeps exac
     state: "execution-unavailable", detail: expect.stringContaining("different delivery member"),
   } });
   assertNoCandidateAccess();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses a member-shaped request naming a singleton before reading a Candidate", async () => {
   const fixture = await selection();
@@ -324,7 +324,7 @@ it("refuses a member-shaped request naming a singleton before reading a Candidat
     detail: expect.stringContaining("takes no coverage choice"),
   } });
   assertNoCandidateAccess();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["active status", "checkout locus"] as const)("reports a preparing singleton in %s without Candidate authority",
   async (command) => {
@@ -341,7 +341,7 @@ it.each(["active status", "checkout locus"] as const)("reports a preparing singl
       .toMatchObject({ active: { subject: { key: "example" } } });
   }
   assertNoCandidateAccess();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 async function retireCandidateFixture() {
   const fixture = await selection();
@@ -385,7 +385,7 @@ it.each(["publish", "active status", "checkout locus"] as const)(
       expect(JSON.stringify(result)).toContain(next);
     }
     assertNoCandidateAccess();
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 it.each([{}, { scope: "focused", verificationEvidenceRef: "test://verification" }, { newRoot: true }])(
   "directs singleton attestation to pre-publication before collecting the Git subject (%j)", async options => {
@@ -417,4 +417,4 @@ it.each([{}, { scope: "focused", verificationEvidenceRef: "test://verification" 
       write: text => { resumed += text; }, setExitCode: () => {} }, undefined, { ...invocation, store });
     expect(JSON.parse(resumed)).toMatchObject({ schemaVersion: 3, locus: "review-pending" });
     assertNoCandidateAccess();
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));

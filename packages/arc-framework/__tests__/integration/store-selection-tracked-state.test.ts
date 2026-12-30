@@ -217,7 +217,7 @@ describe("the tracked-state refusal", () => {
 const IDENTITY = "test-user";
 const LEGACY_RECORD = ".arc/active/record.md";
 const TRACKED_IGNORED = ".arc/active/notes.local.md";
-const RECOVERY_TIMEOUT = timeLimit("interim90s");
+const RECOVERY_TIMEOUT = timeLimit("derived332526ms");
 
 async function put(root: string, path: string, contents: string): Promise<void> {
   await mkdir(dirname(join(root, path)), { recursive: true });

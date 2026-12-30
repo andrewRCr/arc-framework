@@ -59,4 +59,4 @@ it("runs the actual fixer CLI over a literal subset after an all-or-nothing refu
   expect(full.exitCode, full.stderr).toBe(0);
   expect(await readFile(join(root, "other.md"), "utf8")).not.toBe(original);
   expect(await readFile(join(root, "ignored.md"), "utf8")).toBe(original);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

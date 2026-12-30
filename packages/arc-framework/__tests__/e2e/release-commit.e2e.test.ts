@@ -75,7 +75,7 @@ interface ShellResult {
 async function runShell(
   script: string,
   env: NodeJS.ProcessEnv = {},
-  timeoutMs: TimeLimit = timeLimit("interim10s"),
+  timeoutMs: TimeLimit = timeLimit("derived12975ms"),
 ): Promise<ShellResult> {
   return new Promise((resolveResult, rejectResult) => {
     const child = spawn("/bin/sh", ["-c", script], {
@@ -299,7 +299,7 @@ describe("release commit hook ordering", () => {
       }
     })();
 
-    await expect.poll(() => readHookLog(), { timeout: timeLimit("interim1s") }).toContain("retained-output-descendant-finish");
+    await expect.poll(() => readHookLog(), { timeout: timeLimit("derived1140ms") }).toContain("retained-output-descendant-finish");
     expect(await readHookLog()).toEqual([
       "delayed-pre-commit-start",
       "delayed-pre-commit-finish",
@@ -313,7 +313,7 @@ describe("release commit hook ordering", () => {
     expect(await gitOutput(["ls-remote", "origin", "refs/heads/main"])).toBe(
       `${headAfter}\trefs/heads/main`,
     );
-  }, timeLimit("interim20s"));
+  }, timeLimit("derived29193ms"));
 
   it.runIf(process.platform !== "win32")(
     "leaves explicitly selected -F - stdin available when interaction is forbidden",

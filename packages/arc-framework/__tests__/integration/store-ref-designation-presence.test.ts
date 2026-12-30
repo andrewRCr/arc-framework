@@ -84,7 +84,7 @@ describe("registry presence reads", () => {
       clock.advance(4999);
       expect(await Promise.race([pending, delay(20).then(() => waiting)])).toBe(waiting);
       clock.advance(1);
-      const ended = await Promise.race([pending, delay(timeLimit("interim1s")).then(() => waiting)]);
+      const ended = await Promise.race([pending, delay(timeLimit("derived1140ms")).then(() => waiting)]);
       expect(ended).not.toBe(waiting);
       if (typeof ended === "symbol") throw new Error("Presence outlived its five-second bound");
       const result = success(ended);
@@ -100,7 +100,7 @@ describe("registry presence reads", () => {
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
 
   it("accepts a successful registry answer while both deadline bounds are pending", async () => {
     const h = await candidate(), clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);

@@ -26,5 +26,5 @@ describe("registered folder presence", () => {
     expect(frame.roster.map(({ checkout }) => ({ path: checkout.path, folderPresent: checkout.folderPresent }))).toEqual([
       { path: root, folderPresent: true }, { path: deleted, folderPresent: false },
     ]);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 });

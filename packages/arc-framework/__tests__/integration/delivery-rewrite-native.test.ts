@@ -27,4 +27,4 @@ it("rewrites an equivalent published member and records the observed coordinates
   expect(stored).toMatchObject({ status: "ok", value: { value: {
     activeOperation: null, members: expect.arrayContaining([requested.members[0]]),
   } } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

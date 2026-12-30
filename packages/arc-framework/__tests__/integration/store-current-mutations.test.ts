@@ -55,7 +55,7 @@ it.each(["edited", "created"] as const)("preserves a draft %s after the spec aud
     design: ["spec-example.md"], currentWorkflow: "generate-tasks",
   });
   expect(await f.store.read({ reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["set-stage", "task-close", "finalize", "repoint-design"] as const)("%s mutates the current live owner beside a paused completed holder", async verb => {
   const f = await lifecycleReuseFixture(false, { state: verb === "task-close" ? "Active" : "Planning",
@@ -96,7 +96,7 @@ it.each(["set-stage", "task-close", "finalize", "repoint-design"] as const)("%s 
   else if (verb === "repoint-design") expect(live.fields).toMatchObject({ design: ["draft-example.md"] });
   else expect(lifecycleSuccess(await f.store.read({ reference: recordReferences["work-item/task-list"](owner) })).content)
     .toContain("### `[x]` **1.1 Work**");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses spec finalization when the checkout's selected name has been reused", async () => {
   const f = await lifecycleReuseFixture(false);
@@ -135,4 +135,4 @@ it("refuses spec finalization when the checkout's selected name has been reused"
     design: ["spec-example.md"], currentWorkflow: "generate-tasks",
   });
   expect(await f.store.read({ reference: draft.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

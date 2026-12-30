@@ -182,7 +182,7 @@ describe("warm Errand base freshness", () => {
     if (retried.allocation === undefined) throw new Error("No allocated checkout");
     expect(await git(retried.allocation.checkoutPath, ["rev-parse", "HEAD"])).toBe(expected);
     await assertParentsPreserved(fixture);
-  });
+  }, timeLimit("derived65685ms"));
 
   it("refuses a dirty checked-out base and retries without touching either work unit", async () => {
     const fixture = created;
@@ -205,7 +205,7 @@ describe("warm Errand base freshness", () => {
     if (retried.allocation === undefined) throw new Error("No allocated checkout");
     expect(await git(retried.allocation.checkoutPath, ["rev-parse", "HEAD"])).toBe(expected);
     await assertParentsPreserved(fixture);
-  });
+  }, timeLimit("derived65685ms"));
 
   it("keeps the existing local-ahead policy when there is nothing to pull", async () => {
     const fixture = created;
@@ -246,7 +246,7 @@ describe("warm Errand base freshness", () => {
       { args: ["errand", "leave", "retained-head", "--state", "paused", "--json"], reuseResolvedCwd: true },
       { command: [process.execPath, "-e", "const fs=require('node:fs');const p=process.argv[1];fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace('session.init_pull.base: prompt','session.init_pull.base: always'));", join(parent, ".arc", "system", "arc-config.yml")], cwd: parent },
       { args: ["errand", "open", "retained-head", "--json"], cwd: parent },
-    ], parent, { timeout: timeLimit("interim60s") });
+    ], parent, { timeout: timeLimit("derived65685ms") });
     expect(sequence.exitCode, sequence.stdout + sequence.stderr).toBe(0);
     const resumed = sequence.results.at(-1) as OpenResult;
     expect(resumed).toMatchObject({ outcome: "applied", allocation: { kind: "spawned" } });
@@ -254,5 +254,5 @@ describe("warm Errand base freshness", () => {
     expect(await git(resumed.allocation.checkoutPath, ["rev-parse", "HEAD"])).toBe(base);
     expect(await git(remote, ["rev-parse", "main"])).toBe(nextBase);
     await assertParentsPreserved(fixture);
-  });
+  }, timeLimit("derived65685ms"));
 });

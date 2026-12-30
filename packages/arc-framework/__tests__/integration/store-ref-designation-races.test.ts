@@ -36,7 +36,7 @@ it("reconciles the current designation when automatic acquisition completes befo
     expect(result.states).toEqual([]);
     expect(result.pulls.filter(({ status }) => status === "failed")).toEqual([]);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("revalidates an explicit publisher after automatic designation completes during its preflight", async () => {
   const h = await refSyncFixture(), other = await refSyncFixture();

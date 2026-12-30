@@ -12,7 +12,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 // the cases took 6 to 16 s on Linux runners; hosted Windows runs these about six times slower, and the limit still
 // leaves twice that
-const testTimeout = timeLimit("interim240s");
+const testTimeout = timeLimit("derived332526ms");
 const ownerApproval = { approvedBy: "test-user", approvedAt: "2026-12-23T16:10:00Z" };
 
 /** the criteria read finds a gap, the Owner approves its fix, code review is turned off and the fix is committed */

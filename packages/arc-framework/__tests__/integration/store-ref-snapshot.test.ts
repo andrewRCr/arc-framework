@@ -87,5 +87,5 @@ describe.each(["files", "reftable"] as const)("concurrent state snapshots (%s)",
       expect(updatesDuringRead).toBeGreaterThan(0);
       expect({ snapshots, tears }).toEqual({ snapshots: 128, tears: 0 });
     } else expect(tears).toBeGreaterThan(0);
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 });

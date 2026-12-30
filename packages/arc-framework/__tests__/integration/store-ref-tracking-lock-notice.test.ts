@@ -53,7 +53,7 @@ it.each([0, 300_000])("names a %ims-old tracking lock and permits a repaired pul
   await rm(h.lock);
   expect(success(await h.store.pull()).pulls.flatMap(({ notices }) => notices)).toEqual([]);
   expect(success(await h.store.read({ reference })).content).toBe("Incoming.\n");
-}, timeLimit("interim20s"));
+}, timeLimit("derived29193ms"));
 
 it("keeps the existing tracking notice when the native lock has already gone", async () => {
   const h = await blockedTracking(300_000, false);
@@ -68,4 +68,4 @@ it("keeps the existing tracking notice when the native lock has already gone", a
   expect(success(await h.b.store.read({ reference })).content).toBe("Before.\n");
   expect(success(await h.store.pull()).pulls.flatMap(({ notices }) => notices)).toEqual([]);
   expect(success(await h.store.read({ reference })).content).toBe("Incoming.\n");
-}, timeLimit("interim20s"));
+}, timeLimit("derived29193ms"));

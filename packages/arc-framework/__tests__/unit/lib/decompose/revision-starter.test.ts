@@ -326,7 +326,7 @@ async function measureRevision(scaled: boolean) {
 
 it("reads each birth history once and keeps revision observations flat as histories and unrelated work grow", async () => {
   expect(await measureRevision(true)).toEqual(await measureRevision(false));
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("rebinds an existing cut while the origin holds an inbound entry", async () => {
   const h = await createDecomposeTerminalFixture();

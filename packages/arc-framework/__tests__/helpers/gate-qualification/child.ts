@@ -22,7 +22,7 @@ import { timeLimit } from "../time-limit.js";
 import { identity, instrumentDeclaration, type CapturedGateCheck, type GateTrial, type GateTrialReport } from "./model.js";
 
 async function query(argv: readonly [string, ...string[]]): Promise<unknown> {
-  const result = await execa(argv[0], argv.slice(1), { reject: false, timeout: timeLimit("interim15s") });
+  const result = await execa(argv[0], argv.slice(1), { reject: false, timeout: timeLimit("derived19462ms") });
   if (result.exitCode !== 0) throw new Error(result.stderr || `Provider query exited ${result.exitCode}`);
   return JSON.parse(result.stdout);
 }

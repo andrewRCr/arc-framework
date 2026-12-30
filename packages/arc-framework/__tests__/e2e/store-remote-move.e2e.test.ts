@@ -29,4 +29,4 @@ it("replaces an ancestral forwarding record with a real remote copy", async () =
   expect(landed).not.toBe(registryCommit);
   expect(JSON.parse((await h.a.exec("git", [`--git-dir=${destination}`, "show", `${landed}:identity.json`])).stdout)).toEqual({ projectId });
   expect((await h.a.exec("git", ["rev-parse", "refs/arc/tmp/migrate/deleted-record"])).stdout.trim()).toBe(moved.tip);
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));

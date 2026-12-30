@@ -68,7 +68,7 @@ it.each(["newer", "absent"] as const)("leaves a same-source %s observation intac
   });
   expect(ended.status, JSON.stringify(ended)).toBe("ok");
   expect(await tip(f.side, f.tracking)).toBe(current === "newer" ? newer : "");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("does not clear equal forwarding OIDs after a stable effective fetch-source replacement", async () => {
   const f = await staleFixture(), replacement = join(f.side.root, "replacement-source.git"), alias = "arc-follow-source:";
@@ -85,7 +85,7 @@ it("does not clear equal forwarding OIDs after a stable effective fetch-source r
   });
   expect(ended.status, JSON.stringify(ended)).toBe("ok");
   expect(await tip(f.side, f.tracking)).toBe(f.original);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["read", "off", "invalid-push-only"] as const)("clears exact stale source evidence after a stable %s configuration change", async change => {
   const f = await staleFixture();
@@ -96,7 +96,7 @@ it.each(["read", "off", "invalid-push-only"] as const)("clears exact stale sourc
   });
   expect(ended.status, JSON.stringify(ended)).toBe("ok");
   expect(await tip(f.side, f.tracking)).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["invalid", "missing"] as const)("ends a completed stale-follow read while %s current fetch transport leaves comparison evidence unchanged", async fault => {
   const f = await staleFixture();
@@ -131,7 +131,7 @@ it.each(["invalid", "missing"] as const)("ends a completed stale-follow read whi
   const resumed = await invokeStoreMigrate([], f.side.ports);
   expect(resumed.status, JSON.stringify(resumed)).toBe("ok");
   expect(await tip(f.side, f.tracking)).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["judgment", "answer-copy"] as const)("preserves the replacement source's equal tip through the public %s withdrawal command", async route => {
   // The code-source answer path deliberately retains origin push, so its subsequent ordinary backing setting refuses.
@@ -174,7 +174,7 @@ it.each(["judgment", "answer-copy"] as const)("preserves the replacement source'
   expect(await tip(side, tracking)).toBe(original);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", moved])).stdout).toBe("");
   expect((await side.exec("git", ["for-each-ref", "--format=%(refname)", recordRef])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 async function recordedCleanup() {
   const h = await lateFollowFixture(true), side = h.follower;
@@ -217,7 +217,7 @@ it("retains a completed later-follow report while invalid current fetch transpor
   await f.side.git(["config", "--unset-all", invalidFetchRewrite]);
   expect((await f.side.store.pull()).status).toBe("ok");
   expect(await tip(f.side, tracking)).toBe(forwarding);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["same-source-newer", "replacement-newer", "replacement-absent", "push-only-change"] as const)(
   "keeps current comparison evidence after an isolated later-forwarding read (%s)", async change => {
@@ -262,7 +262,7 @@ it.each(["same-source-newer", "replacement-newer", "replacement-absent", "push-o
       : change === "replacement-absent" ? "" : newer);
     expect((await f.h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(sourceBefore);
     expect((await f.side.exec("git", ["for-each-ref", "--format=%(refname)", recordRef])).stdout).toBe("");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
 it("captures a separate basis before the changed-source cleanup's second destination observation", async () => {
   const f = await recordedCleanup();
@@ -294,7 +294,7 @@ it("captures a separate basis before the changed-source cleanup's second destina
   if (ended.status !== "ok") throw new Error("Expected an ended cleanup report");
   expect(ended.result.notices).toContainEqual(expect.objectContaining({ condition: expect.stringContaining("later move") }));
   expect(await tip(f.side, "refs/arc-remotes/backing/project/moved")).toBe(newer);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("ends a recorded withdrawal without selecting a newly sampled forwarding tip for deletion", async () => {
   const h = await followFixture(), side = h.follower;
@@ -327,4 +327,4 @@ it("ends a recorded withdrawal without selecting a newly sampled forwarding tip 
   expect(ended.result.notices).toContainEqual(expect.objectContaining({ condition: expect.stringContaining("stale follow ended") }));
   expect(await tip(side, tracking)).toBe(newer);
   expect((await side.exec("git", ["for-each-ref", "--format=%(refname)", recordRef])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

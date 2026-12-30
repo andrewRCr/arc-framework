@@ -168,7 +168,7 @@ describe("leased porcelain pushes", () => {
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     }
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
 
 
   it("does not overwrite an existing ref through a lease requiring absence", async () => {

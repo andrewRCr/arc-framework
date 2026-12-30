@@ -52,4 +52,4 @@ it("uses a stored adopted work unit for default chunking and leaves an unlinked 
   await exec("git", ["switch", "-c", "topic/unlinked"], { cwd });
   const unbound = await run();
   expect(unbound, JSON.stringify(unbound)).toMatchObject({ state: "consider-chunks" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

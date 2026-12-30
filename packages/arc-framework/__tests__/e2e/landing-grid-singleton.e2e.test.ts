@@ -14,7 +14,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 // the cells took 4 to 19 s on Linux runners; hosted Windows runs these about six times slower, and the limit still
 // leaves room beyond that
-const testTimeout = timeLimit("interim240s");
+const testTimeout = timeLimit("derived332526ms");
 
 const preparedReads = (d: LandingDriver) => d.steps.filter(step => step.command === "review local prepare").length;
 const sizings = (count: number) => Array<string>(count).fill("review changeset resolve");

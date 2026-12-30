@@ -53,7 +53,7 @@ it("starts each linked program with only the returned directory on PATH", async 
   const failures: Record<string, string> = {};
   for (const [name, args] of Object.entries(invocations)) {
     const result = await execaWithTimeLimit(name, args, {
-      cwd: root, env: { ...process.env, PATH: bin }, stdin: "ignore", reject: false, timeout: timeLimit("interim10s"),
+      cwd: root, env: { ...process.env, PATH: bin }, stdin: "ignore", reject: false, timeout: timeLimit("derived12975ms"),
     });
     if (result.exitCode !== 0) {
       const link = join(bin, process.platform === "win32" ? `${name}.exe` : name);
@@ -77,7 +77,7 @@ it("pushes to a local repository with only the returned directory on PATH", asyn
   await execa("git", ["add", "file.txt"], { cwd: work, env });
   await execa("git", ["commit", "-m", "first"], { cwd: work, env });
 
-  const push = await execaWithTimeLimit("git", ["push", origin, "main"], { cwd: work, env, reject: false, timeout: timeLimit("interim10s") });
+  const push = await execaWithTimeLimit("git", ["push", origin, "main"], { cwd: work, env, reject: false, timeout: timeLimit("derived12975ms") });
 
   expect(push.exitCode, push.stderr).toBe(0);
 });

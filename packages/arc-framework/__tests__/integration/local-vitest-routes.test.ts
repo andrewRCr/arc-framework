@@ -26,7 +26,7 @@ it.each(routes)("preserves native root $command tier membership and owned setup"
     // An enclosing check's base names a commit the fixture lacks; a run given none takes every store suite.
     const result = await execaWithTimeLimit("npm", ["run", "-s", command], { cwd: fixture.root,
       env: { CI: "1", ARC_E2E_SKIP_BUILD: "", ARC_CHECK_BASE: undefined, ARC_CHECK_TREE: undefined },
-      reject: false, timeout: timeLimit("interim30s"), maxBuffer: 16 * 1024 * 1024 });
+      reject: false, timeout: timeLimit("derived43790ms"), maxBuffer: 16 * 1024 * 1024 });
     expect(result, result.stderr).toMatchObject({ exitCode: 0 });
     const events = (await readFile(fixture.events, "utf8")).split("\n").filter((line) => line.startsWith("{"))
       .map((line) => JSON.parse(line) as { stage: string; owned: boolean; generation: string });
@@ -36,4 +36,4 @@ it.each(routes)("preserves native root $command tier membership and owned setup"
     if (command === "test:portability") expect(result.stdout).toContain("PORTABILITY-CASE-RAN");
     if (command === "test:arc-contracts") expect(result.stdout).toContain("CONTRACT-CASE-RAN");
   } finally { await removeGitBackedDir(fixture.root); }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

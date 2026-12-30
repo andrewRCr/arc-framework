@@ -69,5 +69,5 @@ describe.each(["default", "separate"] as const)("incoming lineage evidence in %s
     expect((await h.b.git(["show", `${history}:${expandStoredPath(pending).path}`])).stdout.trim()).toBe("Pending local content.");
     expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", live])).stdout).toBe("");
     expect(success(await h.b.store.read({ reference: independent })).content).toBe("Independent local work 1.\n");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

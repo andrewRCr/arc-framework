@@ -351,7 +351,7 @@ describe("ordered pairs", () => {
       { kind: "raise-withheld", id: "m middle", from: "medium", to: large,
         breaches: level("z top", "m middle", [4000, 6000, 5000]) },
     ] });
-  }, timeLimit("interim1s"));
+  }, timeLimit("derived1140ms"));
 });
 
 describe("floors", () => {

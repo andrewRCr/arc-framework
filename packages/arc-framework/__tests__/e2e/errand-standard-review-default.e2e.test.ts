@@ -65,4 +65,4 @@ it("admits a complete local review for a changed full-protection Errand with the
     payload: { operationId: expect.any(String), target: { headSha }, reviewerPayload: { headSha } },
   });
   expect(admission.payload.reviewerPayload).not.toHaveProperty("correctionScope");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

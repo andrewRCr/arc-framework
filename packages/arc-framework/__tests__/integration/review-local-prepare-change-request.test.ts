@@ -154,7 +154,7 @@ it("reports a failed host lookup with its diagnostic and recovery checks", async
   const review = await fixture();
   await review.failHost();
   expectHostFailure(await review.prepare(), hostDiagnostic);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reports a failed merge-base process after GitHub returned the open pull request", async () => {
   const review = await fixture({ failAncestry: true });
@@ -168,7 +168,7 @@ it("reports a failed merge-base process after GitHub returned the open pull requ
   await review.git("push", "origin", branch);
   await review.listPullRequests([pullRequest(review.head)]);
   expect(await review.prepare()).toMatchObject({ exitCode: 0, value: { state: "ready", nextAction: "launch-review" } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("admits exactly one pass after repairing a host lookup with no open pull request", async () => {
   const review = await fixture();
@@ -183,7 +183,7 @@ it("admits exactly one pass after repairing a host lookup with no open pull requ
   expect(await review.progress()).toMatchObject({ status: "recorded", completedPasses: 0,
     attempts: [{ attemptId: envelope.payload.operationId, outcome: "pending", logicalPass: 1 }] });
   expectHostFailure(refusal, hostDiagnostic);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("settles the review step after turning standard review off following a host refusal", async () => {
   const review = await fixture();
@@ -200,7 +200,7 @@ it("settles the review step after turning standard review off following a host r
     value: { state: "no-op", nextAction: "none", payload: { consumedPass: false, attemptedSources: [] } } });
   expect(await review.progress()).toEqual({ status: "unrecorded" });
   expectHostFailure(refusal, hostDiagnostic);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reports a blocked base mismatch with its reason and detail", async () => {
   const review = await fixture();
@@ -211,7 +211,7 @@ it("reports a blocked base mismatch with its reason and detail", async () => {
   expect.soft(refusal.value).toHaveProperty("error.message",
     expect.stringContaining("The visible change request targets a different base than main."));
   expect(refusal.value).not.toHaveProperty("error.message", expect.stringMatching(anyHostChecks));
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reports an ambiguous pull request and the lookup's instruction to wait for the pushed head", async () => {
   const review = await fixture();
@@ -227,7 +227,7 @@ it("reports an ambiguous pull request and the lookup's instruction to wait for t
   expect(refusal.value).not.toHaveProperty("error.message", expect.stringMatching(anyHostChecks));
   await review.listPullRequests([pullRequest(review.head)]);
   expect(await review.prepare()).toMatchObject({ exitCode: 0, value: { state: "ready", nextAction: "launch-review" } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reports every candidate when several pull requests make the lookup ambiguous", async () => {
   const review = await fixture();
@@ -239,7 +239,7 @@ it("reports every candidate when several pull requests make the lookup ambiguous
     expect.soft(refusal.value).toHaveProperty("error.message", expect.stringContaining(`#${number} (${url})`));
   }
   expect(refusal.value).not.toHaveProperty("error.message", expect.stringMatching(anyHostChecks));
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("prepares a local target when a failed lookup never binds a repository", async () => {
   const review = await fixture();
@@ -247,7 +247,7 @@ it("prepares a local target when a failed lookup never binds a repository", asyn
   expect(await review.git("rev-parse", "refs/remotes/origin/main")).toBe(review.base);
   expect(await review.prepare()).toMatchObject({ exitCode: 0, value: { state: "ready", nextAction: "launch-review",
     payload: { target: { repositoryId: projectId, headSha: review.head } } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("names the pending review without a lookup, and reports a failed one when an extra pass has to be judged", async () => {
   const review = await fixture();
@@ -260,7 +260,7 @@ it("names the pending review without a lookup, and reports a failed one when an 
     value: { error: { message: expect.stringContaining(`${operationId} holds the lane`) } } });
   await review.recordExtraPass();
   expectHostFailure(await review.prepare(), hostDiagnostic);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reports the lookup detail through the lane reader's existing refusal", async () => {
   const review = await fixture();
@@ -278,4 +278,4 @@ it("reports the lookup detail through the lane reader's existing refusal", async
   });
   await review.listPullRequests([]);
   expect(await review.readLane()).toMatchObject({ exitCode: 0, value: { state: "ready" } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

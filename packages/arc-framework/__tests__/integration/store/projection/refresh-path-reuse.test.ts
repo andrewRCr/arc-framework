@@ -96,7 +96,7 @@ it("persists an installed ownership arrival under its own lease before dropping 
   expect(parseStampedFile(await readFile(join(h.f.root, h.path), "utf8")).content).toBe(h.arrived);
   expect(projectionProcessState().roots.has(h.f.root)).toBe(false);
   await endProjection(command);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("holds ambiguous handoff bytes during persistence and proceeds after their explicit deletion", async () => {
   const h = await reusedPathFixture(), command = { checkout: h.f.root, store: h.f.store };
@@ -114,7 +114,7 @@ it("holds ambiguous handoff bytes during persistence and proceeds after their ex
   expect(await persistProjectionRemoval(h.f.root, { store: h.f.store, identity: SlugSchema.parse("andrew") })).toEqual({ kind: "persisted" });
   expect(success(await h.f.store.version())).toBe(version);
   await endProjection(command);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(SAVE_MODES)("holds a late %s save across command end and resumes after deletion", async mode => {
   const h = await reusedPathFixture();
@@ -412,7 +412,7 @@ it.each(["changed", "opened"] as const)("carries a moved record's %s mark onto a
   const arrived = index.index.entries[path];
   expect(arrived).toMatchObject({ kind: "record", [mark]: true, reference: { owner: { uid } } });
   expect(arrived?.kind === "record" ? arrived.handoff : null).toBeUndefined();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["changed", "opened"] as const)("keeps a leaving record's %s mark separate from an unmarked arrival", async mark => {
   const h = await reusedPathFixture(false), command = { checkout: h.f.root, store: h.f.store };
@@ -436,7 +436,7 @@ it.each(["changed", "opened"] as const)("keeps a leaving record's %s mark separa
   expect(arrived?.opened).toBeUndefined();
   expect(arrived?.kind === "record" ? arrived.handoff : null).toBeUndefined();
   expect(index.index.entries[".arc/backlog/planned/root/cohort-root.md"]).toMatchObject({ kind: "record", [mark]: true });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 /** Run commands until the arrival at a reused path is installed and confirmed, then check it and the anchor. */
 async function expectInstalled(h: Awaited<ReturnType<typeof reusedPathFixture>>) {
@@ -465,4 +465,4 @@ it("holds an arrival at a reused path while a regular file occupies its folder, 
     entries: { [h.path]: { reference: h.first.reference, pending: true } } } });
   await rm(folder);
   await expectInstalled(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

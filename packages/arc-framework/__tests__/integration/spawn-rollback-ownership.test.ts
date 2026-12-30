@@ -22,7 +22,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { beginProjectionCommand(); if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const TIMEOUT_MS = timeLimit("interim30s");
+const TIMEOUT_MS = timeLimit("derived43790ms");
 async function fixture() {
   const cwd = root = await createTempRepo();
   const exec = makeGitExec(cwd);

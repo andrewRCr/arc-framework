@@ -198,7 +198,7 @@ it.each([false, true])("requires exact foreign confirmation and settles the Erra
   await expect(access(competing)).rejects.toMatchObject({ code: "ENOENT" });
 }, ERRAND_TIMEOUT_MS);
 
-const PUBLISHED_PROMOTION_TIMEOUT_MS = timeLimit("interim240s");
+const PUBLISHED_PROMOTION_TIMEOUT_MS = timeLimit("derived332526ms");
 const pullRequest = { number: 42, url: "https://github.com/test-owner/test-repo/pull/42" };
 const closeArgs = ["pr", "close", "42", "--repo", "github.com/test-owner/test-repo"];
 

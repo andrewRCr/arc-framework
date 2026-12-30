@@ -61,7 +61,7 @@ it("publishes only after provider exit, releases a whole-parent hit and forces a
     await waitForRunnerObservation(join(fixture.home, "closed"));
     await registerRunnerFixtureSources(directories, join(fixture.home, "source"));
   }
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it.each([
   { mode: "group-known", code: 7, exit: 1, outcome: "failed" },
@@ -78,7 +78,7 @@ it.each([
   expect(JSON.parse(result.stdout).result.checks[0].invocations).toHaveLength(3);
   expect(await passFiles(fixture.root)).toEqual([]);
   await registerRunnerFixtureSources(directories, join(fixture.home, "source"));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("treats a corrupt parent record as a miss and keeps a successful run when replacement publication fails", async () => {
   const fixture = await createShardedCheckFixture(directories, { mode: "group-known",
@@ -99,7 +99,7 @@ it("treats a corrupt parent record as a miss and keeps a successful run when rep
   const hit = await run();
   expect(JSON.parse(hit.stdout).result.checks[0].outcome).toBe("reused");
   expect(await passFiles(fixture.root)).toHaveLength(1);
-}, timeLimit("interim150s"));
+}, timeLimit("derived221684ms"));
 
 it("keeps native group success when pass and report storage are unavailable, then recovers normally", async () => {
   const fixture = await createShardedCheckFixture(directories, { mode: "group-known",
@@ -118,7 +118,7 @@ it("keeps native group success when pass and report storage are unavailable, the
   expect(JSON.parse(repaired.stdout).result.checks[0]).toMatchObject({ outcome: "passed", record: { status: "recorded" } });
   const hit = await run();
   expect(JSON.parse(hit.stdout).result.checks[0].outcome).toBe("reused");
-}, timeLimit("interim150s"));
+}, timeLimit("derived221684ms"));
 
 it("keeps settled disposal warnings advisory on both execution and whole-parent reuse", async () => {
   const fixture = await createShardedCheckFixture(directories, { mode: "cleanup-warning",
@@ -133,4 +133,4 @@ it("keeps settled disposal warnings advisory on both execution and whole-parent 
     await expect(access(source.root)).rejects.toThrow();
   }
   expect(await passFiles(fixture.root)).toHaveLength(1);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

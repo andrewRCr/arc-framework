@@ -143,5 +143,5 @@ describe("validate-config.sh", () => {
     expect(result.stdout).toContain("PASS  selected custom ARC root");
     expect(result.stdout).toContain("PASS  Config validation clean");
     expect(result.stderr).toBe("");
-  }, timeLimit("interim15s"));
+  }, timeLimit("derived19462ms"));
 });

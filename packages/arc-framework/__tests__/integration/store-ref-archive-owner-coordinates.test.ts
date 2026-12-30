@@ -62,7 +62,7 @@ describe.each(["default", "separate"] as const)("archive owner coordinates in %s
     await f.ports.exec("git", [...scope, "push", remote, `${repaired.tip}:${home.ref}`], { cwd: f.root });
     expect(success(await peer.pull()).pulls.flatMap(outcome => outcome.notices)).toEqual([]);
     expect(success(await peer.read({ reference: record.reference })).content).toBe(record.content);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each(["work-item/meta", "cohort/document"] as const)("keeps a valid outer sequence authoritative for %s", async kind => {
     const f = await createRefFixture({}, layout), created = await seed(f, f.reference(kind));
@@ -81,5 +81,5 @@ describe.each(["default", "separate"] as const)("archive owner coordinates in %s
       expect(success(await f.store.list({ family: kind === "cohort/document" ? "cohort" : "work-item", ...saved ? { asOf } : {} })))
         .toMatchObject({ status: "complete", missed: false, diagnostics: [] });
     }
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

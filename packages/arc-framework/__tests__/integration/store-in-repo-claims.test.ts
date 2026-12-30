@@ -11,4 +11,4 @@ it("resolves a UUID-bearing checkout claim by slug in the in-repo store", async 
   expect(success(await fixture.store.lookup({ kind: "claim", claim: {
     kind: "work-unit", slug: record.reference.owner.name, uid: randomUUID(),
   } })).reference).toEqual(record.reference);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

@@ -31,4 +31,4 @@ it("replaces and stages the selected stored spec, then leaves a matching replay 
   mayStage = false;
   expect(await dependencies.exportCandidateDesign?.("example")).toBeNull();
   expect(await h.reference.store.version()).toEqual(before);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

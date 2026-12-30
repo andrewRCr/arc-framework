@@ -6,7 +6,7 @@ import { afterEach, expect, it } from "vitest";
 import { CheckDeclarationSchema } from "../../src/lib/checks/declaration.js";
 import { matchTreeInputs } from "../../src/lib/checks/matching.js";
 import { gitExec, gitExecInput } from "../../src/lib/io-context.js";
-import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
 import { copyLiveDependencies } from "../helpers/copy-live-dependencies.js";
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
@@ -42,19 +42,19 @@ it("runs only the test that reads the changed file", async () => {
   const result = await runReaders("expected\n", GUIDE);
   expect(result, result.output).toMatchObject({ code: 0 });
   expect(result.output).toContain("1 passed");
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("fails when the test that reads the changed file fails", async () => {
   const result = await runReaders("changed\n", GUIDE);
   expect(result, result.output).toMatchObject({ code: 1 });
   expect(result.output).toContain("reads the guide");
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("passes, and says so, when no test names the changed file", async () => {
   const result = await runReaders("changed\n", "packages/arc-framework/arc/reference/OTHER.md");
   expect(result, result.output).toMatchObject({ code: 0 });
   expect(result.output).toContain("No unit test that reads files names a changed file.");
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("declares the check as increment feedback over every file but the tests' TypeScript and ARC's records", async () => {
   const declared = CheckDeclarationSchema.parse(load(await readFile(resolve(import.meta.dirname, "../../../../.arc/system/arc-checks.yml"), "utf8")));

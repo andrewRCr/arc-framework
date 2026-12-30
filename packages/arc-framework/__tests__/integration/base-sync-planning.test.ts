@@ -39,4 +39,4 @@ it("refuses detached work concealed by a replacement graft and syncs after a bra
   expect(await runPlanningBaseSync(ctx)).toMatchObject({ status: "unchanged" });
   expect(synchronized).toBe(true);
   expect((await exec("git", ["rev-parse", "preserved-work"])).stdout.trim()).toBe(head);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

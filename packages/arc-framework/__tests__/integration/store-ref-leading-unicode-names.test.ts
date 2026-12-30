@@ -36,7 +36,7 @@ describe.each(["default", "separate"] as const)("literal leading Unicode names i
       expect(listing.records.map(record => record.reference.key).sort()).toEqual(
         [...references.map(reference => reference.key), ...(mode === "rewrite" ? ["sibling.svg"] : [])].sort());
     }
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("retains the leading codepoint in open conflict references", async () => {
     const f = await createRefFixture({}, layout), uid = "12345678-1234-4234-8234-123456789abc";

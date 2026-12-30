@@ -52,7 +52,7 @@ localIt.each(["cancel", "lost frontend"] as const)("settles or retains preparati
   }, fixture.io);
   let probePid: number | undefined;
   try {
-    await expect.poll(() => readFile(probeFile, "utf8").catch(() => ""), { timeout: timeLimit("interim5s") }).toMatch(/^\d+$/u);
+    await expect.poll(() => readFile(probeFile, "utf8").catch(() => ""), { timeout: timeLimit("derived5767ms") }).toMatch(/^\d+$/u);
     probePid = Number(await readFile(probeFile, "utf8"));
     expect(attempt.retained?.contextId).toBeUndefined();
     expect(attempt.retained?.recovery).toContain(`--inspect ${attempt.planId}`);
@@ -76,9 +76,9 @@ localIt.each(["cancel", "lost frontend"] as const)("settles or retains preparati
     await writeFile(gate, "settle");
     const result = await attempt;
     if (result.status === "ready") await result.execution.close();
-    if (probePid !== undefined) await expect.poll(() => alive(probePid!), { timeout: timeLimit("interim5s") }).toBe(false);
+    if (probePid !== undefined) await expect.poll(() => alive(probePid!), { timeout: timeLimit("derived5767ms") }).toBe(false);
   }
-}, timeLimit("interim15s"));
+}, timeLimit("derived19462ms"));
 
 localIt("does not report a plan settled while its adapter has yet to record it", async () => {
   const fixture = await selectedExecutionFixture(directories);
@@ -96,7 +96,7 @@ localIt("does not report a plan settled while its adapter has yet to record it",
   const answers: unknown[] = [];
   const ask = async () => { answers.push(await askExample("--inspect", attempt.planId, stateRoot)); };
   try {
-    await expect.poll(() => attempt.retained?.recovery, { timeout: timeLimit("interim5s") }).toContain(attempt.planId);
+    await expect.poll(() => attempt.retained?.recovery, { timeout: timeLimit("derived5767ms") }).toContain(attempt.planId);
     await ask();
   } finally {
     await writeFile(gate, "record");

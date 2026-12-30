@@ -77,5 +77,5 @@ describe.each(["default", "separate"] as const)("double-end publication reasons 
     expect(success(await h.b.store.read({ reference: personal })).content).toBe("Pending personal.\n");
     expect(success(await h.b.store.read({ reference: companion })).content).toBe("Pending completed bytes.\n");
     expect(success(await h.b.store.read({ reference: inbox })).content).toBe(content);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

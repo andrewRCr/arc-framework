@@ -27,4 +27,4 @@ it.each([false, true])("reports the clashed operand with its complete refusal, j
     expect(text).toContain(`arc rename ${other.reference.owner.uid} <new-slug>`);
   }
   for (const record of [primary, other, caller]) expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -21,7 +21,7 @@ it("publishes one stable native generation with its actual coordinator graph", a
       expect(evidence?.qualification.declarations).toBe(false);
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["ancillary"])("refuses failed %s publication and permits repaired generation", async (fault) => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -59,7 +59,7 @@ it.each(["ancillary"])("refuses failed %s publication and permits repaired gener
       await expect(readFile(join(live, "obsolete.js"))).rejects.toMatchObject({ code: "ENOENT" });
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("rejects an observed compiler input change and qualifies a stable retry", async () => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -89,4 +89,4 @@ export async function runBuildHook(outDir: string, packageRoot: string): Promise
       expect(JSON.parse(await readFile(join(packageRoot, "dist", DEV_BUILD_STAMP_NAME), "utf8"))).toEqual(evidence);
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

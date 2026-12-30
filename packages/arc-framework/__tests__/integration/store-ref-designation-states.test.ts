@@ -85,7 +85,7 @@ describe.each([false, true])("first pull with terminal %s", (terminal) => {
         expect(result.pulls).toEqual([]);
         expect((await h.b.exec("git", ["config", "--list"])).stdout).not.toContain("arc-state");
       }
-    }, timeLimit("interim60s"),
+    }, timeLimit("derived65685ms"),
   );
 });
 

@@ -219,7 +219,7 @@ describe("the projection lock", () => {
       // The first renewal reads the holder, then finds the folder gone; the second, queued behind it, finds no holder.
       tick();
       tick();
-      await vi.waitFor(async () => { await expect(session.step()).rejects.toThrow(); }, { timeout: timeLimit("interim1s") });
+      await vi.waitFor(async () => { await expect(session.step()).rejects.toThrow(); }, { timeout: timeLimit("derived1140ms") });
       await session.step();
       return "finished";
     }, {}, {

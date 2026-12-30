@@ -46,4 +46,4 @@ it("rewrites an equivalent published member through the built CLI", async () => 
     rewrittenMember: await remoteTransitions(member.ref),
     checkout: await h.git("ls-files", "--cached", "--others", "--", TRANSITION_RECORD_NAMESPACE),
   }).toEqual({ protectedBase: "", originalMember: "", rewrittenMember: "", checkout: "" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

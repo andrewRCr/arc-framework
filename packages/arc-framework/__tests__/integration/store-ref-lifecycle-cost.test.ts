@@ -78,7 +78,7 @@ describe.each([4, 8])("a no-op pull with %s held archive histories", (count) => 
     expect.soft([...enumerations.values()], JSON.stringify(cost)).toEqual([1, 1]);
     expect.soft(logs, JSON.stringify(cost)).toBeLessThanOrEqual(1);
     for (const item of h.made) expect(success(await h.b.store.read({ reference: item.reference })).placement?.kind).toBe("completed");
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 });
 
 it("keeps an unchanged live-only pull free of lifecycle graph walks", async () => {

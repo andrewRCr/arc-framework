@@ -47,7 +47,7 @@ describe.each(["default", "separate"] as const)("distinct record coordinates in 
     for (const reference of references) {
       expect(await h.b.store.read({ reference })).toMatchObject({ status: "ok", result: { reference, content: expect.stringContaining("Same readable") } });
     }
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each(["review/evidence", "review/adversarial-pass"] as const)("isolates current and saved formats for distinct %s keys", async kind => {
     // The pass kind carries the composite key here; its production create-only rule would refuse the rewrite and removal.
@@ -76,7 +76,7 @@ describe.each(["default", "separate"] as const)("distinct record coordinates in 
     success(await f.store.write({ action: "remove", reference: second, expected: removed.version, provenance }));
     expect(success(await f.store.read({ reference: first }))).toMatchObject({ formatVersion: 2, version: firstWritten.version });
     expect(success(await f.store.read({ reference: second, asOf: snapshot })).formatVersion).toBe(1);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("persists ASCII format coordinates that retain exact scalar spelling and validation", async () => {
     const f = await createRefFixture({ "review/evidence": { formatVersion: 2 } }, layout);
@@ -106,5 +106,5 @@ describe.each(["default", "separate"] as const)("distinct record coordinates in 
     }
     expect(success(await f.store.version())).toBe(before);
     success(await f.store.write({ action: "put", reference: reference("repaired"), expected: null, content: f.content(reference("repaired")), provenance }));
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

@@ -65,4 +65,4 @@ it("measures the fix separately from the contribution and observes files added o
     target, ceiling: 4, exec: createRawGitExec(cwd) });
   expect(observed.fixRounds).toMatchObject([{ dispositionSetId: record.currentDispositionSetId,
     originatingHeadSha: reviewed.headSha, producedHeadSha: target.headSha, outsideCitedLoci: true, addedFiles: true }]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

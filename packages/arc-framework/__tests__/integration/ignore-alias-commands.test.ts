@@ -47,4 +47,4 @@ it.each(["init", "join", "join-reconfigure", "reconfigure", "update"])("%s refus
   await run();
   expect(await readFile(gitignore, "utf8")).toContain(".arc/user/*/");
   expect(await readFile(ignore, "utf8")).toContain("!.arc/user/*/");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

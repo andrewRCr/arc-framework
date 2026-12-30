@@ -10,7 +10,7 @@ import { changedPath, commitsFix, marks, mergeAtCheckpoint, passReviewed, public
 import { timeLimit } from "../helpers/time-limit.js";
 
 // each case took 3 to 25 s on a macOS runner; hosted Windows runs landings like these about six times slower than Linux
-const testTimeout = timeLimit("interim240s");
+const testTimeout = timeLimit("derived332526ms");
 
 /** publish with the code pass owed on the pull request, and answer its finding with a recorded fix */
 async function fixedAfterPublication(maxPasses?: number) {

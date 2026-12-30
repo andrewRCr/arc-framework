@@ -274,7 +274,7 @@ describe("Claude Code compaction recovery hook recipe", () => {
         expect(outcome.context).toBe(written.context);
       }
       expect(outcomes[2]!.elapsedMs).toBeLessThan(15_000);
-    }, timeLimit("interim30s"));
+    }, timeLimit("derived43790ms"));
 
     it("stops every process the seed command started once the budget expires", async () => {
       const lateDir = mkdtempSync(join(tmpdir(), "arc-claude-late-"));
@@ -291,7 +291,7 @@ describe("Claude Code compaction recovery hook recipe", () => {
       } finally {
         rmSync(lateDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       }
-    }, timeLimit("interim30s"));
+    }, timeLimit("derived43790ms"));
 
     it("does not seed a subagent's compaction", () => {
       const { context, invoked } = runCompact("written", "a79117b04f216c536");

@@ -19,8 +19,8 @@ import { timeLimit } from "../helpers/time-limit.js";
 const repository = "owner/repo";
 const singletonSlug = "opened-unit";
 // hosted Windows runs these about six times slower than Linux
-const caseLimit = process.platform === "win32" ? timeLimit("interim600s") : timeLimit("interim300s");
-const cliLimit = process.platform === "win32" ? timeLimit("interim120s") : timeLimit("interim40s");
+const caseLimit = process.platform === "win32" ? timeLimit("derived748183ms") : timeLimit("derived332526ms");
+const cliLimit = process.platform === "win32" ? timeLimit("derived147790ms") : timeLimit("derived43790ms");
 const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
   rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest };
 

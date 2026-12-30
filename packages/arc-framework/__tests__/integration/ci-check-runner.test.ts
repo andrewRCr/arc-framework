@@ -61,7 +61,7 @@ it("streams a command's output to the step log while the command still runs", as
   // The command waits for the test to see a line on each stream; output held until exit would leave it waiting.
   await writeFile(join(setup.root, "stream.mjs"), 'import fs from "node:fs"; process.stdout.write("first line\\n"); '
     + 'process.stderr.write("first error\\n"); '
-    + `const end = Date.now() + ${timeLimit("interim5s")}; while (!fs.existsSync("seen") && Date.now() < end) `
+    + `const end = Date.now() + ${timeLimit("derived5767ms")}; while (!fs.existsSync("seen") && Date.now() < end) `
     + "await new Promise(done => setTimeout(done, 20)); "
     + 'fs.writeFileSync("result", fs.existsSync("seen") ? "seen while running" : "not seen");\n');
   const declaration = CheckDeclarationSchema.parse({ checks: { stream: { command: [process.execPath, "stream.mjs"] } } });

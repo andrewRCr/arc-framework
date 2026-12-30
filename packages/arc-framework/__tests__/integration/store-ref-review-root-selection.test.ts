@@ -20,7 +20,7 @@ it.each(["default", "separate"] as const)("retains both independently approved r
   expect(listed.records).toHaveLength(2);
   await expect(f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId)).rejects.toMatchObject({
     refusal: { code: "record-malformed", rule: "review.evidence.root" } });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it.each(["default", "separate"] as const)(
   "composes the selected standard response without rewriting either approval (%s)", async layout => {
@@ -46,7 +46,7 @@ it.each(["default", "separate"] as const)(
   expect((await f.nativeB.inFlight.readOperation(outcomeLaneOperationId(f.outcome))).state).toMatchObject({
     kind: "lane-progress", attempts: [{ attemptId: f.outcome.attemptId, outcome: "settled-findings" }] });
   expect(await f.nativeB.evidence.read(f.defer.value.dispositionSet.dispositionSetId)).toEqual(f.defer);
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it.each(["default", "separate"] as const)("refuses conditional-pass authority from an excluded approved fix (%s)", async layout => {
   const f = await competingReviewRoots(layout);
@@ -56,7 +56,7 @@ it.each(["default", "separate"] as const)("refuses conditional-pass authority fr
     authorizedBy: f.fix.value.approval.approvedBy, exhaustedPassCount: f.outcome.logicalPass, nextPass: f.outcome.logicalPass + 1,
     now: "2026-11-03T10:01:00Z" };
   await expect(publishNativeConditionalPass({ ...f.nativeB, capture })).rejects.toThrow(/selected|current approved/u);
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it("reads a valid stored frontline selection without granting a standard pass", async () => {
   const f = await competingReviewRoots("default", "frontline");
@@ -75,7 +75,7 @@ it("reads a valid stored frontline selection without granting a standard pass", 
     originatingHeadSha: f.outcome.target.headSha, producedHeadSha: headSha, performedAt: "2026-11-03T10:02:00Z" } }, f.fix.version);
   expect(await readNativeApprovedFixPassJudgment(f.nativeB, { ...coordinates, lane: "standard",
     headSha, passCount: f.outcome.logicalPass })).toBeUndefined();
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it("syncs both frontline approvals and reports the competing-root rule", async () => {
   const f = await competingReviewRoots("default", "frontline");
@@ -83,7 +83,7 @@ it("syncs both frontline approvals and reports the competing-root rule", async (
   expect(notices).toContainEqual(expect.objectContaining({ kind: "rule-broken", rule: "review.evidence.root" }));
   const evidence = await f.nativeB.evidence.list();
   expect(evidence).toMatchObject({ status: "complete", records: expect.arrayContaining([f.fix, f.defer]) });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 async function selectRoot(f: Awaited<ReturnType<typeof competingReviewRoots>>, selectedRoot: string) {
   const listed = success(await f.b.store.list({ family: "review", kind: "review/evidence", owner: f.owner }));

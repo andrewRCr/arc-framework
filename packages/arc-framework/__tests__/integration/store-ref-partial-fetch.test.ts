@@ -60,7 +60,7 @@ describe("partial state fetch completeness", () => {
     expect(objects.stdout.split("\n").filter((line) => line.startsWith("?"))).toEqual([]);
     expect(success(await store.read({ reference })).content).toBe(content);
     expect(success(await store.history({ reference }))).toContainEqual(expect.objectContaining({ content: first }));
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("preserves a failed completeness refetch while native configuration remains damaged", async () => {
     const h = await partialFixture("0", true);
@@ -82,7 +82,7 @@ describe("partial state fetch completeness", () => {
     expect((await h.partial.git(["for-each-ref", "--format=%(refname)", expandStoredPath(reference).ref])).stdout).toBe("");
     success(await h.partial.store.pull());
     expect(success(await h.partial.store.read({ reference })).content).toBe(first);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it.each([
     { protocol: "0" as const, bitmaps: true }, { protocol: "0" as const, bitmaps: false },
@@ -134,7 +134,7 @@ describe("partial state fetch completeness", () => {
       expect(observations.missing).toEqual([]);
       expect(observations.refetches).toBe(0);
     }
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it.each(["default", "separate"] as const)("skips the completeness traversal in an unfiltered %s store", async (layout) => {
     const h = await refSyncFixture(layout);
@@ -178,5 +178,5 @@ describe("partial state fetch completeness", () => {
     }));
     expect((await h.partial.git(["rev-parse", home.ref])).stdout.trim()).toBe(kept);
     expect(success(await store.read({ reference })).content).toBe(first);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 });

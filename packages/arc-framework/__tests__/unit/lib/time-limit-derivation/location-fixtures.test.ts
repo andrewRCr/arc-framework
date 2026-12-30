@@ -6,4 +6,4 @@ import { timeLimit } from "../../../helpers/time-limit.js";
 // a Vitest upgrade that moves a row's location fails here, before the index maps a row to the wrong call
 it("collects the location fixtures to the checked-in report", async () => {
   expect(await collectLocationReport()).toEqual(await readLocationReport());
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

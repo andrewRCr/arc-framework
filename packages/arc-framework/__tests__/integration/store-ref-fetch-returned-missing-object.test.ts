@@ -43,4 +43,4 @@ it.each((["default", "separate"] as const).flatMap(layout => [false, true].map(d
   success(await store.pull());
   expect(success(await store.read({ reference })).content).toBe("Second\n");
   expect(success(await store.read({ reference: independent })).content).toBe("Independent\n");
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

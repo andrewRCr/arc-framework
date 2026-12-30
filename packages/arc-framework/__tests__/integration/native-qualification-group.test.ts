@@ -87,7 +87,7 @@ it("runs one real native baseline then exactly four native shards in the same pr
     expect(execution.planId).toMatch(/^[a-f\d-]{36}$/u);
     await expect(execution.close()).resolves.toMatchObject({ status: "closed", exit: { exitCode: 0 } });
   } finally { await execution.close(); }
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 async function smallExecution(mode: "group" | "group-loss" | "execute", baselineExit = 0) {
   const fixture = await selectedExecutionFixture(directories, mode);

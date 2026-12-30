@@ -35,4 +35,4 @@ it.each(["personal", "project"])("opens, resumes and abandons an Errand named %s
   expect(await cliRows(f, owner.uid)).toEqual([]);
   expect(await readWorktreeMarker(f.cwd)).toEqual({ kind: "absent" });
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

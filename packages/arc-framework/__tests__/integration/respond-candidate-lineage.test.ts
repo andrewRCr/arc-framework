@@ -77,5 +77,5 @@ describe("reading a reviewed Candidate's lineage", () => {
     // invalid-input type the boundary already reports, it arrives as the repository precondition it is.
     await expect(dependencies.readCandidateLineage({ headSha: head } as never))
       .rejects.toMatchObject({ code: "invalid-input", reason: "ambiguous-merge-base" });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

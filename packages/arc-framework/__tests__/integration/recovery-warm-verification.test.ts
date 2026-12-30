@@ -65,4 +65,4 @@ it("emits a valid warm recovery envelope and audits its rebuilt cursorless state
       freshUncommittedFiles: [], resolveCommittedProgress: async () => ({ advanced: false, files: new Set<string>() }) }))
       .toMatchObject({ status: "ready", taskCursor: null });
   } finally { stdout.mockRestore(); binding.store = null; process.chdir(originalCwd); process.exitCode = originalExit; }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

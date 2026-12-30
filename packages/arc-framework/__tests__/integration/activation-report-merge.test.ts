@@ -11,7 +11,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const MERGE_REPORT_TIMEOUT_MS = timeLimit("interim30s");
+const MERGE_REPORT_TIMEOUT_MS = timeLimit("derived43790ms");
 
 describe("activation report merge", () => {
   it.each([false, true])("preserves the old remote tip when deleting its branch (concurrent push: %s)", async (advanced) => {

@@ -47,7 +47,7 @@ it.each(HOOK_MANAGERS.flatMap(manager => ["refs/heads/feat/native-hooks", "HEAD"
   expect(repaired.exitCode, repaired.output).toBe(0);
   expect(await executionReceipt(root)).toBe("executed\nexecuted\n");
   expect(await git(remote, ["rev-parse", "refs/heads/feat/native-hooks"])).toBe(await git(root, ["rev-parse", "HEAD"]));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(HOOK_MANAGERS)("pushes without gate dispatch when disabled through %s", async manager => {
   const { root, remote } = await publishedRepository(manager);
@@ -63,7 +63,7 @@ it.each(HOOK_MANAGERS)("pushes without gate dispatch when disabled through %s", 
   expect(await executionReceipt(root)).toBe("");
   expect(pushed.output).not.toContain("content:");
   expect(await git(remote, ["rev-parse", "refs/heads/feat/native-hooks"])).toBe(await git(root, ["rev-parse", "HEAD"]));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(HOOK_MANAGERS)("keeps the force-push advisory nonblocking through %s", async manager => {
   const { root, remote, base } = await publishedRepository(manager);
@@ -90,7 +90,7 @@ it.each(HOOK_MANAGERS)("keeps the force-push advisory nonblocking through %s", a
   if (manager === "pre-commit") expect(pushed.output).not.toContain("force-push rewrites published history");
   else expect(pushed.output).toContain("force-push rewrites published history");
   expect(await git(remote, ["rev-parse", "refs/heads/feat/native-hooks"])).toBe(await git(root, ["rev-parse", "HEAD"]));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(HOOK_MANAGERS.filter(manager => manager !== "pre-commit"))("leaves state-only rewrites out of the advisory and gate through %s", async manager => {
   const { root, remote, base } = await publishedRepository(manager);
@@ -111,7 +111,7 @@ it.each(HOOK_MANAGERS.filter(manager => manager !== "pre-commit"))("leaves state
   expect(pushed.output).not.toContain("force-push rewrites published history");
   expect(await executionReceipt(root)).toBe("");
   expect(await git(remote, ["rev-parse", ref])).toBe(await git(root, ["rev-parse", "HEAD"]));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([true, false])("handles a missing CLI with declaration presence %s and permits repair", async declared => {
   const { root, remote, base } = await publishedRepository("core.hooksPath");
@@ -139,4 +139,4 @@ it.each([true, false])("handles a missing CLI with declaration presence %s and p
     expect(await executionReceipt(root)).toBe("executed\n");
   }
   expect(await git(remote, ["rev-parse", "refs/heads/feat/native-hooks"])).toBe(await git(root, ["rev-parse", "HEAD"]));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

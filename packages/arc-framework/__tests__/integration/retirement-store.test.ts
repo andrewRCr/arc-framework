@@ -465,7 +465,7 @@ describe("store retirement real Git", () => {
     expect(held.status).toBe("done");
     expect(await h.remove()).toMatchObject({ status: "torn-down", worktreeRemoved: h.checkout });
     expect(lifecycleSuccess(await h.store.read({ reference: h.record.reference })).content).toBe("An edit waiting for the target lease.\n");
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("holds removal when its lease is replaced after a write and completes after ownership is repaired", async () => {
     const h = await projectedRetirement();
@@ -860,7 +860,7 @@ describe("store retirement real Git", () => {
     broken = false;
     expect(await h.run()).toMatchObject({ status: "torn-down", husk: { stamped: true } });
     expect(claimed).toBe(false);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
   it.each((["refuse", "ambiguous"] as const).flatMap(fault => (["retain", "remove"] as const).map(retry => ({ fault, retry }))))(
     "keeps a locked terminal husk after $fault release and completes its $retry retry", async ({ fault, retry }) => {
       const h = await selfHuskFixture();
@@ -889,7 +889,7 @@ describe("store retirement real Git", () => {
       expect(await h.run(h.path)).toMatchObject({ status: "torn-down", worktreeRemoved: retry === "remove" ? h.path : null });
       expect(claimed).toBe(false);
       expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(`locked ${PROJECTION_LOCK_REASON}`);
-    }, timeLimit("interim30s"));
+    }, timeLimit("derived43790ms"));
   it.each(["husk", "windows-remove"] as const)("retains an explicitly selected self husk under %s until supported removal", async mode => {
     const h = await huskFixture(), path = h.paths[0], uid = boundWorkUnitSubject(h.meta).uid;
     h.ctx.cwd = path; h.ctx.chdir = () => {};
@@ -904,7 +904,7 @@ describe("store retirement real Git", () => {
     expect(await teardown()).toMatchObject({ status: "torn-down", worktreeRemoved: path,
       notices: expect.arrayContaining([expect.stringContaining("deleted directory")]) });
     expect(await registersCheckout(h.exec, path)).toBe(false);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
   it("sweeps native husks by exact UID, retains a dirty sibling, and completes after repair", async () => {
     const h = await huskFixture(), [clean, dirty] = h.paths;
     await writeFile(join(dirty, "personal.txt"), "keep\n");
@@ -915,7 +915,7 @@ describe("store retirement real Git", () => {
     expect(await readFile(join(dirty, "personal.txt"), "utf8")).toBe("keep\n");
     await rm(join(dirty, "personal.txt"));
     expect(await sweep()).toMatchObject({ status: "swept", removed: [dirty], left: [] });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
   it("reports an unobservable projection check as failed, sweeps its sibling, and retries after repair", async () => {
     const h = await huskFixture(), [blocked, clean] = h.paths;
     let broken = true;
@@ -932,7 +932,7 @@ describe("store retirement real Git", () => {
     expect(await registersCheckout(h.exec, blocked)).toBe(true); expect(await registersCheckout(h.exec, clean)).toBe(false);
     broken = false;
     expect(await sweep()).toMatchObject({ status: "swept", removed: [blocked], left: [] });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
   it("recognizes a native husk from Store lineage and rejects a changed owner or evidence", async () => {
     const h = await huskFixture(), path = h.paths[0];
     const resolve = (marker: WorktreeMarker) => resolveCurrentHuskAdvisory({ worktreePath: path,
@@ -986,7 +986,7 @@ describe("store retirement real Git", () => {
     expect(await runTeardownForOperand(h.ctx, { name: uid, base: "main", huskPath: path }))
       .toMatchObject({ status: "torn-down", worktreeRemoved: path });
     expect(await registersCheckout(h.exec, path)).toBe(false);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("refuses the selected repository's operator lock through an ambient executor and abandons after unlock", async () => {
     const h = await fixture({ ended: false });
@@ -1008,7 +1008,7 @@ describe("store retirement real Git", () => {
     expect(await h.store.read({ reference: h.meta.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     expect(await registersCheckout(h.exec, path)).toBe(false);
     expect(await h.local("refs/heads/feat/demo")).toBeNull();
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
   it("returns a clean anchored created branch to base and reaps its exact local, tracking, and remote refs", async () => {
     const h = await fixture(); expect(await h.teardown()).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: true });
     expect((await h.exec("git", ["symbolic-ref", "--short", "HEAD"])).stdout).toBe("main");
@@ -1200,7 +1200,7 @@ it.each(["local", "tracking"].flatMap((source) => ["moved", "absent"].map((fault
     expect(await h.local(`refs/remotes/origin/${name}`)).toBe(source === "tracking" && name === "feat/demo" ? h.workOid : null);
   }
   expect((await h.exec("git", ["ls-remote", "origin", "refs/heads/chore/demo"])).stdout).toContain(h.workOid);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 it("does not adopt a new retiring generation after additional ref deletion, then completes a fresh retry", async () => {
   const input = TeardownCommandInputSchema.parse({ name: "demo" });
   const h = await fixture({ secondary: true }), normal = h.ctx.execInput!; let injected = false;
@@ -1218,7 +1218,7 @@ it("does not adopt a new retiring generation after additional ref deletion, then
   expect((await h.remote()).stdout).toContain(h.workOid);
   await h.exec("git", ["update-ref", "refs/heads/feat/demo", h.workOid]); h.ctx.execInput = normal;
   expect(await h.teardown()).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: true });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 /** A retirement the ignore guard refuses at one path, named with its checkout, the guard's repair and the retry. */
 function ignoreRefusalText(checkout: string, path: string, remedy: string, retirement: "removal" | "release"): string {
@@ -1306,7 +1306,7 @@ it("keeps an earlier branch whose commits only a fetched copy of the last one ho
   await h.exec("git", ["merge", "--ff-only", "chore/demo"]); await h.exec("git", ["push", "origin", "main"]);
   expect(await h.teardown()).toMatchObject({ status: "torn-down" });
   expect(await h.local("refs/heads/chore/demo")).toBeNull();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps a leftover checkout whose commit only a fetched copy holds, and removes it once a local branch does", async () => {
   const h = await huskFixture({ end: "archive" }), path = h.paths[0];
@@ -1317,7 +1317,7 @@ it("keeps a leftover checkout whose commit only a fetched copy holds, and remove
   await h.exec("git", ["branch", "feat/demo", h.workOid]);
   expect(await run()).toMatchObject({ status: "torn-down", worktreeRemoved: path, branchDeleted: false });
   expect(await heldAfterPrune(h, h.workOid)).toEqual(["refs/heads/feat/demo"]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps a local branch that ends in a commit the host has undone since the recorded squash", async () => {
   const h = await fixture({ end: "archive" });
@@ -1335,7 +1335,7 @@ it("keeps a local branch that ends in a commit the host has undone since the rec
   expect(await h.teardown()).toMatchObject({ status: "torn-down", branchDeleted: false, remoteBranchDeleted: false });
   expect(await h.local("refs/heads/feat/demo")).toBe(unlanded);
   expect((await h.remote()).stdout).toContain(undone);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 async function reusedNativeFixture() {
   const h = await fixture({ end: "archive" });
@@ -1368,7 +1368,7 @@ it.each([false, true])("native UID teardown removes only its archived holder, fo
   expect((await h.exec("git", ["symbolic-ref", "--short", "HEAD"], { cwd: h.livePath })).stdout).toBe("feat/live");
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference }))).toEqual(h.live);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 it("native UID teardown refuses an unbound namesake and completes after its owner binds it", async () => {
   const h = await reusedNativeFixture();
   await writeWorktreeMarker(h.archivedPath, { ...h.marker, spawnedByArc: true, createdFor: { kind: "work-unit", name: "demo" } });
@@ -1377,7 +1377,7 @@ it("native UID teardown refuses an unbound namesake and completes after its owne
   expect(await readFile(resolveWorktreeMarkerPath(h.archivedPath))).toEqual(before);
   await writeWorktreeMarker(h.archivedPath, { ...h.marker, spawnedByArc: true });
   expect(await h.teardownUid()).toMatchObject({ status: "torn-down", worktreeRemoved: h.archivedPath });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps a UID husk retry in its preservation refusal and completes once a local branch holds the commit", async () => {
   const h = await huskFixture({ end: "archive" }), uid = boundWorkUnitSubject(h.meta).uid, path = h.paths[0];
@@ -1388,7 +1388,7 @@ it("keeps a UID husk retry in its preservation refusal and completes once a loca
   await h.exec("git", ["branch", "feat/demo", h.workOid]);
   expect(await runTeardownForOperand(h.ctx, { name: uid, base: "main", huskPath: path }))
     .toMatchObject({ status: "torn-down", worktreeRemoved: path });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps and reports the live holder's checkout, branch, and remote during archived UID teardown", async () => {
   const h = await reusedNativeFixture(), liveUid = boundWorkUnitSubject(h.live).uid;
@@ -1408,7 +1408,7 @@ it("keeps and reports the live holder's checkout, branch, and remote during arch
   expect((await h.remote()).stdout).toContain(h.workOid);
   expect(await readFile(resolveWorktreeMarkerPath(h.livePath))).toEqual(marker);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["live", "ambiguous", "refused"] as const)("keeps an additional zero-delta branch after a %s ref lookup without blocking teardown", async kind => {
   const h = await reusedNativeFixture(), link = retirementLink("chore/demo");
@@ -1444,7 +1444,7 @@ it.each(["live", "ambiguous", "refused"] as const)("keeps an additional zero-del
     expect(await h.teardownUid()).toMatchObject({ status: "torn-down" });
     expect(await h.local("refs/heads/chore/demo")).toBeNull();
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 it("reaps a branch linked by another completed holder", async () => {
   const h = await reusedNativeFixture();
   await h.exec("git", ["merge", "--ff-only", "feat/demo"]); await h.exec("git", ["push", "origin", "main"]);
@@ -1453,7 +1453,7 @@ it("reaps a branch linked by another completed holder", async () => {
   expect(await h.teardownUid()).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: true });
   expect(await h.local("refs/heads/feat/demo")).toBeNull(); expect((await h.remote()).stdout).toBe("");
   expect(lifecycleSuccess(await h.store.read({ reference: other.reference }))).toEqual(other);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 it("omits adopted-branch cleanup advice when a live holder links that branch", async () => {
   const h = await reusedNativeFixture();
   await h.exec("git", ["switch", "--detach", h.baseOid], { cwd: h.archivedPath });
@@ -1469,7 +1469,7 @@ it("omits adopted-branch cleanup advice when a live holder links that branch", a
   expect(result.notices.join(" ")).not.toContain("Owner cleanup:");
   expect((await h.exec("git", ["symbolic-ref", "--short", "HEAD"], { cwd: h.livePath })).stdout).toBe("feat/demo");
   expect(await h.local("refs/heads/feat/demo")).toBe(h.workOid); expect((await h.remote()).stdout).toContain(h.workOid);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 function nativeRetirementContext(h: Awaited<ReturnType<typeof fixture>>) {
   const io = { ...createUserIOContext(), exec: h.exec, execInput: makeGitExecInput(h.root) };
@@ -1513,4 +1513,4 @@ it.each(["contained", "ahead", "missing-object", "no-local"] as const)("discard 
       .toMatchObject({ status: "torn-down", remoteBranchDeleted: true });
     expect((await h.remote()).stdout).toBe(""); expect(await h.local("refs/remotes/origin/feat/demo")).toBeNull();
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

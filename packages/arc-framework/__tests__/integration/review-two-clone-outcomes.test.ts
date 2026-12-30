@@ -80,4 +80,4 @@ it("produces the same native target on two clones and re-enters the first outcom
   expect(second.stored?.value.target.repositoryId).toBe(projectId);
   expect(await createReviewOutcomePort(h.reference.store, first.primary.reference.owner).read(first.prepared.payload.operationId))
     .toEqual(first.stored);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

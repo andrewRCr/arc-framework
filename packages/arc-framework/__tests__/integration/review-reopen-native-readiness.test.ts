@@ -136,4 +136,4 @@ it.each([{ accepted: false, keepPr: false }, { accepted: false, keepPr: true },
   await git("commit", "-am", "Adjust example");
   expect(await publish(renewed.boundary)).toMatchObject({ status: "rejected", reason: expect.stringContaining("checkout moved") });
   expect(await decisions.list()).toEqual(beforeDecisions);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

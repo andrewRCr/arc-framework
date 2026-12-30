@@ -116,7 +116,7 @@ it("returns the committed head and exact artifact versions for the criteria walk
       } },
     },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([["criteria-walk", /re-mark.*marks-only/iu], ["follow-up", /size|changeset resolve/iu]])(
   "refuses moved-head %s sizing with the matching remedy", async (purpose, remedy) => {
@@ -137,7 +137,7 @@ it.each([["criteria-walk", /re-mark.*marks-only/iu], ["follow-up", /size|changes
         state: "recorded", payload: { launch: { criteria: renewed, criteriaRead: expect.any(Object) } },
       });
     }
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 it("records a launch under the linked design unit with the sized head and artifact versions", async () => {
   const f = await launchCheckout();
@@ -153,7 +153,7 @@ it("records a launch under the linked design unit with the sized head and artifa
     } },
     artifacts: { design: [{ part: "spec", version: f.spec.version }], taskList: f.taskList.version },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("binds both declared parts of a layered design in one launch", async () => {
   const f = await launchCheckout({ layered: true });
@@ -163,7 +163,7 @@ it("binds both declared parts of a layered design in one launch", async () => {
       { part: "prd", version: f.spec.version }, { part: "rfc", version: f.rfc?.version },
     ], taskList: f.taskList.version } } },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("pins the observed base tip and merge base for a criteria read with code review off", async () => {
   const f = await launchCheckout();
@@ -178,7 +178,7 @@ it("pins the observed base tip and merge base for a criteria read with code revi
     state: "recorded",
     payload: { launch: { criteriaRead: { baseTipSha: tip, diffBaseSha: base } } },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("digests criterion text separately from layout and retains distinct heading and ordinal loci", async () => {
   const f = await launchCheckout({ criteria: [
@@ -196,7 +196,7 @@ it("digests criterion text separately from layout and retains distinct heading a
       { locus: supplied[2]?.locus, headingPath: ["Success Criteria", "Landing"], ordinal: 1, digest },
     ] },
   } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("records the exact evidence pointer and named deviation or none with every criterion mark", async () => {
   const f = await launchCheckout({ criteria: `${criteria}- \`[~]\` The old escape is superseded.\n- [ ] Preserve the exact result.\n` });
@@ -208,7 +208,7 @@ it("records the exact evidence pointer and named deviation or none with every cr
   expect(await f.launch(await f.size(), "criteria-walk", supplied)).toMatchObject({ state: "recorded", payload: {
     launch: { criteria: supplied },
   } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("records both kinds of post-publication fix answer even when no review or re-mark is requested", async () => {
   const f = await launchCheckout();
@@ -221,7 +221,7 @@ it("records both kinds of post-publication fix answer even when no review or re-
     state: "recorded",
     payload: { launch: { postPublicationFixes: fixes, criteria: marks } },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reads launches in recorded-time order and breaks equal-time ties by record key", async () => {
   const f = await launchCheckout();
@@ -236,7 +236,7 @@ it("reads launches in recorded-time order and breaks equal-time ties by record k
   }
   expect((await listReviewLaunches(store, f.owner)).map(record => record.reference.key)).toEqual([older, first, second, launch.id]);
   expect((await readReviewLaunch(store, f.owner, older))?.value.recordedAt).toBe("2026-12-16T10:00:00Z");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["same", "new"] as const)("writes another launch for unchanged marks at the %s head", async head => {
   const f = await launchCheckout();
@@ -249,7 +249,7 @@ it.each(["same", "new"] as const)("writes another launch for unchanged marks at 
   expect(second).toHaveProperty("criteria", "criteria" in first ? first.criteria : undefined);
   expect(second.binding).toMatchObject({ singleton: { headSha: await f.git("rev-parse", "HEAD") } });
   expect(await listReviewLaunches(f.h.reference.store, f.owner)).toHaveLength(2);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("carries the recorded marks without opening another read when the landing tree carries to a new head", async () => {
   const f = await launchCheckout();
@@ -264,7 +264,7 @@ it("carries the recorded marks without opening another read when the landing tre
   } });
   expect(result.payload.launch).not.toHaveProperty("criteriaRead");
   expect(result.payload.launch).not.toHaveProperty("codeRead");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 async function configureLaunchReaders(f: Awaited<ReturnType<typeof launchCheckout>>, sources: string) {
   const directory = join(f.h.native.cwd, ".arc/system");
@@ -334,7 +334,7 @@ it("keeps the bounded criteria fix read when code carries and calls for re-marki
   await f.git("add", "later.txt");
   await f.git("commit", "-m", "Change what the marks were made on");
   expect(await fixMarks()).toBe("made-again");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("preserves the earlier marks while a local difference read is admitted at the moved head", async () => {
   const f = await launchCheckout();
@@ -362,7 +362,7 @@ it("preserves the earlier marks while a local difference read is admitted at the
   } });
   if (result.state !== "recorded") throw new Error("Expected a recorded launch");
   expect(result.payload.launch).not.toHaveProperty("criteriaRead");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([["[]", "review-off"], ["[delegated-agent]", "no-reader"]])(
   "calls for every mark at the moved head when neither reader runs (%s)", async (sources, codeSkip) => {
@@ -385,14 +385,14 @@ it.each([["[]", "review-off"], ["[delegated-agent]", "no-reader"]])(
     const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(result);
     expect(launch).not.toHaveProperty("criteriaRead");
     expect(launch).not.toHaveProperty("codeRead");
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 it("finds the archived design-unit generation by its branch link when launching", async () => {
   const f = await launchCheckout({ archived: true });
   const result = await f.launch(await f.size(), "follow-up");
   expect(result).toMatchObject({ state: "recorded", payload: { reference: { kind: "review/launch", owner: f.owner } } });
   expect(await listReviewLaunches(f.h.reference.store, f.owner)).toHaveLength(1);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 async function recordCriteria(f: Awaited<ReturnType<typeof launchCheckout>>, id: string,
   overrides: Record<string, unknown> = {}): Promise<unknown> {
@@ -478,7 +478,7 @@ it("keeps both after-publication fix answers in the stop without another launch"
   expect(recorded).toMatchObject({ state: "owner-accepted", payload: { decision: { choice: { postPublicationFixes: answers } } } });
   expect(await runStop(f, accept)).toEqual(recorded);
   expect(await listReviewLaunches(f.h.reference.store, f.owner)).toHaveLength(1);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("offers a stop without a pull request only when the observed base merges cleanly", async () => {
   const f = await launchCheckout();
@@ -505,7 +505,7 @@ it("offers a stop without a pull request only when the observed base merges clea
   expect(await runStop(f, request)).toMatchObject({ state: "offered", payload: {
     offer: { baseTipSha: tip, pair: { headSha: await f.git("rev-parse", "HEAD"), diffBaseSha: tip } },
   } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses a stop when its offered head moves and accepts the offer its remedy runs", async () => {
   const f = await launchCheckout();
@@ -524,7 +524,7 @@ it("refuses a stop when its offered head moves and accepts the offer its remedy 
   expect(fresh.payload.offerReference).not.toBe(offered.payload.offerReference);
   expect(await runStop(f, { schemaVersion: 1, action: "accept", offerReference: fresh.payload.offerReference, judgment }))
     .toMatchObject({ state: "owner-accepted" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses to offer a stop while a Git replacement ref is active", async () => {
   const f = await launchCheckout();
@@ -535,7 +535,7 @@ it("refuses to offer a stop while a Git replacement ref is active", async () => 
   expect(await runStop(f, request)).toMatchObject({ error: { message: expect.stringMatching(/replac/i) } });
   await f.git("replace", "-d", head);
   expect(await runStop(f, request)).toMatchObject({ state: "offered" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("preserves the Owner's exact withdrawals and held-pass reference in the recorded stop", async () => {
   const f = await launchCheckout();
@@ -567,7 +567,7 @@ it("preserves the Owner's exact withdrawals and held-pass reference in the recor
     offer: terms, covers: judgment.covers, reason: judgment.reason,
   } } } });
   expect(await runStop(f, accept)).toEqual(recorded);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("does not record a stop naming an unapproved fix", async () => {
   const f = await launchCheckout();
@@ -581,7 +581,7 @@ it("does not record a stop naming an unapproved fix", async () => {
   } });
   expect(result).toMatchObject({ error: { code: "invalid-input", message: expect.stringMatching(/approved.*fix|fix.*approved/iu) } });
   expect(await createReviewDecisionPort(f.h.reference.store, f.owner).list()).toMatchObject({ records: [] });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("requires a single merge base for the stop offer and recovers after reconciling it", async () => {
   const f = await launchCheckout();
@@ -598,7 +598,7 @@ it("requires a single merge base for the stop offer and recovers after reconcili
   expect(await runStop(f, request)).toMatchObject({ error: { message: expect.stringContaining(`git merge ${crossed}`) } });
   await f.git("merge", "--no-edit", crossed);
   expect(await runStop(f, request)).toMatchObject({ state: "offered", payload: { offer: { pair: { diffBaseSha: crossed } } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 async function stopWithApprovedCriteriaFix() {
   const f = await launchCheckout({ criteria: criteria + "- [~] The unrelated option keeps its named deviation.\n"
@@ -644,7 +644,7 @@ it("takes a criteria fix's head only from its witnessing launch and retains the 
   await f.git("commit", "--allow-empty", "-m", "Unrelated change after the witness");
   expect(await startingPoint()).toMatchObject({ startingPoint: { diffBaseSha, headSha: fixedHead } });
   expect(await runStop(f, f.accept)).toMatchObject({ payload: { startingPoint: { diffBaseSha, headSha: fixedHead } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("ends the stop by comparison when a witnessed fix rewrites the accepted head", async () => {
   const f = await stopWithApprovedCriteriaFix();
@@ -662,7 +662,7 @@ it("ends the stop by comparison when a witnessed fix rewrites the accepted head"
   expect(await resolveLaunchClosure(f)).toMatchObject({ closure: {
     acceptedStop: { kind: "ended" }, comparison: { kind: "difference" },
   } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("withdraws a criteria fix by finding while the other fix still needs its witness", async () => {
   const f = await launchCheckout();
@@ -694,7 +694,7 @@ it("withdraws a criteria fix by finding while the other fix still needs its witn
   expect(await f.launch(await f.size(), "follow-up", [], undefined, undefined, { criteriaFixWitness: witness }))
     .toMatchObject({ state: "recorded" });
   expect(await resolveLaunchClosure(f)).toMatchObject({ state: "owner-accepted", closure: { blockers: [] } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps the code pair when a later criteria pass concludes at the same head", async () => {
   const f = await launchCheckout();
@@ -721,7 +721,7 @@ it("keeps the code pair when a later criteria pass concludes at the same head", 
   expect(await recordCriteria(f, launch.id)).toMatchObject({ state: "recorded" });
   expect(await readLatestReviewStartingPoint({ ...f.h.native, store, owner: f.owner, repositoryId: project, outcomes }))
     .toEqual({ kind: "read", startingPoint: { diffBaseSha: target.diffBaseSha, headSha: target.headSha } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("resumes a committed criteria-only fix under a stop with the earlier marks unconfirmed", async () => {
   const f = await stopWithApprovedCriteriaFix();
@@ -757,7 +757,7 @@ it("resumes a committed criteria-only fix under a stop with the earlier marks un
   expect(f.recorded).toMatchObject({ payload: { acceptedRisk: { criteriaMarks: "accepted-unconfirmed" },
     decision: { choice: { unconfirmedCriteria } } } });
   expect(await runStop(f, f.accept)).toMatchObject({ payload: { decision: { choice: { unconfirmedCriteria } } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps a moved criteria read open until its pass is recorded at the launched head", async () => {
   const f = await launchCheckout();
@@ -773,7 +773,7 @@ it("keeps a moved criteria read open until its pass is recorded at the launched 
   });
   expect(await readCriteria(f, await recordCriteria(f, launch.id))).toMatchObject({ codeHead: launchedHead });
   expect(await resolveLaunchClosure(f)).toMatchObject({ state: "no-op", closure: { blockers: [], retired: [] } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("finishes an interrupted criteria read by rerunning its scope at the new head", async () => {
   const f = await launchCheckout();
@@ -788,7 +788,7 @@ it("finishes an interrupted criteria read by rerunning its scope at the new head
     closure: { blockers: [{ kind: "criteria-read-unfinished", launchId: restarted.id }], retired: [] } });
   await readCriteria(f, await recordCriteria(f, restarted.id));
   expect(await resolveLaunchClosure(f)).toMatchObject({ state: "no-op", closure: { blockers: [], retired: [] } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("records the launched PRD, RFC and task versions after the artifacts change", async () => {
   const f = await launchCheckout({ layered: true });
@@ -805,7 +805,7 @@ it("records the launched PRD, RFC and task versions after the artifacts change",
       { part: "prd", version: f.spec.version }, { part: "rfc", version: f.rfc?.version },
     ], taskList: f.taskList.version },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("records different launch identities for two criteria passes at one head", async () => {
   const f = await launchCheckout();
@@ -817,7 +817,7 @@ it("records different launch identities for two criteria passes at one head", as
   expect(firstPass.payload.key).not.toEqual(secondPass.payload.key);
   expect(await readCriteria(f, firstPass)).toMatchObject({ launchId: first.id });
   expect(await readCriteria(f, secondPass)).toMatchObject({ launchId: second.id });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("voids only the new criterion at the same head and carries the earlier mark and criteria result", async () => {
   const f = await launchCheckout();
@@ -836,7 +836,7 @@ it("voids only the new criterion at the same head and carries the earlier mark a
       },
     },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses a prepared amendment when another launch has already witnessed its marks", async () => {
   const f = await launchCheckout();
@@ -853,7 +853,7 @@ it("refuses a prepared amendment when another launch has already witnessed its m
   expect(await recordCriteria(f, completed.payload.launch.id)).toMatchObject({
     state: "recorded", payload: { criteriaReadScope: [expect.objectContaining({ locus: fresh.locus })] },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("voids the old result at an unchanged locus when its criterion text changes", async () => {
   const stable = { ...marks[0]!, locus: "Success Criteria > 2" };
@@ -873,7 +873,7 @@ it("voids the old result at an unchanged locus when its criterion text changes",
       },
     },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("voids moved and renumbered criteria while carrying the duplicate text at its original locus", async () => {
   const numbered = { ...marks[0]!, locus: "Success Criteria > 2", evidence: "source:report" };
@@ -899,7 +899,7 @@ it("voids moved and renumbered criteria while carrying the duplicate text at its
       },
     },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["spec", "prd", "rfc"] as const)("voids unchanged superseded text identified by a %s amendment", async part => {
   const duplicate = { ...marks[0]!, locus: "Success Criteria > 2", evidence: "source:separate-obligation" };
@@ -923,7 +923,7 @@ it.each(["spec", "prd", "rfc"] as const)("voids unchanged superseded text identi
       },
     },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses to carry evidence across an unavailable bound design version and retries after restoration", async () => {
   const f = await launchCheckout();
@@ -943,7 +943,7 @@ it("refuses to carry evidence across an unavailable bound design version and ret
   });
   expect((await listReviewLaunches(store, f.owner)).map(entry => entry.value.id)).toEqual([launch.id]);
   expect(await f.launch(sizing, "follow-up", [])).toMatchObject({ state: "recorded" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses an ambiguous supersession reference without changing the prior launch or pass and retries after repair", async () => {
   const second = { ...marks[0]!, locus: "Success Criteria > 2" };
@@ -961,7 +961,7 @@ it("refuses an ambiguous supersession reference without changing the prior launc
   expect(await f.launch(await f.size(), "follow-up", [superseded])).toMatchObject({
     state: "recorded", payload: { criteriaAmendment: { voidedResults: [{ launchId: launch.id, pass, loci: [superseded.locus] }] } },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("requires the task-list locus when the amendment's section reference can point into the specification", async () => {
   const f = await launchCheckout();
@@ -977,7 +977,7 @@ it("requires the task-list locus when the amendment's section reference can poin
   expect(await f.launch(await f.size(), "follow-up", [superseded])).toMatchObject({
     state: "recorded", payload: { criteriaAmendment: { voidedResults: [{ launchId: launch.id, pass, loci: [superseded.locus] }] } },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("carries every criterion through unrelated design prose without opening another criteria read", async () => {
   const f = await launchCheckout();
@@ -992,7 +992,7 @@ it("carries every criterion through unrelated design prose without opening anoth
     },
   });
   expect(updated.payload.launch).not.toHaveProperty("criteriaRead");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reports author marks as the only check of affected criteria when no criteria reader is available", async () => {
   const f = await launchCheckout();
@@ -1009,7 +1009,7 @@ it("reports author marks as the only check of affected criteria when no criteria
   expect(await recordCriteria(f, result.payload.launch.id)).toMatchObject({
     error: { code: "invalid-input", message: expect.stringContaining("did not admit a criteria read") },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("records the bounded scope after a later edit and carries only that result into a successive amendment", async () => {
   const stable = { ...marks[0]!, locus: "Success Criteria > 2", evidence: "source:reported-findings" };
@@ -1046,7 +1046,7 @@ it("records the bounded scope after a later edit and carries only that result in
       },
     },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("carries no result for a locus whose text changed in an intervening task-list launch", async () => {
   const f = await launchCheckout();
@@ -1063,7 +1063,7 @@ it("carries no result for a locus whose text changed in an intervening task-list
       voidedResults: [], carriedResults: [],
     } },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps the completed code pass and reports the design versions supplied to it before the amendment", async () => {
   const f = await launchCheckout();
@@ -1096,7 +1096,7 @@ it("keeps the completed code pass and reports the design versions supplied to it
   expect(amended).not.toHaveProperty("owedCodeRead");
   expect(amended).not.toHaveProperty("supersedes");
   expect(await outcomes.read(outcome.attemptId)).toEqual(original);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([false, true])("reports a hosted code pass's committed review copy from its diff (%s)", async hasCopy => {
   const f = await launchCheckout();
@@ -1131,7 +1131,7 @@ it.each([false, true])("reports a hosted code pass's committed review copy from 
   expect(recorded.payload.earlierCodePasses).toEqual([
     { launchId: launch.id, attemptId: outcome.attemptId, kind: "hosted", reviewCopyInDiff: hasCopy ? "held" : "not-held" },
   ]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("distinguishes a removed design copy from an unreadable admitted comparison", async () => {
   const f = await launchCheckout();
@@ -1149,7 +1149,7 @@ it("distinguishes a removed design copy from an unreadable admitted comparison",
     readReviewCopyInDiff(f.h.native, f.owner.name, { diffBaseSha, headSha }),
     readReviewCopyInDiff(f.h.native, f.owner.name, { diffBaseSha: "a".repeat(40), headSha }),
   ])).resolves.toEqual(["not-held", "could-not-read"]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("replays an approved criteria pass after interruption and refuses a changed replay", async () => {
   const f = await launchCheckout();
@@ -1161,14 +1161,14 @@ it("replays an approved criteria pass after interruption and refuses a changed r
     error: { code: "invalid-input", message: expect.stringContaining("already recorded") },
   });
   expect(await f.h.reference.store.version()).toEqual(storedVersion);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("still requires over-cap approval for an ordinary criteria read with a base observation", async () => {
   const f = await launchCheckout();
   const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size()));
   expect(JSON.stringify(await recordCriteria(f, launch.id, { pass: { number: 2, cap: 1 } })))
     .toMatch(/over-cap/iu);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("records a bounded criteria fix read above the cap under its own key", async () => {
   const f = await launchCheckout();
@@ -1191,7 +1191,7 @@ it("records a bounded criteria fix read above the cap under its own key", async 
   expect(await readCriteria(f, result)).toMatchObject({
     launchId: reread.payload.launch.id, pass: { number: 2, cap: 1 }, overCapApproval: null,
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps the approved criteria fix outstanding with code review off", async () => {
   const f = await launchCheckout();
@@ -1207,7 +1207,7 @@ it("keeps the approved criteria fix outstanding with code review off", async () 
     closure: { blockers: [{ kind: "criteria-fix-unperformed", launchId: launch.id,
       pass: approval.payload.key.number, findingIds: ["F1"] }] },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("requires the bounded criteria read after the code sources are removed", async () => {
   const f = await launchCheckout();
@@ -1232,7 +1232,7 @@ it("requires the bounded criteria read after the code sources are removed", asyn
   expect(bounded).toMatchObject({ criteriaRead: { fixesOf: pass } });
   await readCriteria(f, await recordCriteria(f, bounded.id));
   expect(await resolveLaunchClosure(f)).toMatchObject({ state: "no-op", closure: { blockers: [] } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("witnesses approved criteria fixes against the recorded diff base after base takes the read head", async () => {
   const f = await launchCheckout();
@@ -1252,7 +1252,7 @@ it("witnesses approved criteria fixes against the recorded diff base after base 
       criteriaRead: { fixesOf: pass, diffBaseSha: readHead },
       criteriaFixWitness: { pass, findingIds: ["F1"], readHeadSha: readHead, diffBaseSha },
     } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains the first criteria fix witness after an unrelated commit and a resumed launch", async () => {
   const f = await launchCheckout();
@@ -1281,7 +1281,7 @@ it("retains the first criteria fix witness after an unrelated commit and a resum
   const history = await listReviewLaunches(f.h.reference.store, f.owner);
   expect(history.filter(({ value }) => "criteriaFixWitness" in value && value.criteriaFixWitness !== undefined)
     .map(({ value }) => value.id)).toEqual([fixed.payload.launch.id]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps the criteria fix witness when its bounded reader cannot run", async () => {
   const f = await launchCheckout();
@@ -1303,7 +1303,7 @@ it("keeps the criteria fix witness when its bounded reader cannot run", async ()
     criteriaFixWitness: { pass, findingIds: ["F1"], readHeadSha },
   });
   expect(result.payload.launch).not.toHaveProperty("criteriaRead");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("records why each read was skipped while retaining the head and marks", async () => {
   const f = await launchCheckout();
@@ -1320,7 +1320,7 @@ it("records why each read was skipped while retaining the head and marks", async
     } },
   });
   expect(result.payload.launch).not.toHaveProperty("criteriaRead");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps the routed pull-request sources in the owed entry after configuration is emptied", async () => {
   const f = await launchCheckout();
@@ -1335,7 +1335,7 @@ it("keeps the routed pull-request sources in the owed entry after configuration 
   await writeFile(config, "review.standard_sources: []\n");
   expect((await readReviewLaunch(f.h.reference.store, f.owner, launch.id))?.value)
     .toMatchObject({ owedCodeRead: { sources } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 async function retainedHostedReview(sources = ["coderabbit-pr", "codex-pr"]) {
   const f = await launchCheckout();
@@ -1366,7 +1366,7 @@ it("resolves a pull-request review on its owed source order after sources are tu
   expect(await resolve()).toMatchObject({ state: "ready", nextAction: "hosted-request",
     payload: { sourceId: "coderabbit-pr", pass: 1 }, closure: { blockers: [],
       owedOnPullRequest: { launchId: launch.id, sources: ["coderabbit-pr", "codex-pr"] } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps the pull-request route owed while its launched local fallback is unconfirmed", async () => {
   const sources = ["coderabbit-pr", "delegated-agent"];
@@ -1386,13 +1386,13 @@ it("keeps the pull-request route owed while its launched local fallback is uncon
   expect(await resolve()).toMatchObject({ state: "closure-open", closure: {
     blockers: [{ kind: "code-read-pending", launchId: id }], owedOnPullRequest: { launchId: launch.id, sources },
   } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("honors an accepted stop for a retained hosted route after sources are turned off", async () => {
   const f = await retainedHostedReview();
   await recordStopWithoutFixes(f);
   expect(await f.resolve()).toMatchObject({ state: "owner-accepted", nextAction: "none" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 async function recordStopWithoutFixes(f: Pick<Awaited<ReturnType<typeof launchCheckout>>, "h" | "git">) {
   await f.git("config", "arc.identity", "test-user");
@@ -1416,7 +1416,7 @@ it("refuses a relayed stop on resolve and directs the caller to the typed stop",
     remedy: { argv: ["arc", "review", "stop", "--schema"] } });
   await recordStopWithoutFixes(f);
   expect(await resolveLaunchClosure(f)).toMatchObject({ state: "owner-accepted" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("holds a routed review with no reader until its exact accepted stop is recorded", async () => {
   const f = await launchCheckout();
@@ -1443,7 +1443,7 @@ it("holds a routed review with no reader until its exact accepted stop is record
     closure: { blockers: [{ kind: "code-reader-unavailable", launchId: launch.id }] } });
   await recordStopWithoutFixes(f);
   expect(await resolveLaunchClosure(f)).toMatchObject({ state: "owner-accepted", closure: { blockers: [] } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("owes a hosted read after explicitly choosing whole-target on a change that trips sizing", async () => {
   const f = await launchCheckout();
@@ -1468,7 +1468,7 @@ it("owes a hosted read after explicitly choosing whole-target on a change that t
   expect(await f.launch(sizing)).toMatchObject({ state: "recorded", payload: { launch: {
     owedCodeRead: { sources: ["codex-pr", "delegated-agent"] },
   } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("owes a whole-target read on the pull request when the local reader is unavailable", async () => {
   const f = await launchCheckout();
@@ -1479,7 +1479,7 @@ it("owes a whole-target read on the pull request when the local reader is unavai
     .toMatchObject({ state: "recorded", payload: { launch: {
       owedCodeRead: { sources: ["codex-pr", "coderabbit-pr"] },
     } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("records the ordered source suffix when a hosted source is chosen explicitly", async () => {
   const f = await launchCheckout();
@@ -1490,7 +1490,7 @@ it("records the ordered source suffix when a hosted source is chosen explicitly"
     .toMatchObject({ state: "recorded", payload: { launch: {
       owedCodeRead: { sources: ["codex-pr", "coderabbit-pr"] },
     } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["[]", "[delegated-agent]"])("reports an Errand with no admitted read without publishing a launch (%s)", async sources => {
   const h = await createReviewRepositoryHarness();
@@ -1527,7 +1527,7 @@ it.each(["[]", "[delegated-agent]"])("reports an Errand with no admitted read wi
   expect(launched, JSON.stringify(launched))
     .toMatchObject({ state: "no-reads", diagnostics: [expect.objectContaining({ code: "no-review-reads" })] });
   expect(await listReviewLaunches(h.reference.store, owner)).toEqual([]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("publishes a prepared hosted look only after authority passes and before pending admission", async () => {
   const f = await launchCheckout();
@@ -1573,4 +1573,4 @@ it("publishes a prepared hosted look only after authority passes and before pend
   if (ended.status !== "complete") throw new Error(ended.reason);
   expect(ended.records.map(record => reviewOutcomeLaunchRequestId(record.value)))
     .toEqual([launch?.value.codeRead?.requestId]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

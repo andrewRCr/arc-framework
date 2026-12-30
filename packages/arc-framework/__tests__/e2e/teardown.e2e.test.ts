@@ -193,7 +193,7 @@ describe("arc teardown (CLI surface)", () => {
       await expect(stat(worktree)).rejects.toMatchObject({ code: "ENOENT" });
       expect(output).toMatch(/session.*deleted directory|shell.*deleted directory/iu);
     }
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("previews the stamped husk sweep and requires confirmation before removing it", async () => {
     const tmpDir = track(await initializedRepository("initialized"));
@@ -220,7 +220,7 @@ describe("arc teardown (CLI surface)", () => {
     const repaired = await runArc(["teardown", "--yes"], tmpDir);
     expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
     await expect(stat(worktree)).rejects.toMatchObject({ code: "ENOENT" });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("fails a sweep on an unobservable removal check and completes after repair", async () => {
     const tmpDir = track(await initializedRepository("initialized"));
@@ -239,7 +239,7 @@ describe("arc teardown (CLI surface)", () => {
     const repaired = await runArc(["teardown", "--yes"], tmpDir);
     expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
     await expect(stat(worktree)).rejects.toMatchObject({ code: "ENOENT" });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("sweeps stamped husks from outside and leaves live and unstamped checkouts alone", async () => {
     const tmpDir = track(await initializedRepository("initialized"));

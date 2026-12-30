@@ -32,7 +32,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 const flight = { root: "review-gate", namespace: "in-flight" } as const;
 const sources = { root: "review-gate", namespace: "sources" } as const;
 const time = "2026-10-19T12:00:00Z";
-const timeout = timeLimit("interim60s");
+const timeout = timeLimit("derived65685ms");
 
 async function prepareLocal(repo: ErrandRepository, owner: OwnerIdentity, slug: Slug, claimId?: string, logicalPass = 1, candidateId?: `sha256:${string}`) {
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected an exact work item");
@@ -432,4 +432,4 @@ it("retries a cancelled source release without dropping a namesake owner's share
   expect(await shared.outcomes.read(operationId)).toBeNull();
   await expect(access(shared.prepared.reviewRoot)).resolves.toBeUndefined();
   expect(await repo.git(["for-each-ref", shared.source.reachabilityRef])).not.toBe("");
-}, timeLimit("interim240s"));
+}, timeLimit("derived332526ms"));

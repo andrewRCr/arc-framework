@@ -59,7 +59,7 @@ it.each([
 
   expect(await readPushTarget(exec, "topic", cwd)).toEqual({ branch: "topic", destination });
   expect(await dryRun(cwd)).toBe(destination);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reads settings inherited from the environment only when the push would", async () => {
   const cwd = await setup("");
@@ -70,7 +70,7 @@ it("reads settings inherited from the environment only when the push would", asy
   expect(await dryRun(cwd)).toBe("topic");
   expect(await readPushTarget(exec, "topic")).toEqual({ branch: "topic", destination: "main" });
   expect(await dryRun()).toBe("main");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reads the checkout's settings when GIT_CONFIG names another file, as the push does", async () => {
   const cwd = await setup(upstream), other = join(cwd, ".git", "other-config");
@@ -79,7 +79,7 @@ it("reads the checkout's settings when GIT_CONFIG names another file, as the pus
 
   expect(await readPushTarget(exec, "topic")).toEqual({ branch: "topic", destination: "main" });
   expect(await dryRun()).toBe("main");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reads the branch it is given, checked out or not, and by the longer name a tag gives it", async () => {
   const cwd = await setup(upstream);
@@ -90,9 +90,9 @@ it("reads the branch it is given, checked out or not, and by the longer name a t
   await exec("git", ["tag", "topic"], { cwd });
   expect(await readPushTarget(exec, "heads/topic", cwd)).toEqual({ branch: "topic", destination: "main" });
   expect(await dryRun(cwd, "heads/topic")).toBe("main");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reports a Git setting that cannot be read", async () => {
   const cwd = await setup("[push\n");
   await expect(readPushTarget(exec, "topic", cwd)).rejects.toThrow("bad config");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

@@ -74,7 +74,7 @@ it.runIf(process.platform === "linux").each(["files", "project"] as const)(
     expect(probes.length).toBeGreaterThanOrEqual(2);
     expect(new Set(probes.map(row => JSON.stringify(row.args))))
       .toEqual(new Set(commands.map((row: { args: string[] }) => JSON.stringify(row.args))));
-  }, timeLimit("interim30s"),
+  }, timeLimit("derived43790ms"),
 );
 
 it("refuses a reserved shard binding before preparation and executes after declaration repair", async () => {

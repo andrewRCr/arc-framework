@@ -14,5 +14,5 @@ describe.each(["default", "separate"] as const)("explicit carried refs in %s", l
     const after = (await h.remote("git", ["for-each-ref", "--format=%(refname)"])).stdout.trim().split("\n").filter(Boolean);
     expect(after.filter(ref => !before.includes(ref)).sort()).toEqual([carriedBranch, "refs/arc/user/andrew/personal"].sort());
     expect((await h.remote("git", ["rev-parse", carriedBranch])).stdout.trim()).toBe(h.code.tip);
-  }, timeLimit("interim45s"));
+  }, timeLimit("derived65685ms"));
 });

@@ -57,5 +57,5 @@ describe.each(["default", "separate"] as const)("cohort root ownership during sy
     expect(success(await h.a.store.read({ reference: second.reference }))).toMatchObject({ reference: { owner: { name: "repaired" } },
       placement: { kind: "completed", quarter, sequence: "01", closeout: "a" } });
     expect(success(await h.a.store.read({ reference: first.reference }))).toEqual(kept);
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 });

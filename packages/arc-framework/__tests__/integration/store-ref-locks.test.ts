@@ -59,4 +59,4 @@ it("releases a zero-wait ref lock past a live busy break lock and permits reacqu
     const next = await lock(ref, 0); await next();
     await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
   } finally { await clear(); resume(); await pending.catch(() => undefined); await release(); }
-}, timeLimit("interim15s"));
+}, timeLimit("derived19462ms"));

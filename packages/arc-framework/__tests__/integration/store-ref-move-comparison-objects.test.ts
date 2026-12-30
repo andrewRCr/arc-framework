@@ -43,7 +43,7 @@ it("acquires a separate-store seen-only comparison for follow copy and its retry
   expect(success(await side.store.read({ reference: side.unpublished })).content).toBe("Unpublished follower data.\n");
   expect(success(await side.store.push()).states).toEqual([]);
   expect((await side.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("acquires a separate-store seen-only comparison for source departure and its retry", async () => {
   const h = await missingSourceFixture("backing-to-backing"), side = h.follower;
@@ -55,4 +55,4 @@ it("acquires a separate-store seen-only comparison for source departure and its 
   expect(success(await side.store.read({ reference: h.unpublished })).content).toBe("Local departure data.\n");
   expect(success(await side.store.push()).states).toEqual([]);
   expect((await side.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

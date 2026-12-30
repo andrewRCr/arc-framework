@@ -71,7 +71,7 @@ it.each(["full", "partial"] as const)("handles a merged local commit on the base
   expect(followed.exitCode, followed.text).toBe(0);
   expect(await remote("refs/heads/add-work")).toBe(await git(cwd, "rev-parse", "HEAD"));
   expect(await remote("refs/heads/main")).toBe(published);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([
   { name: "push.default set to upstream", config: ["push.default", "upstream"] },
@@ -90,7 +90,7 @@ it.each([
   await git(cwd, ...(command ?? "").split(" "));
   expect(await remote("refs/heads/topic")).toBe(await git(cwd, "rev-parse", "HEAD"));
   expect(await remote("refs/heads/main")).toBe(published);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("leaves the protected base alone when a tag shares its name, and recovers once the tag is renamed", async () => {
   const { cwd, published, remote } = await setup("full");
@@ -105,4 +105,4 @@ it("leaves the protected base alone when a tag shares its name, and recovers onc
   await git(cwd, "tag", "-d", "main");
   expect((await sync(cwd)).text).toContain("did not push its 1 unpushed commit(s)");
   expect(await remote("refs/heads/main")).toBe(published);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

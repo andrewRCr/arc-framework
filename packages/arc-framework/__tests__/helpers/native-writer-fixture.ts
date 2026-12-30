@@ -66,7 +66,7 @@ export async function exposeNativeWriterLeaseHandoff(packageRoot: string): Promi
     await releaseAdvisoryLockConfirmed(handle, { removeFile: async (path) => {
       await unlink(path);
       if (path !== handle.path) return;
-      const deadline = Date.now() + ${timeLimit("interim10s")};
+      const deadline = Date.now() + ${timeLimit("derived12975ms")};
       while (Date.now() < deadline) {
         try { await access(${JSON.stringify(retryMarker)}); return; }
         catch { await new Promise(resolve => setTimeout(resolve, 5)); }
@@ -104,7 +104,7 @@ export function startNativeWriter(packageRoot: string, writer: string, gate?: st
 
 /** Wait for a semantic process event, preserving a bounded diagnostic on failure. */
 export async function waitForNativeWriter(predicate: () => Promise<boolean> | boolean, description: string): Promise<void> {
-  const deadline = Date.now() + timeLimit("interim20s");
+  const deadline = Date.now() + timeLimit("derived29193ms");
   while (!(await predicate())) {
     if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${description}`);
     await new Promise((resolve) => setTimeout(resolve, 20));

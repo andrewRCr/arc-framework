@@ -34,7 +34,7 @@ process.stdout.write(String(count));
 
 async function measureGit(root: string): Promise<number> {
   const git = (args: string[], stdin?: string) => execaWithTimeLimit("git", ["--git-dir=.", ...args], {
-    cwd: root, ...(stdin === undefined ? { stdin: "ignore" as const } : { input: stdin }), timeout: timeLimit("interim30s"),
+    cwd: root, ...(stdin === undefined ? { stdin: "ignore" as const } : { input: stdin }), timeout: timeLimit("derived43790ms"),
   });
   const start = performance.now();
   await git(["init", "--bare", "--object-format=sha1", "--ref-format=files", "--template="]);
@@ -48,7 +48,7 @@ async function measureGit(root: string): Promise<number> {
 async function measureNode(root: string): Promise<number> {
   const start = performance.now();
   const { stdout } = await execaWithTimeLimit(process.execPath, ["--eval", nodeWork], {
-    cwd: root, stdin: "ignore", env: { NODE_OPTIONS: undefined }, timeout: timeLimit("interim30s"),
+    cwd: root, stdin: "ignore", env: { NODE_OPTIONS: undefined }, timeout: timeLimit("derived43790ms"),
   });
   const elapsed = performance.now() - start;
   if (stdout !== String(1366 * 24)) throw new Error("Runner measurement parsed the wrong number of records");

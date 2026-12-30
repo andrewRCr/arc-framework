@@ -24,7 +24,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 const name = "example", branch = "feat/example", projectId = "123e4567-e89b-42d3-a456-426614174099";
 const task = "Task 1.1 — Build the example";
 // hosted Windows runs integration cases about six times slower than Linux, whose slowest case here takes under 1 s
-const caseLimit = timeLimit("interim30s");
+const caseLimit = timeLimit("derived43790ms");
 
 /** a task list whose implementation task is open or closed beside a closed verification task */
 function tasks(open: boolean): string {

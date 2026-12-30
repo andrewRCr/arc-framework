@@ -75,7 +75,7 @@ describe.each(["default", "separate"] as const)("cohort history control authorit
     const restored = success(await target.store.write({ action: "put", reference: h.original.reference, expected: null,
       content: h.original.content, placement: { kind: "completed", quarter }, resolves: [h.conflict.reference], provenance: save }));
     expect(success(await target.store.read({ reference: restored.reference }))).toMatchObject({ content: h.original.content, placement: closed.archived.placement });
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 
   it.each(["fast-forward", "divergent"] as const)("refuses the same genuine conflict as an already-retained %s source", async direction => {
     const h = await cohortLiveConflictFixture(layout), closed = await genuineClose(h);
@@ -95,7 +95,7 @@ describe.each(["default", "separate"] as const)("cohort history control authorit
     expect(pulled.pulls.flatMap(pull => pull.notices)).toContainEqual(expect.objectContaining({ kind: "namespace-corrupt", ref: h.history }));
     expect((await h.a.git(["rev-parse", h.history, closed.folder.ref])).stdout).toBe(before);
     expect(success(await h.a.store.read({ reference: h.original.reference }))).toMatchObject({ content: h.original.content, placement: closed.archived.placement });
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 
   it("follows the selected empty whole-record metadata over an already-retained changed cohort", async () => {
     const h = await cohortLiveConflictFixture(layout);
@@ -128,5 +128,5 @@ describe.each(["default", "separate"] as const)("cohort history control authorit
     success(await h.b.store.pull({ history: [h.history] })); success(await h.b.store.push());
     success(await h.a.store.pull({ history: [h.history] }));
     expect(success(await h.a.store.read({ reference: generated.reference })).content).toBe(generated.content);
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 });

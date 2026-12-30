@@ -59,7 +59,7 @@ it("keeps a completed switch onto a rewritten backing URL that a move back then 
   expect((await invokeStoreRemote(["--json"], { cwd: h.a.root, ports: h.ports })).result).toMatchObject({ status: "ok", result: {
     layout: "separate", remotes: expect.arrayContaining([expect.objectContaining({ name: "backing", role: "push", url: alias })]) } });
   expect((await h.a.exec("git", ["config", "remote.origin.arc-state"])).stdout.trim()).toBe("off");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("restores a rewritten backing URL and pointer as configured when a move back overtakes the switch", async () => {
   const h = await oppositeMoveIntoCodeFixture(), alias = await rewriteUrls(h.a.root, "arc-home:", h.origin);
@@ -74,7 +74,7 @@ it("restores a rewritten backing URL and pointer as configured when a move back 
   expect((await invokeStoreRemote(["--json"], { cwd: h.a.root, ports: h.ports })).result).toMatchObject({ status: "ok", result: {
     layout: "separate", remotes: expect.arrayContaining([expect.objectContaining({ name: "backing", role: "push", url: alias })]) } });
   expect(success(await h.store.pull()).states).toEqual([]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("keeps a completed backing-to-backing follow whose new backing then reports a later move", async () => {
   const h = await followFixture(undefined, "backing"), follower = h.follower;
@@ -92,4 +92,4 @@ it("keeps a completed backing-to-backing follow whose new backing then reports a
   expect((await invokeStoreRemote(["--json"], { cwd: follower.root, ports: follower.ports })).result).toMatchObject({ status: "ok", result: {
     remotes: expect.arrayContaining([expect.objectContaining({ name: "backing", role: "push", url: h.destinationDirectory })]) } });
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

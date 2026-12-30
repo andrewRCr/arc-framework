@@ -23,7 +23,7 @@ it("reuses full runtime output while explicit requests still generate anew", asy
       await expect(readFile(join(packageRoot, "dist/cli.d.ts"))).rejects.toMatchObject({ code: "ENOENT" });
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("forbids generation for unqualified prebuilt preparation and accepts a repaired build", async () => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -37,7 +37,7 @@ it("forbids generation for unqualified prebuilt preparation and accepts a repair
       expect(await ensureOwnedRuntimeArtifacts(lease, { ARC_E2E_SKIP_BUILD: "1" })).toEqual(built);
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["missing CLI"])("repairs %s before returning preparation", async (fault) => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -58,7 +58,7 @@ it.each(["missing CLI"])("repairs %s before returning preparation", async (fault
         .toContain(fault === "edited runtime" ? "repaired-native-runtime" : "new-native-runtime");
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["missing"])("refuses and repairs %s build metadata before test preparation", async (fault) => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -84,7 +84,7 @@ it.each(["missing"])("refuses and repairs %s build metadata before test preparat
       expect(await ensureOwnedRuntimeArtifacts(lease, { ARC_E2E_SKIP_BUILD: "1" })).toEqual(prepared);
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains successful qualification and reuse when private staging disposal fails", async () => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -106,4 +106,4 @@ it("retains successful qualification and reuse when private staging disposal fai
       expect(await readFile(join(packageRoot, "dist/cli.js"), "utf8")).toContain("new-native-runtime");
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

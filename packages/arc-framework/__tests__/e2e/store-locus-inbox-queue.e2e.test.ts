@@ -13,7 +13,7 @@ import { errandQueue, identity, invoke, personalInbox, projectInbox, refSnapshot
 import { timeLimit } from "../helpers/time-limit.js";
 import { git } from "./helpers.js";
 
-const SEQUENCE_TIMEOUT_MS = timeLimit("interim180s");
+const SEQUENCE_TIMEOUT_MS = timeLimit("derived221684ms");
 const chosen = { inbox: "project", id: "12345678" } as const;
 const collision = { inbox: "personal", id: chosen.id } as const;
 const missing = { inbox: "project", id: "22222222" } as const;

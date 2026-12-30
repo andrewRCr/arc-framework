@@ -29,7 +29,7 @@ import { timeLimit } from "../../../../helpers/time-limit.js";
 
 const repositoryId = "123e4567-e89b-42d3-a456-426614174099";
 const time = "2026-10-19T12:00:00Z";
-const timeout = timeLimit("interim15s");
+const timeout = timeLimit("derived19462ms");
 
 async function hostedFixture() {
   const harness = createReviewHarness();
@@ -122,7 +122,7 @@ it("retains a hosted result that wins while cleanup waits for its request lock",
     }
   }
   const { exec, cwd } = h.fixture;
-  const lock = <T>(operationId: string, action: () => Promise<T>) => withRepositoryReviewOperationLock(exec, cwd, operationId, timeLimit("interim5s"), action);
+  const lock = <T>(operationId: string, action: () => Promise<T>) => withRepositoryReviewOperationLock(exec, cwd, operationId, timeLimit("derived5767ms"), action);
   let cleanup: ReturnType<typeof h.cleanup> | undefined;
   const result = await lock(h.index.lockId(repositoryId, h.request), async () => {
     cleanup = h.cleanup(new ObservedPublisher(exec, cwd));

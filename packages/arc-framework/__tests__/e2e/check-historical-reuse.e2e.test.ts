@@ -71,4 +71,4 @@ it("reruns package sync when equal checked trees have different historical count
   await git(root, ["read-tree", tree]);
   await selectParent(unrelated);
   expect(JSON.parse((await run()).stdout).result.checks[0].outcome).toBe("reused");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

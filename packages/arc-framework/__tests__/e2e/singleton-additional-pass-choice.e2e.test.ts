@@ -12,7 +12,7 @@ import { changedPath, marks, mergeAtCheckpoint, openThrough, passReviewed, publi
 import { timeLimit } from "../helpers/time-limit.js";
 
 // each case took 5 to 7 s on a macOS runner; hosted Windows runs landings like these about six times slower than Linux
-const testTimeout = timeLimit("interim240s");
+const testTimeout = timeLimit("derived332526ms");
 const owed = { state: "closure-open", nextAction: "finish-review",
   closure: { blockers: [expect.objectContaining({ kind: "additional-pass-owed" })] },
   policy: { state: "ready", nextAction: "local-prepare", payload: { coverage: "complete" } } };

@@ -58,7 +58,7 @@ it("publishes a forecast whose checked tree exists in another clean checkout", a
     await expect(gitExec("git", ["cat-file", "-e", `${forecast.result.tree}^{tree}`], { cwd: consumer }))
       .resolves.toMatchObject({ stdout: "" });
   } finally { await Promise.all([root, runnerTemp].map(path => rm(path, { recursive: true, force: true }))); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived147790ms"));
 
 it.each([
   [".arc/system/methods/test-sequencing.md", false],

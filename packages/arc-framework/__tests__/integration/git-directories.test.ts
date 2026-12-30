@@ -43,7 +43,7 @@ describe("Git directory marker compatibility", () => {
       expect((await exec("git", ["-C", checkout, "config", "arc.marker-witness"])).stdout.trim()).toBe("physical-common");
       expect((await readGitDirectories(checkout, files)).commonDir).toBe(await resolveGitCommonDir(exec, checkout));
       expect((await readGitDirectories(checkout, files)).commonDir).toBe(common);
-    }, timeLimit("interim10s"),
+    }, timeLimit("derived12975ms"),
   );
 
   it.skipIf(process.platform === "win32").each(["directory", "gitfile"])(
@@ -65,7 +65,7 @@ describe("Git directory marker compatibility", () => {
       const expected = await resolveGitCommonDir(exec, checkout);
       expect((await readGitDirectories(checkout, files)).commonDir).toBe(expected);
       expect(expected).toBe(join(root, ".git"));
-    }, timeLimit("interim10s"),
+    }, timeLimit("derived12975ms"),
   );
 
   it("agrees with Git for a real main checkout and linked worktree", async () => {
@@ -80,5 +80,5 @@ describe("Git directory marker compatibility", () => {
       const expected = { gitDir: resolve(await resolveCheckoutGitDir(exec, checkout)), commonDir: resolve(await resolveGitCommonDir(exec, checkout)) };
       expect(await readGitDirectories(checkout, files)).toEqual(expected);
     }
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
 });

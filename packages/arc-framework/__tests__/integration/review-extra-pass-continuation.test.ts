@@ -161,7 +161,7 @@ it("public post-fix re-entry omits the consumed complete-pass override", async (
   const result = await h.prepublish({ standard: { ceilingOverride: h.spent } });
   expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-review-pending", policy: { state: "ready", nextAction: "local-prepare",
     payload: { pass: 3, ceilingOverrideApplied: false } } });
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 
 it.each(["whole-target", "chunked"] as const)(
@@ -199,7 +199,7 @@ it.each(["whole-target", "chunked"] as const)(
   expect(completed).toMatchObject({ admission: { logicalPass: 4, scopeMode: toScope, effectiveCoverage: "complete" } });
   const settled = await h.prepublish({});
   expect(["candidate-convergence-verification-pending", "candidate-publish-ready"]).toContain(settled.locus);
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it("public additional pass admits the complete successor of a fix check converged on a deferred minor finding", async () => {
   const h = await subject();
@@ -231,4 +231,4 @@ it("public additional pass admits the complete successor of a fix check converge
   const successor = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request,
     policyJudgment: judgment, coverageAdmission: { requestedCoverage: "complete" } }));
   expect(successor, JSON.stringify(successor)).toMatchObject({ state: "ready", payload: { request: { logicalPass: 4 } } });
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));

@@ -43,4 +43,4 @@ it.each([
   expect(human.stdout).toContain(`Batch 1, shard 1/3: ${code === 0 ? "passed" : "failed"} (exit ${code})`);
   expect(human.stdout).toContain("Batch 1, shard 2/3: couldn't run");
   expect(human.stdout).toContain("Batch 1, shard 3/3: couldn't run");
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

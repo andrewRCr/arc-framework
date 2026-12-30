@@ -8,7 +8,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 const pending = "refs/arc/tmp/migrate/pending-copy/";
 const choices = (["read", "off"] as const).flatMap(answer => (["confirmed", "unknown"] as const).map(outcome => ({ answer, outcome })));
 
-it.for(choices)("retains $outcome history when explicitly ending a recorded $answer successor", { timeout: timeLimit("interim30s") }, async ({ answer, outcome }, { expect }) => {
+it.for(choices)("retains $outcome history when explicitly ending a recorded $answer successor", { timeout: timeLimit("derived65685ms") }, async ({ answer, outcome }, { expect }) => {
   const f = await followAccountFixture(); await interruptFollowAccount(f, outcome);
   const current = await advanceFollowAccount(f);
   const before = await followAccountRemoteRefs(f, current), source = await followAccountRemoteRefs(f, f.h.origin);

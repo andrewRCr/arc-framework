@@ -22,4 +22,4 @@ it("preserves the completed-owner boundary refusal and records the same terminus
   expect(repaired.exits, repaired.output).toEqual([]);
   expect(repaired.result, repaired.output).toMatchObject({ state: "recorded", nextAction: "continue",
     record: { vehicle: h.request.offer.vehicle, terminus: { acceptedBy: "andrew", completedPasses: 1 } } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

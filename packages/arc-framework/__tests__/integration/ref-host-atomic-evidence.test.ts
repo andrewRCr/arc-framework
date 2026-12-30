@@ -28,4 +28,4 @@ it.each(["completed", "signal", "missing-status"] as const)("admits only complet
     for (const ref of seeded) expect(refs).toContain(`${oid}\t${ref}`);
     expect(protocolOwned.size).toBe(2);
   } else { expect(failure).toBeDefined(); expect(refs).toBe(""); expect(protocolOwned.size).toBe(0); }
-}, timeLimit("interim20s"));
+}, timeLimit("derived29193ms"));

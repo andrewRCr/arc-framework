@@ -52,7 +52,7 @@ it.each(["list", "write"] as const)("releases the vanished attempt before restar
   expect(await allReadersExited(path)).toBe(true);
   expect(success(await f.store.read({ reference: seeded.reference })).content)
     .toBe(makeMetaFixture("alpha") + (operation === "write" ? "\nAfter move.\n" : ""));
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("restarts a write when an existing reader answers missing from a departed store", async () => {
   const f = await createRefReadFixture();
@@ -81,7 +81,7 @@ it("restarts a write when an existing reader answers missing from a departed sto
   expect(perReadFailed).toBe(true);
   expect(result).toMatchObject({ status: "ok" });
   expect(success(await f.store.read({ reference: seeded.reference })).content).toBe(makeMetaFixture("alpha") + "\nAfter missing.\n");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("does not start a confirmation process for an absent record in a present store", async () => {
   const f = await createRefReadFixture();

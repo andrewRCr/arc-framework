@@ -3,7 +3,6 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeVitestControllerFixture, runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
@@ -19,7 +18,7 @@ it.each([
     expect(result.stdout + result.stderr).toContain("No test cases completed");
     expect(await readFile(fixture.events, "utf8")).toContain("closed");
   } finally { await removeGitBackedDir(fixture.root); }
-}, nestedRunLimit(timeLimit("interim30s")));
+}, timeLimit("derived98527ms"));
 
 it.each([
   ["mixed passing", 'describe("outer", () => { it.skip("skipped", () => {}); describe("inner", () => it("passes", () => {})); });', 0, ""],
@@ -38,4 +37,4 @@ it.each([
     expect(result.stdout + result.stderr).toContain(diagnostic);
     expect(result.stdout + result.stderr).not.toContain("No test cases completed");
   } finally { await removeGitBackedDir(fixture.root); }
-}, nestedRunLimit(timeLimit("interim30s")));
+}, timeLimit("derived98527ms"));

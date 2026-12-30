@@ -34,7 +34,7 @@ describe("ordinary Errand branch types", () => {
       { command: ["git", "push", "origin", "HEAD"], cwdFromPreviousJson: "allocation.checkoutPath" },
       { args: ["errand", "leave", slug, "--state", "paused", "--json"], reuseResolvedCwd: true },
       { args: ["errand", "open", slug, "--json"], cwd },
-    ], cwd, { timeout: timeLimit("interim90s") });
+    ], cwd, { timeout: timeLimit("derived98527ms") });
     expect(sequence.exitCode, sequence.stderr || sequence.stdout).toBe(0);
     expect(sequence.results).toHaveLength(3);
     const [opened, left, resumed] = sequence.results;
@@ -50,5 +50,5 @@ describe("ordinary Errand branch types", () => {
     const record = await readStoreRecord(cwd, SlugSchema.parse("test-user"),
       recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: slug })));
     expect(JSON.parse(record.content)).toMatchObject({ branch, claimId: identity.claimId, state: "open" });
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 });

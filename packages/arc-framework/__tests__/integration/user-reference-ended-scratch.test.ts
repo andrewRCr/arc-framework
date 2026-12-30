@@ -47,4 +47,4 @@ it("lists an ended unit's scratch folder from the command and leaves it out of s
     expect(output).not.toContain("Remove");
     expect(await readdir(root)).toEqual(["ended"]);
   } finally { binding.store = null; stdout.mockRestore(); process.chdir(originalCwd); process.exitCode = originalExit; }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

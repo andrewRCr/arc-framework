@@ -69,7 +69,7 @@ it.each(cases.flatMap(test => [false, true].map(second => ({ ...test, second }))
       expect(result.stdout + result.stderr).toContain(`arc rename ${record.reference.owner.uid} <new-slug>`);
     }
     for (const record of records) expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
 it.each([false, true].flatMap(second => [false, true].map(operand => ({ second, operand }))))(
   "reconcile uses its exact checkout owner through the clash, second=$second, operand=$operand", async test => {
@@ -79,4 +79,4 @@ it.each([false, true].flatMap(second => [false, true].map(operand => ({ second, 
     expect(result.result).toMatchObject({ status: "clean", slug: "example",
       dependency: { before: [test.second ? "other-dependency" : "first-dependency"] } });
     for (const record of records) expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));

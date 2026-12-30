@@ -73,4 +73,4 @@ it.each(["move", "follow"] as const)("restores source comparison heads through a
   expect(published.publishes.some(result => result.status === "pushed" || result.status === "reconciled")).toBe(true);
   expect(published.publishes.every(result => result.status !== "failed")).toBe(true);
   expect((await h.remote("git", ["grep", "-F", written.trim(), "refs/arc/user/andrew/personal"])).stdout).toContain(written.trim());
-}, timeLimit("interim60s"));
+}, timeLimit("derived98527ms"));

@@ -45,7 +45,7 @@ import { deliveryStateFixture } from "../fixtures/delivery-state.js";
 const inRepoEnv = { [IN_REPO_STORE_OVERRIDE]: "1" };
 const basePath = process.env.PATH ?? "";
 const DIGEST = `sha256:${"1".repeat(64)}`;
-const SUBPROCESS_HEAVY_TIMEOUT = timeLimit("interim60s");
+const SUBPROCESS_HEAVY_TIMEOUT = timeLimit("derived98527ms");
 
 interface RepositoryContext {
   repository: string;
@@ -1393,7 +1393,7 @@ describe("arc delivery over the in-repo store", () => {
 
   it.for([SEVEN_MEMBER_FIELD_RUN, ROLLING_FIELD_RUN])(
     "refuses the recorded $workUnitId plan without closing task evidence",
-    async (run, context) => {
+    { timeout: timeLimit("derived65685ms") }, async (run, context) => {
       const { repository } = context as TestContext & RepositoryContext;
       await installTaskFixture(repository);
       await writeDesignInventory(repository);

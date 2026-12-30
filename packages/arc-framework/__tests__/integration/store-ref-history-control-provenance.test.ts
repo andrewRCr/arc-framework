@@ -66,7 +66,7 @@ describe.each(["default", "separate"] as const)("history control provenance in %
     const made = success(await h.a.store.write({ action: "put", reference: continuation, expected: null, content, provenance: save,
       ...(role === "cohort/document" ? { placement: { kind: "completed" as const, quarter }, resolves: [conflicts[0]!.reference] } : {}) }));
     expect(success(await h.a.store.read({ reference: made.reference }))).toMatchObject({ content, placement: h.record.placement });
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 
   it.each(["changed-primary", "surviving-companion"] as const)("keeps selected empty controls with an independent %s", async kind => {
     const h = await historyControlFixture(layout, "work-item/meta"), parent = (await h.b.git(["rev-parse", h.history])).stdout.trim();
@@ -93,7 +93,7 @@ describe.each(["default", "separate"] as const)("history control provenance in %
     expect((await h.a.git(["show", "-s", "--format=%P", h.history])).stdout.trim()).toBe(`${held} ${source.tip}`);
     success(await h.a.store.push()); success(await h.b.store.pull({ history: [h.history] }));
     expect(await h.b.store.read({ reference: h.record.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 
   it.each(["changed-primary", "surviving-companion"] as const)("keeps the local end against a late live %s with its original record metadata", async kind => {
     const h = await historyControlFixture(layout, "work-item/meta", "local");
@@ -120,7 +120,7 @@ describe.each(["default", "separate"] as const)("history control provenance in %
     expect((await metadataAt(h.a, liveTip, live.metadataPath)).primary?.placement).toEqual({ kind: "active" });
     success(await h.a.store.pull()); success(await h.a.store.push()); success(await h.b.store.pull({ history: [h.history] }));
     expect(await h.b.store.read({ reference: h.record.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 
   it.each(["empty", "record-bearing"] as const)("follows the %s preferred source when whole metadata objects are identical", async selected => {
     const h = await historyControlFixture(layout, "work-item/meta"), parent = (await h.a.git(["rev-parse", h.history])).stdout.trim();
@@ -148,7 +148,7 @@ describe.each(["default", "separate"] as const)("history control provenance in %
       success(await h.a.store.push()); success(await h.b.store.pull({ history: [h.history] }));
       expect(success(await h.b.store.read({ reference }))).toMatchObject({ content, version: written.version });
     }
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 
   it.each(roles)("holds real %s FF content without controls and accepts a forward metadata repair", async role => {
     const h = await historyControlFixture(layout, role), parent = (await h.b.git(["rev-parse", h.history])).stdout.trim();
@@ -166,7 +166,7 @@ describe.each(["default", "separate"] as const)("history control provenance in %
     await publishHistory(h, h.history);
     expect(success(await h.a.store.pull({ history: [h.history] })).pulls.flatMap(pull => pull.notices)).toEqual([]);
     expect(success(await h.a.store.read({ reference: h.record.reference }))).toMatchObject({ content: h.record.content, version: h.record.version });
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 
   it("keeps the exact historical-placement refusal on real divergent incomplete work metadata", async () => {
     const h = await historyControlFixture(layout, "work-item/meta"), parent = (await h.a.git(["rev-parse", h.history])).stdout.trim();
@@ -180,5 +180,5 @@ describe.each(["default", "separate"] as const)("history control provenance in %
     expect(pulled.pulls.flatMap(pull => pull.notices)).toContainEqual(expect.objectContaining({ kind: "namespace-corrupt", ref: h.history,
       condition: expect.stringContaining("supplies placement"), remedy: { text: expect.stringContaining("Do not infer placement") } }));
     expect((await h.a.git(["rev-parse", h.history, h.folder.ref])).stdout).toBe(before);
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 });

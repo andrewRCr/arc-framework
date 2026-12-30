@@ -23,7 +23,7 @@ it("ends a switched move through the CLI after the old receiver is deleted", asy
   ]) } });
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Shared state.", "refs/arc/user/andrew/personal"])).stdout).toContain("Shared state.");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["remote.switched", "remote.deleted"])("ends a deleted-destination move through the CLI after %s", async step => {
   const h = await switchFixture();
@@ -37,4 +37,4 @@ it.each(["remote.switched", "remote.deleted"])("ends a deleted-destination move 
   const forwarding = (await h.remote("git", ["for-each-ref", "--format=%(objectname)", "refs/arc/project/moved"])).stdout.trim();
   expect(forwarding).toBe(step === "remote.deleted" ? root : "");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

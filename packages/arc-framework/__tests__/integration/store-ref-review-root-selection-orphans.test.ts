@@ -53,7 +53,7 @@ it.each(cases)("refuses $fault and resumes after exact forward restoration ($lay
   expect(await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId))
     .toMatchObject({ currentDispositionSetId: f.fix.value.dispositionSet.dispositionSetId });
   expect((await f.nativeB.responses.list()).evidence.map(record => record.value)).toEqual([f.fix.value]);
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 /** The owner metadata with the selector's stored format one past this build's, its bytes left valid. */
 async function newerSelectorFormat(git: (args: string[]) => Promise<{ stdout: string }>, ref: string, metadataPath: string,

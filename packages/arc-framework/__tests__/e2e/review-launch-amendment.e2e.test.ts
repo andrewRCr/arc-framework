@@ -94,7 +94,7 @@ it("recovers the exact bounded criteria scope from stored launch versions in a f
     state: "recorded", payload: { criteriaReadScope: bounded.criteriaAmendment?.affected },
   });
   expect(await git(root, ["rev-parse", "HEAD"])).toBe(target.headSha);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("renews all marks owed at the amendment head and bounds the read to the change", async () => {
   const { root, spec, taskList, target } = await checkout("[]");
@@ -121,7 +121,7 @@ it("renews all marks owed at the amendment head and bounds the read to the chang
     launch: { criteria: [renewed, nextMark], criteriaRead: {} },
     criteriaAmendment: { affected: [expect.objectContaining({ locus: nextMark.locus })] },
   } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 function launchOperations(cwd: string, target: { kind: string; baseRef: string; diffBaseSha: string; headSha: string },
   owner: Awaited<ReturnType<typeof checkout>>["spec"]["reference"]["owner"]) {
@@ -175,7 +175,7 @@ it.each(["new criterion", "design prose"])("admits the full first read after mar
     }]);
     expect(await record(current.launch.id)).toEqual(recorded);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("keeps publication and merge waiting for the first read after a bounded result", async () => {
   const { root, spec, taskList, target } = await checkout("[]");
@@ -199,4 +199,4 @@ it("keeps publication and merge waiting for the first read after a bounded resul
   for (const act of ["publish", "merge"] as const) {
     expect((await closure(first.launch.repositoryId, act)).blockers).toEqual([]);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -22,7 +22,7 @@ it("establishes required output and qualification when live dist is absent", asy
       expect(JSON.parse(await readFile(join(packageRoot, "dist", DEV_BUILD_STAMP_NAME), "utf8"))).toEqual(evidence);
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses a lost native owner before any live mutation and permits a repaired build", async () => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -49,7 +49,7 @@ it("refuses a lost native owner before any live mutation and permits a repaired 
       expect(JSON.parse(await readFile(join(packageRoot, "dist", DEV_BUILD_STAMP_NAME), "utf8"))).toEqual(evidence);
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["invalid CLI"])(
   "refuses %s before changing live output", async (fault) => {
@@ -67,7 +67,7 @@ it.each(["invalid CLI"])(
         await expect(readFile(join(packageRoot, "dist", DEV_BUILD_STAMP_NAME))).rejects.toMatchObject({ code: "ENOENT" });
       });
     } finally { await rm(root, { recursive: true, force: true }); }
-  }, timeLimit("interim30s"),
+  }, timeLimit("derived43790ms"),
 );
 
 it("exposes complete required output and removes obsolete output before evidence", async () => {
@@ -90,4 +90,4 @@ it("exposes complete required output and removes obsolete output before evidence
       expect(JSON.parse(await readFile(join(live, DEV_BUILD_STAMP_NAME), "utf8"))).toEqual(evidence);
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

@@ -102,7 +102,7 @@ async function fixture() {
 async function allowsSlowFetch({ args }: { readonly args: string[] }): Promise<void> {
   const f = await fixture();
   try {
-    const result = await runCli(args, { cwd: f.root, env: f.env, timeout: timeLimit("interim20s") });
+    const result = await runCli(args, { cwd: f.root, env: f.env, timeout: timeLimit("derived29193ms") });
     expect(result.exitCode, result.stderr).toBe(0);
   } finally {
     await f.cleanup();
@@ -117,7 +117,7 @@ async function reportsTimeoutThenRetries({ args }: { readonly args: string[] }):
     const result = await runCli(args, {
       cwd: f.root,
       env: { ...f.env, NODE_OPTIONS: `--import=${pathToFileURL(f.clock).href}` },
-      timeout: timeLimit("interim20s"),
+      timeout: timeLimit("derived29193ms"),
     });
     expect(result.exitCode).toBe(args[0] === "release" ? 14 : 1);
     const diagnostic = args.includes("--json") ? result.stderr : result.stdout + result.stderr;
@@ -169,7 +169,7 @@ describe("materializing command fetch", () => {
         const result = await runCli(args, {
           cwd: f.root,
           env: { ...f.env, ARC_TEST_FETCH_STDERR: stderr, ARC_TEST_FETCH_EXIT: String(exit) },
-          timeout: timeLimit("interim20s"),
+          timeout: timeLimit("derived29193ms"),
         });
         expect(result.exitCode).toBe(args[0] === "release" ? 14 : 1);
         const diagnostic = args.includes("--json") ? result.stderr : result.stdout + result.stderr;
@@ -217,7 +217,7 @@ describe("materializing command fetch", () => {
     try {
       await mkdir(join(f.root, ".arc", "user", "test-user", ".internal", ".audit-log.jsonl"), { recursive: true });
       const result = await runCli(["sync", "--json"], {
-        cwd: f.root, env: { ...f.env, ...failure(f.clock) }, timeout: timeLimit("interim20s"),
+        cwd: f.root, env: { ...f.env, ...failure(f.clock) }, timeout: timeLimit("derived29193ms"),
       });
       expect(result.exitCode).toBe(1);
       expect(JSON.parse(result.stdout)).toMatchObject({ reason, exitCode: 1 });

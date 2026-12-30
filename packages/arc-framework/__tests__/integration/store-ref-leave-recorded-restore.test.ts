@@ -39,4 +39,4 @@ it.each(["code", "backing"] as const)("re-homes mover and followed clone after r
     expect(success(await store.read({ reference: personal })).content).toBe("Shared state.\n");
   }
   expect(await createStoreCommandPorts(h.a.root).backingRepository()).toBe(source === "code" ? null : h.origin);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

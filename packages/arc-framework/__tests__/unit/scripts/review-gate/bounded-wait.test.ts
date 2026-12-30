@@ -59,7 +59,7 @@ describe("bounded wait", () => {
       deadline: elapsedMs => ({ state: "deadline", elapsedMs, finalReadAborted }),
     });
     expect(result).toEqual({ state: "deadline", elapsedMs: 2_000, finalReadAborted: true });
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
 
   it("propagates an unrelated timeout from the final observation", async () => {
     let now = 0;

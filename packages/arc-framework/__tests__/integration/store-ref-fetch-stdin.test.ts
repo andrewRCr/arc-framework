@@ -34,4 +34,4 @@ it.each(["default", "separate"] as const)("fetches a large exact history selecti
   expect(pulled.pulls.every(row => row.status !== "failed"), JSON.stringify(pulled)).toBe(true);
   for (const item of made) expect(success(await store.history({ reference: item.reference })).map(row => row.content)).toContain(item.content);
   expect(success(await store.pull({ history: made.map(row => row.history) })).pulls.every(row => row.status !== "failed")).toBe(true);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

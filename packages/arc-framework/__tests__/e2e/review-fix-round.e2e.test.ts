@@ -28,7 +28,7 @@ const identity = SlugSchema.parse("test-user");
 const reviewed = "src/report.ts";
 const respondArgv = ["arc", "review", "respond", "-"];
 // each case took about 25 seconds on Linux; Windows runs these at about six times that
-const caseLimitMs = timeLimit("interim600s");
+const caseLimitMs = timeLimit("derived748183ms");
 const marks = [{ locus: "Success Criteria > 1", state: "[x]", evidence: reviewed, deviation: null }];
 const routingFacts = { ...localPrepareRequest().routingFacts, reviewRisk: "sensitive" };
 const fixed = { findingId: "report:F1", severity: "minor" as const, locus: `${reviewed}:1`, evidenceUrlOrId: "review:report:F1" };

@@ -11,8 +11,8 @@ import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.j
 import { timeLimit } from "../helpers/time-limit.js";
 
 const run = promisify(execFile);
-const WINDOWS_OBSERVER_COMMAND_TIMEOUT_MS = timeLimit("interim30s");
-const WINDOWS_OBSERVER_HOOK_TIMEOUT_MS = timeLimit("interim35s");
+const WINDOWS_OBSERVER_COMMAND_TIMEOUT_MS = timeLimit("derived43790ms");
+const WINDOWS_OBSERVER_HOOK_TIMEOUT_MS = timeLimit("derived43790ms");
 const traceDirectory = resolve(import.meta.dirname, "../../.test-cost-runs/cancellation-stdin");
 let observerSetup: { node: string; durationMs: number } | undefined;
 const windowsProcessQuery = 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }';
@@ -146,7 +146,7 @@ try {
   phase("abort");
   controller.abort();
   trace("abort-returned");
-  const failure = await Promise.race([pending, delay(${timeLimit("interim2500ms")}, undefined, { ref: false }).then(() => ({ kind: "still-running" }))]);
+  const failure = await Promise.race([pending, delay(${timeLimit("derived2563ms")}, undefined, { ref: false }).then(() => ({ kind: "still-running" }))]);
   phase("cancellation-settled");
   trace("race-result", { kind: failure.kind, isCanceled: failure.isCanceled });
   assert.equal(failure.kind, "canceled");
@@ -174,7 +174,7 @@ try {
   const childRun = execFileWithTimeLimit(process.execPath, ["--unhandled-rejections=strict", "--import", "tsx", driver,
     new URL("../../src/lib/change-facts.ts", import.meta.url).href,
     new URL("../../src/lib/git/process-executor.ts", import.meta.url).href, root, ready, alias, variant, tracePath], {
-    cwd: process.cwd(), timeout: timeLimit("interim15s"),
+    cwd: process.cwd(), timeout: timeLimit("derived19462ms"),
     env: { ...process.env, FORCE_COLOR: undefined, LC_ALL: "C", LANG: "C" },
   });
   const child = childRun.child, originalKill = child.kill.bind(child);
@@ -193,7 +193,7 @@ try {
   }
   expect(JSON.parse(stdout)).toMatchObject({ kind: "canceled", isCanceled: true, nextSucceeded: true });
   expect(JSON.parse(stdout).cleaned).toBeGreaterThanOrEqual(2);
-}, timeLimit("interim20s"));
+}, timeLimit("derived29193ms"));
 
 it.skipIf(process.platform === "win32")("cancels a backpressured native batch reader and reopens the same scope without stream errors", async () => {
   const root = await createTempRepoCore();
@@ -254,7 +254,7 @@ try {
   assert.equal(settled, false, "The persistent reader's oversized write must remain pending");
   assert((await readers()).some(row => row.pid === pid && row.state.includes("T")), "The same native reader remains unable to consume input");
   controller.abort();
-  const failure = await Promise.race([pending, delay(${timeLimit("interim2500ms")}, undefined, { ref: false }).then(() => ({ kind: "still-running" }))]);
+  const failure = await Promise.race([pending, delay(${timeLimit("derived2563ms")}, undefined, { ref: false }).then(() => ({ kind: "still-running" }))]);
   assert.equal(failure.kind, "canceled");
   assert.equal(failure.isCanceled, true);
   assert(!(await processes()).some(row => row.pid === pid && !row.state.startsWith("Z")), "Cancellation must reap the stopped reader");
@@ -277,8 +277,8 @@ try {
   const { stdout } = await execFileWithTimeLimit(process.execPath, ["--unhandled-rejections=strict", "--import", "tsx", driver,
     new URL("../../src/lib/git/process-executor.ts", import.meta.url).href,
     new URL("../../src/lib/git/batch-reader.ts", import.meta.url).href, root, ready], {
-    cwd: process.cwd(), timeout: timeLimit("interim15s"),
+    cwd: process.cwd(), timeout: timeLimit("derived19462ms"),
     env: { ...process.env, FORCE_COLOR: undefined, LC_ALL: "C", LANG: "C" },
   });
   expect(JSON.parse(stdout)).toEqual({ kind: "canceled", isCanceled: true, nextSucceeded: true, cleaned: 2 });
-}, timeLimit("interim20s"));
+}, timeLimit("derived29193ms"));

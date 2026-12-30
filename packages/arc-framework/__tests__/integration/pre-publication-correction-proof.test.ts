@@ -531,7 +531,7 @@ describe("pre-publication correction confirmation", () => {
     expect(prepared.payload.reviewerPayload.correctionScope?.predecessorProducerId).toBe(current.producerId);
     await inProcessReview.attest(cwd, localReviewResult(prepared.payload, "singleton-delta", []));
     await expect(discharge(args)).resolves.toMatchObject({ discharged: true, nextSource: null });
-  });
+  }, timeLimit("derived65685ms"));
 
   it.each(["full", "focused"] as const)(
     "offers a Candidate's local fix check at the ceiling only for minor fixes approved at %s verification",
@@ -576,7 +576,7 @@ describe("pre-publication correction confirmation", () => {
       // The converged check leaves the lane at its ceiling decision: a complete pass by override, or the Owner's stop.
       expect(resolveReviewPolicy((await compose()).standard)).toMatchObject({ state: "approval-required",
         nextAction: "obtain-ceiling-override" });
-    }, timeLimit("interim60s"));
+    }, timeLimit("derived65685ms"));
 
   it("closes a private full-final Candidate only after its clean fix check and complete successor", async () => {
     const fixture = await candidateFix(true, false, false, false, true, ["delegated-agent"]);
@@ -613,7 +613,7 @@ describe("pre-publication correction confirmation", () => {
       nextAction: { kind: "continue-pre-publication-review", command: "arc review pre-publication example",
         interactionText: "Resume Candidate review." }, projectionDisposition: "keep-staged-until-publication" }))
       .toMatchObject({ locus: "candidate-convergence-verification-pending", policy: null, reservation: null });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("proves an open-PR Candidate fix leg without carrying the earlier review", async () => {
     const { dependencies, predecessor, current } = await candidateFix();
@@ -727,7 +727,7 @@ describe("pre-publication correction confirmation", () => {
       const result = await inProcessReview.attest(cwd, localReviewResult(prepared.payload, "singleton-complete-after-base", []));
       expect(result).toMatchObject({ state: "attested-current" });
     });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("requires singleton approval for chosen complete coverage while offering the capped fix check", async () => {
     const fixture = await publishedSingletonFix(1);
@@ -750,7 +750,7 @@ describe("pre-publication correction confirmation", () => {
         .toMatchObject({ state: "ready", payload: { request: { logicalPass: 2 },
           reviewerPayload: { correctionScope: coverageAdmission.correctionScope } } });
     });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived98527ms"));
 
   it("closes a published singleton with a local fix check and ranked hosted complete review", async () => {
     const fixture = await publishedSingletonFix();
@@ -789,7 +789,7 @@ describe("pre-publication correction confirmation", () => {
       expect(JSON.parse(awaited.stdout)).toMatchObject({ state: "clean", nextAction: "complete" });
       await expect(fixture.status()).resolves.toMatchObject({ routedObligation: { state: "settled" } });
     });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived147790ms"));
 
   it("reads a published singleton's ordinary local fix check as its latest terminal", async () => {
     const { cwd, exec, current, base, candidate } = await candidateFix(true, false, true, false, true);
@@ -823,7 +823,7 @@ describe("pre-publication correction confirmation", () => {
       confirmIncrementalApplicability: (predecessor, terminal) =>
         createHostedReservationDischargeReader({ cwd, exec }).confirmIncrementalApplicability(args, predecessor, terminal),
     })).resolves.toBeUndefined();
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each(["historical", "current"] as const)("proves the singleton's local fix leg in discharge's %s confirmation", async surface => {
     const fixture = await candidateFix(true, false, true);

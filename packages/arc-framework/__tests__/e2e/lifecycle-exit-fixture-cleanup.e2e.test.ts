@@ -2,7 +2,6 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo } from "./helpers.js";
@@ -39,4 +38,4 @@ it.each(["repo creation", "arc init"])("cleans up after %s fails", async (stage)
   } finally {
     await cleanupTempDir(scratch);
   }
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));

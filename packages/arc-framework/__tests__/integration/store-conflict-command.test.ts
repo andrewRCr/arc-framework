@@ -29,7 +29,7 @@ it("refuses a malformed operand by the operand it names, from the command and th
     expect(exitCode).toBe(1);
   }
   expect(success(await runStoreConflict(h.a.ports, valid))).toMatchObject({ status: "present" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 describe.each(["default", "separate"] as const)("exact conflict command in %s", (layout) => {
   it.each(["resolved", "changed"] as const)("preserves a %s conflict basis racing an explicit discard", async (race) => {
@@ -62,7 +62,7 @@ describe.each(["default", "separate"] as const)("exact conflict command in %s", 
         conflict: { incoming: { label: { actor: "repair@another-machine" } } } });
     }
     expect(armed).toBe(false);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("preserves malformed and unavailable history refusals and inspects again after repair", async () => {
     const h = await retainedConflictFixture(layout, "abandon"), reference = h.conflicts[0]!;
@@ -82,7 +82,7 @@ describe.each(["default", "separate"] as const)("exact conflict command in %s", 
     expect(await runStoreConflict(h.a.ports, input(reference))).toEqual(original);
     await h.a.ports.rawExec([...scope, "hash-object", "-w", "-t", "blob", "--stdin"], { input: bytes });
     expect(success(await runStoreConflict(h.a.ports, input(reference)))).toMatchObject({ status: "present", reference });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("discards the exact review alternative locally and reports its already resolved ID as absent", async () => {
     const h = await retainedConflictFixture(layout, "abandon");
@@ -91,7 +91,7 @@ describe.each(["default", "separate"] as const)("exact conflict command in %s", 
     expect(success(await runStoreConflict(h.a.ports, input(reference)))).toMatchObject({ status: "absent" });
     expect(success(await runStoreConflict(h.a.ports, { ...input(reference), discard: true }))).toMatchObject({ status: "absent" });
     expect(await h.a.store.read({ reference: h.primary })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("fetches only its named missing history once and preserves the original refusal on a failed fetch", async () => {
     const h = await retainedConflictFixture(layout, "abandon"), reference = h.conflicts[0]!;
@@ -118,7 +118,7 @@ describe.each(["default", "separate"] as const)("exact conflict command in %s", 
     expect(success(await runStoreConflict(repaired, input(reference)))).toMatchObject({ status: "present", reference });
     expect(fetches).toBe(1);
     expect(named).toEqual([`${h.history}*:refs/arc-remotes/${h.remoteName}/history/work/${input(reference).uid}*`]);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("inspects every actual kind and side through history, without publishing or changing the retired owner", async () => {
     const h = await retainedConflictFixture(layout, "decompose");
@@ -129,7 +129,7 @@ describe.each(["default", "separate"] as const)("exact conflict command in %s", 
       expect(present).toEqual({ status: "present", reference, version: basis.version, conflict: JSON.parse(basis.content!) });
     }
     expect((await h.a.git(["for-each-ref", "--format=%(objectname) %(refname)", "refs/arc/"])).stdout).toBe(before);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 async function capturedHistory(h: Awaited<ReturnType<typeof retainedConflictFixture>>) {

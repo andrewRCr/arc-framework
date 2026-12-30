@@ -78,5 +78,5 @@ describe("agenda Errand entry", () => {
     expect(await git(repository, ["show-ref"])).toBe(refs);
     expect(await git(repository, ["worktree", "list", "--porcelain"])).toBe(worktrees);
     expect(await git(repository, ["status", "--porcelain"])).toBe("");
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 });

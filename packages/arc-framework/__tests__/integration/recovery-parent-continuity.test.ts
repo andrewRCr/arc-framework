@@ -90,7 +90,7 @@ it("acquires nested parent and sibling paths from a fresh Errand command and ret
     taskListPath: parentRow.context.taskListPath!, store: h.store, stateVersion: emitted.seed.stateVersion,
     recover: { derivedLocusState: result(state), recoveryFrame: result({ ...context.frame, parentCheckoutPath: sibling }) } }))
     .toMatchObject({ status: "unavailable", message: expect.stringContaining("No task-list record corresponds") });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses an inherited replacement parent for unavailable anchors and recovers after restoring its original context", async () => {
   const cwd = await createTempRepo(); onTestFinished(() => cleanupTempDir(cwd));
@@ -163,4 +163,4 @@ it("refuses an inherited replacement parent for unavailable anchors and recovers
       freshRepoRoot: child, freshUncommittedFiles: [], resolveCommittedProgress: async () => ({ advanced: false, files: new Set<string>() }) }))
       .toMatchObject({ status: "ready" });
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

@@ -45,4 +45,4 @@ it("joins with CLI-selected identity, invokes the bound pull and reports designa
     expect(output).toContain("arc store remote upstream push");
     expect(process.exitCode).toBeUndefined();
   } finally { pull.mockRestore(); out.mockRestore(); binding.store = null; process.chdir(originalCwd); process.exitCode = originalExit; }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

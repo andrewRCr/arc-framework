@@ -130,10 +130,10 @@ describe("verify-integrity.sh", () => {
       await writeExecutable(join(root, ".arc/system/.internal/githooks/pre-auto-gc"),
         "#!/bin/sh\n: > maintenance-ready\nwhile [ ! -f maintenance-release ]; do sleep 0.05; done\n");
       const maintenance = execFileWithTimeLimit("git", ["maintenance", "run", "--auto", "--task=gc"], {
-        cwd: root, timeout: timeLimit("interim15s"), env: { ...process.env, FORCE_COLOR: undefined },
+        cwd: root, timeout: timeLimit("derived19462ms"), env: { ...process.env, FORCE_COLOR: undefined },
       }).then(() => null, (error: unknown) => error);
       try {
-        await expect.poll(async () => readFile(join(root, "maintenance-ready")).then(() => true, () => false), { timeout: timeLimit("interim1s") })
+        await expect.poll(async () => readFile(join(root, "maintenance-ready")).then(() => true, () => false), { timeout: timeLimit("derived1140ms") })
           .toBe(true);
         const lock = join(root, ".git/objects/maintenance.lock");
         expect(await readFile(lock, "utf-8")).toBe("");
@@ -153,7 +153,7 @@ describe("verify-integrity.sh", () => {
       const completed = await runScript(script, [], { cwd: root });
       expect(completed.exitCode, completed.stdout).toBe(0);
       expect(completed.stdout).toContain("PASS  No Git maintenance lock");
-    }, timeLimit("interim30s"));
+    }, timeLimit("derived43790ms"));
 
     it.each(copies)("checks the shared object directory from a linked worktree in the $label copy", async ({ script }) => {
       const root = await prepareRepo();
@@ -237,7 +237,7 @@ describe("verify-integrity.sh", () => {
     const malformed = await runScript(script, [], { cwd: tmpDir });
     expect(malformed.exitCode).toBe(2);
     expect(malformed.stdout).toContain("example.md: missing frontmatter key(s): override-active");
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it.each([
     ["none", false],
@@ -256,7 +256,7 @@ describe("verify-integrity.sh", () => {
     expect(result.stderr).toBe("");
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("Integrity check: all clear");
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it.each([
     "strategy-work-organization.md",
@@ -271,7 +271,7 @@ describe("verify-integrity.sh", () => {
 
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toContain(`ERROR Strategy indexed but file missing: arc/${strategy}`);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("expects indexed strategies when PM and team modes change", async () => {
     tmpDir = await initInTempRepo({ ...DEFAULT_PROMPTS, pm_mode: "arc-in-git", team_mode: true });
@@ -290,7 +290,7 @@ describe("verify-integrity.sh", () => {
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toContain("ERROR Strategy indexed but file missing: arc/strategy-planning-module.md");
     expect(result.stdout).toContain("ERROR Strategy indexed but file missing: arc/strategy-team-coordination.md");
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("flags lifecycle metas missing the closing metadata rule", async () => {
     tmpDir = await mkdtemp(join(tmpdir(), "arc-verify-integrity-"));

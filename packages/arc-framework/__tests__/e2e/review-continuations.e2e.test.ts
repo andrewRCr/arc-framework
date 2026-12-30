@@ -37,8 +37,8 @@ const repository = "owner/repo";
 const pullRequest = 42;
 const singletonSlug = "continued-unit";
 // each walk took about 12 seconds on a shared runner; the limits allow more than twenty times that
-const walkLimit = process.platform === "win32" ? timeLimit("interim600s") : timeLimit("interim300s");
-const cliLimit = process.platform === "win32" ? timeLimit("interim120s") : timeLimit("interim40s");
+const walkLimit = process.platform === "win32" ? timeLimit("derived748183ms") : timeLimit("derived332526ms");
+const cliLimit = process.platform === "win32" ? timeLimit("derived147790ms") : timeLimit("derived43790ms");
 const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
   rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest };
 const routingFacts = { ...localPrepareRequest().routingFacts, reviewRisk: "sensitive" };

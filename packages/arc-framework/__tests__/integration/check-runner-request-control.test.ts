@@ -60,7 +60,7 @@ it("cancels and awaits all owned preparations on an exceptional request exit", a
     for (const result of await Promise.all([capturing, attached])) if (result.status === "ready") await result.execution.close();
     await finishing;
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("names a plan that already closed uncertain when a third interrupt exits without waiting", async () => {
   const fixture = await selectedExecutionFixture(directories);
@@ -94,7 +94,7 @@ it("names a plan that already closed uncertain when a third interrupt exits with
   expect(raised).toEqual(["SIGINT"]);
   expect(process.listeners("SIGINT")).not.toContain(interrupt);
   await expect(control.finish(false)).resolves.toMatchObject([{ planId: attempt.planId }]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([["SIGINT", "SIGINT"], ["SIGTERM", "SIGTERM"], ["SIGHUP", "SIGTERM"]] as const)(
   "counts %s followed at once by %s as one interrupt, and waits for settlement", async (first, repeat) => {
@@ -128,7 +128,7 @@ it.each([["SIGINT", "SIGINT"], ["SIGTERM", "SIGTERM"], ["SIGHUP", "SIGTERM"]] as
     expect((await attempt).status).toBe("unavailable");
     await expect(control.finish(false)).resolves.toEqual([]);
     for (const directory of fixture.captures) await expect(access(directory)).rejects.toMatchObject({ code: "ENOENT" });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 it("looks for abandoned copies once beside its checks, and stops looking before it finishes", async () => {
   const fixture = await selectedExecutionFixture(directories);
@@ -146,7 +146,7 @@ it("looks for abandoned copies once beside its checks, and stops looking before 
   expect(stopped).toBe(false);
   await expect(control.finish(false)).resolves.toEqual([]);
   expect(stopped).toBe(true);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("does not fail a request whose search for abandoned copies fails", async () => {
   const fixture = await selectedExecutionFixture(directories);
@@ -155,7 +155,7 @@ it("does not fail a request whose search for abandoned copies fails", async () =
   if (result.status !== "ready") throw new Error("Expected a ready preparation");
   await result.execution.close();
   await expect(control.finish(false)).resolves.toEqual([]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([[["SIGHUP"], true], [["SIGINT", "SIGHUP"], true], [["SIGHUP", "SIGINT"], true], [["SIGTERM"], false]] as const)("after %j alone, stops a stuck adapter and then exits by itself: %s", async (signals, escalates) => {
   const fixture = await selectedExecutionFixture(directories);
@@ -196,4 +196,4 @@ it.each([[["SIGHUP"], true], [["SIGINT", "SIGHUP"], true], [["SIGHUP", "SIGINT"]
     await attempt;
     await control.finish(false);
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

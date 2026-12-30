@@ -44,7 +44,7 @@ it("keeps the capture gate clear for commented targets and names a visible held 
   expect(await list("elsewhere")).toMatchObject({ exitCode: 0, result: { state: "named", entries: [{ id: "12345678", held: true }] } });
   await editRecord(f, saved, content.replace(comment, ""));
   expect(await list("example")).toMatchObject({ exitCode: 0, result: { state: "clear", entries: [] } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("routes the visible entry identity and fields while retaining commented examples", async () => {
   const f = await repairCliFixture(), source = await resolveEntryList("project", f.h.context);
@@ -59,7 +59,7 @@ it("routes the visible entry identity and fields while retaining commented examp
   expect(destination).toMatchObject([{ id: row.id, raw: expect.stringContaining("Actual decision") }]);
   expect(destination[0]?.raw).toContain(comment);
   expect(destination[0]?.raw).toContain("Actual prose");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["\n", "\r\n"])("keeps receipt and destination IDs equal through heading comments with %j endings", async (newline) => {
   const f = await repairCliFixture(), source = await resolveEntryList("project", f.h.context);
@@ -85,7 +85,7 @@ it.each(["\n", "\r\n"])("keeps receipt and destination IDs equal through heading
   expect(await repairCli(f, ["errand", "abandon", "comment-return", "--json"])).toMatchObject({ result: { outcome: "applied" } });
   expect((await cliRows(f, "personal")).find(entry => entry.id === inbound.id)?.raw).toContain(comment);
   expect(await cliRows(f, "comment-return")).toEqual([]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([
   { heading: "Concern", title: "Concern" },
@@ -112,7 +112,7 @@ it.each([
   const returned = (await cliRows(f, "personal")).find(entry => entry.id === row.id);
   expect(returned).toMatchObject({ id: row.id, title, section: "Errand", raw: expect.stringContaining(`### [ ] **${title}**`) });
   expect(returned?.raw).toContain("<!-- Keep this comment. -->"); expect(returned?.raw).toContain("Actual prose");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["\n", "\r\n"])("carries a heading-only comment through route and onward route with %j endings", async newline => {
   const f = await repairCliFixture(), source = await resolveEntryList("project", f.h.context);
@@ -137,7 +137,7 @@ it.each(["\n", "\r\n"])("carries a heading-only comment through route and onward
       expect.objectContaining({ fields: expect.objectContaining({ entryId: row.id, destination: expect.objectContaining({ list: "personal" }) }) }),
       expect.objectContaining({ fields: expect.objectContaining({ entryId: row.id, destination: expect.objectContaining({ list: "project" }) }) }),
     ] });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["\n", "\r\n"])("returns an Errand's heading-only comment on abandon with %j endings", async newline => {
   const f = await repairCliFixture(), workUnit = await f.h.workUnit("heading-note");
@@ -153,7 +153,7 @@ it.each(["\n", "\r\n"])("returns an Errand's heading-only comment on abandon wit
   const returned = (await cliRows(f, "personal")).find(entry => entry.id === row.id);
   expect(returned).toMatchObject({ title: "Concern", raw: expect.stringContaining(comment) });
   expect(await cliRows(f, "heading-note-return")).toEqual([]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["\n", "\r\n"].flatMap(newline => ["next-line", "blank-line", "interleaved"].map(layout =>
   ({ newline, layout, ending: newline === "\n" ? "LF" : "CRLF" }))))(
@@ -190,7 +190,7 @@ it.each(["\n", "\r\n"].flatMap(newline => ["next-line", "blank-line", "interleav
       expect.objectContaining({ fields: expect.objectContaining({ entryId: row.id, destination: expect.objectContaining({ list: "personal" }) }) }),
       expect.objectContaining({ fields: expect.objectContaining({ entryId: row.id, destination: expect.objectContaining({ list: "project" }) }) }),
     ] });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["\n", "\r\n"])("returns interspersed entry notes from an Errand with %j endings", async newline => {
   const f = await repairCliFixture(), workUnit = await f.h.workUnit("field-notes");
@@ -208,7 +208,7 @@ it.each(["\n", "\r\n"])("returns interspersed entry notes from an Errand with %j
   expect(returned).toMatchObject({ id: row.id, title: "Concern", raw: expect.stringContaining(first) });
   expect(returned?.raw).toContain(second);
   expect(await cliRows(f, "field-notes-return")).toEqual([]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["\n", "\r\n"])("keeps generated-origin entry notes through onward routing with %j endings", async newline => {
   const { f, workUnit, row, first, second, footer } = await routedInboundNotes(newline);
@@ -227,7 +227,7 @@ it.each(["\n", "\r\n"])("keeps generated-origin entry notes through onward routi
   expect.soft(personal.result.saved.content).not.toContain(second);
   expect(inbound.result.saved.content).not.toContain(first); expect(inbound.result.saved.content).not.toContain(second);
   expect(inbound.result.saved.content.split(footer)).toHaveLength(2); expect(returned?.raw).not.toContain(footer);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["\n", "\r\n"])("keeps generated-origin entry notes through Errand return with %j endings", async newline => {
   const { f, workUnit, row, first, second } = await routedInboundNotes(newline);
@@ -246,7 +246,7 @@ it.each(["\n", "\r\n"])("keeps generated-origin entry notes through Errand retur
   if (saved.status !== "ok" || !saved.result.saved) throw new Error("No saved description");
   expect.soft(saved.result.saved.content).not.toContain(second);
   expect(await cliRows(f, "origin-notes-return")).toEqual([]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("lists actual captures, refuses an invalid target filter, and routes a stale entry only after listing its new version", async () => {
   const f = await repairCliFixture(), original = (await cliRows(f, "project"))[0];
@@ -266,7 +266,7 @@ it("lists actual captures, refuses an invalid target filter, and routes a stale 
   expect(await cliRows(f, "project")).toEqual([]);
   expect(await cliRows(f, "personal")).toMatchObject([{ id: original.id, raw: expect.stringContaining("Edited capture") }]);
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains a stale stable-ID removal, removes its fresh version, and replays as absent", async () => {
   const f = await repairCliFixture(); const source = await resolveEntryList("personal", f.h.context);
@@ -282,7 +282,7 @@ it("retains a stale stable-ID removal, removes its fresh version, and replays as
   expect(await repairCli(f, args)).toMatchObject({ result: { status: "ok", result: { disposition: "removed" } } });
   expect(await cliRows(f, "personal")).toEqual([]);
   expect(await repairCli(f, args)).toMatchObject({ result: { status: "ok", result: { disposition: "absent" } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses duplicate queue IDs across inboxes and accepts a repaired single member", async () => {
   const f = await repairCliFixture(); const personal = await resolveEntryList("personal", f.h.context);
@@ -295,7 +295,7 @@ it("refuses duplicate queue IDs across inboxes and accepts a repaired single mem
   expect(success(await f.h.context.store.version())).toBe(before);
   expect(await invoke([member])).toMatchObject({ result: { state: "set", members: [member] } });
   expect(await repairCli(f, ["errand", "queue", "--json"])).toMatchObject({ result: { state: "listed", members: [member] } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("repairs an admitted malformed queue rank with the command its listing advertises", async () => {
   const f = await repairCliFixture();
@@ -315,7 +315,7 @@ it("repairs an admitted malformed queue rank with the command its listing advert
   expect(repaired.content).toContain(outside);
   expect(repaired.content).not.toContain("bad rank");
   expect(await resolveQueueExecutionOffer(f.h.context)).toMatchObject({ status: "ok", result: { nextOffer: { key: "project:12345678" } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps a survivor through destination rename and failed atomic carry, then replaces only its held capture on retry", async () => {
   const f = await repairCliFixture(), target = await f.h.workUnit();
@@ -346,7 +346,7 @@ it("keeps a survivor through destination rename and failed atomic carry, then re
   expect(await repairCli(f, args)).toMatchObject({ result: { state: "routed", carried: "replaced" } });
   expect(await cliRows(f, "project")).toEqual([]);
   expect(await cliRows(f, target.reference.owner.name)).toMatchObject([{ id: row.id, raw: expect.stringContaining("Surviving prose") }]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses a full abandon collision, carries the survivor by its named repair, and returns both captures on retry", async () => {
   const f = await repairCliFixture();
@@ -379,7 +379,7 @@ it("refuses a full abandon collision, carries the survivor by its named repair, 
   expect(returned.map(row => row.title).sort()).toEqual(["Concern", "Survivor concern"]);
   expect(await cliRows(f, "collision")).toEqual([]); expect(await readWorktreeMarker(f.cwd)).toEqual({ kind: "absent" });
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("abandons a partial Errand without changing its capture or queue", async () => {
   const f = await repairCliFixture("partial");
@@ -393,4 +393,4 @@ it("abandons a partial Errand without changing its capture or queue", async () =
   expect((await repairCli(f, ["errand", "queue", "--json"])).result).toEqual(queue.result);
   expect(await readWorktreeMarker(f.cwd)).toEqual({ kind: "absent" });
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

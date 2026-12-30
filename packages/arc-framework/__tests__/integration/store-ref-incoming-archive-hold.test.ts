@@ -88,5 +88,5 @@ describe.each(["default", "separate"] as const)("incoming archive evidence in %s
     }
     expect(success(await local.read({ reference: made.reference }))).toMatchObject({ placement: { kind: "completed" }, content: expect.stringContaining("Pending local content.") });
     expect(success(await local.read({ reference: other })).content).toBe(otherContent);
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 });

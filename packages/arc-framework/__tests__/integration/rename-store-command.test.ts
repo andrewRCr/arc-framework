@@ -127,7 +127,7 @@ it("completes a retry while retaining a peer's advanced old remote head", async 
   expect(lifecycleSuccess(await f.store.history({ reference: f.primary.reference }))).toEqual(history);
   expect(await readWorktreeMarker(f.checkout)).toEqual(marker);
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout.trim()).toBe(head);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([
   { detached: false, prefix: "arc-rename-store-" },
@@ -203,7 +203,7 @@ it("refuses a replay's branch catch-up until the recorded move lands, then settl
   const settled = await readWorktreeMarker(f.target);
   expect(settled).toMatchObject({ kind: "present", marker: { wuName: "target" } });
   expect(settled).not.toHaveProperty("marker.renameMovePending");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 /** a self-rename recorded from a checkout on a linked branch the rename does not select, so a replay has a catch-up due */
 async function catchUpFixture() {
@@ -233,7 +233,7 @@ it("names the checkout's own path in a replay's refusal, never another checkout 
   expect(remedy).toMatch(/git worktree move -f -f \S*\.elsewhere'? \S*\.target/u);
   expect(remedy).not.toContain(".source");
   expect((await resolveWorktreePathsByBranch(f.exec)).get("other/unit")).toBe(f.checkout);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("settles only the move a replay read, refusing with branch, marker and record kept once the folder moved back", async () => {
   const { f, commandAt, held } = await catchUpFixture();
@@ -256,7 +256,7 @@ it("settles only the move a replay read, refusing with branch, marker and record
   expect(await held(f.checkout)).toBe("chore/source");
   expect(await readWorktreeMarker(f.checkout)).toEqual(recorded);
   expect(lifecycleSuccess(await f.store.history({ reference: f.primary.reference }))).toEqual(history);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["inside", "outside"])("settles a landed move from %s when the repo name contains the former slug", async (replayFrom) => {
   const f = await fixture(true);
@@ -315,7 +315,7 @@ it("preserves a reverse rename's pending move when it replaces the marker observ
   const settled = await readWorktreeMarker(f.checkout);
   expect(settled).toMatchObject({ kind: "present", marker: { wuName: "source" } });
   expect(settled).not.toHaveProperty("marker.renameMovePending");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([false, true])("rolls back only its tracking changes after record conflict, concurrent tracking=%s", async (concurrent) => {
   const f = await fixture(false);
@@ -345,7 +345,7 @@ it.each([false, true])("rolls back only its tracking changes after record confli
     .toEqual(concurrent ? ["refs/heads/main"] : ["refs/heads/main", "refs/heads/extra"]);
   expect(await runRenameCommand(f.command, params)).toMatchObject({ status: "renamed" });
   expect((await f.exec("git", ["for-each-ref", "--format=%(upstream)", "refs/heads/feat/target"])).stdout.trim()).toBe("");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 
 it("renames the promoted work branch while retaining the holder's Errand link and remote", async () => {
@@ -369,7 +369,7 @@ it("renames the promoted work branch while retaining the holder's Errand link an
   expect((await f.exec("git", ["ls-remote", "--heads", "origin", "refs/heads/chore/source"])).stdout).toContain(before);
   expect((await f.exec("git", ["ls-remote", "--heads", "origin", "refs/heads/feat/source"])).stdout).toBe("");
   expect((await f.exec("git", ["ls-remote", "--heads", "origin", "refs/heads/feat/target"])).stdout).toContain(before);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reports a failed inner checkout rollback before receipt return and retries after owner repair", async () => {
   const f = await fixture(true), marker = await readFile(resolveWorktreeMarkerPath(f.checkout));
@@ -399,7 +399,7 @@ it("reports a failed inner checkout rollback before receipt return and retries a
   await writeFile(resolveWorktreeMarkerPath(f.checkout), marker);
   expect(await runRenameCommand(f.command, params)).toMatchObject({ status: "renamed" });
   expect(lifecycleSuccess(await f.store.read({ reference: f.primary.reference })).reference.owner.name).toBe("target");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains compensation before the adapter's final marker observation and preserves a concurrent generation", async () => {
   const f = await fixture(false), path = resolveWorktreeMarkerPath(f.checkout), original = await readFile(path);
@@ -459,7 +459,7 @@ it("refuses a replay whose checkout moved away after it was selected, keeping th
   expect(await held(elsewhere)).toBe("chore/source");
   expect(await readWorktreeMarker(elsewhere)).toEqual(recorded);
   expect(lifecycleSuccess(await f.store.history({ reference: f.primary.reference }))).toEqual(history);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("names the worktree registered at a replay's destination, and the forced move only once that is free", async () => {
   const { f, commandAt, params } = await catchUpFixture();
@@ -479,7 +479,7 @@ it("names the worktree registered at a replay's destination, and the forced move
   await f.exec("git", ["worktree", "move", "-f", "-f", f.target, `${f.target}.kept`]);
   expect(recoveredTextOf(await runRenameCommand(commandAt(f.checkout), params)))
     .toContain(`git worktree move -f -f '${f.checkout}' '${f.target}'`);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("records a self-rename's move without prescribing it onto another worktree's registration", async () => {
   const { f, commandAt, params } = await deferredFixture();
@@ -493,7 +493,7 @@ it("records a self-rename's move without prescribing it onto another worktree's 
   expect(notice).toContain("arc agenda session-init --json");
   expect(notice).not.toContain("worktree move -f");
   expect(await readWorktreeMarker(f.checkout)).toMatchObject({ kind: "present", marker: { renameMovePending: { to: f.target } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reads the holder's branch past a tag of the same name, in a fresh rename and in a replay", async () => {
   const fresh = await fixture(true);
@@ -512,7 +512,7 @@ it("reads the holder's branch past a tag of the same name, in a fresh rename and
   expect(await held(f.target)).toBe("chore/target");
   expect(lifecycleSuccess(await f.store.read({ reference: f.primary.reference })).links?.branches?.map(link => link.ref))
     .toContain("chore/target");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["replay", "settlement"] as const)("keeps the pending move when a read fails after a %s's marker write", async (path) => {
   const { f, commandAt, params } = await deferredFixture();
@@ -544,7 +544,7 @@ it.each(["replay", "settlement"] as const)("keeps the pending move when a read f
   expect(failed).toBe(true);
   expect(result).toMatchObject({ status: "rejected", reason: expect.stringContaining("read failed") });
   expect(await readFile(markerPath)).toEqual(recorded);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([true, false])("reports a renamed branch still unpublished when its move settles, push failed=%s", async (failPush) => {
   const { f, commandAt, params } = await deferredFixture(), remote = join(f.root, ".git", "remote.git");
@@ -565,7 +565,7 @@ it.each([true, false])("reports a renamed branch still unpublished when its move
   expect(await readWorktreeMarker(f.target)).not.toHaveProperty("marker.renameMovePending");
   expect(await runRenameCommand(commandAt(f.target), { ...params, sourceSlug: uid })).toMatchObject({ status: "renamed" });
   expect((await f.exec("git", ["ls-remote", "--heads", "origin", "refs/heads/feat/target"])).stdout).toContain("feat/target");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("settles a move offline, saying the renamed branch's publication could not be checked", async () => {
   const { f, commandAt, params } = await deferredFixture();
@@ -577,4 +577,4 @@ it("settles a move offline, saying the renamed branch's publication could not be
     settleMove: digestBytes(await readFile(resolveWorktreeMarkerPath(f.target))) })).toMatchObject({ status: "renamed",
     advisories: [expect.stringMatching(/Could not check whether origin has the renamed branch feat\/target/u)] });
   expect(await readWorktreeMarker(f.target)).not.toHaveProperty("marker.renameMovePending");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

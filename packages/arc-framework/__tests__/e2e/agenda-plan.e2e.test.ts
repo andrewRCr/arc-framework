@@ -59,7 +59,7 @@ describe("agenda Plan entry", () => {
       expect(agenda.steps.at(-1)).toMatchObject({ type: "offer", id: `plan-stub:${mode === "bare" ? "" : "missing"}`,
         choices: pickerChoices });
     }
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 
   // Two stubs of one slug exist only as backlog directories: on the store a second `demo` work unit's write refuses.
   // The directory lookup's uniqueness refusal leaves with the in-repo implementation; the store's ambiguous lookup, a
@@ -77,5 +77,5 @@ describe("agenda Plan entry", () => {
     }, ["--plan", "demo"]);
     expect(agenda.steps.at(-1)).toMatchObject({ type: "offer", id: "plan-stub:demo", choices: pickerChoices,
       text: expect.stringContaining("Ambiguous backlog stub") });
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 });

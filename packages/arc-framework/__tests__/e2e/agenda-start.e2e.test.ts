@@ -51,5 +51,5 @@ describe("agenda Start entry", () => {
     expect(await git(repository, ["rev-parse", "HEAD"])).toBe(head);
     expect(await git(repository, ["show-ref"])).toBe(refs);
     expect(await git(repository, ["status", "--porcelain"])).toBe("");
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 });

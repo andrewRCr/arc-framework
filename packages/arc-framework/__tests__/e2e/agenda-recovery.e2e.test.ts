@@ -71,5 +71,5 @@ describe("agenda branch-gone recovery command", () => {
     expect(await git(repository, ["rev-parse", "--symbolic-full-name", "@{-1}"])).toBe(previous);
     expect(await git(repository, ["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes"])).toBe(before);
     expect(await git(repository, ["status", "--porcelain"])).toBe("");
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 });

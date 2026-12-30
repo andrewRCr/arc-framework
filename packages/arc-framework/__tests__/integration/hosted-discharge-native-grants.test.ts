@@ -130,7 +130,7 @@ it("discharges a clean terminal pass at the ceiling, then admits another pass on
   expect(await discharge()).toMatchObject({ discharged: false, nextSource: "codex-pr", terminalPolicyState: "ready",
     detail: "The recorded extra-pass judgment admits another review.", requestCoverage: "complete", completedPasses: 1,
     terminalAttempt: { sourceId: "codex-pr", outcome: "clean", reviewOperationId: hostedLaneAttemptId(handle) } });
-}, timeLimit("interim40s"));
+}, timeLimit("derived43790ms"));
 
 it("follows the pending await a native discharge emits, from a checkout naming no work item, to its clean verdict",
   async () => {
@@ -158,7 +158,7 @@ it("follows the pending await a native discharge emits, from a checkout naming n
       write: text => { output += text; }, setExitCode: () => undefined }, undefined, { ...h.native, hostedRunner });
     expect(JSON.parse(output)).toMatchObject({ state: "clean", nextAction: "complete" });
     expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
-  }, timeLimit("interim40s"));
+  }, timeLimit("derived43790ms"));
 
 it("discharges an exact hosted producer at logical two and keeps an additional grant at completed count one", async () => {
   const { ports, projectId, target, handle, discharge, grant, status } = await hostedReview(true);
@@ -174,4 +174,4 @@ it("discharges an exact hosted producer at logical two and keeps an additional g
   } });
   expect(await discharge()).toMatchObject({ discharged: false, nextSource: "codex-pr", terminalPolicyState: "ready",
     completedPasses: 1, terminalAttempt: { reviewOperationId: hostedLaneAttemptId(handle) } });
-}, timeLimit("interim40s"));
+}, timeLimit("derived43790ms"));

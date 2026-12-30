@@ -23,7 +23,7 @@ it("keeps the real CLI's uncertain-copy inspection remedy usable after source of
   expect(ref).toBeDefined();
   if (!ref) throw new Error("The command returned no inspection remedy");
   await expect(f.original.exec("git", ["show", ref], { cwd: f.root })).resolves.toMatchObject({ stdout: expect.stringContaining('"attempt"') });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("asks without a terminal and executes the explicit follow answer through the CLI", async () => {
   const h = await lateFollowFixture(), follower = h.follower;
@@ -36,7 +36,7 @@ it("asks without a terminal and executes the explicit follow answer through the 
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Prepared late publication.", "refs/arc/user/beth/personal"])).stdout).toContain("Prepared late publication.");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("leaves a deleted source without a terminal and carries its last published end to the destination", async () => {
   const h = await deletedFollowSource(), follower = h.follower;
@@ -54,4 +54,4 @@ it("leaves a deleted source without a terminal and carries its last published en
   expect(success(await follower.store.pull({ history: [h.history] })).states).toEqual([]);
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
   expect((await follower.git(["remote", "get-url", "backing"])).stdout.trim()).toBe(h.destinationDirectory);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

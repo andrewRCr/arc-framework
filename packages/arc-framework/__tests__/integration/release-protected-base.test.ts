@@ -77,7 +77,7 @@ it("refuses to push the base when a tag shares its name, and pushes the same wor
   expect(pushed.exitCode, pushed.text).toBe(0);
   expect(await remote("topic")).toBe(await git(cwd, "rev-parse", "HEAD"));
   expect(await remote("main")).toBe(published);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([
   { name: "push.default set to upstream", config: ["push.default", "upstream"] },
@@ -96,7 +96,7 @@ it.each([
   await git(cwd, ...(command ?? "").split(" "));
   expect(await remote("topic")).toBe(await git(cwd, "rev-parse", "HEAD"));
   expect(await remote("main")).toBe(published);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("refuses to commit on the base when a tag shares its name, and commits the same change on a feature branch", async () => {
   const { cwd, published } = await setup();
@@ -110,7 +110,7 @@ it("refuses to commit on the base when a tag shares its name, and commits the sa
   const committed = await commit();
   expect(committed.exitCode, committed.text).toBe(0);
   expect(await git(cwd, "rev-parse", "HEAD~1")).toBe(published);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 describe.each([".arc/system/.internal/githooks", "packages/arc-framework/arc/system/.internal/githooks"])("the commit hook in %s", (hooks) => {
   it("blocks a commit on the base when a tag shares its name, and allows one on a feature branch or a detached HEAD", async () => {
@@ -138,5 +138,5 @@ describe.each([".arc/system/.internal/githooks", "packages/arc-framework/arc/sys
     const detached = await commit();
     expect(detached.exitCode, detached.all).toBe(0);
     expect(detached.all).toContain("Committing in detached HEAD state");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

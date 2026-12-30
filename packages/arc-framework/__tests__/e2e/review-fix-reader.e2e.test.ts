@@ -11,7 +11,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 const reviewRequest = localPrepareRequest();
 const routing = { ...reviewRequest, routingFacts: { ...reviewRequest.routingFacts, reviewRisk: "sensitive" } };
 const vehicles = ["singleton", "errand"] as const;
-const caseLimitMs = timeLimit("interim300s");
+const caseLimitMs = timeLimit("derived332526ms");
 const fixFinding = { findingId: "default:F1", severity: "minor" as const, locus: "change.ts:1", evidenceUrlOrId: "review:default:F1" };
 
 async function approvedFix(vehicle: typeof vehicles[number], sources: string) {

@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeNativeWriterFixture, nativeWriterEvents } from "../helpers/native-writer-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
@@ -30,5 +29,5 @@ it.each(["unmatched name", "all skipped", "oversubscribed selection"] as const)(
       expect(events.find(event => event.stage === "closing")?.owned).toBe(true);
       await expect(readFile(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
     } finally { await removeGitBackedDir(fixture.root); }
-  }, nestedRunLimit(timeLimit("interim60s")),
+  }, timeLimit("derived147790ms"),
 );

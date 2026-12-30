@@ -11,6 +11,7 @@ import { indexTestSources, type SourceIndexInput } from "../../../../src/lib/tim
 import { writeSourceEdits } from "../../../../src/lib/time-limit-derivation/source-writes.js";
 import { packageSourcePort, type TestSourcePort } from "../../../../src/lib/time-limit-derivation/test-sources.js";
 import { LINUX_REPORT, readNamedRun, runReport } from "../../../helpers/time-limit-runs.js";
+import { NESTED_HELPER_PATH, NESTED_HELPER_SOURCE } from "../../../helpers/time-limit-fixture-helpers.js";
 
 const disk = packageSourcePort(fileURLToPath(new URL("../../../../", import.meta.url)));
 const unit = <Name extends string>(name: Name): `__tests__/unit/${Name}` => `__tests__/unit/${name}`;
@@ -26,7 +27,7 @@ const base: Readonly<Record<string, string>> = {
     '  testTimeout: timeLimit("interim5s"), hookTimeout: timeLimit("interim10s") } }] } };',
   ].join("\n"),
   [helper("time-limit.ts")]: disk.read(helper("time-limit.ts")) ?? "",
-  [helper("call-limit.ts")]: disk.read(helper("call-limit.ts")) ?? "",
+  [NESTED_HELPER_PATH]: NESTED_HELPER_SOURCE,
 };
 
 const table: SourceIndexInput["table"] = {

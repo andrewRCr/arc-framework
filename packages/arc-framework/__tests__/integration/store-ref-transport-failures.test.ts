@@ -22,7 +22,7 @@ it.each(["canceled", "signaled", "unrelated"] as const)("preserves a %s failure 
   } });
   await expect(reader.pull()).rejects.toBe(failure);
   expect(injected).toBe(true);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["unrepresentable", "removed"] as const)("keeps another remote's applied state and rewrite notice when a read source is %s", async fault => {
   const h = await refSyncFixture();
@@ -69,7 +69,7 @@ it.each(["unrepresentable", "removed"] as const)("keeps another remote's applied
   const repaired = success(await reader.pull()).pulls.find(outcome => outcome.remote === "zzz-broken");
   expect(repaired?.status).not.toBe("failed");
   expect(repaired?.status).toMatch(/^(?:pulled|noop)$/u);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 async function upstreamPublisher() {
   const h = await refSyncFixture("separate");
@@ -97,7 +97,7 @@ it("returns a failed publication with its pull retained when the push URL cannot
   expect(success(await h.a.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   success(await h.b.store.pull());
   expect(success(await h.b.store.read({ reference })).content).toBe(content);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("refuses publication immediately when its admission witness finds a newly unrepresentable push URL", async () => {
   const h = await upstreamPublisher();
@@ -132,7 +132,7 @@ it("refuses publication immediately when its admission witness finds a newly unr
   expect(success(await publisher.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   success(await h.b.store.pull());
   expect(success(await h.b.store.read({ reference })).content).toBe(content);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("retains the failed pull when a rewrite remedy cannot resolve the push URL", async () => {
   const h = await upstreamPublisher();
@@ -175,4 +175,4 @@ it("retains the failed pull when a rewrite remedy cannot resolve the push URL", 
   expect(success(await publisher.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   success(await h.b.store.pull());
   expect(success(await h.b.store.read({ reference })).content).toBe(content);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

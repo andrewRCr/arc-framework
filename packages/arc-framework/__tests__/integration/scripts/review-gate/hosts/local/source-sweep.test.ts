@@ -23,7 +23,7 @@ it.each(["repository", "worktree"] as const)("attest records and releases a revi
   } finally {
     await cleanupTempDir(review.author);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("releases the registrations of branched worktrees inside the root and keeps every other one", async () => {
   const review = await prepareReviewRoot();
@@ -42,7 +42,7 @@ it("releases the registrations of branched worktrees inside the root and keeps e
   } finally {
     await removeGitBackedDirs([unrelated, review.author]);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.skipIf(process.platform === "win32")("releases a worktree inside the root whose name starts with ..\\", async () => {
   const review = await prepareReviewRoot();
@@ -55,4 +55,4 @@ it.skipIf(process.platform === "win32")("releases a worktree inside the root who
   } finally {
     await cleanupTempDir(review.author);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

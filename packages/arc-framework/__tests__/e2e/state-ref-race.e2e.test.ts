@@ -42,7 +42,7 @@ const ERRANDS_REF = `refs/arc/user/${IDENTITY}/errands`;
  * Per-it budget: each round's cold-started `tsx` racers get one child-process call's limit, plus one for setup, since
  * the racers carry no limit of their own.
  */
-const SMOKE_TIMEOUT_MS = timeLimit("interim180s");
+const SMOKE_TIMEOUT_MS = timeLimit("derived221684ms");
 
 /** Assert every worker in a round exited cleanly, surfacing stderr on failure. */
 function expectAllOk(results: WorkerResult[], round: number): void {

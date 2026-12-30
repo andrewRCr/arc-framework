@@ -49,7 +49,7 @@ afterAll(async () => { await rm(scratch, { recursive: true, force: true }); });
 async function shardScript(mode: "partition" | "run", suites: readonly string[], selected: readonly string[]) {
   const env = { ...process.env, ARC_TEST_DURATION_FILE: undefined, ARC_STORE_CHECK: undefined, ARC_CHECK_NOTICE: undefined };
   return await execaWithTimeLimit(process.execPath, ["--import", "tsx", script, mode, checkoutRoot, declarationPath,
-    JSON.stringify(suites), ...selected], { cwd: packageRoot, env, reject: false, timeout: timeLimit("interim120s") });
+    JSON.stringify(suites), ...selected], { cwd: packageRoot, env, reject: false, timeout: timeLimit("derived147790ms") });
 }
 
 async function partition(suites: readonly string[]): Promise<Array<{ shard: string; passWithNoTests: boolean; held: string[] }>> {
@@ -71,7 +71,7 @@ it("puts every selected store suite in exactly one of four shards, each holding 
   expect(held.length).toBe(suites.length);
   expect([...held].sort()).toEqual([...suites].sort());
   for (const run of runs) expect(run.held.length, run.shard).toBeGreaterThan(0);
-}, timeLimit("interim180s"));
+}, timeLimit("derived221684ms"));
 
 it("passes a shard holding none of a small selection on its report, without running anything", async () => {
   const suites = everySuite().slice(0, 2);
@@ -84,7 +84,7 @@ it("passes a shard holding none of a small selection on its report, without runn
   expect(result.exitCode, result.stderr).toBe(0);
   expect(result.stdout).toContain(`store suites: shard ${empty.replace("/", " of ")} holds none of the 2 selected suites`);
   expect(result.stdout).not.toMatch(/Test Files|store-ref-/u);
-}, timeLimit("interim180s"));
+}, timeLimit("derived221684ms"));
 
 it("runs no suite in any shard for a change reaching none", async () => {
   const output = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
@@ -100,4 +100,4 @@ it("runs no suite in any shard for a change reaching none", async () => {
       expect(report).not.toMatch(/^selected: |\bshard\b/mu);
     }
   } finally { output.mockRestore(); }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -2,7 +2,6 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { nestedRunLimit } from "../../helpers/call-limit.js";
 import { cleanupTempDir } from "../../helpers/integration.js";
 import { makeTempRoot } from "../../helpers/temp-repo.js";
 import { runVitestControllerFixture } from "../../helpers/vitest-controller-fixture.js";
@@ -27,4 +26,4 @@ it("removes a directory the file's own teardown left held, with the working dire
   } finally {
     await cleanupTempDir(scratch);
   }
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));

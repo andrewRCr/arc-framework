@@ -79,13 +79,13 @@ require("node:fs").writeFileSync("started.tmp",JSON.stringify([process.pid,child
   let started: number[] = [];
   const running = () => started.filter(pid => { try { return process.kill(pid, 0); } catch { return false; } });
   try {
-    await expect.poll(() => readFile(join(cwd, "started"), "utf8").catch(() => ""), { timeout: timeLimit("interim10s") }).not.toBe("");
+    await expect.poll(() => readFile(join(cwd, "started"), "utf8").catch(() => ""), { timeout: timeLimit("derived12975ms") }).not.toBe("");
     started = JSON.parse(await readFile(join(cwd, "started"), "utf8")) as number[];
     controller.abort();
     await expect(question).resolves.toBe(false);
-    await expect.poll(running, { timeout: timeLimit("interim5s") }).toEqual([]);
+    await expect.poll(running, { timeout: timeLimit("derived5767ms") }).toEqual([]);
   } finally {
     controller.abort();
     for (const pid of running()) process.kill(pid, "SIGKILL");
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

@@ -33,7 +33,7 @@ import { createDevBuildGuardDeps, rerunDevCommand, runDevBuildGuard } from "./li
 const gate = process.argv[2];
 const start = readdirSync(gate).filter((file) => file.startsWith("loaded-")).length + 1;
 writeFileSync(join(gate, \`loaded-\${start}\`), "");
-const deadline = Date.now() + ${timeLimit("interim45s")};
+const deadline = Date.now() + ${timeLimit("derived65685ms")};
 while (!existsSync(join(gate, \`release-\${start}\`))) {
   if (Date.now() > deadline) throw new Error(\`start \${start} was never released\`);
   await new Promise((settle) => setTimeout(settle, 20));
@@ -86,7 +86,7 @@ beforeAll(async () => {
   await mkdir(join(packageRoot, "bin"));
   await copyFile(join(sourcePackage, "bin/arc.js"), join(packageRoot, "bin/arc.js"));
   await publish("first");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 afterEach(async () => {
   (await running)?.child.kill("SIGKILL");
@@ -99,7 +99,7 @@ it("runs a command once when its build stays in place", async () => {
   const command = await (running = start());
   await command.release(1);
   expect(await command.ended()).toEqual({ code: 0, stdout: "first", stderr: "", starts: 1 });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("runs a command again on a build published while it was loading", async () => {
   const command = await (running = start());
@@ -108,7 +108,7 @@ it("runs a command again on a build published while it was loading", async () =>
   await command.release(1);
   await command.release(2);
   expect(await command.ended()).toEqual({ code: 0, stdout: "second", stderr: REPLACED, starts: 2 });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("runs a command again when a build was still being published as it started", async () => {
   await rm(join(packageRoot, "dist", DEV_BUILD_STAMP_NAME));
@@ -118,7 +118,7 @@ it("runs a command again when a build was still being published as it started", 
   await command.release(1);
   await command.release(2);
   expect(await command.ended()).toEqual({ code: 0, stdout: "third", stderr: REPLACED, starts: 2 });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("warns and carries on when the build is replaced again during the second start", async () => {
   const command = await (running = start());
@@ -129,4 +129,4 @@ it("warns and carries on when the build is replaced again during the second star
   await publish("fifth");
   await command.release(2);
   expect(await command.ended()).toEqual({ code: 0, stdout: "fourth", stderr: REPLACED + REPLACED_AGAIN, starts: 2 });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

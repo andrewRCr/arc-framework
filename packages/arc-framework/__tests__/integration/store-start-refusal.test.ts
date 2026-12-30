@@ -22,4 +22,4 @@ it.each(["start", "materialize", "graduation"] as const)("%s reports both clashe
   expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.read({ reference: primary.reference }))).toEqual(primary);
   expect(lifecycleSuccess(await h.store.read({ reference: other.reference }))).toEqual(other);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -114,7 +114,7 @@ it("keeps private-plan detection at a fixed read count as completed aliases grow
   }
   expect(withPlan).toEqual(withoutPlan);
   expect(await read()).toEqual(withoutPlan);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([
   ["prepare-work-unit", "prepublication", "verify-work-unit"],
@@ -230,4 +230,4 @@ it("recovers a stored pending fix after execution pruning and keeps its source o
   lifecycleSuccess(await h.reference.store.write({ action: "put", reference: current.reference, expected: null,
     content: current.content, placement: current.placement, links: current.links, provenance: { verb: "restore", lifecycleAction: "create" } }));
   expect(await projectedBoundary()).toEqual(boundary);
-}, timeLimit("interim40s"));
+}, timeLimit("derived43790ms"));

@@ -52,7 +52,7 @@ it.each(["add", "init", "join"])("registered %s creates only the missing record 
     else expect((await exec("git", ["config", "--get", "arc.identity"])).stdout.trim()).toBe("configured-person");
     expect(process.exitCode).toBeUndefined();
   } finally { out.mockRestore(); binding.store = null; process.chdir(originalCwd); process.exitCode = originalExit; }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 it("join finds records supplied by pull before setting a previously absent identity", async () => {
   const cwd = await createTempRepo(); onTestFinished(() => cleanupTempDir(cwd));
   const exec = makeGitExec(cwd), h = createLifecycleHarness();
@@ -76,7 +76,7 @@ it("join finds records supplied by pull before setting a previously absent ident
     expect((await exec("git", ["config", "--get", "arc.identity"])).stdout.trim()).toBe("alice");
     expect(process.exitCode).toBeUndefined();
   } finally { pull.mockRestore(); out.mockRestore(); binding.store = null; process.chdir(originalCwd); process.exitCode = originalExit; }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 it("registered legacy join retains its workspace seeds and no-input completion", async () => {
   const { readFile } = await import("node:fs/promises");
   const cwd = await createTempRepo(); onTestFinished(() => cleanupTempDir(cwd));
@@ -93,4 +93,4 @@ it("registered legacy join retains its workspace seeds and no-input completion",
     expect(output).toContain("Workspace setup complete");
     expect(process.exitCode).toBeUndefined();
   } finally { out.mockRestore(); process.chdir(originalCwd); process.exitCode = originalExit; }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

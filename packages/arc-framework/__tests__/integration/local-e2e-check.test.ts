@@ -32,7 +32,7 @@ async function e2eCheckout(): Promise<Awaited<ReturnType<typeof makeFocusedVites
 async function runCheck(root: string, base: string, paths: string[]) {
   return await execaWithTimeLimit(process.execPath, ["--import", "tsx", "scripts/run-local-e2e.mjs",
     ...paths.map((path) => `packages/arc-framework/__tests__/e2e/${path}`)], {
-    cwd: root, reject: false, timeout: timeLimit("interim30s"),
+    cwd: root, reject: false, timeout: timeLimit("derived43790ms"),
     env: { FORCE_COLOR: undefined, VITEST_MAX_WORKERS: undefined, ARC_E2E_SKIP_BUILD: undefined, ARC_CHECK_BASE: base },
   });
 }
@@ -48,7 +48,7 @@ it("runs only the named E2E specification when every supplied path is one", asyn
   } finally {
     await removeGitBackedDir(fixture.root);
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("runs the complete E2E suite when a supplied path is a support file", async () => {
   const fixture = await e2eCheckout();
@@ -61,7 +61,7 @@ it("runs the complete E2E suite when a supplied path is a support file", async (
   } finally {
     await removeGitBackedDir(fixture.root);
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("runs the complete E2E suite when a deletion alone selected the check, which then supplies no path", async () => {
   const fixture = await e2eCheckout();
@@ -74,7 +74,7 @@ it("runs the complete E2E suite when a deletion alone selected the check, which 
   } finally {
     await removeGitBackedDir(fixture.root);
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("runs the complete E2E suite when a support file was deleted, though the check supplies only a test", async () => {
   const fixture = await e2eCheckout();
@@ -88,4 +88,4 @@ it("runs the complete E2E suite when a support file was deleted, though the chec
   } finally {
     await removeGitBackedDir(fixture.root);
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

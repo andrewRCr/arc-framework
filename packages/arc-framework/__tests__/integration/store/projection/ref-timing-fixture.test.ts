@@ -13,7 +13,7 @@ import { locateProjection } from "../../../../src/lib/store/projection/location.
 import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { timeLimit } from "../../../helpers/time-limit.js";
 
-const NATIVE_FIXTURE_TIMEOUT_MS = timeLimit("interim90s");
+const NATIVE_FIXTURE_TIMEOUT_MS = timeLimit("derived98527ms");
 
 it("decodes, materializes, and writes the baseline and expanded native datasets", async () => {
   const fixture = await createProjectionTimingTemplates({ backlog: 2, active: 2, archived: 4, quarters: 2, archiveExtra: 2 });

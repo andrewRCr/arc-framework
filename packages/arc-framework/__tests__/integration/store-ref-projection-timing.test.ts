@@ -47,10 +47,10 @@ import {
 import { withProjectionLock } from "../../src/lib/store/projection/lock.js";
 import { createProjectionEnginePorts } from "../../src/lib/store/projection/engine-ports.js";
 
-const TIMING_TIMEOUT_MS = timeLimit("interim900s");
+const TIMING_TIMEOUT_MS = timeLimit("derived1122275ms");
 const SAMPLES = 11;
-const CLI_RUN_TIMEOUT_MS = timeLimit("interim120s");
-const EVIDENCE_TIMEOUT_MS = timeLimit("interim300s");
+const CLI_RUN_TIMEOUT_MS = timeLimit("derived147790ms");
+const EVIDENCE_TIMEOUT_MS = timeLimit("derived332526ms");
 const timingBaseline = storeTimingBaselines[process.platform];
 const measureRunner = process.platform === "linux" || process.platform === "win32" ? measureProjectionRunner : undefined;
 type Templates = Awaited<ReturnType<typeof createProjectionTimingTemplates>>;

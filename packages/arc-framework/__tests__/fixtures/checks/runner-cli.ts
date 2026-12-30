@@ -44,7 +44,7 @@ export async function waitForDistinctInterrupt(): Promise<void> {
 
 /** Read one adapter observation, failing early when the CLI exits before it arrives. */
 export async function waitForRunnerObservation(path: string, cli?: RunnerCli): Promise<string> {
-  const deadline = Date.now() + timeLimit("interim10s");
+  const deadline = Date.now() + timeLimit("derived12975ms");
   while (Date.now() < deadline) {
     try { return await readFile(path, "utf8"); }
     catch (cause) { if ((cause as NodeJS.ErrnoException).code !== "ENOENT") throw cause; }

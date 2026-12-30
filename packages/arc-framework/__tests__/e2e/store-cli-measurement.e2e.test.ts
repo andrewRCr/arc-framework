@@ -12,8 +12,8 @@ import { cleanupTempDir, commitAll, createTempRepo, git } from "./helpers.js";
 import { timeLimit, unscaledTimeLimit } from "../helpers/time-limit.js";
 
 const SESSION_STATUS = ["status", "--session-init", "--json"];
-const SESSION_STATUS_TIMEOUT = timeLimit("interim90s");
-const CLI_FAILURE_TIMEOUT = timeLimit("interim60s");
+const SESSION_STATUS_TIMEOUT = timeLimit("derived98527ms");
+const CLI_FAILURE_TIMEOUT = timeLimit("derived65685ms");
 
 function isStateFetch({ argv }: GitStart): boolean {
   return argv.includes("fetch") && argv.includes("--stdin");

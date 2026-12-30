@@ -3,16 +3,16 @@ import { beforeEach, describe, it } from "vitest";
 import { timeLimit } from "../../helpers/time-limit.js";
 
 describe("suite with a limit", () => {
-  beforeEach(() => {}, timeLimit("interim5s"));
+  beforeEach(() => {}, timeLimit("derived5767ms"));
   it("inherits the suite limit", () => {});
-  it("declares its own", () => {}, timeLimit("interim20s"));
+  it("declares its own", () => {}, timeLimit("derived29193ms"));
   describe("nested without a limit", () => {
     it("inherits through the nested suite", () => {});
   });
-  describe("nested override", { timeout: timeLimit("interim30s") }, () => {
+  describe("nested override", { timeout: timeLimit("derived43790ms") }, () => {
     it("inherits the override", () => {});
   });
-}, timeLimit("interim15s"));
+}, timeLimit("derived19462ms"));
 describe("suite without a limit", () => {
   it("inherits the project default", () => {});
 });

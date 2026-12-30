@@ -39,7 +39,7 @@ it.each(["execute", "group"] as const)("executes every pair through %s even afte
   if (preparation?.method !== "check/prepare") throw new Error("Expected a prepare request");
   await expect(access(preparation.params.source.root)).rejects.toThrow();
   await expect(access(join(machine.home, "closed"))).resolves.toBeUndefined();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([undefined, false])("keeps opted-out routed declarations unsharded (%s)", async routed => {
   const fixture = await createShardedCheckFixture(directories, { mode: "group",

@@ -40,4 +40,4 @@ it("merges temporary state in the code repository while another holder retains l
     expect(success(await h.store.read({ reference: source })).content).toBe("Source state.\n");
     expect(success(await h.store.read({ reference: destination })).content).toBe("Destination state.\n");
   } finally { await release(); }
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));

@@ -47,4 +47,4 @@ it.each(["code", "backing"] as const)("preserves a missing cleanup identity and 
   expect((await invokeStoreMigrate([], ports)).status).toBe("ok");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", move])).stdout).toBe("");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

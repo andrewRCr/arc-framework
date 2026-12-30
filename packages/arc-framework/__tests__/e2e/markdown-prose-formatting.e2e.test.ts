@@ -12,7 +12,7 @@ const execFileAsync = promisify(execFile);
 const tsxLoader = import.meta.resolve("tsx");
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const entrypoint = join(repositoryRoot, "packages/arc-framework/src/scripts/format-prose.ts");
-const CASE_TIMEOUT_MS = timeLimit("interim60s");
+const CASE_TIMEOUT_MS = timeLimit("derived65685ms");
 const original = Array.from({ length: 30 }, () => "word").join(" ") + "\n";
 const wrapped = Array.from({ length: 24 }, () => "word").join(" ") + "\n"
   + Array.from({ length: 6 }, () => "word").join(" ") + "\n";

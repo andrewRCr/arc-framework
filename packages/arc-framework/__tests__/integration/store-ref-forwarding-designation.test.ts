@@ -37,7 +37,7 @@ it("refuses foreign and moved projects from forwarding alone without setting a r
   await h.a.git(["push", "origin", "refs/arc/project/registry:refs/arc/project/registry"]);
   expect((await invokeStoreRemote(["origin", "push", "--json"], { cwd: h.b.root, ports: h.b.ports })).result).toMatchObject({ status: "ok" });
   expect((await h.b.git(["config", "--get", "remote.origin.arc-state"])).stdout.trim()).toBe("push");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps automatic designation unset at a moved remote and retries successfully after repair", async () => {
   const h = await refSyncFixture();
@@ -55,7 +55,7 @@ it("keeps automatic designation unset at a moved remote and retries successfully
   await h.remote("git", ["update-ref", "-d", forwardingRef]);
   expect(success(await h.b.store.pull()).pulls).toContainEqual(expect.objectContaining({ role: "state", status: "pulled" }));
   expect((await h.b.git(["config", "--get", "remote.origin.arc-state"])).stdout.trim()).toBe("push");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses malformed forwarding content without setting a role and accepts a repaired remote", async () => {
   const h = await refSyncFixture();
@@ -75,4 +75,4 @@ it("refuses malformed forwarding content without setting a role and accepts a re
   }
   await h.remote("git", ["update-ref", "-d", forwardingRef]);
   expect((await invokeStoreRemote(["origin", "push", "--json"], { cwd: h.b.root, ports: h.b.ports })).result).toMatchObject({ status: "ok" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

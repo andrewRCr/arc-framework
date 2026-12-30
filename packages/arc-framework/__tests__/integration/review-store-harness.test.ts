@@ -63,7 +63,7 @@ it("compares produced pass counts and detects a missing native result", async ()
     expect(compared.native).toEqual(compared.inRepo);
     expect(compared.native).toMatchObject({ completedPasses: 1, completePasses: 1 });
   } finally { await h.cleanup(); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("dual-seeds the retained Errand status reader with a real identity-ref commit", async () => {
   const h = await createReviewRepositoryHarness();
@@ -76,4 +76,4 @@ it("dual-seeds the retained Errand status reader with a real identity-ref commit
     if (read.kind !== "complete") throw new Error("Expected identity-ref snapshot");
     expect(read.records.get(record.slug)).toEqual(record);
   } finally { await h.cleanup(); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

@@ -62,7 +62,7 @@ describe.each(["default", "separate"] as const)("completed member closeouts in %
     if (transferred) expect((await f.ports.exec("git", [...scope, "ls-tree", "-r", "--name-only", `refs/arc/archive/${prior}`], { cwd: f.root })).stdout)
       .not.toContain(priorCohort.metadataPath);
     expect(success(await f.store.read({ reference: baseline.reference })).placement).toEqual({ kind: "completed", quarter: target, sequence: "01" });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each((["transferred member", "both transferred", "mixed members"] as const).flatMap(scenario =>
     [false, true].map(cohortFirst => ({ scenario, cohortFirst }))))(
@@ -126,5 +126,5 @@ describe.each(["default", "separate"] as const)("completed member closeouts in %
     for (const root of sourceRoots) expect(oldPaths).not.toContain(root);
     for (const record of moved) expect((await metadata(record)).endBatch).toBe(endBatches.get(record.reference.owner.name));
     expect(success(await f.store.read({ reference: baseline.reference })).placement).toEqual({ kind: "completed", quarter: target, sequence: "01" });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

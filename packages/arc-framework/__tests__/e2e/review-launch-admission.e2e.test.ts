@@ -18,7 +18,7 @@ const mark = { locus: "Success Criteria > 1", state: "[x]", evidence: "source:re
 const digest = (text: string) => `sha256:${createHash("sha256").update(text).digest("hex")}`;
 const markedCriterion = { ...mark, digest: digest("The report is stable.") };
 const launchRequest = { schemaVersion: 1, purpose: "criteria-walk", marks: [mark], criteriaReaderUnavailable: true };
-const admissionTimeout = timeLimit("interim180s");
+const admissionTimeout = timeLimit("derived221684ms");
 
 async function checkout() {
   const root = await repository();

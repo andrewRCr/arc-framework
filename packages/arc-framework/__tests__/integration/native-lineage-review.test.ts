@@ -173,13 +173,13 @@ it.each(["local", "hosted"] as const)("continues a native %s fix through only it
         fixTarget: { ...f.outcome.hosted.target, headSha } }, responses });
     expect(await new StoredReviewResultReader({ responses, readProjectId: f.reference.projectId }).readResult(f.outcome.attemptId)).toMatchObject({ settled: true });
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("stops checkpoint composition for a Candidate's named frontline response after its fix was recorded", async () => {
   const f = await fixture("private-frontline");
   await expect(createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase))
     .rejects.toBeInstanceOf(FrontlineReviewWorkError);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses a live response to the retained frontline record of a private member", async () => {
   const f = await fixture("private-frontline");
@@ -195,7 +195,7 @@ it("refuses a live response to the retained frontline record of a private member
     write: text => { output += text; }, setExitCode: code => exits.push(code) }, undefined, f.invocation);
   expect(exits, output).toEqual([1]);
   expect(JSON.parse(output)).toMatchObject({ error: { code: "invalid-input", message: new FrontlineReviewWorkError().message } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("stops checkpoint composition before saving a plan whose approved request names a coderabbit-cli attempt", async () => {
   const f = await fixture("local", true);
@@ -204,7 +204,7 @@ it("stops checkpoint composition before saving a plan whose approved request nam
   await expect(createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase))
     .rejects.toBeInstanceOf(FrontlineReviewWorkError);
   expect(await f.reference.store.version()).toEqual(before);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("composes native local settlement from its outcome and policy snapshot without an operation record", async () => {
   const f = await fixture("local");
@@ -217,7 +217,7 @@ it("composes native local settlement from its outcome and policy snapshot withou
       policyRequest: currentApprovedDispositionNode(f.record).responsePolicyRequest } }] });
   expect(result.actions).toHaveLength(1);
   expect(await f.reference.store.version()).toEqual(before);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("composes standard Candidate settlement beside unrelated stored frontline history", async () => {
   const f = await fixture("local");
@@ -236,7 +236,7 @@ it("composes standard Candidate settlement beside unrelated stored frontline his
     actions: [{ channel: "review-response", request: { source: { kind: "attested-local" } } }] });
   expect(result.actions).toHaveLength(1);
   expect(await store.version()).toEqual(baseline);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps imported Candidate subject identity when its old tracked projections remain on the branch", async () => {
   const f = await fixture("local");
@@ -252,7 +252,7 @@ it("keeps imported Candidate subject identity when its old tracked projections r
   expect(await createPrePublicationCompositionDependencies(f.invocation).readCandidate("example"))
     .toMatchObject({ status: "current", candidateId: record.attestation.candidateId,
       subjectDigest: f.response.newTarget.subject.subjectDigest });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reads native lane history with a rejection, two completed looks, and one complete pass without changing facts", async () => {
   const f = await fixture("history");
@@ -294,4 +294,4 @@ it("reads native lane history with a rejection, two completed looks, and one com
   expect(await f.reference.store.version()).toEqual(before);
   for (const namespace of ["operations", "outcomes", "evidence"] as const)
     expect(await context.publisher.list({ root: "review-gate", namespace })).toEqual([]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

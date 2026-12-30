@@ -5,7 +5,7 @@ import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { NESTED_CALL_LIMIT, nestedRunLimit } from "../../helpers/call-limit.js";
+import { NESTED_CALL_LIMIT } from "../../helpers/call-limit.js";
 import { denyRead, placeReadDenial } from "../../helpers/deny-read.js";
 import { execFileWithTimeLimit } from "../../helpers/exec-file-with-time-limit.js";
 import { expectedRejection } from "../../helpers/expected-rejection.js";
@@ -68,7 +68,7 @@ describe.skipIf(process.getuid?.() === 0)("denyRead", () => {
 // the cases above skip where this process reads past a denial, so a program that opens files plainly shows it is there
 it.runIf(process.platform === "win32")("refuses an ordinary program a denied file and a denied directory's children", async () => {
   const { file, directory, child } = await fixture();
-  const type = (path: string) => execFileWithTimeLimit("cmd", ["/d", "/c", "type", path], { timeout: timeLimit("interim10s") });
+  const type = (path: string) => execFileWithTimeLimit("cmd", ["/d", "/c", "type", path], { timeout: timeLimit("derived12975ms") });
   await expect(type(file)).resolves.toMatchObject({ stdout: expect.stringContaining("record") });
   restores.push(await placeReadDenial(file), await placeReadDenial(directory));
 
@@ -181,4 +181,4 @@ it("passes while the hook's late denial finishes", async ({ task }) => {
       failureMessages: [expect.stringContaining("an ordinary failure"), expect.any(String)] },
     { title: "passes while the hook's late denial finishes", status: "passed", meta: { late: [readsPast] } },
   ]);
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));

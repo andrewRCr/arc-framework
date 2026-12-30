@@ -48,5 +48,5 @@ describe.each(["default", "separate"] as const)("archive copy admission during s
     expect(success(await h.a.store.read({ reference: RecordReferenceSchema.parse({ owner: primary.reference.owner,
       kind: "work-item/companion", key: `evidence/${reserved}` }) })).content).toBe("retained evidence\n");
     expect(success(await h.a.store.list({ family: "work-item" }))).toMatchObject({ status: "complete", diagnostics: [] });
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 });

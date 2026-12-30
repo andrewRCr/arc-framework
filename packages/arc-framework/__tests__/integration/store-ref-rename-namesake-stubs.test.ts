@@ -37,4 +37,4 @@ it("rewrites the citations of two Planning stubs that share a name", async () =>
     expect(swept.fields).toMatchObject({ dependsOn: ["renamed"] });
     expect(swept.content).toContain("`spec-renamed.md`");
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

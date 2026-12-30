@@ -47,7 +47,7 @@ it.each(["code", "backing"] as const)("keeps a %s source's uncertain evidence th
   await checkAccount(f, report, "unknown");
   expect(await followAccountRemoteRefs(f, f.h.destinationDirectory)).toBe(before);
   expect(await followAccountRemoteRefs(f, f.h.origin)).toBe(old);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each((["confirmed", "unknown"] as const).flatMap(outcome =>
   (["layout.record", "layout.rename", "layout.delete"] as const).map(boundary => ({ outcome, boundary }))))(
@@ -73,7 +73,7 @@ it.each((["confirmed", "unknown"] as const).flatMap(outcome =>
   expect((await f.original.exec("git", ["config", "remote.origin.arc-state"], { cwd: f.root })).stdout.trim()).toBe("off");
   expect(await followAccountRemoteRefs(f, f.h.destinationDirectory)).toBe(before);
   expect(await followAccountRemoteRefs(f, f.h.origin)).toBe(old);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each((["code", "backing"] as const).flatMap(source => (["confirmed", "unknown"] as const)
   .flatMap(outcome => (["read", "off"] as const).flatMap(answer => (["follow.record", "follow.recorded"] as const)
@@ -103,7 +103,7 @@ it.each((["code", "backing"] as const).flatMap(source => (["confirmed", "unknown
   expect(result.status, JSON.stringify(result)).toBe("ok");
   if (result.status !== "ok") throw new Error("Fresh recorded answer refused");
   await checkAccount(f, MigrateReportSchema.parse("report" in result.result ? result.result.report : result.result), outcome);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each((["confirmed", "unknown"] as const).flatMap(outcome => (["remote", "migrate", "trial", "leave"] as const).map(continuation => ({ outcome, continuation })) ))(
   "recovers $outcome history through $continuation when a withdrawn backing-off write is interrupted", async ({ outcome, continuation }) => {
@@ -136,7 +136,7 @@ it.each((["confirmed", "unknown"] as const).flatMap(outcome => (["remote", "migr
     expect(result.result.report, "The interrupted source-off account must be returned").toBeDefined();
     await checkAccount(f, MigrateReportSchema.parse(result.result.report), outcome);
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("preserves an unrelated pending copy when the source transport changes before an off layout switch", async () => {
   const f = await followAccountFixture(); await interruptFollowAccount(f, "unknown");
@@ -147,4 +147,4 @@ it("preserves an unrelated pending copy when the source transport changes before
   expect((await invokeStoreRemote(["origin", "off", "--json"], { cwd: f.root, ports: f.ports })).result)
     .toMatchObject({ status: "ok", result: { layout: "separate" } });
   expect((await refs()).stdout).toBe(held);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

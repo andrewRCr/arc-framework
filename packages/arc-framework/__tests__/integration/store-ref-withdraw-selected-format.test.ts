@@ -101,5 +101,5 @@ describe.each(["default", "separate"] as const)("withdrawal selected formats in 
       current: expect.objectContaining({ value: expect.objectContaining({ content: selected.content, formatVersion: 3, version: selected.version }) }),
       incoming: expect.objectContaining({ value: expect.objectContaining({ content: malformed, formatVersion: 2, version: before.version }) }) }));
     if (state.published === "unchanged" && state.current === "unchanged") expect(conflicts).toEqual([]);
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 });

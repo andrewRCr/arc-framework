@@ -17,7 +17,7 @@ import { createCountingStore } from "../helpers/store/counting-store.js";
 import { seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
-const timeout = timeLimit("interim120s");
+const timeout = timeLimit("derived147790ms");
 const identity = SlugSchema.parse("test-user");
 const now = "2026-10-19T12:00:00Z";
 

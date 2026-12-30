@@ -304,7 +304,7 @@ describe("the sweep", () => {
         }
       }
       expect(replacements).toBeGreaterThan(0);
-    }, timeLimit("interim60s"));
+    }, timeLimit("derived65685ms"));
 
   it("marks a file pending where the person deleted it after a whole swap, its copy linked back or, a link, deleted", async () => {
     const whole = await leftBy(null);

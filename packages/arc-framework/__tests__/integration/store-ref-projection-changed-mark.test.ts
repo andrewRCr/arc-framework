@@ -181,7 +181,7 @@ it("keeps marks when save's clearing lock is held and clears them on the same co
   } finally { release(); await holding; }
   expect(await save(f.store, f.root)).toMatchObject({ status: "ok" });
   expect(await changed(projected.location, path)).toBe(false);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps a refused edit marked at save and clears it after the same file is repaired", async () => {
   const { f, primary, projected } = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" });

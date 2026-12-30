@@ -44,5 +44,5 @@ describe.each(["default", "separate"] as const)("cohort destination ownership in
     success(await attempt("cohort-repaired"));
     expect(success(await f.store.read({ reference: other.reference }))).toMatchObject({ reference: { owner: { name: "cohort-repaired" } }, placement: { kind: "completed", quarter } });
     expect(success(await f.store.read({ reference: kept.reference }))).toMatchObject({ content: kept.content, placement: kept.placement });
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 });

@@ -52,4 +52,4 @@ it.each([{ code: "input.txt", stored: "INPUT.TXT" }, { code: "é.txt", stored: "
       expect(result.outcomes.get(invocation.id)).toEqual({ status: "completed", exitCode: 0 });
       expect(JSON.parse(output)).toEqual({ paths: [stored], bytes: ["captured source\r\n"] });
     } finally { await execution.close(); }
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));

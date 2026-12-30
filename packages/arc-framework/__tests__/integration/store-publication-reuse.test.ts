@@ -29,7 +29,7 @@ it.each([false, true])("publishes the live generation with head-bound readiness,
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(result.result).toMatchObject({ status: "published" });
   expect(lifecycleSuccess(await f.store.read({ reference: f.live.reference })).fields).toMatchObject({ state: "Integrating" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([false, true])("reopens the live generation and withdraws its logical request, former=%s", async former => {
   const f = await lifecycleReuseFixture(former, { state: "Integrating", currentWorkflow: "integrate-work-unit", taskList: `tasks-${former ? "current" : "example"}.md` });
@@ -58,7 +58,7 @@ it.each([false, true])("reopens the live generation and withdraws its logical re
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(lifecycleSuccess(await f.store.read({ reference: f.live.reference })).fields).toMatchObject({ state: "Active" });
   expect(JSON.parse(await readFile(state, "utf8"))).toMatchObject({ state: "CLOSED" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("publishes a singleton while its clashed dependency remains held", async () => {
   const f = await publicationFixture(false);
@@ -74,4 +74,4 @@ it("publishes a singleton while its clashed dependency remains held", async () =
   expect(lifecycleSuccess(await f.store.read({ reference: f.live.reference })).fields).toMatchObject({ state: "Integrating", dependsOn: ["target"] });
   expect(lifecycleSuccess(await f.store.read({ reference: target.reference }))).toEqual(target);
   expect(lifecycleSuccess(await f.store.read({ reference: other.reference }))).toEqual(other);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

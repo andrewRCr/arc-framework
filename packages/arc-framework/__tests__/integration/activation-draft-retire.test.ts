@@ -13,7 +13,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const ACTIVATION_TIMEOUT_MS = timeLimit("interim30s");
+const ACTIVATION_TIMEOUT_MS = timeLimit("derived43790ms");
 const identity = SlugSchema.parse("test-user");
 const draftContent = "# Draft: example\n";
 const concurrentDraft = "# Draft: example\n\nEdited elsewhere.\n";

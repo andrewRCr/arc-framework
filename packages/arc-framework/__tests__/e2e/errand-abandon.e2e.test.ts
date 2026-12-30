@@ -14,8 +14,8 @@ import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, runArc, runArcAnchoredSequence } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
-const ABANDON_CASE_TIMEOUT_MS = timeLimit("interim60s");
-const ABANDON_COMMAND_TIMEOUT_MS = timeLimit("interim60s");
+const ABANDON_CASE_TIMEOUT_MS = timeLimit("derived65685ms");
+const ABANDON_COMMAND_TIMEOUT_MS = timeLimit("derived65685ms");
 const IDENTITY = SlugSchema.parse("test-user");
 const INBOX = recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
 

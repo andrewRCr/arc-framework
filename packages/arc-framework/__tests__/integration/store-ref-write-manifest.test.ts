@@ -85,5 +85,5 @@ describe.each(["default", "separate"] as const)("write manifest anchors in %s", 
     expect((await h.a.git(["log", "-1", "--format=%B", registry])).stdout).toContain(`Arc-Batch: ${landed.batchId}`);
     expect(success(await h.a.store.history({ reference }))[0]).toMatchObject({ version: null, content: null });
     expect(await h.a.store.read({ reference: h.primary })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

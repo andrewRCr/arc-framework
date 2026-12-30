@@ -26,7 +26,7 @@ beforeAll(async () => {
   } finally {
     vi.unstubAllEnvs();
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 afterAll(async () => {
   if (temp !== undefined) await removeGitBackedDir(temp);
@@ -128,7 +128,7 @@ it("can land the saved late publication in the copy", async () => {
   expect((await h.remote("git", ["grep", "-F", "Prepared late publication.", lateRef])).stdout).toContain("Prepared late publication.");
 });
 
-const pushFixtureSetupTimeout = timeLimit("interim60s");
+const pushFixtureSetupTimeout = timeLimit("derived65685ms");
 
 describe.each(["restored", "fresh"] as const)("unlanded destination push on a %s copy", fixture => {
   let h: Awaited<ReturnType<typeof lateFollowFixture>>;

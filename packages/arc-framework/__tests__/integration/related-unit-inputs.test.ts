@@ -36,4 +36,4 @@ it.each([
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
     expect(JSON.parse(result.stdout).result.checks).toMatchObject([{ id: "test:changed", outcome }]);
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

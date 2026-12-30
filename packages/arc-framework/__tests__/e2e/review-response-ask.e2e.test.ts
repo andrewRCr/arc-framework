@@ -29,7 +29,7 @@ const repository = "owner/repo";
 const identity = SlugSchema.parse("test-user");
 const reviewed = "src/report.ts";
 const interruptedExit = 87;
-const caseLimitMs = timeLimit("interim300s");
+const caseLimitMs = timeLimit("derived332526ms");
 
 /** a design unit's checkout: unpublished, with its pull request open at the head, or claimed for publication at an unpushed head */
 async function checkout(standardSources = "delegated-agent", publication: "none" | "open" | "claimed" = "none", ceiling = 4) {

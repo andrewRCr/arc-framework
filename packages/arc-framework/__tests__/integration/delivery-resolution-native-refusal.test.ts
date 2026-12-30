@@ -45,7 +45,7 @@ it.each(["authoring rematerialize", "authoring rebind", "review-fix publish", "o
     : phase === "authoring rebind" ? "verification-required" : phase === "review-fix publish" ? "published"
       : phase === "eligibility lifecycle" ? "prepared" : "rematerialized";
   expect(repaired.result, repaired.output).toMatchObject({ status: expectedStatus });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("preserves the store's refusal of rename history in delivery entry and resumes after repair", async () => {
   const h = await createNativePendingResponseFixture();
@@ -59,4 +59,4 @@ it("preserves the store's refusal of rename history in delivery entry and resume
   const repaired = await run();
   expect(repaired.exits, repaired.output).toEqual([]);
   expect(repaired.result, repaired.output).toMatchObject({ status: "authoring-required" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

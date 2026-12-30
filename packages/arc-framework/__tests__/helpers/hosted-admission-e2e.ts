@@ -49,8 +49,8 @@ export const repository = "owner/repo";
 export const pullRequest = 42;
 export const timestamp = "2026-10-19T12:00:00Z";
 // review commands that take about a second on Linux take around twenty on Windows
-export const cliTimeout = process.platform === "win32" ? timeLimit("interim120s") : timeLimit("interim20s");
-export const testTimeout = timeLimit("interim120s");
+export const cliTimeout = process.platform === "win32" ? timeLimit("derived147790ms") : timeLimit("derived29193ms");
+export const testTimeout = timeLimit("derived147790ms");
 export const maxPasses = 5;
 
 export type History = "base-drops-reviewed-change" | "base-advances-cleanly" | "crisscross" | "binary-conflict";

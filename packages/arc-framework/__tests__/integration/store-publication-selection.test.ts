@@ -152,4 +152,4 @@ it.each([[true, false], [false, false], [true, true]] as const)(
     expect(await readBoundary()).toEqual(ready);
   }
   expect(lifecycleSuccess(await h.reference.store.read({ reference: other.reference }))).toEqual(other);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

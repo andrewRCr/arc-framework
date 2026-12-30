@@ -63,7 +63,7 @@ it("selects one-sided conflicts and resolution edits while excluding clean incom
     args: ["src/a.ts", "src/deleted.ts", "src/resolution.ts"], base: head, tree: report.tree, merged: parent,
   });
   expect(report).toMatchObject({ base: head, merged: [parent] });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["global", "uncovered", "declaration"] as const)("widens a %s resolution edit using normal commit selection", async cause => {
   const { root } = await fixture();
@@ -80,14 +80,14 @@ it.each(["global", "uncovered", "declaration"] as const)("widens a %s resolution
   const report = JSON.parse(result.stdout).result;
   expect(report.checks).toMatchObject([{ id: "files", outcome: "passed" }, { id: "incoming", outcome: "passed" }]);
   expect(JSON.parse(report.checks[0].output).args).toEqual(["src/a.ts", "src/deleted.ts", "src/incoming.ts", "src/resolution.ts"]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("retains a conflicted path resolved with the first parent's unchanged content", async () => {
   const { root } = await fixture();
   const result = await runArc(["check", "pre-commit", "--json"], root);
   expect(result.exitCode, result.stderr).toBe(0);
   expect(JSON.parse(JSON.parse(result.stdout).result.checks[0].output).args).toContain("src/a.ts");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("retains a historical conflict under Git's configured comment character", async () => {
   const { root } = await fixture(false, ";");
@@ -95,7 +95,7 @@ it("retains a historical conflict under Git's configured comment character", asy
   const result = await runArc(["check", "pre-commit", "--json"], root);
   expect(result.exitCode, result.stderr).toBe(0);
   expect(JSON.parse(JSON.parse(result.stdout).result.checks[0].output).args).toContain("src/a.ts");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([false, true])("blocks a newline conflict conclusion through the native commit hook (ambiguous: %s)", async ambiguous => {
   const path = ambiguous ? "src/two\n\tsrc/lines.ts" : "src/two\nlines.ts";
@@ -152,7 +152,7 @@ it.each([false, true])("blocks a newline conflict conclusion through the native 
   await git(root, ["commit", "--no-edit"]);
   expect((await git(root, ["rev-list", "--parents", "-n", "1", "HEAD"])).split(" ")).toHaveLength(3);
   expect(await git(root, ["rev-parse", "HEAD"])).not.toBe(head);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("gates a modify/delete conflict kept deleted without passing missing files", async () => {
   const repairable = [process.execPath, "-e", "process.exit(require('node:fs').existsSync('receipt.json')?0:1)"];
@@ -186,7 +186,7 @@ it("gates a modify/delete conflict kept deleted without passing missing files", 
       { id: "untouched", outcome: "not selected", reason: "inputs unchanged" },
     ] });
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("reruns a failed merge check with its historical conflicts and parents until repaired", async () => {
   const failing = [...command.slice(0, -1), `${command.at(-1)};process.exit(require('node:fs').existsSync('receipt.json')?0:1)`];
@@ -207,7 +207,7 @@ it("reruns a failed merge check with its historical conflicts and parents until 
       checks: [{ id: "files", outcome: repaired ? "passed" : "failed" }] });
     expect(JSON.parse(report.checks[0].output)).toEqual(JSON.parse(original.checks[0].output));
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("exports the first parent, exact index tree, and active incoming parent", async () => {
   const { root, head, parent } = await fixture();
@@ -215,7 +215,7 @@ it("exports the first parent, exact index tree, and active incoming parent", asy
   const result = await runArc(["check", "pre-commit", "--json"], root);
   expect(result.exitCode, result.stderr).toBe(0);
   expect(JSON.parse(JSON.parse(result.stdout).result.checks[0].output)).toMatchObject({ base: head, tree, merged: parent });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("reads a linked worktree's own conflict history instead of its primary's message", async () => {
   const { root, primary } = await fixture(true);
@@ -224,7 +224,7 @@ it("reads a linked worktree's own conflict history instead of its primary's mess
   expect(result.exitCode, result.stderr).toBe(0);
   expect(JSON.parse(JSON.parse(result.stdout).result.checks[0].output).args)
     .toEqual(["src/a.ts", "src/deleted.ts", "src/resolution.ts"]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["MERGE_HEAD", "MERGE_MSG"].flatMap(name => ["hook", "staged"].map(form => ({ name, form }))))(
   "refuses unreadable $name metadata for a $form request and retries successfully after repair", async ({ name, form }) => {
@@ -242,7 +242,7 @@ it.each(["MERGE_HEAD", "MERGE_MSG"].flatMap(name => ["hook", "staged"].map(form 
   const repaired = await runArc(args, root);
   expect(repaired.exitCode, repaired.stderr).toBe(0);
   expect(JSON.parse(repaired.stdout).result).toMatchObject({ base: head, merged: [parent] });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 
 it("refuses unstaged historical conflict content and concludes after staging the repair", async () => {
@@ -257,7 +257,7 @@ it("refuses unstaged historical conflict content and concludes after staging the
   await git(root, ["add", "src/a.ts"]);
   await git(root, ["commit", "--no-edit"]);
   expect(await git(root, ["show", "HEAD:src/a.ts"])).toBe("unstaged repair");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("commits and restages a historical conflict fix into the native hook index", async () => {
   const { root } = await fixture();
@@ -270,4 +270,4 @@ it("commits and restages a historical conflict fix into the native hook index", 
   expect(await git(root, ["show", "HEAD:src/a.ts"])).toBe("formatted");
   expect(await git(root, ["show", ":src/a.ts"])).toBe("formatted");
   expect(await readFile(join(root, "src/a.ts"), "utf8")).toBe("formatted\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

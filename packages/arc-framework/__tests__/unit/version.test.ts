@@ -53,7 +53,7 @@ describe("checkLatestVersion", () => {
     const result = await checkLatestVersion("@arc-framework/cli", mockFetch, 5);
 
     expect(result).toBeNull();
-  }, timeLimit("interim250ms"));
+  }, timeLimit("derived338ms"));
 
   it("returns version string on successful registry response", async () => {
     const mockFetch: FetchFn = async () => ({

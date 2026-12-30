@@ -65,4 +65,4 @@ it.each((["default", "separate"] as const).flatMap(layout => [false, true].map(d
     await h.b.git(["merge-base", "--is-ancestor", kept, history]);
     expect(success(await h.b.store.read({ reference: independent })).content).toBe("Independent\n");
   }
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

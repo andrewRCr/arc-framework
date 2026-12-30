@@ -48,7 +48,7 @@ it("refuses persistent version contention without dropping the capture", async (
   await expect(removeCurrentInboxEntry({ cwd: h.root, io: { ...createUserIOContext(), exec: h.exec }, identity: "andrew", store: h.store, title: "Remove me" }))
     .rejects.toMatchObject({ code: "user.inbox-refused", cause: { code: "version-conflict" } });
   expect(lifecycleSuccess(await h.store.read({ reference: inbox })).content).toBe(content);
-}, timeLimit("interim10s"));
+}, timeLimit("derived12975ms"));
 it("legacy reconcile reads and writes the selected Store instead of different caller filesystem bytes", async () => {
   const { mkdir, writeFile } = await import("node:fs/promises");
   const { join } = await import("node:path");
@@ -97,4 +97,4 @@ it("legacy reconcile reads and writes the selected Store instead of different ca
     expect(lifecycleSuccess(await h.store.read({ reference: personalReference("personal/session-context", "dependent") })).content).toBe(sessionBytes);
     expect(process.exitCode).toBeUndefined();
   } finally { out.mockRestore(); process.chdir(originalCwd); process.exitCode = originalExit; }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

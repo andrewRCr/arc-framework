@@ -129,4 +129,4 @@ it("preserves a recorded re-copy's terminal corruption refusal and retries its r
     expect((await follower.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", content, home.ref])).stdout).toContain(content);
   }
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

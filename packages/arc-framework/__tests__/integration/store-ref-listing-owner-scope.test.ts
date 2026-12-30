@@ -27,7 +27,7 @@ it.each(["default", "separate"] as const)("keeps an owner's live listing complet
   const restored = await f.ports.rawExec([...scope, "hash-object", "-t", "tree", "-w", "--stdin"], { input: bytes });
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(oid);
   expect(success(await f.store.list({ family: "work-item" }))).toMatchObject({ status: "complete", diagnostics: [], missed: false });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each((["default", "separate"] as const).flatMap(layout =>
   (["owner", "family"] as const).flatMap(scope => [false, true].map(withKind => ({ layout, scope, withKind })))))(
@@ -41,7 +41,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
   const filtered = { ...input, filter: { locations: ["completed" as const] } };
   expect(success(await f.store.list(filtered))).toMatchObject({ status: "absent", asOf });
   expect(success(await f.store.list({ ...filtered, asOf }))).toMatchObject({ status: "complete", records: [], diagnostics: [], missed: false, asOf });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each((["default", "separate"] as const).flatMap(layout =>
   (["owner", "family"] as const).flatMap(scope => [false, true].map(withKind => ({ layout, scope, withKind })))))(
@@ -56,7 +56,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
   expect(success(await f.store.list(input))).toMatchObject({ status: "absent", asOf });
   expect(success(await f.store.list({ ...input, asOf }))).toMatchObject(withKind ? { status: "absent", asOf }
     : { status: "complete", records: [], diagnostics: [], missed: false, asOf });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each((["default", "separate"] as const).flatMap(layout =>
   (["other-owner", "unknown-owner", "root-entry"] as const).flatMap(shape => [false, true].map(saved => ({ layout, shape, saved })))))(
@@ -85,7 +85,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
   await plantRef(f.root, home.ref, entries, { parents: [broken.tip], gitDir: f.gitDir });
   expect(success(await f.store.list(input))).toMatchObject({ status: "complete", records: [expected], missed: false, diagnostics: [] });
   if (saved) expect(success(await f.store.list(scopedInput))).toEqual(selected);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["default", "separate"] as const)("ignores archive damage while the selected owner's live ref stands in %s", async layout => {
   const f = await createRefFixture({}, layout);
@@ -104,4 +104,4 @@ it.each(["default", "separate"] as const)("ignores archive damage while the sele
   const restored = await f.ports.rawExec([...scope, "hash-object", "-t", "tree", "-w", "--stdin"], { input: bytes });
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(oid);
   expect(success(await f.store.read({ reference: sibling.reference }))).toEqual(sibling);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

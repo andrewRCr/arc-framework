@@ -21,7 +21,7 @@ it.each(probes.flatMap(([label, result]) => hostProofFaults.map(fault => ({ labe
   const evidence = join(fixture.root, "evidence"); await mkdir(evidence);
   const git = async (step: string, cwd: string, args: string[], trace = false) => {
     try { return (await createExecaGitExec(undefined, { ...process.env, LC_ALL: "C", LANG: "C", FORCE_COLOR: undefined,
-      GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args, { cwd, signal: AbortSignal.timeout(timeLimit("interim5s")), preserveOutput: true,
+      GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args, { cwd, signal: AbortSignal.timeout(timeLimit("derived5767ms")), preserveOutput: true,
       interaction: { ambientStdin: "closed", terminalPrompts: "forbidden", presenters: "forbidden" } })).stdout; }
     catch (error) { if (step === label && isGitProcessError(error)) throw alterHostFailure(error, fault); throw error; }
   };
@@ -35,4 +35,4 @@ it.each(probes.flatMap(([label, result]) => hostProofFaults.map(fault => ({ labe
   expect(report[result]?.status).toBe("unverified");
   expect(failure).toBeDefined();
   expect((await fixture.exec("git", ["ls-remote", fixture.remote, "refs/arc/*"])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

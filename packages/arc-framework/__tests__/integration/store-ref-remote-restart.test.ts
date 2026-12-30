@@ -45,7 +45,7 @@ it.each(layoutCases)("restarts $source to $destination at $boundary with its cop
     expect(rows(trial.result.refs)).toEqual(rows(moved.result.refs));
     expect(trial.result.notices).toEqual(moved.result.notices);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["copied", "forwarded", "switched", "overtaken", "switched then overtaken", "overtaken inside its switch"] as const)("keeps a %s recorded move and its copied heads intact during trial", async state => {
   const h = await oppositeMoveFixture();
@@ -76,7 +76,7 @@ it.each(["copied", "forwarded", "switched", "overtaken", "switched then overtake
   }
   expect((await invokeStoreMigrate([], h.ports)).status).toBe("ok");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["foreign", "unreachable"] as const)("leaves no record after a %s first destination and succeeds with the right target", async failure => {
   const h = await switchFixture();
@@ -100,7 +100,7 @@ it.each(["foreign", "unreachable"] as const)("leaves no record after a %s first 
   expect(repaired.status, JSON.stringify(repaired)).toBe("ok");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Shared state.", "refs/arc/user/andrew/personal"])).stdout).toContain("Shared state.");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["backing", "code"] as Endpoint[])("finishes a switched backing-to-%s move without target after syncing and refusing another target", async destination => {
   const h = await switchFixture("backing", destination);
@@ -130,7 +130,7 @@ it.each(["backing", "code"] as Endpoint[])("finishes a switched backing-to-%s mo
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
   expect(success(await h.store.pull()).states).toEqual([]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["no-target run", "new move"] as const)("clears the gathering a move ended after removing its record left before a %s gathers", async (next) => {
   const h = await switchFixture();
@@ -158,7 +158,7 @@ it.each(["no-target run", "new move"] as const)("clears the gathering a move end
   const rerun = await invokeStoreMigrate([], h.ports);
   expect(rerun.status, JSON.stringify(rerun)).toBe("ok");
   expect(await gathering("refs/arc/tmp/migrate/move", "refs/arc/tmp/migrate/remote/", "refs/arc/tmp/migrate/copied/")).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([
   { boundary: "remote.build", cleanupFails: false },
@@ -187,4 +187,4 @@ it.each([
   expect(await readFile(h.config, "utf8")).toBe(config);
   expect((await invokeStoreMigrate(boundary === "remote.copy" ? [] : ["--to", h.to], h.ports)).status).toBe("ok");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

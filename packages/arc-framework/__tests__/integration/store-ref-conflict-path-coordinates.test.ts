@@ -95,5 +95,5 @@ describe.each(["default", "separate"] as const)("completed conflict path coordin
       expected: { version: evidence.version, conflicts: [conflict] } }] }));
     expect(checked).toHaveLength(2);
     for (const result of checked) expect(result).toMatchObject({ status: "ok", result: { conflicts: [conflict] } });
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 });

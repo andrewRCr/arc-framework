@@ -66,4 +66,4 @@ it("restarts a second worktree's already-pulled publisher after the follow and s
     expect((await invokeStoreRemote(["--json"], { cwd: older, ports: olderPorts })).result).toEqual(first);
     expect(success(await peer.read({ reference: h.follower.unpublished })).content).toBe("Unpublished follower data.\n");
   } finally { resume(); await syncing?.catch(() => {}); }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

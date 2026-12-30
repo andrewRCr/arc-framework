@@ -40,5 +40,5 @@ it.runIf(process.platform === "linux").each(["unset", "empty", "file"] as const)
       }
       await expect(prepared.execution.close()).resolves.toMatchObject({ status: "closed" });
     } finally { await prepared.execution.close(); }
-  }, timeLimit("interim30s"),
+  }, timeLimit("derived43790ms"),
 );

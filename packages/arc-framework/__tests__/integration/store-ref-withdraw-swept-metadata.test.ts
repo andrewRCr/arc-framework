@@ -55,5 +55,5 @@ describe.each(["default", "separate"] as const)("swept metadata withdrawal in %s
     expect(success(await h.a.store.pull()).pulls.flatMap(outcome => outcome.notices).filter(notice => notice.kind === "namespace-corrupt")).toEqual([]);
     success(await h.b.store.pull());
     expect(success(await h.b.store.read({ reference: made.reference }))).toMatchObject({ content: own.content, placement: { kind: "completed", quarter } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

@@ -20,4 +20,4 @@ it("runs the table audit when its script is reached through a linked directory",
   expect(result.exitCode, result.stderr).toBe(0);
   expect(result.stdout).toMatch(/baseline [a-f0-9]{40}/u);
   expect(result.stdout).toContain("unchanged fixture.md");
-}, timeLimit("interim15s"));
+}, timeLimit("derived19462ms"));

@@ -38,7 +38,7 @@ const repository = "owner/repo";
 const pullRequest = 42;
 const timestamp = "2026-10-19T12:00:00Z";
 // hosted Windows runs these about six times slower than Linux, whose slowest case takes 8 s
-const testTimeout = timeLimit("interim180s");
+const testTimeout = timeLimit("derived221684ms");
 const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
   rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest };
 
@@ -169,7 +169,7 @@ async function reviewedErrand(awaitingMerge = false, outcome: "clean" | "termina
     await family.ports.outcomes.create(prior);
     await seedLocalReviewLaunch(store, workItem, prior);
   }
-  const cli = (args: string[], env?: NodeJS.ProcessEnv) => runCli(args, { cwd, timeout: timeLimit("interim20s"),
+  const cli = (args: string[], env?: NodeJS.ProcessEnv) => runCli(args, { cwd, timeout: timeLimit("derived29193ms"),
     env: { PATH: `${bin}${delimiter}${process.env.PATH}`, ...env } });
   const invoke = async (command: string[], input: unknown, env?: NodeJS.ProcessEnv) => {
     const requestFile = join(bin, "input.json");
@@ -789,7 +789,7 @@ it("distinguishes review owed from an Errand's open look after sources are turne
   expect(result.exitCode, result.stdout + result.stderr).toBe(0);
   await checkOpen("findings-undisposed", { state: "blocked", nextAction: "stop",
     routedObligation: { scope: "errand", openLook: { kind: "findings-undisposed", headSha: fixture.headSha } } });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it("shows no reviewer disclosure at the Errand's merge ask", async () => {
   const fixture = await reviewedErrand(true, "clean", "delegated-agent", false);

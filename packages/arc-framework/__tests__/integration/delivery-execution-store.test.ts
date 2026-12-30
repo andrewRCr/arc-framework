@@ -23,4 +23,4 @@ it("binds the plan's work unit, carries a Store refusal during reconciliation, a
   harness.store.state.corrupt = false;
   const repaired = await read();
   expect(JSON.parse(repaired.stdout), repaired.stdout).toMatchObject({ status: "blocked", reason: "observation-unavailable" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

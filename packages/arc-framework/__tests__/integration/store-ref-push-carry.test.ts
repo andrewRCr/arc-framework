@@ -27,7 +27,7 @@ describe.each(["default", "separate"] as const)("carried code in the %s layout",
     const transactions = (await readFile(log, "utf8")).split("--push--\n").filter(Boolean);
     expect(transactions).toHaveLength(1);
     expect(transactions[0]?.trim().split(/\s+/u).slice(2)).toEqual([branch]);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("publishes code and state together or in ordered receiver transactions", async () => {
     const h = await carryFixture(layout), log = join(h.origin, "received.log");

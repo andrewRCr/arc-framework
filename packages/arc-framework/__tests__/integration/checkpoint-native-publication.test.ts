@@ -91,7 +91,7 @@ it.each([false, true])("only merges in the named unit's linked checkout (branch 
       interactionText: "Continue integration on the approved head." } }, null, { store: h.reference.store, owner });
   await expect(run(false)).resolves.toMatchObject({ state: "reconciled", payload: { expectedHead: head, expectedBase: base } });
   expect(await git("rev-parse", "HEAD")).not.toBe(head);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("composes checkpoint readiness with a stored native terminus decision key", async () => {
   const h = await createNativeDeliveryReviewRepository();
@@ -115,4 +115,4 @@ it("composes checkpoint readiness with a stored native terminus decision key", a
   expect(composed).toMatchObject({ approvedHead: h.heads[1], requirementSummary: { conclusion: "satisfied" },
     statusSummary: { changeRequest: { pullRequest: 42, headSha: h.heads[1] }, requiredChecks: "green",
       checkEvidence: [{ name: "CI", witness: { repository: "owner/repo", pullRequest: 42, headSha: h.heads[1], event: "pull_request" } }] } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

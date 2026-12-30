@@ -11,7 +11,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const ACTIVATION_TIMEOUT_MS = timeLimit("interim30s");
+const ACTIVATION_TIMEOUT_MS = timeLimit("derived43790ms");
 
 it("refuses a detached merge absent from base, then adopts the branch preserving that merge", async () => {
   root = await createTempRepo(); const exec = makeGitExec(root);

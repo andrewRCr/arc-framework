@@ -114,7 +114,7 @@ writeFileSync("slow-started", "ready");
 const wait = setInterval(() => {
   if (existsSync("finish-slow")) clearInterval(wait);
 }, 10);
-setTimeout(() => process.exit(3), ${timeLimit("interim25s")}).unref();
+setTimeout(() => process.exit(3), ${timeLimit("derived29193ms")}).unref();
 `];
   const root = await createDeclaredCheckRepository({
     build: { command: build, gate: "merge" },
@@ -124,7 +124,7 @@ setTimeout(() => process.exit(3), ${timeLimit("interim25s")}).unref();
   const cli = startRunnerCli(root, {}, ["check", "gate", "merge", "--all", "--force"]);
   try {
     await waitForRunnerObservation(join(root, "slow-started"), cli);
-    await expect.poll(() => cli.diagnostics, { timeout: timeLimit("interim10s") }).toContain("Retry: arc check run build --all");
+    await expect.poll(() => cli.diagnostics, { timeout: timeLimit("derived12975ms") }).toContain("Retry: arc check run build --all");
     expect(cli.diagnostics).toContain("Build artifact lock refused: EROFS");
     expect(cli.diagnostics).not.toContain("Checks:");
     expect(cli.closed).toBe(false);

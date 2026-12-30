@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execa } from "execa";
 import { afterEach, expect, it, vi } from "vitest";
-import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 const reporter = fileURLToPath(new URL("../../src/lib/running-json-reporter.ts", import.meta.url));
@@ -38,7 +38,7 @@ it("keeps the finished files' results and names the rest when the run is killed"
   await running;
   expect(await report()).toMatchObject(partial);
   expect((await readdir(root)).filter((name) => name.endsWith(".partial"))).toEqual([]);
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("goes on after an update it could not write, and ends with a whole report", async () => {
   const { root, run, report } = await project({ "clears.test.mjs": `import { rmdirSync } from "node:fs";
@@ -49,7 +49,7 @@ it("goes on after an update it could not write, and ends with a whole report", a
   expect(exitCode, stderr).toBe(0);
   expect(`${stdout}${stderr}`).toContain("Could not update the running report.");
   expect(await report()).toMatchObject({ success: true, numTotalTests: 1, unfinishedFiles: [] });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("ends with every file's results and none unfinished, whether or not a file failed", async () => {
   const { run, report } = await project({
@@ -63,7 +63,7 @@ it("ends with every file's results and none unfinished, whether or not a file fa
   expect(testResults.map(({ name, status, message }) => [name.split("/").at(-1), status, message]).sort()).toEqual([
     ["broken.test.mjs", "failed", "never loads"], ["fails.test.mjs", "failed", ""], ["passes.test.mjs", "passed", ""],
   ]);
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("names only its own shard's files, and leaves none unfinished once they all ran", async () => {
   const { run, report } = await project({ "a.test.mjs": 'it("a", () => {});', "b.test.mjs": 'it("b", () => {});', "c.test.mjs": 'it("c", () => {});' });
@@ -75,7 +75,7 @@ it("names only its own shard's files, and leaves none unfinished once they all r
     ran.push(...testResults.map(({ name }) => name.split("/").at(-1) ?? name));
   }
   expect(ran.sort()).toEqual(["a.test.mjs", "b.test.mjs", "c.test.mjs"]);
-}, nestedRunLimit(timeLimit("interim90s")));
+}, timeLimit("derived221684ms"));
 
 it("names a file whose worker died partway, beside the results of the others", async () => {
   const { run, report } = await project({
@@ -86,4 +86,4 @@ it("names a file whose worker died partway, beside the results of the others", a
   expect((await run([], "forks")).exitCode).toBe(1);
   expect(await report()).toMatchObject({ unfinishedFiles: [expect.stringMatching(/dies\.test\.mjs$/u)],
     testResults: expect.arrayContaining([expect.objectContaining({ name: expect.stringMatching(/fine\.test\.mjs$/u), status: "passed" })]) });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));

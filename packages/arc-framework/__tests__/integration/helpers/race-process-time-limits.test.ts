@@ -44,7 +44,7 @@ it.each([false, true])("keeps an early race-worker failure (output held open: %s
     { exitCode: 7, stdout: "", stderr: "worker error" },
   ]);
   expect(performance.now() - started).toBeLessThan(4_000);
-}, timeLimit("interim10s"));
+}, timeLimit("derived12975ms"));
 
 it("reports a worker that failed before the barrier, not the time limit its slower peer met", async () => {
   launch.mockImplementationOnce((_file, _args, options) => spawn(process.execPath,
@@ -57,7 +57,7 @@ it("reports a worker that failed before the barrier, not the time limit its slow
   expect(error).toMatchObject({ message: expect.stringContaining("worker error") });
   expect(error).toMatchObject({ message: expect.not.stringMatching(/timed out/iu) });
   expect((error as Error).cause).toBeUndefined();
-}, timeLimit("interim10s"));
+}, timeLimit("derived12975ms"));
 
 it("reports a worker that could not start, not the time limit its slower peer met", async () => {
   const missing = resolve(import.meta.dirname, "missing-race-worker");
@@ -68,12 +68,12 @@ it("reports a worker that could not start, not the time limit its slower peer me
   const error = await expectedRejection(runRound([[], []], { readyTimeoutMs: unscaledTimeLimit(500) }));
   expect(error).toMatchObject({ message: expect.stringContaining("true-race worker 0 could not start before the barrier") });
   expect(error).toMatchObject({ message: expect.stringContaining(`spawn ${missing} ENOENT`) });
-}, timeLimit("interim10s"));
+}, timeLimit("derived12975ms"));
 
 it("rejects when the Git daemon cannot become ready before its limit", async () => {
   launchProgram("setInterval(() => {}, 1000)");
   await expect(readOnlyGitEndpoint(".")).rejects.toThrow(TestTimeLimitError);
-}, timeLimit("interim10s"));
+}, timeLimit("derived12975ms"));
 
 it.each([false, true])("keeps an early Git daemon exit (output held open: %s)", async (held) => {
   launchProgram(`${held ? holdOutput : ""} process.stderr.write("daemon diagnostic"); process.exitCode = 7;`);

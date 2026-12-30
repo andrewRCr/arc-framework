@@ -26,4 +26,4 @@ it("reads the entering owner's uncaptured commits beside a completed namesake", 
     identity: "test-user", archiveCadence: "manual" });
   expect(frame.active).toMatchObject({ subject: { kind: "work-unit", key: "demo", uid: owner.uid },
     context: { unclosedTaskCommits: { status: "available", commits: [{ sha }] } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

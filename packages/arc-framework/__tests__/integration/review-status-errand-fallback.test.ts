@@ -145,7 +145,7 @@ describe.each(["in-repo", "ref"] as const)("hosted Errand source fallback (%s)",
 
   it.for(["rate-limited", "transient-unavailable"] as const)(
     "submits the unchanged next-source action after %s without losing history or spending another pass",
-    { timeout: timeLimit("interim60s") },
+    { timeout: timeLimit("derived65685ms") },
     async (outcome, context) => {
       const { signal } = context;
       const trackDir = trackTestDirs(context);

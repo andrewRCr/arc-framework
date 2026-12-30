@@ -4,7 +4,7 @@ import { access, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
-import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
@@ -45,4 +45,4 @@ it("executes owned unit shard", () => {
     }
     expect(sawUnitShard).toBe(true);
   } finally { await removeGitBackedDir(fixture.root); }
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));

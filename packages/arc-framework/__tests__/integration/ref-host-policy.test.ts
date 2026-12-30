@@ -32,4 +32,4 @@ it.each([false, true].flatMap(primaryAtomic => [false, true].map(policyAtomic =>
   expect.soft(failure).toBeUndefined();
   expect.soft(result?.status).toBe("passed");
   expect((await fixture.exec("git", [`--git-dir=${policy}`, "for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout).toBe("");
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

@@ -83,4 +83,4 @@ it.each((["code", "backing"] as const).flatMap(source => ["stored", "logical"].m
   expect((await invokeStoreMigrate(["--to", h.to], h.ports)).status).toBe("ok");
   success(await h.store.pull());
   expect(success(await h.store.read({ reference: child })).content).toBe("Destination child.\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

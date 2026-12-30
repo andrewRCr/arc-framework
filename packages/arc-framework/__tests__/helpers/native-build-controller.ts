@@ -133,7 +133,7 @@ async function cleanupDetachedCompiler(packageRoot: string): Promise<void> {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "ESRCH") return;
     throw error;
   }
-  const deadline = Date.now() + timeLimit("interim3s");
+  const deadline = Date.now() + timeLimit("derived3845ms");
   while (true) {
     try { process.kill(pid, 0); }
     catch (error) {

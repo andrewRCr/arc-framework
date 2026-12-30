@@ -34,7 +34,7 @@ function selected(job: Job, event: string, outputs: Record<string, string>): boo
     inputs: {},
     github: { event_name: event },
     needs: { classify: { result: "success", outputs }, setup: { result: "success" }, build: { result: "success" } },
-  }, { timeout: timeLimit("interim1s") }));
+  }, { timeout: timeLimit("derived1140ms") }));
 }
 
 afterEach(async () => {

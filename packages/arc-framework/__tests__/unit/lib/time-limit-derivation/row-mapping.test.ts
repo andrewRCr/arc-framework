@@ -16,6 +16,7 @@ import { indexTestSources, type SourceIndexInput,
 import { readStops } from "../../../../src/lib/time-limit-derivation/stops.js";
 import { packageSourcePort, type TestSourcePort } from "../../../../src/lib/time-limit-derivation/test-sources.js";
 import { LOCATION_FIXTURES, readLocationReport, type LocationReport } from "../../../helpers/time-limit-locations.js";
+import { NESTED_HELPER_PATH, NESTED_HELPER_SOURCE } from "../../../helpers/time-limit-fixture-helpers.js";
 
 const packageRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const disk = packageSourcePort(packageRoot);
@@ -71,7 +72,8 @@ const sources: Readonly<Record<string, string>> = {
 
 const table: SourceIndexInput["table"] = {
   classes: { interim5s: 5000, interim10s: 10_000, interim15s: 15_000, interim20s: 20_000, interim30s: 30_000,
-    interim60s: 60_000, interim90s: 90_000 },
+    interim60s: 60_000, interim90s: 90_000,
+    derived5767ms: 5767, derived12975ms: 12_975, derived19462ms: 19_462, derived29193ms: 29_193, derived43790ms: 43_790 },
   factors: { linux: 1, win32: 1, darwin: 1 },
   wrappers: [
     { wrapper: "registerNow", module: fixture("register.ts"), declaration: "REGISTERED_LIMIT",
@@ -84,8 +86,9 @@ const table: SourceIndexInput["table"] = {
 };
 
 function sourcePort(reverse = false): TestSourcePort {
-  const paths = [...disk.list(LOCATION_FIXTURES), "__tests__/helpers/time-limit.ts", "__tests__/helpers/call-limit.ts"];
-  const files: Record<string, string> = { ...Object.fromEntries(paths.map(path => [path, disk.read(path) ?? ""])), ...sources };
+  const paths = [...disk.list(LOCATION_FIXTURES), "__tests__/helpers/time-limit.ts"];
+  const files: Record<string, string> = { ...Object.fromEntries(paths.map(path => [path, disk.read(path) ?? ""])),
+    [NESTED_HELPER_PATH]: NESTED_HELPER_SOURCE, ...sources };
   return {
     list: directory => {
       const listed = Object.keys(files).filter(path => path.startsWith(`${directory}/`));
@@ -255,7 +258,7 @@ describe("the locating run", () => {
     expect(declared(mapping.declarations, cases).filter(line => line.includes("same-line call")
       || line.includes("second on its line"))).toEqual([
       // a listed row of the file holds every declaration the file can reach
-      `cases.test.ts:8:32 case interim5s held: cases.test.ts:8:1 [same-line call]`,
+      `cases.test.ts:8:32 case derived5767ms held: cases.test.ts:8:1 [same-line call]`,
       expect.stringMatching(/^vitest\.config\.ts:\d+:16 default interim5s held: .*cases\.test\.ts:9:36 \[second on its line\]/u),
     ]);
   });
@@ -307,9 +310,9 @@ describe("the declaration a registration reaches", () => {
     const suites = fixture("suites.test.ts");
 
     expect(declared(mapping.declarations, suites)).toEqual([
-      `suites.test.ts:12:${where(suites, "timeLimit(\"interim30s\")").column} suite interim30s: suites.test.ts:13:5 [suite with a limit nested override inherits the override]`,
-      `suites.test.ts:15:4 suite interim15s: suites.test.ts:10:5 [suite with a limit nested without a limit inherits through the nested suite]; suites.test.ts:7:3 [suite with a limit inherits the suite limit]`,
-      `suites.test.ts:8:${where(suites, "timeLimit(\"interim20s\")").column} case interim20s: suites.test.ts:8:3 [suite with a limit declares its own]`,
+      `suites.test.ts:12:${where(suites, "timeLimit(\"derived43790ms\")").column} suite derived43790ms: suites.test.ts:13:5 [suite with a limit nested override inherits the override]`,
+      `suites.test.ts:15:4 suite derived19462ms: suites.test.ts:10:5 [suite with a limit nested without a limit inherits through the nested suite]; suites.test.ts:7:3 [suite with a limit inherits the suite limit]`,
+      `suites.test.ts:8:${where(suites, "timeLimit(\"derived29193ms\")").column} case derived29193ms: suites.test.ts:8:3 [suite with a limit declares its own]`,
       expect.stringMatching(/^vitest\.config\.ts:\d+:16 default interim5s held: /u),
     ]);
     const defaults = mapping.declarations.find(({ id }) => id === configDefault);
@@ -325,7 +328,7 @@ describe("the declaration a registration reaches", () => {
         "suites.test.ts:20:3 suite each 1 case in each suite, suite each 2 case in each suite",
       ]);
     expect(declared(mapping.declarations, fixture("wrapped.test.ts"))).toEqual([
-      `register.ts:6:${where(fixture("register.ts"), "timeLimit(").column} case interim10s held: wrapped.test.ts:4:1 [registered now]`,
+      `register.ts:6:${where(fixture("register.ts"), "timeLimit(").column} case derived12975ms held: wrapped.test.ts:4:1 [registered now]`,
     ]);
     expect(listedRows(mapping.listings, cases).filter(line => line.startsWith("source"))).toEqual([
       "source inheritance (function) cases.test.ts helper registered in a local function",

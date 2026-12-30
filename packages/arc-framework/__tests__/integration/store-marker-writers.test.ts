@@ -29,7 +29,7 @@ it.each(["start", "materialize"] as const)("%s binds the selected owner in a spa
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(await readWorktreeMarker(path)).toMatchObject({ kind: "present",
     marker: { spawnedByArc: true, createdFor: { kind: "work-unit", name: "example", uid } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["start", "materialize"] as const)("%s binds the selected owner in the entering checkout", async verb => {
   const { f, h, uid } = await fixture(verb);
@@ -37,7 +37,7 @@ it.each(["start", "materialize"] as const)("%s binds the selected owner in the e
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "present",
     marker: { spawnedByArc: false, createdFor: { kind: "work-unit", name: "example", uid } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("rename keeps the materialized owner's UID under its new name", async () => {
   const { f, h, uid } = await fixture("materialize");
@@ -49,4 +49,4 @@ it("rename keeps the materialized owner's UID under its new name", async () => {
   expect(renamed.exitCode ?? 0, renamed.stdout + renamed.stderr).toBe(0);
   expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "present",
     marker: { createdFor: { kind: "work-unit", name: "renamed", uid } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

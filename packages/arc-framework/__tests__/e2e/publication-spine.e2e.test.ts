@@ -442,7 +442,7 @@ it("takes an accepted singleton code fix from the performed response", async () 
   });
   expect(resolved).toMatchObject({ state: "owner-accepted", closure: { blockers: [],
     skippedCodeFixReads: [{ dispositionSetId, headSha: fixedHead, reason: "owner-accepted" }] } });
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 async function reachAtCapConvergence(root: string, store: boolean): Promise<{
   candidateId: string;
@@ -670,7 +670,7 @@ describe.each(ARMS)("the settle-to-submit window over a live base on $arm", ({ s
       status: "published",
       boundary,
     });
-  });
+  }, timeLimit("derived65685ms"));
 });
 
 describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }) => {
@@ -693,7 +693,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     expect(readResult(reviewed, 0)).toMatchObject({
       policy: { state: "ready", nextAction: "local-prepare", payload: { lane: "standard", sourceId: "delegated-agent" } },
     });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.runIf(!store).each([
     ["without origin", false],
@@ -832,7 +832,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       locus: "candidate-convergence-verification-pending",
       nextAction: { kind: "run-convergence-verification" },
     });
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 
   it.runIf(!store).each(["defer", "reject"] as const)(
     "converges a settled material %s at the unchanged head without another pass", async (disposition) => {
@@ -912,7 +912,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       expect(replay.exitCode, JSON.stringify(replay)).toBe(0);
       expect(JSON.parse(replay.stdout)).toMatchObject({ locus: "candidate-publish-ready", policy: null });
       expect((await reviewAccounting(repository, store)).completedPasses).toBe(1);
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 
   it.runIf(!store)("offers the findings response before approval and after the approved fix commit", async () => {
     repository = await createAtCapPublicationRepo(store);
@@ -951,7 +951,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       locus: "candidate-fix-pending",
       nextAction: { command: "arc review respond -", responseSource: source },
     });
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 
   it("settles the boundary at pre-publication and submits on the first call", async () => {
     repository = await createAttestableRepo(store);
@@ -1134,7 +1134,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     expect(committedReplay.exitCode, JSON.stringify(committedReplay)).toBe(0);
     expect(JSON.parse(committedReplay.stdout)).toMatchObject({ locus: "publication-pending" });
     expect(await reviewAccounting(repository, store)).toEqual(accountingAtCap);
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 
   it.runIf(!store)("reroutes changed reviewable content before spending another capped review", async () => {
     const copied = await copyConvergenceRepository(store);
@@ -1168,7 +1168,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       candidateId: pending.candidateId,
       postAttestContinuation: { reviewedHead: pending.reviewedHead },
     });
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 
   it.runIf(!store)("preserves advanced review authority when an unchanged Candidate is re-attested", async () => {
     repository = await createAttestableRepo(store);
@@ -1400,7 +1400,7 @@ describe("attest → pre-publication → publish over committed state", () => {
       "postAttestContinuation",
     );
     expect(await reviewAccounting(repository)).toEqual(accountingAtCap);
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 
   it("submits over a boundary an operational-only commit advanced the head past", async () => {
     repository = await createAttestableRepo();

@@ -40,4 +40,4 @@ it.each((["default", "separate"] as const).flatMap(layout => (["state", "carry",
   expect(success(await store.push(input)).publishes.every(row => row.status !== "failed")).toBe(true);
   success(await h.b.store.pull());
   expect(success(await h.b.store.read({ reference: carriedDocument })).content).toBe("Carried state.\n");
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

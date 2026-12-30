@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { readBuildQualification } from "../../src/lib/build-qualification.js";
 import { makeFocusedVitestFixture, runFocusedTestFixture } from "../helpers/focused-vitest-fixture.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
@@ -41,7 +40,7 @@ it("runs without owned runtime", () => {
   expect(result, result.stderr).toMatchObject({ code: 0 });
   expect(result.stdout).toContain("1 passed");
   await expectNoPreparation(fixture);
-}, nestedRunLimit(timeLimit("interim30s")));
+}, timeLimit("derived98527ms"));
 
 it.each([["unit/named.test.mjs", "integration", "e2e"]])(
   "shares one owned generation and reuses it for root targets %j", async (...tiers) => {
@@ -54,7 +53,7 @@ it("consumes the prepared native generation", async () => {
   await vi.waitFor(() => {
     const cpu = JSON.parse(readFileSync(${JSON.stringify(join(fixture.root, ".git/arc/test-suite/.local-heavy-tests.lock"))}, "utf8"));
     expect(cpu.metadata.tier).toBe("focused");
-  }, { timeout: ${timeLimit("interim1s")} });
+  }, { timeout: ${timeLimit("derived1140ms")} });
   expect(existsSync(${JSON.stringify(join(fixture.packageRoot, ".arc-build.lock"))})).toBe(true);
   const evidence = JSON.parse(readFileSync(${JSON.stringify(join(fixture.packageRoot, "dist/dev-build-stamp.json"))}, "utf8"));
   expect(inject("arcRuntimeBuild").generation).toBe(evidence.generation);
@@ -81,7 +80,7 @@ it("consumes the prepared native generation", async () => {
     for (const path of [join(fixture.packageRoot, ".arc-build.lock"), join(fixture.root, ".git/arc/test-suite/.local-heavy-tests.lock")]) {
       await expect(access(path)).rejects.toMatchObject({ code: "ENOENT" });
     }
-  }, nestedRunLimit(timeLimit("interim60s")),
+  }, timeLimit("derived147790ms"),
 );
 
 it("fails unmatched runtime case names after required preparation despite native empty-run permission", async () => {
@@ -92,7 +91,7 @@ it("fails unmatched runtime case names after required preparation despite native
   expect(result.stderr).not.toContain("No configured test specifications");
   expect(readBuildQualification(fixture.packageRoot, "runtimeMetafile").status).toBe("qualified");
   expect(await readFile(fixture.events, "utf8")).toContain('"stage":"integration:teardown"');
-}, nestedRunLimit(timeLimit("interim30s")));
+}, timeLimit("derived98527ms"));
 
 it("rejects a natively refined empty selection before ownership or preparation", async () => {
   const fixture = await makeFixture(true);
@@ -101,7 +100,7 @@ it("rejects a natively refined empty selection before ownership or preparation",
   await expectNoPreparation(fixture);
   expect(result.stderr).toContain("No configured test specifications");
   expect(await readFile(fixture.events, "utf8")).not.toContain("integration:setup");
-}, nestedRunLimit(timeLimit("interim30s")));
+}, timeLimit("derived98527ms"));
 
 it("retains initial operand eligibility when native cross-file only skips the heavy file", async () => {
   const fixture = await makeFixture(true);
@@ -112,4 +111,4 @@ it("retains initial operand eligibility when native cross-file only skips the he
   expect(result.stdout).toContain("ONLY-UNIT-RAN");
   expect(await readFile(fixture.events, "utf8")).not.toContain("integration:setup");
   await expectNoPreparation(fixture);
-}, nestedRunLimit(timeLimit("interim30s")));
+}, timeLimit("derived98527ms"));

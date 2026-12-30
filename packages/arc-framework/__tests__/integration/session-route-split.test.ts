@@ -42,7 +42,7 @@ const INTEGRATE = ".arc/system/workflows/arc/design-unit-lifecycle/integrate-des
 const LOOP = ".arc/system/workflows/arc/process-task-loop.md";
 const WORKFLOWS = [VERIFY, PREPARE, INTEGRATE, LOOP];
 // hosted Windows runs integration cases about six times slower than Linux, whose slowest case here takes about 4 s
-const caseLimit = timeLimit("interim60s");
+const caseLimit = timeLimit("derived65685ms");
 
 /** a task list whose implementation task and terminal verification task carry the given markers */
 function tasks(implementation: " " | "x", verification: " " | "x"): string {

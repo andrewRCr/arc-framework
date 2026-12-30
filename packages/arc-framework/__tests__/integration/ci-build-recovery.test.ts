@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { runBuildCommand } from "../../src/lib/build-command.js";
 import { readBuildQualification } from "../../src/lib/build-qualification.js";
-import { CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { CALL_LIMIT } from "../helpers/call-limit.js";
 import { downloadCiBuild, isolateCiInstallation, runCiPreflight } from "../helpers/ci-build-fixture.js";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
@@ -18,7 +18,7 @@ let producer: Awaited<ReturnType<typeof makeVitestRuntimeFixture>>;
 beforeAll(async () => {
   producer = await makeVitestRuntimeFixture();
   await runBuildCommand(producer.packageRoot, ["fast"]);
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 afterAll(async () => {
   // A setup that timed out before making the fixture leaves it unset.
   const fixture = producer as typeof producer | undefined;
@@ -49,7 +49,7 @@ it.each(["missing CLI", "malformed evidence", "CLI input", "manifest", "installa
       expect(await readFile(join(consumer.packageRoot, "dist/dev-build-stamp.json"), "utf8")).toBe(stamp);
       await expect(readFile(join(consumer.packageRoot, ".config-loads"))).rejects.toMatchObject({ code: "ENOENT" });
     } finally { await rm(consumer.root, { recursive: true, force: true }); }
-  }, timeLimit("interim60s"),
+  }, timeLimit("derived65685ms"),
 );
 
 it.each(["missing", "malformed", "empty"])("qualification requires installation repair for %s npm evidence", async (fault) => {
@@ -68,7 +68,7 @@ it.each(["missing", "malformed", "empty"])("qualification requires installation 
     await writeFile(installation.file, installation.original);
     expect(readBuildQualification(consumer.packageRoot, "runtimeMetafile").status).toBe("qualified");
   } finally { await rm(consumer.root, { recursive: true, force: true }); }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["missing CLI"])(
   "refuses %s without generation and resumes after local preflight", async (fault) => {
@@ -104,7 +104,7 @@ it.each(["missing CLI"])(
       expect(await readFile(join(consumer.packageRoot, ".config-loads"), "utf8")).toBe(loads);
       expect(readBuildQualification(consumer.packageRoot, "runtimeMetafile")).toEqual(qualification);
     } finally { await removeGitBackedDir(consumer.root); }
-  }, nestedRunLimit(timeLimit("interim120s")),
+  }, timeLimit("derived332526ms"),
 );
 
 it.each(["missing"])("requires installation repair for %s npm evidence before preflight can resume", async (fault) => {
@@ -131,7 +131,7 @@ it.each(["missing"])("requires installation repair for %s npm evidence before pr
     expect(await readFile(join(consumer.packageRoot, "dist/dev-build-stamp.json"), "utf8")).toBe(stamp);
     await expect(readFile(join(consumer.packageRoot, ".config-loads"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally { await removeGitBackedDir(consumer.root); }
-}, nestedRunLimit(timeLimit("interim150s")));
+}, timeLimit("derived498789ms"));
 
 it.skipIf(process.env.ARC_TEST_ALTERNATE_NODE === undefined)("repairs a real producer Node mismatch in the consuming runtime", async () => {
   const alternate = process.env.ARC_TEST_ALTERNATE_NODE;
@@ -160,4 +160,4 @@ it.skipIf(process.env.ARC_TEST_ALTERNATE_NODE === undefined)("repairs a real pro
   } finally {
     await removeGitBackedDirs([...(consumer === undefined ? [] : [consumer.root]), other.root]);
   }
-}, nestedRunLimit(timeLimit("interim150s")));
+}, timeLimit("derived498789ms"));

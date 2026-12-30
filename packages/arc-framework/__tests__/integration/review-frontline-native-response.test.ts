@@ -96,4 +96,4 @@ it("refuses to reduce, respond to or resolve over native frontline work on an Er
   expect(await publisher.list({ root: "review-gate", namespace: "in-flight" })).toEqual([]);
   expect(await publisher.list({ root: "review-gate", namespace: "outcomes" })).toEqual([]);
   expect(await publisher.list({ root: "review-gate", namespace: "evidence" })).toEqual([]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

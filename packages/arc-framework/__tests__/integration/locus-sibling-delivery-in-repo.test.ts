@@ -65,4 +65,4 @@ it("resolves an Integrating sibling's bound delivery from its own records while 
   const row = frame.roster.find(entry => !entry.checkout.primary);
   expect(row, JSON.stringify(frame)).toMatchObject({ kind: "work-unit", subject: { kind: "work-unit", key: WORK_UNIT },
     diagnostics: [], context: { kind: "resolved", sessionType: "integration" } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

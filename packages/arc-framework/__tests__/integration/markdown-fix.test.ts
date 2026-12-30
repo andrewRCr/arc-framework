@@ -168,7 +168,7 @@ it.each([{ explicit: false, platform: "win32" as const }, { explicit: true, plat
     expect(result.exitCode).not.toBe(0);
     for (const path of paths) expect(await readFile(join(root, path), "utf8")).not.toContain(". \n");
     expect(await readFile(join(root, ".arc/completed/untouched.md"), "utf8")).toBe(fixable);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
 it.each(["membership", "configuration", "budget"])("preflights the entire large corpus before writing on %s refusal", async refusal => {
   const paths = Array.from({ length: 100 }, (_, index) => `.arc/active/current/${index}-${"x".repeat(90)}.md`);
@@ -190,7 +190,7 @@ it.each(["membership", "configuration", "budget"])("preflights the entire large 
     } } })).rejects.toThrow(expected);
   await expect(readFile(join(root, "receipts.jsonl"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   for (const path of paths) expect(await readFile(join(root, path), "utf8")).toBe(fixable);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([{ projectedOnly: false }, { projectedOnly: true }])("runs empty Git contributions safely (projected-only=$projectedOnly)", async ({ projectedOnly }) => {
   const path = ".arc/active/current/only.md";

@@ -88,7 +88,7 @@ it("runs the probes that do not read the store while the pull is still running",
       const started = (await readGitTrace(traceFile)).some(event => event.event === "start" && event.argv?.includes("ls-remote"));
       if (!started) throw new Error("No remote read has started.");
       return true;
-    }, { timeout: timeLimit("interim10s"), interval: 50 }).catch(() => false);
+    }, { timeout: timeLimit("derived12975ms"), interval: 50 }).catch(() => false);
   };
   const output = await readSessionCli(f.root, status, { traceFile }).finally(() => { binding.afterPull = undefined; });
   expect(output.exitCode, output.stderr).toBe(0);

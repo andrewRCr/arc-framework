@@ -15,7 +15,7 @@ describe("loader bundle lint selection", () => {
     "__tests__/nested/control.bundled_0123456789abc.cjs",
   ])("ignores the disposable module %s", async (filename) => {
     expect(await eslint.isPathIgnored(resolve(packageRoot, filename))).toBe(true);
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
 
   it.each([
     "src/control.js",

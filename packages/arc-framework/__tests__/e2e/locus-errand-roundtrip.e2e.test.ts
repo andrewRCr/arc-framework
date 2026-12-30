@@ -157,7 +157,7 @@ describe("ordinary Errand promotion", () => {
         { command: ["git", "push", "-u", "origin", "HEAD"], reuseResolvedCwd: true },
         { args: ["errand", "leave", slug, "--state", "awaiting-merge", "--json"], reuseResolvedCwd: true },
       ], repository, {
-        timeout: timeLimit("interim90s"),
+        timeout: timeLimit("derived98527ms"),
         anchorShellPath: harness.executable,
         env: { PATH: hostHarness.PATH },
       });
@@ -176,7 +176,7 @@ describe("ordinary Errand promotion", () => {
       await git(repository, ["branch", "-D", branch]);
       await resetEditorDocumentsProvisioning(repository);
       const materialization = await runArcAnchoredSequence([["errand", "materialize", slug, "--json"]], repository, {
-        timeout: timeLimit("interim90s"), anchorShellPath: harness.executable,
+        timeout: timeLimit("derived98527ms"), anchorShellPath: harness.executable,
         env: { PATH: hostHarness.PATH },
       });
       expect(materialization.exitCode, materialization.stderr || materialization.stdout).toBe(0);
@@ -238,7 +238,7 @@ describe("ordinary Errand promotion", () => {
         },
         { args: ["errand", "leave", slug, "--state", "awaiting-merge", "--json"], reuseResolvedCwd: true },
       ], repository, {
-        timeout: timeLimit("interim90s"),
+        timeout: timeLimit("derived98527ms"),
         anchorShellPath: harness.executable,
         env: { PATH: hostHarness.PATH },
       });
@@ -285,7 +285,7 @@ describe("ordinary Errand promotion", () => {
         { args: ["errand", "leave", slug, "--state", "awaiting-merge", "--json"], reuseResolvedCwd: true },
         { args: ["errand", "open", slug, "--json"], cwd: repository },
       ], repository, {
-        timeout: timeLimit("interim90s"),
+        timeout: timeLimit("derived98527ms"),
         anchorShellPath: harness.executable,
         env: { PATH: hostHarness.PATH },
       });
@@ -334,7 +334,7 @@ describe("ordinary Errand promotion", () => {
             "--json"],
           cwdFromPreviousJson: "allocation.checkoutPath",
         },
-      ], repository, { timeout: timeLimit("interim60s"), anchorShellPath: harness.executable });
+      ], repository, { timeout: timeLimit("derived65685ms"), anchorShellPath: harness.executable });
 
       expect(sequence.exitCode, sequence.stderr || sequence.stdout).toBe(0);
       expect(sequence.results[0]).toMatchObject({
@@ -408,7 +408,7 @@ describe("ordinary Errand promotion over the in-repo store", () => {
             "--json"],
           reuseResolvedCwd: true,
         },
-      ], repository, { timeout: timeLimit("interim60s"), anchorShellPath: harness.executable });
+      ], repository, { timeout: timeLimit("derived65685ms"), anchorShellPath: harness.executable });
 
       expect(sequence.exitCode, sequence.stderr || sequence.stdout).toBe(0);
       expect(sequence.results[1]).toMatchObject({
@@ -474,7 +474,7 @@ describe("ordinary Errand promotion over the in-repo store", () => {
             "--json"],
           reuseResolvedCwd: true,
         },
-      ], repository, { timeout: timeLimit("interim60s"), anchorShellPath: harness.executable });
+      ], repository, { timeout: timeLimit("derived65685ms"), anchorShellPath: harness.executable });
 
       expect(sequence.exitCode).toBe(1);
       expect(sequence.results.at(-1)).toMatchObject({

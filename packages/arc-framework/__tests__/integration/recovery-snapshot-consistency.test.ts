@@ -79,7 +79,7 @@ it("retains the cursor's earlier state when tasks advance during the registered 
     expect(lifecycleSuccess(await h.store.version())).not.toBe(captured);
     expect(JSON.parse(await readFile(seedPath, "utf8")).stateVersion).toBeNull();
   } finally { stdout.mockRestore(); binding.store = null; process.chdir(originalCwd); process.exitCode = originalExit; }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 
 it.each([true, false])("preserves strict snapshot acquisition and named-history repair, repaired=%s", async repaired => {
@@ -105,7 +105,7 @@ it.each([true, false])("preserves strict snapshot acquisition and named-history 
   const frame = await retry.derivedLocusState!("test-user");
   expect(frame.entering).toMatchObject({ kind: "selected", row: { context: { taskCursor: resolveTaskListCursor(before) } } });
   expect(await retry.stateVersion("test-user")).toBe(lifecycleSuccess(await version()));
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 
 it.each([true, false])("uses the selected history port through recovery status, repaired=%s", async repaired => {
@@ -126,4 +126,4 @@ it.each([true, false])("uses the selected history port through recovery status, 
     if (repaired) expect(JSON.parse(output).derivedLocusState).toMatchObject({ ok: true });
     else expect(output).toContain("Status snapshot is unavailable");
   } finally { stdout.mockRestore(); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

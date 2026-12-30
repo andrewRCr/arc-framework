@@ -125,7 +125,7 @@ it.each((["manual", "with-integration"] as const).flatMap(cadence => scenarios.m
       const code = "work-unit-record-missing";
       expect(reader.entering).toMatchObject({ row: { diagnostics: expect.arrayContaining([expect.objectContaining({ code })]) } });
     }
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 function cleanupCommands(value: unknown): string[][] {
   if (Array.isArray(value)) return value.flatMap(cleanupCommands);

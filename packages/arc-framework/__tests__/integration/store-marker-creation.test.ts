@@ -39,7 +39,7 @@ it.each([false, true])("creation stamps its committed owner on the marker, here=
   const owner = await createdOwner(h);
   expect(await readWorktreeMarker(path)).toMatchObject({ kind: "present",
     marker: { spawnedByArc: !here, createdFor: { kind: "work-unit", name: owner.name, uid: owner.uid } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 function interruptedCreationStore(h: ReturnType<typeof createLifecycleHarness>, path: string, afterCommit: boolean) {
   let concurrent: Buffer | undefined;
@@ -79,7 +79,7 @@ it.each([false, true])("creation preserves a changed marker and the committed re
   expect(await readWorktreeMarker(path)).toMatchObject({ kind: "present", marker: { spawnedByArc: !here,
     createdAt: "2000-01-01T00:00:00.000Z", createdFor: { kind: "work-unit", name: "created", uid: owner.uid } } });
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["legacy", "before-batch", "after-batch", "before-batch-reused"] as const)(
   "refuses acting readers, warns in reports, and recovers %s unbound creation", async mode => {
@@ -134,4 +134,4 @@ it.each(["legacy", "before-batch", "after-batch", "before-batch-reused"] as cons
     expect(await readWorktreeMarker(path)).toMatchObject({ kind: "present", marker: { createdFor: { name: "created", uid: owner.uid } } });
     expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
     if (archived !== undefined) expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));

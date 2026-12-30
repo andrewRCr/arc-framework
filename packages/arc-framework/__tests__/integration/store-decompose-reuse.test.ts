@@ -33,4 +33,4 @@ it.each([false, true])("decomposes the live generation through its operand, form
   const stored = lifecycleSuccess(await f.store.read({ reference: recordReferences["work-item/cut-map"](f.live.reference.owner) }));
   expect(StoredCutMapSchema.parse(JSON.parse(stored.content)).map.machine.origin).toEqual(starter.machine.origin);
   expect(lifecycleSuccess(await f.store.read({ reference: draft.reference }))).toEqual(draft);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

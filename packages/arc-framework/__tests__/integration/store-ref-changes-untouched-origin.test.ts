@@ -36,4 +36,4 @@ it.each((["default", "separate"] as const).flatMap(layout => [false, true].map(w
   const result = await h.b.store.changes({ from, to: success(await h.b.store.version()) });
   expect(result, JSON.stringify(result)).toMatchObject({ status: "ok" });
   expect(success(result).map(entry => entry.reference.kind)).toEqual(["project-registry/counter"]);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

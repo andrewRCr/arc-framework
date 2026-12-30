@@ -74,13 +74,13 @@ function start(args: readonly string[], { reportFlags = false }: { reportFlags?:
 }
 
 /** Settle with a run's end, or with "still running" if it has not ended in time. */
-async function within(started: ReturnType<typeof start>, milliseconds: number = timeLimit("interim10s")) {
+async function within(started: ReturnType<typeof start>, milliseconds: number = timeLimit("derived12975ms")) {
   return await Promise.race([started.ended, delay(milliseconds).then(() => "still running" as const)]);
 }
 
 /** A run's end, failing the case if the run exceeds its finishing limit */
 async function finished(started: ReturnType<typeof start>) {
-  const finishLimit = timeLimit("interim45s");
+  const finishLimit = timeLimit("derived65685ms");
   const result = await within(started, finishLimit);
   if (result === "still running") throw new Error(`the command was still running after ${finishLimit / 1000} seconds`);
   return result;
@@ -124,7 +124,7 @@ beforeAll(async () => {
   await copyLiveDependencies(resolve(import.meta.dirname, "../.."), packageRoot, ["src/lib/dev-check.ts"]);
   await writeFile(join(packageRoot, "src/cli.ts"), runtime("first"));
   await expect(refreshDevBuildAfterAction(cli)).resolves.toEqual({ kind: "refreshed" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 // Cleanup runs here rather than in a case, because a case that times out never reaches its own cleanup.
 afterEach(async () => {
@@ -143,7 +143,7 @@ it("rebuilds a stale bundle and runs the command again with its input and exit s
   expect(result.stderr).toContain("info: rebuilding the stale arc dev build (");
   expect(result.stderr).not.toContain("Refusing");
   expect(checkDevBuildStaleness(createDevCheckDeps(cli))).toEqual({ kind: "fresh" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.skipIf(process.platform !== "linux")(
   "leaves the caller's standard descriptors in blocking mode after the re-run replaced the command",
@@ -157,7 +157,7 @@ it.skipIf(process.platform !== "linux")(
     const flags = /^modes:input (\d+) (\d+) (\d+)$/u.exec(result.stdout)?.slice(1);
     expect(flags?.map((value) => Number.parseInt(value, 8) & 0o4000)).toEqual([0, 0, 0]);
   },
-  timeLimit("interim60s"),
+  timeLimit("derived65685ms"),
 );
 
 describe.skipIf(process.platform === "win32")("signals", () => {
@@ -168,13 +168,13 @@ describe.skipIf(process.platform === "win32")("signals", () => {
     await writeFile(join(packageRoot, "src/cli.ts"), runtime(label));
     const waiting = start(["wait"]);
     run = waiting;
-    await expect.poll(waiting.stdout, { timeout: timeLimit("interim30s") }).toMatch(/\n$/u);
+    await expect.poll(waiting.stdout, { timeout: timeLimit("derived43790ms") }).toMatch(/\n$/u);
     // The rebuilt command replaced the stale one, keeping its process ID.
     expect(waiting.stdout()).toBe(`${label} ${String(waiting.child.pid)}\n`);
     send(waiting, signal, target);
     await expect(within(waiting)).resolves.toMatchObject({ code: null, signal,
       stdout: `${label} ${String(waiting.child.pid)}\n${signal} x1\n` });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each([
     ["SIGINT", "command"], ["SIGTERM", "command"], ["SIGINT", "group"],
@@ -186,13 +186,13 @@ describe.skipIf(process.platform === "win32")("signals", () => {
         const held = start(["0"]);
         run = held;
         held.child.stdin.end();
-        await expect.poll(held.stderr, { timeout: timeLimit("interim30s") }).toContain("Waiting for checkout artifacts held by a test hold");
+        await expect.poll(held.stderr, { timeout: timeLimit("derived43790ms") }).toContain("Waiting for checkout artifacts held by a test hold");
         send(held, signal, target);
         // The build shares the command's standard error, so the streams close only once the build has ended too.
         await expect(within(held)).resolves.toMatchObject({ code: null, signal, stdout: "" });
       });
       expect(await readFile(cli, "utf8")).toBe(prior);
-    }, timeLimit("interim60s"));
+    }, timeLimit("derived65685ms"));
 });
 
 it("refuses with the remedy and keeps the prior build when the rebuild fails", async () => {
@@ -205,4 +205,4 @@ it("refuses with the remedy and keeps the prior build when the rebuild fails", a
   expect(result.stderr).toContain("error: arc could not rebuild the dev build (the build exited with code 1).");
   expect(result.stderr).toContain("Refusing `arc marker` against stale dist; run `npm run build:fast`, then retry.");
   expect(await readFile(cli, "utf8")).toBe(prior);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

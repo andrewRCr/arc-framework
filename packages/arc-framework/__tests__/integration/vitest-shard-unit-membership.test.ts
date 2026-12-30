@@ -6,7 +6,6 @@ import { makeNativeShardFixture } from "../helpers/native-shard-fixture.js";
 import { captureNativeShardFixture, runCapturedNativeShards } from "../helpers/native-shard-capture.js";
 import { qualifyNativeShardMembership } from "../helpers/native-shard-qualification.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["unset", "empty", "available", "empty-file"] as const)(
@@ -41,5 +40,5 @@ it.each(["unset", "empty", "available", "empty-file"] as const)(
         }
       } finally { await captured.dispose(); }
     } finally { await removeGitBackedDir(fixture.root); }
-  }, nestedRunLimit(timeLimit("interim120s")),
+  }, timeLimit("derived332526ms"),
 );

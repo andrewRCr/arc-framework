@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { timeLimit } from "../helpers/time-limit.js";
 
-const ESLINT_CONFIG_LOAD_TIMEOUT = timeLimit("interim10s");
-const ESLINT_FOCUSED_LINT_TIMEOUT = timeLimit("interim30s");
+const ESLINT_CONFIG_LOAD_TIMEOUT = timeLimit("derived12975ms");
+const ESLINT_FOCUSED_LINT_TIMEOUT = timeLimit("derived43790ms");
 const packageRoot = resolve(import.meta.dirname, "../..");
 const eslint = new ESLint({ cwd: packageRoot });
 // The project's configuration, parsing the text it is given rather than the file on disk, which typescript-eslint

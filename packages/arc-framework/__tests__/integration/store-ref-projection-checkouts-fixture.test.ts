@@ -17,7 +17,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 // a hang guard only: these cases check what the fixture holds, not how fast it builds. each builds both templates
 // and copies twenty linked checkouts, which took up to 8 minutes a case on Windows and a minute on macOS.
-const FIXTURE_TIMEOUT_MS = process.platform === "win32" ? timeLimit("interim900s") : timeLimit("interim300s");
+const FIXTURE_TIMEOUT_MS = process.platform === "win32" ? timeLimit("derived1122275ms") : timeLimit("derived332526ms");
 const reducedCounts = {
   ...projectionLatencyCounts,
   backlog: 6, archived: 2, quarters: 2,

@@ -26,4 +26,4 @@ it("composes native delivery review targets without creating a lifecycle directo
   expect(result, JSON.stringify(result)).toMatchObject({ status: "composed", planId: h.plan.planId,
     targets: h.heads.map(head => ({ target: { kind: "delivery-member", headSha: head }, vehicle: { kind: "delivery-member", head } })) });
   await expect(access(join(h.cwd, ".arc/active"))).rejects.toMatchObject({ code: "ENOENT" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

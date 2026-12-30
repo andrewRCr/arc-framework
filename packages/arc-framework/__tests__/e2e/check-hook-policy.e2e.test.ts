@@ -42,7 +42,7 @@ it("skips a named hook check without recording and overrides a reusable pass", a
   expect(JSON.parse(skippedAgain.stdout).result.checks).toMatchObject([{ outcome: "skipped" }]);
   expect(await records(root)).toEqual(passes);
   expect(await readFile(join(root, "receipt.json"), "utf8")).toBe("run\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["project", "files"])("refuses partially staged %s inputs and resumes after whole-file staging or a named skip", async mode => {
   const root = await fixture(mode);
@@ -67,7 +67,7 @@ it.each(["project", "files"])("refuses partially staged %s inputs and resumes af
   expect(JSON.parse(skipped.stdout).result.checks).toMatchObject([{ outcome: "skipped" }]);
   expect(await records(root)).toEqual(passes);
   expect(await readFile(join(root, "receipt.json"), "utf8")).toBe("run\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([false, true])("reports unknown skip IDs without excluding checks, json=%s", async json => {
   const root = await fixture();
@@ -81,7 +81,7 @@ it.each([false, true])("reports unknown skip IDs without excluding checks, json=
     expect(result.stdout).toContain("Checks: 1 passed.");
   }
   expect(await readFile(join(root, "receipt.json"), "utf8")).toBe("run\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([
   ["increment"], ["segment"], ["gate", "commit"], ["gate", "push"], ["gate", "merge"],
@@ -93,7 +93,7 @@ it.each([
   expect(JSON.parse(result.stdout).result.checks).toMatchObject([{ id: "content", outcome: "passed" }]);
   expect(JSON.parse(result.stdout).result).not.toHaveProperty("ignoredSkips");
   expect(await readFile(join(root, "receipt.json"), "utf8")).toBe("run\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("permits other unstaged and untracked inputs while keeping the run unrecorded", async () => {
   const root = await fixture();
@@ -105,7 +105,7 @@ it("permits other unstaged and untracked inputs while keeping the run unrecorded
     divergent: ["src/deleted.ts", "src/untracked.ts"] }]);
   expect(await records(root)).toEqual([]);
   expect(await readFile(join(root, "receipt.json"), "utf8")).toBe("run\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("does not refuse partial inputs belonging only to a check excluded by CI policy", async () => {
   const root = await createDeclaredCheckRepository({
@@ -122,4 +122,4 @@ it("does not refuse partial inputs belonging only to a check excluded by CI poli
     { id: "content", outcome: "passed" }, { id: "ci", outcome: "not selected", reason: "CI-only check requires --ci" },
   ]);
   expect(await readFile(join(root, "receipt.json"), "utf8")).toBe("run\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -287,7 +287,7 @@ exec ${realGit} "$@"
     ], {
       cwd: fixtureRoot,
       env: { PATH },
-      timeout: timeLimit("interim2s"),
+      timeout: timeLimit("derived2563ms"),
     });
 
     expect(result.exitCode).toBe(0);

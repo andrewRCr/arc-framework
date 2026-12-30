@@ -152,4 +152,4 @@ it.each(["none", "state", "boundary"] as const)("recovers and replays native del
   expect((await readSubmissionBoundaryVersioned(cwd, name, { store: h.reference.store, owner: primary.reference.owner })).boundary).toEqual(boundary);
   expect(await git("rev-parse", "HEAD")).toBe(head);
   expect(await git("diff", "--cached", "--name-only")).toBe("");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

@@ -81,4 +81,4 @@ it("returns the capture and retires the failed claim after actual Git provisioni
   if (activeOwner.type !== "work-item" || activeOwner.uid === undefined) throw new Error("Expected the active Errand owner's UID");
   expect((await f.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe(`chore/${slug}-${activeOwner.uid.slice(0, 8)}`);
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

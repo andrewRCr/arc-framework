@@ -21,7 +21,7 @@ import { createExecaGitExec } from "../../../../src/lib/git/process-executor.js"
 import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
-const AVAILABILITY_TIMEOUT_MS = timeLimit("interim120s");
+const AVAILABILITY_TIMEOUT_MS = timeLimit("derived147790ms");
 const copy = ".arc/active/current/cohort-group.md";
 const peerPath = ".arc/active/in-flight/design-units/beta/meta-beta.md";
 const personalPath = ".arc/user/andrew/scratch/independent.md";

@@ -42,7 +42,7 @@ it("carries the invocation's elapsed time, and a replay on the same tree keeps i
   const replay = await run();
   expect(replay.elapsed).toMatchObject({ outcome: "reused", counted: false, identity: first.elapsed.identity,
     hostRun: { match: "skipped" } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("carries no elapsed time on another check form", async () => {
   const root = await createDeclaredCheckRepository({ lint: { command: passes, gate: "commit", inputs: ["src/**"] } });
@@ -50,7 +50,7 @@ it("carries no elapsed time on another check form", async () => {
   const result = await runArc(["check", "segment", "--json"], root);
   expect(result.exitCode, result.stdout + result.stderr).toBe(0);
   expect(JSON.parse(result.stdout).result).not.toHaveProperty("elapsed");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("joins by tree to a host run over a base the head contains, and to none over a base it does not", async () => {
   const root = await createDeclaredCheckRepository({ lint: { command: passes, gate: "commit", inputs: ["src/**"] } });
@@ -72,4 +72,4 @@ it("joins by tree to a host run over a base the head contains, and to none over 
   const runs = await observeHostRunTrees({ exec: makeGitExec(root), cwd: root, headSha: head,
     checks: [witness(5, from), witness(6, elsewhere)] });
   expect(runs.filter(run => run.tree.state === "head" && run.tree.oid === elapsed.tree).map(run => run.runId)).toEqual([5]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

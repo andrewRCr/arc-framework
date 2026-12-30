@@ -78,4 +78,4 @@ it("recovers copied cohort history at its descendant live ref after withdrawal o
   success(await h.store.pull({ history: [history] }));
   const restored = success(await h.store.read({ reference: cohort.reference }));
   expect(restored.content).toBe(document.content); expect(restored.placement).toBeUndefined();
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

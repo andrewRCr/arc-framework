@@ -24,7 +24,7 @@ async function cachedFiles(dir: string): Promise<string[]> {
 }
 
 async function version(entry: string, env: NodeJS.ProcessEnv): Promise<string> {
-  const { stdout } = await execFileWithTimeLimit(process.execPath, [entry, "--version"], { env, timeout: timeLimit("interim30s") });
+  const { stdout } = await execFileWithTimeLimit(process.execPath, [entry, "--version"], { env, timeout: timeLimit("derived43790ms") });
   return stdout.trim();
 }
 

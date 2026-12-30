@@ -16,7 +16,7 @@ const entryPaths = ["packages/arc-framework/src/scripts/lint-markdown-underwrap.
 const unrelatedImplementation = "packages/arc-framework/src/lib/store/read.ts";
 const good = `${"This well-wrapped prose explains the behavior in enough detail to reach the minimum width."}\nShort ending.\n`;
 const bad = "Short first line.\nThe next word would fit.\n";
-const repeatedIndexChecksTimeoutMs = timeLimit("interim60s");
+const repeatedIndexChecksTimeoutMs = timeLimit("derived65685ms");
 let sourcePaths: readonly string[];
 let root: string;
 let messages: string[];
@@ -372,7 +372,7 @@ describe("changed indexed Markdown under-wrap check", () => {
         })).rejects.toThrow();
       }
     }
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived98527ms"));
 
   it("selects only changed Markdown inputs even when a global package input changes", async () => {
     await write("guide.md", `${good}\nAn added paragraph.\n`);

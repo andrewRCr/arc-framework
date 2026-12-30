@@ -30,7 +30,7 @@ it("refreshes designation before first placement after a concurrent public role 
   await expect(h.a.ports.fs.lstat(join(h.a.root, ".git", "arc", "store"))).rejects.toMatchObject({ code: "ENOENT" });
   expect(success(await h.a.store.read({ reference: written.reference })).content).toBe(makeMetaFixture("alpha"));
   expect(success(await h.a.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 const provenance = { verb: "test-write", lifecycleAction: "test" };
 
 describe("commit serialization with layout moves", () => {

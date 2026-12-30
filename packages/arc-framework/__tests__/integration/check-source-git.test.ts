@@ -37,7 +37,7 @@ async function removeOriginal(...roots: string[]): Promise<void> {
   }
 }
 
-const LINK_CAPTURE_TIMEOUT = timeLimit("interim60s");
+const LINK_CAPTURE_TIMEOUT = timeLimit("derived65685ms");
 const sourceModes = ["worktree", "index", "commit"] as const;
 const linkSpellings = ["flat", "forward-slash", "backslash"] as const;
 

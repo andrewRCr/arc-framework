@@ -91,5 +91,5 @@ describe("lifecycle", () => {
     // the pristine to match the customized version.
     const postOutput = await runHealthCheck(tmpDir);
     expect(postOutput).toMatch(/\d+ modified/);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

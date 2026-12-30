@@ -31,7 +31,7 @@ it.each(directions)("finishes the move from $source to $destination with only it
   expect(success(await h.store.push()).states).toEqual([]);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout).toContain("Pending local state.");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it("keeps both receivers untouched until a follower restores the move, then re-copies unseen identity and history refs", async () => {
   const h = await switchFixture();
@@ -90,7 +90,7 @@ it("keeps both receivers untouched until a follower restores the move, then re-c
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(objectname)", historyRef ?? "missing-history"])).stdout.trim()).toBe(historyTip);
   for (const side of [h.a, h.b]) expect((await side.git(["for-each-ref", "--format=%(refname)", "refs/arc/history/"])).stdout).toBe("");
   expect(success(await follower.pull()).states).toEqual([]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("re-copies a prepared teammate write, new item, and archive that land after the switch", async () => {
   const h = await switchFixture();
@@ -122,7 +122,7 @@ it("re-copies a prepared teammate write, new item, and archive that land after t
   expect(success(await h.store.read({ reference: personal })).content).toBe("Teammate after copy.\n");
   expect(success(await h.store.read({ reference: created.reference })).content).toBe(makeMetaFixture("late-item"));
   expect(success(await h.store.read({ reference: ending.reference })).placement).toMatchObject({ kind: "completed", quarter: "2026-q4" });
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it("retries a delete lease lost to a prepared late push and carries that write in its next round", async () => {
   const h = await switchFixture(); success(await h.b.store.pull());
@@ -140,7 +140,7 @@ it("retries a delete lease lost to a prepared late push and carries that write i
   expect(success(await h.store.read({ reference: personal })).content).toBe("Won the delete lease.\n");
   expect(rounds).toBe(2);
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["listing", "delete"] as const)("retains a failed %s round and completes after native receiver repair", async fault => {
   const h = await switchFixture(), offline = join(h.a.root, "offline-source.git"), hook = join(h.origin, "hooks", "pre-receive");
@@ -164,7 +164,7 @@ it.each(["listing", "delete"] as const)("retains a failed %s round and completes
   expect((await invokeStoreMigrate([], h.ports)).status).toBe("ok");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   expect(success(await h.store.pull()).states).toEqual([]);
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it("retains a source listing whose gathering transaction fails after its rows and completes on retry", async () => {
   const h = await switchFixture();
@@ -194,7 +194,7 @@ it("retains a source listing whose gathering transaction fails after its rows an
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout.trim()).toBe("refs/arc/tmp/migrate/move");
   expect((await invokeStoreMigrate([], h.ports)).status).toBe("ok");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it("deletes through the recorded push URL after switching away from an upload-only fetch endpoint", async () => {
   const h = await switchFixture();
@@ -210,7 +210,7 @@ it("deletes through the recorded push URL after switching away from an upload-on
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
   expect(success(await h.store.pull()).states).toEqual([]);
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 describe.each([
   { source: "code", destination: "backing", boundaries: ["remote.copy", "remote.copied", "remote.forwarded", "layout.rename",
@@ -232,7 +232,7 @@ describe.each([
     if (landed) await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "merge-base", "--is-ancestor", landed, "refs/arc/project/registry"]);
     expect(success(await h.store.pull()).states).toEqual([]);
     expect(success(await h.store.push()).states).toEqual([]);
-  }, timeLimit("interim45s"));
+  }, timeLimit("derived65685ms"));
 });
 
 it("finishes a recorded remote move before applying a setting and retains the completed move report", async () => {
@@ -247,7 +247,7 @@ it("finishes a recorded remote move before applying a setting and retains the co
   expect(applied.result.report?.refs).toContainEqual(expect.objectContaining({ ref: "refs/arc/project/registry", action: "delete" }));
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   expect(success(await h.store.pull()).states).toEqual([]);
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it("keeps a destination reopen live rather than copying the old history namespace back", async () => {
   const h = await switchFixture();
@@ -271,7 +271,7 @@ it("keeps a destination reopen live rather than copying the old history namespac
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", live, history])).stdout.trim()).toBe(live);
   success(await h.store.pull());
   expect(success(await h.store.read({ reference: created.reference })).placement).toEqual({ kind: "active" });
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it("merges a re-copy onto a changed destination, retries its lease, and preserves advisory notices", async () => {
   const h = await switchFixture(); success(await h.b.store.pull());
@@ -309,7 +309,7 @@ it("merges a re-copy onto a changed destination, retries its lease, and preserve
   for (const [reference, content] of [[source, "Source re-copy.\n"], [destination, "Destination since copy.\n"], [raced, "Raced the re-copy.\n"]] as const)
     expect(success(await h.store.read({ reference })).content).toBe(content);
   for (const rule of ["copy.one", "copy.two"]) expect(moved.result.notices).toContainEqual({ condition: expect.stringContaining(rule), remedy: { text: "Review the combined state." } });
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it("keeps the mover's end published after source acquisition when it syncs before the delete round", async () => {
   const h = await switchFixture();
@@ -342,7 +342,7 @@ it("keeps the mover's end published after source acquisition when it syncs befor
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", live, history])).stdout.trim()).toBe(history);
   success(await h.store.pull());
   expect(success(await h.store.read({ reference: created.reference })).placement).toMatchObject({ kind: "completed", quarter: "2026-q4" });
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it("retains the source when corrupt metadata prevents a complete re-copy and resumes after forward repair", async () => {
   const h = await switchFixture(), ref = "refs/arc/user/andrew/personal";
@@ -369,7 +369,7 @@ it("retains the source when corrupt metadata prevents a complete re-copy and res
   expect((await invokeStoreMigrate([], h.ports)).status).toBe("ok");
   await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "merge-base", "--is-ancestor", broken, ref]);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it("cleans a pre-existing project destination in one accepted atomic source deletion", async () => {
   const h = await switchFixture(); success(await h.b.store.pull());
@@ -389,7 +389,7 @@ it("cleans a pre-existing project destination in one accepted atomic source dele
   expect(deletions).toHaveLength(1);
   expect(deletions[0]?.map(row => row[2]).sort()).toEqual(["refs/arc/project/registry", "refs/arc/user/andrew/personal"]);
   expect(deletions[0]?.every(row => /^0+$/u.test(row[1] ?? ""))).toBe(true);
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it("resumes its own forwarding with the original copied heads before re-copying a late source push", async () => {
   const h = await switchFixture(); success(await h.b.store.pull());
@@ -410,4 +410,4 @@ it("resumes its own forwarding with the original copied heads before re-copying 
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   success(await h.store.pull());
   expect(success(await h.store.read({ reference: personal })).content).toBe("Landed while the mover was interrupted.\n");
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));

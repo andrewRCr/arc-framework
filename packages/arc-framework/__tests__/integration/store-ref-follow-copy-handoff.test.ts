@@ -16,7 +16,7 @@ let restore: Awaited<ReturnType<typeof prepareLateFollowFixture>>;
 
 beforeAll(async () => {
   restore = await prepareLateFollowFixture();
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 const cases = (["push", "read", "off"] as const).flatMap(answer =>
   (["original", "changed", "withdrawn"] as const).flatMap(source =>
@@ -24,7 +24,7 @@ const cases = (["push", "read", "off"] as const).flatMap(answer =>
       .map(boundary => ({ answer, source, boundary }))));
 
 it.for(cases.map((testCase, index) => ({ ...testCase, buildFixture: index === 0 })))(
-  "hands a $boundary old copy to a fresh $answer answer after the source is $source", { timeout: timeLimit("interim30s") }, async ({ answer, source, boundary, buildFixture }, { expect }) => {
+  "hands a $boundary old copy to a fresh $answer answer after the source is $source", { timeout: timeLimit("derived65685ms") }, async ({ answer, source, boundary, buildFixture }, { expect }) => {
   const h = await (buildFixture ? lateFollowFixture() : restore()), original = h.follower.ports, root = h.follower.root;
   const registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
   const advisory = { condition: "Inspect the follower's combined documents.", remedy: { text: "Save their combined text." } };

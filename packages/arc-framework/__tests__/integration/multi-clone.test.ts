@@ -254,7 +254,7 @@ describe("errand-ref cross-clone sync regression", () => {
     } finally {
       await harness.cleanup();
     }
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it.each([
     { json: true, mode: "JSON" },
@@ -345,7 +345,7 @@ describe("errand-ref cross-clone sync regression", () => {
       process.exitCode = originalExitCode;
       await harness.cleanup();
     }
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("degrades gracefully when the remote is unavailable", async () => {
     const harness = await setupMultiClone();

@@ -24,8 +24,8 @@ import { timeLimit } from "../helpers/time-limit.js";
 const oid = "a".repeat(40);
 const checkpoint = `checkpoint-v1:${oid}:sha256:${"b".repeat(64)}`;
 // each refusal took under a second on a shared Linux runner; the limits allow more than ten times that
-const cliLimit = process.platform === "win32" ? timeLimit("interim60s") : timeLimit("interim20s");
-const tableLimit = process.platform === "win32" ? timeLimit("interim1800s") : timeLimit("interim900s");
+const cliLimit = process.platform === "win32" ? timeLimit("derived65685ms") : timeLimit("derived29193ms");
+const tableLimit = process.platform === "win32" ? timeLimit("derived2525117ms") : timeLimit("derived1122275ms");
 
 function envelope(id: string): z.ZodType {
   const envelopes = new Map<string, z.ZodType>();

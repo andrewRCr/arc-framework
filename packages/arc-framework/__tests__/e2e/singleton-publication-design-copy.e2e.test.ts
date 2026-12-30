@@ -29,7 +29,7 @@ const repository = "owner/repo";
 const copyPath = resolveWorkUnitSpecExportPath(slug);
 const spec = "# Copied unit\n\nThe reviewed design.\n";
 // hosted Windows runs these about six times slower than Linux, whose slowest case takes about 9 s
-const testTimeout = timeLimit("interim240s");
+const testTimeout = timeLimit("derived332526ms");
 
 async function singleton(tracking: "absent" | "none" | "specs", layered = false) {
   const cwd = await createTempRepo("arc-singleton-copy-");

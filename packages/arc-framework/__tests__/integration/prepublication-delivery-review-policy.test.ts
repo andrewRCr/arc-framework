@@ -33,7 +33,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 const WORK_UNIT = "example";
 const TOP_BRANCH = "topic/example";
 const PROJECT_ID = "123e4567-e89b-42d3-a456-426614174099";
-const DELIVERY_TEST_TIMEOUT = timeLimit("interim30s");
+const DELIVERY_TEST_TIMEOUT = timeLimit("derived43790ms");
 const HOSTED_FIRST = ["codex-pr", "delegated-agent"];
 const WHOLE_TARGET = { standard: { scopeMode: "whole-target" } } as const;
 

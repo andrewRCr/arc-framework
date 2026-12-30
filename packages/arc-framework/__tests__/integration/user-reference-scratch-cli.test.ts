@@ -55,7 +55,7 @@ it("plans without writes, then replaces an empty destination from CLI-parsed --a
     process.chdir(originalCwd);
     process.exitCode = originalExit;
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("executes primary session scratch actions while preserving linked scratch", async () => {
   const cwd = await createTempRepo(), linked = join(cwd, "linked");
@@ -99,7 +99,7 @@ it("executes primary session scratch actions while preserving linked scratch", a
     expect(lifecycleSuccess(await h.store.version())).toBe(stateVersion);
     expect((await exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
   } finally { binding.store = null; stdout.mockRestore(); process.chdir(originalCwd); process.exitCode = originalExit; }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("applies registered managed-target repairs to the Store while preserving session prose and code history", async () => {
   const { OwnerIdentitySchema, recordReferences } = await import("../../src/lib/store/identity.js");
@@ -139,4 +139,4 @@ it("applies registered managed-target repairs to the Store while preserving sess
     await expect(readFile(join(cwd, ".arc/user/andrew/INBOX.USER.md"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
     expect((await exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
   } finally { binding.store = null; stdout.mockRestore(); process.chdir(originalCwd); process.exitCode = originalExit; }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

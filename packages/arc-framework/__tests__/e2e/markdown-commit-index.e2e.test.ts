@@ -11,8 +11,8 @@ import { MARKDOWN_SELECTION } from "../../src/lib/markdown/selection.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 // Leave the closure checks time to finish and Git time to return their verdict.
-const MARKDOWN_COMMIT_TIMEOUT_MS = timeLimit("interim60s");
-const MARKDOWN_CASE_TIMEOUT_MS = timeLimit("interim90s");
+const MARKDOWN_COMMIT_TIMEOUT_MS = timeLimit("derived65685ms");
+const MARKDOWN_CASE_TIMEOUT_MS = timeLimit("derived98527ms");
 const roots: string[] = [];
 const sourceRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const unrelatedImplementation = "packages/arc-framework/src/lib/store/read.ts";

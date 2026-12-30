@@ -195,7 +195,7 @@ describe.each((["default", "separate"] as const).flatMap(layout =>
     const scope = h.a.gitDir ? [`--git-dir=${h.a.gitDir}`] : [];
     expect(Buffer.from((await h.a.ports.rawExec([...scope, "cat-file", "blob", badOid])).stdout).toString()).toBe(badBytes);
     expect(success(await h.a.store.read({ reference: b.reference })).content).toBeTruthy();
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 });
 
 it.each(["default", "separate"] as const)("holds malformed original metadata before restoring a metadata-free contribution in %s", async layout => {
@@ -228,4 +228,4 @@ it.each(["default", "separate"] as const)("holds malformed original metadata bef
   const oid = bad.blobs.get(home.metadataPath);
   if (!oid) throw new Error("Expected retained malformed original metadata");
   expect(Buffer.from((await h.a.ports.rawExec([...scope, "cat-file", "blob", oid])).stdout).toString()).toBe(badBytes);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

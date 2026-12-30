@@ -23,7 +23,7 @@ describe.each(["default", "separate"] as const)("literal leading Unicode prose i
     expect(await h.b.store.read({ reference })).toMatchObject({ status: "ok", result: { content: "\uFEFFONE\nmiddle\nTHREE\n", conflicts: [] } });
     success(await h.b.store.push()); success(await h.a.store.pull());
     expect(await h.a.store.read({ reference })).toMatchObject({ status: "ok", result: { content: "\uFEFFONE\nmiddle\nTHREE\n", conflicts: [] } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("preserves outside prose when withdrawing only locally returned entries", async () => {
     const h = await refSyncFixture(layout);
@@ -52,7 +52,7 @@ describe.each(["default", "separate"] as const)("literal leading Unicode prose i
     const pulled = success(await h.a.store.pull());
     expect(pulled.pulls.flatMap(pull => pull.notices)).toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
     expect(await h.a.store.read({ reference })).toMatchObject({ status: "ok", result: { content: empty + unrelated } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each(["current", "saved", "history", "changes"] as const)("retains the first prose codepoint in %s", async mode => {
     const f = await createRefFixture({}, layout), reference = f.reference("personal/document");

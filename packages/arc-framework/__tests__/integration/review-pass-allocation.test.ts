@@ -26,8 +26,8 @@ import { readReviewStatusPassFailure } from "../../src/scripts/review-gate/statu
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
-const COMPETING_ADMISSION_CASE_TIMEOUT = timeLimit("interim30s");
-const COMPETING_ADMISSION_WINDOW = timeLimit("interim300ms");
+const COMPETING_ADMISSION_CASE_TIMEOUT = timeLimit("derived43790ms");
+const COMPETING_ADMISSION_WINDOW = timeLimit("derived338ms");
 
 const project = "123e4567-e89b-42d3-a456-426614174099";
 const target = createHostedHandleFixture({ repositoryId: project }).admission.reviewTarget;
@@ -55,7 +55,7 @@ it("allocates after pending attempts attached to an earlier Candidate of the own
     consumedPass: false, local: { ...local, effectiveCoverage: null }, now: older.endedAt });
   expect(allocateFreshReviewPass(await ports.inFlight.readReviewPassClaims()))
     .toEqual({ logicalPass: 7, retryGeneration: 0 });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("allocates after a hosted reservation even before it publishes a pending attempt", async () => {
   const { owner, ports, publisher } = await ownerWithReviews();
@@ -67,7 +67,7 @@ it("allocates after a hosted reservation even before it publishes a pending atte
     oldAdmissionAbsent: async () => false, oldPassCompleted: async () => false })).toBe("reserved");
   expect(allocateFreshReviewPass(await ports.inFlight.readReviewPassClaims()))
     .toEqual({ logicalPass: 9, retryGeneration: 0 });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses fresh allocation until the owner's outcome listing is complete", async () => {
   const { owner, ports, publisher } = await ownerWithReviews();
@@ -80,7 +80,7 @@ it("refuses fresh allocation until the owner's outcome listing is complete", asy
   await expect(inFlight.readReviewPassClaims()).rejects.toThrow("Restore the owner's outcome listing");
   readable = true;
   expect(allocateFreshReviewPass(await inFlight.readReviewPassClaims())).toEqual({ logicalPass: 7, retryGeneration: 0 });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("uses the owner allocator to admit a prepared fresh hosted look after an older failure", async () => {
   const { ports } = await ownerWithReviews();
@@ -97,7 +97,7 @@ it("uses the owner allocator to admit a prepared fresh hosted look after an olde
     authorizeCapacity: async () => {}, now: "2026-12-16T18:00:00Z" };
   expect(await recordHostedRequestAdmission(ports.inFlight, prepared))
     .toMatchObject({ state: "admitted", admission: { logicalPass: 2 } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("consumes a count-relative approved-fix decision at the owner's allocated logical pass", async () => {
   const fixture = await createNativeConditionalLocalFixture();
@@ -131,7 +131,7 @@ it("consumes a count-relative approved-fix decision at the owner's allocated log
   await completeConditionalLocal(h, prepared.state, "clean");
   expect((await f.input.outcomes.read(prepared.state.operationId))?.value)
     .toMatchObject({ logicalPass: 7, admittedBy: reviewDecisionKey(h.decision.value), outcome: "clean" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reports the launched hosted failure on logical pass two while zero passes have completed", async () => {
   const { harness, owner, ports } = await ownerWithReviews();
@@ -153,7 +153,7 @@ it("reports the launched hosted failure on logical pass two while zero passes ha
   expect(await readReviewStatusPassFailure({ ...harness.native, workItem: owner, operationStore: ports.inFlight,
     repositoryId: project, lineage: admission.lineage, headSha: target.headSha, route: { kind: "work-unit", workUnitId: owner.name } }))
     .toMatchObject({ state: "blocked", reason: "source-attempt-terminal", detail: expect.stringContaining("logical pass 2") });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses a prepared hosted admission while an earlier Candidate's local request holds the lane", async () => {
   const { ports } = await ownerWithReviews();
@@ -176,7 +176,7 @@ it("refuses a prepared hosted admission while an earlier Candidate's local reque
   await ports.outcomes.create(running);
   expect(await recordHostedRequestAdmission(ports.inFlight, prepared))
     .toMatchObject({ state: "admitted", admission: { logicalPass: 7 } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("serializes two prepared hosted admissions across Candidate lineages of one owner", async () => {
   const { harness, owner } = await ownerWithReviews();

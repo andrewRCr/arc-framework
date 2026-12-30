@@ -11,7 +11,7 @@ import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, commitAll, createTempRepo, git, runArcNoTty } from "./helpers.js";
 
-const SEQUENCE_TIMEOUT_MS = timeLimit("interim90s");
+const SEQUENCE_TIMEOUT_MS = timeLimit("derived98527ms");
 
 async function runSuccessfully(cwd: string, ...args: string[]): Promise<string> {
   const result = await runArcNoTty(args, cwd, { env: { FORCE_COLOR: undefined } });

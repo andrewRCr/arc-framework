@@ -24,8 +24,8 @@ import { seedLocalReviewLaunch } from "./store/review-launch.js";
 import { timeLimit } from "./time-limit.js";
 
 // hosted Windows runs these about six times slower than Linux, whose slowest case takes 16 s
-export const scenarioTimeout = timeLimit("interim300s");
-export const adoptionTimeout = timeLimit("interim360s");
+export const scenarioTimeout = timeLimit("derived332526ms");
+export const adoptionTimeout = timeLimit("derived498789ms");
 export const reviewedPath = "change.ts";
 export const reviewRequest = { ...localPrepareRequest(), routingFacts: { ...localPrepareRequest().routingFacts, reviewRisk: "sensitive" } };
 export const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
@@ -87,7 +87,7 @@ export async function errand(withPriorReview = true, candidateHistory?: "absent"
   }
   const guard = candidateHistory === undefined ? undefined : await watchCandidate(join(primary, ".git"));
   const cli = async (args: string[], stdin?: unknown, extraEnv?: NodeJS.ProcessEnv) => {
-    const options = { timeout: timeLimit("interim25s"), env: { ...host.env, ...extraEnv, ...guard?.env } };
+    const options = { timeout: timeLimit("derived29193ms"), env: { ...host.env, ...extraEnv, ...guard?.env } };
     const result = await (stdin === undefined ? runArc(args, cwd, options)
       : runArcWithStdin(args, cwd, `${JSON.stringify(stdin)}\n`, options));
     return guard ? guard.check(args, result) : result;

@@ -62,7 +62,7 @@ it.each(["default", "separate"] as const)("restores an object lost at the lineag
   }
   expect(success(await store.pull()).pulls.flatMap(outcome => outcome.notices))
     .toContainEqual(expect.objectContaining({ kind: "end-withdrawn", item: h.subject.reference.owner }));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["unrelated", "present-object", "canceled"] as const)("preserves %s lineage log failures and permits a healthy retry", async kind => {
   const h = await competingEnds("default"), tip = (await h.a.git(["rev-parse", registry])).stdout.trim();
@@ -81,4 +81,4 @@ it.each(["unrelated", "present-object", "canceled"] as const)("preserves %s line
   fail = false;
   expect(success(await store.pull()).pulls.flatMap(outcome => outcome.notices))
     .toContainEqual(expect.objectContaining({ kind: "end-withdrawn", item: h.subject.reference.owner }));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

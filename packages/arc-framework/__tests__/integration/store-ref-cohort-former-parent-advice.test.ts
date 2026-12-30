@@ -70,5 +70,5 @@ describe.each(["close", "remove", "archive"] as const)("%s advice over a former 
     if (operation === "remove") expect(await f.store.read({ reference: renamed }))
       .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     else expect(success(await f.store.read({ reference: renamed })).placement?.kind).toBe("completed");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

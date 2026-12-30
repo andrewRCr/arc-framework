@@ -553,7 +553,7 @@ describe("arc wu reconcile on the store", () => {
     expect(await f.read()).toMatchObject({ fields: { dependsOn: ["successor"] } });
     expect(await git(f.repo, ["diff", "--cached", "--name-only"])).toBe("");
     expect(await git(f.repo, ["status", "--porcelain"])).toBe("");
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("surfaces a pending session reconcile without writing", async (context) => {
     const f = await storeFixture(context);
@@ -567,7 +567,7 @@ describe("arc wu reconcile on the store", () => {
     });
     expect(await f.read()).toEqual(before);
     expect(await git(f.repo, ["status", "--porcelain"])).toBe("");
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("refuses to write a work unit the checkout does not hold", async (context) => {
     const f = await storeFixture(context);
@@ -586,7 +586,7 @@ describe("arc wu reconcile on the store", () => {
     expect(await f.read()).toEqual(before);
     expect(await f.read(successor)).toEqual(successorBefore);
     expect(await git(f.repo, ["diff", "--cached", "--name-only"])).toBe("");
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("keeps a clean reconcile silent without minting a locus record", async (context) => {
     const f = await storeFixture(context, { dependsOn: [] });
@@ -611,7 +611,7 @@ describe("arc wu reconcile on the store", () => {
     await expect(readdir(lociRoot)).rejects.toMatchObject({ code: "ENOENT" });
     expect(await f.read()).toEqual(before);
     expect(await git(f.repo, ["rev-parse", "HEAD"])).toBe(beforeHead);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("rewrites a reference in the work unit's spec record through the shared command", async (context) => {
     const f = await storeFixture(context, { dependsOn: [],
@@ -643,7 +643,7 @@ describe("arc wu reconcile on the store", () => {
     expect(JSON.parse(applied.stdout)).toMatchObject({ status: "applied", stagedPaths: [] });
     expect(await f.read(spec)).toMatchObject({ content: "See `spec-successor.md`; origin remains narrative context.\n" });
     expect(await git(f.repo, ["diff", "--cached", "--name-only"])).toBe("");
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("keeps advisory-only apply pending and visible in human output", async (context) => {
     const f = await storeFixture(context, { dependsOn: [],
@@ -669,5 +669,5 @@ describe("arc wu reconcile on the store", () => {
     expect(human.exitCode).toBe(0);
     expect(human.stdout + human.stderr).toMatch(/Pending reconcile[\s\S]*1 advisory finding/u);
     expect(await f.read(notes)).toEqual(before);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 });

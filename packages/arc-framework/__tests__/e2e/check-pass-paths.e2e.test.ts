@@ -39,7 +39,7 @@ it("runs once with no arguments, however many inputs changed", async () => {
   expect(result.exitCode, result.stderr).toBe(0);
   expect(JSON.parse(result.stdout).result.checks).toMatchObject([{ id: "content", outcome: "passed" }]);
   expect(await invocations(root)).toEqual([[]]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("is not selected when none of its inputs changed, even when named", async () => {
   const root = await contentCheckRepository();
@@ -48,7 +48,7 @@ it("is not selected when none of its inputs changed, even when named", async () 
   expect(JSON.parse(result.stdout).result.checks)
     .toMatchObject([{ id: "content", outcome: "not selected", reason: "inputs unchanged" }]);
   await expect(readFile(join(root, "receipt.json"), "utf8")).rejects.toThrow();
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("is selected by a deleted input alone", async () => {
   const root = await contentCheckRepository();
@@ -58,4 +58,4 @@ it("is selected by a deleted input alone", async () => {
   expect(result.exitCode, result.stderr).toBe(0);
   expect(JSON.parse(result.stdout).result.checks).toMatchObject([{ id: "content", outcome: "passed" }]);
   expect(await invocations(root)).toEqual([[]]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

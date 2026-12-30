@@ -11,7 +11,7 @@ import { cleanupTempDir, createTempRepo, git, runArc, runArcAnchored, type RunRe
 import { readStoreRecord, seedStore } from "./store/seed-store.js";
 import { timeLimit } from "./time-limit.js";
 
-export const ERRAND_TIMEOUT_MS = timeLimit("interim90s");
+export const ERRAND_TIMEOUT_MS = timeLimit("derived98527ms");
 const identity = SlugSchema.parse("test-user");
 const person = OwnerIdentitySchema.parse({ type: "person", name: identity });
 export const personalInbox = recordReferences["personal/inbox"](person);

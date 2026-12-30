@@ -282,7 +282,7 @@ interface ProposalPayload {
   };
 }
 
-const SUBPROCESS_HEAVY_TIMEOUT = timeLimit("interim120s");
+const SUBPROCESS_HEAVY_TIMEOUT = timeLimit("derived147790ms");
 
 /** A closed task list the store holds; the store refuses a list without the canonical task headings. */
 const CLOSED_TASKS = "# Task List: Example\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verification complete**\n";
@@ -1668,7 +1668,7 @@ function registerReviewBearingIntegration(it: typeof vitestIt): void {
         mergePinned: () => Promise.reject(new Error("unexpected merge")),
       },
     ))).resolves.toMatchObject({ state: "invalidated", reason: "checkpoint-missing" });
-  });
+  }, timeLimit("derived65685ms"));
   });
 }
 
@@ -1805,7 +1805,7 @@ function registerRoutedReviewObligation(it: typeof vitestIt): void {
       headRef: "feat/example",
       headSha: approvedHead,
     }, 42)).resolves.toMatchObject({ state: "blocked" });
-  });
+  }, timeLimit("derived65685ms"));
   });
 }
 

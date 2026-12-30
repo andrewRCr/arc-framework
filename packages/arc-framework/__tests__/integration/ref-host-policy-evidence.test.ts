@@ -45,4 +45,4 @@ it.each([...hostProofFaults, "unrelated-hook", "unrelated-policy-diagnostic", "r
   expect((await fixture.exec("git", ["ls-remote", fixture.remote, "refs/heads/main"])).stdout).toContain(
     (await fixture.exec("git", ["rev-parse", "HEAD"])).stdout.trim());
   for (const [ref, tip] of owned) await fixture.exec("git", ["push", `--force-with-lease=${ref}:${tip}`, fixture.remote, `:${ref}`]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

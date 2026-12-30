@@ -45,6 +45,7 @@ import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -260,7 +261,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
     expect(changedReplay.exitCode, changedReplay.stdout + changedReplay.stderr).toBe(1);
     expect(changedReplay.stdout + changedReplay.stderr).toMatch(/retirement evidence mismatch/iu);
     expect(await pathExists(worktree!)).toBe(true);
-  });
+  }, timeLimit("derived65685ms"));
 
   it("partial-protection planning relocation preserves receipt-free teardown authority", async () => {
     const origin = `${repo}-origin.git`;
@@ -291,7 +292,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
     } finally {
       await removeGitBackedDir(origin);
     }
-  });
+  }, timeLimit("derived65685ms"));
 
   // -------------------------------------------------------------------------
   // arc abandon (CLI) — remove artifacts in-verb, defer teardown out-of-band
@@ -328,7 +329,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
     expect(teardown.stdout + teardown.stderr).toMatch(/retirement evidence is missing/iu);
     expect(await branchExists(repo, branch)).toBe(true);
     expect(await pathExists(sessionNotes)).toBe(true);
-  });
+  }, timeLimit("derived65685ms"));
 
   it.each(["commit", "discard"] as const)("abandon names staged paths and retries after %s repair", async (repair) => {
     await scaffoldStartedWu(repo, "mono", "in-place");
@@ -367,7 +368,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
       if (repair === "commit") expect(await readFile(join(repo, path), "utf8")).toBe("unrelated change\n");
       else expect(await pathExists(join(repo, path))).toBe(false);
     }
-  });
+  }, timeLimit("derived65685ms"));
 
   it("arc abandon refuses a started work unit outside its recorded source branch", async () => {
     const { worktree } = await scaffoldStartedWu(repo, "mono", "linked");

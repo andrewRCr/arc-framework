@@ -3,7 +3,7 @@ import { describe, it } from "vitest";
 import { timeLimit } from "../../helpers/time-limit.js";
 
 /** the limit every case these helpers register takes */
-export const REGISTERED_LIMIT = timeLimit("interim10s");
+export const REGISTERED_LIMIT = timeLimit("derived12975ms");
 
 /** register one case at once, while the test file's call is on the stack */
 export function registerNow(name: string): void {

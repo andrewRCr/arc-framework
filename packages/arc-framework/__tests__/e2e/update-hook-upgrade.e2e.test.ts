@@ -61,7 +61,7 @@ it.each(managers)("upgrades generated %s entries and names the rewritten configu
     expect(summaryText(update.stdout + update.stderr)).toContain(summaryText("Run pre-commit install"));
   }
   expect(summaryText(update.stdout + update.stderr)).toContain(summaryText(path));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(managers.flatMap(manager => ["linux", "xterm-256color"].map(term => ({ manager, term }))))(
   "preserves a custom $manager entry and reports its wrapped path under $term", async ({ manager, term }) => {
@@ -80,7 +80,7 @@ it.each(managers.flatMap(manager => ["linux", "xterm-256color"].map(term => ({ m
   expect(await readFile(path, "utf8")).toBe(content);
   expect(summaryText(output)).toContain(path.replace(/\s/gu, ""));
   expect(summaryText(update.stdout + update.stderr)).toContain(summaryText("arc-pre-push is not a recognized generated entry"));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["husky", "no manager"])("leaves an install with %s unaffected by hook upgrades", async manager => {
   const root = await createTempRepo("arc-update-hooks-");
@@ -99,7 +99,7 @@ it.each(["husky", "no manager"])("leaves an install with %s unaffected by hook u
   if (manager === "husky") expect(await readFile(huskyPath, "utf8")).toBe(custom);
   expect(summaryText(update.stdout + update.stderr)).not.toContain(summaryText("Hook configurations upgraded"));
   expect(summaryText(update.stdout + update.stderr)).not.toContain(summaryText("Hook upgrade warnings"));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(managers)("reports malformed %s configuration, completes file updates, and retries after repair", async manager => {
   const { root, path, config } = await installed(manager);
@@ -120,7 +120,7 @@ it.each(managers)("reports malformed %s configuration, completes file updates, a
   expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
   expect(summaryText(repaired.stdout + repaired.stderr)).not.toContain(summaryText("Hook upgrade warnings"));
   expect(yaml.load(await readFile(path, "utf8"))).toEqual(config);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("preserves retired check sources and proposes inactive checks while upgrading hooks in the same update", async () => {
   const { root, path, config } = await installed("lefthook");
@@ -183,4 +183,4 @@ it("preserves retired check sources and proposes inactive checks while upgrading
   expect(output).toContain(summaryText("Inspect the security dashboard."));
   expect(output).toContain(summaryText(path));
   expect((yaml.load(await readFile(path, "utf8")) as Config)["pre-push"]!.commands["arc-pre-push"]!.use_stdin).toBe(true);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

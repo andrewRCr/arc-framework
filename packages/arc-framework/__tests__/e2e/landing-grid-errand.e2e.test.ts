@@ -16,7 +16,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 
 // the cells took 4 to 19 s on Linux runners; hosted Windows runs these about six times slower, and the limit still
 // leaves room beyond that
-const testTimeout = timeLimit("interim240s");
+const testTimeout = timeLimit("derived332526ms");
 
 /** the read's values, where the evaluator returns each local result in turn and the launch takes no criteria */
 function reads(f: ErrandFixture, d: ErrandSession, local: ("clean" | "findings")[],

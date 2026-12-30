@@ -20,7 +20,7 @@ it("cancels an indefinitely queued public builder and qualifies a fresh retry", 
       let entered!: () => void;
       const waiting = new Promise<void>((resolve) => { entered = resolve; });
       const execution = execFileWithTimeLimit(process.execPath, ["--import", "tsx", script, "fast"],
-        { cwd: fixture.packageRoot, timeout: timeLimit("interim30s") });
+        { cwd: fixture.packageRoot, timeout: timeLimit("derived43790ms") });
       const { child } = execution;
       const done = execution.then(() => false, (error: unknown) => {
         rethrowTestTimeLimit(error);
@@ -37,7 +37,7 @@ it("cancels an indefinitely queued public builder and qualifies a fresh retry", 
         expect(child.kill("SIGINT")).toBe(true);
         let timeout: ReturnType<typeof setTimeout> | undefined;
         const stopped = await Promise.race([done.then((failed) => failed ? "cancelled" : "completed"),
-          new Promise<string>((resolve) => { timeout = setTimeout(() => resolve("still waiting"), timeLimit("interim3s")); })]);
+          new Promise<string>((resolve) => { timeout = setTimeout(() => resolve("still waiting"), timeLimit("derived3845ms")); })]);
         clearTimeout(timeout);
         expect(stopped).toBe("cancelled");
         expect(await readFile(join(fixture.packageRoot, "dist/cli.js"), "utf8")).toContain("previous-live-runtime");
@@ -50,10 +50,10 @@ it("cancels an indefinitely queued public builder and qualifies a fresh retry", 
       }
     });
     const retry = await execaWithTimeLimit(process.execPath, ["--import", "tsx", script, "fast"],
-      { cwd: fixture.packageRoot, reject: false, timeout: timeLimit("interim30s") });
+      { cwd: fixture.packageRoot, reject: false, timeout: timeLimit("derived43790ms") });
     expect(retry.exitCode, retry.stderr).toBe(0);
     expect(readBuildQualification(fixture.packageRoot, "runtimeMetafile").status).toBe("qualified");
     expect(await readFile(join(fixture.packageRoot, "dist/cli.js"), "utf8")).toContain("new-native-runtime");
     await expect(readFile(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally { await removeGitBackedDir(fixture.root); }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -63,4 +63,4 @@ it.each(["write", "archive", "abandon"] as const)("reconciles the mover's abando
     }
     expect(moved.result.notices).toContainEqual(expect.objectContaining({ condition: expect.stringMatching(/withdraw/iu) }));
   }
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));

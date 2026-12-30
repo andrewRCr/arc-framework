@@ -93,7 +93,7 @@ it("refuses selection for completed singletons from a free primary and retains e
       remedy: { text: "Name the Candidate the design unit holds, then retry." } });
   expect(await resolveCandidateMutationGeneration(store, "example", "unowned", held[0]!)).toEqual(first);
   expect(await resolveCandidateMutationGeneration(store, "example", "unowned", held[1]!)).toEqual(second);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("reads from a free primary the bound completed generation's Candidate beside another completed work unit's, and "
   + "never a live namesake's", async () => {
@@ -120,4 +120,4 @@ it("reads from a free primary the bound completed generation's Candidate beside 
 
   expect(await read(ended, endedRecord)).toEqual({ workUnit: "example", record: endedRecord });
   expect(await read(live, liveRecord)).toBeNull();
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

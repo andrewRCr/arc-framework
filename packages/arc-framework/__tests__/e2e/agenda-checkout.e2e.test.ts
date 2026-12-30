@@ -62,5 +62,5 @@ describe("agenda checkout-only entry", () => {
       assertSessionInitAgenda(control);
       expect(control.steps).toContainEqual(expect.objectContaining({ type: "read", path: ".arc/active/current/meta-demo.md" }));
     }
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 });

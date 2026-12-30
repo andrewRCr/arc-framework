@@ -484,7 +484,7 @@ it.runIf(onStore())("runs singleton gates and honors checks and host refusal wit
     .toMatchObject({ state: "blocked", reason: "host-refused" });
   expect(await runMerge(fixture, checkpointHandle, { ...veto, ARC_TEST_CHECK_BUCKET: "fail" }))
     .toMatchObject({ state: "invalidated", reason: "checks-failed" });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it.runIf(onStore())("discloses accepted risk from readiness through a singleton merge", async () => {
   const fixture = await publishedAtLanding({ acceptedStop: true });
@@ -500,14 +500,14 @@ it.runIf(onStore())("discloses accepted risk from readiness through a singleton 
   const { checkpointHandle } = checkpoint.payload as { checkpointHandle: string };
   await advanceFor(fixture, "disjoint");
   expect(await runMerge(fixture, checkpointHandle)).toMatchObject({ state: "merged", payload: { acceptedRisk } });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it.runIf(onStore())("prints the accepted risk when publishing in human mode", async () => {
   const fixture = await publishedAtLanding({ acceptedStop: true, humanPublication: true });
   expect(fixture.publication).toMatch(/accepted review risk.*Accept publication risk\./isu);
   expect(fixture.publication).toMatch(/later hosted findings.*outside this review.*another complete pass/isu);
   expect(fixture.publication).not.toMatch(/clean review/iu);
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it.runIf(onStore())("rechecks an unfinished criteria look at checkpoint and again after merge approval", async () => {
   const fixture = await publishedAtLanding();
@@ -534,7 +534,7 @@ it.runIf(onStore())("rechecks an unfinished criteria look at checkpoint and agai
   void artifacts; void codeHead;
   expect(await invoke(["adversarial", "record"], { ...criteria, workUnit: WORK_UNIT, launchId })).toMatchObject({ state: "recorded" });
   expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged" });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 /**
  * Take the continuation a refusal recommends, exactly as it names it.
@@ -591,7 +591,7 @@ it.runIf(onStore())("guards checkpoint, publication and approved merge replay ag
   const replay = await runArc(merge, repository, { env: { ...env, GIT_REPLACE_REF_BASE: "" } });
   expect(replay.stdout).toContain("Unset GIT_REPLACE_REF_BASE");
   expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged" });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 describe("the window between a minted handle and the merge that consumes it", () => {
   it.runIf(onStore())("asks for the base deletion at the approved head and keeps its handle", async () => {
@@ -614,7 +614,7 @@ describe("the window between a minted handle and the merge that consumes it", ()
       reason: "review-closure-open", coordinates: { observedBaseOid: deletion },
       payload: { closure: { comparison: { kind: "difference" } } },
     });
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 
   it.each(["current", "lagging"] as const)(
     "merges the approved head after a path-disjoint advance under a %s host test merge", async (testMerge) => {
@@ -635,7 +635,7 @@ describe("the window between a minted handle and the merge that consumes it", ()
       // ruling out a host that reports `merged` without being asked to merge, not proving what the base carries.
       expect(await git(fixture.repository, ["--git-dir", remote, "rev-parse", "refs/heads/main"]))
         .not.toBe(baseBefore);
-    }, timeLimit("interim60s"),
+    }, timeLimit("derived65685ms"),
   );
 });
 
@@ -730,7 +730,7 @@ describe("the checkpoint's own base read", () => {
       state: "ready",
       nextAction: "request-approval",
     });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 describe("the checkpoint's base read under a bound delivery plan", () => {
@@ -747,7 +747,7 @@ describe("the checkpoint's base read under a bound delivery plan", () => {
       nextAction: "request-approval",
       payload: { mergeMethod: { stackPosition: "top" } },
     });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("refuses a conflicting advance even under a bound delivery plan", async () => {
     const paths = movementPaths("overlapping-substantive", WORK_UNIT);
@@ -890,7 +890,7 @@ describe("the archive that follows the merge under the default cadence", () => {
       expect(await readLanding(fixture, "dependent")).toEqual({ state: "shipped", shipped: true, landed: true });
       // the archive keeps the landing link, so replaying the merge still confirms the same landing, and names no archive again
       expect(await runMerge(fixture, handle)).toMatchObject({ ...landed, nextAction: "complete" });
-    }, timeLimit("interim120s"));
+    }, timeLimit("derived147790ms"));
 });
 
 describe.runIf(onStore())("the checkpoint's own base merge for a singleton", () => {
@@ -938,7 +938,7 @@ describe.runIf(onStore())("the checkpoint's own base merge for a singleton", () 
     expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged" });
     expect((await readFile(calls, "utf8")).split("\n").filter(call => call === "pr checks"), "the merge reads the checks once")
       .toHaveLength(1);
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 });
 
 /** create an archived publication whose base merge advances the head past its boundary */
@@ -1007,7 +1007,7 @@ it.runIf(onStore())("upgrades a previously published version-two boundary throug
   const refreshed = await runJson(fixture, argv.slice(1));
   expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ schemaVersion: 3, locus: "publication-claimed" });
   expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 describe("a shipped singleton whose publication an overlapping base merge left stale", () => {
   it("refreshes the published head through the checkpoint continuation, then merges", async () => {
@@ -1017,7 +1017,7 @@ describe("a shipped singleton whose publication an overlapping base merge left s
     expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ schemaVersion: 3, locus: "publication-claimed" });
     expect(await git(fixture.repository, ["status", "--porcelain"])).toBe("");
     expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("recomposes readiness after unrelated staged work becomes a new committed head", async () => {
     const { fixture, stale } = await shippedAfterOverlappingMerge();
@@ -1034,5 +1034,5 @@ describe("a shipped singleton whose publication an overlapping base merge left s
     expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ schemaVersion: 3, locus: "publication-claimed" });
     await markAgain(fixture);
     expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 });

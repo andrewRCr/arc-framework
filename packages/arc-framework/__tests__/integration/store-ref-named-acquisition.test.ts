@@ -25,7 +25,7 @@ it.each(["default", "separate"] as const)("revalidates a named archive selection
     const commands = events.filter(({ event }) => event === "start");
     expect(commands).toHaveLength(2);
   } finally { vi.unstubAllEnvs(); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["default", "separate"] as const)("refuses a missing cached sibling directory and continues after repair (%s)", async layout => {
   const f = await createRefReadFixture();
@@ -56,4 +56,4 @@ it.each(["default", "separate"] as const)("refuses a missing cached sibling dire
   } });
   await writeFile(path, bytes);
   expect(success(await f.store.read({ reference }))).toEqual(expected);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

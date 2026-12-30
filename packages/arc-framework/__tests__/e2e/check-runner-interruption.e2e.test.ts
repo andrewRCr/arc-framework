@@ -44,7 +44,7 @@ it.runIf(process.platform !== "win32")("cancels preparation by plan UUID on a te
     await waitForRunnerObservation(join(machine.home, "closed"));
     await registerRunnerFixtureSources(directories, join(machine.home, "source"));
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.runIf(process.platform !== "win32")("cancels a ready context and drains its resistant child before releasing captured inputs", async () => {
   const machine = await createRunnerMachineHome(directories, [process.execPath]);
@@ -85,7 +85,7 @@ setInterval(()=>{if(fs.existsSync(${JSON.stringify(gate)})){process.stdout.write
     await waitForRunnerObservation(join(machine.home, "closed"));
     await registerRunnerFixtureSources(directories, join(machine.home, "source"));
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.runIf(process.platform !== "win32")("terminates only the local adapter on a second interrupt and reports retained preparation", async () => {
   const machine = await createRunnerMachineHome(directories, [process.execPath]);
@@ -123,7 +123,7 @@ it.runIf(process.platform !== "win32")("terminates only the local adapter on a s
     await waitForRunnerObservation(join(machine.home, "closed"));
     await registerRunnerFixtureSources(directories, join(machine.home, "source"));
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.runIf(process.platform !== "win32")("settles and releases captured inputs when its terminal closes", async () => {
   const machine = await createRunnerMachineHome(directories, [process.execPath]);
@@ -155,7 +155,7 @@ it.runIf(process.platform !== "win32")("settles and releases captured inputs whe
     await waitForRunnerObservation(join(machine.home, "closed"));
     await registerRunnerFixtureSources(directories, join(machine.home, "source"));
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.runIf(process.platform !== "win32")("exits on a third interrupt while an adapter resists termination, naming its retained plan", async () => {
   const machine = await createRunnerMachineHome(directories, [process.execPath]);
@@ -198,4 +198,4 @@ setInterval(()=>undefined,1000);`);
     await appendFile(join(machine.home, "source"), "");
     await registerRunnerFixtureSources(directories, join(machine.home, "source"));
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

@@ -95,7 +95,7 @@ async function canceledWithin(pending: Promise<unknown>, controller: AbortContro
   controller.abort();
   const result = await Promise.race([
     pending.then(() => ({ kind: "completed" }), (error: unknown) => error),
-    delay(timeLimit("interim900ms")).then(() => ({ kind: "still-running" })),
+    delay(timeLimit("derived1140ms")).then(() => ({ kind: "still-running" })),
   ]);
   expect(result).toMatchObject({ kind: "canceled", isCanceled: true });
   expect(performance.now() - started).toBeLessThan(1_000);
@@ -188,7 +188,7 @@ async function settlesWithUnconfirmedDescendants(pending: Promise<unknown>, cont
   const started = performance.now();
   controller.abort();
   const outcome = await Promise.race([pending.catch((error: unknown) => error),
-    delay(timeLimit("interim2500ms")).then(() => ({ kind: "still-running" }))]);
+    delay(timeLimit("derived2563ms")).then(() => ({ kind: "still-running" }))]);
   expect(outcome).toMatchObject({ kind: "canceled", isCanceled: true, descendantsUnconfirmed: true });
   expect(performance.now() - started).toBeLessThan(2_500);
 }
@@ -338,7 +338,7 @@ describe("Git cancellation after direct-child exit", () => {
       await stopChildren();
       await pending.catch(() => undefined);
     }
-  }, timeLimit("interim20s"));
+  }, timeLimit("derived29193ms"));
 });
 
 describe("Git cancellation utility settlement", () => {
@@ -379,7 +379,7 @@ describe("Git cancellation utility settlement", () => {
       await stopChildren();
       await pending.catch(() => undefined);
     }
-  }, timeLimit("interim20s"));
+  }, timeLimit("derived29193ms"));
 
   it.skipIf(process.platform === "win32").each([false, true])("reopens the same batch scope after utility pipes inherited=%s", async inherited => {
     const root = await repository(), utility = await unsettledProcessUtility(root, inherited);
@@ -390,7 +390,7 @@ describe("Git cancellation utility settlement", () => {
       await Promise.resolve();
       controller.abort();
       const outcome = await Promise.race([pending.catch((error: unknown) => error),
-        delay(timeLimit("interim2500ms")).then(() => ({ kind: "still-running" }))]);
+        delay(timeLimit("derived2563ms")).then(() => ({ kind: "still-running" }))]);
       expect(outcome).toMatchObject({ kind: "canceled", isCanceled: true });
       const pids = await utility.pids();
       expect(pids.length).toBeGreaterThanOrEqual(2);
@@ -405,7 +405,7 @@ describe("Git cancellation utility settlement", () => {
       await pending.catch(() => undefined);
       await scope.close();
     }
-  }, timeLimit("interim20s"));
+  }, timeLimit("derived29193ms"));
 });
 
 

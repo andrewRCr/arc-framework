@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { readBuildQualification } from "../../src/lib/build-qualification.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
@@ -36,5 +35,5 @@ it.each([{ CI: "1" }])(
       const reused = readBuildQualification(fixture.packageRoot, "runtimeMetafile");
       expect(reused.status === "qualified" && reused.evidence.generation).toBe(qualification.evidence.generation);
     } finally { await removeGitBackedDir(fixture.root); }
-  }, nestedRunLimit(timeLimit("interim60s")),
+  }, timeLimit("derived147790ms"),
 );

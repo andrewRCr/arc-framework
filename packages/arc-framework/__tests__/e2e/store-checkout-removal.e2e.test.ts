@@ -22,8 +22,8 @@ import { readWorktreeMarker, writeWorktreeMarker } from "../../src/lib/git/workt
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 
 const execFileAsync = promisify(execFile);
-const CHECKOUT_CASE_TIMEOUT_MS = timeLimit("interim90s");
-const CHECKOUT_COMMAND_TIMEOUT_MS = timeLimit("interim90s");
+const CHECKOUT_CASE_TIMEOUT_MS = timeLimit("derived98527ms");
+const CHECKOUT_COMMAND_TIMEOUT_MS = timeLimit("derived98527ms");
 
 async function git(cwd: string, args: string[]): Promise<string> {
   return (await execFileAsync("git", args, { cwd })).stdout.trim();

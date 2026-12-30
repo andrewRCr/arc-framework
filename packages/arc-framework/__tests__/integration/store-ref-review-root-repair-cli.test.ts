@@ -55,7 +55,7 @@ it.each(["default", "separate"] as const)("discovers, previews, and applies nati
   expect(ReviewRootRepairResultSchema.parse(JSON.parse(wrongName.stdout))).toMatchObject({ status: "refused",
     refusal: { code: "identity-mismatch", class: "recoverable" } });
   expect(await readFile(legacyPath, "utf8")).toBe("unreadable legacy approval");
-}, timeLimit("interim180s"));
+}, timeLimit("derived221684ms"));
 
 it("refuses to preview a frontline producer and leaves both approved roots in the store", async () => {
   const f = await competingReviewRoots("default", "frontline");
@@ -66,4 +66,4 @@ it("refuses to preview a frontline producer and leaves both approved roots in th
   expect(ReviewRootRepairResultSchema.parse(JSON.parse(result.stdout))).toMatchObject({ status: "refused",
     refusal: { code: "record-malformed", remedy: new FrontlineReviewWorkError("unit").remedy } });
   expect(result.exitCode).toBe(1);
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));

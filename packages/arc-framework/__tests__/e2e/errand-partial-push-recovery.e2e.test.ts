@@ -96,4 +96,4 @@ it("retains an unpublished partial Errand through a red baseline gate and closes
     settlement: { kind: "capture", disposition: "removed" } });
   expect(await readWorktreeMarker(cwd)).toEqual({ kind: "absent" });
   expect(await inbox()).not.toContain(title);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

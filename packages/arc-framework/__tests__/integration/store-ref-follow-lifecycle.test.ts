@@ -72,7 +72,7 @@ it.each(["write", "archive", "abandon"] as const)("follows over the mover's aban
   } else expect(success(await follower.store.read({ reference: lineage })).content).toBe(publishedLineage);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   expect((await invokeStoreMigrate([], h.ports)).status).toBe("ok");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["mover", "follower"] as const)("keeps the %s's local reopen and deletes copied history at its next push", async side => {
   const h = await switchFixture();
@@ -97,4 +97,4 @@ it.each(["mover", "follower"] as const)("keeps the %s's local reopen and deletes
   success(await publishing.push());
   expect(success(await publishing.read({ reference: created.reference })).placement).toMatchObject({ kind: "active" });
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", live, history])).stdout.trim()).toBe(live);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

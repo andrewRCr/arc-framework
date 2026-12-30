@@ -40,4 +40,4 @@ it.each(["esm", "cjs"] as const)("keeps %s loader output out of directory lint b
     expect(loaded.mod.marker).toBe(1);
     expect((await eslint.lintFiles(["src/"])).map(({ filePath }) => filePath).sort()).toEqual(expectedFiles);
   }
-}, timeLimit("interim10s"));
+}, timeLimit("derived12975ms"));

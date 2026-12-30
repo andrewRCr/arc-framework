@@ -18,7 +18,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 const execFileAsync = promisify(execFile);
 // the cases took 2 to 14 s on Linux runners; hosted Windows runs these about six times slower, and the limit still
 // leaves twice that
-const testTimeout = timeLimit("interim240s");
+const testTimeout = timeLimit("derived332526ms");
 
 /** reword one criterion of the unit's task list in the store, as an edit after its walk */
 async function rewordCriterion(f: Fixture, from: string, to: string): Promise<void> {

@@ -35,7 +35,7 @@ it("requires complete-pass approval at the ceiling while admitting the member fi
   expect(await statusThroughHandler(harness, correctedTarget)).toMatchObject({
     state: "approval-required", nextAction: "obtain-ceiling-override",
   });
-}, timeLimit("interim180s"));
+}, timeLimit("derived221684ms"));
 
 it("keeps a clean member fix check open until complete review and excludes a later plain commit from delta checks", async () => {
   const { harness, correctedTarget, local } = await createFixedLocalMemberReview(4);
@@ -72,7 +72,7 @@ it("keeps a clean member fix check open until complete review and excludes a lat
   if (published.status !== "ok") throw new Error("expected the plain member head in delivery state");
   const moved = await statusThroughHandler(harness, { ...correctedTarget, headSha: head });
   expect(moved, JSON.stringify(moved)).toMatchObject({ nextAction: "resolve-review-applicability" });
-}, timeLimit("interim600s"));
+}, timeLimit("derived748183ms"));
 
 async function bindPublishedMemberObservations(harness: FanOutHarness) {
   await git(harness.root, ["remote", "add", "origin", "git@github.com:owner/repository.git"]);
@@ -128,4 +128,4 @@ it("retains advisory fix tags through a performed member fix and its verified re
     expect(replay.payload.dispositionReportText).not.toContain(absent);
   }
   expect(await store.readDispositionRecord(local.prepared.payload.operationId)).toEqual(record);
-}, timeLimit("interim180s"));
+}, timeLimit("derived221684ms"));

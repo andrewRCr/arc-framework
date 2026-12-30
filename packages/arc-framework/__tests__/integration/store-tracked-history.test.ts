@@ -9,6 +9,7 @@ import { createTempRepo, cleanupTempDir, makeGitExec, makeGitExecInput } from ".
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { inRepoStore, testStorePorts } from "../helpers/store/in-repo-ports.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(cleanupTempDir)); });
@@ -393,7 +394,7 @@ describe("tracked state and history", () => {
         { reference: record.reference, content: record.archived, version: version(record.archived), provenance: { message: "select surviving archive\n" } },
         { reference: record.reference, content: null, version: null, provenance: { message: "remove final copy\n" } },
       ]);
-    });
+    }, timeLimit("derived65685ms"));
   }
 
   it.each(["all", "meta", "notes"] as const)("ignores removal of a formerly selected archive restricted to %s", async (restriction) => {

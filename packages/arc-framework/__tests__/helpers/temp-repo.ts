@@ -48,7 +48,7 @@ const RETRYABLE_ERRNOS = new Set(["ENOTEMPTY", "EBUSY", "EPERM"]);
 const DEFAULT_ATTEMPTS = 10;
 const DEFAULT_BASE_DELAY_MS = 20;
 const MAX_DELAY_MS = 500;
-const SWEEP_BUDGET_MS = timeLimit("interim60s");
+const SWEEP_BUDGET_MS = timeLimit("derived65685ms");
 const SWEEP_DELAY_MS = 250;
 
 function defaultRemove(path: string): Promise<void> {

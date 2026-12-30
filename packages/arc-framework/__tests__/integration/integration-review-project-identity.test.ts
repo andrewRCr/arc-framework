@@ -86,7 +86,7 @@ it("isolates host call logs in clones that share a temporary root and removes th
   expect(await readFile(secondCalls, "utf8")).toBe("repo view\n");
   await second.cleanup();
   await expect(readFile(secondCalls, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["checkpoint", "merge"] as const)("preserves %s project repair and returns its ordinary verdict after restoration", async command => {
   const h = await fixture(), originalCwd = process.cwd(), originalPath = process.env.PATH;
@@ -142,4 +142,4 @@ it.each(["checkpoint", "merge"] as const)("preserves %s project repair and retur
     process.chdir(originalCwd);
     if (originalPath === undefined) delete process.env.PATH; else process.env.PATH = originalPath;
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

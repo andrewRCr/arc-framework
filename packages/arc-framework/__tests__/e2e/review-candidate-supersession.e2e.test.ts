@@ -151,4 +151,4 @@ it.each([false, true])("lands a singleton from real local review (retained Candi
     expect(await store.read({ reference: candidateRef })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     expect(await listReviewLaunches(store, f.owner)).toEqual(launches);
   }
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));

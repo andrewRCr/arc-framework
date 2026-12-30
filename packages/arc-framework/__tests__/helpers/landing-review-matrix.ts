@@ -11,9 +11,9 @@ import { timeLimit } from "./time-limit.js";
 
 const limit = 12;
 // the longest case takes about 130 s on a hosted Linux runner and 180 s on a slow one; Windows runs these files 3 to 8 times slower
-const caseTimeout = process.platform === "win32" ? timeLimit("interim1200s") : timeLimit("interim360s");
+const caseTimeout = process.platform === "win32" ? timeLimit("derived1683412ms") : timeLimit("derived498789ms");
 // the setup builds the work every case reads, so it takes a limit of its own at the same values
-const setupTimeout = process.platform === "win32" ? timeLimit("interim1200s") : timeLimit("interim360s");
+const setupTimeout = process.platform === "win32" ? timeLimit("derived1683412ms") : timeLimit("derived498789ms");
 
 /**
  * a review before publication needs a local reader, a design unit whose only reader is local is read before it is

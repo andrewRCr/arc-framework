@@ -37,7 +37,7 @@ it.each([false, true])("reads individually bounded lifecycle histories with a co
   const result = await store.pull({ history: histories });
   expect(result).toMatchObject({ status: "ok" });
   for (const item of made) expect(success(await store.read({ reference: item.reference })).placement?.kind).toBe("completed");
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it("merges divergent completed histories whose separate logs fit the output ceiling", async () => {
   const h = await refSyncFixture(), provenance = { verb: "save", lifecycleAction: "save" };
@@ -79,4 +79,4 @@ it("merges divergent completed histories whose separate logs fit the output ceil
   expect(retry.pulls.every(({ status }) => status !== "failed"), JSON.stringify(retry)).toBe(true);
   expect(success(await h.b.store.read({ reference: left })).content).toBe("Left content.\n");
   expect(success(await h.b.store.read({ reference: right })).content).toBe("Right content.\n");
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

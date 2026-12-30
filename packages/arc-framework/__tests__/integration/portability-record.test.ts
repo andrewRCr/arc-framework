@@ -2,7 +2,7 @@ import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
 import { makeVitestControllerFixture, runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { parsePortabilityRecord, PORTABILITY_RECORD_FILE, PORTABILITY_RECORD_ENV } from "../../src/lib/portability-record.js";
 import { decidePortability } from "../../src/lib/portability-check/rule.js";
@@ -56,7 +56,7 @@ it("records nested names with spaces and the reported states", async () => {
       ]),
     });
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("links same-named tests to their actual suite or file", async () => {
   await withFixture(async (fixture) => {
@@ -81,7 +81,7 @@ it("links same-named tests to their actual suite or file", async () => {
       expect.objectContaining({ name: "a b", parentId: suite?.id }),
     ]));
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("keeps test errors in order with their causes and describe hook errors on their suite", async () => {
   await withFixture(async (fixture) => {
@@ -115,7 +115,7 @@ it("keeps test errors in order with their causes and describe hook errors on the
       ] }),
     ]));
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("records each removal an aggregated teardown failure holds, so text naming one root leaves the other red", async () => {
   await withFixture(async (fixture) => {
@@ -151,7 +151,7 @@ it("records each removal an aggregated teardown failure holds, so text naming on
     });
     expect(decision.redItems).toMatchObject([{ error: { message: expect.stringContaining("arc-prepared-copy-1") } }]);
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("keeps file-level afterAll on the file and file-level afterEach on the test", async () => {
   await withFixture(async (fixture) => {
@@ -170,7 +170,7 @@ it("keeps file-level afterAll on the file and file-level afterEach on the test",
       { kind: "test", errors: [{ message: "case cleanup failed" }] },
     ]);
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("keeps an import failure on its file", async () => {
   await withFixture(async (fixture) => {
@@ -184,7 +184,7 @@ it("keeps an import failure on its file", async () => {
       { kind: "file", state: "failed", errors: [{ name: "Error", message: "dependency refused to load", causes: [] }] },
     ]);
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("keeps an unhandled rejection outside the reported tasks", async () => {
   await withFixture(async (fixture) => {
@@ -207,7 +207,7 @@ it("keeps an unhandled rejection outside the reported tasks", async () => {
       { source: "unhandled", error: { name: "TypeError", message: "unhandled fixture rejection", causes: [] } },
     ]);
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it.each([
   { source: "completion", code: 'it.skip("skipped", () => {});', message: "No test cases completed" },
@@ -225,7 +225,7 @@ it.each([
       { source, error: { message: expect.stringContaining(message), causes: [] } },
     ]);
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it.each([
   { mode: "throw", hook: "()", message: "synchronous close failure" },
@@ -249,7 +249,7 @@ it.each([
       { source: "close", error: { name: "TypeError", message, causes: [{ name: "string", message: "close detail" }] } },
     ]);
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("records a failing exit status the run set with nothing else recorded, which turns the check red", async () => {
   await withFixture(async (fixture) => {
@@ -276,7 +276,7 @@ it("records a failing exit status the run set with nothing else recorded, which 
     });
     expect(decision.redItems).toMatchObject([{ error: { message: "The run exited 7 with no recorded failure" } }]);
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it.each([false, true])("preserves a thrown run with a close failure set to %s", async (alsoCloseFails) => {
   await withFixture(async (fixture) => {
@@ -306,7 +306,7 @@ it.each([false, true])("preserves a thrown run with a close failure set to %s", 
       causes: [] } });
     expect((await readRecord(fixture.root)).runErrors).toEqual(errors);
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("writes discovery failures before there is a controller to execute", async () => {
   await withFixture(async (fixture) => {
@@ -319,7 +319,7 @@ it("writes discovery failures before there is a controller to execute", async ()
       runErrors: [{ source: "thrown", error: { name: "Error", message: "fixture config failed", causes: [] } }],
     });
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 async function writeIntegrationCase(fixture: Fixture) {
   await writeFile(join(fixture.packageRoot, "tests/integration-release.test.mjs"),
@@ -367,7 +367,7 @@ it.each([false, true])("writes after lease release fails when test execution thr
       ]);
     }
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("records admission failure and still closes the controller", async () => {
   await withFixture(async (fixture) => {
@@ -380,7 +380,7 @@ it("records admission failure and still closes the controller", async () => {
       { source: "thrown", error: { message: expect.stringContaining("not a git repository") } },
     ] });
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("withholds the destination from discovery, workers and their nested runs", async () => {
   await withFixture(async (fixture) => {
@@ -410,7 +410,7 @@ it("withholds the destination from discovery, workers and their nested runs", as
     expect((await readFile(fixture.events, "utf8")).match(/record environment: undefined/gu)).toHaveLength(2);
     expect((await readRecord(fixture.root)).tasks.map(({ name }) => name)).toEqual(["", "executes a nested runner"]);
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it("keeps the requested shard when CLI parsing fails", async () => {
   await withFixture(async (fixture) => {
@@ -420,7 +420,7 @@ it("keeps the requested shard when CLI parsing fails", async () => {
     expect(await readRecord(fixture.root)).toMatchObject({ shard: { index: 2, count: 3 }, tasks: [],
       runErrors: [{ source: "thrown", error: { message: expect.stringContaining("Expected a single value") } }] });
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));
 
 it.each([0, 7, "throw"] as const)("reports a write failure while preserving run outcome %s", async (priorOutcome) => {
   await withFixture(async (fixture) => {
@@ -441,4 +441,4 @@ it.each([0, 7, "throw"] as const)("reports a write failure while preserving run 
     if (priorOutcome === "throw") expect(result.stderr).toContain("original setup error");
     expect(result.code).toBe(priorOutcome === 7 ? priorOutcome : 1);
   });
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));

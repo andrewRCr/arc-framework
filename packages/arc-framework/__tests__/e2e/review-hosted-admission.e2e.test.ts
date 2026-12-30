@@ -40,7 +40,7 @@ import { HostedAwaitPrintedResultSchema } from "../../src/scripts/review-gate/ho
 import { printedRespond } from "../helpers/printed-respond.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
-const laneBarTimeout = timeLimit("interim240s");
+const laneBarTimeout = timeLimit("derived332526ms");
 
 it("refuses hosted coverage when the remote adopts a reviewed commit during polling", async () => {
   const fixture = await hostedCheckout("base-advances-cleanly");
@@ -341,7 +341,7 @@ it("shows the standing code bar on an earlier hosted findings ask", async () => 
         recommendation: "Preserve the public default.", openQuestions: [] })) },
   }));
   expect(readResult(proposed, 0)).toMatchObject({ state: "awaiting-approval", payload: { closure: { codeBar } } });
-}, timeLimit("interim240s"));
+}, timeLimit("derived332526ms"));
 
 it.each([maxPasses, 1])("offers the hosted fix read before approval at a ceiling of %s and keeps it open before performance", async ceiling => {
   const fixture = await hostedCheckout(undefined, ceiling);
@@ -454,7 +454,7 @@ it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding 
   await fixture.git("commit", "-am", "Disable further code review");
   expect(await resolveCurrent(true)).toMatchObject({ state: "no-op", closure: { blockers: [],
     skippedCodeFixReads: [{ reason: "review-off", dispositionSetId: dispositions.dispositionSet.dispositionSetId }] } });
-}, timeLimit("interim360s"));
+}, timeLimit("derived498789ms"));
 
 it("holds an acknowledged look at its head and retires it on movement", async () => {
   const fixture = await hostedCheckout();

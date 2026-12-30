@@ -41,7 +41,7 @@ async function scan(directory: string): Promise<void> {
   }
 }
 
-beforeAll(async () => { await scan(root); }, timeLimit("interim30s"));
+beforeAll(async () => { await scan(root); }, timeLimit("derived43790ms"));
 it.each(Object.entries(expected))("confines %s to its explicit production entry", (name, files) => {
   expect([...(callers.get(name) ?? [])].sort()).toEqual(files);
 });

@@ -28,4 +28,4 @@ it.each(["absent"])("refuses %s qualification despite newer output and permits r
       expect(await readFile(cli, "utf8")).toContain("new-native-runtime");
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

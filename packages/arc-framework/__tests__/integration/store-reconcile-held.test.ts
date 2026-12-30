@@ -29,4 +29,4 @@ it.each([false, true])("reports a held edge with both typed holders and the repa
     expect(text).toContain(`arc rename ${cohort.reference.owner.uid} <new-slug>`);
   }
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference }))).toEqual(dependent);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

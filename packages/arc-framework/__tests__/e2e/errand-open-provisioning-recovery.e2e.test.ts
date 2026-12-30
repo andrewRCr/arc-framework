@@ -15,7 +15,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, runArc, runArcAnchored } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
-const RECOVERY_TIMEOUT_MS = timeLimit("interim90s");
+const RECOVERY_TIMEOUT_MS = timeLimit("derived98527ms");
 
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;

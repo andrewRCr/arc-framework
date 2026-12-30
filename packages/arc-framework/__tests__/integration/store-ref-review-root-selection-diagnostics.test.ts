@@ -60,7 +60,7 @@ it("names an archived owner's malformed selector from every read", async () => {
   const f = await selectedRoot(true);
   await f.damage(replace(f.path, unparseable));
   for (const read of [...f.point, ...f.aggregate]) await expect(read()).rejects.toMatchObject(restores(f.selector));
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it.each(["a live", "an archived"] as const)("gives no selector advice for %s selector filed one folder too deep", async owner => {
   const f = await selectedRoot(owner === "an archived");
@@ -72,7 +72,7 @@ it.each(["a live", "an archived"] as const)("gives no selector advice for %s sel
       remedy: { text: expect.stringContaining(nested) } } });
     expect(error).not.toHaveProperty("refusal.reference");
   }
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it("keeps a refused read's own remedy when owner metadata lacks placement and the selector is intact", async () => {
   const f = await selectedRoot(), metadata = await f.metadata();
@@ -83,7 +83,7 @@ it("keeps a refused read's own remedy when owner metadata lacks placement and th
       condition: expect.stringContaining("require placement"),
       remedy: { text: expect.not.stringContaining("Restore the exact selector content") } } });
   }
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it("keeps an unreadable sibling conflict's own remedy beside malformed selector content", async () => {
   const f = await selectedRoot();
@@ -94,7 +94,7 @@ it("keeps an unreadable sibling conflict's own remedy beside malformed selector 
     await expect(read()).rejects.toMatchObject({ refusal: { code: "record-malformed", rule: "store.conflict-evidence",
       reference: f.selector, remedy: { text: expect.stringContaining("Restore the original conflict objects") } } });
   }
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it("gives no selector advice for a malformed live entry whose path reads like an archived selector's", async () => {
   const f = await selectedRoot(), lookalike = `${archive}:01_\u0001example/${f.path}`;
@@ -104,4 +104,4 @@ it("gives no selector advice for a malformed live entry whose path reads like an
     await expect(read()).rejects.toMatchObject({ refusal: { rule: "review.listing-incomplete",
       remedy: { text: expect.stringContaining(lookalike) } } });
   }
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));

@@ -95,4 +95,4 @@ it("reports every admitted changed finding and never reads the rest of the suppl
     expect(check.output).toContain(id === "lint:md:selection" ? "MD012"
       : id === "lint:md:underwrap:selection" ? "ARC001" : "missing-target.md");
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

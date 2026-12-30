@@ -24,10 +24,10 @@ import { timeLimit } from "../helpers/time-limit.js";
 type Fixture = Awaited<ReturnType<typeof hostedCheckout>>;
 
 // hosted Windows runs these up to six times slower than Linux, whose slowest case takes 25 s
-const caseTimeout = timeLimit("interim180s");
-const scenarioTimeout = timeLimit("interim360s");
+const caseTimeout = timeLimit("derived221684ms");
+const scenarioTimeout = timeLimit("derived498789ms");
 // the Errand's double cancel takes 40 s on Linux under a full run
-const doubleCancelTimeout = timeLimit("interim480s");
+const doubleCancelTimeout = timeLimit("derived498789ms");
 
 const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
   rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest };

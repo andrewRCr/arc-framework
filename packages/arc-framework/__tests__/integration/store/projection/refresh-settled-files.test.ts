@@ -21,7 +21,7 @@ import { timeLimit } from "../../../helpers/time-limit.js";
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
 
-const SETTLED_TIMEOUT_MS = timeLimit("interim120s");
+const SETTLED_TIMEOUT_MS = timeLimit("derived147790ms");
 
 async function readIndex(location: ProjectionLocation): Promise<ProjectionIndex> {
   const read = await readProjectionIndex(location, true, { groups: "all" });

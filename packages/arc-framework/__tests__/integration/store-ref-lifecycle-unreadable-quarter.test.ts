@@ -38,7 +38,7 @@ describe.each(["default", "separate"] as const)("an unreadable quarter tree in %
     const repaired = success(await h.a.store.pull()).pulls.flatMap(outcome => outcome.notices);
     expect(repaired.filter(notice => notice.kind === "namespace-corrupt")).toEqual([]);
     expect(success(await h.a.store.read({ reference })).placement).toMatchObject({ kind: "completed", quarter });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 });
 
 describe.each(["default", "separate"] as const)("an unreadable incoming quarter tree in %s", layout => {
@@ -73,5 +73,5 @@ describe.each(["default", "separate"] as const)("an unreadable incoming quarter 
     const repaired = success(await store.pull()).pulls.flatMap(outcome => outcome.notices);
     expect(repaired).toContainEqual(expect.objectContaining({ kind: "end-withdrawn", item: reference.owner }));
     expect(success(await store.read({ reference })).placement).toMatchObject({ kind: "completed", quarter: published });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 });

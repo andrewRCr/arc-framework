@@ -24,7 +24,7 @@ export function selectIntegrationTempRoot(
   candidateRoot: string,
   platform: NodeJS.Platform = process.platform,
   executeProbe: (path: string) => void = (path) => {
-    execFileSync(path, [], { stdio: "ignore", timeout: timeLimit("interim1s") });
+    execFileSync(path, [], { stdio: "ignore", timeout: timeLimit("derived1140ms") });
   },
 ): string | undefined {
   if (platform !== "linux") return undefined;

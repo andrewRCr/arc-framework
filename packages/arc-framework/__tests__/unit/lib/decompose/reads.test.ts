@@ -120,7 +120,7 @@ async function measure(scaled: boolean) {
   return { additive: summarize(additive, owners), preview: summarize(preparation, owners), apply: summarize(counted.observations(), owners) };
 }
 
-const GROWTH_SCENARIO_TIMEOUT_MS = timeLimit("interim30s");
+const GROWTH_SCENARIO_TIMEOUT_MS = timeLimit("derived43790ms");
 
 it("keeps each successful batch's query counts flat with long histories and unrelated work", async () => {
   const baseline = await measure(false);

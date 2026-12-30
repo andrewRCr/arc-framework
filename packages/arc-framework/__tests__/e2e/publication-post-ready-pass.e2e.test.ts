@@ -274,7 +274,7 @@ it("rechecks an unfinished criteria look before ready replay and publication", a
   const repaired = await publish(root, env);
   expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
   expect(JSON.parse(repaired.stdout)).toMatchObject({ status: "published" });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it("blocks publication under a recorded stop when a same-head reviewer fails", async () => {
   const root = await createReviewRepo(true, true);
@@ -312,7 +312,7 @@ it("blocks publication under a recorded stop when a same-head reviewer fails", a
   await finishClean(root, retry, "successful-retry");
   expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "publication-ready" });
   expect(JSON.parse((await publish(root, env)).stdout)).toMatchObject({ status: "published" });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it("publishes under a stop given after base removed content from a credited read", async () => {
   const root = await createReviewRepo(true, true);
@@ -337,7 +337,7 @@ it("publishes under a stop given after base removed content from a credited read
   const published = await publish(root, env);
   expect(published.exitCode, published.stdout + published.stderr).toBe(0);
   expect(JSON.parse(published.stdout)).toMatchObject({ status: "published" });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it("keeps the Owner's stop when the singleton advances to an equivalent head", async () => {
   const root = await createReviewRepo(true, true);
@@ -360,7 +360,7 @@ it("keeps the Owner's stop when the singleton advances to an equivalent head", a
     locus: "publication-ready",
     closure: { acceptedStop: { kind: "holds", decisionKey: reference.key }, comparison: { kind: "carries" }, blockers: [] },
   });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it("publishes with the launched pull-request read still owed", async () => {
   const root = await createReviewRepo(true, true, "codex-pr");
@@ -385,7 +385,7 @@ it("publishes with the launched pull-request read still owed", async () => {
   expect(JSON.parse(ready.stdout), ready.stdout + ready.stderr).toMatchObject({ locus: "publication-ready", closure });
   const published = await publish(root, env);
   expect(JSON.parse(published.stdout), published.stdout + published.stderr).toMatchObject({ status: "published", closure });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it.each(["delegated-agent", "codex-pr"])("applies the singleton publication rule to a stored %s hold", async source => {
   const root = await createReviewRepo(true, true, source);
@@ -450,7 +450,7 @@ it.each(["delegated-agent", "codex-pr"])("applies the singleton publication rule
   });
   const published = await publish(root, env);
   expect(JSON.parse(published.stdout), published.stdout + published.stderr).toMatchObject({ status: "published" });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 it("does not meet the publication bar with a local result from before launches", async () => {
   const root = await createReviewRepo(true, true);
@@ -478,7 +478,7 @@ it("does not meet the publication bar with a local result from before launches",
     policy: { state: "ready", nextAction: "local-prepare" },
     closure: { comparison: { kind: "none" }, blockers: [{ kind: "code-read-owed" }, { kind: "criteria-launch-required" }] },
   });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));
 
 // The in-repo store keeps the meta, task list, and the readiness pre-publication records as tracked files the case
 // commits; the store holds them as records and writes readiness with no commit to make.
@@ -564,5 +564,5 @@ describe.each([
       status: "published",
       boundary: { locus: store ? "publication-claimed" : "publication-pending" },
     });
-  }, timeLimit("interim240s"));
+  }, timeLimit("derived332526ms"));
 });

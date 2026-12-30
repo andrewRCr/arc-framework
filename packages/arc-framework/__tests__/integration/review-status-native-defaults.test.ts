@@ -127,7 +127,7 @@ it.each([true, false])("records singleton status judgments before a reserved=%s 
   const repaired = await h.status(undefined, { ceilingOverride: JSON.stringify({ ...grant, decisionKey }) });
   expect(repaired.routedObligation?.detail).not.toContain("decision reference");
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("records a delivery status judgment before pure admission and relays its exact native reference", async () => {
   const h = await fixture();
@@ -145,7 +145,7 @@ it("records a delivery status judgment before pure admission and relays its exac
   const version = lifecycleSuccess(await h.reference.store.version());
   await h.status(undefined, { ceilingOverride: JSON.stringify({ ...grant, decisionKey: key }) });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("discharges an authorless retained member decision on status re-entry", async () => {
   const h = await fixture();
@@ -168,7 +168,7 @@ it("discharges an authorless retained member decision on status re-entry", async
   expect(await h.workUnitStatus()).toMatchObject({ nextAction: "review-local-prepare", action: { vehicle: {
     deliverableId: h.plan.members[1]!.deliverableId } } });
   expect(await h.reference.store.version()).toEqual(before);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["reference", "raw"] as const)("reopens the queried converged member with one stored additional decision and an executable %s continuation", async relay => {
   const h = await fixture();
@@ -215,7 +215,7 @@ it.each(["reference", "raw"] as const)("reopens the queried converged member wit
   const after = await decisions.list();
   if (after.status !== "complete") throw new Error(after.reason);
   expect(after.records).toEqual(listing.records);
-}, timeLimit("interim60s"));
+}, timeLimit("derived147790ms"));
 
 it("records a native Errand judgment and relays its key through default status without occupancy", async () => {
   const h = await fixture(true);
@@ -233,7 +233,7 @@ it("records a native Errand judgment and relays its key through default status w
   expect(await h.status(undefined, { ceilingOverride: JSON.stringify({ ...grant, decisionKey: key }) }))
     .toMatchObject({ state: "review-required" });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([false, true])("reuses an Errand ceiling override after a minor fix with a historical failed attempt %s", async launched => {
   const nextPass = launched ? 3 : 2;
@@ -317,7 +317,7 @@ it.each([false, true])("reuses an Errand ceiling override after a minor fix with
       target, lane: "standard", exhaustedPassCount: 1, nextPass, decisionKey: key } } });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(before);
   expect(await ports.decisions.list()).toEqual(listing);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("resolves native delivery through default status, repairs identity, and retains an explicitly selected generation", async () => {
   const h = await fixture();
@@ -336,7 +336,7 @@ it("resolves native delivery through default status, repairs identity, and retai
   expect(replacement.reference.owner).not.toEqual(h.primary.reference.owner);
   expect(await h.status()).toMatchObject({ state: "blocked", nextAction: "stop" });
   expect(await h.status(h.primary.reference.owner)).toEqual(ready);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("prepares and resumes the explicit delivery vehicle emitted by default native status without owner injection", async () => {
   const h = await fixture();
@@ -362,7 +362,7 @@ it("prepares and resumes the explicit delivery vehicle emitted by default native
   expect(LocalResumeCommandEnvelopeSchema.parse(await invoke(handleReviewLocalResume, { schemaVersion: 1,
     operationId: prepared.payload.operationId, operationRef: prepared.payload.operationRef }))).toMatchObject({
     state: "suspended", payload: { operationId: prepared.payload.operationId } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("reads the native Errand claim through default status without its occupancy or an injected owner", async () => {
   const h = await fixture(true);
@@ -370,19 +370,19 @@ it("reads the native Errand claim through default status without its occupancy o
   expect(await h.status()).toMatchObject({ state: "review-required", nextAction: "run-review",
     routedObligation: { state: "review-required", detail: "No standard review is recorded for this Errand head." } });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("resolves the branch-linked native work unit through default status without an injected owner", async () => {
   const h = await fixture(false, 1);
   expect(await h.status()).toMatchObject({ nextAction: "review-local-prepare",
     target: { headRef: "member-2", headSha: h.heads[1] } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("states the level the delivery reservation's terms set on a stack member's owed status", async () => {
   const h = await fixture(false, 1);
   expect(h.obligation.obligation).not.toBe("exempt");
   expect(await h.status()).toMatchObject({ nextAction: "review-local-prepare", obligationLevel: h.obligation.obligation });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 async function prepareCorrectiveDeliveryStatus(h: Awaited<ReturnType<typeof fixture>>) {
   const continuation = projectDeliveryPublicReviewContinuation({ plan: h.plan, state: h.state, stateRevision: h.stateRevision });
@@ -421,7 +421,7 @@ it("withholds Candidate steps for a corrective delivery with a staged edit at th
   expect(blocked).not.toHaveProperty("applicability");
   expect(blocked.routedObligation).not.toHaveProperty("applicability");
   expect(blocked.routedObligation).not.toHaveProperty("remedy");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([false, true])("withholds Candidate steps for a corrective delivery with an unpushed head (staged change: %s)", async staged => {
   const h = await fixture(false, 1);
@@ -445,7 +445,7 @@ it.each([false, true])("withholds Candidate steps for a corrective delivery with
   expect(blocked.detail).toContain(reviewedHead);
   expect(blocked).not.toHaveProperty("applicability");
   expect(blocked.routedObligation).not.toHaveProperty("remedy");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 
 it("records and replays a native member terminus and discharges it through default status", async () => {
@@ -514,4 +514,4 @@ it("records and replays a native member terminus and discharges it through defau
   if (candidate === null || !("status" in candidate) || candidate.status !== "current") throw new Error(JSON.stringify(candidate));
   const checkpoint = await dependencies.composeDelivery({ workUnit: "example", candidate, baseRevision });
   expect(checkpoint, JSON.stringify(checkpoint)).toMatchObject({ status: "ready" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived98527ms"));

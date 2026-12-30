@@ -98,7 +98,7 @@ describe("PreCompact locus anchor", () => {
         ["errand", "open", "seed-probe", "--intent", "prove PreCompact locus recovery", "--json"],
         { command: ["bash", "-lc", hookCommand] },
         ["recover", "audit", "--json"],
-      ], repository, { timeout: timeLimit("interim60s"), anchorShellPath: harness.executable });
+      ], repository, { timeout: timeLimit("derived65685ms"), anchorShellPath: harness.executable });
 
       expect(sequence.exitCode, sequence.stderr || sequence.stdout).toBe(0);
       const opened = sequence.results[0] as Record<string, unknown>;
@@ -206,7 +206,7 @@ describe("PreCompact locus anchor", () => {
           { command: transcriptCommand, cwdFromPreviousJson: "allocation.checkoutPath" },
           { command: ["bash", "-lc", hookCommand], cwd: repository },
         ], repository, {
-          timeout: timeLimit("interim90s"),
+          timeout: timeLimit("derived98527ms"),
           anchorShellPath: harness.executable,
         });
 
@@ -262,7 +262,7 @@ describe("PreCompact locus anchor", () => {
           "--seed-path",
           seedPath,
           "--json",
-        ], repository, { timeout: timeLimit("interim90s") });
+        ], repository, { timeout: timeLimit("derived98527ms") });
         expect(audit.exitCode, audit.stderr || audit.stdout).toBe(0);
         const report = JSON.parse(audit.stdout) as Record<string, unknown>;
 
@@ -393,7 +393,7 @@ describe("PreCompact locus anchor", () => {
           },
         });
 
-        await execFileWithTimeLimit("bash", ["-lc", hookCommand], { cwd: original, timeout: timeLimit("interim60s") });
+        await execFileWithTimeLimit("bash", ["-lc", hookCommand], { cwd: original, timeout: timeLimit("derived65685ms") });
 
         const originalSeedPath = join(
           original,
@@ -442,7 +442,7 @@ describe("PreCompact locus anchor", () => {
           "--seed-path",
           originalSeedPath,
           "--json",
-        ], repository, { timeout: timeLimit("interim90s") });
+        ], repository, { timeout: timeLimit("derived98527ms") });
         expect(audit.exitCode, audit.stderr || audit.stdout).toBe(0);
         expect(JSON.parse(audit.stdout)).toMatchObject({
           mode: "recover-audit",
@@ -487,7 +487,7 @@ describe("PreCompact locus anchor", () => {
       "< /dev/null",
     ].join(" ");
 
-    await execFileWithTimeLimit("bash", ["-lc", hookCommand], { cwd: repository, timeout: timeLimit("interim60s") });
+    await execFileWithTimeLimit("bash", ["-lc", hookCommand], { cwd: repository, timeout: timeLimit("derived65685ms") });
 
     const seed = JSON.parse(await readFile(
       join(repository, ".arc", "user", "test-user", ".internal", "compaction-seed.json"),

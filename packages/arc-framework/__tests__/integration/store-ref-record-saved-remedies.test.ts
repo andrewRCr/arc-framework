@@ -47,7 +47,7 @@ describe.each(["default", "separate"] as const)("saved record repair routes in %
     await plantRef(f.root, home.ref, entries, { parents: [broken.tip], gitDir: f.gitDir });
     expect(success(await f.store.read({ reference })).content).toBe(record.content);
     expect(await f.store.read({ reference, asOf: saved })).toEqual(refused);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 it.each((["default", "separate"] as const).flatMap(layout => (["content", "owner-map"] as const).map(fault => ({ layout, fault }))))(
@@ -74,4 +74,4 @@ it.each((["default", "separate"] as const).flatMap(layout => (["content", "owner
   expect(success(await f.store.read({ reference })).content).toBe(content);
   expect(await f.store.read({ reference, asOf: saved })).toEqual(refused);
   expect(success(await f.store.read({ reference, asOf: await f.settle() })).content).toBe(content);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

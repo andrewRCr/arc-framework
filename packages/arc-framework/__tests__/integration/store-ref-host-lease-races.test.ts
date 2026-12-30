@@ -23,7 +23,7 @@ it("admits old advertisements, waits for competitor winners and observes receive
     advertised: expect.any(String), expected: expect.any(String), competitorExit: 0, contenderTransmittedOld: true,
   } });
   expect((await exec("git", [`--git-dir=${remote}`, "for-each-ref", "--format=%(refname)"])).stdout).toBe("");
-}, timeLimit("interim20s"));
+}, timeLimit("derived29193ms"));
 
 it("completes receiver races when the hook's Node executable path contains spaces", async () => {
   const root = await createTempRepoCore();
@@ -39,9 +39,9 @@ it("completes receiver races when the hook's Node executable path contains space
   const results = await probeReceiverLeaseRaces({ root, remote, evidence, atomic: true, nodeExecutable,
     git: async (_label, cwd, args, trace) => (await createExecaGitExec(undefined,
       { ...environment, GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args,
-      { cwd, signal: AbortSignal.timeout(timeLimit("interim3s")), preserveOutput: true,
+      { cwd, signal: AbortSignal.timeout(timeLimit("derived3845ms")), preserveOutput: true,
         interaction: { ambientStdin: "closed", terminalPrompts: "forbidden", presenters: "forbidden" } })).stdout });
   expect(Object.keys(results)).toEqual(["single", "delete", "atomic"]);
   for (const race of Object.values(results)) expect(race).toMatchObject({ status: "passed", detail: { competitorExit: 0, contenderTransmittedOld: true } });
   expect((await exec("git", [`--git-dir=${remote}`, "for-each-ref", "--format=%(refname)"], { cwd: root })).stdout).toBe("");
-}, timeLimit("interim20s"));
+}, timeLimit("derived29193ms"));

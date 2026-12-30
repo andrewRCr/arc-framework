@@ -60,5 +60,5 @@ describe.each(withPointReadRoutes([["default"], ["separate"]] as const))("readab
       provenance: { verb: "save", lifecycleAction: "save" } }));
     expect(success(await readByRoute(f, route, { reference })).fields).toEqual({ accepted: true });
     expect(success(await f.store.read({ reference, asOf: saved })).content).toBe(rejected);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

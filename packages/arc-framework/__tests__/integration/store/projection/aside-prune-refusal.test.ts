@@ -46,4 +46,4 @@ it("refreshes, sweeps, and deletes spent copies while every aside folder refuses
   expect(busy.refusals).toBeGreaterThan(0);
   expect(await asideFiles(join(h.checkout, ".arc/system/.local/projection/aside"))).toEqual([]);
   expect((await h.disk()).entries[h.path]).toMatchObject({ pending: false, copies: [] });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

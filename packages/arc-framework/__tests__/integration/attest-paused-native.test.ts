@@ -60,4 +60,4 @@ it("refuses a paused work unit naming arc resume without writing, then attests a
   expect(await runResumePaused({ store: h.reference.store, cwd, exec, baseBranch: "main" }, { name: "example" }))
     .toMatchObject({ status: "resumed" });
   expect(await attest()).toMatchObject({ status: "attested" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

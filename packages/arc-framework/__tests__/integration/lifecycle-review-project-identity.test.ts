@@ -99,7 +99,7 @@ it("refuses re-root with the project port's remedy and attests the corrected nat
   expect(await h.attest(true)).toMatchObject({ status: "attested", operation: "re-root", locus: { schemaVersion: 2 } });
   const saved = await readCandidateRecordVersioned(h.cwd, "example", { store: h.reference.store, owner: h.primary.reference.owner });
   expect(saved.record?.attestation.supersedes).toBe(h.initial.locus.candidateId);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 async function seedHostedBoundary(h: Awaited<ReturnType<typeof checkout>>) {
   const { owner } = h.primary.reference, store = h.reference.store;
@@ -131,7 +131,7 @@ it("repairs publication identity and retains an unchanged native hosted boundary
   expect(await h.publish()).toMatchObject({ status: "unchanged", boundary });
   expect((await readBoundary()).boundary).toEqual(before.boundary);
   expect((await h.exec("git", ["status", "--porcelain"], { cwd: h.cwd })).stdout.trim()).toBe("");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses publication through its typed boundary read refusal and publishes once repaired", async () => {
     const kind = "review/integration-boundary";
@@ -150,7 +150,7 @@ it("refuses publication through its typed boundary read refusal and publishes on
     held = false;
     process.exitCode = 0;
     expect(await h.publish()).toMatchObject({ status: "unchanged", boundary });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 // Prepare a local review of the attested head from inside the checkout, then commit a correction past it.
 async function startLiveReview(h: Awaited<ReturnType<typeof fixture>>) {
@@ -200,7 +200,7 @@ it("re-roots beside a persisted live frontline attempt", async () => {
   await h.exec("git", ["commit", "-am", "Correct example"], { cwd: h.cwd });
   const result = await h.attest(true);
   expect(result, JSON.stringify(result)).toMatchObject({ status: "attested", operation: "re-root" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("names the native Candidate version during live-review recovery and re-roots after that review ends", async () => {
   const h = await fixture(), originalCwd = process.cwd();
@@ -219,7 +219,7 @@ it("names the native Candidate version during live-review recovery and re-roots 
     await h.exec("git", ["merge", "saved-correction"], { cwd: h.cwd });
     expect(await h.attest(true)).toMatchObject({ status: "attested", operation: "re-root", locus: { schemaVersion: 2 } });
   } finally { process.chdir(originalCwd); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("runs pre-publication and prepares a fresh review for a Shipped singleton", async () => {
   const h = await checkout(), originalCwd = process.cwd();
@@ -253,7 +253,7 @@ it("runs pre-publication and prepares a fresh review for a Shipped singleton", a
       write: (text: string) => { output += text; }, setExitCode: () => {} }, undefined, invocation);
   } finally { process.chdir(originalCwd); }
   expect(LocalPrepareCommandEnvelopeSchema.parse(JSON.parse(output)), output).toHaveProperty("state", "ready");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses live-review recovery through the store's refusal of the Candidate history, and names the version once it reads",
   async () => {
@@ -272,7 +272,7 @@ it("refuses live-review recovery through the store's refusal of the Candidate hi
       process.exitCode = 0;
       expect(await h.attest(true)).toMatchObject({ status: "refused", reason: "re-root-live-review", recordRevision: before.version });
     } finally { process.chdir(originalCwd); }
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 it("refuses attestation with the owner refusal when the stored boundary names another work unit, and attests once repaired",
   async () => {
@@ -291,4 +291,4 @@ it("refuses attestation with the owner refusal when the stored boundary names an
     lifecycleSuccess(await h.reference.store.write({ action: "put", reference, expected: foreign.version, content: stored.content,
       provenance: testProvenance }));
     expect(await h.attest()).toMatchObject({ status: "unchanged" });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));

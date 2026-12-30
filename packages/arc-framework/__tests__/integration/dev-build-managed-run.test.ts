@@ -6,7 +6,6 @@ import { TEST_CONTROLLER_TOKEN_ENV } from "../../src/lib/build-ownership.js";
 import { DEV_BUILD_RERUN_ENV } from "../../src/lib/dev-check.js";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
@@ -29,7 +28,7 @@ const packageRoot = join(import.meta.dirname, "..");
 async function invoke(env) {
   try {
     const execution = execFileWithTimeLimit(process.execPath, [join(packageRoot, "dist/cli.js")],
-      { cwd: packageRoot, env, timeout: ${timeLimit("interim10s")} });
+      { cwd: packageRoot, env, timeout: ${timeLimit("derived12975ms")} });
     execution.child.stdin?.end();
     const { stdout } = await execution;
     return { code: 0, stdout, stderr: "" };
@@ -60,4 +59,4 @@ it("uses the controller lease after source changes", async () => {
     expect(outcomes).toMatchObject({ inherited: { code: 0, stdout: "new-native-runtime\n", stderr: "" },
       ordinary: { code: 1, stderr: expect.stringContaining("arc dev build is stale") } });
   } finally { await removeGitBackedDir(fixture.root); }
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));

@@ -314,7 +314,7 @@ describe("runLandedRetirementSweep", () => {
       const result = await Promise.race([
         sweep,
         new Promise<never>((_resolve, reject) => {
-          setTimeout(() => reject(new Error("independent proof did not start")), timeLimit("interim100ms"));
+          setTimeout(() => reject(new Error("independent proof did not start")), timeLimit("derived100ms"));
         }),
       ]);
       expect(secondStarted).toBe(true);

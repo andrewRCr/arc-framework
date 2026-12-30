@@ -37,7 +37,7 @@ it.each(["unavailable", "unavailable-unsettled", "unavailable-bad-exit"] as cons
     expect(JSON.parse(repaired.stdout).result.checks[0]).toMatchObject({ outcome: "passed", output: "repaired".repeat(3) });
     const attempts = (await readShardedCheckRequests(fixture.home)).filter(request => request.method === "check/prepare");
     expect(new Set(attempts.map(request => request.params.planId)).size).toBe(2);
-  }, timeLimit("interim30s"),
+  }, timeLimit("derived43790ms"),
 );
 
 it.runIf(process.platform !== "win32")("accepts preparation refusal before a late cancellation acknowledgment", async () => {
@@ -59,7 +59,7 @@ it.runIf(process.platform !== "win32")("accepts preparation refusal before a lat
     await cli.completed;
     await registerRunnerFixtureSources(directories, join(fixture.home, "source"));
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.runIf(process.platform !== "win32")("holds the group capture after cancellation acknowledgment until every resistant sibling closes", async () => {
   const fixture = await createShardedCheckFixture(directories, { mode: "group-cancel", program: "" });
@@ -96,4 +96,4 @@ it.runIf(process.platform !== "win32")("holds the group capture after cancellati
     await waitForRunnerObservation(join(fixture.home, "closed"));
     await registerRunnerFixtureSources(directories, join(fixture.home, "source"));
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

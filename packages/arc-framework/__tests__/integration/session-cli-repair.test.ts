@@ -37,7 +37,7 @@ it("overwrites handoff context, refuses a boundary without writing, then accepts
   expect(after.content).not.toContain("Prior session context");
   expect(success(await f.h.context.store.history({ reference: meta.reference }))).toHaveLength(3);
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses no-slug release of owned live work, then pauses it and releases only its marker", async () => {
   const f = await repairCliFixture(), meta = await f.h.workUnit("release", "test-user", "active", "", "Planning");
@@ -54,7 +54,7 @@ it("refuses no-slug release of owned live work, then pauses it and releases only
   expect(success(await f.h.context.store.read({ reference: meta.reference }))).toEqual(paused);
   expect(await readFile(dirty, "utf8")).toBe("Keep this local edit\n");
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps occupied promoted scratch folders until the person repairs the destination, then applies the UID alias move", async () => {
   const f = await repairCliFixture(), source = await f.h.errand("source");
@@ -81,4 +81,4 @@ it("keeps occupied promoted scratch folders until the person repairs the destina
   expect(success(await f.h.context.store.version())).toBe(before);
   expect(success(await f.h.context.store.read({ reference: renamed }))).toMatchObject({ reference: renamed });
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

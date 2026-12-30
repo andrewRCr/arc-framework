@@ -6,7 +6,6 @@ import { promisify } from "node:util";
 import { expect, it } from "vitest";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
@@ -47,4 +46,4 @@ it.each(["setup", "collection"])("closes a native %s failure before releasing CP
       await expect(access(lease)).rejects.toMatchObject({ code: "ENOENT" });
     }
   } finally { await removeGitBackedDir(fixture.root); }
-}, nestedRunLimit(timeLimit("interim30s")));
+}, timeLimit("derived98527ms"));

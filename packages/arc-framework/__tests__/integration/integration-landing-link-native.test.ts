@@ -138,7 +138,7 @@ it("records the landing link for a host-merged checkpoint with saved frontline a
     payload: { providerMergeId: mergeCommit, landingLink: { state: "written" } } });
   expect(lifecycleSuccess(await h.reference.store.read({ reference: meta.reference })).links).toEqual({ ...links,
     landingCommit: { repository: projectId, sha: mergeCommit } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reports a completed landing without a link writer on exact checkpoint replay", async (context) => {
   const env = { [IN_REPO_STORE_OVERRIDE]: "1" };
@@ -146,7 +146,7 @@ it("reports a completed landing without a link writer on exact checkpoint replay
   const path = await host(mergeCommit);
   expect(await run(path)).toMatchObject({ state: "merged", nextAction: "complete",
     payload: { approvedHead: head, target: { pullRequest: 42, headSha: head }, landingLink: { state: "not-applicable" } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains a landed merge through missing host identity and a failed link write, then saves the host commit on retry", async (context) => {
   const { h, git, projectId, head, mergeCommit, links, meta, checkpoint, host, run } = await landed(context);
@@ -169,7 +169,7 @@ it("retains a landed merge through missing host identity and a failed link write
   expect(await git("rev-parse", "HEAD")).toBe(head);
   expect(await git("diff", "--cached", "--name-only")).toBe("");
   expect(await git("rev-parse", "origin/main")).toBe(mergeCommit);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("repairs a landed merge from primary after removing the linked worktree where it was checkpointed", async (context) => {
   const { host, mergeCommit, run } = await landed(context, { checkpointWorktree: "linked" });
@@ -178,7 +178,7 @@ it("repairs a landed merge from primary after removing the linked worktree where
   expect(await run(path)).toMatchObject({ workUnit: "example", state: "merged", nextAction: "archive",
     payload: { providerMergeId: mergeCommit, landingLink: { state: "written" }, closeout: { state: "closed-out" } },
     continuation: { argv: ["arc", "archive", "example", "--pr-url", "https://github.com/owner/repo/pull/42"] } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("reports why exact confirmation named no merge commit for a landed merge's link, and saves it once confirmed", async (context) => {
   const { h, mergeCommit, meta, host, run } = await landed(context);
@@ -188,7 +188,7 @@ it("reports why exact confirmation named no merge commit for a landed merge's li
   expect(lifecycleSuccess(await h.reference.store.read({ reference: meta.reference }))).toEqual(meta);
   path = await host(mergeCommit);
   expect(await run(path)).toMatchObject({ state: "merged", payload: { providerMergeId: mergeCommit, landingLink: { state: "written" } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("links an archived work unit's landing after pulling the history this clone lacks", async (context) => {
   const { h, projectId, mergeCommit, links, meta, host, run } = await landed(context, { archived: true });
@@ -197,7 +197,7 @@ it("links an archived work unit's landing after pulling the history this clone l
     payload: { providerMergeId: mergeCommit, landingLink: { state: "written" } } });
   expect(lifecycleSuccess(await h.reference.store.read({ reference: meta.reference })).links).toEqual({ ...links,
     landingCommit: { repository: projectId, sha: mergeCommit } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("writes the retained completed generation after its slug is reused, including missing-history retry", async (context) => {
   const { h, projectId, mergeCommit, links, meta, host, run } = await landed(context, { archived: true });
@@ -221,7 +221,7 @@ it("writes the retained completed generation after its slug is reused, including
   expect(await plans.readCurrent(plan.planId)).toEqual(before);
   expect(enumerate).not.toHaveBeenCalled();
   expect(remove).not.toHaveBeenCalled();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses an unrelated work unit's checkpoint even when its PR has landed", async (context) => {
   const { h, projectId, mergeCommit, meta, host, run } = await landed(context, { archived: true });
@@ -238,7 +238,7 @@ it("refuses an unrelated work unit's checkpoint even when its PR has landed", as
   expect(await run(path, h.reference.store, h.reference.projectId, false)).toMatchObject({
     workUnit: "example", state: "merged", nextAction: "complete", payload: { landingLink: { state: "written" } },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses a landed checkpoint whose recorded work-unit name was changed", async (context) => {
   const { h, checkpoint, mergeCommit, meta, host, run, uid } = await landed(context, { archived: true });
@@ -258,11 +258,11 @@ it("refuses a landed checkpoint whose recorded work-unit name was changed", asyn
   await writeFile(file, original);
   expect(await run(path)).toMatchObject({ workUnit: "example", state: "merged", nextAction: "complete",
     payload: { landingLink: { state: "written" } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.for(["missing", "project"] as const)(
   "preserves the landed host result without a link for %s checkpoint ownership",
-  { timeout: timeLimit("interim30s") },
+  { timeout: timeLimit("derived43790ms") },
   async (fault, context) => {
     const { h, meta, host, mergeCommit, run } = await landed(context, { binding: fault !== "missing" });
     const path = await host(mergeCommit);
@@ -283,7 +283,7 @@ it("cleans up unbound checkpoint staging with the clone", async (context) => {
   const { h } = await landed(context, { binding: false, env });
   await runInProcessAt(baseCwd, h.cleanup, { signal, env });
   expect(await readdir(root)).not.toContain("unbound-checkpoint");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains the original UID after its work unit is renamed", async (context) => {
   const { h, projectId, mergeCommit, meta, host, run } = await landed(context, { archived: true });
@@ -296,7 +296,7 @@ it("retains the original UID after its work unit is renamed", async (context) =>
     payload: { landingLink: { state: "written" } } });
   expect(lifecycleSuccess(await h.reference.store.read({ reference })).links?.landingCommit)
     .toEqual({ repository: projectId, sha: mergeCommit });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("replays a renamed completed work unit when a live work unit holds the same name", async (context) => {
   const { h, projectId, mergeCommit, meta, host, run } = await landed(context, { archived: true });
@@ -313,4 +313,4 @@ it("replays a renamed completed work unit when a live work unit holds the same n
   expect(lifecycleSuccess(await h.reference.store.read({ reference })).links?.landingCommit)
     .toEqual({ repository: projectId, sha: mergeCommit });
   expect(lifecycleSuccess(await h.reference.store.read({ reference: live.reference }))).toEqual(live);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

@@ -77,7 +77,7 @@ it.each(reusable)("$mode reuses $kind beside the archived bound checkout", async
   expect(record).toMatchObject({ reference: { kind: "work-item/meta" }, fields: { state: "Planning" } });
   for (const old of archived.records) expect(record.reference.owner).not.toEqual(old.reference.owner);
   await assertArchive(h, archived);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 const heldKinds = ["live-work-unit", "live-cohort", "completed-errand", "completed-cohort", "completed-former"] as const;
 async function seedHolder(h: Fixture, kind: typeof heldKinds[number]) {
   if (kind === "live-cohort" || kind === "completed-cohort") return h.seed(
@@ -105,7 +105,7 @@ it.each(modes.flatMap(mode => heldKinds.map(kind => ({ mode, kind }))))("$mode r
   expect(lifecycleSuccess(await h.store.read({ reference: holder.reference }))).toEqual(holder);
   expect(await readWorktreeMarker(h.cwd)).toEqual(marker);
   expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 it.each(modes.flatMap(mode => (["stub", "in-flight"] as const).map(dependent => ({ mode, dependent }))))("$mode respects the $dependent dependent's edge on reuse", async ({ mode, dependent }) => {
   const h = await fixture(mode), archived = await archive(h);
   const edge = await h.seedMeta("dependent", { state: dependent === "stub" ? "Planning" : "Active", currentWorkflow: dependent === "stub" ? null : "process-task-loop", dependsOn: [name] },
@@ -123,7 +123,7 @@ it.each(modes.flatMap(mode => (["stub", "in-flight"] as const).map(dependent => 
     expect(await readWorktreeMarker(h.cwd)).toEqual(marker);
   }
   await assertArchive(h, archived);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 it.each(["work-unit", "errand"] as const)("refuses a completed %s name for a new cohort", async kind => {
   const h = await fixture("decompose");
   if (kind === "work-unit") await h.seedMeta("group", { state: "Shipped", currentWorkflow: null }, completed);
@@ -136,4 +136,4 @@ it.each(["work-unit", "errand"] as const)("refuses a completed %s name for a new
   expect(result.stdout + result.stderr).toContain("authoring.placement.cohort");
   expect(result.stdout + result.stderr).toMatch(/choose another name/iu);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

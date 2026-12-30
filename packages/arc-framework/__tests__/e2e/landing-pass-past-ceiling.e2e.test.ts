@@ -21,7 +21,7 @@ import { changedPath, commitsFix, mergeAtCheckpoint, openSingleton, openThrough,
 import { timeLimit } from "../helpers/time-limit.js";
 
 // the cases took 10 to 30 s on Linux runners; hosted Windows runs landings like these about six times slower
-const testTimeout = timeLimit("interim240s");
+const testTimeout = timeLimit("derived332526ms");
 const taken = { severity: "major", takesPassPastCeiling: true } as const;
 /** where the session takes up the change after the fix is committed and recorded */
 const entries = [["the step the recorded fix prints"], ["a fresh session"]] as const;

@@ -68,4 +68,4 @@ it("captures exact review record versions in store write order across setup and 
   expect(await Promise.all(rows.map(({ file }) => readFile(join(testDirectory, file))))).toEqual(
     writes.map(([, , , bytes]) => Buffer.from(bytes)),
   );
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

@@ -176,7 +176,7 @@ it.each([
   expect(status, JSON.stringify(status)).toMatchObject({
     state: "settled", routedObligation: { state: "settled", detail: "No hosted review was reserved across publication." },
   });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["criteria", "local receipt"] as const)("reports unfinished %s on an unreserved publication until recovery", async interrupted => {
   const f = await singleton("");
@@ -213,4 +213,4 @@ it.each(["criteria", "local receipt"] as const)("reports unfinished %s on an unr
     await recordLocalResultConfirmation(store, f.owner, outcome, new Date().toISOString());
   }
   expect(await f.status()).toMatchObject({ state: "settled" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

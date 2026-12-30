@@ -28,9 +28,9 @@ import { publishedTimingRefs, timingUnitCheckout } from "../helpers/store/timing
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
-const TEMPLATE_TIMEOUT_MS = timeLimit("interim360s");
-const COMMAND_TIMEOUT_MS = timeLimit("interim120s");
-const EVIDENCE_TEST_TIMEOUT_MS = timeLimit("interim300s");
+const TEMPLATE_TIMEOUT_MS = timeLimit("derived498789ms");
+const COMMAND_TIMEOUT_MS = timeLimit("derived147790ms");
+const EVIDENCE_TEST_TIMEOUT_MS = timeLimit("derived332526ms");
 const STATUS = ["status", "--json"];
 const SESSION_INIT = ["status", "--session-init", "--json"];
 const AGENDA = ["agenda", "session-init", "--json"];

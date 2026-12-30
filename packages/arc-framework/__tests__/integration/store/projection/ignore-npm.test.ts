@@ -54,7 +54,7 @@ it.each([
   const files = (JSON.parse(result.stdout) as { files: { path: string }[] }[]).flatMap((pack) => pack.files.map((file) => file.path));
   expect(files).toContain("public.txt");
   expect(files.some((path) => path.startsWith(".arc/user/"))).toBe(false);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["", "# only a comment\n", "*\n!private.txt\n", "**\n", "* \n"])("refuses conflicting policy %j without changing ignore files and allows repair", async (contents) => {
   const h = await fixture();

@@ -38,7 +38,7 @@ describe("archived planning edits over the in-repo store", () => {
     const checks: Array<{ id: string; outcome: string }> = JSON.parse(result.stdout).result.checks;
     expect(checks.filter(check => check.outcome !== "not selected").map(check => check.id))
       .toEqual(form === "increment" ? ["lint:md:staged"] : ["lint:md:staged", "lint:md"]);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 
@@ -68,7 +68,7 @@ it("selects the local E2E tier for a declaration-only change", async () => {
     expect(checks).toHaveLength(1);
     expect(checks[0].batches.flat()).toContain(path);
   } finally { vi.unstubAllEnvs(); }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each([
   { change: "shipped workflow prose", path: "packages/arc-framework/arc/system/workflows/arc/example.md",
@@ -81,7 +81,7 @@ it.each([
   { change: "supplemental analysis", path: ".arc/reference/supplemental/analysis/analysis-example.md",
     outcome: "not selected" },
   { change: "source code", path: "src/a.ts", outcome: "not selected" },
-])("selects the content integration tier for $change: $outcome", selectsContentTier, timeLimit("interim60s"));
+])("selects the content integration tier for $change: $outcome", selectsContentTier, timeLimit("derived65685ms"));
 
 describe("tracked backlog planning over the in-repo store", () => {
   // A tracked backlog artifact is the in-repo store's: the store keeps backlog planning state off the branch and
@@ -90,7 +90,7 @@ describe("tracked backlog planning over the in-repo store", () => {
 
   it.each([{ change: "a backlog planning artifact", path: ".arc/backlog/planned/example/draft-example.md",
     outcome: "not selected", tracksState: true }])("selects the content integration tier for $change: $outcome", selectsContentTier,
-  timeLimit("interim60s"));
+  timeLimit("derived65685ms"));
 });
 
 /** Commit a declaration and one changed path, then forecast the content integration tier over the change. */

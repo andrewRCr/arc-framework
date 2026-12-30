@@ -757,7 +757,7 @@ it("refuses settlement from an older approval on a full Errand", async () => {
   expect(result, JSON.stringify(result)).toMatchObject({ error: { message: expect.stringContaining("older review") },
     remedy: { text: expect.stringContaining("fresh review") } });
   expect(await evidence.read(h.approved.dispositionSet.dispositionSetId)).toEqual(before);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("settles a produced native hosted source through the default handler and replays it", async () => {
   const h = await hostedSettlementFixture();

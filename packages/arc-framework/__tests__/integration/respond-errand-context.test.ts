@@ -132,7 +132,7 @@ it.each(["inRepo", "native"] as const)("refuses detached and foreign branches, t
   }
   await s.git("switch", s.branch);
   await s.approve();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["inRepo", "native"] as const)("stops a commit-first response and continues after preserving and restoring the same branch (%s)", async arm => {
   const s = await scenario(arm);
@@ -154,7 +154,7 @@ it.each(["inRepo", "native"] as const)("stops a commit-first response and contin
   const performed = await s.invoke({ ...approval, verifiedFix: { applicability: "full", verificationEvidenceRefs: ["test://full"] } });
   expect(performed.exits, JSON.stringify(performed.result)).toEqual([]);
   expect(performed.result.state).toBe("errand-advanced");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["inRepo", "native"] as const)("refuses an approval when its owning branch changes before the lock, then retries (%s)", async arm => {
   const s = await scenario(arm), approval = await s.approvalRequest();
@@ -164,7 +164,7 @@ it.each(["inRepo", "native"] as const)("refuses an approval when its owning bran
   expect(await s.readRecord()).toBeNull();
   await s.git("switch", s.branch);
   await s.approve(approval);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["inRepo", "native"] as const)("repairs base-only drift on the same Errand branch before initial approval (%s)", async arm => {
   const s = await scenario(arm), approval = await s.approvalRequest();
@@ -180,7 +180,7 @@ it.each(["inRepo", "native"] as const)("repairs base-only drift on the same Erra
   expect((await s.currentTarget()).targetId).toBe(s.target.targetId);
   expect(await s.git("branch", "--show-current")).toBe(s.branch);
   await s.approve(approval);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["inRepo", "native"] as const)("preserves an approved committed fix while repairing mixed base and head drift (%s)", async arm => {
   const s = await scenario(arm), approval = await s.approve(), recorded = await s.readRecord();
@@ -206,4 +206,4 @@ it.each(["inRepo", "native"] as const)("preserves an approved committed fix whil
   const performed = await s.invoke({ ...approval, verifiedFix: { applicability: "full", verificationEvidenceRefs: ["test://full"] } });
   expect(performed.exits, JSON.stringify(performed.result)).toEqual([]);
   expect(performed.result.state).toBe("errand-advanced");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

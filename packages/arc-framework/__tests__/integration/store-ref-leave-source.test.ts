@@ -27,7 +27,7 @@ it("repairs competing publishers before retrying an unrecorded source departure"
   expect(retried, JSON.stringify(retried)).toMatchObject({ status: "ok" });
   expect(success(await h.store.read({ reference: personal })).content).toBe("Shared state.\n");
   expect(success(await h.store.push()).states).toEqual([]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["backing", "upstream"] as const)("leaves a deleted %s for a demonstrated code home after refusing an empty receiver", async source => {
   const h = await switchFixture(source, "code");
@@ -83,7 +83,7 @@ it.each(["backing", "upstream"] as const)("leaves a deleted %s for a demonstrate
   expect(success(await store.read({ reference: personal })).content).toBe("Shared state.\n");
   expect(success(await store.pull()).states).toEqual([]);
   expect(await readFile(config, "utf8")).toBe(pointer);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("refuses trial, the same URL, and a missing explicit destination without changing either receiver", async () => {
   const h = await switchFixture("backing", "backing");

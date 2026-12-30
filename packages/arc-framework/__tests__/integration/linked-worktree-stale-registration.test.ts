@@ -13,7 +13,7 @@ import { toForwardSlash } from "../../src/lib/fs.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const SPAWN_TIMEOUT_MS = timeLimit("interim30s");
+const SPAWN_TIMEOUT_MS = timeLimit("derived43790ms");
 async function fixture(lock?: string) {
   root = await createTempRepo(); const exec = makeGitExec(root);
   await exec("git", ["branch", "-M", "main"]); await writeFile(join(root, "base"), "base\n");

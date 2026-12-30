@@ -80,7 +80,7 @@ it("blocks a completed checkout's cleanup recommendation until its refused proje
   ]) } });
   expect(await readWorktreeMarker(h.checkout)).toEqual(marker);
   expect(await registersCheckout(h.exec, h.checkout)).toBe(true);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("keeps a held projection out of branch-gone recovery's removable recommendations", async () => {
   const h = await target(), marker = await readWorktreeMarker(h.checkout);
@@ -96,7 +96,7 @@ it("keeps a held projection out of branch-gone recovery's removable recommendati
   }));
   expect(await readWorktreeMarker(h.checkout)).toEqual(marker);
   expect(await registersCheckout(h.exec, h.checkout)).toBe(true);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 function recoveryCandidates(slot: unknown) {
   const envelope = slot as { ok: boolean; value?: unknown };
@@ -120,7 +120,7 @@ it("does not consult legacy user-surface safety when the Store owns cleanup", as
   });
   expect(result.worktrees).toContainEqual(expect.objectContaining({ worktreePath: h.checkout, decision: { action: "removable" } }));
   expect(await readWorktreeMarker(h.checkout)).toMatchObject({ kind: "present" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 async function goneCheckout(h: Awaited<ReturnType<typeof target>>) {
   const gone = join(h.root, "checkout-gone");
@@ -146,7 +146,7 @@ it("does not consult legacy user-surface safety during Store-backed branch-gone 
   const candidates = result.kind === "resolved" ? [result.candidate] : "candidates" in result ? result.candidates : [];
   expect(candidates).toContainEqual(expect.objectContaining({ worktreePath: h.checkout, proposedAction: "removable" }));
   expect(await readWorktreeMarker(h.checkout)).toMatchObject({ kind: "present" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 async function cleanupEvidence(cwd: string) {
   return sessionCleanupBaseEvidence(await createSessionRemoteContextReader({ cwd, exec: makeGitExec(cwd),
@@ -184,7 +184,7 @@ it("shows the exact retry for an unfinished projection release without remote ev
   if (name === undefined) throw new Error("Expected the retry's subject");
   expect(await runTeardownForOperand(h.ctx, { name, base: "main", huskPath })).toMatchObject({ status: "torn-down", worktreeRemoved: h.checkout });
   expect(await registersCheckout(h.exec, h.checkout)).toBe(false);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("offers no retry without remote evidence for a husk whose projection release finished", async () => {
   const h = await unreleasedHusk();
@@ -193,7 +193,7 @@ it("offers no retry without remote evidence for a husk whose projection release 
   expect(husk).toMatchObject({ kind: "husk", decision: { action: "blocked", reason: "evidence-unavailable" } });
   expect(husk).not.toHaveProperty("unfinishedRelease");
   expect(husk?.actions).toBeUndefined();
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 /** the switch session start prints for a moved husk, split into the arguments a shell would pass Git */
 async function printedSwitch(h: Awaited<ReturnType<typeof target>>, path: string): Promise<string[]> {
@@ -229,4 +229,4 @@ it("returns a manual husk's moved HEAD through the printed switch, which refuses
   const returned = await sweptHusk(h, path);
   expect(returned).toMatchObject({ kind: "husk" });
   expect(returned).not.toHaveProperty("movedHead");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

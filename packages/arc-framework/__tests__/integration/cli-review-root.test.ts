@@ -72,7 +72,7 @@ describe("CLI commands in a local review root", () => {
     const seed = await runArcNoTty(["status", "--session-init", "--write-compaction-seed", "--json", "--skip-projection"], author);
     expect(seed.exitCode, seed.stderr).toBe(0);
     await expect(access(authorSeed)).resolves.toBeUndefined();
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   afterAll(async () => { if (review !== undefined) await cleanupTempDir(review.author); });
 
@@ -116,4 +116,4 @@ it("adds exactly one Git start in an initialized checkout with a lookalike path"
     await cleanupTempDir(ordinary);
     await cleanupTempDir(directory);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

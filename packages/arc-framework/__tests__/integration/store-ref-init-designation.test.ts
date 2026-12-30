@@ -78,14 +78,14 @@ it.each(["test-user", null])("designates the code remote and mints a project ID 
   expect((await readProjectIdentityBinding(r.store)).id).toMatch(UUID);
   const common = await git(r.cwd, "rev-parse", "--path-format=absolute", "--git-common-dir");
   await expect(stat(join(common, "arc", "store"))).rejects.toMatchObject({ code: "ENOENT" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("mints a project ID and designates nothing without a remote", async () => {
   const r = await repository(null);
   await init(r);
   expect(await roles(r.cwd)).toBe("");
   expect((await readProjectIdentityBinding(r.store)).id).toMatch(UUID);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("accepts the review harness's repaired project identity in the ref store", async () => {
   const review = createReviewHarness();
@@ -98,7 +98,7 @@ it("accepts the review harness's repaired project identity in the ref store", as
     provenance: { verb: "init", lifecycleAction: "create" } });
   expect(write.status, write.status === "refused" ? write.refusal.condition : undefined).toBe("ok");
   expect((await readProjectIdentityBinding(store)).id).toBe(projectId);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("pulls a designated remote first and adopts the project ID it holds", async () => {
   const remote = await bareRemote(), first = await repository(remote);
@@ -109,7 +109,7 @@ it("pulls a designated remote first and adopts the project ID it holds", async (
   await git(second.cwd, "config", "remote.origin.arc-state", "push");
   await init(second, "other-user");
   expect((await readProjectIdentityBinding(second.store)).id).toBe(minted);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it("reports a registry lock and mints the first project ID on retry", async () => {
   const r = await repository(null);
@@ -120,7 +120,7 @@ it("reports a registry lock and mints the first project ID on retry", async () =
   await expect.soft(init(r, null)).rejects.toMatchObject({ failure: { reason: refusal.condition, remedy: refusal.remedy } });
   await init(r, null);
   expect((await readProjectIdentityBinding(r.store)).id).toMatch(UUID);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("preserves an explicit off role set before creation acquires the migration lock", async () => {
   const r = await repository(await bareRemote());
@@ -134,7 +134,7 @@ it("preserves an explicit off role set before creation acquires the migration lo
   expect(await roles(r.cwd)).toBe("remote.origin.arc-state off");
   await init(r);
   expect((await readProjectIdentityBinding(r.store)).id).toMatch(UUID);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("initializes locally when backing is the only code repository remote", async () => {
   const r = await repository(null);
@@ -142,7 +142,7 @@ it("initializes locally when backing is the only code repository remote", async 
   await expect(init(r, null)).resolves.not.toBeNull();
   expect(await roles(r.cwd)).toBe("");
   expect((await readProjectIdentityBinding(r.store)).id).toMatch(UUID);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("designates origin when the code repository's backing remote carries an off role", async () => {
   const r = await repository(await bareRemote());
@@ -150,7 +150,7 @@ it("designates origin when the code repository's backing remote carries an off r
   await git(r.cwd, "config", "remote.backing.arc-state", "off");
   await init(r, null);
   expect((await roles(r.cwd)).split("\n")).toContain("remote.origin.arc-state push");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("refuses to mint while the registry tracking ref is locked and adopts the published ID on retry", async () => {
   const remote = await bareRemote(), source = await repository(remote);
@@ -174,7 +174,7 @@ it("refuses to mint while the registry tracking ref is locked and adopts the pub
   await rm(lock);
   await init(target, null);
   expect((await readProjectIdentityBinding(target.store)).id).toBe(id);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 async function publishedRegistry() {
   const remote = await bareRemote(), publisher = await repository(remote);
@@ -214,7 +214,7 @@ it.each(["preconfigured", "newly designated"])("refuses a divergent registry fro
   expect(await git(remote, "rev-parse", registry)).toBe(publishedTip);
   await expect(init(target, null)).resolves.not.toBeNull();
   expect((await readProjectIdentityBinding(target.store)).id).toBe(id);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it("reports an unreadable publisher registry and adopts the published ID once it can be read", async () => {
   const { remote, id } = await publishedRegistry();
@@ -233,7 +233,7 @@ it("reports an unreadable publisher registry and adopts the published ID once it
   await expect(readProjectIdentityBinding(target.store)).rejects.toThrow("Project identity record is missing.");
   await init(target, null);
   expect((await readProjectIdentityBinding(target.store)).id).toBe(id);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it("installs with the publisher's ID while a secondary read source's registry tracking ref is locked", async () => {
   const { remote, id } = await publishedRegistry();
@@ -255,7 +255,7 @@ it("installs with the publisher's ID while a secondary read source's registry tr
     }),
   ] } } });
   expect((await readProjectIdentityBinding(target.store)).id).toBe(id);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it("refuses a moved state remote before minting and adopts the original ID on retry", async () => {
   const destination = await bareRemote(), project = await repository(destination);
@@ -279,7 +279,7 @@ it("refuses a moved state remote before minting and adopts the original ID on re
   await git(fresh.cwd, "remote", "set-url", "origin", destination);
   await init(fresh, null);
   expect((await readProjectIdentityBinding(fresh.store)).id).toBe(projectId);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it("refuses ambiguous push roles and adopts the published ID after one is turned off", async () => {
   const remote = await bareRemote(), source = await repository(remote);
@@ -299,7 +299,7 @@ it("refuses ambiguous push roles and adopts the published ID after one is turned
   await runStoreRemote(r.ports, { remote: "other", role: "off" });
   await init(r);
   expect((await readProjectIdentityBinding(r.store)).id).toBe(id);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it("adopts the published project ID when init first designates a clone's origin", async () => {
   const origin = await bareRemote(), publisher = await repository(origin);
@@ -320,7 +320,7 @@ it("adopts the published project ID when init first designates a clone's origin"
   await init(clone, "other-user");
   expect(await roles(cwd)).toBe("remote.origin.arc-state push");
   expect((await readProjectIdentityBinding(clone.store)).id).toBe(id);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it("keeps one project ID when an init refused after designation runs again", async () => {
   const r = await repository(await bareRemote());
@@ -333,7 +333,7 @@ it("keeps one project ID when an init refused after designation runs again", asy
   await rm(occupied);
   await init(r);
   expect((await readProjectIdentityBinding(r.store)).id).toBe(minted);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it("names join when a clone lacks the published project identity, then reads it after joining", async () => {
   const remote = await bareRemote();
@@ -360,7 +360,7 @@ it("names join when a clone lacks the published project identity, then reads it 
     process.exitCode = exitCode;
   }
   expect((await readProjectIdentityBinding(clone.store)).id).toBe(id);
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it("joins without minting a project ID", async () => {
   const initialized = await repository(null);
@@ -369,11 +369,11 @@ it("joins without minting a project ID", async () => {
   await runJoin({ cwd: r.cwd, io: makeIOContext(r.cwd), templateDir: getArcTemplatePath(), internalTemplateDir: getInternalTemplatePath(),
     skillNames: [], prompts: { role: "maintainer", tools: [] }, identityResult: "other-user", store: r.store });
   await expect(readProjectIdentityBinding(r.store)).rejects.toThrow("Project identity record is missing.");
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 it("neither designates nor mints on the in-repo implementation", async () => {
   const r = await repository(await bareRemote());
   await runInit({ ...await options(r, "test-user"), store: inRepoStore(createDefaultStorePorts({ checkoutRoot: r.cwd })) });
   expect(await roles(r.cwd)).toBe("");
   expect(await git(r.cwd, "for-each-ref", "refs/arc/")).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

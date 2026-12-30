@@ -16,7 +16,7 @@ import { identity, interruptGit, invoke, personalInbox, personalRef, projectInbo
 import { timeLimit } from "../helpers/time-limit.js";
 import { git } from "./helpers.js";
 
-const SEQUENCE_TIMEOUT_MS = timeLimit("interim150s");
+const SEQUENCE_TIMEOUT_MS = timeLimit("derived221684ms");
 const capture = "### **Survey concern**\n\nOriginal field notes\n";
 const routeArgs = (id: string, version: string, source: string, destination: string, section?: string) =>
   ["route", id, "--from", source, "--expected-version", version, "--to", destination,

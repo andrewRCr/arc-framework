@@ -127,7 +127,7 @@ it("inspects stored work through each entry signal while preserving inspected st
     if (signals.includes("--start")) expect(output.steps.at(-1)).toEqual({ type: "gate", kind: "launch", autoProceed: false });
     expect(await state(), `Inspection changed state for ${JSON.stringify(signals)}`).toEqual(before);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 // The Errand identity ref, title-keyed queue marks, and the temporary-ref family fetched from them are the in-repo
 // implementation's; on the store an inspection fetches into no temporary ref.
@@ -181,4 +181,4 @@ it("creates and deletes the transient-discovery temporary refs while preserving 
       `No successful deletion of ${ref}`).toBe(true);
   }
   expect(await git(repository, ["for-each-ref", "--format=%(refname)", prefix])).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

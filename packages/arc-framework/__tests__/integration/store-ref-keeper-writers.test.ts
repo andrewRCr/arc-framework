@@ -161,7 +161,7 @@ it("holds a later follow's tracking write until the destination keeper lease end
   expect((await follower.git(["rev-parse", moved])).stdout).toBe(forwarding);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(source);
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("returns a recoverable recorded move when native Git loses a comparison-head transaction", async () => {
   const h = await switchFixture("backing", "backing");

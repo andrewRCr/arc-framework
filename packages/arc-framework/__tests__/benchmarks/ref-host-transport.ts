@@ -45,7 +45,7 @@ export function hostTransport(remote: string, evidence: string, credentials: Hos
     const name = `${String(++sequence).padStart(4, "0")}-${label}`;
     const runner = createExecaGitExec(undefined, { ...environment, GIT_TRACE_PACKET: trace ? "1" : "0" });
     try {
-      const result = await runner("git", [...prefix, ...args], { cwd, signal: AbortSignal.timeout(timeLimit("interim120s")), preserveOutput: true,
+      const result = await runner("git", [...prefix, ...args], { cwd, signal: AbortSignal.timeout(timeLimit("derived147790ms")), preserveOutput: true,
         interaction: { terminalPrompts: "forbidden", presenters: "forbidden", ambientStdin: "closed" } });
       await writeFile(join(evidence, `${name}.stdout.log`), result.stdout);
       await writeFile(join(evidence, `${name}.stderr.log`), result.stderr ?? "");

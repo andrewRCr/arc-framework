@@ -6,7 +6,6 @@ import { beforeAll, expect, it } from "vitest";
 import { configDefaults } from "vitest/config";
 import { scanClassCalls } from "../../src/lib/time-limit-derivation/class-calls.js";
 import { declarationSites, spotId } from "../../src/lib/time-limit-derivation/declarations.js";
-import { FIT_PLATFORMS, limitsOf } from "../../src/lib/time-limit-derivation/limits.js";
 import { resolveReference } from "../../src/lib/time-limit-derivation/references.js";
 import { resolveReview } from "../../src/lib/time-limit-derivation/reviewed-limits.js";
 import type { MappedDeclaration } from "../../src/lib/time-limit-derivation/row-mapping.js";
@@ -16,8 +15,7 @@ import { indexTestSources, TEST_DIRECTORY, type Registration, type SourceIndexIn
 import { readTableFile } from "../../src/lib/time-limit-derivation/table-file.js";
 import { packageSourcePort } from "../../src/lib/time-limit-derivation/test-sources.js";
 import { projectMembership } from "../../src/lib/time-limit-derivation/vitest-projects.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
-import { timeLimit, type TimeLimit } from "../helpers/time-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const port = packageSourcePort(fileURLToPath(new URL("../../", import.meta.url)));
 const table = JSON.parse(readFileSync(new URL("../helpers/time-limits.json", import.meta.url), "utf8")) as
@@ -28,17 +26,17 @@ let byId: ReadonlyMap<string, Registration>;
 beforeAll(() => {
   index = indexTestSources({ port, table, defaultExclude: configDefaults.exclude });
   byId = new Map(index.registrations.map(registration => [registration.id, registration]));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 const classBindings = [
-  ["__tests__/helpers/store/read-only-git-remote.ts", "GIT_DAEMON_READY_LIMIT", "interim5s"],
-  ["__tests__/helpers/removal-sweep.ts", "SWEEP_FINISH_LIMIT", "interim90s"],
-  ["__tests__/integration/gate-qualification.test.ts", "PREPARATION_POLL_LIMIT", "interim8s"],
-  ["__tests__/integration/helpers/store-process-time-limits.test.ts", "REF_WRITER_LIMIT", "interim60s"],
-  ["__tests__/integration/helpers/store-process-time-limits.test.ts", "MALFORMED_REPORT_BOUND", "interim5s"],
-  ["__tests__/helpers/project-time-limits.ts", "INTEGRATION_HOOK_TIMEOUT", "interim10s"],
-  ["__tests__/helpers/project-time-limits.ts", "UNIT_HOOK_TIMEOUT", "interim10s"],
-  ["__tests__/helpers/project-time-limits.ts", "E2E_HOOK_TIMEOUT", "interim60s"],
+  ["__tests__/helpers/store/read-only-git-remote.ts", "GIT_DAEMON_READY_LIMIT", "derived5767ms"],
+  ["__tests__/helpers/removal-sweep.ts", "SWEEP_FINISH_LIMIT", "derived98527ms"],
+  ["__tests__/integration/gate-qualification.test.ts", "PREPARATION_POLL_LIMIT", "derived8650ms"],
+  ["__tests__/integration/helpers/store-process-time-limits.test.ts", "REF_WRITER_LIMIT", "derived65685ms"],
+  ["__tests__/integration/helpers/store-process-time-limits.test.ts", "MALFORMED_REPORT_BOUND", "derived5767ms"],
+  ["__tests__/helpers/project-time-limits.ts", "INTEGRATION_HOOK_TIMEOUT", "derived748183ms"],
+  ["__tests__/helpers/project-time-limits.ts", "UNIT_HOOK_TIMEOUT", "derived748183ms"],
+  ["__tests__/helpers/project-time-limits.ts", "E2E_HOOK_TIMEOUT", "derived748183ms"],
 ] as const;
 
 it.each(classBindings)("%s names %s at a unique %s declaration", (file, name, className) => {
@@ -130,12 +128,8 @@ it("reads the config's projects and finds no file that two of them collect", () 
   })).toEqual([]);
 });
 
-it("gives each nested limit the values nestedRunLimit gives its inner class on every platform", () => {
-  const nested = index.registrations.flatMap(({ id, limit }) => limit?.source.kind === "nested" ? [{ id, ...limit.source }] : []);
-  expect(nested.length).toBeGreaterThan(0);
-  expect(nested.filter(({ inner, effectiveMs }) => FIT_PLATFORMS.some(platform => effectiveMs[platform]
-    !== nestedRunLimit(limitsOf(table, inner.className)[platform] as TimeLimit, platform, undefined)))
-    .map(({ id }) => id)).toEqual([]);
+it("leaves no limit wrapped in a nested run in the package's own tests", () => {
+  expect(index.registrations.filter(({ limit }) => limit?.source.kind === "nested").map(({ id }) => id)).toEqual([]);
 });
 
 it("accounts for every registration's limit once, and links suites only to suites that hold them", () => {
@@ -186,9 +180,9 @@ it("finds the race window and generated deadline among all class calls the decla
   const covered = declarationSites(index).sites;
   const { sites, listed } = scanClassCalls({ port, table, covered });
   expect.soft(sites).toEqual(expect.arrayContaining([
-    expect.objectContaining({ today: { linux: 2_000, win32: 2_000, darwin: 2_000 }, cases: [],
+    expect.objectContaining({ today: { linux: 2_563, win32: 3_409, darwin: 2_563 }, cases: [],
       call: expect.objectContaining({ file: "__tests__/e2e/true-race.ts" }) }),
-    expect.objectContaining({ today: { linux: 45_000, win32: 45_000, darwin: 45_000 }, cases: [],
+    expect.objectContaining({ today: { linux: 65_685, win32: 87_362, darwin: 65_685 }, cases: [],
       call: expect.objectContaining({ file: "__tests__/integration/dev-build-replaced.test.ts" }) }),
   ]));
   expect.soft(listed).toEqual([expect.objectContaining({ reason: "class-argument",
@@ -198,7 +192,7 @@ it("finds the race window and generated deadline among all class calls the decla
   const expected = files.flatMap(literalClassCalls).sort();
   expect(actual.length).toBe(expected.length);
   expect(actual.filter((id, at) => id !== expected[at])).toEqual([]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 // a mapping holds the readiness case as rows would map it, since a case's own limit is named by its file and name
 function readinessCase(): MappedDeclaration {

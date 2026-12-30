@@ -19,7 +19,7 @@ import { runArcWithStdin } from "./helpers.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 // the cases took 2 to 21 s on Linux runners; hosted Windows runs landings like these about six times slower
-const testTimeout = timeLimit("interim240s");
+const testTimeout = timeLimit("derived332526ms");
 const hostedFirst = ["codex-pr", "delegated-agent"];
 const localFirst = ["delegated-agent", "codex-pr"];
 const chosen = { invocation: { mode: "force", sourceId: "codex-pr" } } as const;

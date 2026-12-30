@@ -90,5 +90,5 @@ describe.each(["default", "separate"] as const)("complete primary aliases in %s"
       content: makeMetaFixture("dependent"), placement: { kind: "active" }, provenance: testProvenance }));
     success(await store.write(remove));
     expect(await store.read({ reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

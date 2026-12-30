@@ -50,4 +50,4 @@ it("concludes a clean merge and enforces failing checks on the new head", async 
   expect(checked.exitCode, checked.stdout + checked.stderr).toBe(1);
   expect(JSON.parse(checked.stdout).result.checks).toMatchObject([{ id: "content", kind: "enforcement", outcome: "failed" }]);
   expect(await executionReceipt(root)).toBe("executed\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

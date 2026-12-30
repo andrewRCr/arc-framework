@@ -51,4 +51,4 @@ it.each(["before", "after", "during-recopy"] as const)("follows %s the mover cle
   expect(success(await store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
   expect((await h.b.git(["remote", "get-url", "backing"])).stdout.trim()).toBe(h.destinationDirectory);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -63,4 +63,4 @@ it.each(["permission", "permission-before-advertisement", "local-setup", ...host
   expect(results.readOnly?.status).toBe(fault === "permission" || fault === "permission-before-advertisement" ? "passed" : "unverified");
   const read = await ownerStore.read({ reference });
   expect(read.status === "ok" && read.result.content).toBe("Read-only identity's unpublished local edit.\r\n");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

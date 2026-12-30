@@ -224,7 +224,7 @@ async function measureDiscard(scaled: boolean) {
 
 it("keeps discard observations flat with long histories and unrelated work", async () => {
   expect(await measureDiscard(true)).toEqual(await measureDiscard(false));
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("acquires an authenticated member group after its name becomes clashed", async () => {
   const h = await createDecomposeTerminalFixture();

@@ -37,4 +37,4 @@ it.each(choices.flatMap(row => (["original", "transferred"] as const).map(bounda
   expect(await followAccountRemoteRefs(f, current)).toBe(before);
   expect(await followAccountRemoteRefs(f, f.h.origin)).toBe(source);
   expect((await f.original.exec("git", ["for-each-ref", "--format=%(refname)", pending, "refs/arc/tmp/migrate/move"], { cwd: f.root })).stdout).toBe("");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

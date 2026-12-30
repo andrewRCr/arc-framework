@@ -187,7 +187,7 @@ describe("init", () => {
     const env: NodeJS.ProcessEnv = { ...process.env, PATH: [binDir, process.env.PATH].join(delimiter), NO_COLOR: "1" };
     delete env.FORCE_COLOR;
     const committed = execFileWithTimeLimit("git", ["commit", "-m", "docs(readme): add project link", "-m",
-      "Context: standalone (documentation)"], { cwd: tmpDir, env, timeout: timeLimit("interim30s") });
+      "Context: standalone (documentation)"], { cwd: tmpDir, env, timeout: timeLimit("derived43790ms") });
 
     if (link === "broken") {
       expect(await expectedRejection(committed)).toMatchObject({
@@ -199,7 +199,7 @@ describe("init", () => {
       expect(await git(tmpDir, ["show", "HEAD:README.md"])).toBe("# Project\n\n[Target](target.txt)");
       expect(await git(tmpDir, ["diff", "--cached", "--name-only"])).toBe("");
     }
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("init with --pm-mode arc-in-git records the mode", async () => {
     const result = await runArc(
@@ -299,7 +299,7 @@ describe("init", () => {
     await writeFile(join(tmpDir, ".markdownlint-cli2.jsonc"), buildLintConfig());
 
     try {
-      await execaWithTimeLimit(MARKDOWNLINT_BIN, [], { cwd: tmpDir, timeout: timeLimit("interim30s") });
+      await execaWithTimeLimit(MARKDOWNLINT_BIN, [], { cwd: tmpDir, timeout: timeLimit("derived43790ms") });
     } catch (err: unknown) {
       rethrowTestTimeLimit(err);
       const e = err as { stdout?: string; stderr?: string; exitCode?: number; code?: string };

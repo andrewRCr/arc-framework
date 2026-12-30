@@ -51,4 +51,4 @@ it.each(["default", "separate"] as const)("retains late offline work, refuses st
     selectedRoot: f.fix.value.dispositionSet.dispositionSetId } }));
   expect((await f.nativeB.inFlight.readOperation(outcomeLaneOperationId(f.outcome))).state)
     .toMatchObject({ kind: "lane-progress", attempts: [{ attemptId: f.outcome.attemptId, outcome: "settled-findings" }] });
-}, timeLimit("interim120s"));
+}, timeLimit("derived147790ms"));

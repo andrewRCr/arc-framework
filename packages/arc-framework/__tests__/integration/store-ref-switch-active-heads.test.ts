@@ -41,7 +41,7 @@ it.each(["tracking", "pruned keeper"] as const)("preserves a partly activated re
   const notices = success(await h.store.pull()).pulls.flatMap(pull => pull.notices);
   expect(notices).toContainEqual(expect.objectContaining({ kind: "history-diverged", ref, local: next.tip, remote: divergent.tip }));
   expect((await h.a.git(["rev-parse", seen])).stdout.trim()).toBe(next.tip);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("preserves observations made after a same-name backing undo has reactivated its source", async () => {
   const h = await switchFixture("backing", "backing");

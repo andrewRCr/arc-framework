@@ -8,7 +8,7 @@ import { timeLimit, type TimeLimit } from "../time-limit.js";
 import { TestTimeLimitError } from "../test-time-limit-error.js";
 
 /** start an independent ref writer and expose its readiness and report */
-export function startRefWriter(root: string, input: RefProcessJob, timeoutMs: TimeLimit = timeLimit("interim60s")) {
+export function startRefWriter(root: string, input: RefProcessJob, timeoutMs: TimeLimit = timeLimit("derived65685ms")) {
   const job = RefProcessJobSchema.parse(input);
   const env = { ...process.env };
   delete env.FORCE_COLOR;

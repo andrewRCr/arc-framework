@@ -36,7 +36,7 @@ it("retains the finished move report when the following setting times out on its
   expect(success(await h.a.store.read({ reference: carriedDocument })).content).toBe("Carried state.\n");
   expect((await invokeStoreRemote(["origin", "push"], { cwd: h.a.root, ports: h.a.ports })).result)
     .toMatchObject({ status: "ok", result: { layout: "default" } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["default", "separate"] as const)("shows roles and the actual %s layout without changing configuration or state", async (layout) => {
   const h = await refSyncFixture(layout);

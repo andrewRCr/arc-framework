@@ -7,7 +7,6 @@ import { captureNativeShardFixture, runCapturedNativeShards } from "../helpers/n
 import { qualifyNativeShardMembership } from "../helpers/native-shard-qualification.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 it("keeps native membership and assignments fixed after source, branch and duration edits following capture", async () => {
@@ -33,4 +32,4 @@ it("keeps native membership and assignments fixed after source, branch and durat
       ]);
     } finally { await captured.dispose(); }
   } finally { await removeGitBackedDir(fixture.root); }
-}, nestedRunLimit(timeLimit("interim120s")));
+}, timeLimit("derived332526ms"));

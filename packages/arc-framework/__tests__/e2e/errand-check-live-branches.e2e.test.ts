@@ -13,7 +13,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcAnchored } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
-const DISCOVERY_TIMEOUT_MS = timeLimit("interim90s");
+const DISCOVERY_TIMEOUT_MS = timeLimit("derived98527ms");
 
 async function commitFixture(cwd: string, message: string): Promise<void> {
   await git(cwd, ["add", "-A"]);

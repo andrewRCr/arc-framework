@@ -137,7 +137,7 @@ describe.each(["files", "reftable"])("Git ref update session (%s)", (format) => 
     await updateRefTransaction(ports, [{ ref, next: first, expected: null }], options);
     const pid = tracePid((await starts())[0]?.sid);
     process.kill(pid, "SIGTERM");
-    await expect.poll(() => processExists(pid), { timeout: timeLimit("interim1s") }).toBe(false);
+    await expect.poll(() => processExists(pid), { timeout: timeLimit("derived1140ms") }).toBe(false);
 
     const exit = process.platform === "win32" ? { exitCode: 1 } : { signal: "SIGTERM" };
     const changes = [{ ref, next: second, expected: first }];

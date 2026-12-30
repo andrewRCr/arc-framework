@@ -50,5 +50,5 @@ it.each(["unset", "empty", "zero-byte", "recorded"] as const)(
         expect(await readFile(replay.ARC_TEST_DURATION_FILE!, "utf8")).toBe(contents);
       }
     } finally { await prepared.execution.close(); }
-  }, timeLimit("interim30s"),
+  }, timeLimit("derived43790ms"),
 );

@@ -235,7 +235,7 @@ describe("arc candidate applicability resolve", () => {
     });
     expect(await readFile(candidatePath, "utf8")).toBe(candidateBefore);
     expect(await git(root, ["diff", "--cached", "--name-only", "--", candidatePath])).toBe("");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 describe("arc candidate applicability resolve on the store", () => {
@@ -289,5 +289,5 @@ describe("arc candidate applicability resolve on the store", () => {
     expect(JSON.parse(prepared.stdout)).toMatchObject({ schemaVersion: 3, locus: "review-pending", headSha: currentTarget.revision });
     expect(await readCandidate()).toEqual(before);
     expect(await git(root, ["diff", "--cached", "--name-only"])).toBe("");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

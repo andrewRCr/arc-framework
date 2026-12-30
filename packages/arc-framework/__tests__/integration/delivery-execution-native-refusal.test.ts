@@ -19,7 +19,7 @@ it("preserves acknowledgment's native review-listing remedy and acknowledges aft
   expect(repaired.exits, repaired.output).toEqual([]);
   expect(repaired.result).toMatchObject({ status: "acknowledged", nextAction: "resolve-delivery-status",
     candidate: { candidateId: h.candidate.attestation.candidateId }, boundaryCarry: { stateRevision: h.verificationRevision + 1 } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("preserves the authoring authority listing refusal and rematerializes from the same continue request after repair", async () => {
   const h = await createNativePendingResponseFixture();
@@ -40,7 +40,7 @@ it("preserves the authoring authority listing refusal and rematerializes from th
     selectedDeliverableId: h.vehicle.deliverableId, authoring: { kind: "candidate" }, effectLog: expect.arrayContaining([
       expect.objectContaining({ actionKind: "delivery-review-fix-authoring-rematerialize", resultStatus: "rematerialized" }),
     ]) });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["verification", "response"] as const)("preserves the %s entry's listing remedy and resumes after repair", async phase => {
   const h = phase === "verification" ? await createNativeVerificationFixture() : await createNativePendingResponseFixture();
@@ -59,7 +59,7 @@ it.each(["verification", "response"] as const)("preserves the %s entry's listing
   expect(repaired.result, repaired.output).toMatchObject({
     status: phase === "verification" ? "verification-required" : "authoring-required",
     selectedDeliverableId: h.plan.members.at(phase === "verification" ? -1 : 0)!.deliverableId });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 
 it("preserves the composed review-status refusal and resumes the same continuation after repair", async () => {
@@ -79,7 +79,7 @@ it("preserves the composed review-status refusal and resumes the same continuati
   const repaired = await run();
   expect(repaired.exits, repaired.output).toEqual([]);
   expect(repaired.result, repaired.output).toMatchObject({ status: "review-status-required", nextAction: "review-hosted-request" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 
 it("preserves the post-status response replay refusal and offers the same findings after repair", async () => {
@@ -98,7 +98,7 @@ it("preserves the post-status response replay refusal and offers the same findin
   const repaired = await run();
   expect(repaired.exits, repaired.output).toEqual([]);
   expect(repaired.result, repaired.output).toMatchObject({ status: "review-status-required", nextAction: "respond-to-findings" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 
 it("preserves terminal reconciliation's native Candidate refusal and rebinds after repair", async () => {
@@ -116,4 +116,4 @@ it("preserves terminal reconciliation's native Candidate refusal and rebinds aft
   const repaired = await run();
   expect(repaired.exits, repaired.output).toEqual([]);
   expect(repaired.result, repaired.output).toMatchObject({ status: "rebound" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

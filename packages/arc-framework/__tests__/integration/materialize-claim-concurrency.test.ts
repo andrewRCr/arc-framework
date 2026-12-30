@@ -41,4 +41,4 @@ it("admits one of two concurrent claims and permits the loser after release", as
   const reclaimed = await runMaterialize(contexts[loser]!, input);
   expect(reclaimed).toMatchObject({ status: "materialized" });
   expect(reclaimed.status === "materialized" ? resolve(reclaimed.worktreePath) : undefined).toBe(resolve(roots[loser]!));
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

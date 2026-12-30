@@ -53,9 +53,9 @@ export interface RunRoundOptions {
   pollMs?: number;
 }
 
-const DEFAULT_READY_TIMEOUT_MS = timeLimit("interim20s");
+const DEFAULT_READY_TIMEOUT_MS = timeLimit("derived29193ms");
 // a worker's backstop for a reap the harness misses, above the readiness limit so a healthy round never ends there
-const BARRIER_WAIT_TIMEOUT_MS = timeLimit("interim30s");
+const BARRIER_WAIT_TIMEOUT_MS = timeLimit("derived43790ms");
 const DEFAULT_POLL_MS = 5;
 
 /**
@@ -147,7 +147,7 @@ async function failedBeforeBarrier(
     (error: unknown) => ({ outcome: "could not start",
       output: error instanceof Error ? error.message : String(error) }));
     const settled = await Promise.race([failure,
-      new Promise<undefined>(resolveWait => { timer = setTimeout(() => { resolveWait(undefined); }, timeLimit("interim2s")); })]);
+      new Promise<undefined>(resolveWait => { timer = setTimeout(() => { resolveWait(undefined); }, timeLimit("derived2563ms")); })]);
     clearTimeout(timer);
     if (settled !== undefined) return { ...settled, index };
   }

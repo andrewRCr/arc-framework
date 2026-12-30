@@ -8,7 +8,7 @@ import { cleanupTempDir, createTempRepo, git, runArcNoTty } from "./helpers.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 type SetupCommand = "init" | "join";
-const CASE_TIMEOUT_MS = timeLimit("interim60s");
+const CASE_TIMEOUT_MS = timeLimit("derived65685ms");
 
 function args(command: SetupCommand, reconfigure = false): string[] {
   if (command === "init") {

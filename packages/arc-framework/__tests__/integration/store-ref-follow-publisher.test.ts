@@ -25,7 +25,7 @@ it.each(["push", "read", "off"] as const)("follows onto its existing destination
   expect(pushed.publishes.every(publication => publication.status !== "failed")).toBe(true);
   if (role === "push") expect(pushed.states).toEqual([]);
   else expect(pushed.states).toContainEqual({ status: "no-remote" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refuses a follow's second publisher and can follow read while keeping the existing publisher", async () => {
   const h = await followFixture(), follower = h.follower, publisher = join(follower.root, "publisher.git");

@@ -32,4 +32,4 @@ it("returns the native refusal and resumes after repair without escaping the awa
   expect(repaired.exits, repaired.output).toEqual([]);
   expect(repaired.result, repaired.output).toMatchObject({ status: "review-status-required", nextAction: "review-hosted-request" });
   await new Promise<void>(resolve => setImmediate(resolve));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

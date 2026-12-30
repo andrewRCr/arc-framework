@@ -56,7 +56,7 @@ it.each(["start", "materialize"] as const)("%s admits the live owner beside an a
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(await readWorktreeMarker(h.cwd)).toMatchObject({ kind: "present", marker: { createdFor: boundWorkUnitSubject(h.live) } });
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("rename changes only the live owner's bound checkout", async () => {
   const h = await fixture(), livePath = await checkout(h, "live", h.live);
@@ -65,7 +65,7 @@ it("rename changes only the live owner's bound checkout", async () => {
   expect(await readWorktreeMarker(livePath)).toMatchObject({ kind: "present", marker: { createdFor: boundWorkUnitSubject(h.live, "renamed") } });
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference })).reference.owner.name).toBe("renamed");
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("status locates the live owner's checkout beside an archived namesake", async () => {
   const h = await fixture(), livePath = await checkout(h, "live", h.live);
@@ -73,7 +73,7 @@ it("status locates the live owner's checkout beside an archived namesake", async
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(result.result).toMatchObject({ worktreePath: livePath });
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("named release clears the paused live owner's marker and retains the archived holder", async () => {
   const h = await fixture(), livePath = await checkout(h, "live", h.live);
@@ -87,7 +87,7 @@ it("named release clears the paused live owner's marker and retains the archived
   expect(await readWorktreeMarker(livePath)).toEqual({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference }))).toEqual(before);
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("named release selects an unbound creation residue beside a completed bound holder", async () => {
   const h = await fixture();
@@ -99,7 +99,7 @@ it("named release selects an unbound creation residue beside a completed bound h
   expect(result.result).toMatchObject({ status: "released", checkoutPath: residuePath });
   expect(await readWorktreeMarker(residuePath)).toEqual({ kind: "absent" });
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("named release preserves a lookup clash and offers unnamed release in its checkout", async () => {
   const h = await fixture(), path = await checkout(h, "unbound"), other = await h.seedMeta("other");
@@ -116,7 +116,7 @@ it("named release preserves a lookup clash and offers unnamed release in its che
   expect(await readWorktreeMarker(path)).toEqual({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("named release requires binding an owned live marker before its normal pause-and-release path", async () => {
   const h = await fixture(), path = await checkout(h, "unbound"), before = lifecycleSuccess(await h.store.version());
@@ -137,7 +137,7 @@ it("named release requires binding an owned live marker before its normal pause-
   expect(await readWorktreeMarker(path)).toEqual({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.version())).toBe(pauseVersion);
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("named release refuses two unbound matches and releases the remaining one after unnamed repair", async () => {
   const h = await fixture();
@@ -161,7 +161,7 @@ it("named release refuses two unbound matches and releases the remaining one aft
   expect(await readWorktreeMarker(second)).toEqual({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([false, true])("releases a free slug's marker and creates that slug afterward, named=%s", async named => {
   const h = await fixture(), path = await checkout(h, "free");
@@ -180,7 +180,7 @@ it.each([false, true])("releases a free slug's marker and creates that slug afte
   expect((await h.exec("git", ["rev-parse", "HEAD"], { cwd: path })).stdout).toBe(head);
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference }))).toEqual(h.live);
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps bound archived and live checkouts independent in the derived roster", async () => {
   const h = await fixture(), livePath = await checkout(h, "live", h.live);
@@ -193,7 +193,7 @@ it("keeps bound archived and live checkouts independent in the derived roster", 
     subject: { uid: boundWorkUnitSubject(h.live).uid }, context: { sessionType: "planning" } });
   expect(roster.every(row => row.diagnostics.every(item => item.code !== "work-unit-locus-conflict"))).toBe(true);
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("status selects the live position while the archived holder retains an unlanded integration checkout", async () => {
   const h = await fixture(), livePath = await checkout(h, "live", h.live);
@@ -206,7 +206,7 @@ it("status selects the live position while the archived holder retains an unland
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(result.result).toMatchObject({ worktreePath: livePath, derivedPosition: { checkoutPath: livePath, sessionType: "planning" } });
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps the live branch orphan candidate until its own checkout appears", async () => {
   const h = await fixture(), branch = "topic/live";
@@ -236,7 +236,7 @@ it("keeps the live branch orphan candidate until its own checkout appears", asyn
   expect(await readOrphanStoreCandidates(options, [branch], after)).toEqual({ status: "ready", candidates: [] });
   expect(await locusOwnsBranch(after, branch, options)).toBe(true);
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("in-flight reports only the live owner's checkout beside the archived bound holder", async () => {
   const h = await fixture(), livePath = await checkout(h, "live", h.live);
@@ -245,7 +245,7 @@ it("in-flight reports only the live owner's checkout beside the archived bound h
   expect(result.result).toMatchObject({ entries: [{ kind: "work-unit", name: "example",
     uid: boundWorkUnitSubject(h.live).uid, worktreePath: livePath }] });
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("release in the archived checkout offers that holder's teardown by UID", async () => {
   const h = await fixture(), livePath = await checkout(h, "live", h.live);
@@ -257,7 +257,7 @@ it("release in the archived checkout offers that holder's teardown by UID", asyn
   expect(await readFile(resolveWorktreeMarkerPath(livePath))).toEqual(liveMarker);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("materialize in the archived checkout offers that holder's teardown by UID", async () => {
   const h = await fixture(), livePath = await checkout(h, "live", h.live);
@@ -272,7 +272,7 @@ it("materialize in the archived checkout offers that holder's teardown by UID", 
   expect(await readFile(resolveWorktreeMarkerPath(livePath))).toEqual(liveMarker);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([false, true])("session init reports the same pre-store husk manually, entering its checkout=%s", async ownCheckout => {
   const h = await fixture(), livePath = await checkout(h, "live", h.live);
@@ -303,7 +303,7 @@ it.each([false, true])("session init reports the same pre-store husk manually, e
   expect(await readFile(resolveWorktreeMarkerPath(h.archivedPath))).toEqual(marker);
   expect(await readFile(resolveWorktreeMarkerPath(livePath))).toEqual(liveMarker);
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference }))).toEqual(h.live);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("abandonment cleans its live holder and created branch beside an archived namesake", async () => {
   const h = await fixture(), livePath = await checkout(h, "live", h.live), branch = "feat/live";
@@ -331,7 +331,7 @@ it("abandonment cleans its live holder and created branch beside an archived nam
   expect(lifecycleSuccess(await h.store.read({ reference: recordReferences["lineage/transition"](h.live.reference.owner) })).fields)
     .toMatchObject({ kind: "abandon", origin: { uid: boundWorkUnitSubject(h.live).uid }, retiredBranches: [link] });
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([false, true])("teardown selects an archived holder by UID (uppercase=%s)", async uppercase => {
   const h = await fixture(), livePath = await checkout(h, "live", h.live);
@@ -344,7 +344,7 @@ it.each([false, true])("teardown selects an archived holder by UID (uppercase=%s
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference }))).toEqual(h.live);
   expect(lifecycleSuccess(await h.store.read({ reference: h.archived.reference }))).toEqual(h.archived);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("teardown resolves a retired origin's UID through lineage without selecting its archived namesake", async () => {
   const h = await fixture();
@@ -355,7 +355,7 @@ it("teardown resolves a retired origin's UID through lineage without selecting i
   expect(await readWorktreeMarker(residue)).toEqual({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["errand", "unknown", "incomplete", "refused"] as const)("teardown refuses a %s UID selection and accepts an exact repaired operand", async kind => {
   const h = await fixture(), archivedUid = boundWorkUnitSubject(h.archived).uid;
@@ -387,7 +387,7 @@ it.each(["errand", "unknown", "incomplete", "refused"] as const)("teardown refus
   expect(repaired.exitCode ?? 0, repaired.stdout + repaired.stderr).toBe(0);
   expect(await readWorktreeMarker(h.archivedPath)).toEqual({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference }))).toEqual(h.live);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("an offered teardown for a UUID-shaped display name selects its own UID", async () => {
   const h = await fixture(), other = await h.seedMeta("other"), name = boundWorkUnitSubject(other).uid;
@@ -402,7 +402,7 @@ it("an offered teardown for a UUID-shaped display name selects its own UID", asy
   expect(lifecycleSuccess(await h.store.read({ reference: other.reference }))).toEqual(other);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   await unchanged(h);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("executes session init's archived UID offer while preserving the live holder's checkout and refs", async () => {
   const h = await fixture(), livePath = await checkout(h, "live", h.live), branch = "feat/shared";
@@ -447,4 +447,4 @@ it("executes session init's archived UID offer while preserving the live holder'
   expect(lifecycleSuccess(await h.store.read({ reference: h.archived.reference }))).toEqual(archivedRecord);
   expect(lifecycleSuccess(await h.store.read({ reference: h.oldNotes.reference }))).toEqual(h.oldNotes);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

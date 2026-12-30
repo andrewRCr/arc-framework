@@ -58,7 +58,7 @@ it.each(["create", "graduate"] as const)("retains store-backed %s without succes
   const continued = await runHandlerAt(h.root, () => handleStoreStart(StartCommandInputSchema.parse({ name }),
     { cwd: h.root, identity: "starter", executor: h.executor, io: h.io, interaction: h.interaction }));
   expect(continued.stdout + continued.stderr).toContain(`already started in checkout ${h.path}; continue work there`);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("names a cohort when start requires a work unit", async () => {
   const h = await fixture();
@@ -73,11 +73,11 @@ it("names a cohort when start requires a work unit", async () => {
   expect(errors.join("\n")).toContain("`group` resolves to a cohort rather than a design unit");
   expect(errors.join("\n")).toContain("cohort's own commands");
   expect(await stat(h.path).catch(() => null)).toBeNull();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 let root: string | undefined;
 const initialExitCode = process.exitCode;
-const START_TIMEOUT_MS = timeLimit("interim30s");
+const START_TIMEOUT_MS = timeLimit("derived43790ms");
 afterEach(async () => { vi.restoreAllMocks(); process.exitCode = initialExitCode; if (root !== undefined) await cleanupTempDir(root); root = undefined; });
 
 async function fixture(reused?: "backlog" | "active") {

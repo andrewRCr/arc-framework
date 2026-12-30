@@ -10,7 +10,7 @@ import type { Continuation } from "../helpers/review-continuation-walk.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 // each case took 15 to 30 s on a macOS runner; hosted Windows runs landings like these about six times slower than Linux
-const testTimeout = timeLimit("interim240s");
+const testTimeout = timeLimit("derived332526ms");
 const sources = ["delegated-agent", "codex-pr"];
 const lost = { localCodeReaderUnavailable: true } as const;
 

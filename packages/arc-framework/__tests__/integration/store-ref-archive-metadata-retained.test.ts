@@ -42,6 +42,6 @@ describe.each(["default", "separate"] as const)("retained archive metadata names
       const companion = RecordReferenceSchema.parse({ owner: primary.reference.owner, kind: "work-item/companion", key: repairedKey });
       expect(await f.store.read({ reference: companion })).toMatchObject({ status: "ok" });
       expect(success(await f.store.read({ reference: primary.reference })).placement?.kind).toBe("completed");
-    }, timeLimit("interim60s"));
+    }, timeLimit("derived65685ms"));
   }
 });

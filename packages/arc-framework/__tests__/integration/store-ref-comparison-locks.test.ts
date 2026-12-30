@@ -81,7 +81,7 @@ it.each(["default", "separate"] as const)("yields layout during keeper contentio
     expect(success(await h.a.store.read({ reference: personal("pending.md") })).content).toBe("pending\n");
     expect(success(await h.a.store.read({ reference: personal("during-wait.md") })).content).toBe("written while waiting\n");
   } finally { await releaseBlocker?.(); releaseBlocker = undefined; resume(); await pending.catch(() => undefined); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 
 it("bounds a deadline-free follow's comparison retry and resumes after its live keeper holder releases", async () => {

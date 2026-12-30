@@ -35,4 +35,4 @@ it("rejects a moved native boundary during delivery admission and succeeds after
     "Local delivery-member review authority changed during admission validation.");
   expect(moveBoundary).toBe(false);
   expect(await dependencies.validateDeliveryAdmission(status.action)).toEqual(obligation);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

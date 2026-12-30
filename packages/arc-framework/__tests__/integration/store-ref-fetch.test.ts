@@ -126,7 +126,7 @@ describe.each(["default", "separate"] as const)("state fetch in the %s layout", 
     const h = await refSyncFixture(layout);
     const execute = h.b.ports.exec;
     h.b.ports.exec = (command, args, options) => execute(command, args, {
-      ...options, signal: options?.signal ?? AbortSignal.timeout(timeLimit("interim2s")),
+      ...options, signal: options?.signal ?? AbortSignal.timeout(timeLimit("derived2563ms")),
     });
     await h.b.git(["config", "protocol.version", "2"]);
     const trace = join(h.b.root, "state-fetch-packets.log");
@@ -147,7 +147,7 @@ describe.each(["default", "separate"] as const)("state fetch in the %s layout", 
       expect(packets).not.toMatch(new RegExp(`fetch> have ${codeTip}`, "u"));
       expect(packets.match(/fetch> have [0-9a-f]+/gu) ?? []).toEqual([]);
     } finally { vi.unstubAllEnvs(); }
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
 
   it("reports an unreachable remote and succeeds after its URL is repaired", async () => {
     const h = await refSyncFixture(layout), item = success(await h.a.store.write(meta("repair")));

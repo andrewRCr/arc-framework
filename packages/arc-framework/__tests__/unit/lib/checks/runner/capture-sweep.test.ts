@@ -99,7 +99,7 @@ describe("folders left by a process that is gone", () => {
       };
       const settled = vi.fn(question);
       const sweeping = sweep(boundary({ settled, random: () => start }), controller.signal);
-      await expect.poll(() => settled.mock.calls.length, { timeout: timeLimit("interim1s") }).toBe(4);
+      await expect.poll(() => settled.mock.calls.length, { timeout: timeLimit("derived1140ms") }).toBe(4);
       controller.abort();
       await sweeping;
     }

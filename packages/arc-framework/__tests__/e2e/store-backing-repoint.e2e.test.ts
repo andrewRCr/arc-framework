@@ -16,4 +16,4 @@ it("repoints backing push through the CLI and carries an end published after the
   expect(await follower.store.read({ reference: h.created.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(success(await follower.store.pull({ history: [h.history] })).states).toEqual([]);
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

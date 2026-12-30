@@ -49,7 +49,7 @@ describe.each(["default", "separate"] as const)("many processes (%s)", (layout) 
           reference: expect.objectContaining({ key: `scratch/writer-${writer}-${iteration}.md` }) }));
       }
     }
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 
   if (layout === "default") {
     it.each(["archive", "abandon", "reopen", "reopen-and-archive"] as const)("never resurrects state left by a racing %s", async (action) => {
@@ -88,6 +88,6 @@ describe.each(["default", "separate"] as const)("many processes (%s)", (layout) 
         expect((await f.exec("git", [...f.args, "ls-tree", "--name-only", `refs/arc/archive/${quarter}`])).stdout).toBe("");
       }
       if (action === "reopen-and-archive") expect(success(await f.store.read({ reference })).placement).toMatchObject({ kind: "completed", quarter: "2027-q1" });
-    }, timeLimit("interim30s"));
+    }, timeLimit("derived43790ms"));
   }
 });

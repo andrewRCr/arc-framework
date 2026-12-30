@@ -49,6 +49,6 @@ export default [{ files: ["src/**/*.ts"], rules: { "no-unused-vars": "error" } }
  */
 export async function runFocusedLintFixture(root: string, args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   const result = await execaWithTimeLimit("npm", ["run", "-s", "lint:ts:file", "--", ...args],
-    { cwd: root, reject: false, timeout: timeLimit("interim30s"), maxBuffer: 16 * 1024 * 1024 });
+    { cwd: root, reject: false, timeout: timeLimit("derived43790ms"), maxBuffer: 16 * 1024 * 1024 });
   return { code: result.exitCode ?? 1, stdout: result.stdout, stderr: result.stderr };
 }

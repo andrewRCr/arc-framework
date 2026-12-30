@@ -37,7 +37,7 @@ describe.each(["files", "reftable"] as const)("locked ref writes (%s)", (format)
     } finally { await release(); }
     expect(await store.write(input)).toMatchObject({ status: "ok" });
     expect(await store.read({ reference: companion })).toMatchObject({ status: "ok", result: { content: "locked write" } });
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
   it("releases and resolves again when the owner's ref advances before lock acquisition", async () => {
     const f = await createRefReadFixture(format);
     const seeded = await f.store.write({ action: "put", reference: primary, expected: null,
@@ -157,7 +157,7 @@ describe.each(["files", "reftable"] as const)("locked ref writes (%s)", (format)
       expect(acquired.length % ordered.length).toBe(0);
       acquired.forEach((ref, index) => expect(ref).toBe(ordered[index % ordered.length]));
     }
-  }, timeLimit("interim20s"));
+  }, timeLimit("derived29193ms"));
   it("reports release failure as an error while preserving the already committed record", async () => {
     const f = await createRefReadFixture(format);
     const native = createRefLockFactory(f.ports);

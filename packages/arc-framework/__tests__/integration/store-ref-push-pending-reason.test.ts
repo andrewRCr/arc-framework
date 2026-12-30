@@ -74,5 +74,5 @@ describe.each(["default", "separate"] as const)("pending publication reasons in 
     expect(success(await h.a.store.read({ reference: personal })).content).toBe("Pending personal.\n");
     expect(success(await h.a.store.read({ reference: inbox })).content).toBe(content);
     expect(success(await h.b.store.read({ reference: made.reference })).placement?.kind).toBe("completed");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

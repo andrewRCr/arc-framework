@@ -23,12 +23,12 @@ let restore: Awaited<ReturnType<typeof prepareLateFollowFixture>>;
 
 beforeAll(async () => {
   restore = await prepareLateFollowFixture();
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.for((["remote", "follow"] as const).flatMap(kind =>
   (["before-report", "before-confirm", "unread-accepted", "unread-unlanded", "unlanded", "advanced", "changed", "forwarded"] as const)
     .map(boundary => ({ kind, boundary }))))(
-  "accounts a $kind copy at $boundary before ending and permits another migration", { timeout: timeLimit("interim30s") }, async ({ kind, boundary }, { expect }) => {
+  "accounts a $kind copy at $boundary before ending and permits another migration", { timeout: timeLimit("derived43790ms") }, async ({ kind, boundary }, { expect }) => {
   const followed = kind === "follow" ? await restore() : null, h = followed ?? await switchFixture();
   const original = followed ? followed.follower.ports : h.ports, root = followed ? followed.follower.root : h.a.root;
   const personal = "refs/arc/user/andrew/personal", registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
@@ -122,7 +122,7 @@ it.for((["remote", "follow"] as const).flatMap(kind =>
   expect.soft(await invokeStoreMigrate(["--to", next], original)).toMatchObject({ status: "ok" });
 });
 
-it.for(["archived", "progressed", "ended twice"] as const)("restarts an unlanded first copy whose destination item was then %s and re-copies it", { timeout: timeLimit("interim60s") }, async (activity, { expect }) => {
+it.for(["archived", "progressed", "ended twice"] as const)("restarts an unlanded first copy whose destination item was then %s and re-copies it", { timeout: timeLimit("derived65685ms") }, async (activity, { expect }) => {
   const h = await switchFixture();
   const made = success(await h.store.write({ action: "put", expected: null,
     reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "copy-progress" } }),
@@ -198,7 +198,7 @@ it("resumes a departure after its move transaction landed before journal handoff
   expect.soft((await original.exec("git", ["for-each-ref", "--format=%(refname)", pending, "refs/arc/tmp/migrate/move"], { cwd: root })).stdout).toBe("");
   const next = join(root, "later-departure-home.git"); await original.exec("git", ["init", "--bare", next], { cwd: root });
   expect.soft(await invokeStoreMigrate(["--to", next], original)).toMatchObject({ status: "ok" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("accounts a recorded follow before its pre-switch stale-source ending", async ({ expect }) => {
   const h = await restore(), original = h.follower.ports, root = h.follower.root;
@@ -232,4 +232,4 @@ it("accounts a recorded follow before its pre-switch stale-source ending", async
   expect.soft(await invokeStoreMigrate(["--leave-source", "--to", h.to], original)).toMatchObject({ status: "ok" });
   const next = join(root, "post-stale-home.git"); await original.exec("git", ["init", "--bare", next], { cwd: root });
   expect.soft(await invokeStoreMigrate(["--to", next], original)).toMatchObject({ status: "ok" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

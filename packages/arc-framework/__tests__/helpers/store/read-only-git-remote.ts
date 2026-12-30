@@ -6,7 +6,7 @@ import { onTestFinished } from "vitest";
 import { timeLimit } from "../time-limit.js";
 import { TestTimeLimitError } from "../test-time-limit-error.js";
 
-const GIT_DAEMON_READY_LIMIT = timeLimit("interim5s");
+const GIT_DAEMON_READY_LIMIT = timeLimit("derived5767ms");
 
 export async function readOnlyGitEndpoint(directory: string): Promise<string> {
   const reservation = createServer();

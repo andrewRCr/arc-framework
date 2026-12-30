@@ -8,7 +8,7 @@ import { success } from "../helpers/store/suite-tools.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { createRefStore, type Store, type ListInput } from "../../src/lib/store/index.js";
 
-const TIMING_TIMEOUT_MS = timeLimit("interim900s");
+const TIMING_TIMEOUT_MS = timeLimit("derived1122275ms");
 const listing: ListInput = { family: "work-item", kind: "work-item/meta", filter: { locations: ["completed"] } };
 const budgets = { version: 100, read: 300, list: 600, lookup: 300, write: 1_500 } as const;
 type TimingClient = Awaited<ReturnType<typeof createRefTimingFixture>>["clients"][number];

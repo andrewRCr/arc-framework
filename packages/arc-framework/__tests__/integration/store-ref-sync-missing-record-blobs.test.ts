@@ -66,7 +66,7 @@ describe.each(["default", "separate"] as const)("sync record acquisition in %s",
     success(await store.push());
     success(await h.a.store.pull());
     expect(success(await h.a.store.read({ reference: first })).content).toBe(damage === "incoming" ? "one\nmiddle\nTHREE\n" : "ONE\nmiddle\nthree\n");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("retains an unavailable opaque entry while merging and publishing healthy managed records", async () => {
     const h = await refSyncFixture(layout), provenance = { verb: "edit", lifecycleAction: "save" };
@@ -106,7 +106,7 @@ describe.each(["default", "separate"] as const)("sync record acquisition in %s",
     success(await h.b.store.push()); success(await h.a.store.pull());
     expect((await h.a.git(["show", `${home.ref}:${opaque}`])).stdout).toBe("Opaque future protocol.");
     expect(success(await h.a.store.read({ reference: second })).content).toBe("Local second.\n");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("holds a regular record entry naming a commit and resumes after a forward tree repair", async () => {
     const h = await refSyncFixture(layout), provenance = { verb: "edit", lifecycleAction: "save" };
@@ -150,5 +150,5 @@ describe.each(["default", "separate"] as const)("sync record acquisition in %s",
     expect(retried.pulls.flatMap(outcome => outcome.notices).filter(notice => notice.kind === "namespace-corrupt")).toEqual([]);
     expect(success(await h.b.store.read({ reference })).content).toBe("Local content.\n");
     expect(success(await h.b.store.read({ reference: sibling })).content).toBe("Incoming sibling.\n");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

@@ -30,4 +30,4 @@ it.each([false, true])("activates while the dependency stays held at its written
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference })).fields).toMatchObject({ state: "Active", dependsOn: [edge] });
   expect(await Promise.all([first, second].map(record => h.store.read({ reference: record.reference }).then(lifecycleSuccess)))).toEqual(before);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

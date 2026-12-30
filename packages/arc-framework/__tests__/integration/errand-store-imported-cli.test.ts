@@ -7,7 +7,7 @@ import { inRepoStore } from "../helpers/store/in-repo-ports.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 const REGISTRY = "refs/arc/project/registry";
-const TIMEOUT_MS = timeLimit("interim60s");
+const TIMEOUT_MS = timeLimit("derived65685ms");
 
 it("refuses every Errand lifecycle command from a build keeping state in the checkout, and none past the cutover", async () => {
   const f = await repairCliFixture();

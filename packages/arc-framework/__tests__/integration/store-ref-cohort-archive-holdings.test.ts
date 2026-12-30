@@ -58,7 +58,7 @@ describe.each(["reference", "ref"] as const)("registered archive holdings over %
     expect(settled.exitCode ?? 0, settled.stdout + settled.stderr).toBe(0);
     expect(settled.stdout).not.toContain("Cohort renamed remains open");
     expect(success(await f.store.read({ reference: renamed })).placement?.kind).toBe("completed");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 it.each([false, true])("archive advice repairs every child member, other-prefix UID sorts first=%s", async otherFirst => {
@@ -116,4 +116,4 @@ it.each([false, true])("archive advice repairs every child member, other-prefix 
   expect(retried.stdout).not.toContain("remains open");
   expect(success(await f.store.read({ reference: subject.reference })).placement?.kind).toBe("completed");
   expect(success(await f.store.read({ reference: child.reference })).placement?.kind).not.toBe("completed");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -5,8 +5,7 @@ import { load } from "js-yaml";
 import { execFileWithTimeLimit } from "./exec-file-with-time-limit.js";
 import { execaWithTimeLimit } from "./execa-with-time-limit.js";
 import { TestTimeLimitError } from "./test-time-limit-error.js";
-import { NESTED_CALL_LIMIT, nestedRunLimit } from "./call-limit.js";
-import { timeLimit } from "./time-limit.js";
+import { CI_PRODUCER_CALL_LIMIT, NESTED_CALL_LIMIT } from "./call-limit.js";
 import { makeVitestRuntimeFixture } from "./vitest-runtime-fixture.js";
 import { CheckDeclarationSchema } from "../../src/lib/checks/declaration.js";
 import { resolveCheckForecast } from "../../src/lib/checks/forecast.js";
@@ -60,7 +59,7 @@ export async function runCiProducer(root: string): Promise<{ code: number; stdou
   const [command, ...args] = forecast.batches[0] ?? [];
   if (!command) throw new Error("Missing build invocation");
   const result = await execaWithTimeLimit(command, args, { cwd: resolve(root, forecast.cwd), env: { ...step.env, FORCE_COLOR: undefined, ARC_E2E_SKIP_BUILD: "" },
-    reject: false, timeout: nestedRunLimit(timeLimit("interim60s")), maxBuffer: 16 * 1024 * 1024 });
+    reject: false, timeout: CI_PRODUCER_CALL_LIMIT, maxBuffer: 16 * 1024 * 1024 });
   return { code: result.exitCode ?? 1, stdout: result.stdout, stderr: result.stderr };
 }
 

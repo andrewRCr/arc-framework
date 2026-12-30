@@ -31,7 +31,7 @@ it.each((["code", "backing"] as const).flatMap(source => (["pointer", "code-remo
   expect((await h.remote("git", ["rev-parse", "refs/arc/project/moved"])).stdout.trim()).toBe(malformed.tip);
   await h.remote("git", ["update-ref", "refs/arc/project/moved", original, malformed.tip]);
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: route === "pointer" ? "backing" : "candidate" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["code", "backing"] as const)("propagates local commit-type observation failure from %s and recovers", async source => {
   const h = await followFixture(undefined, source), follower = h.follower;
@@ -42,4 +42,4 @@ it.each(["code", "backing"] as const)("propagates local commit-type observation 
   } };
   await expect(invokeStoreMigrate([], ports)).rejects.toBe(failure);
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

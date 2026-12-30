@@ -46,7 +46,7 @@ it.each(["deleted", "refuses-copy"])("ends a move back before switching when its
     expect(later.status).toBe("ok");
     if (later.status === "ok") expect(later.result.notices.some(({ condition }) => condition.includes(forwarding))).toBe(false);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("withdraws a move back's landed forwarding record once its destination went, every clone syncing with its source", async () => {
   const h = await followFixture();
@@ -68,4 +68,4 @@ it("withdraws a move back's landed forwarding record once its destination went, 
     expect(success(await store.push()).states).toEqual([]);
   }
   expect((await source(["grep", "-F", "Unpublished follower data.", "refs/arc/user/andrew/personal"])).stdout).toContain("Unpublished follower data.");
-}, timeLimit("interim60s"));
+}, timeLimit("derived98527ms"));

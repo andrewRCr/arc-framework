@@ -66,7 +66,7 @@ beforeAll(async () => {
     await execa("npm", ["pack", "--pack-destination", root, "--ignore-scripts"],
       { cwd: directory, env: environment, extendEnv: false });
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 afterAll(async () => {
   await new Promise<void>((resolve, reject) => registry.close((error) => error ? reject(error) : resolve()));
@@ -118,5 +118,5 @@ it.each(["install", "ci", "audit fix"])(
     expect(await readFile(join(directory, ".prepared"), "utf8")).toBe("ran");
     await absent("lefthook.yml");
     await absent(".unreviewed-ran");
-  }, timeLimit("interim30s"),
+  }, timeLimit("derived43790ms"),
 );

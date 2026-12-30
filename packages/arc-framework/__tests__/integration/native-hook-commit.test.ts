@@ -44,7 +44,7 @@ it("preserves a fixture timeout and hook diagnostics, then commits after repair"
     durationMs: expect.any(Number),
   });
   // the commit settles at its limit while the hook still runs, and a Windows hook keeps the repository busy until it ends
-  await vi.waitFor(() => expect(existsSync(join(root, "hook-finished"))).toBe(true), { timeout: timeLimit("interim10s"), interval: 50 });
+  await vi.waitFor(() => expect(existsSync(join(root, "hook-finished"))).toBe(true), { timeout: timeLimit("derived12975ms"), interval: 50 });
   await hook(root, "process.exit(0)");
   await expect(commitThroughManager(root)).resolves.toMatchObject({ exitCode: 0 });
   expect(await git(root, ["show", "HEAD:input.txt"])).toBe("candidate");

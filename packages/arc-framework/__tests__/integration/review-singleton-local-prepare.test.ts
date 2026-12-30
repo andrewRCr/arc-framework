@@ -93,4 +93,4 @@ it("refuses conflicting routing, then records the reserved singleton requirement
     .rejects.toThrow(/reserved.*obligation/u);
   await expect(inProcessReview.prepare(cwd, request)).resolves.toMatchObject({ state: "review-complete",
     payload: { operationId: prepared.payload.operationId } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

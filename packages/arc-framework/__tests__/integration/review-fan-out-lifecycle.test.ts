@@ -94,8 +94,8 @@ import { HostedAwaitPrintedResultSchema, HostedRequestCommandResultSchema } from
 import { timeLimit, unscaledTimeLimit } from "../helpers/time-limit.js";
 
 const oid = (character: string): string => character.repeat(40);
-const materialPassesTimeoutMs = timeLimit("interim120s");
-const localCoverageChoicesTimeoutMs = timeLimit("interim120s");
+const materialPassesTimeoutMs = timeLimit("derived147790ms");
+const localCoverageChoicesTimeoutMs = timeLimit("derived221684ms");
 
 
 
@@ -1019,7 +1019,7 @@ async function writeSettlementGhFake(
   return { fakeBin, replyPath, resolvedPath };
 }
 
-describe("hosted review fan-out lifecycle", { timeout: timeLimit("interim120s") }, () => {
+describe("hosted review fan-out lifecycle", { timeout: timeLimit("derived147790ms") }, () => {
   it("uses default hosted settlement wiring for approved success and stale authority refusal", async () => {
     const harness = await createHarness();
     const status = await statusThroughHandler(harness, {
@@ -1863,7 +1863,7 @@ describe("hosted review fan-out lifecycle", { timeout: timeLimit("interim120s") 
         },
       },
     });
-  }, timeLimit("interim300s"));
+  }, timeLimit("derived332526ms"));
 
   it("resumes member status from a renewed Candidate and historical delivery terminal", async () => {
     const harness = await createHarness();
@@ -4548,7 +4548,7 @@ describe("hosted review fan-out lifecycle", { timeout: timeLimit("interim120s") 
     expect(completeSuccessor).toMatchObject({ state: "review-required", nextAction: "review-local-prepare",
       action: { requestedCoverage: "complete", pass: 3 },
     });
-  }, timeLimit("interim240s"));
+  }, timeLimit("derived332526ms"));
 
   it("surfaces the driver's delegated-agent fallback through production member status", async () => {
     const harness = await createHarness(["coderabbit-pr", "codex-pr", "delegated-agent"]);
@@ -5134,7 +5134,7 @@ describe("hosted review fan-out lifecycle", { timeout: timeLimit("interim120s") 
         ceilingOverride: ceiling.consequence,
       },
     });
-  }, timeLimit("interim120s"));
+  }, timeLimit("derived147790ms"));
 });
 
 describe("hosted review singleton progression", () => {

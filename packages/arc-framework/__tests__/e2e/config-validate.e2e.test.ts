@@ -205,7 +205,7 @@ describe("configuration compatibility corpus — process boundaries", () => {
       }
       expectCleanStderr(direct.stderr);
       expectCleanStderr(launcher.stderr);
-    }, timeLimit("interim15s"));
+    }, timeLimit("derived19462ms"));
   }
 
   it("validates a corpus config selected through a custom ARC_DIR", async () => {
@@ -232,5 +232,5 @@ describe("configuration compatibility corpus — process boundaries", () => {
     expect(result.stdout).toContain("PASS  commit.format: any");
     expect(result.stdout).toContain("PASS  Config validation clean");
     expect(result.stderr).toBe("");
-  }, timeLimit("interim15s"));
+  }, timeLimit("derived19462ms"));
 });

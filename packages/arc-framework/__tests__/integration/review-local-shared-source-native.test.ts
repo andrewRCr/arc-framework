@@ -101,7 +101,7 @@ it.each([false, true])("releases unavailable execution only when its source has 
   }
   await expect(access(root)).rejects.toMatchObject({ code: "ENOENT" });
   expect(await h.pins()).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["cancel", "attest", "failed-attest"] as const)("retains another owner's source after %s and releases after final cancellation", async action => {
   const h = await fixture(), root = h.prepared.reviewerPayload.reviewRoot;
@@ -124,4 +124,4 @@ it.each(["cancel", "attest", "failed-attest"] as const)("retains another owner's
   expect(await h.second.outcomes.read(h.prepared.operationId)).not.toBeNull();
   await expect(access(root)).rejects.toMatchObject({ code: "ENOENT" });
   expect(await h.pins()).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

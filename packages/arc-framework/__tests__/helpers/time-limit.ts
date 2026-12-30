@@ -16,7 +16,7 @@ declare const timeLimitBrand: unique symbol;
 /** a limit in whole milliseconds that came from a named class or, for a limit a test checks, the unscaled constructor */
 export type TimeLimit = number & { readonly [timeLimitBrand]: true };
 
-/** the lift the class function and `nestedRunLimit` apply, which only a lifted-limit run's own commit sets */
+/** the lift the class function applies, which only a lifted-limit run's own commit sets */
 export const TIME_LIMIT_LIFT: TimeLimitLift | undefined = undefined;
 
 /** return the class's value times the running platform's factor, rounded up to a whole millisecond */

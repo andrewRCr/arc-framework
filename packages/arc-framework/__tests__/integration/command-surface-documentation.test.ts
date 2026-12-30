@@ -21,7 +21,7 @@ import { ReviewCommandModeSchema } from "../../src/scripts/review-gate/core/revi
 import { reviewRequestRetryArgv } from "../../src/scripts/review-gate/runtime/project-identity-remedy.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
-const REPOSITORY_SCAN_TIMEOUT_MS = timeLimit("interim30s");
+const REPOSITORY_SCAN_TIMEOUT_MS = timeLimit("derived43790ms");
 
 const root = resolve(import.meta.dirname, "../../../..");
 const sourceRoot = resolve(root, "packages/arc-framework/src");

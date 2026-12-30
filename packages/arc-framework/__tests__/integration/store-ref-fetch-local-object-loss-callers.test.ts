@@ -33,7 +33,7 @@ it.each(["code", "backing"] as const)("reports local code-repository loss during
   expect((await invokeStoreMigrate(["--to", h.to], ports)).status).toBe("ok");
   expect(success(await h.store.read({ reference: personal })).content).toBe("Shared state.\n");
   expect(success(await h.store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["automatic", "setting"] as const)("reports local loss during a %s project check without setting a role and resumes after restoration", async entry => {
   const h = await refSyncFixture();
@@ -65,4 +65,4 @@ it.each(["automatic", "setting"] as const)("reports local loss during a %s proje
   else expect(retried.status).toBe("ok");
   expect((await h.b.git(["config", "remote.origin.arc-state"])).stdout).toBe("push");
   expect(success(await h.b.store.read({ reference: identity })).content).toContain(projectId);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

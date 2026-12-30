@@ -34,7 +34,7 @@ describe("production projection validity", () => {
       const surface = JSON.stringify(foldKernelSchemaClosure(complete, id), null, 2);
       expect(renumberGeneratedDefinitions(own)).toBe(renumberGeneratedDefinitions(surface));
     }
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it.each(["input", "output"] as const)("validates and strictly compiles every %s root", (io) => {
     const registry = createProductionSchemaRegistry();
@@ -54,5 +54,5 @@ describe("production projection validity", () => {
       }
     }
     expect(failures).toEqual([]);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

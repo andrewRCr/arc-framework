@@ -25,7 +25,7 @@ export type HostProbe = { status: "passed" | "unverified"; detail: unknown };
 async function control(command: readonly string[], action: string): Promise<Record<string, unknown>> {
   const executable = command[0];
   assert(executable, "A provider control needs an executable");
-  const result = await execFileWithTimeLimit(executable, [...command.slice(1), action], { timeout: timeLimit("interim180s"), maxBuffer: 1024 * 1024 });
+  const result = await execFileWithTimeLimit(executable, [...command.slice(1), action], { timeout: timeLimit("derived221684ms"), maxBuffer: 1024 * 1024 });
   return JSON.parse(result.stdout) as Record<string, unknown>;
 }
 

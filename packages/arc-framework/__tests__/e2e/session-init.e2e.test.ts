@@ -704,7 +704,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
     expect(JSON.parse(prepared.stdout)).toMatchObject({ schemaVersion: 3, locus: "review-pending" });
 
-  });
+  }, timeLimit("derived98527ms"));
 
   it("refuses ordinary reopen for a bound delivery before host or lifecycle mutation", async () => {
     await seedBoundWorkUnit(tmpDir, "feat/foo", "foo", boundDeliveryTasks, boundDeliveryMeta);
@@ -1025,7 +1025,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     } finally {
       await cleanupTempDir(trace.binDir);
     }
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 });
 
 describe("session-init E2E — request-scoped remote acquisition", () => {

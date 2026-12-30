@@ -37,7 +37,7 @@ it("advances past a conflict created and resolved entirely after the saved ancho
   expect(parseStampedFile(await h.file()).content).toBe((await h.stored()).content);
   expect((await h.disk()).state).toBe(version);
   expect(projectionProcessState().diagnostics).toEqual([]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("refreshes a settled subject when its stored conflict is removed", async () => {
   const h = await createMarkerFixture({ path: ".arc/user/andrew/scratch/document.md" });

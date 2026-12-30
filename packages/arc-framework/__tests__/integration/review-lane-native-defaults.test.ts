@@ -67,4 +67,4 @@ it.each(["work-unit", "errand"] as const)("reads a native %s through the default
   await writeWorktreeMarker(cwd, marker);
   expect(await run()).toMatchObject(expected);
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

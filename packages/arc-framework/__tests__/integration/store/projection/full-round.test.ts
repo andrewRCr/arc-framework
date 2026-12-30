@@ -33,7 +33,7 @@ import { beginProjectionCommand, projectionProcessState } from "../../../../src/
 import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
-const ROUND_TIMEOUT_MS = timeLimit("interim120s");
+const ROUND_TIMEOUT_MS = timeLimit("derived147790ms");
 afterEach(async () => { binding.store = null; beginProjectionCommand(); await removeGitBackedDirs(directories.splice(0)); });
 
 async function indexAt(checkout: string) {

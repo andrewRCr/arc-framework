@@ -133,7 +133,7 @@ it.each([["no record holds the slug", []], ["the slug's earlier generation has c
     const branch = success(await f.store.read({ reference: record })).links?.branches?.[0]?.ref;
     await f.exec("git", ["show-ref", "--verify", `refs/heads/${branch}`]);
     expect(branch).toBe(`chore/${slug}-${record.owner.uid.slice(0, 8)}`);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
 it.each([["a shipped work unit alone holds the slug", ["work-unit"]], ["two completed Errand generations hold it", ["errand", "errand"]]] as const)(
   "refuses close rather than reporting a finalized Errand when %s", async (_case, holders) => {
@@ -142,7 +142,7 @@ it.each([["a shipped work unit alone holds the slug", ["work-unit"]], ["two comp
     const closed = await invoke(f, f.root, ["errand", "close", slug, "--json"]);
     expect(closed.stdout).not.toContain("already finalized");
     expect(closed, JSON.stringify(closed)).toMatchObject({ result: { outcome: "refused" } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
 it("refuses a write naming a UID no owner holds when the write creates no record for that owner", async () => {
   const f = await fixture(), before = success(await f.store.version());
@@ -151,7 +151,7 @@ it("refuses a write naming a UID no owner holds when the write creates no record
     content: "## Description\n\n", provenance: { verb: "seed", lifecycleAction: "create" } }))
     .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(success(await f.store.version())).toBe(before);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["close", "abandon"])("refuses a partial Errand UID before runtime dispatch for %s", async verb => {
   const f = await fixture("partial"), before = success(await f.store.version());
@@ -160,7 +160,7 @@ it.each(["close", "abandon"])("refuses a partial Errand UID before runtime dispa
     recommendedPromptText: expect.stringContaining(uidA) } });
   expect(JSON.stringify(result.result)).toMatch(/pull/iu);
   expect(success(await f.store.version())).toBe(before);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("closes only the UID-selected Errand and leaves the remaining slug resolvable", async () => {
   const f = await fixture(), selected = await errand(f, uidA, "fix"), other = await errand(f, uidB);
@@ -175,7 +175,7 @@ it("closes only the UID-selected Errand and leaves the remaining slug resolvable
   expect(success(await f.store.read({ reference: selected.reference })).placement?.kind).toBe("completed");
   expect(success(await f.store.read({ reference: other.reference }))).toEqual(before);
   expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("shared") })).reference).toEqual(other.reference);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("keeps the selected Errand merge ready after a second live Errand arrives on its own branch", async () => {
   const f = await fixture(), slug = "shared";
@@ -247,7 +247,7 @@ it("keeps the selected Errand merge ready after a second live Errand arrives on 
   } finally {
     lookup.mockRestore();
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("reports both the missing owner and the open primary conflict at standalone lock release", async () => {
   const f = await fixture(), slug = "shared";
@@ -294,7 +294,7 @@ it("reports both the missing owner and the open primary conflict at standalone l
   success(await f.store.write({ ...recordPut(restored), resolves: [conflict],
     provenance: { verb: "resolve", lifecycleAction: "resolve" } }));
   expect(await release()).toMatchObject({ state: "no-lock", payload: { reason: "lock-disabled" }, diagnostics: [] });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("refuses a clashed branch on the machine holding only the other Errand checkout", async () => {
   const f = await fixture(), selected = await errand(f, uidA, "chore", false), other = await errand(f, uidB);
@@ -313,7 +313,7 @@ it("refuses a clashed branch on the machine holding only the other Errand checko
   const repaired = await invoke(f, selected.holder, ["errand", "close", uidA, "--json"]);
   expect(repaired, JSON.stringify(repaired)).toMatchObject({ result: { outcome: "applied" } });
   expect(success(await f.store.read({ reference: other.reference })).placement?.kind).toBe("active");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("names the other holder's exit when a left Errand's UID close meets a branch-link tie, and passes the guard after it", async () => {
   const f = await fixture(), head = (await f.exec("git", ["rev-parse", "main"])).stdout.trim();
@@ -333,7 +333,7 @@ it("names the other holder's exit when a left Errand's UID close meets a branch-
   expect(retried.result, JSON.stringify(retried)).not.toMatchObject({ reason: "identity-conflict" });
   expect(retried.result, JSON.stringify(retried)).toMatchObject({ reason: "change-request-unverifiable" });
   expect(success(await f.store.read({ reference: selected.reference })).placement?.kind).toBe("active");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("abandons only its UID owner and returns its own entries while retaining the other same-slug holder's capture", async () => {
   const f = await fixture(), selected = await errand(f, uidA, "fix"), other = await errand(f, uidB);
@@ -358,14 +358,14 @@ it("abandons only its UID owner and returns its own entries while retaining the 
     .toMatchObject({ entries: [{ id: "11111111" }] });
   expect(success(await f.store.read({ reference: description(selected.reference.owner) })).content).toContain("33333333");
   expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("shared") })).reference).toEqual(other.reference);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["close", "abandon"])("renders a partial UID's not-found repair as text for %s", async verb => {
   const f = await fixture("partial"), result = await invoke(f, f.root, ["errand", verb, uidA]);
   expect(result.exitCode).toBe(1);
   expect(result.stdout + result.stderr).toContain(uidA);
   expect(result.stdout + result.stderr).toMatch(/pull/iu);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["close", "abandon"])("reports a thrown listing boundary under the %s identity-read stage", async verb => {
   const f = await fixture("partial");
@@ -374,7 +374,7 @@ it.each(["close", "abandon"])("reports a thrown listing boundary under the %s id
   const result = await invoke(f, f.root, ["--skip-projection", "errand", verb, uidA, "--json"]);
   expect(result, JSON.stringify(result)).toMatchObject({ exitCode: 1, result: { outcome: "error",
     error: { code: `locus.errand-${verb}.identity-read`, message: expect.stringContaining("Injected raw Git failure") } } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("closes an unambiguous slug without a local checkout through foreign confirmation", async () => {
   const f = await fixture(), selected = await errand(f, uidA);
@@ -384,7 +384,7 @@ it("closes an unambiguous slug without a local checkout through foreign confirma
     recommendedPromptText: `Retry with: arc errand close shared --confirm-foreign-generation errand-v1/shared/${selected.claimId}` } });
   const next = await invoke(f, f.root, ["errand", "close", "shared", "--confirm-foreign-generation", `errand-v1/shared/${selected.claimId}`, "--json"]);
   expect(next, JSON.stringify(next)).toMatchObject({ result: { outcome: "applied" } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["close", "abandon"] as const)("repeats the UID in the foreign confirmation %s prints under a slug clash, and the printed retry lands", async verb => {
   const f = await fixture(), selected = await errand(f, uidA, "fix"), other = await errand(f, uidB);
@@ -398,7 +398,7 @@ it.each(["close", "abandon"] as const)("repeats the UID in the foreign confirmat
   expect(next, JSON.stringify(next)).toMatchObject({ result: { outcome: "applied" } });
   expect(success(await f.store.read({ reference: selected.reference })).placement?.kind).toBe("completed");
   expect(success(await f.store.read({ reference: other.reference }))).toEqual(otherBefore);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("a finalized UID retry clears its own HEAD receipt and preserves the other same-slug Errand's lock", async () => {
   const f = await fixture(), selected = await errand(f, uidA, "fix"), other = await errand(f, uidB);
@@ -418,7 +418,7 @@ it("a finalized UID retry clears its own HEAD receipt and preserves the other sa
     expect(await readFile(otherPath, "utf8")).toBe(receipt);
     expect(success(await f.store.read({ reference: other.reference })).placement?.kind).toBe("active");
   } finally { await rm(ownPath, { force: true }); await rm(otherPath, { force: true }); }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("a close that retires its identity clears a receipt an interrupted earlier close left, and preserves the other same-slug Errand's lock", async () => {
   const f = await fixture(), selected = await errand(f, uidA, "fix"), other = await errand(f, uidB);
@@ -440,7 +440,7 @@ it("a close that retires its identity clears a receipt an interrupted earlier cl
     expect(await readFile(otherPath, "utf8")).toBe(receipt);
     expect(success(await f.store.read({ reference: other.reference })).placement?.kind).toBe("active");
   } finally { await rm(ownPath, { force: true }); await rm(otherPath, { force: true }); }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 const promoteArgs = (slug: string, name: string) => ["errand", "promote", slug, "--name", name, "--type", "feat", "--floor", "derivation", "--class", "Light", "--json"];
 it("qualifies a promotion-only alias by the missing prior work-unit rename", async () => {
@@ -463,7 +463,7 @@ it("qualifies a promotion-only alias by the missing prior work-unit rename", asy
   expect(success(await f.store.version())).toBe(before);
   expect(success(await f.store.read({ reference }))).toEqual(promoted);
   expect((await f.exec("git", ["branch", "--show-current"], { cwd: selected.holder })).stdout.trim()).toBe(retained.ref);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("resumes a rename after a promotion that kept the Errand's name", async () => {
   const f = await fixture(), selected = await errand(f, uidA);
@@ -478,7 +478,7 @@ it("resumes a rename after a promotion that kept the Errand's name", async () =>
   const resumed = await invoke(f, selected.holder, ["rename", "grown", "grown", "--json"]);
   expect(resumed, JSON.stringify(resumed)).toMatchObject({ result: { status: "renamed", recordBatch: "existing" } });
   expect(success(await f.store.read({ reference }))).toEqual(record);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("promote preserves the clash repair and takes the remaining Errand after UID close", async () => {
   const f = await fixture(), selected = await errand(f, uidA, "fix"), other = await errand(f, uidB);
@@ -490,7 +490,7 @@ it("promote preserves the clash repair and takes the remaining Errand after UID 
   expect(promoted, JSON.stringify(promoted)).toMatchObject({ result: { outcome: "applied", branch: "feat/grown" } });
   const target = success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("grown") })).reference;
   expect(target).toMatchObject({ kind: "work-item/meta", owner: { uid: uidB, name: "grown" } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("recovers a promotion by its new name after the role write leaves a former-name tie", async () => {
   const f = await fixture(), selected = await errand(f, uidA, "fix"), other = await errand(f, uidB, "chore", true, "other");
@@ -516,4 +516,4 @@ it("recovers a promotion by its new name after the role write leaves a former-na
     subject: { slug: "shared", claimId: selected.claimId } } });
   expect(success(await f.store.read({ reference: target }))).toEqual(meta);
   expect((await f.exec("git", ["branch", "--show-current"], { cwd: selected.holder })).stdout.trim()).toBe("feat/grown");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

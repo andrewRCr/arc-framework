@@ -6,7 +6,6 @@ import {
   exposeNativeWriterLeaseHandoff, makeNativeWriterFixture, nativeWriterEvents, startNativeWriter, waitForNativeWriter,
 } from "../helpers/native-writer-fixture.js";
 import { mergeDurationArtifacts } from "../helpers/duration-artifacts.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
@@ -67,7 +66,7 @@ it.each([false, true])("holds shared-checkout writers through native closing (fa
     await Promise.allSettled([first.result, ...(second === undefined ? [] : [second.result])]);
     await removeGitBackedDir(fixture.root);
   }
-}, nestedRunLimit(timeLimit("interim90s")));
+}, timeLimit("derived221684ms"));
 
 it("finishes a separate-copy writer during another copy's closing and merges native durations", async () => {
   const fixtures = [await makeNativeWriterFixture(), await makeNativeWriterFixture()];
@@ -149,4 +148,4 @@ it("finishes a separate-copy writer during another copy's closing and merges nat
     await Promise.allSettled([first.result, ...(second === undefined ? [] : [second.result])]);
     await removeGitBackedDirs(fixtures.map((fixture) => fixture.root));
   }
-}, nestedRunLimit(timeLimit("interim90s")));
+}, timeLimit("derived221684ms"));

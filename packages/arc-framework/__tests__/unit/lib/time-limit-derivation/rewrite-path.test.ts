@@ -24,7 +24,8 @@ const fixture = (name: string): string => `${LOCATION_FIXTURES}/${name}`;
 
 // the copy's table, whose values are the checked-in table's, so the copy collects as the fixtures do
 const table: SourceIndexInput["table"] = {
-  classes: { interim5s: 5000, interim10s: 10_000, interim15s: 15_000, interim20s: 20_000, interim30s: 30_000 },
+  classes: { derived5767ms: 5767, derived12975ms: 12_975, derived19462ms: 19_462, derived29193ms: 29_193,
+    derived43790ms: 43_790 },
   factors: { linux: 1, win32: 1, darwin: 1 },
   wrappers: [{ wrapper: "registerNow", module: fixture("register.ts"), declaration: "REGISTERED_LIMIT",
     declarationModule: fixture("register.ts") }],
@@ -34,9 +35,9 @@ const settings: TimeLimitFitSettings = { linuxFloorMs: 500, percentile: 1, margi
 // the passing durations given to the runner's rows: a case, a table call, a wrapper's binding and a suite that need a
 // higher class, and cases of the project default that need their own, one in a file that does not import the function
 const durations: Readonly<Record<string, number>> = {
-  "same-line call": 7000, "array each a": 9000, "array each b": 100, "registered now": 11_000,
-  "suite with a limit inherits the suite limit": 14_000, "first on its line": 5000, "one-line each 1": 4500,
-  "one-line each 2": 9000, "suite without a limit inherits the project default": 4500, "takes the default": 7000,
+  "same-line call": 7000, "array each a": 12_000, "array each b": 100, "registered now": 11_000,
+  "suite with a limit inherits the suite limit": 18_000, "first on its line": 5000, "one-line each 1": 4500,
+  "one-line each 2": 9000, "suite without a limit inherits the project default": 5000, "takes the default": 7000,
   "takes the default with options": 7000,
 };
 
@@ -68,7 +69,7 @@ beforeAll(() => {
   writeFileSync(join(copy, "vitest.config.ts"), [
     'import { timeLimit } from "./__tests__/helpers/time-limit.js";',
     `export default { test: { projects: [{ test: { name: "fixtures", include: ["${LOCATION_FIXTURES}/*.test.ts"],`,
-    '  testTimeout: timeLimit("interim5s"), hookTimeout: timeLimit("interim10s") } }] } };', ""].join("\n"));
+    '  testTimeout: timeLimit("derived5767ms"), hookTimeout: timeLimit("derived12975ms") } }] } };', ""].join("\n"));
 });
 
 afterAll(() => {
@@ -151,20 +152,20 @@ it("writes the classes the runner's rows need into the copy, which collects with
   const now = [...described(after).values()];
   expect([...was.values()].flatMap((line, at) => line === now[at] ? [] : [`${line} -> ${now[at]?.split(": ")[1]}`]))
     .toEqual([
-      "cases.test.ts#0 case it same-line call: own positional interim5s -> own positional interim10s",
-      "cases.test.ts#1 case it first on its line: default interim5s -> own positional interim10s",
-      "cases.test.ts#6 case it array each %s: own positional interim10s -> own positional interim15s",
-      "cases.test.ts#7 case it one-line each %i: default interim5s -> own positional interim15s",
-      "defaults.test.ts#0 case it takes the default: default interim5s -> own positional interim10s",
-      "defaults.test.ts#1 case it takes the default with options: default interim5s -> own option interim10s",
-      "register.ts#0 case it : own positional interim10s -> own positional interim15s",
-      "register.ts#2 case it case in a helper's suite: own positional interim10s -> own positional interim15s",
-      "suites.test.ts#0 suite describe suite with a limit: own positional interim15s -> own positional interim20s",
-      "suites.test.ts#2 case it inherits the suite limit: suite interim15s -> suite interim20s",
-      "suites.test.ts#4 suite describe nested without a limit: suite interim15s -> suite interim20s",
-      "suites.test.ts#5 case it inherits through the nested suite: suite interim15s -> suite interim20s",
-      "suites.test.ts#9 case it inherits the project default: default interim5s -> own positional interim10s",
-      "wrapped.test.ts#0 wrapper registerNow : wrapper interim10s -> wrapper interim15s",
+      "cases.test.ts#0 case it same-line call: own positional derived5767ms -> own positional derived12975ms",
+      "cases.test.ts#1 case it first on its line: default derived5767ms -> own positional derived12975ms",
+      "cases.test.ts#6 case it array each %s: own positional derived12975ms -> own positional derived19462ms",
+      "cases.test.ts#7 case it one-line each %i: default derived5767ms -> own positional derived12975ms",
+      "defaults.test.ts#0 case it takes the default: default derived5767ms -> own positional derived12975ms",
+      "defaults.test.ts#1 case it takes the default with options: default derived5767ms -> own option derived12975ms",
+      "register.ts#0 case it : own positional derived12975ms -> own positional derived19462ms",
+      "register.ts#2 case it case in a helper's suite: own positional derived12975ms -> own positional derived19462ms",
+      "suites.test.ts#0 suite describe suite with a limit: own positional derived19462ms -> own positional derived29193ms",
+      "suites.test.ts#2 case it inherits the suite limit: suite derived19462ms -> suite derived29193ms",
+      "suites.test.ts#4 suite describe nested without a limit: suite derived19462ms -> suite derived29193ms",
+      "suites.test.ts#5 case it inherits through the nested suite: suite derived19462ms -> suite derived29193ms",
+      "suites.test.ts#9 case it inherits the project default: default derived5767ms -> own positional derived12975ms",
+      "wrapped.test.ts#0 wrapper registerNow : wrapper derived12975ms -> wrapper derived19462ms",
     ]);
   // the copy collects with every case's limit as the edits give it, and every other as it was
   const limits = (cases: readonly Collected[]): Map<string, number | undefined> =>
@@ -172,19 +173,19 @@ it("writes the classes the runner's rows need into the copy, which collects with
   const limitsBefore = limits(collectedBefore);
   expect([...limits(collectedAfter)].filter(([key, timeout]) => limitsBefore.get(key) !== timeout)
     .map(([key, timeout]) => `${key}: ${limitsBefore.get(key)} -> ${timeout}`)).toEqual([
-    "cases.test.ts array each a: 10000 -> 15000",
-    "cases.test.ts array each b: 10000 -> 15000",
-    "cases.test.ts first on its line: 5000 -> 10000",
-    "cases.test.ts one-line each 1: 5000 -> 15000",
-    "cases.test.ts one-line each 2: 5000 -> 15000",
-    "cases.test.ts same-line call: 5000 -> 10000",
-    "defaults.test.ts takes the default: 5000 -> 10000",
-    "defaults.test.ts takes the default with options: 5000 -> 10000",
-    "suites.test.ts suite with a limit inherits the suite limit: 15000 -> 20000",
-    "suites.test.ts suite with a limit nested without a limit inherits through the nested suite: 15000 -> 20000",
-    "suites.test.ts suite without a limit inherits the project default: 5000 -> 10000",
-    "wrapped.test.ts registered later case in a helper's suite: 10000 -> 15000",
-    "wrapped.test.ts registered now: 10000 -> 15000",
+    "cases.test.ts array each a: 12975 -> 19462",
+    "cases.test.ts array each b: 12975 -> 19462",
+    "cases.test.ts first on its line: 5000 -> 12975",
+    "cases.test.ts one-line each 1: 5000 -> 12975",
+    "cases.test.ts one-line each 2: 5000 -> 12975",
+    "cases.test.ts same-line call: 5767 -> 12975",
+    "defaults.test.ts takes the default: 5000 -> 12975",
+    "defaults.test.ts takes the default with options: 5000 -> 12975",
+    "suites.test.ts suite with a limit inherits the suite limit: 19462 -> 29193",
+    "suites.test.ts suite with a limit nested without a limit inherits through the nested suite: 19462 -> 29193",
+    "suites.test.ts suite without a limit inherits the project default: 5000 -> 12975",
+    "wrapped.test.ts registered later case in a helper's suite: 12975 -> 19462",
+    "wrapped.test.ts registered now: 12975 -> 19462",
   ]);
   // every row still locates to the same registration, though an inserted limit and an import move some locations
   const located = (found: TestSourceIndex, cases: readonly Collected[]): string[] => {
@@ -200,4 +201,4 @@ it("writes the classes the runner's rows need into the copy, which collects with
   expect(collectedAfter.filter((test, at) => test.location?.line !== collectedBefore[at]?.location?.line
     || test.location?.column !== collectedBefore[at]?.location?.column).map(({ fullName: name }) => name)).toEqual([
     "second on its line", "takes the default", "takes the default with options"]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

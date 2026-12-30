@@ -78,7 +78,7 @@ it.each(cases)("holds a missing historical $damage tree and retries exact restor
     .filter(notice => notice.kind === "namespace-corrupt")).toEqual([]);
   expect((await h.a.git(["rev-parse", h.history])).stdout.trim()).not.toBe(h.local.tip);
   expect((await h.a.git(["show", `${h.history}:extra-alpha.md`])).stdout).toBe("Original companion");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["default", "separate"] as const)("uses a readable alternate placement despite another missing historical tree (%s)", async layout => {
   const h = await retainedPlacement(layout, true), oid = h.witness.tree;
@@ -97,4 +97,4 @@ it.each(["default", "separate"] as const)("uses a readable alternate placement d
   expect(pulled.pulls.flatMap(pull => pull.notices).filter(notice => notice.kind === "namespace-corrupt")).toEqual([]);
   expect((await h.a.git(["rev-parse", h.history])).stdout.trim()).not.toBe(h.local.tip);
   expect((await h.a.git(["show", `${h.history}:extra-alpha.md`])).stdout).toBe("Original companion");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

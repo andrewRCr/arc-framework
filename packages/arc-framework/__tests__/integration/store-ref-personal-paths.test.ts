@@ -81,7 +81,7 @@ describe.each(["default", "separate"] as const)("personal storage spelling (%s)"
     expect(pulled.pulls.length).toBeGreaterThan(0);
     expect(pulled.pulls.every(result => result.status !== "failed" && result.notices.length === 0)).toBe(true);
     for (const item of content) expect(success(await h.b.store.read({ reference: item.reference }))).toMatchObject({ reference: item.reference, content: item.content });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("refuses logical aliases and file/folder collisions atomically and permits corrected keys", async () => {
     const h = await refSyncFixture(layout), store = h.a.store;
@@ -104,5 +104,5 @@ describe.each(["default", "separate"] as const)("personal storage spelling (%s)"
     expect(success(await store.version())).toBe(held);
     success(await store.write({ ...put(document("scratch/other/later.md")), provenance }));
     expect(success(await store.read({ reference: document("scratch/other/later.md") })).content).toBe("New bytes.\n");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

@@ -17,7 +17,7 @@ import type { LocusPorts } from "../../src/lib/work-unit/locus-ports.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { timeLimit } from "../helpers/time-limit.js";
 const roots: string[] = [];
-const HANDOVER_TIMEOUT_MS = timeLimit("interim30s");
+const HANDOVER_TIMEOUT_MS = timeLimit("derived43790ms");
 afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
 async function repository(origin: boolean) {
   const root = await createTempRepoCore({ prefix: "arc-unshared-", identity: "test-user" }); roots.push(root);

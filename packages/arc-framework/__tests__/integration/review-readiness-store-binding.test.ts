@@ -115,12 +115,12 @@ it.each([
     branches: [{ repository: projectId, ref: "topic/other", linkedAs: "adopted", excluded: [] }] } });
   if (cadence === "with-integration") await refuseUntilRestored("pr-url-mismatch", { links: { ...repaired.links,
     changeRequest: { repository: projectId, number: 99 } } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["command", "integration"] as const)("%s lock releases an Integrating work unit under the default cadence", async root => {
   const { release } = await lockFixture(root, "with-integration", true, false);
   expect(await release()).toMatchObject({ state: "released", diagnostics: [] });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["command", "integration"] as const)("%s lock releases its bound Shipped work unit after an Active unit takes its slug",
   async root => {
@@ -135,7 +135,7 @@ it.each(["command", "integration"] as const)("%s lock releases its bound Shipped
     expect(lifecycleSuccess(await h.reference.store.read({ reference: record.reference }))).toEqual(record);
 
     expect(await release()).toMatchObject({ state: "released", diagnostics: [] });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 it.each(["command", "integration"] as const)("%s lock retains the invocation's missing project ID and a fresh invocation sees the repair",
   async root => {
@@ -153,7 +153,7 @@ it.each(["command", "integration"] as const)("%s lock retains the invocation's m
       expect.objectContaining({ code: "project-identity-unavailable" }),
     ]) });
     expect(registryReads, "project identity observations in the original invocation").toBe(1);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 async function errandLockFixture(
   root: "command" | "integration", linked: string, draft = true, headRepository: string | null = "Owner/Repo",
@@ -205,14 +205,14 @@ async function errandLockFixture(
 it.each(["command", "integration"] as const)("%s lock releases a suffixed Errand whose head branch is its record's branch link",
   async root => {
     expect(await (await errandLockFixture(root, "chore/fix-thing-0a1b2c3d")).release()).toMatchObject({ state: "released" });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 it.each(["command", "integration"] as const)("%s lock refuses an Errand whose head branch differs from its record's branch link",
   async root => {
     expect(await (await errandLockFixture(root, "chore/fix-thing-ffffffff")).release()).toMatchObject({ state: "blocked",
       payload: { reason: "readiness-failed" },
       diagnostics: expect.arrayContaining([expect.objectContaining({ code: "errand-branch-mismatch" })]) });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 it.each([
   ["contributor/repo", "errand-head-repository-mismatch"],
@@ -227,7 +227,7 @@ it.each([
         code, message: expect.stringMatching(/^pullRequest\.headRepository:/u),
       })]),
     });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 type ErrandLockFixture = Awaited<ReturnType<typeof errandLockFixture>>;
 
@@ -287,7 +287,7 @@ it("reports the stored branch mismatch at Errand merge and accepts the same requ
       text: expect.stringMatching(/correct.*branch link/iu), argv: ["arc", "errand", "merge", record.slug, "-", "--json"], stdin: request,
     } },
   });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 async function capturePrimaryConflict({ store, primary, record }: ErrandLockFixture) {
   const { reference, content, version, formatVersion, placement, links } = lifecycleSuccess(await store.read({ reference: primary.reference }));
@@ -327,7 +327,7 @@ it("re-holds the approved target and retries the same Errand merge after a late 
   });
   expect(formatErrandMergeResult(refused, false).text).toContain(JSON.stringify(conflict));
   expect(formatErrandMergeResult(refused, false).text).toContain("Resolve the named conflict records");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("re-holds an Errand merge for a late ownerless conflict and requires fresh approval", async () => {
   const fixture = await errandLockFixture("integration", "chore/fix-thing-0a1b2c3d", false);
@@ -351,4 +351,4 @@ it("re-holds an Errand merge for a late ownerless conflict and requires fresh ap
   expect(formatted.text).toMatch(/no owner.*restore.*owner/iu);
   expect(refused).toMatchObject({ state: "operation-failed", reason: "lock-operation-failed", nextAction: "stop",
     continuation: { kind: "terminal-explanation", terminalExplanation: expect.stringMatching(/fresh approval/iu) } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

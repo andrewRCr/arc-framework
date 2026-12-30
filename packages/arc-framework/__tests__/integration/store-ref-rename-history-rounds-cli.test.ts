@@ -47,7 +47,7 @@ describe.each(["default", "separate"] as const)("rename history rounds in the %s
     } });
     expect(success(await b.read({ reference: created.reference })).reference.owner.name).toBe("after");
     expect(success(await b.read({ reference: arriving.reference })).reference).toEqual(arriving.reference);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("renames a mixed-state cohort while pulling only its completed holdings' histories", async () => {
     const h = await refSyncFixture(layout), a = await productionStore(h.a), b = await productionStore(h.b);
@@ -106,7 +106,7 @@ describe.each(["default", "separate"] as const)("rename history rounds in the %s
     if (event === undefined || !("batchId" in event)) throw new Error("Expected composed cohort batch");
     for (const other of events) expect(other).toMatchObject({ batchId: event.batchId });
     expect(success(await b.read({ reference: unrelated.reference }))).toEqual(retained);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("reuses an archived target and settles edges while pulling successive subject histories", async () => {
     const h = await refSyncFixture(layout);
@@ -165,5 +165,5 @@ describe.each(["default", "separate"] as const)("rename history rounds in the %s
     expect((await h.b.git(["for-each-ref", "--format=%(refname)", unrelatedHistory])).stdout).toBe("");
     expect((await h.b.git(["for-each-ref", "--format=%(refname)", targetHistory])).stdout).toBe("");
     expect(success(await b.read({ reference: unrelated.reference })).reference.owner.name).toBe("unrelated");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

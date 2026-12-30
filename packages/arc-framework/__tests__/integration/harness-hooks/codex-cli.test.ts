@@ -515,7 +515,7 @@ describe("Codex CLI compaction recovery hook recipe", () => {
         seedPath: ".arc/user/andrew/.internal/compaction-seed.json",
       });
     });
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("routes recovery through PostToolUse injection with a UserPromptSubmit backstop", () => {
     const fragment = readJson<CodexHooksFragment>(hooksPath);
@@ -687,7 +687,7 @@ describe("Codex CLI compaction recovery hook recipe", () => {
         rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       }
     },
-    timeLimit("interim15s"),
+    timeLimit("derived19462ms"),
   );
 
   it("repairs and retries when a stale seed command exits successfully", () => {

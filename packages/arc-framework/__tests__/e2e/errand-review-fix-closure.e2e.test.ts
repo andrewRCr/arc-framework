@@ -58,7 +58,7 @@ it("keeps the approval pending until its extra pass is held", async () => {
   } };
   const answer = () => f.review(["respond"], reply);
   if (f.owner.type !== "work-item" || f.owner.uid === undefined) throw new Error("Expected a stored Errand");
-  const blocked = await withRepositoryReviewOperationLock(makeGitExec(f.cwd), f.cwd, `review-held-pass/${f.owner.uid}`, timeLimit("interim10s"), answer);
+  const blocked = await withRepositoryReviewOperationLock(makeGitExec(f.cwd), f.cwd, `review-held-pass/${f.owner.uid}`, timeLimit("derived12975ms"), answer);
   expect(blocked.exitCode, blocked.stdout + blocked.stderr).toBe(1);
   expect(blocked.stdout + blocked.stderr).toMatch(/Timed out .*waiting for advisory lock/);
 
@@ -409,7 +409,7 @@ it("closes two disjoint repair reads against their complete pass only while the 
   ]), comparison: { kind: "difference" } }, true, hidden.env);
   expect(await readFile(hidden.observed, "utf8")).toBe("hidden");
   await checkAsks(f, finalHead, { blockers: [], comparison: { kind: "carries" } }, false);
-}, timeLimit("interim600s"));
+}, timeLimit("derived748183ms"));
 
 it("carries an approved code repair once base already holds its edit", async () => {
   const f = await errand();
@@ -723,7 +723,7 @@ it("asks what to do with an unperformed approved fix before promoting the Errand
   const args = ["errand", "promote", slug, "--name", "promoted-unit", "--floor", "scale", "--class", "Light", "--json"];
   // the anchored shell returns stderr merged into its output, so a slow checkout's projection notice can lead it
   const promote = async (...flags: string[]) => {
-    const result = await runArcAnchored([...args, ...flags], f.cwd, { timeout: timeLimit("interim50s"), env: f.host.env });
+    const result = await runArcAnchored([...args, ...flags], f.cwd, { timeout: timeLimit("derived65685ms"), env: f.host.env });
     return { ...result, stdout: result.stdout.split("\n").filter(line => !line.startsWith("projection: ")).join("\n") };
   };
 
@@ -771,7 +771,7 @@ it("records a late local result against the promoted Errand's original request",
   await f.host.close();
   expect((await f.cli(["store", "remote", "origin", "off"])).exitCode).toBe(0);
   const promote = await runArcAnchored(["errand", "promote", slug, "--name", "promoted-unit", "--floor", "scale", "--json"], f.cwd,
-    { timeout: timeLimit("interim50s"), env: f.host.env });
+    { timeout: timeLimit("derived65685ms"), env: f.host.env });
   expect(readResult(promote, 0)).toMatchObject({ outcome: "applied" });
   await attestRead(f.review, pending, "late-errand-result");
   expect(await f.outcome(pending.operationId)).toMatchObject({ value: {

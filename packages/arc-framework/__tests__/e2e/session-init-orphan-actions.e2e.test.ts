@@ -77,7 +77,7 @@ describe("session orphan cleanup actions", () => {
     await git(root, argv.slice(1));
     expect(await git(root, ["for-each-ref", `refs/heads/${branch}`])).toBe("");
     expect(await git(root, ["show", "main:merge-only.txt"])).toBe("Merge resolution work");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("deletes a rebased orphan by executing its offered argv", async () => {
     const root = await createTempRepo();
@@ -127,5 +127,5 @@ describe("session orphan cleanup actions", () => {
     if (argv === undefined || argv[0] !== "git") throw new Error("missing Git cleanup action");
     await git(root, argv.slice(1));
     expect(await git(root, ["for-each-ref", `refs/heads/${branch}`])).toBe("");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

@@ -14,8 +14,8 @@ import { success } from "../helpers/store/suite-tools.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 const WRITERS = 20;
-const BURST_CASE_TIMEOUT_MS = timeLimit("interim900s");
-const BURST_WRITER_TIMEOUT_MS = timeLimit("interim900s");
+const BURST_CASE_TIMEOUT_MS = timeLimit("derived1122275ms");
+const BURST_WRITER_TIMEOUT_MS = timeLimit("derived1122275ms");
 const inbox = RecordReferenceSchema.parse({ kind: "personal/inbox", owner: { type: "person", name: "andrew" } });
 const provenance = { verb: "user", lifecycleAction: "save" };
 const personalRef = "refs/arc/user/andrew/personal";

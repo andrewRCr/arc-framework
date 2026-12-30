@@ -76,4 +76,4 @@ it("writes an outcome, its approval, an approved-fix grant, and a successor, ref
       currentDispositionSetId: dispositionSet.dispositionSetId, approvedDispositionLineage: [
         { successorDispositionSetId: dispositionSet.dispositionSetId },
         { predecessorDispositionSetId: prior.value.dispositionSet.dispositionSetId }] });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));

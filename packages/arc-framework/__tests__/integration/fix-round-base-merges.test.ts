@@ -11,7 +11,7 @@ import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js"
 import { timeLimit } from "../helpers/time-limit.js";
 
 // each case took well under a second on Linux
-const caseLimitMs = timeLimit("interim30s");
+const caseLimitMs = timeLimit("derived43790ms");
 const owner = { type: "work-item", name: "example", uid: "123e4567-e89b-42d3-a456-426614174099" } as const;
 const digest = (character: string) => `sha256:${character.repeat(64)}`;
 

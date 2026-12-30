@@ -24,7 +24,7 @@ describe("review-gate package boundary", () => {
         {
           cwd: root,
           maxBuffer: 10 * 1024 * 1024,
-          timeout: timeLimit("interim30s"),
+          timeout: timeLimit("derived43790ms"),
           env: { ...process.env, HOME: isolatedHome },
         },
       );

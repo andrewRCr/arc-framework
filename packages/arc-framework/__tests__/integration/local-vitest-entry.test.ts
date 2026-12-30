@@ -23,11 +23,11 @@ it.each(["test:unit", "test:changed", "test:portability:macos"])(
     }
     const operand = command === "test:changed" ? "__tests__/unit/rename.test.mjs" : "rename.test.mjs";
     const result = await execaWithTimeLimit("npm", ["run", "-s", command, "--", operand],
-      { cwd: fixture.root, reject: false, timeout: timeLimit("interim30s"), maxBuffer: 16 * 1024 * 1024 });
+      { cwd: fixture.root, reject: false, timeout: timeLimit("derived43790ms"), maxBuffer: 16 * 1024 * 1024 });
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("No test cases completed");
     expect(await readFile(fixture.events, "utf8")).toContain("closed");
-  }, timeLimit("interim60s"),
+  }, timeLimit("derived221684ms"),
 );
 
 it.each(["test:unit"])("retains literal native root options for %s", async (command) => {
@@ -38,8 +38,8 @@ it("selected -- literal value", () => { console.log("NATIVE-TIER-CASE-RAN"); });
 it("unselected case", () => { throw new Error("name filter was lost"); });
 `);
   const result = await execaWithTimeLimit("npm", ["run", "-s", command, "--", "__tests__/unit/named.test.mjs", "-t", "selected -- literal value"],
-    { cwd: fixture.root, reject: false, timeout: timeLimit("interim30s") });
+    { cwd: fixture.root, reject: false, timeout: timeLimit("derived43790ms") });
   expect(result, result.stderr).toMatchObject({ exitCode: 0 });
   expect(result.stdout).toContain("NATIVE-TIER-CASE-RAN");
   expect(result.stdout).toContain("1 passed");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

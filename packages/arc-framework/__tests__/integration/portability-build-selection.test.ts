@@ -44,7 +44,7 @@ it("executes the selected portability suite", () => appendFileSync(${JSON.string
     const result = await execaWithTimeLimit("npm", ["run", "-s", "test:portability"], {
       // An enclosing check's base names a commit the fixture lacks; a run given none takes every store suite.
       cwd: fixture.root, env: { CI: "1", ARC_E2E_SKIP_BUILD: "1", ARC_CHECK_BASE: undefined, ARC_CHECK_TREE: undefined },
-      reject: false, timeout: timeLimit("interim30s"),
+      reject: false, timeout: timeLimit("derived43790ms"),
     });
     expect(result.exitCode, result.stderr).toBe(0);
     const selected = (await readFile(fixture.events, "utf8")).split("\n")
@@ -52,4 +52,4 @@ it("executes the selected portability suite", () => appendFileSync(${JSON.string
     expect(selected).toEqual([...required].sort());
     await expect(readFile(join(fixture.packageRoot, ".config-loads"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally { await removeGitBackedDir(fixture.root); }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

@@ -15,7 +15,7 @@ import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-
 import { cleanupTempDir, git } from "./helpers.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
-const SEQUENCE_TIMEOUT_MS = timeLimit("interim120s");
+const SEQUENCE_TIMEOUT_MS = timeLimit("derived147790ms");
 const slug = "field-survey";
 const since = "2026-01-01T00:00:00.000Z";
 const pause = { pausedBy: identity, since, reason: "Awaiting a survey", waitsOn: null, resumeNotes: null, open: false };

@@ -82,7 +82,7 @@ it("retains an operand teardown's checkout and refused edit, then persists and r
   expect(repaired, repaired.output).toMatchObject({ exitCode: 0 });
   expect(await registersCheckout(h.exec, h.checkout)).toBe(false);
   expect(lifecycleSuccess(await h.store.read({ reference: h.record.reference })).content).toBe("A current identity's saved edit.\n");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains a locus release's refused edit and claim, then persists and removes after repair", async () => {
   const h = await fixture(false), marker = await readWorktreeMarker(h.checkout);
@@ -98,7 +98,7 @@ it("retains a locus release's refused edit and claim, then persists and removes 
   expect(repaired, repaired.output).toMatchObject({ exitCode: 0 });
   expect(await registersCheckout(h.exec, h.checkout)).toBe(false);
   expect(lifecycleSuccess(await h.store.read({ reference: h.record.reference })).content).toBe("A current identity's saved edit.\n");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains a branch teardown's indexed checkout and refused edit, then removes after repair", async () => {
   const h = await fixture();
@@ -114,7 +114,7 @@ it("retains a branch teardown's indexed checkout and refused edit, then removes 
   expect(repaired, repaired.output).toMatchObject({ exitCode: 0 });
   expect(await registersCheckout(h.exec, h.checkout)).toBe(false);
   expect(lifecycleSuccess(await h.store.read({ reference: h.record.reference })).content).toBe("A current identity's saved edit.\n");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains a Store abandonment's primary, claim, and refused edit, then abandons after repair", async () => {
   const h = await fixture(false), marker = await readWorktreeMarker(h.checkout);
@@ -129,7 +129,7 @@ it("retains a Store abandonment's primary, claim, and refused edit, then abandon
   expect(await h.store.read({ reference: h.meta.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(await registersCheckout(h.exec, h.checkout)).toBe(false);
   expect(lifecycleSuccess(await h.store.read({ reference: h.record.reference })).content).toBe("A current identity's saved edit.\n");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains a Store abandonment's primary and claim while its ignore guard refuses an edit's root, then abandons after repair", async () => {
   const h = await fixture(false), marker = await readWorktreeMarker(h.checkout);
@@ -152,7 +152,7 @@ it("retains a Store abandonment's primary and claim while its ignore guard refus
   expect(repaired, repaired.output).toMatchObject({ exitCode: 0 });
   expect(await h.store.read({ reference: h.meta.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(lifecycleSuccess(await h.store.read({ reference: h.record.reference })).content).toBe("A current identity's saved edit.\n");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([false, true])("retains a Store decomposition's origin and refused edit, then finishes after repair, primary=%s", async isPrimary => {
   const h = await fixture(false, isPrimary), marker = await readWorktreeMarker(h.checkout);
@@ -188,7 +188,7 @@ it.each([false, true])("retains a Store decomposition's origin and refused edit,
     expect(await registersCheckout(h.exec, h.checkout)).toBe(true);
   } else expect(await registersCheckout(h.exec, h.checkout)).toBe(false);
   expect(lifecycleSuccess(await h.store.read({ reference: h.record.reference })).content).toBe("A current identity's saved edit.\n");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 async function divergentInboxes(h: Awaited<ReturnType<typeof fixture>>) {
   await rm(h.held);
@@ -220,7 +220,7 @@ it("persists a teardown's linked inbox without merging it into the primary's wor
   expect(stored).toContain("Keep this capture in its own working copy.");
   expect(stored).not.toContain("Primary only");
   expect(await registersCheckout(h.exec, h.checkout)).toBe(false);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("persists an executor removal's linked inbox without merging it into the primary's working copy", async () => {
   const h = await fixture(), inbox = await divergentInboxes(h);
@@ -234,7 +234,7 @@ it("persists an executor removal's linked inbox without merging it into the prim
   expect(stored).toContain("Keep this capture in its own working copy.");
   expect(stored).not.toContain("Primary only");
   expect(await registersCheckout(h.exec, h.checkout)).toBe(false);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("husks and later removes a cheap branch without merging either linked inbox into the primary", async () => {
   const h = await fixture(), inbox = await divergentInboxes(h);
@@ -260,4 +260,4 @@ it("husks and later removes a cheap branch without merging either linked inbox i
   expect(stored).toContain("After husking");
   expect(stored).not.toContain("Primary only");
   expect(await registersCheckout(h.exec, h.checkout)).toBe(false);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

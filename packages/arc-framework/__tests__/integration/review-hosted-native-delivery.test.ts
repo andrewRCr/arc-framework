@@ -49,4 +49,4 @@ it.each([false, true])("re-checks the native hosted member before admission (out
     write: text => { output += text; }, setExitCode: () => {} }, undefined, { ...invocation, hostedRunner });
   expect(JSON.parse(output), output).toMatchObject(moved ? { error: { message: expect.stringMatching(
     /first outstanding delivery member|fresh discharge position/u) } } : { state: "requested" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

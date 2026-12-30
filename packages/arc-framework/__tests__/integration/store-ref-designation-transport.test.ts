@@ -38,4 +38,4 @@ it("reports a failed candidate when its named transport disappears, then designa
   expect(await designate()).toMatchObject({ status: "ok" });
   expect((await h.b.exec("git", ["config", "remote.upstream.arc-state"])).stdout.trim()).toBe("push");
   expect(success(await createRefStore(ports).read({ reference })).content).toBe(content);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

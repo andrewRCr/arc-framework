@@ -249,7 +249,7 @@ describe("projection command entry", () => {
     } };
     const start = startProjection({ store, checkout: h.checkout, ports: () => ports });
     try {
-      await vi.waitFor(() => expect(observed).toEqual([join(h.checkout, h.path)]), { timeout: timeLimit("interim1s") });
+      await vi.waitFor(() => expect(observed).toEqual([join(h.checkout, h.path)]), { timeout: timeLimit("derived1140ms") });
     } finally { release(); await start; }
     expect(await start).toMatchObject({ kind: "ready" });
   });
@@ -325,7 +325,7 @@ async function alongside(pending: Promise<void>): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([pending, new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => { reject(new Error("The state read was not issued alongside configuration")); }, timeLimit("interim1s"));
+      timer = setTimeout(() => { reject(new Error("The state read was not issued alongside configuration")); }, timeLimit("derived1140ms"));
     })]);
   } finally { clearTimeout(timer); }
 }

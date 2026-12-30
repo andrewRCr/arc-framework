@@ -56,7 +56,7 @@ describe("native Git batch reader", () => {
         input: bytes("HEAD\n"), objectAccess: "local-only", batchReader: scope,
       })).stdout)).toContain(" commit ");
     } finally { await scope.close(); }
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
   it("retains native failure diagnostics and permits another repository request", async () => {
     const f = await createRefReadFixture();
     const raw = createExecaRawGitExec(f.root), scope = new GitBatchReadScope();
@@ -109,5 +109,5 @@ describe("native Git batch reader", () => {
       expect(completed).toEqual([0, 1, 2, 3, 4]);
       expect(outputs).toEqual(expected);
     } finally { await scope.close(); }
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 });

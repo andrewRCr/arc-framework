@@ -101,7 +101,7 @@ describe.each(["reference", "ref"] as const)("work-unit rename preparation at ad
     }));
     expect(landed.exitCode ?? 0, landed.stdout + landed.stderr).toBe(0);
     expect(success(await f.store.read({ reference: source.reference })).reference.owner.name).toBe("renamed");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("refuses a batch when a Candidate arrives after preparation", async () => {
     const f = await fixture(backend), source = await f.stub("example");
@@ -115,7 +115,7 @@ describe.each(["reference", "ref"] as const)("work-unit rename preparation at ad
     expect(refused.result).toMatchObject({ refusal: { code: "version-conflict", records: [candidate] } });
     expect(success(await f.store.version())).toBe(version);
     await expectUnchanged(f, [source]);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("refuses a batch when a quietly named owned companion arrives, then rewrites its citations on retry", async () => {
     const f = await fixture(backend), source = await f.stub("example");
@@ -137,7 +137,7 @@ describe.each(["reference", "ref"] as const)("work-unit rename preparation at ad
     const retried = await f.invoke(argv);
     expect(retried.exitCode ?? 0, retried.stdout + retried.stderr).toBe(0);
     expect(success(await f.store.read({ reference: spec.reference })).content).toContain("`api-research-renamed.md`");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("refuses a batch when a record it writes gains a conflict, then lands after the conflict is resolved", async () => {
     const f = await fixture(backend), source = await f.stub("example"), name = source.reference.owner.name;
@@ -161,7 +161,7 @@ describe.each(["reference", "ref"] as const)("work-unit rename preparation at ad
     expect(retried.exitCode ?? 0, retried.stdout + retried.stderr).toBe(0);
     expect(success(await f.store.read({ reference: spec.reference }))).toMatchObject({ conflicts: [],
       content: expect.stringContaining("`api-research-renamed.md`") });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 describe.each(["reference", "ref"] as const)("cohort rename preparation at admission over %s", backend => {
@@ -188,7 +188,7 @@ describe.each(["reference", "ref"] as const)("cohort rename preparation at admis
     expect(success(await f.store.read({ reference: group.reference })).reference.owner.name).toBe("renamed");
     expect(success(await f.store.read({ reference: draft.reference }))).toMatchObject({ conflicts: [],
       content: expect.stringContaining("`cohort-renamed.md`") });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 describe("work-unit rename name resolution at admission over ref", () => {
@@ -210,7 +210,7 @@ describe("work-unit rename name resolution at admission over ref", () => {
     const retried = await f.invoke(argv);
     expect(retried.exitCode ?? 0, retried.stdout + retried.stderr).toBe(0);
     expect(success(await f.store.read({ reference: waiting.reference })).fields).toMatchObject({ dependsOn: ["renamed"] });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("refuses a batch whose shared rewrites an arriving namesake would withhold, then leaves them on retry", async () => {
     const f = await fixture("ref"), source = await f.stub("example"), name = source.reference.owner.name;
@@ -228,7 +228,7 @@ describe("work-unit rename name resolution at admission over ref", () => {
     const retried = await f.invoke(argv);
     expect(retried.exitCode ?? 0, retried.stdout + retried.stderr).toBe(0);
     expect(success(await f.store.read({ reference: waiting.reference })).fields).toMatchObject({ dependsOn: [name] });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("refuses a batch when a citing stub arrives under a tied name, then reports it on retry", async () => {
     const f = await fixture("ref"), source = await f.stub("example"), name = source.reference.owner.name;
@@ -253,7 +253,7 @@ describe("work-unit rename name resolution at admission over ref", () => {
       record: { type: "work-unit", name: arrived.reference.owner.name, uid: uid(arrived) },
       edits: [{ kind: "text", document: arrived.reference, line: content.split("\n").indexOf(citation) + 1,
         replacement: "See `spec-renamed.md`." }] }]) } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 describe.each(["reference", "ref"] as const)("work-unit rename advisory and branch evidence at admission over %s", backend => {
@@ -275,7 +275,7 @@ describe.each(["reference", "ref"] as const)("work-unit rename advisory and bran
     const retried = await f.invoke(argv);
     expect(retried.exitCode ?? 0, retried.stdout + retried.stderr).toBe(0);
     expect(retried.result).toMatchObject({ advisories: [expect.stringContaining(dependent.owner.name)] });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("refuses a batch moving a branch link another holder claims, then keeps the link on retry", async () => {
     const f = await fixture(backend), seeded = await f.stub("example"), other = await f.stub("holder");
@@ -296,7 +296,7 @@ describe.each(["reference", "ref"] as const)("work-unit rename advisory and bran
     const renamed = success(await f.store.read({ reference: primary.reference }));
     expect(renamed.reference.owner.name).toBe("renamed");
     expect(renamed.links?.branches).toEqual([link]);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });
 
 describe("archive closeout over reference", () => {
@@ -314,5 +314,5 @@ describe("archive closeout over reference", () => {
     expect(success(await f.store.version())).toBe(version);
     expect(success(await f.store.read({ reference: group.reference })).placement?.kind).not.toBe("completed");
     expect(success(await f.store.read({ reference: subject.reference })).placement?.kind).not.toBe("completed");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

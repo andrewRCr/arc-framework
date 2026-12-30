@@ -15,7 +15,7 @@ import { PRODUCTION_SCHEMA_IDS } from "../../helpers/production-schema-ids.js";
 import { timeLimit } from "../../helpers/time-limit.js";
 
 /** Timeout for measured repository scans on slower hosted runners. */
-const REPOSITORY_SCAN_TIMEOUT = timeLimit("interim10s");
+const REPOSITORY_SCAN_TIMEOUT = timeLimit("derived12975ms");
 
 const strict = (id: string): KernelSchemaMeta => ({ id, version: 1, migrationPosture: "strict-current" });
 

@@ -167,7 +167,7 @@ describe("arc teardown with stale active lifecycle", () => {
     expect(removed.exitCode, removed.stdout + removed.stderr).toBe(0);
     await expect(access(worktree)).rejects.toThrow();
     expect(resolvedWorktreePaths(await git(repo, ["worktree", "list", "--porcelain", "-z"]))).not.toContain(resolve(worktree));
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("preserves a moved leased remote tip and completes cleanup after repair", async () => {
     repo = await createTempRepo();
@@ -200,7 +200,7 @@ describe("arc teardown with stale active lifecycle", () => {
     expect(await git(repo, ["ls-remote", "--heads", "origin", "refs/heads/feat/demo"])).toBe("");
     expect(await git(repo, ["branch", "--list", "feat/demo"])).toBe("");
     await expect(access(worktree)).rejects.toThrow();
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("reaps stale metadata after Git converts its clean checkout to CRLF", async () => {
     repo = await createTempRepo();

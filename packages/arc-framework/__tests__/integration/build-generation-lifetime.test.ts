@@ -12,13 +12,13 @@ it("renews native artifact ownership while the compiler child is blocked", async
   const fixture = await startBlockedBuildController();
   try {
     await Promise.race([fixture.done.then(() => { throw new Error("Owner exited before compiler readiness"); }),
-      vi.waitFor(async () => { expect(await readFile(fixture.readyPath, "utf8")).not.toBe(""); }, { timeout: timeLimit("interim15s") })]);
+      vi.waitFor(async () => { expect(await readFile(fixture.readyPath, "utf8")).not.toBe(""); }, { timeout: timeLimit("derived19462ms") })]);
     const lockPath = join(fixture.packageRoot, BUILD_ARTIFACT_LOCK_NAME);
     const before = await readSettledLockHolder(lockPath);
     await vi.waitFor(async () => {
       const after = await readSettledLockHolder(lockPath);
       expect(after.leaseUntil).toBeGreaterThan(before.leaseUntil!);
-    }, { timeout: timeLimit("interim1s") });
+    }, { timeout: timeLimit("derived1140ms") });
     expect(await readFile(join(fixture.packageRoot, "dist/cli.js"), "utf8")).toContain("previous-live-runtime");
     await writeFile(fixture.releasePath, "release");
     await fixture.done;
@@ -28,7 +28,7 @@ it("renews native artifact ownership while the compiler child is blocked", async
     await fixture.done.catch(() => undefined);
     await rm(fixture.root, { recursive: true, force: true });
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("permits a surviving child to finish staging after owner death without publishing", async () => {
   const fixture = await startBlockedBuildController(true);
@@ -38,7 +38,7 @@ it("permits a surviving child to finish staging after owner death without publis
       vi.waitFor(async () => {
       ready = JSON.parse(await readFile(fixture.readyPath, "utf8")) as typeof ready;
       expect(ready.pid).toBeGreaterThan(0);
-    }, { timeout: timeLimit("interim15s") })]);
+    }, { timeout: timeLimit("derived19462ms") })]);
     fixture.owner.kill("SIGKILL");
     await expect(fixture.done).rejects.toBeInstanceOf(Error);
     let compilerAliveAfterOwnerDeath: boolean | undefined;
@@ -53,7 +53,7 @@ it("permits a surviving child to finish staging after owner death without publis
       await vi.waitFor(async () => {
         expect(JSON.parse(await readFile(join(ready.directory, BUILD_COMPILER_REPORT_NAME), "utf8")))
           .toHaveProperty("mode", "fast");
-      }, { timeout: timeLimit("interim15s") }).catch(async (error: unknown) => {
+      }, { timeout: timeLimit("derived19462ms") }).catch(async (error: unknown) => {
         if (process.platform !== "win32") throw error;
         let compilerAlive = true;
         try { process.kill(ready.pid, 0); } catch { compilerAlive = false; }
@@ -72,4 +72,4 @@ it("permits a surviving child to finish staging after owner death without publis
     await fixture.cleanupCompiler();
     await rm(fixture.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

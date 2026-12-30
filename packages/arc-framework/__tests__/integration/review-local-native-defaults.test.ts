@@ -224,7 +224,7 @@ it.each(["clean", "findings"] as const)("replays a %s result and approved eviden
   await secondGit("switch", "-c", branch, "--track", `origin/${branch}`);
   await secondGit("config", "arc.identity", "andrew");
   await completedReplay(h.secondNative, "renamed-example");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 async function launchableLocalReview(maxPasses?: number) {
   const fixture = await localReviewCheckout(true, maxPasses);
@@ -266,7 +266,7 @@ it("requires sizing and a launch for the first local review of a design unit", a
   });
   expect(await listReviewLaunches(h.reference.store, primary.reference.owner)).toEqual([]);
   expect(await invoke(handleReviewLocalPrepare, { ...request, launch })).toMatchObject({ state: "ready" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("admits and attests a launched redo at logical pass two after an older failed pass", async () => {
   const { h, owner, base, outcomes, invoke, launch, request } = await launchableLocalReview();
@@ -293,7 +293,7 @@ it("admits and attests a launched redo at logical pass two after an older failed
     records: expect.arrayContaining([expect.objectContaining({ state: expect.objectContaining({
       kind: "lane-progress", completedPasses: 1,
     }) })]) });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 async function prepareHeldLocalPass() {
   const fixture = await launchableLocalReview();
@@ -350,7 +350,7 @@ it("releases a held local pass only after recovering its receipt at the same hea
     state: "stale-target", payload: { receiptRecorded: true },
   });
   expect(await resolve(await git("rev-parse", "HEAD"))).toMatchObject({ closure: { blockers: [], retired: [] } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["before-append", "after-append", "before-replay"] as const)(
   "keeps a held local pass when the head moves %s", async when => {
@@ -391,7 +391,7 @@ it.each(["before-append", "after-append", "before-replay"] as const)(
       && value.choice.outcomeKey === operationId)).toBe(false);
     const progress = createReviewCompositionContext({ ...h.native, workItem: owner }).family.ports.inFlight.nativeFacts;
     expect(await progress?.readLaunchedPassProgress?.(operationId)).toBeUndefined();
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
 it("keeps a confirmed held pass's starting point and historical response after the head moves", async () => {
   const { h, owner, git, invoke, outcomes, prepared } = await prepareHeldLocalPass();
@@ -419,7 +419,7 @@ it("keeps a confirmed held pass's starting point and historical response after t
   expect(response).toMatchObject({ state: "awaiting-approval", payload: {
     approvalPolicyBinding: { finalAttempt: { reviewOperationId: prepared.operationId } },
   } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("keeps a single held pass through cancellation and a retry of its launch", async () => {
   const { h, owner, invoke, prepared, request, launch } = await prepareHeldLocalPass();
@@ -457,7 +457,7 @@ it("keeps a single held pass through cancellation and a retry of its launch", as
   if (decisions.status !== "complete") throw new Error(decisions.reason);
   expect(decisions.records.filter(({ value }) => value.choice.kind === "held-additional-pass").map(record => record.reference.key))
     .toEqual([heldPass]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("retires a receipt whose last check saw a move and confirms it if resumed at its original head", async () => {
   const { h, owner, git, invoke, launch, request, outcomes } = await launchableLocalReview();
@@ -502,7 +502,7 @@ it("retires a receipt whose last check saw a move and confirms it if resumed at 
   expect(await decisions.list()).toMatchObject({ status: "complete", records: [
     { value: { choice: { kind: "local-result-confirmed", requestId: reviewOutcomeLaunchRequestId(ended) } } },
   ] });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("ends a launched local dispatch when resolving closure after a head move", async () => {
   const { h, owner, git, invoke, launch, request, outcomes } = await launchableLocalReview();
@@ -521,7 +521,7 @@ it("ends a launched local dispatch when resolving closure after a head move", as
   expect((await outcomes.read(prepared.payload.operationId))?.value).toMatchObject({ outcome: "stale-target" });
   expect(await invoke(handleReviewLocalAttest, { ...localReviewResult(prepared.payload, "late-look", []),
     operationRef: prepared.payload.operationRef }, h.native, null)).toMatchObject({ state: "terminal-operation" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("clears a cancelled launched dispatch when code review is turned off at its head", async () => {
   const { h, invoke, launch, request, target } = await launchableLocalReview();
@@ -534,7 +534,7 @@ it("clears a cancelled launched dispatch when code review is turned off at its h
   const resolve = responsePolicyRequestFixture({ headSha: target.headSha });
   expect(await invoke(handleReviewResolve, { ...resolve, attempts: [], completedPasses: 0 }, h.native, null))
     .toMatchObject({ state: "no-op", closure: { blockers: [], retired: [] } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 async function interruptAfterLaunch({ h, owner, invoke, launch, request }: Awaited<ReturnType<typeof launchableLocalReview>>) {
   const store = h.reference.store;
@@ -566,7 +566,7 @@ it("holds closure on an interrupted launch and resumes it before any pending att
     ]) } });
   expect(await invoke(handleReviewLocalPrepare, { ...request, launchId })).toMatchObject({ state: "ready" });
   expect((await listReviewLaunches(h.reference.store, owner)).map(record => record.value.id)).toEqual([launchId]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("retires the intent of an interrupted local launch after an accepted stop at its head", async () => {
   const fixture = await launchableLocalReview();
@@ -586,7 +586,7 @@ it("retires the intent of an interrupted local launch after an accepted stop at 
   expect(await invoke(handleReviewResolve, resolve, h.native, null)).toMatchObject({ state: "owner-accepted", closure: {
     blockers: [], retired: [{ launchId, headSha: target.headSha }], acceptedStop: { kind: "holds" },
   } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("requires the exact launch ID when fresh preparation would duplicate unadmitted intent", async () => {
   const fixture = await launchableLocalReview();
@@ -596,7 +596,7 @@ it("requires the exact launch ID when fresh preparation would duplicate unadmitt
     .toMatchObject({ error: { message: expect.stringContaining(launchId) } });
   expect(await invoke(handleReviewLocalPrepare, { ...request, launchId })).toMatchObject({ state: "ready" });
   expect((await listReviewLaunches(h.reference.store, owner)).map(record => record.value.id)).toEqual([launchId]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("refuses a local retry whose launch was superseded before it acquired the review locks", async () => {
   const fixture = await launchableLocalReview();
@@ -616,7 +616,7 @@ it("refuses a local retry whose launch was superseded before it acquired the rev
   const active = (await listReviewLaunches(h.reference.store, owner)).at(-1)?.value;
   expect(active).toMatchObject({ supersedes: first.id });
   expect(await invoke(handleReviewLocalPrepare, { ...request, launchId: active?.id })).toMatchObject({ state: "ready" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("supersedes unadmitted intent when only the observed base tip changed", async () => {
   const fixture = await launchableLocalReview();
@@ -669,7 +669,7 @@ it("supersedes unadmitted intent when only the observed base tip changed", async
   expect(await readLatestReviewStartingPoint({ ...h.native, store, owner, outcomes, repositoryId, beforeMergeBase }))
     .toEqual({ kind: "read", startingPoint: { headSha, diffBaseSha } });
   expect(beforeMergeBase).toHaveBeenCalledTimes(1);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 async function launchedFindingsProposal() {
   const fixture = await launchableLocalReview();
@@ -700,7 +700,7 @@ it("reports one completed pass in the response to findings on logical pass two",
     provisionalPassAssessment: { admittedLogicalPass: 2, ceilingPassCount: 1,
       positionText: expect.stringContaining("complete passes 1 of 4"), nextActivityText: expect.stringContaining("fix check, round 1") },
   } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("holds the pass an approved fix takes at count one, for the allocator's next pass three", async () => {
   const { h, owner, outcomes, response, source, prepared, invoke } = await launchedFindingsProposal();
@@ -728,7 +728,7 @@ it("holds the pass an approved fix takes at count one, for the allocator's next 
   expect(await family.ports.decisions.list()).toMatchObject({ status: "complete",
     records: expect.arrayContaining([expect.objectContaining({ value: expect.objectContaining({ choice: expect.objectContaining({
       kind: "held-additional-pass", completedPasses: 1, basis: { kind: "producer", producerId: outcome.attemptId } }) }) })]) });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("accepts an exact sparse-pass ceiling reference in the response", async () => {
   const { h, owner, outcomes, response, source, prepared, invoke } = await launchedFindingsProposal();
@@ -758,7 +758,7 @@ it("accepts an exact sparse-pass ceiling reference in the response", async () =>
   }), h.native, null);
   expect(approved).toMatchObject({ state: "ready-to-fix", payload: { policy: { state: "findings",
     payload: { pass: 2, completedPasses: 1 } } } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("replaces a cancelled launch at its logical pass and advances the retry generation", async () => {
   const { h, owner, outcomes, invoke, launch, request } = await launchableLocalReview();
@@ -792,7 +792,7 @@ it("replaces a cancelled launch at its logical pass and advances the retry gener
   })).toMatchObject({ state: "attested-current" });
   expect((await outcomes.read(replacement.payload.operationId))?.value)
     .toMatchObject({ logicalPass: 2, retryGeneration: 1, outcome: "clean" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("admits the printed held pass at the new head after one completed review", async () => {
   const { h, owner, outcomes, git, base, invoke, launch, request } = await launchableLocalReview();
@@ -834,7 +834,7 @@ it("admits the printed held pass at the new head after one completed review", as
   expect(history.map(({ value }) => value.codeRead)).toMatchObject([
     { logicalPass: 2, retryGeneration: 0 }, { logicalPass: 3, retryGeneration: 0, heldPass: decisionKey },
   ]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("admits the local read printed by pre-publication with a forced pull-request reviewer", async () => {
   const { h, base, git, invoke, launch, request } = await launchableLocalReview();
@@ -852,7 +852,7 @@ it("admits the local read printed by pre-publication with a forced pull-request 
   expect(await invoke(handleReviewLocalPrepare, { ...step.stdin as object, evaluatorIdentity: request.evaluatorIdentity,
     launch: { ...launch, ...launchSizing(sizing), ...(step.stdin as { launch: object }).launch },
   })).toMatchObject({ state: "ready" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["whole-target", "chunked"] as const)("admits the printed local fallback with %s scope", async mode => {
   const { h, base, git, invoke, launch, request } = await launchableLocalReview();
@@ -874,7 +874,7 @@ it.each(["whole-target", "chunked"] as const)("admits the printed local fallback
   expect(await invoke(handleReviewLocalPrepare, { ...printed.continuation.stdin as object,
     evaluatorIdentity: request.evaluatorIdentity, routingFacts: request.routingFacts, launch: { ...launch, ...launchSizing(sizing) },
   }, h.native)).toMatchObject({ state: "ready" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("recognizes the ended request after cancellation was interrupted at outcome publication", async () => {
   const { h, owner, invoke, launch, request, outcomes } = await launchableLocalReview();
@@ -906,7 +906,7 @@ it("recognizes the ended request after cancellation was interrupted at outcome p
     .toMatchObject({ error: { message: expect.stringContaining("already ended with terminal-failure") } });
   expect(await outcomes.read(prepared.payload.operationId)).toEqual(durable);
   expect(await listReviewLaunches(store, owner)).toEqual([original]);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("serializes a concurrent redo and retry and lets each reach its own outcome", async () => {
   const { h, owner, outcomes, invoke, launch, request } = await launchableLocalReview();
@@ -941,7 +941,7 @@ it("serializes a concurrent redo and retry and lets each reach its own outcome",
   expect((await listReviewLaunches(h.reference.store, owner)).slice(1).map(({ value }) => value.codeRead))
     .toEqual(expect.arrayContaining([expect.objectContaining({ logicalPass: 2, retryGeneration: 1 }),
       expect.objectContaining({ logicalPass: 3, retryGeneration: 0 })]));
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["source", "local-review", "lane-progress"] as const)(
   "recovers the exact launched request after interruption at the %s write", async boundary => {
@@ -985,7 +985,7 @@ it.each(["source", "local-review", "lane-progress"] as const)(
         pendingOperationId: resumed.payload.operationId }),
     ]));
     expect(await listReviewLaunches(h.reference.store, owner)).toEqual([original]);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
 it("does not admit a redundant read after a complete result at the local admission ceiling", async () => {
   const { h, owner, base, outcomes, invoke, launch, request, target } = await launchableLocalReview(1);
@@ -1010,7 +1010,7 @@ it("does not admit a redundant read after a complete result at the local admissi
   expect(await invoke(handleReviewLocalPrepare, { ...request, launch }, h.native, [1]))
     .toMatchObject({ error: { message: expect.stringContaining("pass-complete/none") } });
   expect(await listReviewLaunches(h.reference.store, owner)).toHaveLength(1);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("allows one replacement of a cancelled launch and starts a fresh pass after a second cancel", async () => {
   const { h, owner, invoke, launch, request, outcomes } = await launchableLocalReview();
@@ -1035,7 +1035,7 @@ it("allows one replacement of a cancelled launch and starts a fresh pass after a
     ...localReviewResult(fresh, "fresh-pass", []), operationRef: fresh.operationRef,
   })).toMatchObject({ state: "attested-current" });
   expect((await outcomes.read(fresh.operationId))?.value).toMatchObject({ logicalPass: 3, retryGeneration: 0, outcome: "clean" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["cancel", "attest"] as const)("keeps one result when %s takes the local review lock first", async first => {
   const { h, owner, invoke, launch, request, outcomes } = await launchableLocalReview();
@@ -1079,7 +1079,7 @@ it.each(["cancel", "attest"] as const)("keeps one result when %s takes the local
   if (decisions.status !== "complete") throw new Error(decisions.reason);
   expect(decisions.records.filter(({ value }) => value.choice.kind === "local-dispatch-cancelled"))
     .toHaveLength(first === "cancel" ? 1 : 0);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 
 function cancelRaceBarrier() {
@@ -1113,7 +1113,7 @@ it("gives a launched local read the design its launch bound, as text, on admissi
   expect(prepared.payload.reviewerPayload.design).toEqual(design);
   expect(await invoke(handleReviewLocalPrepare, { ...request, launchId: original.id })).toMatchObject({ state: "ready",
     payload: { operationId: prepared.payload.operationId, reviewerPayload: { design } } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["changed", "missing"] as const)("refuses a prepared read whose design is %s since its launch, then its replacement reads the design as it stands",
   async change => {
@@ -1137,7 +1137,7 @@ it.each(["changed", "missing"] as const)("refuses a prepared read whose design i
     expect(replacement.payload.operationId).not.toBe(prepared.payload.operationId);
     expect(replacement.payload.reviewerPayload.design).toEqual([{ part: "spec", version: restored.version,
       content: change === "changed" ? "# Amended example\n" : "# Restored example\n" }]);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
 it("refuses a prepared read whose design holds a conflict, then replays it once the conflict is resolved", async () => {
   const { h, owner, invoke, request, prepared, original, bound } = await preparedDesignRead();
@@ -1156,4 +1156,4 @@ it("refuses a prepared read whose design holds a conflict, then replays it once 
   expect(await invoke(handleReviewLocalPrepare, { ...request, launchId: original.id })).toMatchObject({ state: "ready",
     payload: { operationId: prepared.payload.operationId,
       reviewerPayload: { design: [{ part: "spec", version: bound[0].version, content: "# Example\n" }] } } });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

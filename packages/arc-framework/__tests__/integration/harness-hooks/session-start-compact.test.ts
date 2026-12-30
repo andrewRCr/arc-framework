@@ -45,4 +45,4 @@ it("Claude Code injects the audit after the built CLI refuses the boundary seed"
     await cleanupTempDir(review.author);
     await rm(traceDirectory, { recursive: true, force: true });
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

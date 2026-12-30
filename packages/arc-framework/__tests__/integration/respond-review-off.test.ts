@@ -155,7 +155,7 @@ it("projects review off for a material fix on a Candidate without a reservation"
     summaryText: expect.stringContaining("No further review runs at the fixed head because standard review is off."),
     nextActivityText: "no further review because standard review is off",
   });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("projects review off for a focused minor fix at an Errand's pass ceiling", async () => {
   const { cwd, invocation } = await errandRepository();
@@ -165,7 +165,7 @@ it("projects review off for a focused minor fix at an Errand's pass ceiling", as
     capPosition: "at-ceiling", proposedSignal: { maxConfirmedSeverity: "minor", materialFix: false },
     fixConsequence: { kind: "review-off" }, potentialStopReason: null, nextPassAuthority: "none",
   });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("still projects a next pass for a material fix with a hosted-first reservation", async () => {
   const cwd = await candidateRepository(true);
@@ -175,4 +175,4 @@ it("still projects a next pass for a material fix with a hosted-first reservatio
     capPosition: "below-ceiling", proposedSignal: { materialFix: true },
     fixConsequence: { kind: "next-pass", coverage: "incremental-when-proven" }, potentialStopReason: null,
   });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

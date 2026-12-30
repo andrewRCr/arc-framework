@@ -48,7 +48,7 @@ function waitingForOutput(abort: () => void): EventEmitter {
 
 describe("native Git batch reader failures", () => {
   it("releases inherited stderr before awaiting the canceled child's close", async () => {
-    const closeLimit = timeLimit("interim100ms");
+    const closeLimit = timeLimit("derived100ms");
     const platform = Object.getOwnPropertyDescriptor(process, "platform");
     Object.defineProperty(process, "platform", { value: "darwin" });
     const controller = new AbortController();

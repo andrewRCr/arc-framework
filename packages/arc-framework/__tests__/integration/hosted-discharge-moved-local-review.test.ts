@@ -141,7 +141,7 @@ it.each(["sensitive", "routine"] as const)(
     expect(await discharge()).toMatchObject({ discharged: false, nextSource: null,
       applicabilityAuthority: "decision-required",
       applicability: { state: "decision-required", paths: [reviewCopy, "example.ts"] } });
-  }, timeLimit("interim40s"));
+  }, timeLimit("derived43790ms"));
 
 const accepting = (candidate: CandidateManagedRecordV1,
   applicability: Awaited<ReturnType<Awaited<ReturnType<typeof hostedFirstUnit>>["discharge"]>>["applicability"]): CandidateManagedRecordV1 => {
@@ -166,7 +166,7 @@ it("keeps a change already accepted as covered accepted after the review copy is
   expect(await discharge(accepted)).toMatchObject({ discharged: true, nextSource: null });
   await commit("other.ts", "export const other = 1;\n");
   expect(await discharge(accepted)).toMatchObject({ discharged: false, applicabilityAuthority: "decision-required" });
-}, timeLimit("interim40s"));
+}, timeLimit("derived43790ms"));
 
 it("asks again when base changes a review copy that still exists under an accepted conflict", async () => {
   const { branch, candidate, cleanLocalPass, commit, discharge, git, removeReviewCopy } = await hostedFirstUnit("sensitive");
@@ -191,7 +191,7 @@ it("asks again when base changes a review copy that still exists under an accept
 
   await removeReviewCopy();
   expect(await discharge(accepted)).toMatchObject({ discharged: true, nextSource: null });
-}, timeLimit("interim40s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps the plan discharged by a local review that followed a hosted one after the review copy is removed", async () => {
   const { cleanHostedPass, cleanLocalPass, commit, discharge, removeReviewCopy } = await hostedFirstUnit("sensitive");
@@ -204,7 +204,7 @@ it("keeps the plan discharged by a local review that followed a hosted one after
   await commit("example.ts", "export const value = 2;\n");
   expect(await discharge()).toMatchObject({ discharged: false, applicabilityAuthority: "decision-required",
     applicability: { selector: { sourceId: "delegated-agent" } } });
-}, timeLimit("interim40s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps the plan discharged by a checked follow-up commit after the review copy is removed", async () => {
   const { candidate, cleanLocalPass, commit, discharge, removeReviewCopy } = await hostedFirstUnit("routine");
@@ -222,7 +222,7 @@ it("keeps the plan discharged by a checked follow-up commit after the review cop
   await commit("example.ts", "export const value = 3;\n");
   expect(await discharge()).toMatchObject({ discharged: false, nextSource: "delegated-agent",
     requestCoverage: "incremental" });
-}, timeLimit("interim40s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps following a hosted request in flight after the review copy is removed", async () => {
   const { candidate, cleanLocalPass, commit, discharge, removeReviewCopy, requestHostedPass } = await hostedFirstUnit("sensitive");
@@ -235,7 +235,7 @@ it("keeps following a hosted request in flight after the review copy is removed"
   await removeReviewCopy();
   expect(await discharge()).toMatchObject(pending);
   expect(await discharge(candidate, "delegated-agent")).toMatchObject(pending);
-}, timeLimit("interim40s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps the plan discharged past an earlier review whose commit can't be read, as at the local review's own head", async () => {
   const { cleanHostedPass, cleanLocalPass, commit, discharge, git, removeReviewCopy, unreadable }
@@ -249,4 +249,4 @@ it("keeps the plan discharged past an earlier review whose commit can't be read,
 
   await removeReviewCopy();
   expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
-}, timeLimit("interim40s"));
+}, timeLimit("derived43790ms"));

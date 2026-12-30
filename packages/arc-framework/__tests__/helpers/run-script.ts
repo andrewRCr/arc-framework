@@ -34,7 +34,7 @@ export const CLASSIFY_SCRIPT = resolve(SCRIPTS_DIR, "classify-change.sh");
 export const REVIEW_PROJECTION_SCRIPT = resolve(SCRIPTS_DIR, "review-projection.sh");
 
 /** Default subprocess timeout in milliseconds. */
-const DEFAULT_TIMEOUT_MS = timeLimit("interim10s");
+const DEFAULT_TIMEOUT_MS = timeLimit("derived12975ms");
 
 /** Optional overrides for a {@link runScript} invocation. */
 export interface RunScriptOptions {

@@ -3,7 +3,6 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeVitestControllerFixture, runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
@@ -26,4 +25,4 @@ it("worker environment", () => appendFileSync(${JSON.stringify(fixture.events)},
     expect(events).not.toContain("integration-setup");
     expect(events.split("\n").filter((event) => event === "initialized")).toHaveLength(1);
   } finally { await removeGitBackedDir(fixture.root); }
-}, nestedRunLimit(timeLimit("interim30s")));
+}, timeLimit("derived98527ms"));

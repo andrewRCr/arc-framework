@@ -48,7 +48,7 @@ it.each(["code", "backing"] as const)("preserves local fetch loss while judging 
   expect(await invokeStoreMigrate([], loss.ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: loss.ports })).result.status).toBe("ok");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["code", "backing"] as const)("retains a recorded move when its destination read has local loss from %s", async source => {
   const h = await switchFixture(source, source === "code" ? "backing" : "code");
@@ -66,7 +66,7 @@ it.each(["code", "backing"] as const)("retains a recorded move when its destinat
   expect(await loss.repair()).toBe(loss.tip);
   expect((await invokeStoreMigrate(["--leave-source"], loss.ports)).status).toBe("ok");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", move])).stdout).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("retains a pending historical copy attempt when its destination fetch loses a local tip", async () => {
   const h = await switchFixture(), original = h.ports, root = h.a.root, personal = "refs/arc/user/andrew/personal";
@@ -117,4 +117,4 @@ it("retains a pending historical copy attempt when its destination fetch loses a
   for (const content of ["Late source data.", "Destination data."]) {
     expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", content, personal])).stdout).toContain(content);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

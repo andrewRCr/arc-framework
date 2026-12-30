@@ -81,4 +81,4 @@ it.runIf(process.platform === "linux")("keys known execution independently of at
   await writeFile(join(fixture.root, "moved.secret"), "changed explicit bytes");
   expect(await key(true, "moved.secret")).not.toBe(first);
   expect(await key(true, "input.secret", "changed scalar")).not.toBe(first);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

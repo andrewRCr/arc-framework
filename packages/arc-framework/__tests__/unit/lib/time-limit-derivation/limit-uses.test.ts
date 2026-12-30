@@ -3,10 +3,11 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { indexTestSources, type SourceIndexInput } from "../../../../src/lib/time-limit-derivation/source-index.js";
 import { packageSourcePort, type TestSourcePort } from "../../../../src/lib/time-limit-derivation/test-sources.js";
+import { NESTED_HELPER_PATH, NESTED_HELPER_SOURCE } from "../../../helpers/time-limit-fixture-helpers.js";
 
 const packageRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const disk = packageSourcePort(packageRoot);
-const helpers = ["__tests__/helpers/time-limit.ts", "__tests__/helpers/call-limit.ts"];
+const helpers = ["__tests__/helpers/time-limit.ts"];
 const table: SourceIndexInput["table"] = {
   classes: { interim30s: 30_000, interim90s: 90_000 },
   factors: { linux: 1, win32: 1, darwin: 1 },
@@ -34,7 +35,8 @@ const files: Readonly<Record<string, string>> = {
 };
 
 function port(sources = files): TestSourcePort {
-  const all = { ...Object.fromEntries(helpers.map(path => [path, disk.read(path) ?? ""])), ...sources };
+  const all: Readonly<Record<string, string>> = { ...Object.fromEntries(helpers.map(path => [path, disk.read(path) ?? ""])),
+    [NESTED_HELPER_PATH]: NESTED_HELPER_SOURCE, ...sources };
   return { list: directory => Object.keys(all).filter(path => path.startsWith(`${directory}/`)), read: path => all[path] };
 }
 

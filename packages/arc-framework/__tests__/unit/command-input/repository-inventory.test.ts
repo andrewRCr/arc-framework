@@ -17,7 +17,7 @@ import {
 import type { CommandInputDeclaration } from "../../../src/lib/command-input/declaration.js";
 import { timeLimit } from "../../helpers/time-limit.js";
 
-const REPOSITORY_SCAN_TIMEOUT = timeLimit("interim30s");
+const REPOSITORY_SCAN_TIMEOUT = timeLimit("derived43790ms");
 
 const sourceRoot = resolve(import.meta.dirname, "../../../src");
 

@@ -40,4 +40,4 @@ it.each(["init", "join"])("keeps Zed user guidance absent from legacy %s", async
     expect(result.stdout + result.stderr).not.toContain("file_scan_inclusions");
     await expect(access(join(cwd, ".zed/settings.json"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally { await cleanupTempDir(cwd); }
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

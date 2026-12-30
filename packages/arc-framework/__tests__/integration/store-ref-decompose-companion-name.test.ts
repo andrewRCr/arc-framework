@@ -44,7 +44,7 @@ describe.each(["default", "separate"] as const)("verbatim decomposition copies i
     expect(`${home.root}${copy.basename}`).toBe(home.path);
     expect(new TextDecoder().decode((await h.ports.rawExec([...h.gitDir ? [`--git-dir=${h.gitDir}`] : [],
       "show", `${home.ref}:${home.root}${copy.basename}`], { cwd: h.root })).stdout)).toBe(record.content);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
   it("copies a literal root companion without turning its basename into a conventional name", async () => {
     const h = await nativeDecomposeFixture(layout);
     const source = await h.seed(recordReferences["work-item/companion"](h.primary.reference.owner, "./readme"),

@@ -57,7 +57,7 @@ it("replays a published closeout only for the work unit whose archive closed it"
   expect(await archive(h.a.store, h.a.root, "sibling")).toMatchObject(closeout);
   expect(await archive(h.a.store, h.a.root)).toMatchObject({ status: "archived", cohortSwept: null });
   expect(await archive(h.a.store, h.a.root, "sibling")).toMatchObject(closeout);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["project-check", "automatic-timeout"] as const)("keeps completion pending after a native %s and succeeds after repair", async failure => {
   const h = await refSyncFixture(), clock = createRefClock(new Date(0), 0);
@@ -84,7 +84,7 @@ it.each(["project-check", "automatic-timeout"] as const)("keeps completion pendi
   expect(await archive(store, h.b.root)).toMatchObject({ status: "archived", destination: { sequence: "01" } });
   expect(success(await store.read({ reference: made.reference })).version).toBe(completed.version);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/archive/2026-q4"])).stdout.trim()).toBe("refs/arc/archive/2026-q4");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["primary", "cohort-closeout"] as const)("completes local-only %s beside unfinished layout cleanup", async stage => {
   const h = await refSyncFixture();
@@ -125,7 +125,7 @@ it.each(["primary", "cohort-closeout"] as const)("completes local-only %s beside
   expect(await runStoreMigrate(h.a.ports)).toMatchObject({ status: "ok" });
   expect(await archive(h.a.store, h.a.root)).toMatchObject({ status: "archived" });
   expect(success(await h.a.store.read({ reference: made.reference })).version).toBe(completed.version);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("keeps a persisted archive pending at one rendered designation question and finishes after the answer", async () => {
   const h = await refSyncFixture();
@@ -147,4 +147,4 @@ it("keeps a persisted archive pending at one rendered designation question and f
   expect(success(await h.a.store.read({ reference: made.reference })).version).toBe(completed.version);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/archive/"])).stdout.trim())
     .toBe("refs/arc/archive/2026-q4");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

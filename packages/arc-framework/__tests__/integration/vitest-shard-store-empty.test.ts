@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 import { makeNativeReachFixture } from "../helpers/native-reach-fixture.js";
 import { readNativeShardObservations } from "../helpers/native-shard-evidence.js";
 import { qualifyNativeShardMembership, type NativeMembershipRun } from "../helpers/native-shard-qualification.js";
-import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
@@ -75,4 +75,4 @@ it("qualifies one closed empty Reach share without accepting ordinary empty runs
     expect(() => qualifyNativeShardMembership(baseline!, shards.map(run => run === emptyRun ? failedRun : run), 4))
       .toThrow("Native command failed or has incomplete run observations.");
   } finally { await removeGitBackedDir(fixture.root); }
-}, nestedRunLimit(timeLimit("interim210s")));
+}, timeLimit("derived498789ms"));

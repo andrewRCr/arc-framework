@@ -11,4 +11,4 @@ it("pairs the source conflict remedy with a registered top-level save resolution
   const registered = inventory.source.commands.some(command => command.path === "save"
     && command.options.some(option => /--resolve(?:\s|$)/u.test(option.flags)));
   expect(DECOMPOSE_SOURCE_CONFLICT_REMEDY.includes("arc save --resolve <token>")).toBe(registered);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

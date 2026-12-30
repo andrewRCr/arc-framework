@@ -18,9 +18,9 @@ import { success } from "./suite-tools.js";
 import { startProjectionWriter } from "./projection-process.js";
 
 export const PROJECTION_BURST_WRITERS = 20;
-export const PROJECTION_BURST_TIMEOUT_MS = timeLimit("interim900s");
+export const PROJECTION_BURST_TIMEOUT_MS = timeLimit("derived1122275ms");
 // the writers' own limit, kept apart from the cases' so each class moves on its own evidence
-const PROJECTION_WRITER_TIMEOUT_MS = timeLimit("interim900s");
+const PROJECTION_WRITER_TIMEOUT_MS = timeLimit("derived1122275ms");
 export const BURST_PATH = ".arc/user/andrew/INBOX.USER.md";
 export const BURST_REFERENCE = RecordReferenceSchema.parse({ kind: "personal/inbox", owner: { type: "person", name: "andrew" } });
 export const BURST_PROVENANCE = { verb: "save", lifecycleAction: "save" };

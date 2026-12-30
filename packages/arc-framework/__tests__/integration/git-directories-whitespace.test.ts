@@ -43,5 +43,5 @@ describe("Git marker whitespace at the native boundary", () => {
     expect(discovered).toEqual({ gitDir: privateDir, commonDir });
     expect(discovered.gitDir).toBe(await native("--absolute-git-dir"));
     expect(discovered.commonDir).toBe(await native("--git-common-dir"));
-  }, timeLimit("interim10s"));
+  }, timeLimit("derived12975ms"));
 });

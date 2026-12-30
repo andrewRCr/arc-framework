@@ -72,5 +72,5 @@ describe.each(["default", "separate"] as const)("missing lifecycle objects in %s
     expect(success(await store.read({ reference: pending.reference }))).toMatchObject({ content,
       placement: { kind: damage === "quarter-tip" ? "completed" : "active" } });
     expect(success(await store.read({ reference: companion })).content).toBe("Own pending companion.\n");
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

@@ -37,7 +37,7 @@ it("discards a retained alternative using the quick reference's discard invocati
   const result = await runArcNoTty([...argv, "--json"], cwd);
   expect(result.exitCode, JSON.stringify(result)).toBe(0);
   expect(JSON.parse(result.stdout).result.status).toBe("discarded");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["default", "separate"] as const)("executes the exact inspection and explicit discard remedy in the %s layout", async (layout) => {
   const { cwd, captured, gitArgs, argv } = await fixture(layout);
@@ -69,7 +69,7 @@ it.each(["default", "separate"] as const)("executes the exact inspection and exp
   expect(await git(cwd, [...gitArgs, "rev-parse", "refs/arc/project/registry"])).toBe(advancedRegistry);
   expect(await git(cwd, [...gitArgs, "for-each-ref", "--format=%(refname)", `refs/arc/work/${captured.reference.owner.uid}`])).toBe("");
   expect(await git(cwd, [...gitArgs, "ls-tree", "-r", "--name-only", captured.history])).not.toContain(`conflicts/${captured.reference.key}.json`);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it("rejects non-work-item conflict kinds and lists the namespace in ordinary help", async () => {
   const { cwd, captured } = await fixture("default");
@@ -80,4 +80,4 @@ it("rejects non-work-item conflict kinds and lists the namespace in ordinary hel
   expect((await runArcNoTty(["--help"], cwd)).stdout).toMatch(/^\s+store(?:\s|$)/mu);
   expect((await runArcNoTty(["store", "--help"], cwd)).stdout).toContain("conflict");
   expect((await runArcNoTty(["store", "conflict", "--help"], cwd)).stdout).toContain("--discard");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

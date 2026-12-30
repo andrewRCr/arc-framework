@@ -60,7 +60,7 @@ it.each([7, 256, 0x80000000, 0xc0000005, 0xffffffff])("retains the platform's na
   expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
   expect(JSON.parse(repaired.stdout).result.checks[0]).toMatchObject({ outcome: "passed" });
   expect(JSON.parse(repaired.stdout).result.checks[0].invocations).toHaveLength(3);
-}, timeLimit("interim45s"));
+}, timeLimit("derived65685ms"));
 
 it.each([undefined, 137])("retains native status 137 interpretation with declared no-evidence %s", async noEvidenceExit => {
   const { machine, root } = await platformCheck(137, noEvidenceExit);
@@ -72,4 +72,4 @@ it.each([undefined, 137])("retains native status 137 interpretation with declare
   for (const detail of check.invocations) expect(detail.outcome).toMatchObject({ exitCode: 137,
     kind: noEvidenceExit === undefined ? "unavailable" : "no-evidence" });
   await expect(access(join(machine.home, "closed"))).resolves.toBeUndefined();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

@@ -17,7 +17,7 @@ it("normalizes a root file and retains its native package-relative suppression",
   expect(result, result.stderr).toMatchObject({ code: 0 });
   expect(results(result.stdout)).toMatchObject([{ filePath: join(fixture.packageRoot, "src/targets/suppressed.ts"), errorCount: 0,
     suppressedMessages: [{ ruleId: "no-unused-vars" }] }]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["packages/arc-framework/src/targets"])(
   "selects native matches for root directory or glob %s and propagates lint failure", async (operand) => {
@@ -27,7 +27,7 @@ it.each(["packages/arc-framework/src/targets"])(
     expect(results(result.stdout).map(({ filePath }) => filePath).sort()).toEqual([
       join(fixture.packageRoot, "src/targets/failing.ts"), join(fixture.packageRoot, "src/targets/suppressed.ts"),
     ]);
-  }, timeLimit("interim30s"),
+  }, timeLimit("derived43790ms"),
 );
 
 it.each([[]])("rejects an empty root-target span %j before loading ESLint", async (...args) => {
@@ -36,7 +36,7 @@ it.each([[]])("rejects an empty root-target span %j before loading ESLint", asyn
   expect(result.code).toBe(1);
   await expect(access(fixture.counter)).rejects.toMatchObject({ code: "ENOENT" });
   expect(result.stderr).toContain("repository-relative lint target");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains literal native option values and additional patterns in package cwd", async () => {
   const fixture = await makeFocusedLintFixture(); roots.push(fixture.root);
@@ -46,7 +46,7 @@ it("retains literal native option values and additional patterns in package cwd"
   expect(results(result.stdout).map(({ filePath, errorCount }) => ({ filePath, errorCount })).sort((a, b) => a.filePath.localeCompare(b.filePath)))
     .toEqual([{ filePath: join(fixture.packageRoot, "src/extra/additional.ts"), errorCount: 0 },
       { filePath: join(fixture.packageRoot, "src/targets/failing.ts"), errorCount: 0 }]);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains native unmatched-pattern failure without adding implicit targets", async () => {
   const fixture = await makeFocusedLintFixture(); roots.push(fixture.root);
@@ -54,4 +54,4 @@ it("retains native unmatched-pattern failure without adding implicit targets", a
   expect(result.code).toBe(2);
   expect(result.stderr).toContain('No files matching');
   expect(result.stderr).toContain('"src/missing/*.ts"');
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

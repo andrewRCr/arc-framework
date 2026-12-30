@@ -5,7 +5,6 @@ import { expect, it } from "vitest";
 import { createVitest } from "vitest/node";
 import { copyLiveDependencies } from "../helpers/copy-live-dependencies.js";
 import { makeVitestControllerFixture, runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { timeLimit } from "../helpers/time-limit.js";
 import { localVitestTierArguments } from "../../src/lib/local-vitest-runner.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
@@ -60,7 +59,7 @@ it(${JSON.stringify(name)}, async () => {
   appendFileSync(events, ${JSON.stringify(`${name}:start\n`)});
   writeFileSync(events + ${JSON.stringify(`.${name}`)}, "ready");
   ${isolated ? "await setTimeout(1_000);" : `
-  const deadline = Date.now() + ${timeLimit("interim5s")};
+  const deadline = Date.now() + ${timeLimit("derived5767ms")};
   while (!existsSync(events + ".store-ref-parallel-a") || !existsSync(events + ".store-ref-parallel-b")) {
     if (Date.now() >= deadline) throw new Error("Ordinary files no longer execute concurrently");
     await setTimeout(10);
@@ -89,4 +88,4 @@ it(${JSON.stringify(name)}, async () => {
       }
     }
   } finally { await removeGitBackedDir(fixture.root); }
-}, nestedRunLimit(timeLimit("interim30s")));
+}, timeLimit("derived98527ms"));

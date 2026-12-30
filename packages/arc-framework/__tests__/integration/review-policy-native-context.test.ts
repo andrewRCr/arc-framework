@@ -76,7 +76,7 @@ it.each(["exempt", "source-free"] as const)("resolves an ownerless native %s req
   const actual = await h.run(request);
   expect(actual).toEqual(expected);
   expect(actual.value).toMatchObject({ state: "no-op" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 async function producedContext(h: Awaited<ReturnType<typeof fixture>>, kind: "runnable-standard" | "terminal-standard" | "terminal-frontline") {
   const primary = await h.reference.seedMeta("example", { owner: "andrew", branch: null }, { kind: "active" }, {
@@ -136,7 +136,7 @@ it.each(["ceiling", "additional"] as const)("records and relays a native %s gran
     closure: { blockers: [{ kind: "additional-pass-owed", decisionKey: key }] } });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
   expect(await decisions.read(key)).toEqual(record);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(["runnable-standard", "terminal-standard"] as const)(
   "refuses ownerless %s evidence and resolves after the owning branch is restored", async kind => {
@@ -154,7 +154,7 @@ it.each(["runnable-standard", "terminal-standard"] as const)(
     expect(resolved.value).toMatchObject({ state: kind === "runnable-standard" ? "ready" : "pass-complete" });
     expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
     if (produced.stored !== null) expect(await produced.outcomes.read(produced.outcome.attemptId)).toEqual(produced.stored);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
 it("refuses a stored frontline request submitted from either checkout", async () => {
   const h = await fixture(), produced = await producedContext(h, "terminal-frontline");
@@ -165,7 +165,7 @@ it("refuses a stored frontline request submitted from either checkout", async ()
   expect(await h.run(produced.request)).toMatchObject(refusal);
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
   expect(await produced.outcomes.read(produced.outcome.attemptId)).toEqual(produced.stored);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains the project-identity remedy for fact-free policy and resolves after repair", async () => {
   const h = await fixture("[]", false);
@@ -176,7 +176,7 @@ it("retains the project-identity remedy for fact-free policy and resolves after 
     remedy: { argv: ["arc", "review", "resolve", "-"], stdin: request } } });
   await h.reference.seedProject(projectId);
   expect(await h.run(request)).toMatchObject({ exits: [], value: { state: "no-op" } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("retains an already selected generation when its slug is reused beside an unlinked checkout", async () => {
   const h = await fixture(), produced = await producedContext(h, "terminal-standard");
@@ -188,7 +188,7 @@ it("retains an already selected generation when its slug is reused beside an unl
   expect(resolved.exits, JSON.stringify(resolved.value)).toEqual([]);
   expect(resolved.value).toMatchObject({ state: "pass-complete" });
   expect(await produced.outcomes.read(produced.outcome.attemptId)).toEqual(produced.stored);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => ({ carried, author }))).concat(
   [{ carried: true, author: "withdrawn-owner" }],
@@ -252,4 +252,4 @@ it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => 
     acceptedBy: "andrew", completedPasses: 0 } } });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(before);
   expect(await decisions.read(decisionKey)).toEqual(recorded);
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

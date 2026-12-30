@@ -13,4 +13,4 @@ it("preserves the incremental scope outcome refusal and recomputes coverage afte
   expect(fault.injected()).toBe(1);
   fault.repair();
   await expect(run()).resolves.toMatchObject({ discharged: false, terminalPolicyState: "coverage-required" });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

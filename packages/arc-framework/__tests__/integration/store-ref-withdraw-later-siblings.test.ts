@@ -199,7 +199,7 @@ it.each((["default", "separate"] as const).flatMap(layout => scenarios.map(scena
     const peerLineage = await h.b.store.read({ reference: h.lineage });
     if (beforeLineage.status === "ok") expect(success(peerLineage).content).toBe(beforeLineage.result.content);
     else expect(peerLineage).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
 it.each(["default", "separate"] as const)("holds an undecodable later lineage conflict and retries its repair in %s", async layout => {
   const h = await siblingFixture(layout, "retirement", false);
@@ -238,7 +238,7 @@ it.each(["default", "separate"] as const)("holds an undecodable later lineage co
   expect(repaired.pulls.flatMap(outcome => outcome.notices)).toContainEqual(expect.objectContaining({ kind: "end-withdrawn", item: h.subject.reference.owner }));
   expect(success(await h.a.store.read({ reference: conflict })).content).toBe(healthy);
   expect((await h.a.git(["rev-parse", `${h.history}^{tree}`])).stdout.trim()).toBe(before);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(["default", "separate"] as const)("keeps a decoded origin disagreement's original restore remedy in %s", async layout => {
   const h = await siblingFixture(layout, "archive", false);
@@ -271,7 +271,7 @@ it.each(["default", "separate"] as const)("keeps a decoded origin disagreement's
   expect(success(await h.a.store.pull()).pulls.flatMap(outcome => outcome.notices))
     .toContainEqual(expect.objectContaining({ kind: "end-withdrawn", item: h.subject.reference.owner }));
   expect(success(await h.a.store.read({ reference: h.lineage })).content).toBe(original);
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 async function publishSiblingEnd(h: Awaited<ReturnType<typeof siblingFixture>>, end: string) {
   const archived = success(await h.a.store.read({ reference: h.sibling.reference }));
@@ -361,7 +361,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["unparseable", "n
     const scope = h.a.gitDir ? [`--git-dir=${h.a.gitDir}`] : [];
     expect(Buffer.from((await h.a.ports.rawExec([...scope, "cat-file", "blob", oid])).stdout)).toEqual(invalid);
   }
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 async function reconstructSiblingDescendants(h: Awaited<ReturnType<typeof siblingFixture>>, tip: string, original: string, replacement: string) {
   const descendants = (await h.a.git(["rev-list", "--first-parent", `${original}..${tip}`])).stdout.trim().split("\n").filter(Boolean).reverse();
@@ -413,7 +413,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["archive", "retir
     if (later === "archive") expect(success(await h.a.store.read({ reference: h.sibling.reference })).placement)
       .toMatchObject({ kind: "completed", quarter });
     else expect(await h.a.store.read({ reference: h.sibling.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 
 it.each(["default", "separate"] as const)("keeps a misplaced sibling folder's placement remedy through withdrawal in %s", async layout => {
   const h = await siblingFixture(layout, "retirement", false), quarter = ArchiveQuarterSchema.parse("2028-q2");
@@ -454,7 +454,7 @@ it.each(["default", "separate"] as const)("keeps a misplaced sibling folder's pl
   expect(success(await h.a.store.pull()).pulls.flatMap(outcome => outcome.notices))
     .toContainEqual(expect.objectContaining({ kind: "end-withdrawn", item: h.subject.reference.owner }));
   expect(success(await h.a.store.read({ reference: h.sibling.reference })).placement).toMatchObject({ kind: "completed", quarter });
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));
 
 const lineageAuthorityCases = [
   { ended: "terminal", fault: "unparseable" }, { ended: "archived", fault: "unparseable" },
@@ -505,7 +505,7 @@ it.each((["default", "separate"] as const).flatMap(layout => lineageAuthorityCas
     if (!damaged) throw new Error("Expected the original damaged lineage payload");
     const scope = h.a.gitDir ? [`--git-dir=${h.a.gitDir}`] : [];
     expect(Buffer.from((await h.a.ports.rawExec([...scope, "cat-file", "blob", damaged])).stdout)).toEqual(invalid);
-  }, timeLimit("interim90s"));
+  }, timeLimit("derived98527ms"));
 
 function ownedFormats(formats: Record<string, number>, uid: string, conflicts: readonly RecordReference[]): Record<string, number> {
   return Object.fromEntries(Object.entries(formats).filter(([key]) => {

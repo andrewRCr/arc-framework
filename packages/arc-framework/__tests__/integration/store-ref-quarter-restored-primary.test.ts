@@ -41,7 +41,7 @@ describe.each(["default", "separate"] as const)("restored primary provenance in 
     expect(message).toContain(`Arc-Lifecycle-Action: ${provenance.lifecycleAction}`);
     if (!("uid" in restored.reference.owner)) throw new Error("A restored primary needs its stored generation");
     expect(message).toContain(`Arc-Owner: ${restored.reference.owner.uid}`);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 
   it("preserves the existing physical-record priority in a mixed-owner restoring batch", async () => {
     const h = await refSyncFixture(layout);
@@ -73,5 +73,5 @@ describe.each(["default", "separate"] as const)("restored primary provenance in 
     expect(message.split("\n")[0]).toBe(`reopen ${existing.reference.owner.name}`);
     if (!("uid" in existing.reference.owner)) throw new Error("The existing record needs its stored generation");
     expect(message).toContain(`Arc-Owner: ${existing.reference.owner.uid}`);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 });

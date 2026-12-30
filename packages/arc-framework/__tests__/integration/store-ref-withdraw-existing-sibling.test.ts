@@ -52,7 +52,7 @@ it.each(["default", "separate"] as const)("restores an earlier unpublished retir
   }
   success(await h.a.store.pull()); success(await h.a.store.push());
   expect(success(await h.a.store.read({ reference: b.reference })).content).toBe(b.content);
-}, timeLimit("interim20s"));
+}, timeLimit("derived29193ms"));
 
 it.each((["default", "separate"] as const).flatMap(layout => (["archive", "retirement"] as const).map(end => ({ layout, end }))))(
   "preserves an independently published sibling $end during withdrawal in $layout", async ({ layout, end }) => {
@@ -104,7 +104,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["archive", "retir
     await verify();
     success(await h.a.store.push()); success(await h.b.store.pull()); success(await h.a.store.pull());
     await verify();
-  }, timeLimit("interim20s"),
+  }, timeLimit("derived29193ms"),
 );
 
 it.each((["default", "separate"] as const).flatMap(layout => (["edit", "end"] as const).map(sibling => ({ layout, sibling }))))(
@@ -138,7 +138,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["edit", "end"] as
     expect(success(await h.a.store.read({ reference: b.reference })).placement).toEqual({ kind: "active" });
     if (sibling === "edit") expect(success(await h.a.store.read({ reference: child })).content).toBe(makeMetaFixture("new-child"));
     expect(success(await h.a.store.push()).publishes.every(row => row.status !== "failed")).toBe(true);
-  }, timeLimit("interim20s"));
+  }, timeLimit("derived29193ms"));
 
 it.each(["default", "separate"] as const)("archives a restored sibling whose published end arrives after the withdrawal in %s", async layout => {
   const h = await refSyncFixture(layout);
@@ -176,4 +176,4 @@ it.each(["default", "separate"] as const)("archives a restored sibling whose pub
     expect(success(await side.store.read({ reference: b.reference })).placement).toMatchObject({ kind: "completed", quarter: remote });
     expect((await side.git(["for-each-ref", "--format=%(refname)", `refs/arc/work/${uid}`])).stdout).toBe("");
   }
-}, timeLimit("interim20s"));
+}, timeLimit("derived29193ms"));

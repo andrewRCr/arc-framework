@@ -73,7 +73,7 @@ it.each([false, true])("Codex falls back and injects once with clear script miss
   } finally {
     await cleanupTempDir(review.author);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("Codex stays silent when the primary checkout cannot write a marker", async () => {
   const review = await prepareReviewRoot();
@@ -98,4 +98,4 @@ it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("Codex stays
   } finally {
     await cleanupTempDir(review.author);
   }
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

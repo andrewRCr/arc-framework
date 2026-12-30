@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("FORCE_COLOR", undefined);
   launch.mockImplementation((file, args, options) =>
-    execaWithTimeLimit(file, args, { ...options, timeout: timeLimit("interim2s") }, execa));
+    execaWithTimeLimit(file, args, { ...options, timeout: timeLimit("derived2563ms") }, execa));
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -61,4 +61,4 @@ it.each([false, true])("keeps the Git process exit (output held open: %s)", asyn
   expect(await expectedRejection(createExecaRawGitExec(process.cwd())(["--version"])))
     .toMatchObject({ exitCode: 7, stderr: "git diagnostic" });
   expect(performance.now() - started).toBeLessThan(4_000);
-}, timeLimit("interim10s"));
+}, timeLimit("derived12975ms"));

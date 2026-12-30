@@ -17,7 +17,7 @@ it.each(HOOK_MANAGERS)("runs the commit gate exactly once through %s", async man
   expect(committed.exitCode, committed.output).toBe(0);
   expect(await executionReceipt(root)).toBe("executed\n");
   expect(await git(root, ["show", "HEAD:src/0.txt"])).toBe("changed");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(HOOK_MANAGERS)("gates deletion-only commits through %s", async manager => {
   const root = await createHookManagerRepository(manager, inject("arcHookManagerTools"));
@@ -27,7 +27,7 @@ it.each(HOOK_MANAGERS)("gates deletion-only commits through %s", async manager =
   expect(committed.exitCode, committed.output).toBe(0);
   expect(await executionReceipt(root)).toBe("executed\n");
   expect(await git(root, ["ls-tree", "HEAD", "src/0.txt"])).toBe("");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(HOOK_MANAGERS)("validates the commit message file and permits repair through %s", async manager => {
   const root = await createHookManagerRepository(manager, inject("arcHookManagerTools"));
@@ -41,7 +41,7 @@ it.each(HOOK_MANAGERS)("validates the commit message file and permits repair thr
   expect(repaired.exitCode, repaired.output).toBe(0);
   expect(await git(root, ["log", "-1", "--format=%B"])).toBe(VALID_MESSAGE);
   expect(await git(root, ["show", "HEAD:src/0.txt"])).toBe("changed");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));
 
 it.each(HOOK_MANAGERS)("commits without gate dispatch when disabled through %s", async manager => {
   const root = await createHookManagerRepository(manager, inject("arcHookManagerTools"), true);
@@ -53,4 +53,4 @@ it.each(HOOK_MANAGERS)("commits without gate dispatch when disabled through %s",
   expect(await executionReceipt(root)).toBe("");
   expect(committed.output).not.toContain("content:");
   expect(await git(root, ["show", "HEAD:src/0.txt"])).toBe("changed");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

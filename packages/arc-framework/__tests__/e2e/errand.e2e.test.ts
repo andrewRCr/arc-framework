@@ -465,7 +465,7 @@ describe("arc review respond for an Errand", () => {
 
     const opened = await runArcAnchored([
       "errand", "open", "repair-review-state", "--json",
-    ], repository, { timeout: timeLimit("interim60s") });
+    ], repository, { timeout: timeLimit("derived65685ms") });
     expect(opened.exitCode, opened.stderr || opened.stdout).toBe(0);
     // In process, the review takes the Errand's stored work item, which the command line selects from its checkout.
     const invocation = { workItem: (await readErrand(repository, "repair-review-state")).owner };
@@ -528,7 +528,7 @@ describe("arc review respond for an Errand", () => {
       consumedPass: false, attemptedSources: [],
       terminus: { decisionKey: (recorded.payload.reference as { key: string }).key, completedPasses: 0 },
     } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("preserves a local failure attested before accepting the stop", async (context) => {
     const { repository, invocation } = await openReviewErrand(trackTestDirs(context));
@@ -552,7 +552,7 @@ describe("arc review respond for an Errand", () => {
     const config = join(repository, ".arc", "system", "arc-config.yml");
     await writeFile(config, (await readFile(config, "utf8")).replace("review.standard_sources: [delegated-agent]", "review.standard_sources: []"));
     expect(await resolve()).toMatchObject({ state: "blocked", payload: { outcome: "terminal-failure" } });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("persists and idempotently replays a verified fix without Candidate lineage", async (context) => {
     const { repository, source, prepared } = await errandWithReviewedFinding(trackTestDirs(context));
@@ -597,7 +597,7 @@ describe("arc review respond for an Errand", () => {
       .resolves.toMatchObject({ state: "errand-advanced", nextAction: "continue-review" });
     await expect(invokeReview(repository, ["review", "respond", "-", "--json"], withReviewReport(provenRequest)))
       .resolves.toMatchObject({ state: "errand-current", nextAction: "continue-review" });
-  }, timeLimit("interim150s"));
+  }, timeLimit("derived221684ms"));
 
   it("records the Owner's stop with an Errand fix and takes its head from performed review response", async (context) => {
     const { repository, source, prepared, invocation } = await errandWithReviewedFinding(trackTestDirs(context));
@@ -638,7 +638,7 @@ describe("arc review respond for an Errand", () => {
     const current = responsePolicyRequestFixture({ headSha: currentHead });
     expect(await invokeReview(repository, ["review", "resolve", "-", "--json"], { ...current, attempts: [], completedPasses: 0 }))
       .toMatchObject({ state: "owner-accepted", payload: { terminus: { decisionKey: (original.payload.reference as { key: string }).key } } });
-  }, timeLimit("interim150s"));
+  }, timeLimit("derived221684ms"));
 
   it("settles the Errand through an incremental correction pass after its verified fix", async (context) => {
     const trackDir = trackTestDirs(context);
@@ -703,7 +703,7 @@ describe("arc review respond for an Errand", () => {
       pullRequest: 42,
       currentBaseOid: (await git(repository, ["rev-parse", "main"])).trim(),
     })).resolves.toMatchObject({ state: "settled" });
-  }, timeLimit("interim150s"));
+  }, timeLimit("derived221684ms"));
 });
 
 describe("arc errand JSON topology failures", () => {
@@ -1075,7 +1075,7 @@ describe("tracked ROADMAP regen with errand records", () => {
     } finally {
       await cleanupTempDir(remoteDir);
     }
-  });
+  }, timeLimit("derived65685ms"));
 
   it<ErrandContext>("still flags a record-less typed branch as residue (fail-safe preserved)", async ({ tmpDir }) => {
     await git(tmpDir, ["switch", "-c", "chore/no-record"], inRepoEnv);
@@ -1110,7 +1110,7 @@ describe("arc errand close", () => {
       const result = await runArcAnchoredSequence([
         ["errand", "open", slug, "--json"],
         ["errand", "close", slug, "--json"],
-      ], tmpDir, { timeout: timeLimit("interim60s") });
+      ], tmpDir, { timeout: timeLimit("derived65685ms") });
 
       expect(result.exitCode, result.stdout + result.stderr).toBe(0);
       expect(result.results).toHaveLength(2);
@@ -1139,7 +1139,7 @@ describe("arc errand close", () => {
         ["errand", "open", slug, "--json"],
         { command: ["git", "commit", "--allow-empty", "--no-verify", "-m", "tracked errand change"] },
         ["errand", "close", slug, "--json"],
-      ], tmpDir, { timeout: timeLimit("interim60s") });
+      ], tmpDir, { timeout: timeLimit("derived65685ms") });
 
       expect(result.exitCode).toBe(1);
       expect(result.results.at(-1)).toMatchObject({
@@ -1293,7 +1293,7 @@ describe("arc errand close", () => {
         recordMergedBranch(host.branchFile),
         { command: ["git", "switch", "main"] },
         ["errand", "close", slug, "--json"],
-      ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
+      ], tmpDir, { env: host.env, timeout: timeLimit("derived65685ms") });
 
       expect(result.exitCode, result.stdout + result.stderr).toBe(1);
       expect(result.results).toHaveLength(2);
@@ -1317,7 +1317,7 @@ describe("arc errand close", () => {
         ["errand", "open", slug, "--json"],
         recordMergedBranch(host.branchFile),
         ["errand", "close", slug, "--json"],
-      ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
+      ], tmpDir, { env: host.env, timeout: timeLimit("derived65685ms") });
 
       expect(result.exitCode, result.stdout + result.stderr).toBe(0);
       expect(result.results).toHaveLength(2);
@@ -1350,7 +1350,7 @@ describe("arc errand close", () => {
           ],
         },
         ["errand", "close", slug, "--json"],
-      ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
+      ], tmpDir, { env: host.env, timeout: timeLimit("derived65685ms") });
 
       expect(result.exitCode).toBe(1);
       expect(result.results.at(-1)).toMatchObject({
@@ -1382,7 +1382,7 @@ describe("arc errand close", () => {
         ["errand", "open", slug, "--json"],
         { ...recordMergedBranch(host.branchFile), cwdFromPreviousJson: "allocation.checkoutPath" },
         { args: ["errand", "close", slug, "--json"], reuseResolvedCwd: true },
-      ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
+      ], tmpDir, { env: host.env, timeout: timeLimit("derived65685ms") });
 
       expect(result.exitCode, result.stdout + result.stderr).toBe(0);
       expect(result.results).toHaveLength(2);
@@ -1450,7 +1450,7 @@ describe("arc errand close", () => {
         const PATH = await writeFakeProgram(gitDir, "git", { runtime: "shell", basePath: host.env.PATH, body });
         // The store suffixes the Errand's branch, so the wrapper is armed with the branch the open reports.
         const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir,
-          { env: host.env, timeout: timeLimit("interim60s") });
+          { env: host.env, timeout: timeLimit("derived65685ms") });
         expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
         const branch = openedBranch(opened.results[0]);
         await writeFile(host.branchFile, branch, "utf-8");
@@ -1474,7 +1474,7 @@ describe("arc errand close", () => {
             ARC_TEST_ERRAND_BRANCH: branch,
             ARC_TEST_REAL_GIT: realGit,
           },
-          timeout: timeLimit("interim60s"),
+          timeout: timeLimit("derived65685ms"),
         });
 
         expect(result.exitCode, result.stdout + result.stderr).toBe(0);
@@ -1532,7 +1532,7 @@ describe("arc errand close", () => {
         const PATH = await writeFakeProgram(gitDir, "git", { runtime: "shell", basePath: host.env.PATH, body });
         // The store suffixes the Errand's branch, so the wrapper is armed with the branch the open reports.
         const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir,
-          { env: host.env, timeout: timeLimit("interim60s") });
+          { env: host.env, timeout: timeLimit("derived65685ms") });
         expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
         const branch = openedBranch(opened.results[0]);
         await writeFile(host.branchFile, branch, "utf-8");
@@ -1566,7 +1566,7 @@ describe("arc errand close", () => {
             ARC_TEST_LINKED_DIR: linkedDir,
             ARC_TEST_REAL_GIT: realGit,
           },
-          timeout: timeLimit("interim60s"),
+          timeout: timeLimit("derived65685ms"),
         });
 
         expect(result.exitCode, result.stdout + result.stderr).toBe(0);
@@ -1614,7 +1614,7 @@ describe("arc errand close", () => {
       try {
         const opened = await runArcAnchoredSequence([
           ["errand", "open", slug, "--from-inbox", "personal:0a1b2c3d", "--json"],
-        ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
+        ], tmpDir, { env: host.env, timeout: timeLimit("derived65685ms") });
         expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
         const branch = openedBranch(opened.results[0]);
         await writeFile(host.branchFile, branch, "utf-8");
@@ -1623,7 +1623,7 @@ describe("arc errand close", () => {
           { command: ["git", "switch", "main"] },
           { command: ["git", "worktree", "add", linkedDir, branch] },
           ["errand", "close", slug, "--json"],
-        ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
+        ], tmpDir, { env: host.env, timeout: timeLimit("derived65685ms") });
 
         expect(result.exitCode, result.stdout + result.stderr).toBe(1);
         expect(result.results.at(-1)).toMatchObject({
@@ -1660,7 +1660,7 @@ describe("arc errand close", () => {
         { command: ["git", "switch", "main"] },
         { command: [process.execPath, "-e", `require("node:fs").writeFileSync(${JSON.stringify(markerPath)}, "{")`] },
         ["errand", "close", slug, "--json"],
-      ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
+      ], tmpDir, { env: host.env, timeout: timeLimit("derived65685ms") });
 
       expect(result.exitCode, result.stdout + result.stderr).toBe(1);
       expect(result.results.at(-1)).toMatchObject({
@@ -2046,14 +2046,14 @@ describe("arc errand promote", () => {
     await createBareRemote(tmpDir, "promotion", refEnv, trackDir);
     await resetEditorDocumentsProvisioning(tmpDir);
 
-    const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir, { timeout: timeLimit("interim60s") });
+    const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir, { timeout: timeLimit("derived65685ms") });
     expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
     const errand = await readErrand(tmpDir, slug);
     const store = fixtureStore(tmpDir, IDENTITY);
     const from = stored(await store.version());
     const promoted = await runArcAnchored(
       ["errand", "promote", slug, "--name", "growth", "--type", "feat", "--floor", "scale", "--json"],
-      tmpDir, { timeout: timeLimit("interim60s") },
+      tmpDir, { timeout: timeLimit("derived65685ms") },
     );
     const to = stored(await store.version());
 
@@ -2117,7 +2117,7 @@ describe("arc errand promote over the in-repo store", () => {
     const prepared = await runArcAnchoredSequence([
       ["errand", "open", slug, "--json"],
       { args: promote, cwdFromPreviousJson: "allocation.checkoutPath" },
-    ], tmpDir, { env: inRepoEnv, timeout: timeLimit("interim60s") });
+    ], tmpDir, { env: inRepoEnv, timeout: timeLimit("derived65685ms") });
 
     expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
     await assertEditorDocumentsProvisioned(tmpDir);
@@ -2147,7 +2147,7 @@ describe("arc errand promote over the in-repo store", () => {
     await git(first.checkoutPath, ["add", first.metaPath], inRepoEnv);
     await git(first.checkoutPath, ["commit", "--no-verify", "-m", "commit promotion receipt"], inRepoEnv);
 
-    const replay = await runArcAnchored(promote, first.checkoutPath, { env: inRepoEnv, timeout: timeLimit("interim60s") });
+    const replay = await runArcAnchored(promote, first.checkoutPath, { env: inRepoEnv, timeout: timeLimit("derived65685ms") });
     expect(replay.exitCode, replay.stdout + replay.stderr).toBe(0);
     const settled = JSON.parse(replay.stdout);
     expect(settled).toMatchObject({

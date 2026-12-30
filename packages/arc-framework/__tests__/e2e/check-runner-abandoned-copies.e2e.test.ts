@@ -49,7 +49,7 @@ async function until(cli: RunnerCli, ready: () => Promise<boolean>): Promise<voi
   await expect.poll(async () => {
     if (cli.closed) throw new Error(`CLI exited early: ${cli.diagnostics}`);
     return await ready();
-  }, { timeout: timeLimit("interim15s"), interval: 5 }).toBe(true);
+  }, { timeout: timeLimit("derived19462ms"), interval: 5 }).toBe(true);
 }
 
 /** end a check with no chance to clean up once it is ready, or when it never gets there */
@@ -68,7 +68,7 @@ async function expectNextCheckToClear(at: Setup): Promise<void> {
     const result = await runArc(["check", "run", "quick", "--json", "--force"], at.root, { env: at.environment });
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
     return await copies(at);
-  }, { timeout: timeLimit("interim20s"), interval: 250 }).toEqual([]);
+  }, { timeout: timeLimit("derived29193ms"), interval: 250 }).toEqual([]);
 }
 
 const holding = `require('node:fs').writeFileSync(STARTED,'started');setInterval(()=>undefined,1000);`;

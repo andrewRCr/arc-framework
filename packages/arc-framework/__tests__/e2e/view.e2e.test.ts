@@ -171,7 +171,7 @@ describe("arc view", () => {
     } finally {
       await cleanupTempDir(fixture);
     }
-  });
+  }, timeLimit("derived65685ms"));
 
   it("resolves explicit targets and fails closed on misses", async () => {
     await seedWorkUnit(cwd, "planned", { identity: "test-user", content: listlessMeta("planned"),
@@ -239,7 +239,7 @@ describe("arc view", () => {
 
   it("does not hang when stdin is piped", async () => {
     const result = await runArcWithStdin(["view", "tasks"], cwd, "ignored input\n", {
-      timeout: timeLimit("interim5s"),
+      timeout: timeLimit("derived5767ms"),
     });
 
     expect(result.exitCode).toBe(0);
@@ -253,7 +253,7 @@ describe("arc view", () => {
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain("Unknown view kind \"bogus\"");
     expect(result.stderr).toContain("tasks, spec, draft, meta");
-  });
+  }, timeLimit("derived65685ms"));
 
   it("emits the bare current-task region and the state with no open task", async () => {
     const current = await runArcNoTty(["view", "tasks", "--current"], cwd);
@@ -411,7 +411,7 @@ describe("arc view", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain(`--editor cannot be combined with ${destination}`);
-  });
+  }, timeLimit("derived65685ms"));
 
   it.runIf(process.platform === "linux").each([
     { args: ["--no-input", "view", "--editor"], ci: "false" },
@@ -616,7 +616,7 @@ describe("arc view over the in-repo store", () => {
     } finally {
       await git(cwd, ["worktree", "remove", "--force", checkout]).catch(() => undefined);
     }
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 });
 
 async function installFakeEditor(cwd: string): Promise<{ command: string; logPath: string }> {

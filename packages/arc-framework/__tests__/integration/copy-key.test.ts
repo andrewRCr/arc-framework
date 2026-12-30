@@ -189,5 +189,5 @@ describe("copy-key pinned producer", () => {
     expect(result.get(sha)?.copyKey).toBeUndefined();
     const after = await raw(["rev-list", "--objects", "--missing=print", sha], { objectAccess: "local-only" });
     expect(after.stdout).toEqual(before.stdout);
-  }, timeLimit("interim30s"));
+  }, timeLimit("derived43790ms"));
 });

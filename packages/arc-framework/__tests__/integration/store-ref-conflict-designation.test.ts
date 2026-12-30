@@ -41,4 +41,4 @@ it.each(["default", "separate"] as const)("shows the designation question with t
   await h.a.git(["config", `remote.${h.remoteName}.arc-state`, "push"]);
   expect(success(await runStoreConflict(h.a.ports, { uid, kind: reference.kind, id: key })))
     .toMatchObject({ status: "present", reference });
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

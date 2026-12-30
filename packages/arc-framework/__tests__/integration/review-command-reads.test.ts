@@ -16,7 +16,7 @@ import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
-const readFixtureLimit = timeLimit("interim30s");
+const readFixtureLimit = timeLimit("derived43790ms");
 const record = RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "alpha" } });
 
 beforeEach(() => vi.stubEnv("ARC_IN_REPO_STORE", ""));
@@ -44,7 +44,7 @@ async function readFixture() {
 it("opens a live observation under either review lock and after a nested lock exits", async () => {
   const f = await readFixture();
   const lock = (action: () => Promise<void>) =>
-    withRepositoryReviewOperationLock(f.reads.exec, f.root, "review-state", timeLimit("interim10s"), action, f.reads);
+    withRepositoryReviewOperationLock(f.reads.exec, f.root, "review-state", timeLimit("derived12975ms"), action, f.reads);
   await f.command.run(async () => {
     expect(await f.observe()).toBe(f.original);
     const before = await f.writing(f.outsideWriter, "\nBefore lock.\n");

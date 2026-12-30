@@ -10,7 +10,8 @@ const packageRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const disk = packageSourcePort(packageRoot);
 const fixture = (name: string): string => `${LOCATION_FIXTURES}/${name}`;
 const table: SourceIndexInput["table"] = {
-  classes: { interim5s: 5000, interim10s: 10_000, interim15s: 15_000, interim20s: 20_000, interim30s: 30_000 },
+  classes: { interim5s: 5000, interim10s: 10_000, interim15s: 15_000, interim20s: 20_000, interim30s: 30_000,
+    derived5767ms: 5767, derived12975ms: 12_975, derived19462ms: 19_462, derived29193ms: 29_193, derived43790ms: 43_790 },
   factors: { linux: 1, win32: 1, darwin: 1 },
   wrappers: [{ wrapper: "registerNow", module: fixture("register.ts"), declaration: "REGISTERED_LIMIT",
     declarationModule: fixture("register.ts") }],
@@ -109,15 +110,15 @@ it("reads a case's, suite's and hook's own limit, positional or as an option, th
   const index = indexTestSources({ port: fixturePort(), table, defaultExclude: [] });
 
   expect(ownLimits(index, fixture("cases.test.ts"))).toEqual([
-    "8:1 case positional interim5s", "9:1 case", "9:36 case", "10:1 case positional interim5s",
-    "11:1 case positional interim10s", "16:1 case option interim10s", "20:3 case positional interim10s", "21:16 case",
-    "26:2 case positional interim10s", "27:15 case option interim10s", "28:18 case positional interim10s", "29:20 case",
-    "30:4 case positional interim10s", "31:4 case positional interim10s", "32:20 case", "33:1 case positional interim10s",
-    "34:21 case", "36:1 case positional interim10s", "38:3 case",
+    "8:1 case positional derived5767ms", "9:1 case", "9:36 case", "10:1 case positional derived5767ms",
+    "11:1 case positional derived12975ms", "16:1 case option derived12975ms", "20:3 case positional derived12975ms", "21:16 case",
+    "26:2 case positional derived12975ms", "27:15 case option derived12975ms", "28:18 case positional derived12975ms", "29:20 case",
+    "30:4 case positional derived12975ms", "31:4 case positional derived12975ms", "32:20 case", "33:1 case positional derived12975ms",
+    "34:21 case", "36:1 case positional derived12975ms", "38:3 case",
   ]);
   expect(ownLimits(index, fixture("suites.test.ts"))).toEqual([
-    "5:1 suite positional interim15s", "6:3 hook positional interim5s", "7:3 case", "8:3 case positional interim20s",
-    "9:3 suite", "10:5 case", "12:3 suite option interim30s", "13:5 case", "16:1 suite", "17:3 case", "19:22 suite",
+    "5:1 suite positional derived19462ms", "6:3 hook positional derived5767ms", "7:3 case", "8:3 case positional derived29193ms",
+    "9:3 suite", "10:5 case", "12:3 suite option derived43790ms", "13:5 case", "16:1 suite", "17:3 case", "19:22 suite",
     "20:3 case",
   ]);
 });
@@ -224,7 +225,7 @@ it("marks a call to a wrapper with its entry's declaration site, and whether it 
     table: { ...table, wrappers: [{ ...wrappers[1]!, declaration: "ABSENT_MS" }] } });
 
   expect(wrapperCalls(index)).toEqual([
-    `${fixture("wrapped.test.ts")}:4:1 registerNow interim10s at ${fixture("register.ts")}:6`,
+    `${fixture("wrapped.test.ts")}:4:1 registerNow derived12975ms at ${fixture("register.ts")}:6`,
     "__tests__/integration/only.test.ts:4:1 registerBurst interim30s at __tests__/helpers/burst-limits.ts:2 only",
     "__tests__/integration/with-hook.test.ts:3:1 registerBurst interim30s at __tests__/helpers/burst-limits.ts:2",
     "__tests__/integration/with-statement.test.ts:2:1 registerBurst interim30s at __tests__/helpers/burst-limits.ts:2",

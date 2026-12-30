@@ -117,4 +117,4 @@ it.each([undefined, "whole-target"] as const)("records a standard Owner-accepted
   expect((await readStoredSubmissionBoundaryVersioned(cwd, workUnit, { store, owner })).boundary)
     .toMatchObject({ schemaVersion: 3, locus: "publication-ready" });
   await capture.finish();
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

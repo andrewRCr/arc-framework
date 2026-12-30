@@ -146,4 +146,4 @@ it.runIf(process.platform !== "win32")("refuses a writer-less FIFO input promptl
   const repaired = await captureEnvironmentInputs({ INPUT: "file" }, root, { environment: { INPUT: "repaired" } });
   try { expect(repaired.bindings.INPUT).toMatchObject({ state: "file", bytes: 6 }); }
   finally { await repaired.dispose(); }
-}, timeLimit("interim2s"));
+}, timeLimit("derived2563ms"));

@@ -20,7 +20,7 @@ function azureFailure(error: GitProcessError): GitProcessError {
 function nativeRaceGit(alter: (error: GitProcessError) => GitProcessError): HostGit {
   return async (label, cwd, args, trace) => {
     try { return (await createExecaGitExec(undefined, { ...process.env, LC_ALL: "C", LANG: "C", FORCE_COLOR: undefined,
-      GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args, { cwd, signal: AbortSignal.timeout(timeLimit("interim5s")), preserveOutput: true,
+      GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args, { cwd, signal: AbortSignal.timeout(timeLimit("derived5767ms")), preserveOutput: true,
       interaction: { ambientStdin: "closed", terminalPrompts: "forbidden", presenters: "forbidden" } })).stdout; }
     catch (error) {
       if (/^race-(?:single|delete|atomic)-contender$/u.test(label) && isGitProcessError(error)) throw alter(error);
@@ -49,7 +49,7 @@ it("accepts Azure's exact-subject TF401028 reason with real receiver-race eviden
     ]) });
   }
   expect((await fixture.exec("git", ["ls-remote", fixture.remote, "refs/arc/host-races/*"])).stdout).toBe("");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each([...hostProofFaults, "stderr-only", "token-substring"] as const)("refuses Azure-shaped proof after %s", async fault => {
   const fixture = await createRefTestRepository(); onTestFinished(fixture.cleanup);
@@ -67,7 +67,7 @@ it.each([...hostProofFaults, "stderr-only", "token-substring"] as const)("refuse
   expect(Object.keys(results)).toEqual(["single", "delete", "atomic"]);
   for (const result of Object.values(results)) expect.soft(result.status).toBe("failed");
   expect((await fixture.exec("git", ["ls-remote", fixture.remote, "refs/arc/host-races/*"])).stdout).toBe("");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it.each(hostProofFaults)("leaves each receiver race failed after %s", async fault => {
   const fixture = await createRefTestRepository(); onTestFinished(fixture.cleanup);
@@ -75,11 +75,11 @@ it.each(hostProofFaults)("leaves each receiver race failed after %s", async faul
   const results = await probeReceiverLeaseRaces({ root: fixture.root, remote: fixture.remote, evidence, atomic: true,
     git: async (label, cwd, args, trace) => {
       try { return (await createExecaGitExec(undefined, { ...process.env, LC_ALL: "C", LANG: "C", FORCE_COLOR: undefined,
-        GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args, { cwd, signal: AbortSignal.timeout(timeLimit("interim5s")), preserveOutput: true,
+        GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args, { cwd, signal: AbortSignal.timeout(timeLimit("derived5767ms")), preserveOutput: true,
         interaction: { ambientStdin: "closed", terminalPrompts: "forbidden", presenters: "forbidden" } })).stdout; }
       catch (error) { if (/^race-(?:single|delete|atomic)-contender$/u.test(label) && isGitProcessError(error)) throw alterHostFailure(error, fault); throw error; }
     } });
   expect(Object.keys(results)).toEqual(["single", "delete", "atomic"]);
   for (const result of Object.values(results)) expect.soft(result.status).toBe("failed");
   expect((await fixture.exec("git", ["ls-remote", fixture.remote, "refs/arc/host-races/*"])).stdout).toBe("");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

@@ -6,7 +6,6 @@ import { afterEach, expect, it } from "vitest";
 import { TEST_COST_VITEST_TIMEOUT_META } from "../../src/lib/test-cost/metrics.js";
 import { copyLiveDependencies } from "../helpers/copy-live-dependencies.js";
 import { makeVitestControllerFixture, runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
-import { nestedRunLimit } from "../helpers/call-limit.js";
 import { INTEGRATION_CASE_TIMEOUT } from "../helpers/project-time-limits.js";
 import { timeLimit, unscaledTimeLimit } from "../helpers/time-limit.js";
 
@@ -49,4 +48,4 @@ it("accepts an empty group beside an executed case under the actual native confi
   });
   expect(result.code, result.stdout + result.stderr).toBe(0);
   expect(stripVTControlCharacters(result.stdout)).toMatch(/Tests\s+1 passed/);
-}, nestedRunLimit(timeLimit("interim60s")));
+}, timeLimit("derived147790ms"));

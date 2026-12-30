@@ -75,4 +75,4 @@ it("accepts an incremental singleton chain without a projected meta", async () =
     passBudget: { completePasses: 1 },
     payload: { pass: 2, verifiedTerminalSignal: { coverageAdequate: true } } });
   await expect(access(join(cwd, ".arc/active/meta-example.md"))).rejects.toMatchObject({ code: "ENOENT" });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));

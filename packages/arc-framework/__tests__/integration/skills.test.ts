@@ -192,5 +192,5 @@ describe("skill generation (integration)", () => {
     // Verify canonical content restored
     const afterUpdate = await readFile(skillPath, "utf-8");
     expect(afterUpdate).toBe(originalContent);
-  }, timeLimit("interim15s"));
+  }, timeLimit("derived19462ms"));
 });

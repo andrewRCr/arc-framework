@@ -35,7 +35,7 @@ describe.each(["default", "separate"] as const)("retired record-free merge in %s
     expect(await h.a.store.read({ reference: current.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     expect(success(await h.a.store.read({ reference: lineage })).content).toBe(content);
     expect(success(await h.a.store.history({ reference: current.reference })).map(({ content }) => content)).toEqual([null, current.content]);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
   it("retains the retired-owner prerequisite for synthetic metadata and retries after real metadata repair", async () => {
     const h = await refSyncFixture(layout);
     const reference = RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "unclaimed", uid: "12345678-1234-4234-8234-123456789abc" } });
@@ -57,5 +57,5 @@ describe.each(["default", "separate"] as const)("retired record-free merge in %s
     await h.b.git(["push", h.remoteName, `${repaired.tip}:${home.ref}`]);
     expect(success(await h.a.store.pull()).pulls.flatMap(({ notices }) => notices)).toEqual([]);
     expect((await h.a.git(["rev-parse", home.ref])).stdout.trim()).toBe(repaired.tip);
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

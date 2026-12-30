@@ -27,7 +27,7 @@ afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
 
 const OUTSIDE_TEXT = "Someone else's notes.\n";
 const FILE_TEXT = "A file where a folder belongs.\n";
-const COMMAND_TIMEOUT_MS = timeLimit("interim120s");
+const COMMAND_TIMEOUT_MS = timeLimit("derived147790ms");
 
 /** A folder the projection writes in, which a test swaps for something else and puts back. */
 async function displaceable(file: string) {

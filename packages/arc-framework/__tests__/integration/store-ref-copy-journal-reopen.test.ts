@@ -57,4 +57,4 @@ it.each([false, true].flatMap(reopen => [false, true].map(withPredecessor => ({ 
   expect((await h.a.git(["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/pending-copy/"])).stdout).toBe("");
   success(await h.store.pull({ history: [history] }));
   expect(success(await h.store.read({ reference: made.reference })).placement?.kind).toBe(reopen ? "active" : "completed");
-}, timeLimit("interim90s"));
+}, timeLimit("derived98527ms"));

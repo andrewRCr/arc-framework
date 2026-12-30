@@ -5,35 +5,35 @@ import { timeLimit } from "../../helpers/time-limit.js";
 const enabled = true;
 const localIt = it.runIf(enabled);
 
-it("same-line call", () => {}, timeLimit("interim5s"));
+it("same-line call", () => {}, timeLimit("derived5767ms"));
 it("first on its line", () => {}); it("second on its line", () => {});
-test("test call", () => {}, timeLimit("interim5s"));
+test("test call", () => {}, timeLimit("derived5767ms"));
 it(
   "multiline call",
   () => {},
-  timeLimit("interim10s"),
+  timeLimit("derived12975ms"),
 );
-it("options first", { timeout: timeLimit("interim10s") }, () => {});
+it("options first", { timeout: timeLimit("derived12975ms") }, () => {});
 it.each([
   ["a"],
   ["b"],
-])("array each %s", () => {}, timeLimit("interim10s"));
+])("array each %s", () => {}, timeLimit("derived12975ms"));
 it.each([1, 2])("one-line each %i", () => {});
 it.each`
   value
   ${1}
   ${2}
-`("template each $value", () => {}, timeLimit("interim10s"));
-it.for([1, 2])("for %i", { timeout: timeLimit("interim10s") }, () => {});
-it.runIf(enabled)("run if", () => {}, timeLimit("interim10s"));
+`("template each $value", () => {}, timeLimit("derived12975ms"));
+it.for([1, 2])("for %i", { timeout: timeLimit("derived12975ms") }, () => {});
+it.runIf(enabled)("run if", () => {}, timeLimit("derived12975ms"));
 it.skipIf(!enabled)("skip if", () => {});
-it.skip("skipped", () => {}, timeLimit("interim10s"));
-it.concurrent("concurrent", async () => {}, timeLimit("interim10s"));
+it.skip("skipped", () => {}, timeLimit("derived12975ms"));
+it.concurrent("concurrent", async () => {}, timeLimit("derived12975ms"));
 test.skip.each([1])("chained modifiers %i", () => {});
-localIt("local alias", () => {}, timeLimit("interim10s"));
+localIt("local alias", () => {}, timeLimit("derived12975ms"));
 localIt.each([1, 2])("local alias each %i", () => {});
 function namedBody(): void {}
-it("named body", namedBody, timeLimit("interim10s"));
+it("named body", namedBody, timeLimit("derived12975ms"));
 function registerLocal(prefix: string): void {
   it(`${prefix} registered in a local function`, () => {});
 }

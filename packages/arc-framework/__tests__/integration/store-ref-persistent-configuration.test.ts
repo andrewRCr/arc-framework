@@ -45,4 +45,4 @@ it.each(["default", "separate"] as const)("returns a typed %s pull failure befor
   await h.remote("git", ["update-ref", ref, second, first]);
   expect(success(await store.pull()).pulls.find(row => row.remote === h.remoteName)?.notices).toEqual([]);
   expect(success(await store.read({ reference: personal })).content).toBe("New published.\n");
-}, timeLimit("interim60s"));
+}, timeLimit("derived65685ms"));

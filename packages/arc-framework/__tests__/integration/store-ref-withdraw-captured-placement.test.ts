@@ -54,7 +54,7 @@ describe.each(["default", "separate"] as const)("captured withdrawal placement i
     });
     expect(success(await h.a.store.read({ reference: made.reference })).placement)
       .toMatchObject({ kind: "completed", quarter: remoteQuarter });
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 
   it("uses the captured quarter for whole-record inbound alternatives after the live quarter moves", async () => {
     const h = await refSyncFixture(layout), made = await start(h, "entry-placement");
@@ -122,5 +122,5 @@ describe.each(["default", "separate"] as const)("captured withdrawal placement i
         placement: { kind: "completed", quarter: entryQuarter, sequence: "01" } }) }),
       incoming: expect.objectContaining({ value: null }),
     }));
-  }, timeLimit("interim60s"));
+  }, timeLimit("derived65685ms"));
 });

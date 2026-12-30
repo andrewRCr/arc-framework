@@ -10,8 +10,8 @@ import { startRefWriter } from "../../helpers/store/ref-process.js";
 import { TestTimeLimitError } from "../../helpers/test-time-limit-error.js";
 import { timeLimit, unscaledTimeLimit, type TimeLimit } from "../../helpers/time-limit.js";
 
-const REF_WRITER_LIMIT = timeLimit("interim60s");
-const MALFORMED_REPORT_BOUND = timeLimit("interim5s");
+const REF_WRITER_LIMIT = timeLimit("derived65685ms");
+const MALFORMED_REPORT_BOUND = timeLimit("derived5767ms");
 
 const launch = vi.hoisted(() => vi.fn<(file: string, args: readonly string[], options: SpawnOptions) => ChildProcess>());
 vi.mock("node:child_process", async (importOriginal) => ({
@@ -96,7 +96,7 @@ it.each([false, true])("hands back a clean projection writer exit (output held o
   const started = performance.now();
   await expect(projectionWriter(exitLimit).close()).resolves.toBeUndefined();
   expect(performance.now() - started).toBeLessThan(4_000);
-}, timeLimit("interim10s"));
+}, timeLimit("derived12975ms"));
 
 it.each([false, true])("hands back a failed projection writer exit (output held open: %s)", async (held) => {
   launchProgram(`${held ? holdOutput : ""} console.error("diagnostic"); process.exitCode = 7;`);
@@ -104,7 +104,7 @@ it.each([false, true])("hands back a failed projection writer exit (output held 
   expect(await expectedRejection(projectionWriter(exitLimit).ready))
     .toHaveProperty("message", expect.stringContaining("Projection writer exited 7: diagnostic"));
   expect(performance.now() - started).toBeLessThan(4_000);
-}, timeLimit("interim10s"));
+}, timeLimit("derived12975ms"));
 
 it("rejects both ref writer promises with its first malformed report long before its limit", async () => {
   launchProgram('console.log("{"); console.log("]"); console.log("READY"); setInterval(() => {}, 1000)');
@@ -130,4 +130,4 @@ it("rejects later projection requests with the first protocol failure after the 
   await delay(exitLimit + 100);
   expect(await expectedRejection(writer.send({ action: "open" }))).toBe(first);
   expect(await expectedRejection(writer.hook(Promise.resolve()))).toBe(first);
-}, timeLimit("interim10s"));
+}, timeLimit("derived12975ms"));

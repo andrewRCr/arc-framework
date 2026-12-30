@@ -15,7 +15,7 @@ import { cleanupTempDir, createTempRepo, git, runArc, runArcNoTty, runArcWithStd
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 
-const STUB_CLASS_CASE_TIMEOUT_MS = timeLimit("interim30s");
+const STUB_CLASS_CASE_TIMEOUT_MS = timeLimit("derived43790ms");
 const STORE_READ_TOKEN_REF = "refs/arc/tmp/version";
 const TERMINATES_TITLE = "terminates $commandPath [$promptSite; upstream: $upstreamRefusalFor]"
   + " for each distinct unavailable-interaction context";
@@ -26,7 +26,7 @@ async function initializeMatrixRepository(): Promise<string> {
   try {
     const initialized = await runArcNoTty(
       ["--no-input", "init", "--name", "matrix", "--identity", "matrix", "--tools", ""],
-      cwd, { timeout: timeLimit("interim10s"), env: { CI: "false" } },
+      cwd, { timeout: timeLimit("derived12975ms"), env: { CI: "false" } },
     );
     expect(initialized.exitCode, JSON.stringify(initialized)).toBe(0);
     await git(cwd, ["add", "."]);
@@ -111,7 +111,7 @@ describe("command-input no-input matrix", () => {
     const before = await git(cwd, ["status", "--porcelain=v1"]);
     const refsBefore = await git(cwd, ["show-ref"]);
 
-    const refused = await runArcNoTty(args, cwd, { timeout: timeLimit("interim10s"), env: { CI: "false" } });
+    const refused = await runArcNoTty(args, cwd, { timeout: timeLimit("derived12975ms"), env: { CI: "false" } });
     expect(refused.exitCode, JSON.stringify(refused)).toBe(1);
     const output = `${refused.stdout}\n${refused.stderr}`.replace(/\s+/gu, " ");
     expect(output).toContain("--class");
@@ -120,7 +120,7 @@ describe("command-input no-input matrix", () => {
     expect(await git(cwd, ["show-ref"])).toBe(refsBefore);
     await expect(readFile(meta, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
 
-    const repaired = await runArcNoTty([...args, "--class", "Light"], cwd, { timeout: timeLimit("interim10s"), env: { CI: "false" } });
+    const repaired = await runArcNoTty([...args, "--class", "Light"], cwd, { timeout: timeLimit("derived12975ms"), env: { CI: "false" } });
     expect(repaired.exitCode, JSON.stringify(repaired)).toBe(0);
     expect(await readFile(meta, "utf8")).toContain("`Light`");
   }, STUB_CLASS_CASE_TIMEOUT_MS);
@@ -161,7 +161,7 @@ describe("command-input no-input matrix", () => {
             ...(commitment === "planned" ? ["--class", "Light"] : []),
           ],
           cwd,
-          { timeout: timeLimit("interim10s"), env: { CI: "false" } },
+          { timeout: timeLimit("derived12975ms"), env: { CI: "false" } },
         );
         // The stub is a store record, so no tracked file changes.
         expect(stubbed.exitCode, JSON.stringify(stubbed)).toBe(0);
@@ -221,10 +221,10 @@ describe("command-input no-input matrix", () => {
     };
     const settled = await Promise.allSettled(selectNoInputInvocations(entry).map((invocation) =>
       invoke((cwd) => entry.stdin !== undefined
-        ? runArcWithStdin(invocation.args, cwd, entry.stdin, { timeout: timeLimit("interim10s"), env: { CI: invocation.ci } })
+        ? runArcWithStdin(invocation.args, cwd, entry.stdin, { timeout: timeLimit("derived12975ms"), env: { CI: invocation.ci } })
         : invocation.forceNoTty
-          ? runArcNoTty(invocation.args, cwd, { timeout: timeLimit("interim10s"), env: { CI: invocation.ci } })
-          : runArc(invocation.args, cwd, { timeout: timeLimit("interim10s"), env: { CI: invocation.ci } }))
+          ? runArcNoTty(invocation.args, cwd, { timeout: timeLimit("derived12975ms"), env: { CI: invocation.ci } })
+          : runArc(invocation.args, cwd, { timeout: timeLimit("derived12975ms"), env: { CI: invocation.ci } }))
         .then((run) => ({ signal: invocation.signal, ...run })),
     ));
 
@@ -256,7 +256,7 @@ describe("command-input no-input matrix", () => {
     const initialized = await runArcNoTty(
       ["--no-input", "init", "--name", "progress", "--identity", "matrix"],
       cwd,
-      { timeout: timeLimit("interim10s"), env: { CI: "false" } },
+      { timeout: timeLimit("derived12975ms"), env: { CI: "false" } },
     );
     expect(initialized.exitCode, JSON.stringify(initialized)).toBe(0);
     const configPath = join(cwd, ".arc", "system", "arc-config.yml");
@@ -317,12 +317,12 @@ describe("command-input no-input matrix", () => {
         const stubbed = await runArcNoTty(
           ["--no-input", "stub", "store-progress", "--commitment", "planned", "--priority", "P2", "--class", "Light"],
           cwd,
-          { timeout: timeLimit("interim10s"), env: { CI: "false" } },
+          { timeout: timeLimit("derived12975ms"), env: { CI: "false" } },
         );
         expect(stubbed.exitCode, JSON.stringify(stubbed)).toBe(0);
       }
 
-      const result = await runArc(["--no-input", ...args], cwd, { timeout: timeLimit("interim30s"), env: { CI: "false" } });
+      const result = await runArc(["--no-input", ...args], cwd, { timeout: timeLimit("derived43790ms"), env: { CI: "false" } });
       await trackSpawnedWorktrees(cwd);
 
       expect(result.exitCode, JSON.stringify(result)).toBe(0);
@@ -336,7 +336,7 @@ describe("command-input no-input matrix", () => {
     const initialized = await runArcNoTty(
       ["--no-input", "init", "--name", "matrix", "--identity", "matrix"],
       cwd,
-      { timeout: timeLimit("interim10s"), env: { CI: "true" } },
+      { timeout: timeLimit("derived12975ms"), env: { CI: "true" } },
     );
     expect(initialized.exitCode).toBe(0);
     const message = "feat(check): validate exact piped bytes\n\nContext: standalone (maintenance)\n";
@@ -344,7 +344,7 @@ describe("command-input no-input matrix", () => {
       ["--no-input", "check", "commit-msg", "-", "--json"],
       cwd,
       message,
-      { timeout: timeLimit("interim10s"), env: { CI: "true" } },
+      { timeout: timeLimit("derived12975ms"), env: { CI: "true" } },
     );
 
     expect(result.exitCode, JSON.stringify(result)).toBe(0);
@@ -365,7 +365,7 @@ describe("command-input no-input matrix", () => {
         const result = await runArc(
           ["--no-input", "start", "stable-progress", "--new", "--yes"],
           cwd,
-          { timeout: timeLimit("interim30s"), env: { CI: "false" } },
+          { timeout: timeLimit("derived43790ms"), env: { CI: "false" } },
         );
         await trackSpawnedWorktrees(cwd);
 

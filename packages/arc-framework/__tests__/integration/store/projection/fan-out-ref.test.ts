@@ -66,7 +66,7 @@ it("visits each native checkout once when the writer uses a filesystem alias", a
   expect(f.visits).toEqual(await Promise.all([f.h.cloneA, f.checkout].map(root => canonicalLocalPath(root))));
   expect(await readProjectionIndex(f.own.location, true, { groups: "all" }))
     .toMatchObject({ kind: "index", index: { entries: { [f.path]: { changed: true } } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refreshes both native worktree files after a createRefStore write", async () => {
   const { h, store, reference, ownFile, siblingFile } = await fixture();
@@ -75,7 +75,7 @@ it("refreshes both native worktree files after a createRefStore write", async ()
     content: "A native ref write.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
   expect(await ownFile()).toContain("A native ref write.");
   expect(await siblingFile()).toContain("A native ref write.");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refreshes the sibling after a write through the default store a command opens", async () => {
   const { h, reference, siblingFile } = await fixture();
@@ -85,7 +85,7 @@ it("refreshes the sibling after a write through the default store a command open
   success(await store.write({ action: "put", reference: current.reference, expected: current.version,
     content: "Written through the default store.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
   expect(await siblingFile()).toContain("Written through the default store.");
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("refreshes remote pull merges in both native worktrees without setting verb changed marks", async () => {
   const { h, store, reference, own, sibling, path, ownFile, siblingFile } = await fixture();
@@ -100,7 +100,7 @@ it("refreshes remote pull merges in both native worktrees without setting verb c
   expect(await siblingFile()).toContain("A remote save.");
   for (const projection of [own, sibling]) expect(await readProjectionIndex(projection.location, true, { groups: "all" }))
     .toMatchObject({ kind: "index", index: { entries: { [path]: { changed: false } } } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
 
 it("leaves a sibling another process advances after the round reads its version at that newer state", async () => {
   let advance: (() => Promise<void>) | undefined;
@@ -129,4 +129,4 @@ it("leaves a sibling another process advances after the round reads its version 
     content: "The round's write.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
   expect(newer).toBeDefined();
   expect(await readProjectionIndex(f.sibling.location, true)).toMatchObject({ kind: "index", index: { state: newer } });
-}, timeLimit("interim30s"));
+}, timeLimit("derived43790ms"));
