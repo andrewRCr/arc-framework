@@ -382,3 +382,22 @@ Approved dispositions:
 | F3      | major | `review-records` | the field test passes with review switched off                          | new design: the five things review's answer must establish, with the fields under For the spec; review's own terms decide what is owed                                      |
 | F4      | major |                  | the second step's path list read as both shared and open                | new design: the path list is read by both steps; only the switch is left to `autonomy-levels`                                                                               |
 | F5      | minor |                  | the ID is kept for each identity in a clone                             | local correction: a phrase                                                                                                                                                  |
+
+### Draft review, loop 3, fix check, round 2 since pass 1 (2026-12-30)
+
+- **Reviewer:** independent, a fresh headless run on the same disposable clone at `0ca379f33e`. It is given the draft as
+  round 1 read it and as it stands, the upstream chain, round 1's report as returned, and the account of the changes
+  made for it. These notes are not given to it.
+- **Kept files,** in the same folder: the prompt, `f1522195c3f7a8a2003bbef872a7e143aed3fa59b98f4aaf59b7d5fff19ab59e.md`,
+  and the report, `0a44ee703a8a2766d1575b9e30afaef993e700ea6a52bda70ea235a6ca3f341b.md`.
+- **Reviewed versions,** kept until the loop ends: the draft as round 1 read it,
+  `eab40d993895f0142f95088f745179e18c53f375951cbb89c6cdd4ce4933f3f5`, and as settled,
+  `aceeba0e5c1584c3ab63565ce5c774614b44db0ae0bb44eaf09c8100904f53eb`; these notes as they stood at the launch.
+- **Result:** 3 findings, all verified at source, none refuted: 2 major and 1 minor, at the reviewer's grades. A clone
+  can hold a read source beside its publisher, so a replaced publisher kept as a read source can hold an ending the
+  reconciled log lacks; the rewrite of the review condition says every look with findings where the checked version, and
+  ADR-051, count only looks a launch names; and the limit on two sessions in one clone still speaks of a clone's ID
+  without the identity.
+- **Status:** the findings are verified and their dispositions are proposed, three fixes. What a whole read of the log
+  means has now drawn a finding at three looks running, and the review condition again at the look after its last
+  decision, so both go to the unit's Owner as questions. Nothing is approved or folded.
