@@ -1153,6 +1153,22 @@
 
 - _Captured during:_ `host-policy-evidence` Task 2.2
 
+### `[ ]` **Plan enough jobs for a named-file Windows and macOS run when files have no recorded time**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `ea7bb1d5`
+
+- _Observation:_ `portability_files` plans its jobs from the nightly's file times. A file with none takes one fixed
+  estimate for its project (`PROJECT_DURATION_ESTIMATES` in `__tests__/helpers/portability-file-shards.ts`), which is far
+  below what the E2E files take on Windows. Run 52647548682 named 145 files, 71 of them with no recorded time. It planned
+  five jobs of the fourteen allowed, and all five were cancelled at one hour, so most of the run was lost and had to be
+  dispatched again.
+
+- _Approach:_ Estimate an unrecorded file from its own platform's times for that project, such as a high percentile, or
+  allow more jobs when many files have no time. Print a warning that names how many times are guesses.
+
+- _Captured during:_ `host-policy-evidence`, the platform run at the close of Phase 2
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
