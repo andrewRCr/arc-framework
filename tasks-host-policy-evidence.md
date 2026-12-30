@@ -379,15 +379,15 @@ repository and for one that can merge.
 - _Goal:_ Every shipped text that describes who decides a merge, and when an approval is needed, says what the commands
   now do.
 
-    - Both copies of each shipped file. `code-review.md` has one byte left of its 39,000-byte read budget, so a cut there
-      comes before its new sentence.
-    - `code-review.md`: the wait without the option only reports.
-    - `strategy-integration.md`: the host's verdict decides, and ARC's readings only explain it. Its statement that a
-      merge approval also binds the host's merge policy goes.
-    - `DEV-RULES.ARC.md` § Review-Increment Invariant: its terms for a clean base merge also cover an Errand before its
-      ask. One resolved by hand on an Errand keeps its approval first.
-    - `strategy-concurrent-work.md`: ARC stops at a merge queue, and a person adds the pull request to it.
-    - `TECHNICAL-OVERVIEW.md` § Self-Hosting Review Gate.
+    - `strategy-integration.md` says that outside a delivery the host's verdict settles what holds a merge, what an
+      approval covers, and what ends it. Its sequence and its table of who decides name the host.
+    - `DEV-RULES.ARC.md` lets an Errand's clean base merge before its ask go without an approval of its own. A
+      resolution by hand keeps its approval first.
+    - `code-review.md` says that the wait reports checks, not whether a merge can go through.
+      `strategy-concurrent-work.md` says who adds a pull request to a merge queue, and `TECHNICAL-OVERVIEW.md` describes
+      the whole order.
+    - `strategy-configurability-architecture.md` no longer says that only interlocks and permissions stand before a
+      merge where `merge.lock` is `none`.
 
 ### `[ ]` **5.4 ADR-054 — D8**
 
