@@ -363,8 +363,11 @@ Work the spec's prerequisites wait for, held outside this unit:
 
 ## What the merge given ahead's first step asks of this unit
 
-`errand-merge-release`'s draft settles these as of 2026-12-29 and is not approved yet. None is in the spec or the task
-list. Once it is approved they go in together as one amendment, read against the draft as it then stands.
+`errand-merge-release`'s draft settles these as of 2026-12-30 and is not approved yet. None is in the spec or the task
+list. Once it is approved they arrive as an inbound entry and go in together as one amendment, read against the draft as
+it then stands. The draft lists none of this unit's passages: every one that restates its asks, its conditions or its
+record follows it, so the amendment looks for others besides those named here. The spec's own list of the conditions (§
+Prerequisites) is one of them.
 
 - **The word is a new entry type in the log** (D2.5). It covers a word and its ending only. The merge's record stays
   this unit's: the act entry and the close entry.
@@ -374,8 +377,8 @@ list. Once it is approved they go in together as one amendment, read against the
 - **A close names the landing and every act entry for it** (D3.12; Task 4.3). The landing is the request, the head and
   the merge commit the host reports. After a retry several act entries can name that request and head, and nothing says
   which attempt landed, since entry order after a sync carries no time (`orderEntries`). Where none does, as after a
-  merge made on the host, the close says so. The closing command writes one for any Errand whose log holds a word or a
-  grant.
+  merge made on the host, the close says so. It never says which one landed. The closing command writes one for any
+  Errand whose log holds a word or a grant.
 - **Three asks can give a word,** where the spec names the change gate alone (D2.7, D3.11, § Prerequisites): the change
   gate, a findings ask and the author check's ask. An Errand whose log shows a grant is offered none at any of them, and
   a word given before the grant stops counting.
@@ -387,13 +390,16 @@ list. Once it is approved they go in together as one amendment, read against the
 - **The host's rules must require a check on the base branch,** and every check they require has passed at the head. So
   the queue's confirmation reads the host, and offers no merge where no check is required or the host cannot be read
   (D2.8, D3.11). That narrows who can give a merge with a queue, so it is asked as a cut.
-- **The size is counted one way everywhere:** the lines added and removed against the merge base with the base branch,
-  with renames and copies detected.
-- **Build order.** Whichever unit lands first builds the merge command's act and close entries and their parser, and the
-  second builds the check that a log shows a grant. Tasks 1.3, 3.1, 4.2, 4.3 and 5.5 then extend what exists.
-- **Asked of that unit, with no answer yet:** a merge on a word halts on a log that holds an entry of a type or with
-  fields its build does not know. Today's parser reports nothing about one (`parseEntryList`), so a build from between
-  the two landings would miss a grant that a newer one gave, and merge on the word.
+- **The size is counted one way everywhere:** what `resolveChangeStats` counts from the head's merge base with the base
+  branch to the head. The merge's own count decides, whatever an ask or a confirmation showed.
+- **A merge halts on a log entry its build does not know,** by its type or its fields. The word stands, and the remedy
+  is to update ARC. Today's parser reports nothing about such an entry (`parseEntryList`), so without the halt a build
+  from between the two landings would miss a grant that a newer one gave, and merge on the word. D2.1 already says that
+  a record a build cannot read whole releases nothing. Task 1.3's reader has no test yet for a log that holds such an
+  entry.
+- **Build order.** Whichever unit lands first builds the merge command's act and close entries, their parser and that
+  halt, and the second builds the check that a log shows a grant. Tasks 1.3, 3.1, 4.2, 4.3 and 5.5 then extend what
+  exists.
 
 ## Names set aside
 
