@@ -350,21 +350,21 @@ shows every entry with its state, label and flags, and a session started on a na
           its name in the split's map alone, so that name must never have belonged to another unit. A destination that has
           itself retired holds the repair back and is not followed further.
 
-### `[ ]` **3.6 Name the entry a unit serves at session start — D4.4, D4.5**
+### `[x]` **3.6 Name the entry a unit serves at session start — D4.4, D4.5**
 
 - _Goal:_ A session on a design unit opens by saying why that unit matters, or that the order does not name it.
 
-    - `[ ]` **3.6.a The slot**
+    - `[x]` **3.6.a The slot**
         - `direction` in the session envelope, filled by `readSessionDirection` in `lib/direction/session.ts`. It is left
           out when the order has nothing to say, so a project that keeps none has the envelope it had.
         - `readDirection` in `lib/direction/read-direction.ts` reads the document and its open conflicts for every
           display, and never throws.
 
-    - `[ ]` **3.6.b The line**
+    - `[x]` **3.6.b The line**
         - The surface `direction` stands after `locus`. A unit named only by entries in conflict gets the command that
           settles them, because "in no entry" would be false.
 
-    - `[ ]` **3.6.c The offer when a unit starts**
+    - `[x]` **3.6.c The offer when a unit starts**
         - `compileStartDirection` reads the document of the project whose unit starts. When it can't be read, the start
           says so in place of the offer.
 
