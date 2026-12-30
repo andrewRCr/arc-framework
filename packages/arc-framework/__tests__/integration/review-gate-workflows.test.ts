@@ -559,8 +559,12 @@ describe("trusted review-gate workflows", () => {
     expect(interlock).toMatch(softWrappedProse("approved responses already performed there and the final dispositions carried by the checkpointed settlement plan"));
     expect(interlock).not.toMatch(softWrappedProse("proposed final dispositions"));
     expect(interlock).not.toMatch(softWrappedProse("applies final dispositions"));
-    expect(finalGate).toMatch(softWrappedProse("re-enter status once over the checkpointed head, in Step 2's status scope, to read it"));
-    expect(interlock).toMatch(softWrappedProse("the Owner direction obtained for any `hostReview` blocker"));
+    expect(finalGate).toMatch(softWrappedProse(
+      "With a Delivery Plan, re-enter status once over the checkpointed head, in Step 2's status scope, to read `hostReview`",
+    ));
+    expect(interlock).toMatch(softWrappedProse(
+      "With a Delivery Plan, surface `hostReview` and the Owner direction obtained for any `hostReview` blocker",
+    ));
 
     const reviewCoordination = sectionBetween(
       packaged,
@@ -684,13 +688,15 @@ describe("trusted review-gate workflows", () => {
     expect(gate).not.toContain("arc review status --target '{targetRef}'");
     expect(gate).toMatch(softWrappedPattern(/checkpoint\s+now\s+owns\s+Candidate\s+applicability,[\s\S]*review\s+status/u));
     expect(gate).toContain("`base-moved / rerun-checkpoint`");
-    expect(gate).not.toContain("arc review checks await");
+    expect(gate.match(/arc review checks await --for-merge/gu)).toHaveLength(1);
+    expect(gate).toMatch(softWrappedProse("If the sole finding is an unfinished check, use Step 2's"));
+    expect(gate).toMatch(softWrappedProse("Obtain Owner direction before you dismiss a review that requested changes"));
     expect(gate).toMatch(softWrappedProse("keeps the checkpoint and draft lock"));
     expect(gate).toContain("`payload.observationKind`");
     expect(gate).toContain("`payload.diagnosticFailures`");
     expect(gate).toContain("`payload.detail`");
     expect(gate).toContain("`payload.retry.argv`");
-    expect(gate).toMatch(softWrappedProse("Do not re-invoke recursively"));
+    expect(gate).toMatch(softWrappedProse("end the foreground attempt. A later retry invokes `payload.retry.argv`"));
     expect(gate).not.toMatch(softWrappedProse("re-invokes this same command immediately"));
     expect(gate).not.toContain("payload.elapsedMs");
     expect(gate).not.toMatch(softWrappedProse("returned deadline"));
@@ -847,12 +853,10 @@ describe("trusted review-gate workflows", () => {
     );
     expect(gate).toContain("payload.interlockSurface.machineEvidence.text");
     expect(gate).toMatch(softWrappedProse("The integration interlock is the sole merge authority"));
+    expect(gate).toMatch(softWrappedProse("On a singleton, invoke the merge after approval"));
     expect(gate).toMatch(softWrappedProse(
-      "not an instruction to invoke merge this turn while those checks are pending",
+      "With a Delivery Plan, if required checks at the interlock are still short of green, end the turn and re-enter once they are green",
     ));
-    expect(gate).toMatch(
-      softWrappedPattern(/surfaced\s+required\s+checks\s+as\s+not\s+green[\s\S]*do\s+not\s+invoke\s+merge\s+this\s+turn/iu),
-    );
     expect(gate).toMatch(softWrappedProse("No commit or push may occur after `ready`"));
     expect(gate).not.toMatch(softWrappedProse("head mutation returns to the checkpoint"));
 
@@ -892,7 +896,9 @@ describe("trusted review-gate workflows", () => {
     expect(gate).toMatch(softWrappedPattern(/correction\s+into\s+the\s+meta[\s\S]*save\s+it\s+with\s+`arc save`/u));
     expect(gate).toMatch(softWrappedPattern(/appends\s+a\s+commit[\s\S]*never\s+amend/u));
     expect(gate).toMatch(softWrappedPattern(/reruns\s+affected\s+gates\s+and\s+routing[\s\S]*pushes[\s\S]*Rebuild\s+the\s+checkpoint/u));
-    expect(gate).toMatch(softWrappedProse("`invalidated / checkpoint` returns to the checkpoint"));
+    expect(gate).toMatch(softWrappedProse(
+      "`invalidated / checkpoint` ends the approval. Follow the remedy back to the checkpoint and ask again",
+    ));
     expect(gate).not.toMatch(softWrappedProse("Any candidate mutation or review action invalidates the checkpoint"));
     expect(gate).not.toMatch(softWrappedProse("authorizes merge only if"));
     expect(gate).not.toMatch(softWrappedProse("If its `headSha` differs"));
