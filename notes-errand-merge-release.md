@@ -119,6 +119,15 @@ Gitea's advisory and Gerrit's classifier.
   findings are disposed and fixes performed and reads no hosted receipts. Today's merge ask has that gap too (project
   inbox `c6f8af86`). The condition adds review's own measure of a settled response.
 
+Two runs back those rules. The replay of the 70 recorded merges was rerun under the exact-head rule, with a base merge
+on the branch ending the word and each merge's paths read from Git: 37 of 70 still merge with no ask. Under 20 of the 37
+the base had moved, and under none had it changed a path the branch changed, so today's merge command, which merges the
+base in first for a shared path, would have had nothing to merge in. Review's settled-outcome rule was run over the
+stored looks of the 8 archived Errands that hold a launch record: 4 have a look with findings, and all 10 such looks
+read settled, the ones that approve no fix included, so the second read would have stopped none of them. Every clean
+look reads not settled, because the rule answers for looks with findings alone, so the condition applies it to those and
+takes a clean look from the closure. None of the 8 holds a hosted look with findings.
+
 Two corrections to the replay's breakdown. Its path verdict for one merge, pull request 1586, was read from a host file
 list that stops at 100 of its 172 files; read from Git, that merge touches a named path as well as exceeding the size.
 So the paths stop 24 and size 2 more, and the total of 37 is unchanged. Both readers of changed paths give the same set
