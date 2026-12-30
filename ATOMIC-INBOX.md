@@ -4691,10 +4691,13 @@ complete pass, so nobody reads the text that the cut left behind.
 ### `[ ]` **Count the same reviews against the limit in `arc review resolve` and `arc review local prepare`**
 
 - _Created:_ `2026-12-30`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
 - _Id:_ `00dbfcd9`
 
-- _Kind:_ Fix
-- _Area:_ Review
+Someone whose branch has older reviews can be told to get approval past the review limit, and ARC then refuses that
+approval and blocks further local reviews at that commit.
+
 - _Observation:_ on a branch whose complete reviews were made before reviews recorded their launch, `resolve` and
   `prepare` disagree about how many count. `resolve` falls back to counting the older reviews
   (`handlers/review-next-pass-context.ts`, the `completePasses` fallback), says the limit is reached and returns
