@@ -40,13 +40,9 @@ random-merge test passes, and every other entry list merges byte for byte as it 
 - _Goal:_ Each outcome and entry carries one ID of its own, so that later merges can tell an item from its place and
   its title.
 
-    - Build `test-first` (one behavior at a time):
-        - `stampEntryIds` gives an ID to each item that has none, outcomes included
-        - `restoreWriteBackIds` gives a new ID to the later of two items with one ID in a file, whichever kind each is,
-          and the first keeps the old one
-        - an item whose ID line was deleted gets its old ID back, by the match other lists use
-        - an item whose heading changed level since the base, from an outcome to an entry or back, gets a new ID
-        - two copies in one file, one under another outcome, are still two items
+- _Outcome:_ `restoreWriteBackIds` settles repeated IDs first, then gives a new one to an item whose ID the base gives to
+  the other kind of item, then restores deleted ones. So when an outcome's ID stands first on an entry and then on the
+  outcome, both get a new one. A restored ID never crosses kinds, because the match compares the heading with its marks.
 
 ### `[ ]` **1.3 Merge what items say, and which remain — D2.1**
 
