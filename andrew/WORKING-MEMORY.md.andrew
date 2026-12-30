@@ -199,12 +199,16 @@ check runs. Fix an error the step's own commit gate would catch only when the fi
 trivia claim (counts, wording, descriptions of current behavior that change nothing built) rather than correct it. Run a
 fix-check round only when a fix under the first rule changes a step of the plan. The reviewer's brief and rubric stay
 unchanged: the rule governs dispositions only, every finding still goes to the Owner, and dismissing one stays the
-Owner's call. If a pass again finds many first-rule findings in new places, recommend cutting the plan back to its rules
-instead of another pass (`c61e28de`). This cuts specification text, never capability: dropping behavior the unit's
-purpose names is a scope decision for the Owner, put as one, naming where the behavior goes (`3e54ee3d`). (Owner,
-2026-12-07, 1:15 pm CT, in `cutover-decompose-removal`'s task-list review: "anything that is implementation detail that
-doesn't actually impact anything during said impl - would be a minor local correction - isn't worth spending time on.
-anything that changes the kind of work (or correctness of it, or prevents it from missing things it would otherwise in
-impl itself), etc, is". Pass 3 then closed in about an hour. The scope sentence: Owner, 2026-12-08, 4:48 pm CT.)
+Owner's call. A cut-back ends the repair rounds on that cause, not the review. The next complete pass still runs while
+the last one found something major and the cap allows another, and it reads the cut text. With no pass left, recommend
+one fix check of that text. If that next pass finds the same cause again, or as much as the pass before, stop and bring
+the design to the Owner instead of recommending another pass. Where `review-model` § Successor passes says a cut-back
+ends rounds in place of another look, this replaces it until `project:70ab9c05` lands (`c61e28de`). This cuts
+specification text, never capability: dropping behavior the unit's purpose names is a scope decision for the Owner, put
+as one, naming where the behavior goes (`3e54ee3d`). (Owner, 2026-12-07, 1:15 pm CT, in `cutover-decompose-removal`'s
+task-list review: "anything that is implementation detail that doesn't actually impact anything during said impl - would
+be a minor local correction - isn't worth spending time on. anything that changes the kind of work (or correctness of
+it, or prevents it from missing things it would otherwise in impl itself), etc, is". Pass 3 then closed in about an
+hour. The scope sentence: Owner, 2026-12-08, 4:48 pm CT.)
 
 ---
