@@ -388,7 +388,7 @@ repository and for one that can merge.
       and what stays unsolved. It reads `Proposed` until the change that delivers it is about to merge.
     - ADR-051 carries a dated amendment that says what a merge approval binds now and points to ADR-054.
 
-### `[ ]` **5.5 An Errand's landing** — validate exit criterion at segment scope
+### `[x]` **5.5 An Errand's landing** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion is shown on this branch's build, with one run for each scenario it names.
 
