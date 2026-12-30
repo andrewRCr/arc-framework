@@ -447,8 +447,8 @@ arc sync
 # Show or set this clone's answer about publishing your own records; keep holds them in this clone
 arc store personal [publish|keep] [--to <address>]
 
-# Inspect or set the state remote's roles; --own-state publishes everything this clone's store holds
-arc store remote [remote] [role] [--own-state]
+# Inspect or set the state remote's roles; --own-state picks this remote for the clone's project state
+arc store remote [remote] [role] [--own-state] [--personal publish]
 
 # Move state to another remote or backing URL; --personal publish confirms the copy where no one can be asked
 arc store migrate --to <remote-or-url> [--personal publish] [--trial]

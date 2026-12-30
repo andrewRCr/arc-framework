@@ -115,7 +115,6 @@ async function publicationAttemptFailure(context: RefBackendContext, bound: RefB
 
 async function publishRefAttempt(context: RefBackendContext, loop: PushLoop): Promise<StoreResult<PushResult> | "retry"> {
   const source = context.repository?.source ?? context;
-  loop.personalHeld = undefined;
   const resolved = await resolveRefDesignation(context), { designation } = resolved;
   if (resolved.states.some(({ status }) => status !== "move-unfinished") || resolved.pulls.length) return stoppedRefPublication(context, loop, resolved);
   const remote = designation.pushes[0];
@@ -146,7 +145,8 @@ async function publishCapturedState(context: RefBackendContext, remote: RefRemot
   const refused = notices.filter((notice) => notice.kind === "history-diverged");
   const blocked = new Set(notices.filter((notice) => notice.kind === "namespace-corrupt" || notice.kind === "end-pending" || notice.kind === "tracking-update-failed").map(({ ref }) => ref));
   const { listing: captured, held, address } = await capturePushListing(context, remote, identity, new Set(refused.map(({ ref }) => ref)), blocked);
-  if (held) result.personalHeld = loop.personalHeld = held;
+  loop.personalHeld = held;
+  if (held) result.personalHeld = held;
   const unsettled = settlePushRejection(loop, designation, merged);
   if (unsettled) return failedStatePublication(context, result, pushOutcomeFailure(context, unsettled), loop);
   const divergence = refused.find((notice) => captured.changes.some(({ ref }) => ref === notice.ref));
@@ -200,7 +200,8 @@ type StatePushFailure = Extract<PublishOutcome, { status: "failed" }>["failure"]
 async function failedStatePublication(context: RefBackendContext, result: PushResult, failure: StatePushFailure,
   loop: PushLoop): Promise<StoreResult<PushResult>> {
   const families = unrefusedFamilies(await context.identity(), loop);
-  return { status: "ok", result: { ...result, publishes: [...refusedStatePublishes(loop), ...families.length ? [{ status: "failed" as const, families, failure,
+  // a retry can fail before it captures its changes again, so the last hold comes from the loop
+  return { status: "ok", result: { ...result, ...loop.personalHeld ? { personalHeld: loop.personalHeld } : {}, publishes: [...refusedStatePublishes(loop), ...families.length ? [{ status: "failed" as const, families, failure,
     retryCount: loop.retryCount, waitedMs: loop.waitedMs }] : []] } };
 }
 
@@ -298,8 +299,7 @@ async function pullPushBasis(context: RefBackendContext, remote: string, loop: P
 }
 
 async function exhaustedStatePublication(context: RefBackendContext, loop: PushLoop): Promise<StoreResult<PushResult>> {
-  const result: PushResult = { states: statePushStates(loop.states, await context.identity()), pulls: loop.pulls, publishes: [], destination: loop.destination,
-    ...loop.personalHeld ? { personalHeld: loop.personalHeld } : {} };
+  const result: PushResult = { states: statePushStates(loop.states, await context.identity()), pulls: loop.pulls, publishes: [], destination: loop.destination };
   return failedStatePublication(context, result, { code: "retries-exhausted", class: "recoverable",
     retryCount: loop.retryCount, waitedMs: loop.waitedMs,
     condition: "The push deadline expired between attempts; unpublished writes remain local.",
@@ -308,8 +308,7 @@ async function exhaustedStatePublication(context: RefBackendContext, loop: PushL
 
 async function failedPublicationAttempt(context: RefBackendContext, loop: PushLoop, failure?: StatePushFailure): Promise<StoreResult<PushResult>> {
   context = await readRefRepository(context);
-  const result: PushResult = { states: statePushStates(loop.states, await context.identity()), pulls: loop.pulls, publishes: [], destination: loop.destination,
-    ...loop.personalHeld ? { personalHeld: loop.personalHeld } : {} };
+  const result: PushResult = { states: statePushStates(loop.states, await context.identity()), pulls: loop.pulls, publishes: [], destination: loop.destination };
   return failedStatePublication(context, result, failure ?? pushOutcomeFailure(context, { status: "unreachable", cause: "timeout",
     message: "The push deadline expired while running Git; retry to reconcile any writes the receiver accepted." }), loop);
 }

@@ -1,6 +1,6 @@
 /** publication answers, mixed batches and repair commands against real receivers */
 
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { expect, it } from "vitest";
 import { handleStorePersonal } from "../../src/commands/store-personal.js";
@@ -153,6 +153,17 @@ it("rereads an answer at send admission and retries with the current decision", 
   expect(pushed.personalHeld).toMatchObject({ reason: "keep", families: ["personal", "claims"] });
   expect(pushed.publishes).toContainEqual(expect.objectContaining({ status: "pushed", retryCount: 1 }));
   expect(await h.remoteTips()).toBe("refs/arc/project/registry");
+}, personalTimeout);
+
+it("still names the held records when the receiver declines the project changes", async () => {
+  const h = await personalFixture();
+  await writeMixedBatch(h.a.store);
+  await writeFile(join(h.origin, "hooks", "pre-receive"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const pushed = PushResultSchema.parse(success(await h.a.store.push()));
+  expect(pushed.publishes).toMatchObject([{ status: "failed", failure: { code: "refused" } }]);
+  expect(pushed.publishes[0]?.families).not.toEqual(expect.arrayContaining(["personal"]));
+  expect(pushed.publishes[0]?.families).not.toEqual(expect.arrayContaining(["claims"]));
+  expect(pushed.personalHeld).toEqual({ identity: "andrew", remote: h.remoteName, address: h.origin, families: ["personal", "claims"], reason: "unanswered" });
 }, personalTimeout);
 
 it("accepts only branch refs as code carry", async () => {

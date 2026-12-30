@@ -17,7 +17,7 @@ export async function personalPushAddress(context: RefBackendContext, remote: Re
   const owner = remote.repository === "backing" ? context : context.repository?.source ?? context;
   const { pushUrls } = await resolveTransport(remote.name, "push", () => readRemoteTransports(owner, remote.name));
   const addresses = [...new Set(pushUrls)], [address] = addresses;
-  if (addresses.length > 1) return multiplePushAddresses(remote.name, addresses, owner.repository?.gitDir);
+  if (addresses.length > 1) return multiplePushAddresses(remote.name, addresses.map(each => normalizePersonalAddress(each, context.checkoutRoot)), owner.repository?.gitDir);
   if (!address) throw new EffectiveTransportError(remote.name, "push", "has no effective URL");
   return address;
 }

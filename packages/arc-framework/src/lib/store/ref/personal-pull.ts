@@ -4,7 +4,7 @@ import type { Slug } from "../../kernel/schema/slug.js";
 import type { RefBackendContext } from "./context.js";
 import type { RefRemoteDesignation } from "./designation.js";
 import { EffectiveTransportError, readRemoteTransports, resolveTransport } from "./effective-transport.js";
-import { personalChangedFamilies, personalRefFamily } from "../personal-answer.js";
+import { personalChangedFamilies, personalFamilyRefs } from "../personal-answer.js";
 import type { UnansweredPersonalHold } from "../personal-report.js";
 import { displayRemoteAddress } from "../remote-address.js";
 import type { RefFetchObservation } from "./fetch.js";
@@ -15,8 +15,7 @@ import { clonePersonalDecision, publicationDecision } from "./personal-publicati
 /** capture a question address before comparing with this publisher */
 export async function personalComparisonAddress(context: RefBackendContext, remote: RefRemoteDesignation, identity: Slug | null,
   local: ReadonlyMap<string, string> | undefined, basis: RefFetchBasis): Promise<string | undefined> {
-  if (!identity || !local || ![...local].some(([ref, tip]) => personalRefFamily(ref, identity)
-    && tip !== basis.tracking.get(`refs/arc-remotes/${remote.name}/${ref.slice("refs/arc/".length)}`))) return;
+  if (!identity || !local || ![...local].some(([ref, tip]) => tip !== basis.tracking.get(`refs/arc-remotes/${remote.name}/${ref.slice("refs/arc/".length)}`))) return;
   if (await clonePersonalDecision(context, identity) === "keep") return;
   const owner = remote.repository === "backing" ? context : context.repository?.source ?? context;
   try {
@@ -45,8 +44,9 @@ export async function observePersonalComparison(context: RefBackendContext, remo
 function personalComparisonQuestion(remote: string, address: string, identity: Slug,
   local: ReadonlyMap<string, string>, tracking: ReadonlyMap<string, string>, kept: ReadonlyMap<string, string>,
   diverged: ReadonlySet<string>): UnansweredPersonalHold | undefined {
-  const changed = [...local].flatMap(([ref, tip]) => {
-    const relative = ref.slice("refs/arc/".length);
+  const changed = personalFamilyRefs(identity).flatMap(ref => {
+    const tip = local.get(ref), relative = ref.slice("refs/arc/".length);
+    if (tip === undefined) return [];
     const basis = tracking.get(`refs/arc-remotes/${remote}/${relative}`)
       ?? (diverged.has(ref) ? kept.get(`refs/arc/tmp/seen/${remote}/${relative}`) : undefined);
     return tip !== basis ? [ref] : [];

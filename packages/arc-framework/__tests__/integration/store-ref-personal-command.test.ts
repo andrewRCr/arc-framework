@@ -84,3 +84,12 @@ it.each(["multiple", "unusable"])("keeps a personal-only push with %s push addre
   expect(pushed.publishes).toMatchObject([{ status: "noop" }]);
   expect(await h.remoteTips()).not.toContain(personalRef);
 }, personalTimeout);
+
+it("shows several push addresses without their user names and queries", async () => {
+  const h = await personalFixture();
+  await h.a.git(["config", "remote.origin.pushurl", "https://me:token@example.test/repo?key=value"]);
+  await h.a.git(["config", "--add", "remote.origin.pushurl", "ssh://person@second.test/repo"]);
+  expect(await runStorePersonal(h.a.ports)).toMatchObject({ status: "ok", result: { answer: "unanswered" } });
+  expect(await runStorePersonal(h.a.ports, { choice: "publish" })).toMatchObject({ status: "refused", refusal: { code: "store",
+    refusal: { condition: "Remote origin has multiple push addresses: https://example.test/repo, ssh://second.test/repo." } } });
+}, personalTimeout);

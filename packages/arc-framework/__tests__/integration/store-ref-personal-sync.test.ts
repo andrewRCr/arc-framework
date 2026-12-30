@@ -1,13 +1,17 @@
 /** interactive questions and the sync text and JSON publication notice */
 
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { handleSync } from "../../src/handlers/sync.js";
 import { runStateLeg } from "../../src/handlers/sync-state-leg.js";
+import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
+import { personalAnswerPath } from "../../src/lib/store/personal-answer.js";
+import { createRefStore } from "../../src/lib/store/index.js";
 import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { makeInteractionContext } from "../helpers/interaction-context.js";
 import { makeCapturingSyncOutput } from "../helpers/sync-output.js";
-import { personalFixture, personalRef, personalTimeout, selectPersonal, writeMixedBatch } from "../helpers/store/personal-publication.js";
+import { claimRef, personalFixture, personalRef, personalTimeout, selectPersonal, writeMixedBatch } from "../helpers/store/personal-publication.js";
 
 it.each(["publish", "keep", "not-now"] as const)("asks after comparing and applies %s", async choice => {
   const h = await personalFixture();
@@ -28,6 +32,23 @@ it.each(["publish", "keep", "not-now"] as const)("asks after comparing and appli
     expect(result.state.push.personalHeld?.reason).toBe(choice === "keep" ? "keep" : "unanswered");
   }
   expect(await runStorePersonal(h.a.ports)).toMatchObject({ status: "ok", result: { answer: choice === "not-now" ? "unanswered" : choice } });
+}, personalTimeout);
+
+it("lists a tip for the identity's own refs alone before it asks", async () => {
+  const h = await personalFixture(), listings: string[] = [];
+  await writeMixedBatch(h.a.store);
+  const store = createRefStore({ ...h.a.ports, exec: async (...args) => {
+    const result = await h.a.ports.exec(...args);
+    if (args[1][0] === "for-each-ref" && args[1].includes("refs/arc/history/work/")) listings.push(result.stdout);
+    return result;
+  } });
+  let questions = 0;
+  const renderer = selectPersonal("not-now", async () => { questions++; });
+  await runStateLeg({ store, cwd: h.a.root, context: makeInteractionContext(), output: makeCapturingSyncOutput().output }, { renderer });
+  expect(questions).toBe(1);
+  const rows = listings[0]?.split("\n") ?? [];
+  expect(rows).toContain("refs/arc/project/registry");
+  expect(rows.filter(row => row.includes(" ")).map(row => row.split(" ")[0])).toEqual([claimRef, personalRef]);
 }, personalTimeout);
 
 it("asks on the sync following a designation made after the pull", async () => {
@@ -65,6 +86,19 @@ it("checks the address again after the personal question", async () => {
   expect(stderr).toContain(`warn: The state push address is now ${other}. The answer was not saved. Run arc store personal to see the current address, then answer for that address.`);
   expect(await runStorePersonal(h.a.ports)).toMatchObject({ status: "ok", result: { answer: "unanswered" } });
   expect((await h.a.exec("git", [`--git-dir=${other}`, "for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout).toBe("refs/arc/project/registry");
+}, personalTimeout);
+
+it.each(["publish", "keep"] as const)("goes on with project state when the %s answer can't be saved", async choice => {
+  const h = await personalFixture(), path = personalAnswerPath(h.commonDir, SlugSchema.parse("andrew"));
+  await writeMixedBatch(h.a.store);
+  await mkdir(path, { recursive: true });
+  const { output, stderr } = makeCapturingSyncOutput();
+  const result = await runStateLeg({ store: h.a.store, cwd: h.a.root, context: makeInteractionContext(), output }, { renderer: selectPersonal(choice) });
+  expect(result).toMatchObject({ failed: false, state: { push: { result: "success", personalHeld: { reason: "unanswered" } } } });
+  const saved = `Make ${path} a file ARC can write, then answer again.`;
+  expect(stderr.filter(line => line.startsWith("warn: The answer was not saved: ") && line.endsWith(saved))).toHaveLength(1);
+  expect(await h.remoteTips()).toBe("refs/arc/project/registry");
+  expect(await runStorePersonal(h.a.ports, { choice: "keep" })).toMatchObject({ status: "refused", refusal: { remedy: { text: saved } } });
 }, personalTimeout);
 
 it("reports the hold in non-interactive text, JSON and the summary with exit zero", async () => {

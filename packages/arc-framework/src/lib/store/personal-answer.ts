@@ -58,16 +58,25 @@ export async function writePersonalAnswer(fs: Pick<RefStorePorts["fs"], "writeFi
   await fs.writeFile(personalAnswerPath(commonDir, identity), JSON.stringify(data) + "\n");
 }
 
+const families = ["personal", "claims"] as const;
+
+/** the ref that carries one of an identity's publication families */
+export function personalFamilyRef(identity: string, family: (typeof families)[number]): string {
+  return `refs/arc/user/${identity}/${family}`;
+}
+
+/** the refs that carry an identity's publication families */
+export function personalFamilyRefs(identity: string): string[] {
+  return families.map(family => personalFamilyRef(identity, family));
+}
+
 /** recognize the two publication families carried on an identity's refs */
 export function personalRefFamily(ref: string, identity: string | null): "personal" | "claims" | undefined {
-  if (identity === null) return undefined;
-  if (ref === `refs/arc/user/${identity}/personal`) return "personal";
-  if (ref === `refs/arc/user/${identity}/claims`) return "claims";
-  return undefined;
+  return identity === null ? undefined : families.find(family => ref === personalFamilyRef(identity, family));
 }
 
 /** return the identity's changed families in publication order */
 export function personalChangedFamilies(refs: readonly string[], identity: string | null): ("personal" | "claims")[] {
   const changed = new Set(refs.map(ref => personalRefFamily(ref, identity)));
-  return (["personal", "claims"] as const).filter(family => changed.has(family));
+  return families.filter(family => changed.has(family));
 }

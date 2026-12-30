@@ -3,7 +3,7 @@
 import { z } from "zod";
 import type { RefStorePorts } from "./ports.js";
 import type { StoreCommandResult } from "./commands.js";
-import { normalizePersonalAddress, readPersonalDecision, writePersonalAnswer, type PersonalDecision } from "./personal-answer.js";
+import { normalizePersonalAddress, personalAnswerPath, readPersonalDecision, writePersonalAnswer, type PersonalDecision } from "./personal-answer.js";
 import { displayRemoteAddress } from "./remote-address.js";
 import { createRefBackendContext, type RefBackendContext } from "./ref/context.js";
 import { readRefDesignation, statePublisher } from "./ref/designation.js";
@@ -42,8 +42,7 @@ async function inspectOrAnswer(ports: RefStorePorts, input: StorePersonalInput, 
   const commonDir = physical.repository?.commonDir;
   if (!commonDir) throw new Error("The store repository has no common Git directory");
   if (input.choice === "keep" && input.to === undefined) {
-    await writePersonalAnswer(source.fs, commonDir, identity, "keep");
-    return { status: "ok", result: { identity, answer: "keep" } };
+    return await unsavedAnswer(source, commonDir, identity, "keep") ?? { status: "ok", result: { identity, answer: "keep" } };
   }
   const result = await answerForPublisher(physical, commonDir, identity, input);
   if (result.status === "ok" || input.choice !== undefined || input.to !== undefined) return result;
@@ -67,9 +66,19 @@ async function answerForPublisher(physical: RefBackendContext, commonDir: string
   if (input.to !== undefined && normalizePersonalAddress(input.to, physical.checkoutRoot) !== address) {
     return personalRefusal(`The state push address is now ${displayRemoteAddress(address)}. The answer was not saved.`);
   }
-  if (input.choice) await writePersonalAnswer(physical.fs, commonDir, identity, input.choice, address);
+  const unsaved = input.choice && await unsavedAnswer(physical, commonDir, identity, input.choice, address);
+  if (unsaved) return unsaved;
   const answer = input.choice ?? await readPersonalDecision(physical.fs, commonDir, identity, address);
   return { status: "ok", result: { identity, remote: remote.name, address: displayRemoteAddress(address), answer } };
+}
+
+/** save the answer, or refuse with the file that can't be written */
+async function unsavedAnswer(context: RefBackendContext, commonDir: string, identity: Slug, choice: "publish" | "keep", address?: string) {
+  try { await writePersonalAnswer(context.fs, commonDir, identity, choice, address); }
+  catch (error) {
+    return personalRefusal(`The answer was not saved: ${error instanceof Error ? error.message : String(error)}.`,
+      `Make ${personalAnswerPath(commonDir, identity)} a file ARC can write, then answer again.`);
+  }
 }
 
 function personalRefusal(condition: string, remedy = "Run arc store personal to see the current address, then answer for that address."):
