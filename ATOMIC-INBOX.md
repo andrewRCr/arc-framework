@@ -4780,3 +4780,25 @@ People capturing work to the project inbox get two lint checks failing on lines 
   proof.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
+
+### `[ ]` **Find out whether `handoff-read-session-cli.test.ts`'s Windows time-limit stops are an intermittent hang**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `65bd0bad`
+
+- _Observation:_ the first time-limit derivation flags these 2 cases as suspected hangs on hosted Windows: each ended at
+  its case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
+  lands, the Windows limit is 58,241 ms (`derived43790ms` times Windows' 1.33).
+- _Stops:_ every case at its limit in night `52086982440` (`full-portability-report-Windows-4-1`).
+- _Cases:_ each with the limit it stopped at, and its passes across the runs read:
+    - "prints a history pull notice once when the store moves after recapture": 30 s; 5 Windows passes, 8.8 s to 17.7 s;
+      Linux 3.0 s, macOS 3.1 s to 4.5 s.
+    - "writes the history pull notice before propagating a failed recapture": 30 s; 5 Windows passes, 7.9 s to 14.5 s;
+      Linux 2.9 s, macOS 2.7 s to 4.7 s.
+- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
+  this capture.
+- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
+  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
+  runner and fix at its cause.
+- _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
+  2026-12-30.
