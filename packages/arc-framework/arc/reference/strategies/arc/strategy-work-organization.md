@@ -975,10 +975,11 @@ also touches a foreign artifact is two concerns: make the stub, and route the fo
 as its own maintain Errand.
 
 The record test alone decides the wrapper. A roadmap slot is when, not what: Errand-shaped work for later waits in an
-inbox. It is a personal `§ Errand` capture until a person approves it, and then an entry in the project inbox, or in the
-project's own tracker under `pm.mode: external`. An owner follows from the wrapper and never decides it. A dependency is
-waiting, which record question 1 excludes. As a symptom check, re-examine a candidate too large to review in one window
-against the four questions; size alone may describe an extended Errand and never decides the line.
+inbox. It is a personal `§ Errand` capture until triage places it or a person approves it, and then an entry in the
+project inbox, or in the project's own tracker under `pm.mode: external`. An owner follows from the wrapper and never
+decides it. A dependency is waiting, which record question 1 excludes. As a symptom check, re-examine a candidate too
+large to review in one window against the four questions; size alone may describe an extended Errand and never decides
+the line.
 
 **Self-contained vs. cross-cutting — the Errand-routing axis.** A self-contained Errand takes the cheap-branch path
 below. A cross-cutting Errand targets a foreign-owned artifact. An in-flight overlap triggers an advisory

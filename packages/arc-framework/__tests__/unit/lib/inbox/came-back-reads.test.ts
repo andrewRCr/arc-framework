@@ -106,7 +106,11 @@ describe("an entry that has gone to a design unit", () => {
       const said = JSON.stringify(await run({ ...h.context, store: counted.store }, seen));
       expect(said).toContain(`it moved to ${uid}.`);
       // the queue and an entry that stays have remedies of their own
-      if (!/queue|covers/u.test(name)) expect(said).toContain(`${uid} has ended. \`arc inbox ${uid}\``);
+      if (!/queue|covers/u.test(name)) {
+        expect(said).toContain(`${uid} has ended. \`arc entry removals ${one}\` says why if the entry was removed`);
+        // work that was abandoned or split has no list to read
+        expect(said).not.toContain(`arc inbox ${uid}`);
+      }
       costs.push({ reads: counted.reads, finished: counted.finished() });
     }
     expect(costs[1]).toEqual(costs[0]);

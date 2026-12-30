@@ -87,8 +87,8 @@ describe("trusted review-gate workflows", () => {
     // Shared setup is a required dependency so a failed install cannot roll up green
     // via skipped consumer legs.
     expect(workflow).toContain(
-      "needs: [classify, setup, build, lint-typecheck, unit, integration, store, e2e, portability, portability-cross-platform, " +
-        "portability-timing]",
+      "needs: [classify, setup, build, lint-typecheck, unit, integration, store, e2e, landing, portability, " +
+        "portability-cross-platform, portability-timing]",
     );
     expect(workflow).toContain("scripts/classify-change.sh portability --stdin0");
     expect(workflow).toContain("scripts/classify-change.sh integration --stdin0");
@@ -107,6 +107,7 @@ describe("trusted review-gate workflows", () => {
       "unit",
       "integration",
       "e2e",
+      "landing",
       "portability",
       "ci_ok",
       "record-verified-tree",
@@ -139,6 +140,7 @@ describe("trusted review-gate workflows", () => {
       ["unit", "unit", "unit", "unit-${{ matrix.shard }}"],
       ["integration", "integration", "integration", "integration-${{ matrix.shard }}"],
       ["e2e", "e2e", "e2e", "e2e-${{ matrix.shard }}"],
+      ["landing", "e2e", "e2e", "landing-${{ matrix.shard }}"],
     ] as const;
 
     for (const [jobName, tier, projectSet, ciJob] of jobs) {
@@ -275,7 +277,7 @@ describe("trusted review-gate workflows", () => {
   });
 
   it("runs only the jobs a narrowed dispatch asks for, and none that records its commit as tested", async () => {
-    const full = ["build", "classify", "e2e", "integration", "lint-typecheck", "merge-test-durations", "portability", "setup", "store", "unit"];
+    const full = ["build", "classify", "e2e", "integration", "landing", "lint-typecheck", "merge-test-durations", "portability", "setup", "store", "unit"];
     expect(await dispatchedJobs({})).toEqual(full);
     expect(await dispatchedJobs({ run_portability_pair: true })).toEqual(expect.arrayContaining([...full, "portability-cross-platform"]));
     expect(await dispatchedJobs({ portability_files: "packages/arc-framework/__tests__/unit/config.test.ts" }))
@@ -430,8 +432,9 @@ describe("trusted review-gate workflows", () => {
       "needs.classify.outputs.weight != 'light')",
       `(needs.classify.outputs.weight != 'light' || ${integrationTarget}))`,
     ));
-    // The store suites run by reach on a pull request and in full on every push to main, which needs the build too.
-    expect(jobValue(workflow, "store").if).toBe(broadSuiteCondition.replace(
+    // The store suites and the landing review tests run by reach on a pull request and in full on every push to main,
+    // which needs the build too.
+    for (const job of ["store", "landing"]) expect(jobValue(workflow, job).if, job).toBe(broadSuiteCondition.replace(
       "needs.classify.outputs.weight != 'light')",
       `(needs.classify.outputs.weight != 'light' || ${integrationTarget}))`,
     ).replace(" || github.event_name == 'workflow_dispatch'", " || github.event_name == 'push' || github.event_name == 'workflow_dispatch'"));

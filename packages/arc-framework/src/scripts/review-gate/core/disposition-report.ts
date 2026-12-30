@@ -12,7 +12,7 @@ import { findingLabels, orderReportEntries, renderFindingsEvidence, renderFindin
 import type { ReviewFindingGroup, ReviewFixTags, ReviewTriggers } from "./review-report-inputs.js";
 
 /** a provider may have written any of a code review's text, so none of it is shown as Markdown */
-const CODE_REVIEW_STYLE: ReportStyle = { text: escapeReviewFindingDisplayText, markdown: false,
+export const CODE_REVIEW_STYLE: ReportStyle = { text: escapeReviewFindingDisplayText, markdown: false,
   firstGrade: "reviewer graded" };
 
 function validateCorrespondence(item: DispositionReportItem, finding: NormalizedReviewFinding): void {
@@ -31,6 +31,8 @@ interface DispositionReportInput extends Omit<FindingsReportInput, "entries" | "
   fails?: readonly { findingId: string; fails: string }[];
   tags?: ReviewFixTags;
   earlierFindingNotes?: ReadonlyMap<string, string>;
+  /** the findings that repeat a decline whose reason still holds, over code that has not changed */
+  heldDeclines?: ReadonlySet<string>;
   /** one class per verified finding; supplying them adds the trigger column */
   triggers?: ReviewTriggers;
 }
@@ -69,6 +71,7 @@ function reportEntries(input: DispositionReportInput): ReportEntry[] {
       tag: input.tags?.find(note => note.findingId === item.findingId)?.tag,
       trigger: input.triggers?.find(note => note.findingId === item.findingId)?.class,
       earlierFindingNote: input.earlierFindingNotes?.get(item.findingId),
+      ...(input.heldDeclines?.has(item.findingId) === true ? { declineHolds: true as const } : {}),
     };
   }));
 }
@@ -82,6 +85,11 @@ function reportEntries(input: DispositionReportInput): ReportEntry[] {
  */
 export function renderDispositionReport(input: DispositionReportInput): string {
   return renderFindingsReport({ ...input, entries: reportEntries(input), style: CODE_REVIEW_STYLE });
+}
+
+/** one code review's findings as its report shows them, for a write-up asked for afterward */
+export function dispositionReportRead(input: DispositionReportInput): Pick<FindingsReportInput, "entries" | "groups" | "style"> {
+  return { entries: reportEntries(input), style: CODE_REVIEW_STYLE, ...(input.groups === undefined ? {} : { groups: input.groups }) };
 }
 
 /**

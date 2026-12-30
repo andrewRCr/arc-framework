@@ -13,6 +13,7 @@ import { moveRefLayout } from "./migrate-layout.js";
 import type { LayoutSetting, StoreLayout } from "./migrate-record.js";
 import { checkRemoteProject } from "./remote-project.js";
 import { setRefBacking } from "./remote-backing.js";
+import type { PersonalMoveAuthority } from "../personal-move.js";
 
 /** Read the physical layout and clone-local roles without creating or moving state. */
 export async function remoteView(context: RefBackendContext): Promise<StoreRemoteView> {
@@ -28,10 +29,10 @@ export async function remoteView(context: RefBackendContext): Promise<StoreRemot
 }
 
 /** Apply one validated setting after the caller finishes any recorded move. */
-export async function applyRefRemoteSetting(context: RefBackendContext, store: Store, setting: LayoutSetting, ownState?: boolean): Promise<StoreRemoteResult> {
+export async function applyRefRemoteSetting(context: RefBackendContext, store: Store, setting: LayoutSetting, ownState?: boolean, personal?: PersonalMoveAuthority): Promise<StoreRemoteResult> {
   const designation = await readRefDesignation(context);
   if (setting.remote === "backing") {
-    const applied = await setRefBacking(context, store, designation, setting.role);
+    const applied = await setRefBacking(context, store, designation, setting.role, personal);
     return applied.status === "refused" ? applied : { status: "ok", result: { ...await remoteView(context),
       ...applied.result ? { report: applied.result } : {} } };
   }
@@ -65,8 +66,8 @@ async function applyCodeSetting(context: RefBackendContext, store: Store, design
   if (!remote) return remoteRefusal("request-invalid", `Remote ${displayRemoteAddress(setting.remote)} is not configured.`);
   const pointer = setting.role === "push" ? await context.backingRepository() : null;
   if (pointer && !ownState) return { status: "confirmation-needed", repository: pointer,
-    condition: `Publish this clone's store on ${setting.remote} instead of ${pointer}: everything it holds, including any project state pulled from that repository, stays published.`,
-    remedy: { text: `Use arc store remote backing push to keep publishing to ${pointer}, or arc store remote ${setting.remote} push --own-state to publish everything this clone holds instead.`,
+    condition: `Publish this clone's project state on ${setting.remote} instead of ${pointer}? This includes project state pulled from that repository.`,
+    remedy: { text: `Use arc store remote backing push to keep publishing to ${pointer}, or arc store remote ${setting.remote} push --own-state to choose ${setting.remote} for this clone's project state.`,
       argv: ["arc", "store", "remote", setting.remote, "push", "--own-state"] } };
   if (setting.role === "push") {
     const refused = await checkRemoteProject(context, remote, designation);

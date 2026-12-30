@@ -232,7 +232,7 @@ it.runIf(process.platform !== "win32")("repairs unreadable claims before merge a
     expect(blockedMerge.exitCode, blockedMerge.stdout + blockedMerge.stderr).toBe(0);
     expect(blockedMerge.results[0], blockedMerge.stdout + blockedMerge.stderr).toMatchObject({
       state: "merged", close: { state: "blocked", detail: expect.stringContaining(broken.diagnostic),
-        remedy: { argv: ["arc", "errand", "merge", slug, "-", "--json"] } },
+        remedy: { argv: ["arc", "errand", "close", slug, "--confirm-foreign-generation", `errand-v1/${slug}/${claimId}`, "--json"] } },
     });
     const blockedClose = await closeCommand();
     expect(blockedClose.exitCode, blockedClose.stdout + blockedClose.stderr).toBe(1);

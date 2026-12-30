@@ -21,6 +21,8 @@ export const ReviewEarlierFindingSchema = z.strictObject({
   findingId: z.string().trim().min(1),
   producerId: z.string().trim().min(1),
   earlierFindingId: z.string().trim().min(1),
+  /** an earlier look declined it, that reason still holds, and its code, trigger and grade are unchanged since */
+  declineHolds: z.literal(true).optional(),
 });
 export type ReviewEarlierFinding = z.infer<typeof ReviewEarlierFindingSchema>;
 
@@ -31,6 +33,9 @@ export const ReviewFindingGroupSchema = z.strictObject({
   findingIds: z.array(z.string().trim().min(1)).min(1),
 });
 export type ReviewFindingGroup = z.infer<typeof ReviewFindingGroupSchema>;
+
+/** print only these write-ups from the same request: finding labels or IDs, group IDs, or `all` */
+export const ReviewWriteUpsSchema = z.array(z.string().trim().min(1)).min(1);
 
 /** the rubric item a finding fails, in the rubric's own terms, or `none` with its reason */
 export const RubricAnchorSchema = z.string().trim().min(1)

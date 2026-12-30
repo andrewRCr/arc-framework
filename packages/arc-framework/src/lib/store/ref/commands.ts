@@ -21,13 +21,16 @@ import { resumeRefFollow } from "./follow.js";
 import { judgeRefFollow } from "./follow-candidates.js";
 import { leaveRefSource } from "./leave-source.js";
 import { MigrationRefusal } from "./migrate-refusal.js";
+import type { PersonalMoveAuthority, PersonalMoveQuestion } from "../personal-move.js";
 
 /** No-target migration reconciles the physical store with its explicitly recorded roles. */
-export async function runRefMigrate(context: RefBackendContext, store: Store, input: StoreMigrateInput): Promise<StoreMigrateResult> {
+export async function runRefMigrate(context: RefBackendContext, store: Store, input: StoreMigrateInput, askPersonal?: PersonalMoveQuestion): Promise<StoreMigrateResult> {
   const parsed = StoreMigrateInputSchema.safeParse(input);
   if (!parsed.success) return invalidCommand("The migration request is invalid.");
   if (parsed.data.trial && (!parsed.data.to || parsed.data.leaveSource)) return invalidCommand("--trial requires --to and cannot accompany --leave-source.");
-  if (parsed.data.leaveSource) return withMigrationLock(context, () => leaveRefSource(context, store, parsed.data));
+  const { to, leaveSource, personal, trial } = parsed.data;
+  const policy = { publish: personal, ask: askPersonal };
+  if (leaveSource) return withMigrationLock(context, () => leaveRefSource(context, store, parsed.data, undefined, { authority: policy }));
   return withMigrationLock(context, async () => {
     const code = await migrationCodeContext(context);
     const existing = await readMoveRecord(code);
@@ -35,25 +38,24 @@ export async function runRefMigrate(context: RefBackendContext, store: Store, in
     if (existing.result?.record.kind === "leave-source") {
       return leaveRefSource(context, store, parsed.data, { record: existing.result.record, tip: existing.result.tip });
     }
-    if (existing.result?.record.kind === "remote") return moveRefRemote(context, store, parsed.data.to, parsed.data.trial, { record: existing.result.record, tip: existing.result.tip });
+    if (existing.result?.record.kind === "remote") return moveRefRemote(context, store, to, trial, { record: existing.result.record, tip: existing.result.tip });
     if (existing.result?.record.kind === "follow") return resumeFollowRequest(context, store, { record: existing.result.record, tip: existing.result.tip }, parsed.data);
     const layout = existing.result?.record.kind === "layout" ? { record: existing.result.record, tip: existing.result.tip } : undefined;
     const unsettled = parsed.data.to ? await unsettledLayout(context, layout !== undefined) : undefined;
     if (unsettled) return unsettled;
-    const retained = !existing.result && !parsed.data.trial ? await prepareUnrecordedMigration(code) : undefined;
-    if (parsed.data.to) {
-      const moved = await moveRefRemote(context, store, parsed.data.to, parsed.data.trial);
-      return moved.status === "designation-needed" ? moved : carryMigrationReport(moved, retained);
-    }
+    if (to) return startRemoteMigration(context, code, store, to, trial, policy);
+    if (!existing.result) await prepareRemoteGathering(code);
     if (layout) return moveRefLayout(context, store, layout.record.destination, layout.record.setting, layout);
     return reconcileNoTarget(context, store);
   });
 }
 
-async function prepareUnrecordedMigration(code: RefBackendContext): Promise<MigrateReport | undefined> {
-  const report = await readRemoteCopyReport(code);
-  await prepareRemoteGathering(code);
-  return report.refs.length || report.notices.length ? report : undefined;
+async function startRemoteMigration(context: RefBackendContext, code: RefBackendContext, store: Store, to: string,
+  trial: boolean | undefined, policy: PersonalMoveAuthority): Promise<StoreMigrateResult> {
+  const retained = trial ? undefined : await readRemoteCopyReport(code);
+  const moved = await moveRefRemote(context, store, to, trial, undefined, policy);
+  if (moved.status === "designation-needed" || moved.status === "refused" && moved.refusal.code === "personal-answer-required") return moved;
+  return carryMigrationReport(moved, retained?.refs.length || retained?.notices.length ? retained : undefined);
 }
 
 /** A remote move or its trial starts only with no layout move recorded and the store where its designation puts it. */
@@ -116,14 +118,15 @@ function carryMigrationReport(result: StoreCommandResult<MigrateReport>, carried
 }
 
 /** Apply a code remote's own setting in the order its layout switch requires. */
-export async function runRefRemote(context: RefBackendContext, store: Store, input: StoreRemoteInput): Promise<StoreRemoteResult> {
+export async function runRefRemote(context: RefBackendContext, store: Store, input: StoreRemoteInput, askPersonal?: PersonalMoveQuestion): Promise<StoreRemoteResult> {
   const parsed = StoreRemoteInputSchema.safeParse(input);
   if (!parsed.success) return invalidRemoteCommand("The remote request is invalid.");
   if (!input.remote && !input.role) return { status: "ok", result: await remoteView(context) };
   if (!input.remote || !input.role) return invalidRemoteCommand("A remote setting requires both a remote and a role.");
   const setting = { remote: input.remote, role: input.role };
   const finished: { report?: MigrateReport } = {};
-  const applied = await withMigrationLock(context, () => applyRemoteRequest(context, store, setting, finished, input.ownState));
+  const personal = { publish: input.personal, ask: askPersonal };
+  const applied = await withMigrationLock(context, () => applyRemoteRequest(context, store, setting, finished, input.ownState, personal));
   const completed = finished.report;
   if (!completed) return applied;
   if (applied.status !== "ok") return unappliedSetting(completed, applied);
@@ -133,7 +136,7 @@ export async function runRefRemote(context: RefBackendContext, store: Store, inp
 
 /** Finish recorded work and apply a setting while the migration lock is held. */
 async function applyRemoteRequest(context: RefBackendContext, store: Store, setting: LayoutSetting,
-  finished: { report?: MigrateReport }, ownState?: boolean): Promise<StoreRemoteResult> {
+  finished: { report?: MigrateReport }, ownState?: boolean, personal?: PersonalMoveAuthority): Promise<StoreRemoteResult> {
   const code = await migrationCodeContext(context), existing = await readMoveRecord(code);
   let account: MigrateReport | undefined;
   if (existing.status === "refused") return existing;
@@ -149,8 +152,8 @@ async function applyRemoteRequest(context: RefBackendContext, store: Store, sett
   let result: StoreRemoteResult;
   if (follow?.status === "stale") {
     account = follow.report;
-    result = await applyRefRemoteSetting(context, store, setting, ownState);
-  } else result = follow ?? await applyRefRemoteSetting(context, store, setting, ownState);
+    result = await applyRefRemoteSetting(context, store, setting, ownState, personal);
+  } else result = follow ?? await applyRefRemoteSetting(context, store, setting, ownState, personal);
   if (result.status === "ok" && account) await clearRemoteGathering(code);
   return account ? carryRemoteAccount(result, account) : result;
 }

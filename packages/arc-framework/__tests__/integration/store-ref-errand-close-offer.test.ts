@@ -9,6 +9,7 @@ import { readWorktreeMarker, writeWorktreeMarker } from "../../src/lib/git/workt
 import { listErrandQueue } from "../../src/lib/inbox/queue.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import type { Store } from "../../src/lib/store/contract.js";
+import { ReviewCommandReads } from "../../src/scripts/review-gate/runtime/command-reads.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { seedQueue } from "../helpers/inbox-queue.js";
 import { createInboxRaceHarness } from "../helpers/inbox-race.js";
@@ -83,7 +84,9 @@ it("reports the queued entry it finished when a merge closes the Errand, and lea
   const { claimId, branch } = JSON.parse(success(await store.read({ reference })).content) as { claimId: string; branch: string };
   const merged = { slug: SlugSchema.parse(slug), claimId, branch, generation: `errand-v1/${slug}/${claimId}` };
   const landed = { target: { repository: "owner/repo", pullRequest: 1, baseRef: "main", headRef: branch, headSha: head }, mergeCommitSha: head };
-  expect(await closeMergedErrandGeneration({ exec: f.exec, store }, f.cwd, "test-user", merged, landed))
+  // the merge reads through its own view of the store, which has to offer every read the close makes
+  const command = new ReviewCommandReads(f.exec), reads = command.forCheckout(f.cwd, { store });
+  expect(await command.run(() => closeMergedErrandGeneration(reads, f.cwd, "test-user", merged, landed)))
     .toMatchObject({ outcome: "applied", finished: [{ inbox: "project", id: held }] });
   expect(success(await store.read({ reference })).placement?.kind).toBe("completed");
   expect(await listErrandQueue(h.context)).toEqual(before);

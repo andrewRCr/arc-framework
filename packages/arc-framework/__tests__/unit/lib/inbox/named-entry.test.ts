@@ -124,7 +124,8 @@ describe("an entry that has left the list", () => {
     success(await h.context.store.write({ ...update(h.fixture, open, open.content), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q1") } }));
     const ended = await find("personal", seen, h.context);
     expect(ended).toMatchObject({ refusal: { code: "entry-gone", home: { list: uidOf(errand) }, remedy: { text: expect.stringContaining("has ended") } } });
-    if (ended.status === "refused") await followListing(ended.refusal.remedy.text, h.context);
+    // the place it names still lists the entry, which finished with its Errand
+    expect(await listInbox({ list: uidOf(errand) }, h.context)).toMatchObject({ entries: [expect.objectContaining({ id })] });
   });
 
   it("is still named in a unit that has since been retired", async () => {

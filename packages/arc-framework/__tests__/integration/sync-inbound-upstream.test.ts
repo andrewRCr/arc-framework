@@ -4,6 +4,8 @@
  * branch's name.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createStoreCommandPorts } from "../../src/commands/store-ports.js";
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { runInit } from "../../src/commands/init.js";
 import { handleSync, type SyncOptions } from "../../src/handlers/sync.js";
 import { createStore } from "../../src/lib/store/create.js";
@@ -41,6 +43,7 @@ async function setupRenamedUpstream(...alsoPushed: string[]): Promise<{ cwd: str
   await git(cwd, "add", ".");
   await git(cwd, "commit", "-m", "install arc");
   await git(cwd, "push", "origin", "main", "main:refs/heads/shared");
+  expect(await runStorePersonal(createStoreCommandPorts(cwd), { choice: "publish", to: harness.origin })).toMatchObject({ status: "ok" });
   await git(cwd, "switch", "-c", "work", "--track", "origin/shared");
   const before = await git(cwd, "rev-parse", "HEAD");
   await git(other, "fetch", "origin");
