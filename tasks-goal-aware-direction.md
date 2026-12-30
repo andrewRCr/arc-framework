@@ -355,22 +355,18 @@ shows every entry with its state, label and flags, and a session started on a na
 - _Goal:_ A session on a design unit opens by saying why that unit matters, or that the order does not name it.
 
     - `[ ]` **3.6.a The slot**
-        - The session envelope gains one optional slot for the order, filled by a probe in `createStoreSessionProbes`.
-          An agenda built from an older envelope still compiles.
+        - `direction` in the session envelope, filled by `readSessionDirection` in `lib/direction/session.ts`. It is left
+          out when the order has nothing to say, so a project that keeps none has the envelope it had.
+        - `readDirection` in `lib/direction/read-direction.ts` reads the document and its open conflicts for every
+          display, and never throws.
 
     - `[ ]` **3.6.b The line**
-        - `ORIENTATION_SURFACE_ORDER` gains it after `locus`, as informational.
-        - Build `test-first` (one behavior at a time):
-            - it prints the first entry that names the unit, with its place, and how many others do
-            - it says when the unit is in no entry
-            - it is left out when there is no document, and is one line with the repair when the document can't be read
-            - an entry in conflict is passed over
-            - none of these stops a start with `--next`
+        - The surface `direction` stands after `locus`. A unit named only by entries in conflict gets the command that
+          settles them, because "in no entry" would be false.
 
     - `[ ]` **3.6.c The offer when a unit starts**
-        - A start with `--start` on a unit in no entry adds one sentence that offers to add it, naming
-          `arc route --to project-direction`. It is no question of its own.
-        - The start reads the document itself, because the session's slot answers for the checkout it runs in.
+        - `compileStartDirection` reads the document of the project whose unit starts. When it can't be read, the start
+          says so in place of the offer.
 
 ### `[ ]` **3.7 List what stands first and has not started — D4.4**
 
