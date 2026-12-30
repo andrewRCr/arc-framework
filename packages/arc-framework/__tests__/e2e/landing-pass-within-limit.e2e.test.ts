@@ -74,6 +74,21 @@ it("runs the review an Errand's findings reply takes, in place of a read of the 
   expect(readsHeld(await f.launches())).toEqual([false, true]);
 }, testTimeout);
 
+it("takes the last review within the limit after a read of the fix found something else, asking for no grant", async () => {
+  const f = await fullErrand({ ceiling: 2 });
+  const d = f.session();
+  await d.approveChange("fix: land the fix");
+  const recorded = await follow(d, await d.lane(), { values: errandReads(f, d, ["findings"], major),
+    before: async result => result.state === "errand-advanced" ? "stop" : commitsErrandFix(f, d)(result) });
+  const values = errandReads(f, d, ["findings"], taken);
+  const ask = await follow(d, recorded, { values, before: stopAt("awaiting-approval") });
+  // two reads are done, and only the first was a complete review
+  expect(ask.payload, JSON.stringify(ask)).toMatchObject({ approvalPolicyBinding: { completedPasses: 2 }, provisionalPassAssessment: {
+    ceilingPassCount: 1, configuredMaxPasses: 2, laneOffer: { completePass: { ceilingOverrideRequired: false } } } });
+  expect(await d.next(ask, await values(ask))).toMatchObject({ state: "ready-to-fix" });
+  expect(await choices(f)).toEqual([{ kind: "held-additional-pass", completedPasses: 2 }]);
+}, testTimeout);
+
 it("reads only the fix where the reply takes no further review, and the whole change once the Owner takes one after all", async () => {
   const f = await fullErrand({ ceiling: 2 });
   const d = f.session();
@@ -126,10 +141,10 @@ it("says when pre-publication leaves the choice unsaved, and stores it once the 
   const d = f.session();
   const values = reads(f, d, ["findings"], major);
   const fixing = await follow(d, await d.enter(f.prePublication), { values, before: stopAt("ready-to-fix") });
-  const withChoice = async () => {
+  const withChoice = async (precedingProducerId = values.reads[0]?.operationId ?? "") => {
     const lanes = join(f.cwd, ".git", "lanes-choice.json");
     await writeFile(lanes, JSON.stringify({ standard: { scopeMode: "whole-target", additionalPassAuthorization: {
-      headSha: await f.head(), precedingProducerId: values.reads[0]?.operationId ?? "", completedPasses: 1, nextPass: 2 } } }));
+      headSha: await f.head(), precedingProducerId, completedPasses: 1, nextPass: 2 } } }));
     const at = f.prePublication.indexOf("--lanes") + 1;
     return f.prePublication.map((value, index) => index === at ? lanes : value);
   };
@@ -140,6 +155,9 @@ it("says when pre-publication leaves the choice unsaved, and stores it once the 
   expect(await d.enter(f.prePublication, undefined, 1)).toMatchObject({ error: { message: expect.not.stringContaining("not saved") } });
 
   await follow(d, fixing, { values, before: async result => result.state === "singleton-advanced" ? "stop" : commitsFix(f, d)(result) });
+  const misplaced = await d.enter(await withChoice("local-another-read"), undefined, 1);
+  expect(misplaced, JSON.stringify(misplaced)).toMatchObject({ error: { code: "invalid-input", message: unsaved } });
+  expect(await choices(f)).toEqual([]);
   const held = await d.enter(await withChoice());
   expect(await choices(f)).toEqual([{ kind: "held-additional-pass", completedPasses: 1 }]);
   expect(await d.next(held, await values(held))).toMatchObject({ nextAction: "launch-review" });

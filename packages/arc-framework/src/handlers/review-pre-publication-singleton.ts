@@ -144,15 +144,26 @@ function callRemedies(input: Pick<SingletonPrePublicationInput, "judgment" | "ow
  * a refusal says so where it left the call's choice of another complete pass unsaved.
  */
 export async function reviewSingletonPrePublication(input: SingletonPrePublicationInput): Promise<SingletonPrePublicationResult> {
-  const result = await settleSingletonPrePublication(input);
-  const choice = PrePublicationLaneJudgmentsSchema.parse(input.judgment.lanes ?? {}).standard?.additionalPassAuthorization;
+  let result: SingletonPrePublicationResult;
+  try { result = await settleSingletonPrePublication(input); }
+  catch (error) {
+    // the refusal thrown is what the call has to report, so a store that cannot be read for the choice adds nothing to it
+    if (error instanceof Error && await leavesChoiceUnsaved(input).catch(() => false)) error.message += UNSAVED_CHOICE;
+    throw error;
+  }
   const { error } = result.envelope as { error?: { code: string; message: string } };
-  if (error === undefined || choice === undefined) return result;
-  const { store, owner } = input;
-  if (await isPassChoiceStored({ store, owner, repositoryId: await input.projectId() }, additionalPassBasis(choice))) return result;
-  const message = `${error.message} The complete review chosen in this call was not saved. Choose it again once this is resolved, `
-    + "at the head the change has then.";
-  return { ...result, envelope: { ...result.envelope, error: { ...error, message } } };
+  if (error === undefined || !await leavesChoiceUnsaved(input)) return result;
+  return { ...result, envelope: { ...result.envelope, error: { ...error, message: error.message + UNSAVED_CHOICE } } };
+}
+
+/** what a refusal adds where the call's choice of another complete pass was not stored */
+const UNSAVED_CHOICE = " The complete review chosen in this call was not saved. Choose it again once this is resolved, at the head the "
+  + "change has then.";
+
+/** read whether the call carried a choice of another complete pass that the store does not hold */
+async function leavesChoiceUnsaved({ store, owner, judgment, projectId }: SingletonPrePublicationInput): Promise<boolean> {
+  const choice = PrePublicationLaneJudgmentsSchema.parse(judgment.lanes ?? {}).standard?.additionalPassAuthorization;
+  return choice !== undefined && !await isPassChoiceStored({ store, owner, repositoryId: await projectId() }, additionalPassBasis(choice));
 }
 
 async function settleSingletonPrePublication(input: SingletonPrePublicationInput): Promise<SingletonPrePublicationResult> {

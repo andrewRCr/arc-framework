@@ -698,7 +698,7 @@ async function validateConditionalNextPassAuthorization(request: z.infer<typeof 
         + "ceiling override where it carries one, then retry the same approval",
     );
   }
-  const remedy = await readUngrantedPassRemedy(request, source.result, dependencies)
+  const remedy = await readUngrantedPassRemedy(request, source.result, source.launchedProgress?.completePasses ?? producerPass, dependencies)
     ?? await readLateHeldPassRemedy(request, source.result, dependencies);
   if (remedy !== undefined) throw new RespondCommandError("invalid-input", remedy);
 }

@@ -70,14 +70,18 @@ Promise<string | undefined> {
     ? undefined : LATE_HELD_PASS_REMEDY;
 }
 
-/** read the refusal of a pass taken without a grant, which only a change that holds one can store and only within the limit */
-export async function readUngrantedPassRemedy(request: Approval, result: ReviewResult,
+/**
+ * read the refusal of a pass taken without a grant, which only a change that holds one can store and only within the limit.
+ *
+ * the limit counts complete passes alone, while the pass names the count of every read before it, fix checks included.
+ */
+export async function readUngrantedPassRemedy(request: Approval, result: ReviewResult, completePasses: number,
   dependencies: Pick<RespondCommandDependencies, "readConfiguredLanePolicy" | "readAnsweredPassHold">): Promise<string | undefined> {
   const { conditionalNextPassAuthorization: pass, policyRequest: { ceilingOverride, lane, target } } = request;
   if (pass === undefined || ceilingOverride !== undefined) return undefined;
   const { maxPasses } = await dependencies.readConfiguredLanePolicy(lane);
   const { exhaustedPassCount, nextPass } = pass;
-  if (exhaustedPassCount >= maxPasses) {
+  if (completePasses >= maxPasses) {
     return `Another complete review is past the limit of ${maxPasses}, which the approval has to grant. Send it again with `
       + `policyRequest.ceilingOverride set to ${JSON.stringify({ target, lane, exhaustedPassCount, nextPass })}.`;
   }

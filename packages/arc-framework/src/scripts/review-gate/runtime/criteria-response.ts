@@ -150,12 +150,12 @@ async function readCriteriaLane(look: CriteriaLook, findingIds: string[], stopOf
   const fixes = findingIds.length > 0;
   const completion = code?.hosted?.sealedResult?.completion;
   const refused = completion?.kind === "refused-completion" ? completion : undefined;
+  const passHeld = look.closure.blockers.some(blocker => blocker.kind === "additional-pass-owed") ? true : undefined;
   const projected = projectReviewLaneOffer({ critical: look.closure.codeBar?.critical ?? 0, major: look.closure.codeBar?.major ?? 0,
     sources: completeSources, localFixRead: fixes && codeReader?.kind === "local",
     retrigger: code?.requirement?.retrigger ?? "full-final", atCeiling: passBudget.completePasses >= passBudget.ceiling,
-    requiredHostedRead: fixes && codeReader?.kind === "hosted", ...(refused === undefined ? {} : { refusedCompletion: true }) });
+    requiredHostedRead: fixes && codeReader?.kind === "hosted", ...(refused === undefined ? {} : { refusedCompletion: true }), passHeld });
   const reservedOnPullRequest = look.published && (codeRead.kind === "owed" || code?.hosted !== undefined);
-  const passHeld = look.closure.blockers.some(blocker => blocker.kind === "additional-pass-owed") ? true : undefined;
   const laneOffer = withCompletePassAuthorization(projected, false, reservedOnPullRequest ? "published" : "design-unit-read-locally", passHeld);
   const stop = laneOffer?.acceptedStop === true || codeReader?.kind === "accepted-stop"
     ? withResponseStopDisclosure(await readResponseStopOffer({ ...input, codeFixes: [], criteriaIds: findingIds,
