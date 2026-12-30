@@ -1,0 +1,115 @@
+findings:
+  - title: An unanswered question can survive a fully synchronized log and a renewed merge approval
+    severity: critical
+    locus: .arc/active/current/draft-errand-merge-release.md:84–94, 138, 214–223, 314–315, 329
+    evidence: |
+      The draft requires an ending before displaying an ask. A subsequent word lists every ending its writer has read, regardless of whether the corresponding question has been answered.
+      review-inputs/spec-autonomy-levels.md:461–466 restricts execution to one clone for granted Errands. Lines 781–786 acknowledge that two clones can resume the same Errand. D2.5 at lines 546–565 distinguishes an outstanding question from its answer.
+      review-probes/decisions.mjs exercised `chooseEntries` from packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:31–47. The merged text retained both endings and the later word, with zero conflicts and zero unlisted endings.
+    rationale: |
+      Clone A writes and publishes an ending for a design question, then pauses before displaying it. B reads that ending, records its own ending and offers the word at an eligible ask. A displays its question while B awaits the person's reply. B receives approval and writes a word listing both endings. Every entry is visible at merge, yet A still awaits an answer.
+      Both sessions followed the writing rule. Neither stated visibility limit covers this history. The same log could describe a question already answered. The design must establish what prevents a merge past the outstanding question or explicitly accept that exposure and its consequences.
+    fails: |
+      assess-draft-readiness criterion 1, needs-design. design-audit efficacy and failure modes. assess-design-proportionality adequacy-regression, because dropping answer state loses a promised interlock. The existing stop-and-answer distinction in D2.5 supplies a credible alternative.
+
+  - title: The merge condition leaves the authoritative store unresolved when a clone has no state publisher
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:138–146, 161–176, 218–223, 307–309
+    evidence: |
+      .arc/reference/strategies/arc/strategy-state-storage.md:51–67,125–137 supports local-only stores and read sources separate from the writable store.
+      In packages/arc-framework/src/lib/store/ref/pull.ts:50–57,109–130, `pullRefStoreOnce` can succeed without a source and `pullRemote` merges incoming records only for a publisher. A read source can report `pulled`.
+      packages/arc-framework/src/lib/store/operational-sync-bindings.ts:38–65 and packages/arc-framework/src/lib/store/pull-consumption.ts:29–42 allow consumers to proceed in several of these states. The ref backend still advertises `stateOffBranch` in packages/arc-framework/src/lib/store/ref/backend.ts:139–142.
+    rationale: |
+      A clone holding a word can have the formerly shared publisher designated as a read source. Another clone publishes a withdrawal there before the merge fetch. The fetch succeeds and retrieves the withdrawal, yet the writable log still contains the standing word. This exposure lasts beyond the draft's stated publication and fetch windows.
+      One implementation would use the writable log after a successful pull. Another would refuse automatic merge without a publisher that reconciles the authoritative log. The same choice affects which work items the overlap inventory must cover. Settle eligibility and the authority of each supported store arrangement.
+    fails: |
+      assess-draft-readiness criterion 1, needs-design. design-audit system coherence and failure modes. source-grounding propagation across supported storage arrangements.
+
+  - title: A readable log can omit a conflicting withdrawal even after synchronization
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:113–130, 138, 161–167
+    evidence: |
+      packages/arc-framework/src/lib/store/concurrency/stamp.ts:74–87 checks an eight-hex ID against the locally used IDs. Independent writers can draw the same unused ID.
+      `chooseEntries` in packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:31–47 selects one entry and files a conflict when two new entries with that ID differ. `readBoundContent` in packages/arc-framework/src/lib/store/ref/read.ts:126–134 returns readable content with conflict information separately.
+      review-probes/decisions.mjs supplied a concurrent word and withdrawal with the same ID. The selected text retained the word and reported one conflict. review-inputs/spec-autonomy-levels.md:1305–1306 expressly withholds release on conflicting log state.
+    rationale: |
+      The draft relies on both entries surviving in the log and describes repairs for malformed, unknown or missing entries. In this case the selected text parses, the word lists all visible endings and updating ARC or fetching again need not resolve anything.
+      Carry the upstream conflict rule through to first-step admission and establish how the conflicting withdrawal is preserved through recovery. Otherwise the draft's stated positive evidence can be obtained from only one side of a known disagreement.
+    fails: |
+      source-grounding behavior-grade and propagation. design-audit failure modes. The existing upstream refusal rule supplies the safety decision, but the draft's account of synchronization and recovery contradicts the behavior it relies on.
+
+  - title: The required-check condition does not settle whether a skipped or neutral check authorizes a merge
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:131–146, 161–171, 307–309
+    evidence: |
+      The draft requires a check on the base branch and every required check to have passed. review-inputs/spec-autonomy-levels.md:74–80 calls for required checks to be green.
+      `checkState` in packages/arc-framework/src/scripts/review-gate/hosts/github/checks-await.ts:225–246 maps skipping, SKIPPED and NEUTRAL to green. `mergeConfiguredChecks` considers an observed name present. `reduceCheck` in packages/arc-framework/src/scripts/review-gate/hosts/github/published-head-runs.ts:133–140 and `aggregateChecks` in packages/arc-framework/src/scripts/review-gate/checks-await.ts:70–76 preserve that result.
+      review-probes/decisions.mjs exercised those functions with one configured check. SKIPPED, NEUTRAL and SUCCESS each produced green.
+    rationale: |
+      A repository can satisfy the proposed minimum of one configured check while the only check performed no validation. One engineer would accept the existing green verdict. Another would require affirmative successful execution before dispensing with the person's merge ask. The distinction changes which repositories and changes qualify. Settle what counts as passing for this additional condition.
+    fails: |
+      assess-draft-readiness criterion 1, needs-design. design-audit efficacy and failure modes. The proposed minimum-check requirement alone cannot establish successful execution.
+
+  - title: Complete review coverage can mean a single complete look or the ordinary credited chain of looks
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:142, 152–160, 237–249
+    evidence: |
+      .arc/system/methods/review-model.md:111–122 and .arc/reference/adr/adr-051-land-changes-through-one-head-bound-sequence.md:125–129 allow a complete pass followed by clean fix reads to close the lane.
+      `creditedClosureLook` in packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:560–562 can name an incremental outcome. `readCreditedCodeBar` at lines 432–455 walks back to a distinct complete producer. packages/arc-framework/src/lib/store/kinds/review/launch/starting-point.ts:100–108,125–160 credits qualifying incremental corrections.
+      Archived Errand #1678 at refs/arc/history/work/e9f30ad5-af76-464c-8634-6e4dd29d7e7d has a complete look with findings at be923d163 and a clean incremental look at its landed head 98da1125c. Given a carrying comparison, review-probes/decisions.mjs obtained distinct complete and through producers, zero material findings and no owed complete pass.
+    rationale: |
+      The draft asks for a look credited with complete coverage while also adopting review's own answer. Requiring the credited look itself to have complete coverage sends this ordinary fix history to the merge ask. Accepting the completed chain allows the word to release it, assuming the other conditions hold. This changes the payoff of renewing approval at findings asks and the expected verdicts of the launch-backed activation test. State which review histories qualify.
+    fails: |
+      assess-draft-readiness criterion 1, needs-design. design-audit coherence with the existing review model. The choice changes admission behavior beyond the implementation detail of which closure fields to inspect.
+
+  - title: The project path policy has no settled starting behavior when the switch alone is enabled
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:49–53, 138–151, 194–202, 237–247
+    evidence: |
+      The draft supplies an absent-switch behavior and a starting size of 400 lines. It reports that path exclusions stopped 24 of the 70 replayed merges, without identifying the starting exclusion policy or the behavior of an absent path setting.
+      .arc/system/arc-config.yml:98–114 contains no existing merge exclusion policy. `readConfigSettings` in packages/arc-framework/src/lib/config/status-reader.ts:105–149 fills absent settings from declared defaults. .arc/reference/strategies/arc/strategy-configurability-architecture.md:82–84 gives configurable conventions a default.
+      review-inputs/spec-autonomy-levels.md:74–80,1062–1063 requires the path setting to match what the person saw, without supplying that default.
+    rationale: |
+      An adopter can enable the one switch in an otherwise unchanged configuration. Treating absent exclusions as an empty set, withholding the offer until the project chooses them, and supplying a protective starting list give materially different authority over the same change. The replay's largest exclusion category makes this consequential. Settle the initial policy and distinguish it from any project-specific replay input.
+    fails: |
+      assess-draft-readiness criterion 1, needs-design. design-audit efficacy and configurability fit. The choice determines what a project enables and how the reported path evidence applies.
+
+  - title: The close record promises every admission without defining how an admission arriving after close counts
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:117–125, 224–227
+    evidence: |
+      review-inputs/spec-autonomy-levels.md:513–518,534–535,574–576,781–786 requires separate immutable admissions and permits concurrent work before publication.
+      `publishRefBatchChanges` in packages/arc-framework/src/lib/store/ref/write-publication.ts:10–16 commits the local ref transaction. `applyTransform` in packages/arc-framework/src/lib/errand/store-runtime.ts:150–169,215–218 retires the Errand into completed placement. `closeMergedErrandGeneration` in packages/arc-framework/src/handlers/errand-merge-close.ts:32–36 returns idempotently for an already finalized generation.
+      In a content-only reconciliation probe, review-probes/decisions.mjs used `chooseEntries` to retain both admissions and an unchanged close naming only the admission visible to its writer.
+    rationale: |
+      A admits a merge locally and loses confirmation. B independently admits the same request and head, sees the landing and closes before A publishes. B cannot enumerate A's admission. The stated limit addresses which admission caused the landing, leaving the distinct question of completeness unresolved.
+      A close that names the admissions observable at retirement and a close that identifies all matching admissions through a continuing relationship to the request and head make different audit promises. Settle which promise survives late publication.
+    fails: |
+      assess-draft-readiness criterion 1, needs-design. design-audit failure modes and forward compatibility with the shared immutable log.
+
+  - title: The 400-line starting limit lacks a qualifying reason for its ADR disposition
+    severity: minor
+    locus: .arc/active/current/draft-errand-merge-release.md:298–302
+    evidence: |
+      The draft gives the starting size a disposition of none because it is a value carried by a setting.
+      .arc/system/methods/assess-draft-readiness.md:58–69 requires none to name a tactical, obvious-from-code or temporary choice, or state that none of the five criteria applies. .arc/reference/strategies/arc/strategy-adr-methodology.md:46–84 defines those categories.
+    rationale: |
+      Configurability alone supplies no qualifying reason for excluding the threshold from the record. The threshold determines eligibility and the draft uses it in its replay. Give the applicable rationale or include the starting limit in the record already being delivered.
+    fails: |
+      assess-draft-readiness criterion 4, needs-detail.
+
+withstood:
+  - |
+    Restricting a word to its exact head has a concrete justification. The composed-tree comparison in packages/arc-framework/src/lib/git/review-comparison.ts and the rebase exposure documented in ADR-051 support the distinction between review carry and merge authority. The sibling's ownership of approval carry is consistent with review-inputs/cohort-approval-flow-refinement.md.
+  - |
+    The separate settlement read addresses a real gap. `responseBlockers` in packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts checks disposition and performance, while `reviewOutcomeIsSettled` in packages/arc-framework/src/lib/store/kinds/review/outcome/settlement.ts:22–40 additionally requires each hosted receipt and conditions performance on an actual fix.
+  - |
+    The path and size decisions distinguish rename endpoints, unchanged copy sources and binary line counts. The accounting specified for size agrees with `resolveChangeStats` and `parseNumstat` in packages/arc-framework/src/lib/change-stats.ts.
+  - |
+    review-probes/archive.py reproduced 71 of 82 local and 9 of 119 hosted first standard looks with findings using the stored outcome dates, and 29 merged Errands with the stated author-check commit pattern. Eight archived Errands currently have launch records. The ten-Errand comparison is expressly a future activation condition.
+  - |
+    The success signal separates historical path, size and word replay from launch-backed review evidence and constructed overlap cases. The cost gate covers the commands named by the project override, explicitly identifies historical growth and limits its accepted exception to the metadata allowance derived from D2.10.
+  - |
+    The division of first-step and queue approval ownership agrees with the cohort's fallback arrangement. The draft expressly identifies the upstream amendment, the shared record and the later confirmation condition. I found no additional mechanism required solely to support those ownership choices.
+
+verdict: "Andrew, the draft is not ready to formalize into a specification. Scope artifact, runner independent, no session files loaded. The live pending inbound count and raw historical replay could not be independently verified from this clone."
