@@ -136,7 +136,7 @@ that then lands under that approval or says what holds it.
       read give `status-unavailable`, whose retry keeps the caller's own choices.
     - A delivery's own status is told apart by its `conjunction` and keeps its reads and results.
 
-### `[ ]` **2.2 The wait for a merge — D4**
+### `[x]` **2.2 The wait for a merge — D4**
 
 - _Goal:_ One command waits exactly as long as an unfinished check is all that holds a merge, and hands back anything
   else at once.
