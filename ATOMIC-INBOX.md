@@ -5039,3 +5039,23 @@ People capturing work to the project inbox get two lint checks failing on lines 
   proof.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
+
+### `[ ]` **Find out whether `store-ref-follow-restart.test.ts`'s Windows time-limit stop is an intermittent hang**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `9a9fe8fc`
+
+- _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
+  case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
+  lands, the Windows limit is 87,362 ms (`derived65685ms` times Windows' 1.33).
+- _Stops:_ at its limit in night `52489873174` (`full-portability-report-Windows-6-1`).
+- _Cases:_ each with the limit it stopped at, and its passes across the runs read:
+    - "offers a usable escape when a recorded follow cannot read its source": 60 s; 9 Windows passes, 26.5 s to 39.6 s;
+      Linux 3.1 s to 7.1 s, macOS 8.4 s to 16.2 s.
+- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
+  this capture.
+- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
+  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
+  runner and fix at its cause.
+- _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
+  2026-12-30.
