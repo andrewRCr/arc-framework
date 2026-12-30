@@ -4802,3 +4802,23 @@ People capturing work to the project inbox get two lint checks failing on lines 
   runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
+
+### `[ ]` **Find out whether `inbox-cli-repair.test.ts`'s Windows time-limit stop is an intermittent hang**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `bb5bc3b9`
+
+- _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
+  case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
+  lands, the Windows limit is 58,241 ms (`derived43790ms` times Windows' 1.33).
+- _Stops:_ at its limit in night `52489873174` (`full-portability-report-Windows-6-1`).
+- _Cases:_ each with the limit it stopped at, and its passes across the runs read:
+    - "keeps generated-origin entry notes through onward routing with "\n" endings": 30 s; 9 Windows passes, 7.9 s to
+      14.1 s; Linux 2.0 s to 3.3 s, macOS 2.1 s to 4.9 s.
+- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
+  this capture.
+- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
+  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
+  runner and fix at its cause.
+- _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
+  2026-12-30.
