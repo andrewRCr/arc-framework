@@ -1106,6 +1106,22 @@
 - _Approach:_ Check the merged size before the sync stores it, keep both copies, and say how to make room and sync again. Test two copies that cross the limit at a save and at a sync.
 - _Captured during:_ the spec review of `goal-aware-direction`, which leaves this out of its scope
 
+### `[ ]` **Let the design unit checkpoint merge the base itself where the comparison only lacks one merge base**
+
+- _Created:_ `2026-12-29`
+- _Id:_ `829453e2`
+
+- _Observation:_ When a reviewed head and its base have two merge bases, the review comparison can't run
+  (`could-not-run`, `ambiguous-merge-base`). `arc integrate checkpoint` then stops on `review-closure-open` with a base
+  merge to run by hand, though its own plan could make that merge, and the comparison works again after it. Since
+  `2572c36059` an Errand's merge act waits for the base merge in the same case (`runsAfterBaseMerge` in
+  `scripts/review-gate/runtime/errand-merge-act.ts`). Read from the code, not run.
+
+- _Approach:_ Give the checkpoint's closure read the same rule: leave out the comparison's blocker, and a fix's read that
+  waits on it, while a clean base merge is planned. Prove it on a design unit whose branch and base have crossed merges.
+
+- _Captured during:_ `host-policy-evidence` Task 4.2
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
