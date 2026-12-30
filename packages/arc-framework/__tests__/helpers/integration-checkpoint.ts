@@ -5,6 +5,7 @@ import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
 import type { RequiredCheck, RequiredChecksObservationResult } from "../../src/scripts/review-gate/checks-await.js";
 import type { HostHoldPorts } from "../../src/scripts/review-gate/host-hold.js";
 import type { HostMergeReading } from "../../src/scripts/review-gate/host-merge-verdict.js";
+import type { MergeHostPort } from "../../src/scripts/integration/merge-host.js";
 import { composeCanonicalSettlementPlan } from "../../src/scripts/integration/settlement-plan.js";
 
 const oid = (character: string): string => character.repeat(40);
@@ -37,6 +38,13 @@ export function hostAnswering(reading: HostMergeReading, overrides: Partial<Host
     ...overrides,
   };
 }
+
+/** a host that allows the merge, for a checkpoint or for the merge command, under no merge lock */
+export const allowingHost: MergeHostPort = {
+  openPorts: () => hostAnswering({ state: "read", verdict: "allowed", draft: false, rebaseable: true, baseRef: "main" }),
+  readMergeLock: async () => "none",
+  readHeadContainsBase: async () => false,
+};
 
 export function checkpointDependencies(): IntegrationCheckpointDependencies {
   return {
@@ -100,10 +108,7 @@ export function checkpointDependencies(): IntegrationCheckpointDependencies {
     readDeliveryTerminalRemedy: async () => null,
     composeDelivery: async () => ({ status: "not-applicable" }),
     readShippedDeliveryPublicationCommit: async () => ({ status: "none" }),
-    hostMerge: {
-      openPorts: () => hostAnswering({ state: "read", verdict: "allowed", draft: false, rebaseable: true, baseRef: "main" }),
-      readMergeLock: async () => "none",
-    },
+    hostMerge: allowingHost,
     resolveMergeMethod: async (_repository, stackPosition) => ({
       schemaVersion: 1,
       mode: "review-merge-method-resolve",

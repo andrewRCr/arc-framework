@@ -274,20 +274,18 @@ it.each([
   expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", nextAction: "request-approval", payload: {
     statusSummary: { requiredChecks: "unreported", requiredChecksDetail: unreported, checkEvidence: [] } } });
   expect(ready.payload.interlockSurface.machineEvidence.text).toContain(`- Required checks: The host allows the merge. ${unreported}`);
-  let handle = ready.payload.checkpointHandle as string;
+  let send = ["arc", "integrate", "merge", slug, "--checkpoint", ready.payload.checkpointHandle as string];
   if (conclusion !== null) {
     await f.host.reportRuns([{ conclusion }]);
-    const stopped = readResult(await merge(f, handle), 0);
-    expect(stopped, JSON.stringify(stopped)).toMatchObject({ state: "invalidated", reason: "checks-failed",
-      remedy: { argv: ["arc", "integrate", "checkpoint", slug] } });
+    const stopped = readResult(await f.cli(withResultJson(send.slice(1))), 0);
+    expect(stopped, JSON.stringify(stopped)).toMatchObject({ state: "blocked", nextAction: "retry", reason: "checks-failed",
+      remedy: { argv: send, text: expect.stringContaining("CI failed in run 151, attempt 1.") }, approvalAskedAgain: { value: 0 },
+      payload: { findings: [{ kind: "check-failed", check: { name: "CI", witness: { runId: 151, attempt: 1 } } }] } });
     expect(await f.host.merges()).toEqual([]);
     await f.host.reportRuns([{ conclusion: "success", run_attempt: 2 }]);
-    const renewed = readResult(await f.cli(withResultJson(stopped.remedy.argv.slice(1))), 0);
-    expect(renewed, JSON.stringify(renewed)).toMatchObject({ state: "ready", payload: { statusSummary: {
-      requiredChecks: "green", checkEvidence: [{ name: "CI", witness: { event: "pull_request", runId: 151 } }] } } });
-    handle = renewed.payload.checkpointHandle as string;
+    send = stopped.remedy.argv as string[];
   }
-  const merged = readResult(await merge(f, handle), 0);
+  const merged = readResult(await f.cli(withResultJson(send.slice(1))), 0);
   expect(merged, JSON.stringify(merged)).toMatchObject({ state: "merged" });
   expect(await f.host.merges()).toHaveLength(1);
 }, testTimeout);

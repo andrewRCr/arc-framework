@@ -135,7 +135,9 @@ interface IntegrationMergeOutcome {
  */
 export function integrationApprovalAskedAgain(checkpointHandle: string, result: IntegrationMergeOutcome) {
   const payload = (typeof result.payload === "object" && result.payload !== null ? result.payload : {}) as Record<string, unknown>;
-  const reason = result.state === "invalidated" ? result.reason : payload.invalidationReason ?? result.reason;
+  // a failed check that did not end the approval can pass on a rerun at the same head
+  const kept = result.reason === "checks-failed" ? undefined : result.reason;
+  const reason = result.state === "invalidated" ? result.reason : payload.invalidationReason ?? kept;
   const approved = result.coordinates?.approvedTarget ?? null;
   const changed = reason === "checkpoint-missing"
     ? { unavailable: "The approved checkpoint's composition is unavailable, so its binding cannot be compared." }

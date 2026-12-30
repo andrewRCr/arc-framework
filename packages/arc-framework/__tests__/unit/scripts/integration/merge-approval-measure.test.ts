@@ -86,6 +86,13 @@ describe("the count a design unit's merge refusal carries", () => {
       payload: { invalidationReason: "drift-reconcile" } })).toMatchObject({ value: 1, changed: ["head"] });
   });
 
+  it("counts a failed check only where it ended the approval", () => {
+    expect(integrationApprovalAskedAgain(checkpointHandle, { state: "blocked", reason: "checks-failed" }))
+      .toMatchObject({ status: "observed", value: 0, changed: [] });
+    expect(integrationApprovalAskedAgain(checkpointHandle, { state: "blocked", reason: "relock-failed",
+      payload: { invalidationReason: "checks-failed" } })).toMatchObject({ value: 1, changed: ["head"] });
+  });
+
   it("counts every refusal on one stale handle as one ask", () => {
     const reconcile = integrationApprovalAskedAgain(checkpointHandle, { state: "blocked", reason: "base-reconcile-required" });
     const drift = integrationApprovalAskedAgain(checkpointHandle, { state: "invalidated", reason: "drift-reconcile" });

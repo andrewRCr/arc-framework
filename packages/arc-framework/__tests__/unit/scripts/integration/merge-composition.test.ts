@@ -1,6 +1,8 @@
 /** Production integration-merge target refresh coverage. */
 
-import { resolve } from "node:path";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -20,6 +22,8 @@ import {
 } from "../../../../src/scripts/integration/merge-composition.js";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
 import { inRepoStoreAt } from "../../../helpers/store/in-repo-ports.js";
+import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
+import { publishedCheckHost, publishedTarget } from "../../../helpers/github-published-checks.js";
 
 const oid = (character: string): string => character.repeat(40);
 
@@ -490,5 +494,33 @@ describe("the final plan's base movement refusal", () => {
       + "bounded at 30 s.");
     expect(finalBaseMovementUnavailableDetail({ ...timedOut, headOid: oid("d") }, oid("c")))
       .toBe(`The authoritative drift head ${oid("d")} does not match the refreshed host head ${oid("c")}.`);
+  });
+});
+
+describe("the merge command's reads of the host", () => {
+  it.each(["draft", "none"] as const)("reads a %s merge lock and the verdict through the command's own runner", async lock => {
+    const cwd = await mkdtemp(join(tmpdir(), "arc-merge-host-"));
+    onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+    await mkdir(join(cwd, ".arc/system"), { recursive: true });
+    await writeFile(join(cwd, ".arc/system/arc-config.yml"), `merge.lock: ${lock}\n`);
+    const { hostMerge } = createIntegrationMergeDependencies({ cwd, exec: scriptGitExec([]).exec, workUnit: "example",
+      hostedRunner: publishedCheckHost({ mergeState: () => "blocked" }) });
+    await expect(hostMerge.readMergeLock()).resolves.toBe(lock);
+    await expect(hostMerge.openPorts(publishedTarget.headSha).verdict.read(publishedTarget, AbortSignal.timeout(5_000)))
+      .resolves.toMatchObject({ state: "read", verdict: "held" });
+  });
+
+  it.each([
+    { name: "an ancestor", response: { stdout: "", stderr: "" }, contains: true },
+    { name: "no ancestor", response: { failure: { exitCode: 1 } }, contains: false },
+    { name: "an ancestor it cannot tell", response: { failure: { exitCode: 128 } }, contains: null },
+  ])("answers $contains where Git finds the base $name of the head", async ({ response, contains }) => {
+    const [base, head] = [oid("b"), oid("c")];
+    const { exec } = scriptGitExec([
+      ...[base, head].map(commit => ({ match: ["rev-parse", "--verify", `${commit}^{commit}`], responses: [{ stdout: `${commit}\n`, stderr: "" }] })),
+      { match: ["merge-base", "--is-ancestor", base, head], responses: [response] },
+    ]);
+    const { hostMerge } = createIntegrationMergeDependencies({ cwd: "/candidate", exec, workUnit: "example" });
+    await expect(hostMerge.readHeadContainsBase(base, head)).resolves.toBe(contains);
   });
 });

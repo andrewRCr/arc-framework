@@ -8,7 +8,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { readCommandResult } from "../../../../src/handlers/command-result-reading.js";
 import { checkpointIntegration } from "../../../../src/scripts/integration/checkpoint.js";
 import { continueCheckpoint } from "../../../../src/scripts/integration/checkpoint-continuation.js";
-import { checkpointDependencies, checkReading } from "../../../helpers/integration-checkpoint.js";
+import { allowingHost, checkpointDependencies, checkReading } from "../../../helpers/integration-checkpoint.js";
 
 import {
   mergeIntegration,
@@ -148,6 +148,7 @@ function dependencies() {
       nextAction: "complete",
       checks: [],
     }),
+    hostMerge: allowingHost,
     resolveMergeMethod: async (_repository, stackPosition) => ({
       schemaVersion: 1,
       mode: "review-merge-method-resolve",

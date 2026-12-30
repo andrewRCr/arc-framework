@@ -13,6 +13,7 @@ import { captureCandidateFixResume, resumeVerifiedCandidate } from "./resume-ver
 
 import { selectsCandidateLineageCase, type CandidateLineagePartition } from "./candidate-lineage-cases.js";
 import { makeInteractionContext } from "./interaction-context.js";
+import { allowingHost } from "./integration-checkpoint.js";
 import { collectCandidateSubjectTarget } from "./candidate-subject.js";
 import { makeMetaFixture } from "./meta-fixture.js";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -1578,6 +1579,7 @@ function registerReviewBearingIntegration(it: typeof vitestIt): void {
         nextAction: "complete",
         checks: [],
       }),
+      hostMerge: { ...allowingHost, openPorts: () => { throw new Error("unexpected host merge read"); } },
       resolveMergeMethod: async () => MERGE_METHOD,
       readFinalPlan: async (finalTarget) => ({
         status: "available",
@@ -1638,6 +1640,7 @@ function registerReviewBearingIntegration(it: typeof vitestIt): void {
           vehicle: { kind: "work-unit", slug: SlugSchema.parse("example"), archiveCadence: "with-integration" },
         }),
         observeChecks: () => Promise.reject(new Error("unexpected checks observation")),
+        hostMerge: { ...allowingHost, openPorts: () => { throw new Error("unexpected host merge read"); } },
         resolveMergeMethod: () => Promise.reject(new Error("unexpected method resolve")),
         readFinalPlan: () => Promise.reject(new Error("unexpected final plan read")),
         mergePinned: () => Promise.reject(new Error("unexpected merge")),

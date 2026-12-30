@@ -29,7 +29,7 @@ import {
 describe("spine refusal remedies", () => {
   it("derives its reason coverage from the refusal schemas", () => {
     expect(CHECKPOINT_BLOCKED_REASONS).toHaveLength(19);
-    expect(MERGE_REFUSAL_REASONS).toHaveLength(19);
+    expect(MERGE_REFUSAL_REASONS).toHaveLength(23);
     expect(REVIEW_PRE_PUBLICATION_REFUSAL_CODES).toHaveLength(12);
     expect(new Set(CHECKPOINT_BLOCKED_REASONS).size).toBe(CHECKPOINT_BLOCKED_REASONS.length);
     expect(new Set(MERGE_REFUSAL_REASONS).size).toBe(MERGE_REFUSAL_REASONS.length);
@@ -40,9 +40,10 @@ describe("spine refusal remedies", () => {
       .toBe(REVIEW_PRE_PUBLICATION_REFUSAL_CODES.length);
   });
 
+  type HostReason = typeof CHECKPOINT_HOST_REASONS[number];
+  const stopsOnTheHost = (reason: string): reason is HostReason => CHECKPOINT_HOST_REASONS.some(own => own === reason);
+
   it("names an invariant and one corrective command for every checkpoint refusal", () => {
-    type HostReason = typeof CHECKPOINT_HOST_REASONS[number];
-    const stopsOnTheHost = (reason: string): reason is HostReason => CHECKPOINT_HOST_REASONS.some(own => own === reason);
     for (const reason of CHECKPOINT_BLOCKED_REASONS) {
       // some refusals answer with something the workUnit-keyed table cannot build. The convergence arm carries a
       // composed action, and an absent ancestor is joined by Git rather than by any `arc` verb. A stop on the host's
@@ -88,6 +89,8 @@ describe("spine refusal remedies", () => {
 
   it("names an invariant and one corrective command for every merge refusal", () => {
     for (const reason of MERGE_REFUSAL_REASONS) {
+      // a stop on the host's answer says what that answer found, and is asserted with it
+      if (stopsOnTheHost(reason)) continue;
       const remedy = SpineRemedySchema.parse(mergeRemedy(
         reason,
         "example",

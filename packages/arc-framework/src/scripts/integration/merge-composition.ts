@@ -43,6 +43,7 @@ import { resolveAcceptableDeliveryBaseRefs } from
 import { readGhRequiredStatusPolicy } from "../review-gate/hosts/github/checks-await.js";
 import { GhMergeLockPort } from "../review-gate/hosts/github/merge-lock.js";
 import { createGhMergeMethodPolicyPort } from "../review-gate/hosts/github/merge-method.js";
+import { createGhHostHoldPorts } from "../review-gate/hosts/github/host-hold-ports.js";
 import { createGitTreeReadFs } from "../review-gate/hosts/local/git-tree-fs.js";
 import { readAncestry } from "../../lib/work-unit/git-decomposition-object-readers.js";
 import { RepositoryDeliveryMemberLookup } from "../review-gate/hosts/local/delivery-member-lookup.js";
@@ -453,6 +454,15 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
       target: { repository: target.repository, pullRequest: target.pullRequest, headSha: target.headSha },
       runner, readSettings: async () => (await settings()).settings, delivery,
     }),
+    hostMerge: {
+      openPorts: publishedHead => createGhHostHoldPorts(runner, publishedHead),
+      // only an exact draft lock lets a draft through, so a value that cannot be read stops one
+      readMergeLock: async () => (await settings()).settings["merge.lock"] === "draft" ? "draft" : "none",
+      readHeadContainsBase: async (base, head) => {
+        const ancestry = await readAncestry(rootExec, base, head);
+        return ancestry === "unresolvable" ? null : ancestry === "ancestor";
+      },
+    },
     resolveMergeMethod: async (repository, stackPosition, baseRef) => resolveMergeMethod(
       MergeMethodSchema.parse((await settings()).settings["merge.strategy"]),
       createGhMergeMethodPolicyPort(runner),

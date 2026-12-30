@@ -78,8 +78,8 @@ import type { BaseMergePort } from "../base/merge.js";
 import { CheckpointReviewFactsSchema, stateReviewFacts, type CheckpointReviewObservations } from "./checkpoint-review-facts.js";
 import { owedHostedReadRemedy, type OwedHostedReadFacts } from "./checkpoint-hosted-remedy.js";
 import {
-  CHECKPOINT_HOST_REASONS, CheckpointHostEvidenceSchema, describeCheckpointHostStop, describeHostCheckLine, readCheckpointHostMerge,
-  type CheckpointHostAnswer, type CheckpointHostMergePort,
+  BEHIND_HEAD_PLAN, CHECKPOINT_HOST_REASONS, CheckpointHostEvidenceSchema, describeCheckpointHostStop, describeHostCheckLine,
+  observeBehindHead, readCheckpointHostMerge, type CheckpointHostAnswer, type CheckpointHostMergePort,
 } from "./checkpoint-host-merge.js";
 import { criteriaRecordRemedy } from "../review-gate/core/criteria-record-remedy.js";
 import { ReviewContinuationSchema } from "../review-gate/core/review-continuation.js";
@@ -1907,11 +1907,7 @@ function checkpointHostResult(input: ReadyCheckpointInput, { outcome, mergeLock 
 /** the base merge a plan gives where the branch must contain its base, observed as that plan would observe it */
 function checkpointHostReconcile({ base, drift, coordinates, observation: observed, candidate }: ReadyCheckpointInput, detail: string):
 IntegrationCheckpointResult {
-  const { repository, changeRequest, baseRef, base: baseOid, head } = observed.admission;
-  const observation: CheckpointMovementObservation = { ...observed,
-    admission: { repository, changeRequest, baseRef, base: baseOid, head, state: "base-currentness-required", detail } };
-  const plan = { state: "reconcile", nextAction: "reconcile-base", rule: "base-currentness-required" } as const;
-  const reconcile = { base, drift, coordinates, observation, plan };
+  const reconcile = { base, drift, coordinates, observation: observeBehindHead(observed, detail), plan: BEHIND_HEAD_PLAN };
   return candidate === undefined ? singletonCheckpointReconcile(reconcile)
     : candidateCheckpointReconcile({ ...reconcile, candidateHead: candidate.recognizedRevision });
 }

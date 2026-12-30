@@ -39,6 +39,9 @@ import {
   type SpineRemedy,
 } from "./spine-refusal.js";
 import type { SettlementExecutionResult } from "./settlement-execution.js";
+import { BEHIND_HEAD_PLAN, CHECKPOINT_HOST_REASONS, CheckpointHostEvidenceSchema, observeBehindHead } from "./checkpoint-host-merge.js";
+import { describeAwaitedChecks, describeHeldMerge, describeMovedTarget, describeRefusedMerge, readMergeHost,
+  type MergeHostPort, type PlannedMerge } from "./merge-host.js";
 import { approvalAskedAgain, INTEGRATE_MERGE_PRODUCER, integrationApprovalAskedAgain,
   IntegrationApprovalAskedAgainSchema } from "./merge-approval-measure.js";
 
@@ -142,6 +145,8 @@ export const IntegrationMergeInvalidationReasonSchema = z.enum([
 export type IntegrationMergeInvalidationReason = z.infer<typeof IntegrationMergeInvalidationReasonSchema>;
 
 export const MergeBlockedReasonSchema = z.enum([
+  ...CHECKPOINT_HOST_REASONS,
+  "checks-failed",
   "relock-failed",
   "operation-failed",
   "host-refused",
@@ -157,14 +162,17 @@ export type MergeRefusalReason =
   | IntegrationMergeInvalidationReason
   | z.infer<typeof MergeBlockedReasonSchema>;
 
-/** Every refusal reason, for exhaustive iteration. */
-export const MERGE_REFUSAL_REASONS: readonly MergeRefusalReason[] = [
+/** every refusal reason once, for exhaustive iteration: a failed check ends one approval and keeps another */
+export const MERGE_REFUSAL_REASONS: readonly MergeRefusalReason[] = [...new Set([
   ...IntegrationMergeInvalidationReasonSchema.options,
   ...MergeBlockedReasonSchema.options,
-];
+])];
+
+/** the reasons whose remedy the refused request decides; a stop on the host's answer composes its own from what it found */
+type MergeRemedyReason = Exclude<MergeRefusalReason, typeof CHECKPOINT_HOST_REASONS[number]>;
 
 const MERGE_REMEDIES: Record<
-  Exclude<MergeRefusalReason, "relock-failed" | "host-pending" | "merge-outcome-unknown" | "review-closure-open"
+  Exclude<MergeRemedyReason, "relock-failed" | "host-pending" | "merge-outcome-unknown" | "review-closure-open"
     | "base-reconcile-required" | "base-observation-changed">,
   (workUnit: string, baseRef?: string) => SpineRemedy
 > = {
@@ -245,7 +253,7 @@ const MERGE_REMEDIES: Record<
  * @returns The remedy naming the failed invariant and one corrective command.
  */
 export function mergeRemedy(
-  reason: MergeRefusalReason,
+  reason: MergeRemedyReason,
   workUnit: string,
   relockRequest?: MergeLockTransitionRequest,
   checkpointHandle?: string,
@@ -332,6 +340,8 @@ const IntegrationMergeCoordinatesSchema = z.strictObject({
   observedTarget: IntegrationMergeTargetSchema.nullable(),
   observedBaseOid: ObjectIdSchema.nullable(),
 });
+/** what the host answered about the merge, absent on a delivery, which does not ask it */
+const AwaitedHostEvidenceShape = CheckpointHostEvidenceSchema.omit({ detail: true }).partial().shape;
 const MergeNonSuccessShape = {
   detail: DetailSchema,
   coordinates: IntegrationMergeCoordinatesSchema,
@@ -352,6 +362,12 @@ const MergedPayloadSchema = z.strictObject({
   closeout: MergeCloseoutStateSchema.optional(),
   acceptedRisk: AcceptedReviewRiskSchema.optional(),
 });
+
+/** the blocked reasons that the same approval retries */
+const RETRIED_REASONS: ReadonlySet<z.infer<typeof MergeBlockedReasonSchema>> = new Set([
+  "host-pending", "merge-outcome-unknown", "review-closure-open", "base-reconcile-required", "base-observation-changed",
+  "host-rules-unmet", "checks-failed", "pull-request-draft",
+]);
 
 export const IntegrationMergeResultSchema = z.union([
   z.strictObject({
@@ -421,6 +437,7 @@ export const IntegrationMergeResultSchema = z.union([
       observationKind: z.literal("pending"),
       checks: z.array(RequiredCheckSchema),
       diagnosticFailures: z.array(RequiredCheckSchema),
+      ...AwaitedHostEvidenceShape,
       retry: SpineRemedySchema,
     }), z.strictObject({
       checkpointHandle: CheckpointHandleSchema,
@@ -431,6 +448,7 @@ export const IntegrationMergeResultSchema = z.union([
       diagnosticFailures: z.array(RequiredCheckSchema),
       cause: z.enum(["provider", "aborted", "deadline"]),
       detail: z.string().trim().min(1),
+      ...AwaitedHostEvidenceShape,
       retry: SpineRemedySchema,
     })]),
   }).superRefine((result, context) => {
@@ -450,12 +468,9 @@ export const IntegrationMergeResultSchema = z.union([
     remedy: SpineRemedySchema,
     payload: z.record(z.string(), z.unknown()),
   }).superRefine((result, context) => {
-    const expectedAction = result.reason === "host-pending" || result.reason === "merge-outcome-unknown"
-      || result.reason === "review-closure-open" || result.reason === "base-reconcile-required"
-      || result.reason === "base-observation-changed"
-      ? "retry"
-      : "stop";
-    if (result.nextAction !== expectedAction) {
+    // a refusal stops a delivery, and lets any other merge retry unless the host's answer says that cannot help
+    if (result.reason === "host-refused") return;
+    if (result.nextAction !== (RETRIED_REASONS.has(result.reason) ? "retry" : "stop")) {
       context.addIssue({ code: "custom", path: ["nextAction"], message: "must match the blocked reason" });
     }
   }),
@@ -625,6 +640,8 @@ export interface IntegrationMergeDependencies {
   holdLock(target?: IntegrationMergeTarget): Promise<{ state: string }>;
   createLockRequest(target?: IntegrationMergeTarget): Promise<MergeLockTransitionRequest>;
   observeChecks(target: IntegrationMergeTarget, delivery?: boolean): Promise<RequiredChecksObservationResult>;
+  /** the host's own answer on the merge, read last before it is sent outside a delivery */
+  hostMerge: MergeHostPort;
   resolveMergeMethod(repository: string, stackPosition: MergeMethodStackPosition, baseRef?: string): Promise<MergeMethodResolveResult>;
   readConfiguredBase(): Promise<string>;
   readClosure?(workUnit: string, baseTipSha: string, headSha: string): Promise<ReviewClosure | undefined>;
@@ -646,8 +663,17 @@ async function invalidated(
   target?: IntegrationMergeTarget,
   remedy?: SpineRemedy,
 ): Promise<IntegrationMergeResult> {
-  const failure = await restoreIntegrationMergeLock(base, reason, payload, dependencies, target);
-  if (failure !== undefined) return failure;
+  return await restoreIntegrationMergeLock(base, reason, payload, dependencies, target)
+    ?? describeInvalidation(base, reason, payload, target, remedy);
+}
+
+function describeInvalidation(
+  base: { schemaVersion: 1; mode: "integrate-merge"; workUnit: string },
+  reason: IntegrationMergeInvalidationReason,
+  payload: Record<string, unknown>,
+  target?: IntegrationMergeTarget,
+  remedy?: SpineRemedy,
+): IntegrationMergeResult {
   return IntegrationMergeResultSchema.parse({
     ...base,
     state: "invalidated",
@@ -666,12 +692,13 @@ async function restoreIntegrationMergeLock(
   payload: Record<string, unknown>,
   dependencies: IntegrationMergeDependencies,
   target?: IntegrationMergeTarget,
+  liveTarget = target,
 ): Promise<IntegrationMergeResult | undefined> {
   let holdRequest: MergeLockTransitionRequest | null = null;
   try {
-    const holdTarget = target === undefined
+    const holdTarget = liveTarget === undefined
       ? undefined
-      : await dependencies.refreshTarget(target);
+      : await dependencies.refreshTarget(liveTarget);
     holdRequest = await dependencies.createLockRequest(holdTarget);
     const hold = await dependencies.holdLock(holdTarget);
     if (hold.state !== "held" && hold.state !== "no-lock") throw new Error("lock hold was refused");
@@ -770,6 +797,60 @@ export async function mergeIntegration(
     ...result, approvalAskedAgain: integrationApprovalAskedAgain(request.checkpointHandle, result) });
 }
 
+/** stop a delivery on its required checks, which it reads before anything else, or return nothing where they let it go on */
+async function stopDeliveryOnChecks(request: IntegrationMergeRequest, target: IntegrationMergeTarget,
+  dependencies: IntegrationMergeDependencies): Promise<IntegrationMergeResult | undefined> {
+  const base = { schemaVersion: 1, mode: "integrate-merge", workUnit: request.workUnit } as const;
+  const checks = await dependencies.observeChecks(target, true);
+  switch (checks.state) {
+    case "pending": return IntegrationMergeResultSchema.parse(describeAwaitedChecks({ request, target, baseOid: null },
+      { observationKind: "pending", checks: checks.checks, diagnosticFailures: checks.diagnosticFailures },
+      checks.detail ?? "Required checks are still pending on the exact approved target."));
+    case "unavailable": return IntegrationMergeResultSchema.parse(describeAwaitedChecks({ request, target, baseOid: null },
+      { observationKind: "unavailable", checks: checks.checks, diagnosticFailures: checks.diagnosticFailures, cause: checks.cause,
+        detail: checks.detail }, boundedDetail(checks.detail, "Required-check evidence is unavailable.")));
+    case "failed": return invalidated(base, "checks-failed", { checks: checks.checks }, dependencies, target);
+    case "stale-target": return invalidated(base, "head-mismatch",
+      { approvedHead: target.headSha, actualHead: checks.actualHeadSha }, dependencies, target);
+    case "target-mismatch": return invalidated(base, "head-mismatch",
+      { approvedRepository: target.repository, actualRepository: checks.actualRepository }, dependencies, target);
+    case "green":
+    case "not-required":
+    case "unreported": {
+      const liveTarget = IntegrationMergeTargetSchema.parse(await dependencies.refreshTarget(target));
+      const unmoved = liveTarget.repository === target.repository && liveTarget.pullRequest === target.pullRequest
+        && liveTarget.baseRef === target.baseRef && liveTarget.headRef === target.headRef && liveTarget.headSha === target.headSha;
+      return unmoved ? undefined : invalidated(base, "head-mismatch",
+        { approvedHead: target.headSha, actualHead: liveTarget.headSha, checkpointTarget: target, liveTarget }, dependencies, target);
+    }
+  }
+}
+
+/** stop a merge the host does not allow, with a lock this attempt lifted put back first, or return nothing where it does */
+async function stopOnHostAnswer(merge: PlannedMerge, dependencies: IntegrationMergeDependencies,
+  reading: { lockLifted: boolean; checks?: RequiredChecksObservationResult }): Promise<IntegrationMergeResult | undefined> {
+  const { request, target } = merge;
+  const base = { schemaVersion: 1, mode: "integrate-merge", workUnit: request.workUnit } as const;
+  const { outcome, mergeLock } = await readMergeHost(merge, reading, dependencies.hostMerge);
+  if (outcome.outcome === "proceed") return undefined;
+  if (outcome.outcome === "target-moved") {
+    // the lock goes back on the pull request the host reported, since the approved target no longer finds it
+    const moved = describeMovedTarget(target, outcome);
+    return await restoreIntegrationMergeLock(base, "head-mismatch", moved, dependencies, target, moved.liveTarget)
+      ?? describeInvalidation(base, "head-mismatch", moved, target);
+  }
+  const relocked = (reason: IntegrationMergeInvalidationReason) => reading.lockLifted
+    ? restoreIntegrationMergeLock(base, reason, { detail: outcome.detail }, dependencies, target) : undefined;
+  if (outcome.outcome === "reconcile") {
+    const final = { ...merge.final, observation: observeBehindHead(merge.final.observation, outcome.detail), plan: BEHIND_HEAD_PLAN };
+    if (dependencies.stateOffBranch === false) return invalidated(base, "drift-reconcile", { final }, dependencies, target);
+    return await relocked("base-currentness-required") ?? integrationReconcileRequired(request, final);
+  }
+  const held = describeHeldMerge(merge, { outcome, mergeLock }, reading.checks);
+  return await relocked("merge-blocked") ?? IntegrationMergeResultSchema.parse({ ...held,
+    detail: boundedDetail(held.detail, "The host does not allow this merge now.") });
+}
+
 async function runIntegrationMerge(
   request: IntegrationMergeRequest,
   dependencies: IntegrationMergeDependencies,
@@ -784,6 +865,7 @@ async function runIntegrationMerge(
   let target: IntegrationMergeTarget | undefined;
   let preMergeBaseOid: string | undefined;
   let acceptedRisk: AcceptedReviewRisk | undefined;
+  let planned: PlannedMerge | undefined;
   try {
     checkpoint = await dependencies.readCheckpoint(request.workUnit, request.checkpointHandle);
     if (checkpoint === null) {
@@ -839,99 +921,9 @@ async function runIntegrationMerge(
       }, dependencies, target);
     }
 
-    const checks = await dependencies.observeChecks(target, checkpoint.mergeMethod.stackPosition !== "non-delivery");
-    if (checks.state === "pending") {
-      return IntegrationMergeResultSchema.parse({
-        ...base,
-        state: "awaiting-checks",
-        nextAction: "retry",
-        reason: "checks-pending",
-        detail: checks.detail ?? "Required checks are still pending on the exact approved target.",
-        coordinates: {
-          approvedTarget: target,
-          observedTarget: target,
-          observedBaseOid: null,
-        },
-        payload: {
-          checkpointHandle: request.checkpointHandle,
-          approvedHead: checkpoint.approvedHead,
-          approvedTarget: target,
-          observationKind: "pending",
-          checks: checks.checks,
-          diagnosticFailures: checks.diagnosticFailures,
-          retry: spineRemedy(
-            "Required checks must settle on the exact approved target before merge.",
-            "Retry the same checkpoint after external check progress",
-            [
-              "arc", "integrate", "merge", request.workUnit,
-              "--checkpoint", request.checkpointHandle,
-            ],
-          ),
-        },
-      });
-    }
-    if (checks.state === "unavailable") {
-      return IntegrationMergeResultSchema.parse({
-        ...base,
-        state: "awaiting-checks",
-        nextAction: "retry",
-        reason: "checks-unavailable",
-        detail: boundedDetail(checks.detail, "Required-check evidence is unavailable."),
-        coordinates: {
-          approvedTarget: target,
-          observedTarget: target,
-          observedBaseOid: null,
-        },
-        payload: {
-          checkpointHandle: request.checkpointHandle,
-          approvedHead: checkpoint.approvedHead,
-          approvedTarget: target,
-          observationKind: "unavailable",
-          checks: checks.checks,
-          diagnosticFailures: checks.diagnosticFailures,
-          cause: checks.cause,
-          detail: checks.detail,
-          retry: spineRemedy(
-            "Required checks must be observable on the exact approved target before merge.",
-            "Retry the same checkpoint after host evidence is available",
-            [
-              "arc", "integrate", "merge", request.workUnit,
-              "--checkpoint", request.checkpointHandle,
-            ],
-          ),
-        },
-      });
-    }
-    if (checks.state === "failed") {
-      return await invalidated(base, "checks-failed", { checks: checks.checks }, dependencies, target);
-    }
-    if (checks.state === "stale-target") {
-      return await invalidated(base, "head-mismatch", {
-        approvedHead: checkpoint.approvedHead,
-        actualHead: checks.actualHeadSha,
-      }, dependencies, target);
-    }
-    if (checks.state === "target-mismatch") {
-      return await invalidated(base, "head-mismatch", {
-        approvedRepository: target.repository,
-        actualRepository: checks.actualRepository,
-      }, dependencies, target);
-    }
-
-    const postChecksTarget = IntegrationMergeTargetSchema.parse(await dependencies.refreshTarget(target));
-    if (
-      postChecksTarget.repository !== target.repository
-      || postChecksTarget.pullRequest !== target.pullRequest
-      || postChecksTarget.baseRef !== target.baseRef
-      || postChecksTarget.headRef !== target.headRef
-      || postChecksTarget.headSha !== target.headSha
-    ) {
-      return await invalidated(base, "head-mismatch", {
-        approvedHead: target.headSha,
-        actualHead: postChecksTarget.headSha,
-        checkpointTarget: target,
-        liveTarget: postChecksTarget,
-      }, dependencies, target);
+    if (checkpoint.mergeMethod.stackPosition !== "non-delivery") {
+      const stopped = await stopDeliveryOnChecks(request, target, dependencies);
+      if (stopped !== undefined) return stopped;
     }
 
     const stackPosition = checkpoint.mergeMethod.stackPosition;
@@ -1040,6 +1032,11 @@ async function runIntegrationMerge(
       if (observeAfterBaseMove) return integrationBaseObservationRetry(request, final);
       preMergeBaseOid = final.baseOid;
       acceptedRisk = standingAcceptedRisk(closure);
+      if (stackPosition === "non-delivery") planned = { request, target, method: mergeMethod.method, final };
+    }
+    if (planned !== undefined) {
+      const stopped = await stopOnHostAnswer(planned, dependencies, { lockLifted: false, checks: await dependencies.observeChecks(target, false) });
+      if (stopped !== undefined) return stopped;
     }
     const configuredBaseBeforeMerge = await dependencies.readConfiguredBase();
     if (configuredBaseBeforeMerge !== target.baseRef) {
@@ -1052,6 +1049,11 @@ async function runIntegrationMerge(
     const release = await dependencies.releaseLock(target);
     if (release.state !== "released" && release.state !== "no-lock") {
       return await invalidated(base, "release-blocked", { release }, dependencies, target);
+    }
+
+    if (planned !== undefined && release.state === "released") {
+      const stopped = await stopOnHostAnswer(planned, dependencies, { lockLifted: true });
+      if (stopped !== undefined) return stopped;
     }
 
     const merged = await dependencies.mergePinned(target, mergeMethod.method);
@@ -1090,6 +1092,8 @@ async function runIntegrationMerge(
         target,
       );
       if (relocked.state === "blocked") return relocked;
+      if (planned !== undefined) return IntegrationMergeResultSchema.parse(await describeRefusedMerge(planned,
+        { detail: mergedDetail, observation: final.observation, acceptedRisk }, dependencies.hostMerge));
       return IntegrationMergeResultSchema.parse({
         ...base,
         state: "blocked",

@@ -107,7 +107,7 @@ async function installHost(
   // merged, so a stub that always answers "open" would fail the confirmation rather than the behaviour under test.
   const mergedFile = join(repository, ".arc-fixture", "merged-sha");
   const candidate = { number: PULL_REQUEST, url: `https://example.test/pull/${PULL_REQUEST}`,
-    state: "OPEN", baseRefName: "main", headRefName: HEAD_REF };
+    state: "OPEN", headRefName: HEAD_REF };
   const testMerge = "a".repeat(40);
   const landed = predecessor === null ? null : {
     number: predecessor.number, url: `https://example.test/pull/${predecessor.number}`,
@@ -133,25 +133,34 @@ const mergedFile = ${JSON.stringify(mergedFile)};
 const merged = read(mergedFile);
 const repository = ${JSON.stringify(REPOSITORY)};
 const headCoordinate = (ref, sha) => ({ ref, sha, repo: { full_name: repository } });
-const baseCoordinate = headCoordinate("main", base);
+const stateFile = name => require("node:path").join(${JSON.stringify(join(repository, ".arc-fixture"))}, name);
+const state = name => read(stateFile(name));
+const baseRef = state("base-ref") || "main";
+const baseCoordinate = headCoordinate(baseRef, base);
 const landed = ${JSON.stringify(landed)};
 const print = value => console.log(JSON.stringify(value));
 if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
-else if (command === "pr ready") process.exitCode = 0;
+else if (command === "pr ready") {
+  const ready = !args.includes("--undo");
+  fs.writeFileSync(stateFile("draft"), ready ? "" : "true");
+  // what else happens on the pull request as it is marked ready, one file for each thing it changes
+  if (ready) for (const [name, value] of Object.entries(JSON.parse(state("on-ready") || "{}"))) fs.writeFileSync(stateFile(name), value);
+}
 else if (command === "pr list") {
   const flag = name => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
-  const listed = [landed, { ...${JSON.stringify(candidate)}, headRefOid: head, state: merged === "" ? "OPEN" : "MERGED" }].filter(Boolean);
+  const listed = [landed, { ...${JSON.stringify(candidate)}, baseRefName: baseRef, headRefOid: head,
+    state: merged === "" ? "OPEN" : "MERGED" }].filter(Boolean);
   print(listed.filter(pr => (flag("--head") === undefined || flag("--head") === pr.headRefName)
     && (flag("--search") === undefined || flag("--search") === pr.headRefOid)));
 }
 else if (command === "pr checks") {
-  const bucket = process.env.ARC_TEST_CHECK_BUCKET ?? "pass";
+  const bucket = process.env.ARC_TEST_CHECK_BUCKET ?? (state("check-bucket") || "pass");
   print([{ name: "CI", state: { pass: "SUCCESS", fail: "FAILURE", pending: "PENDING" }[bucket], bucket, link: "" }]);
 }
 else if (command === "api repos/${REPOSITORY}") print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
 else if (command === "api repos/${REPOSITORY}/pulls/${PULL_REQUEST}") {
   const mergeable = read(${JSON.stringify(join(repository, ".arc-fixture", "mergeable"))}) !== "false";
-  print({ number: ${PULL_REQUEST}, state: merged === "" ? "open" : "closed", merged: merged !== "", draft: false,
+  print({ number: ${PULL_REQUEST}, state: merged === "" ? "open" : "closed", merged: merged !== "", draft: state("draft") === "true",
     head: headCoordinate(${JSON.stringify(HEAD_REF)}, head), base: baseCoordinate,
     merge_commit_sha: merged || ${JSON.stringify(testMerge)}, mergeable: merged === "" ? mergeable : null,
     mergeable_state: read(${JSON.stringify(join(repository, ".arc-fixture", "merge-state"))}) || (mergeable ? "clean" : "dirty"),
@@ -218,6 +227,7 @@ async function publishedAtLanding(
     readonly reviewed?: boolean;
     readonly acceptedStop?: boolean;
     readonly humanPublication?: boolean;
+    readonly mergeLock?: "draft";
     readonly legacyBoundary?: boolean;
   } = {},
 ): Promise<LandingFixture> {
@@ -229,6 +239,7 @@ async function publishedAtLanding(
   await writeFile(
     join(repository, ".arc", "system", "arc-config.yml"),
     `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\nstorage.track_design_docs: none\n`
+      + (options.mergeLock === undefined ? "" : `merge.lock: ${options.mergeLock}\n`)
       + (options.reviewed === true || options.acceptedStop === true ? "review.standard_sources: [delegated-agent]\n" : "review.standard_sources: []\n"),
   );
   if (options.acceptedStop === true) await writeFile(join(repository, ".arc", "system", "arc-checks.yml"), JSON.stringify({
@@ -490,10 +501,11 @@ it.runIf(onStore())("runs singleton gates and honors checks and host refusal wit
   const veto = { ...fixture.env, ARC_TEST_HOST_REFUSAL: "1" };
   expect.soft(await runMerge(fixture, checkpointHandle, { ...veto, ARC_TEST_CHECK_BUCKET: "pending" }))
     .toMatchObject({ state: "awaiting-checks", reason: "checks-pending" });
+  const remedy = { argv: ["arc", "integrate", "merge", WORK_UNIT, "--checkpoint", checkpointHandle] };
   expect.soft(await runMerge(fixture, checkpointHandle, veto))
-    .toMatchObject({ state: "blocked", reason: "host-refused" });
+    .toMatchObject({ state: "blocked", nextAction: "retry", reason: "host-refused", detail: expect.stringContaining("Merge refused"), remedy });
   expect(await runMerge(fixture, checkpointHandle, { ...veto, ARC_TEST_CHECK_BUCKET: "fail" }))
-    .toMatchObject({ state: "invalidated", reason: "checks-failed" });
+    .toMatchObject({ state: "blocked", nextAction: "retry", reason: "checks-failed", remedy });
 }, 120_000);
 
 it.runIf(onStore())("discloses accepted risk from readiness through a singleton merge", async () => {
@@ -723,6 +735,88 @@ describe("the host's own answer before the approval", () => {
       expect(await takeContinuation(fixture, result)).toMatchObject({ state: "merged" });
     }
     await git(fixture.repository, ["merge-base", "--is-ancestor", "origin/main", "HEAD"]);
+  }, 60_000);
+});
+
+describe("the host's own answer after the approval", () => {
+  const arrange = (fixture: LandingFixture, file: string, value: string) => writeFile(join(fixture.repository, ".arc-fixture", file), value);
+  const hostState = (fixture: LandingFixture, file: string) =>
+    readFile(join(fixture.repository, ".arc-fixture", file), "utf8").catch(() => "");
+  const send = (handle: string) => ["integrate", "merge", WORK_UNIT, "--checkpoint", handle];
+
+  it("sends no merge the host holds, and lands on the same handle once that clears", async () => {
+    const fixture = await publishedAtLanding();
+    const handle = await mintHandle(fixture);
+    // the host's own merge request would go through, as it does for an account that may bypass the rule
+    await arrange(fixture, "merge-state", "blocked");
+    await arrange(fixture, "review-decision", "REVIEW_REQUIRED");
+    const stopped = await runMerge(fixture, handle);
+    expect(stopped, JSON.stringify(stopped)).toMatchObject({ state: "blocked", nextAction: "retry", reason: "host-rules-unmet",
+      payload: { verdict: "held", findings: [{ kind: "review-required" }] }, approvalAskedAgain: { value: 0 } });
+    const { stderr } = await runArc(send(handle), fixture.repository, { env: fixture.env });
+    expect(stderr).toMatch(/blocked: A review is required\./u);
+    expect(stderr).toContain("can merge the pull request on GitHub");
+    expect(stderr).toContain(`Run: arc ${send(handle).join(" ")}`);
+    expect(await hostState(fixture, "merged-sha")).toBe("");
+
+    await arrange(fixture, "merge-state", "");
+    await arrange(fixture, "review-decision", "");
+    expect(await takeContinuation(fixture, stopped)).toMatchObject({ state: "merged" });
+  }, 60_000);
+
+  it("merges past a required check the host counts as met", async () => {
+    const fixture = await publishedAtLanding();
+    const handle = await mintHandle(fixture);
+    expect(await runMerge(fixture, handle, { ...fixture.env, ARC_TEST_REQUIRED_CHECK: "1", ARC_TEST_CHECK_BUCKET: "pending" }))
+      .toMatchObject({ state: "merged" });
+  }, 60_000);
+
+  it("names a base merge the host wants after the approval, at the base the attempt read", async () => {
+    const fixture = await publishedAtLanding();
+    const handle = await mintHandle(fixture);
+    await advanceFor(fixture, "disjoint");
+    await arrange(fixture, "merge-state", "behind");
+    const [base, head] = await Promise.all(["origin/main", "HEAD"].map(ref => git(fixture.repository, ["rev-parse", ref])));
+    const result = await runMerge(fixture, handle);
+    expect(result, JSON.stringify(result)).toMatchObject(onStore()
+      ? { state: "blocked", nextAction: "retry", reason: "base-reconcile-required", payload: { plan: { rule: "base-currentness-required" } },
+        remedy: { argv: ["arc", "base", "merge", "--expected-base", base, "--expected-head", head] } }
+      : { state: "invalidated", reason: "drift-reconcile" });
+    if (onStore()) expect(await takeContinuation(fixture, result)).toMatchObject({ state: "merged" });
+  }, 60_000);
+
+  it("puts the lock back on a check that lifting it restarted, and lands on the same handle by the way out it names", async () => {
+    const fixture = await publishedAtLanding({ mergeLock: "draft" });
+    await arrange(fixture, "draft", "true");
+    const env = { ...fixture.env, ARC_TEST_REQUIRED_CHECK: "1" };
+    const ready = await runCheckpoint(fixture, env);
+    expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready" });
+    const handle = (ready["payload"] as { checkpointHandle: string }).checkpointHandle;
+    await arrange(fixture, "on-ready", JSON.stringify({ "merge-state": "blocked", "check-bucket": "pending" }));
+
+    const waiting = await runMerge(fixture, handle, env);
+    expect(waiting, JSON.stringify(waiting)).toMatchObject({ state: "awaiting-checks", nextAction: "retry", reason: "checks-pending",
+      detail: expect.stringContaining("mark the pull request ready on GitHub"), payload: { verdict: "held", checks: [{ name: "CI", state: "pending" }] } });
+    expect(await hostState(fixture, "draft")).toBe("true");
+    expect(await hostState(fixture, "merged-sha")).toBe("");
+
+    for (const file of ["draft", "merge-state", "check-bucket"]) await arrange(fixture, file, "");
+    const { argv } = (waiting["payload"] as { retry: { argv: string[] } }).retry;
+    const landed = await runArc(withResultJson(argv.slice(1)), fixture.repository, { env });
+    expect(JSON.parse(landed.stdout), landed.stderr).toMatchObject({ state: "merged" });
+  }, 60_000);
+
+  it("puts the lock back on a pull request retargeted as it came off, and ends the approval", async () => {
+    const fixture = await publishedAtLanding({ mergeLock: "draft" });
+    await arrange(fixture, "draft", "true");
+    const handle = await mintHandle(fixture);
+    await arrange(fixture, "on-ready", JSON.stringify({ "base-ref": "release" }));
+    const ended = await runMerge(fixture, handle);
+    expect(ended, JSON.stringify(ended)).toMatchObject({ state: "invalidated", nextAction: "checkpoint", reason: "head-mismatch",
+      coordinates: { approvedTarget: { baseRef: "main" }, observedTarget: { baseRef: "release" } },
+      approvalAskedAgain: { value: 1, changed: ["target"] } });
+    expect(await hostState(fixture, "draft")).toBe("true");
+    expect(await hostState(fixture, "merged-sha")).toBe("");
   }, 60_000);
 });
 
