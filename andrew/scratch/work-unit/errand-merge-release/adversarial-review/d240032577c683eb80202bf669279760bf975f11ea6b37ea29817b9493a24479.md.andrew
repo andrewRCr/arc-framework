@@ -1,0 +1,104 @@
+# Brief: a cut-list read of a design draft
+
+Advisor: none. Do the work yourself; do not delegate. This is read-only work: write no file anywhere, run no `arc`
+or `npx arc` command, no build and no test suite. Your final message is the report.
+
+## Goal
+
+A design draft is about to get a formal independent review. Before it does, read the draft and return two lists:
+
+1. **A cut list.** The sentences that state what existing code or another document does or says and that no
+   decision in the draft needs.
+2. **A consistency list.** The absolute claims that do not hold, and the pairs of rules that give different next
+   steps for one state.
+
+This is not a general hunt for faults and you are not asked for a verdict on the draft. Earlier review rounds
+found most of their faults in sentences that describe today's code or restate a rule that lives elsewhere, usually
+at an absolute word. This read looks for what is left of that kind, so it can be removed before the review.
+
+## Where to work
+
+Work in this directory, a disposable clone of the repository at the base branch's tip (`e0cb08e9fc`):
+
+`/home/andrew/dev/agents/arc-framework/runs/errand-merge-release/review-clone`
+
+- The draft: `.arc/active/current/draft-errand-merge-release.md` (403 lines). Read it whole, first.
+- Its upstream documents, in `review-inputs/`: `spec-autonomy-levels.md` (long; read the parts the draft cites, and
+  § Authority and trust), `cohort-approval-flow-refinement.md`, `draft-merge-approval-carry.md`,
+  `draft-merge-confirmation.md`, `inbound-merge-approval-carry.md`, `INBOX.PROJECT.md`.
+- The rule for what a draft holds: `.arc/system/workflows/arc/draft-design.md`, § What a draft holds. Read it
+  before you judge any sentence. In short: a draft keeps a detail only if a decision in it would change were the
+  detail different. A decision is a choice someone would approve or could object to: what the work does or
+  promises, who may do what, what is in scope, which approach it takes, what cost or limit it accepts, how success
+  is judged, or which unit owns something. How code carries a choice out belongs to the next stage (the spec), and
+  a detail worth keeping for that stage's author goes under `## For the spec`, one line each. Each rule is stated
+  once and pointed to from elsewhere.
+- The grounding rule: `.arc/system/methods/source-grounding.md`. A claim about what shipped code does names the
+  code, and the claim must hold in that code.
+- The code is under `packages/arc-framework/src/`. Methods, workflows, strategies and ADRs the draft cites are
+  under `.arc/system/` and `.arc/reference/`.
+
+Read nothing under `.arc/user/`, and no file named `notes-*.md`.
+
+## What is in scope
+
+The draft's design sections: `## The merge given ahead`, `## The decision record`, `## Scope Boundary (Won't Do)`,
+`## Inbound dispositions`, and `## For the spec` (for that last section, only check that each line names
+something a spec author needs and decides nothing).
+
+Out of scope: `Purpose`, `## Problem / Motivation` and `## Success Signal`. They are the project owner's own text.
+Read them for context and report nothing against them. `## Planning Continuity` is bookkeeping: skip it.
+
+## Question 1: the cut list
+
+Go through the design sections sentence by sentence. For every sentence or clause that either
+
+- (a) states what today's code, a method, a workflow, an ADR or another unit's spec does or says, or
+- (b) restates a rule whose home is elsewhere: another document, or another paragraph of this draft,
+
+answer: **would any decision in this draft change if the sentence were deleted?**
+
+- **No:** recommend `cut`, or `move` (to one line under For the spec) if the spec's author would need it.
+- **Yes:** name the decision, then verify the claim. Read the code or document it names and say whether the claim
+  holds exactly as worded, including at its absolute words. If it fails at an edge, say where, with the file and
+  symbol, and recommend `narrow` (name the word or clause to drop) or `cut`.
+
+Verify only what stays. Do not spend time verifying a sentence you recommend cutting.
+
+## Question 2: the consistency list
+
+- **Absolute claims.** List every absolute or closed-list claim in the design sections: "every", "only", "never",
+  "no other", "the whole list", "nothing", and every stated count ("three asks", "four things", "two limits"). For
+  each, look for a counterexample, first in the draft's own other rules and then in the code or documents it
+  cites. Report the claims where you found one, and the claims that are stronger than any decision needs.
+- **Rules on one state.** The draft has several groups of rules that can bear on the same situation: which asks
+  give a word, what ends a word, the conditions for an unattended merge, the halts and the asks, the stated limits,
+  and the settings. Work through the states a merge on a word can be in and check that these rules give one next
+  step for each. Report each state where two rules give different steps, or where no rule gives one.
+
+## The bar for a recommendation
+
+Every recommendation is one of: `keep`, `cut`, `narrow`, `move`, or `decision gap`.
+
+- The remedy for a sentence that is wrong at an edge is to cut it or narrow it. Never propose a new clause, a new
+  case, or a new mechanism to make it right.
+- A `decision gap` is a state the rules leave open or contradict, where the answer is a real choice. Put it as a
+  question with the options. Do not answer it.
+- Rate each item's trigger: `normal use`, `unusual`, or `contrived`. A contrived edge that changes no decision is
+  worth a `cut` of the sentence it faults, and nothing more.
+
+## Report
+
+Return, in this order:
+
+1. **Cut list**: a table, one row per sentence you recommend changing. Columns: where (section and bullet title,
+   with the line number), the sentence's first eight or so words, its kind (code / restated rule), the decision
+   that rests on it or `none`, what you verified (file and symbol, holds or fails and where), the recommendation.
+2. **Consistency list**: the same shape, for absolute claims and for rule pairs, with the counterexample or the
+   state.
+3. **Decision gaps**: each as one question with its options and its trigger rating.
+4. **Kept and verified**: a compact list of the code and document claims you checked at source and found to hold as
+   worded.
+5. **Not checked**: what you did not get to.
+
+Keep the report under about 250 lines. Lead with the rows whose trigger is normal use.
