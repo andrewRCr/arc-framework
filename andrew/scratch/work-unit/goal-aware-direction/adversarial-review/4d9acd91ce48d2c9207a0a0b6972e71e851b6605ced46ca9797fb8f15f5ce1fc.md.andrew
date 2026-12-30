@@ -1,0 +1,99 @@
+findings:
+  - id: F1
+    title: A failed direction publish can block the next archive
+    severity: critical
+    locus: "Current specification § D6.2, second publication and retry"
+    evidence: "../.arc/active/current/spec-goal-aware-direction.md:671–686 moves the removal behind the first push and makes the second push's failure a warning. ../packages/arc-framework/src/lib/work-unit/verbs/archive-store.ts:51–52,100–112,165–184 calls an unscoped store.push first on both new and resumed archives. ../packages/arc-framework/src/lib/store/ref/push-listing.ts:54–75 includes every publishable difference, and ../packages/arc-framework/src/lib/git/push.ts:63–70 sends multiple changes atomically."
+    rationale: "If a receiver rejects direction, an archive can succeed with its automatic removal still unpublished. The next archive in that clone puts its landing and the rejected direction tip in one atomic push. The receiver can then block the landing too. Define how archive publication proceeds past pending direction changes while preserving genuine multi-ref batches. Test a rejected cleanup followed by another archive."
+    fails: "Closure for prior F9 and new failure. Goal 5 and criterion 8 still fail across successive archives."
+
+  - id: F2
+    title: Closeout can remove an entry after a named unit's standing changes
+    severity: major
+    locus: "Current specification § D6.1–D6.2, evidence for delivery"
+    evidence: "../.arc/active/current/spec-goal-aware-direction.md:657–674 retries on document changes and takes unit state from prepareStoredCloseout. ../packages/arc-framework/src/lib/work-unit/verbs/archive-store.ts:117–129 reads that inventory separately. ../packages/arc-framework/src/lib/store/creation-admission.ts:26–40 allows reuse of a completed design unit's current slug, and ../packages/arc-framework/src/lib/store/lifecycle-standing.ts:47–58 selects the new live holder."
+    rationale: "A is landing and its entry also names shipped B. If another session creates a new B after closeout lists the units but before removal is admitted, the document and old B can both be unchanged. The removal can go through even though B now names open work under D1.4. Bind the name-resolution evidence to removal and say when to reacquire it, or state the race as a limit."
+    fails: "Closure for prior F3 and propagation of the checked-write premise and criterion 3."
+
+  - id: F3
+    title: Shared items in a merge gap can impose cyclic precedence
+    severity: major
+    locus: "Current specification § D2.2, step 4"
+    evidence: "../.arc/active/current/spec-goal-aware-direction.md:260–270 preserves shared barriers and sends the smaller ID first when two shared items disagree. merge-boundaries.mjs merges CAB and BCA using an older base without A, B or C, with A < B < C. Both copies put C before A. Pairwise ID precedence puts A before B and B before C. ../review-input/figures/rules.mjs:21–26 compares the two blocked heads and emits BCA."
+    rationale: "This occurs when three items were added before two copies parted, the merge has a base predating those additions, and both copies reorder the items. The prose permits a pairwise reading with no valid result. Specify which constraints the algorithm applies at a blocked head and test the counterexample."
+    fails: "Behavioral grounding and completeness. The prototype applies a narrower rule than the written procedure."
+
+  - id: F4
+    title: Competing entry moves can erase an outcome the restoration rule keeps
+    severity: major
+    locus: "Current specification § D2.1–D2.2, outcome restoration"
+    evidence: "../.arc/active/current/spec-goal-aware-direction.md:249–252 restores a deleted outcome if the other copy put an entry under it. Lines 282–284 pick the smaller ID when both copies changed the entry's home. In merge-boundaries.mjs, one copy deletes outcome 02 and moves X from 03 to 01. The other moves X from 03 to 02. ../review-input/figures/rules.mjs:34–42 puts X in 01 and drops 02 because it tests restoration against the winning home."
+    rationale: "Two people can redirect the same entry while one removes a now-empty outcome. The written rule retains 02 and its authored fields as an empty outcome, while the prototype deletes it. Define whether restoration uses the input placements or the final placements, and test that result."
+    fails: "Closure for prior F16, behavioral grounding and completeness of outcome restoration."
+
+  - id: F5
+    title: An agreed adjacent swap follows conflicting confirmation rules
+    severity: minor
+    locus: "Current specification § D2.2, touching moves, and § D2.3, rules 1 and 5"
+    evidence: "../.arc/active/current/spec-goal-aware-direction.md:286–289 says touching moves mark the order. Lines 303–311 exempt the same resulting order from that trigger. In merge-boundaries.mjs, moving A after B in one copy and B before A in the other produces BA in both. The prototype keeps BA and the later date."
+    rationale: "Two people can make the same adjacent swap by moving different entries. An implementation following D2.2 asks again, while one following D2.3 keeps the confirmation. State whether an agreed order is exempt from the touching-moves rule."
+    fails: "Closure for prior F17 and propagation between the order and confirmation rules."
+
+  - id: F6
+    title: A duplicate removal cannot follow the new reason-only remedy
+    severity: major
+    locus: "Current specification § D5.3, refusing direction as the kept list"
+    evidence: "../.arc/active/current/spec-goal-aware-direction.md:598–603 tells the caller to name the direction entry in the reason. ../packages/arc-framework/src/lib/inbox/remove.ts:27–36 requires --kept and --kept-version for duplicate removals. ../.arc/active/in-flight/design-units/shared-inbox-model/spec-shared-inbox-model.md § D1.7 makes that requirement part of the inherited command contract."
+    rationale: "A caller removing an inbox duplicate covered by a direction entry follows the remedy and retries with the entry named in the reason. The inherited validator refuses that request before it reaches the list check. Specify a supported removal request and test the retry through the command and the older removal reader."
+    fails: "Closure for prior F4, propagation into the removal validator, and Recovery-complete refusals."
+
+  - id: F7
+    title: A readable split map cannot identify every original recipient safely
+    severity: major
+    locus: "Current specification § D5.6, exact repair for a retired origin, and criterion 12"
+    evidence: "../.arc/active/current/spec-goal-aware-direction.md:625–639 permits an exact repair based on the historical map. ../packages/arc-framework/src/lib/decompose/cut-map-authoring.ts:46–49 records existing targets as slugs, with a locator for draft blocks. ../packages/arc-framework/src/lib/store/kinds/cut-map/schema.ts:36–50 restricts work-unit birth bindings to new members. checkDecomposeHomes resolves existing recipients at execution, and destinationReferences omits them from successors."
+    rationale: "A split sends work into existing C's draft. C later ships and a new unit takes its slug. Someone checks a missed split, and the readable map still says C. That name would now point the repaired entry at the new unit. Require evidence of the recipient's generation and its valid current name, or withhold the exact repair when that evidence is missing."
+    fails: "Closure for prior F7, behavioral grounding and completeness of the automatic repair boundary."
+
+  - id: F8
+    title: A sibling refresh can still leave the syncing checkout's direction stale
+    severity: major
+    locus: "Current specification § D3.3, post-sync projection and its early exits"
+    evidence: "../.arc/active/current/spec-goal-aware-direction.md:372–383 places the tip comparison before the unchanged-token exit. ../packages/arc-framework/src/lib/store/projection/fan-out.ts:61–66,164–186 also exits earlier when the index header changed between observation and the target lease. syncAndNotify requests sync fan-out with no own writes, and settleUnmarkedOwnWrites only retries unmarked own writes at command end."
+    rationale: "While the syncing checkout waits to refresh, an ordinary sibling save can advance its projection token. That sibling is required to leave direction alone. The sync's earlier exit then leaves its direction file stale and schedules no retry. Cover this exit with an own-checkout recheck or specify how the pending projection is reported and resumed. Test that interleaving."
+    fails: "Closure for prior F20 and completeness across the post-sync refresh paths."
+
+  - id: F9
+    title: The history reader lacks the inputs for replaying a stale-save merge
+    severity: major
+    locus: "Current specification § D7.2, a version made from two copies"
+    evidence: "../.arc/active/current/spec-goal-aware-direction.md:755–767 compares a two-copy version to the merge rule's result from its inputs and base. ../packages/arc-framework/src/lib/store/ref/write-merge.ts:36–48 passes merged content and conflicts onward. ../packages/arc-framework/src/lib/store/ref/write-commits.ts:35–45,57–63 records the previous tip as the content commit's only parent. prepareSyncMerge records both parents for a diverged sync."
+    rationale: "When someone saves a stale projected file after a sibling changed the order, ARC can choose an order from both copies, but the unmerged file is never recorded as a parent. Adding parent IDs to history cannot reconstruct that input or the base chosen for it. Specify what history reports for a stale save, or retain the inputs that replay requires."
+    fails: "Closure for prior F15 and behavioral grounding of change attribution in criterion 16."
+
+  - id: F10
+    title: The second archive push adds history-dependent work outside the stated exceptions
+    severity: major
+    locus: "Current specification § Cost and success criterion 17"
+    evidence: "../.arc/active/current/spec-goal-aware-direction.md:896–934 acknowledges a second push but excepts ref listing at a document write and the documents' own history. ../packages/arc-framework/src/lib/store/ref/push.ts:104–135,227–233 repeats pull and publication planning. readPushListing lists the whole local state namespace, and mergeCapturedRefState captures and reconciles state again. ../packages/arc-framework/src/lib/store/ref/write-archive.ts:85 leaves a retained ref per archived unit."
+    rationale: "Every landing that clears a direction entry can run an extra store-wide publication even with one entry and constant direction history. Its input grows as finished work leaves refs behind. Bound the extra pass or account for it explicitly in the cost exception and criterion. Measure processed refs or records at both sizes, since equal Git process counts can miss the growth."
+    fails: "New failure, behavioral grounding and propagation under Engineering Standards § Cost at scale."
+
+  - id: F11
+    title: The stale-base search batches commits rather than emitted versions
+    severity: minor
+    locus: "Current specification § What this builds on, item 4, and § Cost"
+    evidence: "The origin/main version of ../packages/arc-framework/src/lib/store/ref/history.ts, read with git show, at lines 81–95 and 105–122 batches eight path-history commits initially, includes applicable parent snapshots, and then filters to emitted record versions. On origin/main, mergeRefMutation and readHistoricalBaseContent both pass bounded endpoints."
+    rationale: "A stale save or refresh across merge commits can read a different number of snapshots from the number of versions it returns. The doubling bound holds in substance. Describe the batch unit accurately at both sites."
+    fails: "Closure for prior F21 and behavioral grounding of the stated read bound."
+
+withstood:
+  - "The original surviving-edit and concurrent-addition confirmation failures closed in the focused prototype cases. The agreed common order survives the restored entry, and confirming the old order leaves the unseen addition unconfirmed."
+  - "The supplied two-move scripts reproduced 98.68% retention against 0.13% for the existing rule. Both moves held in all 155,480 sampled cases with an unmoved item between them. Short whole-document and confirmation runs also exercised right, older and missing bases."
+  - "The closeout listing is acquired after the primary publication step on both a fresh and resumed archive. This closes the original use of the pre-archive inventory."
+  - "The pending older-sibling limit reaches the compatibility table, tests and storage-coupling register. The rollback route names the regenerable projection index. The personal publication prerequisite and parity test cover first publication, later sync and remote moves."
+  - "The clone has no refs/arc/* store. The older-build store probes, ref-list timing and historical store figures could not be independently repeated here."
+
+verdict: "Andrew, several fixes hold, but the fold still leaves archive isolation, merge precedence, recovery and projection gaps. Source-grounding scope fold, runner independent, no session files loaded."
+
+Findings: 1 critical, 8 major, 2 minor
