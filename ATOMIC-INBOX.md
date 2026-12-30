@@ -4598,3 +4598,24 @@ developers chase a failure ARC didn't cause and `main`'s nightly turns red.
   the line, since the race itself can't be made to order.
 
 - _Captured during:_ `host-policy-evidence`, the platform run at the close of Phase 5
+
+### `[ ]` **Tell a caller to leave out the launch when a pending local review is prepared again**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `e4a75691`
+
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+
+Someone rerunning a local review follows ARC's own advice to prepare it again, and ARC refuses the second launch instead of
+returning the pending review.
+
+- _Observation:_ Three messages in `runtime/local-attest-disclosure.ts` (the rerun advice for the same kind of evaluator,
+  the one for missing answers, and the one for an author's run) and one sentence in `code-review.md` § Local operation say
+  that `arc review local prepare`, called again, returns the pending review. That holds only where the request leaves out
+  its `launch`. Every first review of a design unit or an Errand sends one, and sending it again is refused because the
+  pending review holds the lane. The caller can then only cancel a review that could have been rerun. Reproduced through
+  the built CLI on an Errand: the same request was refused, and without its launch it returned the same review.
+- _Approach:_ say in all four places to send the same request without its launch. Cover one of the messages end to end:
+  start a review with a launch, meet the refusal, follow it, and get the same review back.
+- _Captured during:_ the first review of `review-result-target`
