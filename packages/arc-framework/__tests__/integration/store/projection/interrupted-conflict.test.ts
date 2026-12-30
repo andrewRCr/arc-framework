@@ -1,8 +1,9 @@
 /** a conflict stays open, and is drawn, when a command stops before the file that would show it is in place */
-import { chmod, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
+import { asideFolderOf } from "../../../../src/lib/store/projection/aside.js";
 import { projectionCommand } from "../../../helpers/store/projection/command.js";
 import { createFanOutFixture } from "../../../helpers/store/projection/fan-out-fixture.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
@@ -190,6 +191,20 @@ describe.each(["Markdown file", "attachment", "archived Markdown file", "archive
     expect(await h.entry()).toMatchObject({ pending: false, markers: null });
   });
 
+  it.each(["a link to it", "a regular file", "a regular file above it"])("is drawn though %s took the place of the folder where the new version waits", async standsIn => {
+    const h = await conflictedFile(kind), aside = join(h.input.checkout, asideFolderOf(h.path)), elsewhere = join(h.input.checkout, "elsewhere");
+    const folder = standsIn === "a regular file above it" ? dirname(aside) : aside;
+    await h.stop("afterRecheck"); await h.edit(EDITED);
+    await rename(folder, elsewhere);
+    if (standsIn === "a link to it") await symlink(elsewhere, folder, "junction"); else await writeFile(folder, "not a folder\n");
+    // a file there also stops a command that has a version to lay in that folder
+    await startProjection(h.input).then(() => endProjection(h.input), (error: NodeJS.ErrnoException) => { expect(error.code).toMatch(/EEXIST|ENOTDIR/u); });
+    expect(await h.stored()).toMatchObject({ conflicts: [expect.anything()] });
+    await rm(folder);
+    await h.command(); await h.command();
+    await h.expectDrawn(EDITED);
+  });
+
   it.each(["the aside folder", "the file's own folder"])("is drawn after a command that ran without the ignore rule for %s", async which => {
     const h = await conflictedFile(kind), exclude = join(h.input.checkout, ".git/info/exclude"), rules = await readFile(exclude, "utf8");
     await h.stop("afterRecheck"); await h.edit(EDITED);
@@ -305,4 +320,69 @@ it("is drawn in a sibling checkout by a command run in another one", async () =>
   await endProjection(h.input);
   expect(success(await h.h.store.read({ reference }))).toMatchObject({ content: STORED, conflicts: [expect.anything()] });
   expect(await h.file()).toContain("incoming side");
+});
+
+describe.each(["Markdown file", "attachment"] as const)("a save that replaces a drawn %s and keeps its markers", kind => {
+  const change = async (h: Awaited<ReturnType<typeof conflictedFile>>, edit: (drawn: string) => string) => {
+    await writeFile(join(h.input.checkout, "editor.tmp"), edit(await readFile(h.file, "utf8")));
+    await rename(join(h.input.checkout, "editor.tmp"), h.file);
+  };
+  const addLine = (h: Awaited<ReturnType<typeof conflictedFile>>) => change(h, drawn => `${drawn}an edit\n`);
+
+  it("leaves the conflict open and the markers out of the record after a stop before the staged file was deleted", async () => {
+    const h = await conflictedFile(kind);
+    await h.stopBeforeDeletingStaged(); await addLine(h);
+    await h.command(); await h.command();
+    await h.expectDrawn(EDITED);
+  });
+
+  it.each([["opening line", /^<{7}.*\n/mu], ["opening line and separator", /^(?:<{7}.*|={7})\n/gmu], ["opening and closing lines", /^[<>]{7}.*\n/gmu]] as const)(
+    "leaves the conflict open and the rest of its markers out of the record where the save removed their %s", async (_, removed) => {
+      const h = await conflictedFile(kind);
+      await h.stopBeforeDeletingStaged(); await change(h, drawn => drawn.replace(removed, ""));
+      await h.command(); await h.command();
+      const { content, conflicts } = await h.stored();
+      expect(conflicts).toEqual([expect.anything()]);
+      expect(content).not.toMatch(/^(?:<{7}|={7}|>{7})/mu);
+    });
+
+  it.each(["in place", "over it"])("leaves the conflict open and the markers out of the record where a link hides the file from a command and the save was %s", async how => {
+    const h = await conflictedFile(kind), folder = dirname(h.file), elsewhere = join(h.input.checkout, "elsewhere");
+    await h.stopBeforeDeletingStaged();
+    if (how === "over it") await addLine(h);
+    else { await chmod(h.file, 0o644); await writeFile(h.file, `${await readFile(h.file, "utf8")}an edit\n`); }
+    await rename(folder, elsewhere); await symlink(elsewhere, folder, "junction");
+    await startProjection(h.input); await endProjection(h.input);
+    await rm(folder); await rename(elsewhere, folder);
+    await h.command(); await h.command();
+    await h.expectDrawn(EDITED);
+  });
+
+  it("leaves the markers out of the record where a regular file hides whether a later version waits", async () => {
+    const h = await conflictedFile(kind), folder = join(h.input.checkout, asideFolderOf(h.path)), exclude = join(h.input.checkout, ".git/info/exclude");
+    const rules = await readFile(exclude, "utf8");
+    await h.command();
+    const { reference, version } = await h.stored();
+    success(await h.input.store.write({ action: "put", reference, expected: version, content: `${STORED}a later line\n`, provenance: { verb: "save", lifecycleAction: "save" } }));
+    await writeFile(exclude, rules.replace(`.arc/${h.path.split("/")[1]}/\n`, ""));
+    await startProjection(h.input); await endProjection(h.input);
+    await writeFile(exclude, rules);
+    expect(await h.entry()).toMatchObject({ pending: true, copies: [], markers: { sets: [expect.anything()] } });
+    await addLine(h); await mkdir(dirname(folder), { recursive: true }); await writeFile(folder, "not a folder\n");
+    await startProjection(h.input).then(() => endProjection(h.input), (error: NodeJS.ErrnoException) => { expect(error.code).toMatch(/EEXIST|ENOTDIR/u); });
+    await rm(folder);
+    await h.command(); await h.command();
+    expect((await h.stored()).content).toBe(`${STORED}a later line\n`);
+  });
+});
+
+it("starts though a regular file stands where a waiting file's copies would go", async () => {
+  const h = await conflictedFile("Markdown file"), folder = join(h.input.checkout, asideFolderOf(h.path)), exclude = join(h.input.checkout, ".git/info/exclude");
+  const rules = await readFile(exclude, "utf8");
+  await writeFile(exclude, rules.replace(`.arc/${h.path.split("/")[1]}/\n`, ""));
+  await startProjection(h.input); await endProjection(h.input);
+  await rm(folder, { recursive: true, force: true }); await mkdir(dirname(folder), { recursive: true }); await writeFile(folder, "not a folder\n");
+  await writeFile(join(h.input.checkout, "editor.tmp"), await readFile(h.file)); await rename(join(h.input.checkout, "editor.tmp"), h.file);
+  expect(await h.entry()).toMatchObject({ pending: true });
+  await h.command();
 });

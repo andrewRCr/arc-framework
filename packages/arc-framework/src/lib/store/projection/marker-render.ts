@@ -17,6 +17,11 @@ export interface MarkerRenderer {
   renderLines(conflict: ConflictMarkerInput, origin: MarkerOrigin): readonly string[];
 }
 
+/** the end of a set's opening line, which names the conflict it shows */
+export function markerSource(origin: MarkerOrigin): string {
+  return `[arc-conflict: ${origin.shows === "checkout" ? "checkout" : JSON.stringify(formatConflictToken(origin.conflict))}]`;
+}
+
 /** Choose the file's marker length from its whole content and every preserved side. */
 export function createMarkerRenderer(contents: readonly string[]): MarkerRenderer {
   let longest = 0;
@@ -25,8 +30,7 @@ export function createMarkerRenderer(contents: readonly string[]): MarkerRendere
   }
   const length = longest === 0 ? 7 : longest + 4;
   const render = (conflict: StoredMarkerSides, origin: MarkerOrigin): string => {
-    const source = origin.shows === "checkout" ? "checkout" : JSON.stringify(formatConflictToken(origin.conflict));
-    return `${"<".repeat(length)} ${label(conflict.current.label)} [arc-conflict: ${source}]\n`
+    return `${"<".repeat(length)} ${label(conflict.current.label)} ${markerSource(origin)}\n`
       + (length === 7 ? "" : `${RESOLVE_BY_HAND_LINE}\n`)
       + renderStoredSide(conflict, "current") + `${"=".repeat(length)}\n`
       + renderStoredSide(conflict, "incoming") + `${">".repeat(length)} ${label(conflict.incoming.label)}\n`;

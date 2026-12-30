@@ -359,11 +359,13 @@ independently of the displaced file's rendering snapshot.
 A stop after a swap's first write can leave an entry describing a version its path never showed. Each command that takes
 up an index gives such an entry back the rendering its aside record kept, before anything reads or deletes a file, so a
 conflict nobody has seen stays open and is drawn. The start, a held refresh, and a checkout's removal save the result at
-once, and the check before a removal only reads it. The path shows the new version where it holds the staged file's
-identity. Otherwise it never did where that staged file still waits, or where the swap made no copy and the path holds
-what the swap was to move. Nothing is read through a link. A save that replaces a file already drawn can leave the same
-evidence when the command stopped before its cleanup, and the conflict is then shown once more. Without the evidence the
-entry stays as recorded.
+once, and the check before a removal only reads it. The path showed the new version where it holds the staged file's
+identity, or any marker line that only the new version draws, which would otherwise be saved as content. It never did
+where that staged file still waits, where a link or a regular file in place of its folder hides whether it waits, or
+where the swap made no copy and the path holds what the swap was to move. A save that replaces a file already drawn and
+removes its markers can leave the same evidence when the command stopped before its cleanup, and the conflict is then
+shown once more. A file behind a link is not read: its entry and its staged file are kept as they are until the link is
+gone. Without the evidence the entry stays as recorded.
 
 `aside-moves.ts` makes a swap's two moves, the rename into the aside folder and the link onto the path, inside the
 bounded retry, since a reader holding the file without sharing delete access refuses them for a moment on Windows. Each
@@ -417,10 +419,10 @@ replace guard also leaves a directory at the projected path in place, pending wi
 absent and has not moved on is linked back, the file pending, and every other copy is settled as `aside-copies.ts`
 states. A copy the index lists as withheld is left. One the index does not record, as a stop between a swap back's move
 and its index write leaves, is deleted where it equals its base, its stamp set aside, and otherwise kept and reported.
-Staged files are deleted and the reference stamp is left. With no usable index it takes nothing in: a regular-file copy
-whose path is absent is linked back, a symbolic link or a file equal to its base is deleted, and every other stays,
-returned for the rebuilt index to record as withheld. The sweep returns the replacements a swap back made, for the
-command's second check.
+Staged files are deleted, except one whose path is behind a link, and the reference stamp is left. With no usable index
+it takes nothing in: a regular-file copy whose path is absent is linked back, a symbolic link or a file equal to its
+base is deleted, and every other stays, returned for the rebuilt index to record as withheld. The sweep returns the
+replacements a swap back made, for the command's second check.
 
 `refresh.ts` brings a held index to a captured source state, at a command's start and in each fan-out visit.
 `refresh-plan.ts` reduces the store's changes since the index's state to paths, keeping pending entries and adding new
