@@ -760,14 +760,14 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29, "5.5.a's locating
   run"
 
-    - `.gitattributes` checks `packages/arc-framework/__tests__/helpers/time-limits.json` out with LF line endings,
-      since its byte-identical write meets a CRLF checkout under `* text=auto`.
-    - `location-fixtures.test.ts` and `rewrite-path.test.ts` move to the integration tier. A nested Vitest has Vite
-      run `net use` on Windows, which the unit tier's launch guard refuses; the unit allowlist only shrinks, and would
-      mark both files idle on Linux and macOS, where they launch nothing.
-    - The task runs after 5.5.b's derivation, so the files 5.5.a's run located stay as dispatched until it is written;
-      5.6's dispatch is the three files' hosted Windows evidence.
-    - Request `arc check increment`.
+    - `.gitattributes` checks `packages/arc-framework/__tests__/helpers/time-limits.json` out with LF line endings
+      (`text eol=lf`), so the table's byte-identical write meets the bytes a Windows checkout reads.
+    - `location-fixtures.test.ts` and `rewrite-path.test.ts` are now `integration/time-limit-location-fixtures.test.ts`
+      and `integration/time-limit-rewrite-path.test.ts`, where a test may start a process, as Vite's Windows `net use`
+      probe does. Each case names its class, and both tiers' hook default is `derived748183ms`, so every case and hook
+      keeps the limit 5.5 gave it.
+    - The move follows 5.5.b's write, so the files 5.5.a's run located stayed as dispatched; the three files' hosted
+      Windows evidence is 5.6's dispatch at this head.
 
 ### `[ ]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
