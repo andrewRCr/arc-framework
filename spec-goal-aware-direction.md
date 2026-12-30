@@ -129,9 +129,9 @@ it shows beside an entry.
 Neither exists until it is first written, by a command that adds an item or by saving a new file at that path. Nothing
 is migrated and no command creates an empty one. No command removes one either. A document with no item, because its
 last one left or because its file was saved without any, stays stored, and ARC shows it everywhere as one not written
-yet. A commitment that others rely on belongs in the project's document. The Errand queue stays the one ordered list of a
-person's Errands. When a design unit has one of these command names as its slug, the unit is reached by its UID, as one
-named `project` or `personal` is today (`resolveEntryList`).
+yet. A commitment that others rely on belongs in the project's document. The Errand queue stays the one ordered list of
+a person's Errands. When a design unit has one of these command names as its slug, the unit is reached by its UID, as
+one named `project` or `personal` is today (`resolveEntryList`).
 
 The project document is a shared editing surface: `readProjectionEditRights` treats it as it treats the project inbox. A
 personal document is editable by its owner alone.
@@ -710,8 +710,7 @@ A person writes these documents. ARC changes one by itself in three cases and no
   afterwards is expected. For a split, doubt is another open unit that also holds it, because the entry may mean that
   one, and ARC sees that in the listing the split already reads. For a rename, doubt is an old name that meant another
   unit, or may have. The rename already works that out for the other records that name the unit
-  (`readRenameResolution`). A resumed one works it out from the listing it reads, as if the unit still had its old name
-  (`readStoreRenameSubject`).
+  (`readRenameResolution`), and a resumed one asks it again.
 
 #### D6.2 — A landing removes a delivered entry
 
