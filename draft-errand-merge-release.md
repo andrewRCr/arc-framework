@@ -15,6 +15,8 @@
   and what it does not keep; what precedes switching it on.
 - **Open:** nothing in the design. `autonomy-levels` amends its spec to follow this draft (§ The merge given ahead,
   where the word lives), and how an entry states its type is settled with that unit before this unit's spec is reviewed.
+  Whether the second step takes this step's setting is that unit's to settle (§ The merge given ahead, what the second
+  step shares).
 - **Next:** the fresh review's first pass, then create-spec.
 
 ## Problem / Motivation
@@ -80,19 +82,20 @@ when that work reaches the second step, the step moves here as this unit's last 
   repeated approvals earns it (`cohort-approval-flow-refinement.md`).
 - **What ends it.** An ending in the log that the word does not list. The session writes an ending before every ask it
   shows about the Errand, from the first ask that offers the word: before an ask that offers it, and before any ask
-  where the log it has read holds an entry. It writes one too on the person's say, when they take the word back. A word
-  lists, by ID, every ending its writer had read when the ask that gave it was shown, that ask's own included, and the
-  merge goes by a word only while the log holds no other ending. An ending names no word. So an ask shown before a word
-  is written ends it from the start, an ask in another clone ends a word that clone has not read, and words given apart
-  in two clones end each other. The merge command writes no ending: a failed condition brings the merge ask (halts and
-  asks, below), whose own ending ends the word. A merge attempt ends nothing: every run of the merge command reads the
-  log first and checks every condition afresh, and a run that finds the merge already landed only closes the Errand
-  (`runErrandMerge`). Three cases are named. A commit or push that the project's settings hold for the person is a
-  release and no decision about the change (`strategy-integration`, § Where Integration Stops), so it writes no ending
-  and gives no word. A findings ask that also carries the ceiling choice (`code-review`, § Ceiling override) can give a
-  new word like any findings ask, and an accepted stop chosen there still fails the review condition. A fix committed
-  with no ask moves the head, so the unasked review rounds that `errand-review-release` builds for a granted Errand are
-  the second step's to settle.
+  where the log it has read holds an entry. A log that shows a grant takes none: no word counts there (three asks,
+  above), and `autonomy-levels` records every ask of that run itself (`spec-autonomy-levels.md`, D2.5). It writes one
+  too on the person's say, when they take the word back. A word lists, by ID, every ending its writer had read when the
+  ask that gave it was shown, that ask's own included, and the merge goes by a word only while the log holds no other
+  ending. An ending names no word. So an ask shown before a word is written ends it from the start, an ask in another
+  clone ends a word that clone has not read, and words given apart in two clones end each other. The merge command
+  writes no ending: a failed condition brings the merge ask (halts and asks, below), whose own ending ends the word. A
+  merge attempt ends nothing: every run of the merge command reads the log first and checks every condition afresh, and
+  a run that finds the merge already landed only closes the Errand (`runErrandMerge`). Three cases are named. A commit
+  or push that the project's settings hold for the person is a release and no decision about the change
+  (`strategy-integration`, § Where Integration Stops), so it writes no ending and gives no word. A findings ask that
+  also carries the ceiling choice (`code-review`, § Ceiling override) can give a new word like any findings ask, and an
+  accepted stop chosen there still fails the review condition. A fix committed with no ask moves the head, so the
+  unasked review rounds that `errand-review-release` builds for a granted Errand are the second step's to settle.
 - **No new word at any other ask.** Those are a base conflict resolved by hand, a direction on a host's review, a
   ceiling choice asked alone, and a question the session asks of its own. Giving the word there is cut. What is lost is
   that the merge is asked for after one of them, as today: five of the 70 replayed merges met such an ask after their
@@ -183,8 +186,10 @@ when that work reaches the second step, the step moves here as this unit's last 
   base branch, the merge method, the host's merge policy and the path and size settings are among them, each compared
   with what the person was shown: the word here, the queue's confirmation there. The conditions about the word itself
   are the first step's alone: its head and its endings, since a word given with a queue names no head and any stop ends
-  it for good (`spec-autonomy-levels.md`, D3.11); that the log shows no grant, since the second step runs only under
-  one; and this step's setting, since the second step is held through its grant.
+  it for good (`spec-autonomy-levels.md`, D3.11); and that the log shows no grant, since the second step runs only under
+  one. Whether the second step also takes this step's setting is `autonomy-levels`' to settle with its amendment. Its
+  grant holds it (D2.3), yet `autonomy.ceiling` allows grants by default (§ Rollout and compatibility), so a project
+  that never turned this step on could otherwise take a merge given with a queue.
 - **Turning it on, and stopping it.** A person stops a merge given ahead by taking the word back (what ends it, above).
   A project turns this step on with one setting in its tracked settings file (`arc-config.yml`, beside
   `merge.strategy`), and absent means off. The merge command reads that setting, and the path and size settings beside
@@ -192,10 +197,8 @@ when that work reaches the second step, the step moves here as this unit's last 
   checkout (`readConfigSettings`). So whoever may merge to the base branch decides them, a change to any of them holds
   for every clone once it lands, and no change loosens them for its own merge. While the step is off no word is offered
   or written, and a merge that reaches it takes its ask. Off is the default while the step is unproven, and it is looked
-  at again with the count of the first 30 merges (capture `41e9d70b`): `autonomy.ceiling` beside it allows grants by
-  default (`spec-autonomy-levels.md`, § Rollout and compatibility). The second step is held through its grant, which
-  releases nothing while it is suspended (`spec-autonomy-levels.md`, D2.3); this step has no grant, so the setting is
-  its hold.
+  at again with the count of the first 30 merges (capture `41e9d70b`). This step has no grant to suspend, so the setting
+  is its hold.
 - **Not built: a hold that needs no merge, and a switch of a person's own.** Turning the step off takes a merge to the
   base branch. What is lost: stopping every merge given ahead at once takes each person taking back their words, or the
   host's own controls on the base branch, which hold every merge. A person's own switch would add nothing, since giving
@@ -326,19 +329,20 @@ the step is switched on, a temporary choice that ends once the step is on.
 
 ## For the spec
 
-- the verbs that write a word and an ending, how a log entry states its type, how a word holds its list of endings, the
-  evidence held as a verdict with an ID or a count for each condition, inside the log's limit on an entry
-  (`spec-autonomy-levels.md`, D2.5), and what these writes add to the kind's row in the state-storage register
-  (`cohort-state-storage.md`);
+- the verbs that write a word and an ending; how a log entry states its type; how a word names the path and size
+  settings and holds its list of endings, and how the evidence is held as a verdict with an ID or a count for each
+  condition, each inside the log's limit of 2,000 characters on an entry (`spec-autonomy-levels.md`, D2.5), where a
+  digest of the settings is one way and a word that cannot fit is not written, so its merge takes the ask; and what
+  these writes add to the kind's row in the state-storage register (`cohort-state-storage.md`);
 - the parser of each entry type reaches the base branch before any build writes an entry of it;
 - how the merge command reads each look's settlement beside the closure (`reviewOutcomeIsSettled`), how it reads the
   review state from the store, and which fields of review's answer are the positive evidence (`creditedLook`,
   `codeBar`);
 - where the read that the base branch requires a check comes from (`readConfiguredContexts`), since a green result can
   come from the request's own runs where none is required (`projectPublishedHeadRuns`);
-- the names of the setting that turns the step on and of the path and size settings, how the merge command reads the
-  base branch's copy of them, and how the offer reads them and counts a change not yet committed, since
-  `resolveChangeStats` reads a committed range;
+- the names of the setting that turns the step on, one that could cover both steps, and of the path and size settings,
+  how the merge command reads the base branch's copy of them, and how the offer reads them and counts a change not yet
+  committed, since `resolveChangeStats` reads a committed range;
 - which reader lists the change's paths, since `readChangedPaths` reads without rename or copy detection and
   `change-facts.ts` keeps both ends of a copy;
 - how the change-gate ask is composed, and how each ask that can give the word says what it covers;
