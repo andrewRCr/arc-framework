@@ -2,3 +2,14 @@
 
 ## Queue
 
+### **Check that Errands start and close safely during a triage**
+
+- _Inbox:_ `project`
+- _Rank:_ `a0`
+- _Id:_ `fe214eaf`
+
+### **Check that project inbox reviews are keeping up**
+
+- _Inbox:_ `project`
+- _Rank:_ `a1`
+- _Id:_ `8708da93`
