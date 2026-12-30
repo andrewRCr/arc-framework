@@ -758,26 +758,24 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
           project, and the scorer read only the project's own, so such a trial would have counted as having no design.
 
     - `[ ]` **5.2.b Plan review on two more plans**
-        - Three trials of each of two versions on each plan, about 10 million tokens, on the rule as changed in 5.R.a.
-          The result shows where ARC's brief falls short of the line, as a lead for improving it (A1).
+        - All twelve trials were valid. Of 41 known faults ARC's brief found 2, 3 and 3 and one line 3, 2 and 3. Of 28 the
+          brief found 3 each time and the line 4, 3 and 3. The line objected to three accepted choices, the brief to none.
+        - It cost 19.7 million tokens, twice the estimate, which had taken the first plan's price for a review.
 
     - `[ ]` **5.2.c Read both against their rules**
-        - Neither run decides its rule (A1). The first batch is shown beside them as a lead, with the reading it had,
-          and so is the fact that ARC missed there in two of three design trials.
-        - For each known fault, list how many trials of each version found it, and whether the brief's text could
-          explain a miss.
-        - Then the person decides whether code review runs here (5.3).
+        - Neither run decides its rule (A1). The scores don't tell the brief from the line on either new plan, with the
+          objections counted or left out.
+        - The line found five faults more often than the brief, and the brief four more often than the line. Nothing in
+          the brief's text rules the five out. It reports far fewer other findings for the same tokens, which is the
+          lead: its long form for each finding may hold it back, and no trial has tried another.
+        - Code review does not run here (5.3).
 
 ### `[ ]` **5.3 Run code review on the three audited cases — D1.7, D6.6**
 
 - _Goal:_ Code review has a result of its own, read by case against keys that were frozen first.
 
-    - Held until 5.2.c is read (A1). Then the person decides whether it runs here, on the rule as changed in 5.R.a, or
-      goes to `workflow-eval-coverage` with its keys. If it goes, this task is deferred and says so.
-    - Three trials of each of two versions on each case, about 19 million tokens. It is the largest run, so the ask
-      gives the price of each case too.
-    - When the result turns on findings outside the keys, they are checked for truth first, by a reader who is not told
-      which review raised what.
+    - Deferred to `workflow-eval-coverage` with its keys (A1). The three cases hold 3, 7 and 8 known faults, too few to
+      tell two versions apart, and that work plans more. Until it runs, code review has only the first batch's trials.
 
 ### `[ ]` **5.4 Run the three rehearsed jobs and the resuming one — D1.2, D1.8, D1.9, D6.6**
 
@@ -823,7 +821,8 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - Many plan reviews record the repair and not the finding. Those are left out as having no text.
 
     - `[ ]` **5.5.d Whether a fresh reader can answer why something was done**
-        - Any model calls its file names wait for the person's yes.
+        - 18 of 20 reasons were found and cited. In the other two the reader gave another reason or a part of it, and it
+          never said that it could find none.
 
     - `[x]` **5.5.e What a planning fix check found, and whether the repair had caused it**
         - 143 of 164 checks found something critical or major, and in 129 a repair had caused at least one of them. A
