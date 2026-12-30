@@ -4580,6 +4580,11 @@ On Windows, `arc health` can report nearly every ARC file as modified when nobod
 
 - _Created:_ `2026-12-29`
 - _Id:_ `af566dea`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
+
+Tests that read a command's JSON fail now and then on macOS because bash printed a line of its own first, so
+developers chase a failure ARC didn't cause and `main`'s nightly turns red.
 
 - _Observation:_ On macOS, the interactive bash that `runArcAnchored` starts sometimes prints
   `bash: child setpgid (<pid> to <pid>): Operation not permitted` before the command's output. The helper's output
