@@ -17,13 +17,15 @@ import { waitForPushRetry } from "./push-backoff.js";
 import { withRefSyncDeadline, refSyncDeadlineExpired, RefSyncDeadlineError, refSyncDeadlineRemedy } from "./sync-deadline.js";
 import { pullRefStore } from "./pull.js";
 import { displayRemoteAddress } from "../remote-address.js";
-import { EffectiveTransportError, multiplePushAddresses, readRemoteTransports, resolveTransport } from "./effective-transport.js";
+import { EffectiveTransportError } from "./effective-transport.js";
 import { refTransportTargetFailure } from "./object-fault.js";
 import { refPushTarget } from "./fetch-target.js";
 import { recordPushTracking, RefPushTrackingDeadlineError, RefPushTrackingLockError } from "./push-tracking.js";
 import { capturePushListing, readPushHistoryRefs, pushListingIncludesTracking, type RefPushListing } from "./push-listing.js";
 import { excludeBrokenPushRefs, type RefPushExclusion } from "./push-exclusion.js";
 import { captureRefCarry, finishRefCarry, pushRefListingWithCarry, type RefCarryPublication } from "./push-carry.js";
+import { personalPushAddress, publicationDecision } from "./personal-publication.js";
+import { personalRefFamily } from "../personal-answer.js";
 import { captureComparisonWitness, sameComparisonSource, type ComparisonWitness } from "./comparison-witness.js";
 
 /** Reconcile first, then publish only a stable listing of this clone's changed refs. */
@@ -81,6 +83,7 @@ interface PushLoop {
   reconciled: Set<FamilyId>; pushed: Set<FamilyId>; retryCount: number; waitedMs: number; lastPushMs: number;
   states: PushResult["states"];
   refusals: RefPushExclusion["failures"];
+  personalHeld?: PushResult["personalHeld"];
   pending?: { designation: string; listing: RefPushListing; outcome: Extract<PushClassification, { status: "lost-race" | "by-state" }> };
 }
 
@@ -112,6 +115,7 @@ async function publicationAttemptFailure(context: RefBackendContext, bound: RefB
 
 async function publishRefAttempt(context: RefBackendContext, loop: PushLoop): Promise<StoreResult<PushResult> | "retry"> {
   const source = context.repository?.source ?? context;
+  loop.personalHeld = undefined;
   const resolved = await resolveRefDesignation(context), { designation } = resolved;
   if (resolved.states.some(({ status }) => status !== "move-unfinished") || resolved.pulls.length) return stoppedRefPublication(context, loop, resolved);
   const remote = designation.pushes[0];
@@ -127,21 +131,33 @@ async function publishRefAttempt(context: RefBackendContext, loop: PushLoop): Pr
   const failedPull = pulled.result.pulls.find((pull) => pull.status === "failed" && (pull.role === "state"
     || pull.failure.code === "unreachable" && pull.failure.cause === "timeout"));
   if (failedPull?.status === "failed") return failedStatePublication(context, result, failedPull.failure, loop);
-  const unsettled = settlePushRejection(loop, designation, merged);
-  if (unsettled) return failedStatePublication(context, result, pushOutcomeFailure(context, unsettled), loop);
+  if (loop.pending && !loop.pending.listing.changes.some(({ ref }) => ref.startsWith("refs/arc/user/"))) {
+    const unsettled = settlePushRejection(loop, designation, merged);
+    if (unsettled) return failedStatePublication(context, result, pushOutcomeFailure(context, unsettled), loop);
+  }
   context = await writeRefRepository(context);
-  const notices = pulled.result.pulls.filter((pull) => pull.remote === remote.name && pull.role === "state").flatMap(({ notices }) => notices);
+  return publishCapturedState(context, remote, designation, result, loop, merged, pulled.result.pulls);
+}
+
+async function publishCapturedState(context: RefBackendContext, remote: RefRemoteDesignation, designation: RefDesignation,
+  result: PushResult, loop: PushLoop, merged: ReadonlyMap<string, string>, pulls: PushResult["pulls"]): Promise<StoreResult<PushResult> | "retry"> {
+  const identity = await context.identity();
+  const notices = pulls.filter((pull) => pull.remote === remote.name && pull.role === "state").flatMap(({ notices }) => notices);
   const refused = notices.filter((notice) => notice.kind === "history-diverged");
   const blocked = new Set(notices.filter((notice) => notice.kind === "namespace-corrupt" || notice.kind === "end-pending" || notice.kind === "tracking-update-failed").map(({ ref }) => ref));
-  const captured = await capturePushListing(context, remote.name, await context.identity(), new Set(refused.map(({ ref }) => ref)), blocked);
+  const { listing: captured, held, address } = await capturePushListing(context, remote, identity, new Set(refused.map(({ ref }) => ref)), blocked);
+  if (held) result.personalHeld = loop.personalHeld = held;
+  const unsettled = settlePushRejection(loop, designation, merged);
+  if (unsettled) return failedStatePublication(context, result, pushOutcomeFailure(context, unsettled), loop);
   const divergence = refused.find((notice) => captured.changes.some(({ ref }) => ref === notice.ref));
   if (divergence?.kind === "history-diverged") return failedStatePublication(context, result, {
     code: "refused", class: "terminal", message: `Unpublished writes remain on ${divergence.ref}, whose remote history diverged.`,
     condition: divergence.condition, remedy: divergence.remedy,
   }, loop);
-  const excluded = await excludeBrokenPushRefs(context, captured, notices), listing = excluded.listing;
+  const excluded = await excludeBrokenPushRefs(context, captured, notices.filter(notice =>
+    !("ref" in notice && held?.families.some(family => family === personalRefFamily(notice.ref, identity))))), listing = excluded.listing;
   loop.refusals = excluded.failures;
-  const outcome = await publishCheckedListing(context, remote, designation, listing, merged, loop);
+  const outcome = await publishCheckedListing(context, remote, designation, listing, merged, loop, { address, held });
   result.destination = loop.destination;
   if (typeof outcome === "object" && "code" in outcome) {
     loop.refusals = [];
@@ -172,7 +188,8 @@ async function stoppedRefPublication(context: RefBackendContext, loop: PushLoop,
 function settlePushRejection(loop: PushLoop, designation: RefDesignation, incoming: ReadonlyMap<string, string>) {
   const pending = loop.pending;
   loop.pending = undefined;
-  const refusal = pending?.designation === JSON.stringify(designation)
+  const refusal = !pending?.listing.changes.some(({ ref }) => loop.personalHeld?.families.some(
+    family => family === personalRefFamily(ref, loop.personalHeld?.identity ?? null))) && pending?.designation === JSON.stringify(designation)
     && pending.listing.changes.every(({ ref }) => incoming.get(ref) === pending.listing.tracking.get(ref)) ? pending.outcome : null;
   if (pending && !refusal && loop.carry) loop.carry.unattributed = undefined;
   return refusal;
@@ -189,11 +206,15 @@ async function failedStatePublication(context: RefBackendContext, result: PushRe
 
 function unrefusedFamilies(identity: string | null, loop: PushLoop): FamilyId[] {
   const refused = new Set(loop.refusals.flatMap(({ families }) => families));
-  return statePushFamilies(identity).filter((family) => !refused.has(family));
+  return statePushFamilies(identity).filter((family) => !refused.has(family)
+    && !loop.personalHeld?.families.some(held => held === family));
 }
 
 function refusedStatePublishes(loop: PushLoop): PublishOutcome[] {
-  return loop.refusals.map((failure) => ({ status: "failed", ...failure, retryCount: loop.retryCount, waitedMs: loop.waitedMs }));
+  return loop.refusals.flatMap(({ families, failure }) => {
+    const remaining = families.filter(family => !loop.personalHeld?.families.some(held => held === family));
+    return remaining.length ? [{ status: "failed" as const, families: remaining, failure, retryCount: loop.retryCount, waitedMs: loop.waitedMs }] : [];
+  });
 }
 
 function pushOutcomeFailure(context: RefBackendContext, outcome: Exclude<PushClassification, { status: "ok" }>): StatePushFailure {
@@ -210,7 +231,7 @@ function pushOutcomeFailure(context: RefBackendContext, outcome: Exclude<PushCla
 }
 
 async function publishCheckedListing(context: RefBackendContext, remote: RefRemoteDesignation, designation: RefDesignation,
-  listing: RefPushListing, merged: ReadonlyMap<string, string>, loop: PushLoop):
+  listing: RefPushListing, merged: ReadonlyMap<string, string>, loop: PushLoop, personal: { address?: string; held?: PushResult["personalHeld"] }):
   Promise<PushClassification | "retry" | StatePushFailure> {
   const source = context.repository?.source ?? context;
   const stillDesignated = async () => JSON.stringify(await readRefDesignation(source)) === JSON.stringify(designation);
@@ -220,11 +241,8 @@ async function publishCheckedListing(context: RefBackendContext, remote: RefRemo
   };
   if (!await pushListingIncludesTracking(context, listing, merged)) return "retry";
   if (listing.changes.length === 0) return await stillDesignated() ? { status: "ok", message: "" } : "retry";
-  const owner = remote.repository === "backing" ? context : source;
-  const { pushUrls } = await resolveTransport(remote.name, "push", () => readRemoteTransports(owner, remote.name));
-  const addresses = [...new Set(pushUrls)], [address] = addresses;
-  if (addresses.length > 1) return multiplePushAddresses(remote.name, addresses, owner.repository?.gitDir);
-  if (!address) throw new EffectiveTransportError(remote.name, "push", "has no effective URL");
+  const address = personal.address ?? await personalPushAddress(context, remote);
+  if (typeof address !== "string") return address;
   const target = await designatedTarget();
   if (target === null) return "retry";
   // the pointer only adds a clause to the report, so a setting that can't be read doesn't hold back state
@@ -233,16 +251,18 @@ async function publishCheckedListing(context: RefBackendContext, remote: RefRemo
     ...pointer && pointer !== remote.url ? { backingPointer: displayRemoteAddress(pointer) } : {} };
   return publishListing(context, remote, target, listing, loop,
     async () => await pushListingIncludesTracking(context, listing, merged) && await designatedTarget() === target,
-    address, destination);
+    address, destination, personal.held?.reason);
 }
 
 async function publishListing(context: RefBackendContext, remote: RefRemoteDesignation, target: string, listing: RefPushListing, loop: PushLoop,
-  admitState: () => Promise<boolean>, address: string, destination: PushDestination): Promise<PushClassification | "retry"> {
+  admitState: () => Promise<boolean>, address: string, destination: PushDestination, heldReason?: NonNullable<PushResult["personalHeld"]>["reason"]): Promise<PushClassification | "retry"> {
   const families = new Map<string, FamilyId[]>();
   for (const change of listing.changes) families.set(change.ref,
     await refMovementFamilies(context, change.ref, listing.tracking.get(change.ref) ?? null, change.next));
   const changes = listing.changes.map((change) => /^refs\/arc\/(?:history\/)?(?:work|cohort)\//u.test(change.ref)
     ? { ...change, expected: listing.tracking.get(change.ref) ?? null } : change);
+  const identity = await context.identity();
+  const expected = heldReason ?? (changes.some(({ ref }) => personalRefFamily(ref, identity)) ? "publish" : undefined);
   let witness: ComparisonWitness | null = null;
   const admit = async () => {
     if (!await admitState()) return false;
@@ -251,7 +271,8 @@ async function publishListing(context: RefBackendContext, remote: RefRemoteDesig
     if (captured.source.pushUrls?.length !== 1 || captured.source.pushUrls[0] !== address) return false;
     if (witness && !sameComparisonSource(witness.source, captured.source)) return false;
     witness = captured;
-    return admitState();
+    if (!await admitState()) return false;
+    return identity === null || expected === undefined || (await publicationDecision(context, identity, address)).reason === expected;
   };
   const started = context.clock().getTime();
   const outcome = await pushRefListingWithCarry(context, remote.name, target, changes, loop.carry, admit);
@@ -277,7 +298,8 @@ async function pullPushBasis(context: RefBackendContext, remote: string, loop: P
 }
 
 async function exhaustedStatePublication(context: RefBackendContext, loop: PushLoop): Promise<StoreResult<PushResult>> {
-  const result: PushResult = { states: statePushStates(loop.states, await context.identity()), pulls: loop.pulls, publishes: [], destination: loop.destination };
+  const result: PushResult = { states: statePushStates(loop.states, await context.identity()), pulls: loop.pulls, publishes: [], destination: loop.destination,
+    ...loop.personalHeld ? { personalHeld: loop.personalHeld } : {} };
   return failedStatePublication(context, result, { code: "retries-exhausted", class: "recoverable",
     retryCount: loop.retryCount, waitedMs: loop.waitedMs,
     condition: "The push deadline expired between attempts; unpublished writes remain local.",
@@ -286,7 +308,8 @@ async function exhaustedStatePublication(context: RefBackendContext, loop: PushL
 
 async function failedPublicationAttempt(context: RefBackendContext, loop: PushLoop, failure?: StatePushFailure): Promise<StoreResult<PushResult>> {
   context = await readRefRepository(context);
-  const result: PushResult = { states: statePushStates(loop.states, await context.identity()), pulls: loop.pulls, publishes: [], destination: loop.destination };
+  const result: PushResult = { states: statePushStates(loop.states, await context.identity()), pulls: loop.pulls, publishes: [], destination: loop.destination,
+    ...loop.personalHeld ? { personalHeld: loop.personalHeld } : {} };
   return failedStatePublication(context, result, failure ?? pushOutcomeFailure(context, { status: "unreachable", cause: "timeout",
     message: "The push deadline expired while running Git; retry to reconcile any writes the receiver accepted." }), loop);
 }

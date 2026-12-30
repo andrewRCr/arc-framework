@@ -12,6 +12,7 @@ import { withFanOut } from "./projection/with-fan-out.js";
 import { createProjectionFanOutDependencies } from "./projection/fan-out-binding.js";
 import { recordComposedStoreCapability } from "./projection/process-state.js";
 import { composeRefStorePorts, findTrackedStateRefusal, IN_REPO_STORE_OVERRIDE, refusingStore, type TrackedStateRefusal } from "./selection.js";
+import type { PersonalMoveQuestion } from "./personal-move.js";
 
 /** Compose a checkout's default store through the backend selection, beneath the projection's fan-out.
  * @param ports - The caller's ports, which the selection uses as they are or composes into the ref backend's.
@@ -164,15 +165,15 @@ function readOperations({ stateOffBranch, batchedReads }: LazyStoreOptions, get:
 }
 
 /** Run an explicit migration against the ref backend, independently of operational backend selection. */
-export async function runStoreMigrate(ports: RefStorePorts, input: StoreMigrateInput = {}): Promise<StoreMigrateResult> {
+export async function runStoreMigrate(ports: RefStorePorts, input: StoreMigrateInput = {}, askPersonal?: PersonalMoveQuestion): Promise<StoreMigrateResult> {
   const { runRefBackendMigrate } = await import("./ref/backend.js");
-  return runRefBackendMigrate(ports, input);
+  return runRefBackendMigrate(ports, input, askPersonal);
 }
 
 /** Inspect or set ref-store roles, performing any layout move required by that setting. */
-export async function runStoreRemote(ports: RefStorePorts, input: StoreRemoteInput = {}): Promise<StoreRemoteResult> {
+export async function runStoreRemote(ports: RefStorePorts, input: StoreRemoteInput = {}, askPersonal?: PersonalMoveQuestion): Promise<StoreRemoteResult> {
   const { runRefBackendRemote } = await import("./ref/backend.js");
-  return runRefBackendRemote(ports, input);
+  return runRefBackendRemote(ports, input, askPersonal);
 }
 
 /** At a project's creation, designate its code remote as the state remote unless a remote already carries a role. */

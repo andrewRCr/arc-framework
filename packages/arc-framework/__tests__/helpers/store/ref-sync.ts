@@ -1,5 +1,6 @@
 /** Two independently configured ref stores sharing one real bare origin; a starting state built on them is copied per test. */
 
+import { readStoreGitDirectories } from "../../../src/lib/store/checkout-location.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,6 +14,7 @@ import { createRefStore } from "../../../src/lib/store/create.js";
 import { createDefaultStorePorts, createRefLockFactory } from "../../../src/lib/store/default-ports.js";
 import { createExecaRawGitExec } from "../../../src/lib/git/process-executor.js";
 import type { RefStorePorts } from "../../../src/lib/store/ports.js";
+import { seedPersonalAnswer } from "./personal-answer.js";
 import { createRefClock } from "./ref-clock.js";
 
 type RefSyncLayout = "default" | "separate";
@@ -45,7 +47,7 @@ async function buildRefSync(layout: RefSyncLayout): Promise<RefSyncFixture> {
   const cleanup = (): Promise<void> => removeGitBackedDir(root);
   try {
     await buildTopology(root, layout);
-    return attachRefSync(root, layout, cleanup);
+    return await attachRefSync(root, layout, cleanup);
   } catch (error) {
     await cleanup();
     throw error;
@@ -80,14 +82,16 @@ export async function prepareRefSyncFrom<F extends RefSyncFixture, T extends obj
   return async () => {
     const root = await copyPreparedRepository(template, syncShape(key));
     const cleanup = (): Promise<void> => removeGitBackedDir(root);
-    return { ...attachRefSync(root, layout, cleanup, { a, b }), ...relocate(data, template.root, root) as T };
+    return { ...await attachRefSync(root, layout, cleanup, { a, b }), ...relocate(data, template.root, root) as T };
   };
 }
 
 /** Bind a further independently configured clone to the fixture's actual state repository. */
 export async function createRefSyncCheckout(root: string, layout: RefSyncLayout, origin: string) {
   await initRefSyncStore(root, layout, origin);
-  return attachRefSyncCheckout(root, layout);
+  const checkout = attachRefSyncCheckout(root, layout);
+  await seedPersonalAnswer(root, (await readStoreGitDirectories(checkout.ports)).commonDir, "andrew", origin);
+  return checkout;
 }
 
 async function buildSyncTemplate<F extends RefSyncFixture, T extends object>(key: string, setup: () => Promise<F>,
@@ -109,8 +113,9 @@ async function buildTopology(root: string, layout: RefSyncLayout): Promise<void>
   for (const clone of [topology.cloneA, topology.cloneB]) await initRefSyncStore(clone, layout, topology.origin);
 }
 
-function attachRefSync(root: string, layout: RefSyncLayout, cleanup: () => Promise<void>, carried?: { a: CheckoutCarry; b: CheckoutCarry }) {
+async function attachRefSync(root: string, layout: RefSyncLayout, cleanup: () => Promise<void>, carried?: { a: CheckoutCarry; b: CheckoutCarry }) {
   const origin = join(root, "origin"), cloneA = join(root, "cloneA"), cloneB = join(root, "cloneB");
+  await Promise.all([cloneA, cloneB].map(clone => seedPersonalAnswer(clone, join(clone, ".git"), "andrew", origin)));
   return { origin, cloneA, cloneB, cleanup, a: attachRefSyncCheckout(cloneA, layout, carried?.a), b: attachRefSyncCheckout(cloneB, layout, carried?.b),
     remote: makeGitExec(origin), remoteName: layout === "default" ? "origin" : "backing" };
 }

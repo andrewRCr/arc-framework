@@ -1,4 +1,6 @@
 /** Move a project's state between remotes: copy, forward, switch, and delete the source, restartable from its record. */
+import type { PersonalMoveAuthority } from "../personal-move.js";
+import { confirmPersonalMove, PersonalMoveRefusal } from "./personal-move.js";
 import type { Store } from "../contract.js";
 import type { MigrateReport, StoreMigrateResult } from "../commands.js";
 import type { RefBackendContext } from "./context.js";
@@ -20,19 +22,22 @@ import { FORWARDING_REF } from "./forwarding-record.js";
 import { appendCleanupReport } from "./migrate-cleanup-report.js";
 
 /** Copy under the caller's move lock and retain the exact record until forwarding and switching finish. */
-export async function moveRefRemote(context: RefBackendContext, store: Store, to?: string, trial = false, resume?: RecordedRemote): Promise<StoreMigrateResult> {
+export async function moveRefRemote(context: RefBackendContext, store: Store, to?: string, trial = false, resume?: RecordedRemote, authority?: PersonalMoveAuthority): Promise<StoreMigrateResult> {
   const code = await migrationCodeContext(context);
-  try { return await performRemoteMove(context, code, store, to, trial, resume); }
+  try { return await performRemoteMove(context, code, store, to, trial, resume, authority); }
   catch (error) {
-    await clearUnrecordedGathering(code);
+    if (!(error instanceof PersonalMoveRefusal)) await clearUnrecordedGathering(code);
     if (!(error instanceof MigrationRefusal)) throw error;
     return { status: "refused", refusal: error.refusal };
   }
 }
 
 async function performRemoteMove(context: RefBackendContext, code: RefBackendContext, store: Store,
-  to: string | undefined, trial: boolean, resume?: RecordedRemote): Promise<StoreMigrateResult> {
-  const transports = resume?.record ?? await resolveMoveRemotes(context, code, to);
+  to: string | undefined, trial: boolean, resume: RecordedRemote | undefined, authority: PersonalMoveAuthority | undefined): Promise<StoreMigrateResult> {
+  const capture = () => resolveMoveRemotes(context, code, to);
+  const initial = resume?.record ?? await capture();
+  const transports = resume || trial ? initial : await confirmPersonalMove(context, initial, capture, authority);
+  if (!resume && !trial) await prepareRemoteGathering(code);
   if (to && resume && ![transports.destination.name, transports.destination.url].includes(to)) return unfinishedMove(transports.destination.name);
   const physical = await readRefRepository(context);
   const local = await readSyncRefs(physical, "refs/arc/project/registry");

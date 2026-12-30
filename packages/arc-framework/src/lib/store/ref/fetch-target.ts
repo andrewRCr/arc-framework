@@ -29,13 +29,16 @@ export function refFetchArgs(remote: string, negotiation: readonly string[], tar
 }
 
 /** Restrict negotiation to state namespaces actually held by this store. */
-export async function refFetchNegotiation(context: RefBackendContext, identity: string | null): Promise<string[]> {
+export async function refFetchNegotiation(context: RefBackendContext, identity: string | null,
+  capture?: (local: ReadonlyMap<string, string>) => void): Promise<string[]> {
   const patterns = ["refs/arc/work/*", "refs/arc/cohort/*", "refs/arc/archive/*", "refs/arc/project/*",
     "refs/arc/history/work/*", "refs/arc/history/cohort/*", "refs/arc-remotes/*",
     ...identity ? [`refs/arc/user/${identity}/personal*`, `refs/arc/user/${identity}/claims*`] : []];
-  const { stdout } = await retryTornRefListing(() => context.exec("git", ["for-each-ref", "--format=%(refname)",
+  const { stdout } = await retryTornRefListing(() => context.exec("git", ["for-each-ref", capture ? "--format=%(refname) %(objectname)" : "--format=%(refname)",
     ...patterns.map((pattern) => pattern.slice(0, -1))], { cwd: context.checkoutRoot, objectAccess: "local-only" }));
-  const refs = stdout.split(/\r?\n/u).filter(Boolean);
+  const rows = stdout.split(/\r?\n/u).filter(Boolean);
+  const refs = capture ? rows.map(row => row.slice(0, row.indexOf(" "))) : rows;
+  if (capture) capture(new Map(rows.map((row) => [row.slice(0, row.indexOf(" ")), row.slice(row.indexOf(" ") + 1)])));
   const held = patterns.filter((pattern) => refs.some((ref) => ref.startsWith(pattern.slice(0, -1))));
   return held.length > 0 ? held.map((pattern) => `--negotiation-tip=${pattern}`) : ["--negotiation-tip=refs/arc/work/*"];
 }

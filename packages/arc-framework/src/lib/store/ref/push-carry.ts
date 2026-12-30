@@ -27,6 +27,10 @@ export async function captureRefCarry(context: RefBackendContext, input: PushInp
   const remote = designation.remotes.find(({ name, repository }) => name === designation.codeRemote && repository === "code")?.name ?? null;
   const ref = await fullCarryRef(source, input.ref);
   const carry: RefCarryPublication = { source, remote, change: { ref, next: null, expected: input.expect } };
+  if (!ref.startsWith("refs/heads/")) {
+    carry.outcome = { ref, status: "refused", reason: "not-a-branch", message: "A carried code ref must be under refs/heads/." };
+    return carry;
+  }
   if (!remote) {
     carry.outcome = { ref, status: "refused", reason: "no-push-destination", message: "This clone has no code push destination." };
     return carry;

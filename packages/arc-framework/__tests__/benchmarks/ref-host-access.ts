@@ -1,4 +1,5 @@
 /** Real-host access, protected-branch, and provider-fork checks for the manual kit. */
+import { seedPersonalAnswer } from "../helpers/store/personal-answer.js";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import type { createRefStore, RecordReference } from "../../src/lib/store/index.js";
@@ -50,6 +51,7 @@ export async function probeHostRoles(input: {
   try {
     receipts.push(await control(settings.roleControl, "writer"));
     await member.git("member-clone", root, ["clone", "--no-checkout", "--", remote, path]);
+    await seedPersonalAnswer(path, join(path, ".git"), "andrew", remote);
     for (const [key, value] of [["arc.identity", "andrew"], ["user.name", "Host probe"], ["user.email", "host-probe@example.invalid"], ["remote.origin.arc-state", "push"]]) {
       await member.git(`member-config-${key}`, path, ["config", "--local", key!, value!]);
     }
@@ -151,6 +153,7 @@ export async function probeHostPolicy(input: { root: string; remote: string; evi
   const tips = async () => new Map((await git("policy-remote-tips", path, ["ls-remote", "--refs", "--", remote])).trim()
     .split("\n").filter(Boolean).map(line => { const [oid = "", ref = ""] = line.split(/\s+/u); return [ref, oid]; }));
   await git("policy-clone", input.root, ["clone", "--no-checkout", "--", remote, path]);
+  await seedPersonalAnswer(path, join(path, ".git"), "andrew", remote);
   for (const [key, value] of [["arc.identity", "andrew"], ["user.name", "Host probe"], ["user.email", "host-probe@example.invalid"], ["remote.origin.arc-state", "push"]]) {
     await git(`policy-config-${key}`, path, ["config", "--local", key!, value!]);
   }

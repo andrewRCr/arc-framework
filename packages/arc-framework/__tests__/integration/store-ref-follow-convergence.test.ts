@@ -1,4 +1,5 @@
 /** Independent clones converge after forwarding, clearing, and moves overtaking one another. */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -22,6 +23,7 @@ it.each(["before", "after", "during-recopy"] as const)("follows %s the mover cle
   success(await store.write({ action: "put", reference: unpublished, expected: null, content: "Follower publication survives re-copy.\n", provenance }));
   const follow = async () => {
     expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: h.b.root, ports })).result.status).toBe("ok");
+    expect(await runStorePersonal(ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
     success(await store.push());
   };
   let forwardedRegistry = "";
@@ -45,6 +47,7 @@ it.each(["before", "after", "during-recopy"] as const)("follows %s the mover cle
   expect(pulled.pulls.every(({ status }) => status !== "failed")).toBe(true);
   expect(pulled.pulls.flatMap(({ notices }) => notices).some(({ kind }) => kind === "history-diverged")).toBe(false);
   expect(success(await store.read({ reference: personal })).content).toBe("Shared state.\n");
+  expect(await runStorePersonal(h.ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
   success(await h.store.push());
   success(await store.pull());
   expect(success(await store.read({ reference: h.pending })).content).toBe("Pending local state.\n");

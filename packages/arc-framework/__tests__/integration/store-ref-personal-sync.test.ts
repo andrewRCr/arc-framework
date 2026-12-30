@@ -1,0 +1,107 @@
+/** interactive questions and the sync text and JSON publication notice */
+
+import { join } from "node:path";
+import { expect, it, vi } from "vitest";
+import { handleSync } from "../../src/handlers/sync.js";
+import { runStateLeg } from "../../src/handlers/sync-state-leg.js";
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
+import { makeInteractionContext } from "../helpers/interaction-context.js";
+import { makeCapturingSyncOutput } from "../helpers/sync-output.js";
+import { personalFixture, personalRef, personalTimeout, selectPersonal, writeMixedBatch } from "../helpers/store/personal-publication.js";
+
+it.each(["publish", "keep", "not-now"] as const)("asks after comparing and applies %s", async choice => {
+  const h = await personalFixture();
+  await writeMixedBatch(h.a.store);
+  const { output } = makeCapturingSyncOutput(), prompted: string[] = [];
+  const renderer = selectPersonal(choice, async message => {
+    prompted.push(message);
+    expect(message).toBe(`Publish your records to ${h.origin}? This sends your inbox, working memory, notes, queue and claims, including earlier versions and deleted entries. ARC couldn't tell who can read what you publish there.`);
+  });
+  const result = await runStateLeg({ store: h.a.store, cwd: h.a.root, context: makeInteractionContext(), output }, { renderer });
+  expect(result.failed).toBe(false);
+  expect(prompted).toHaveLength(1);
+  if (choice === "publish") {
+    expect(await h.remoteTips()).toContain(personalRef);
+    expect(result.state.push.personalHeld).toBeUndefined();
+  } else {
+    expect(await h.remoteTips()).not.toContain(personalRef);
+    expect(result.state.push.personalHeld?.reason).toBe(choice === "keep" ? "keep" : "unanswered");
+  }
+  expect(await runStorePersonal(h.a.ports)).toMatchObject({ status: "ok", result: { answer: choice === "not-now" ? "unanswered" : choice } });
+}, personalTimeout);
+
+it("asks on the sync following a designation made after the pull", async () => {
+  const h = await personalFixture();
+  await writeMixedBatch(h.a.store);
+  await h.a.git(["config", "--unset", "remote.origin.arc-state"]);
+  const { output } = makeCapturingSyncOutput();
+  const input = { store: h.a.store, cwd: h.a.root, context: makeInteractionContext(), output };
+  let questions = 0;
+  const renderer = selectPersonal("publish", async () => { questions++; });
+  const first = await runStateLeg(input, { renderer: {
+    ...renderer, select: async (_context, question) => {
+      const chosen = question.options.find(candidate => candidate.value === "push");
+      if (!chosen) throw new Error("Expected the designation choices");
+      return { kind: "answered", value: chosen.value };
+    },
+  }, execute: async () => { await h.a.git(["config", "remote.origin.arc-state", "push"]); return { status: "ok" }; } });
+  expect(first.state.push.personalHeld?.reason).toBe("unanswered");
+  expect(questions).toBe(0);
+  expect((await runStateLeg(input, { renderer })).state.push.personalHeld).toBeUndefined();
+  expect(questions).toBe(1);
+  expect((await runStateLeg(input, { renderer })).state.push.personalHeld).toBeUndefined();
+  expect(questions).toBe(1);
+}, personalTimeout);
+
+it("checks the address again after the personal question", async () => {
+  const h = await personalFixture();
+  const other = join(h.a.root, "another.git");
+  await h.a.git(["init", "--bare", other]);
+  await writeMixedBatch(h.a.store);
+  const { output, stderr } = makeCapturingSyncOutput();
+  const renderer = selectPersonal("publish", async () => { await h.a.git(["remote", "set-url", "--push", "origin", other]); });
+  const result = await runStateLeg({ store: h.a.store, cwd: h.a.root, context: makeInteractionContext(), output }, { renderer });
+  expect(result).toMatchObject({ failed: false, state: { push: { personalHeld: { address: other, reason: "unanswered" } } } });
+  expect(stderr).toContain(`warn: The state push address is now ${other}. The answer was not saved. Run arc store personal to see the current address, then answer for that address.`);
+  expect(await runStorePersonal(h.a.ports)).toMatchObject({ status: "ok", result: { answer: "unanswered" } });
+  expect((await h.a.exec("git", [`--git-dir=${other}`, "for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout).toBe("refs/arc/project/registry");
+}, personalTimeout);
+
+it("reports the hold in non-interactive text, JSON and the summary with exit zero", async () => {
+  const h = await personalFixture();
+  await writeMixedBatch(h.a.store);
+  const { output, stderr } = makeCapturingSyncOutput();
+  const cwd = process.cwd(), exitCode = process.exitCode;
+  const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  const note = `andrew's own records (inbox, working memory, notes, queue and claims) were not sent to origin (${h.origin}). This clone has no answer yet about publishing them there. ARC couldn't tell who can read what you publish there. To choose, run arc store personal publish --to '${h.origin}' or arc store personal keep --to '${h.origin}'.`;
+  const renderer = selectPersonal("publish", async () => { throw new Error("Unexpected personal question"); });
+  try {
+    process.chdir(h.a.root);
+    await handleSync({}, { ...output, jsonMode: false }, makeInteractionContext({ noInput: true }), h.a.store, { renderer });
+    expect(stderr).toContain(`warn: ${note}`);
+    expect(process.exitCode ?? 0).toBe(0);
+    stderr.length = 0;
+    await handleSync({ json: true }, output, makeInteractionContext({ machineReadable: true }), h.a.store, { renderer });
+    expect(JSON.parse(stdout.mock.calls.map(([chunk]) => String(chunk)).join(""))).toMatchObject({
+      exitCode: 0, state: { push: { personalHeld: { identity: "andrew", reason: "unanswered", address: h.origin,
+        families: ["personal", "claims"], remote: "origin" } } }, recommendedSummaryLine: expect.stringContaining(note),
+    });
+    expect(stderr).toContain(`warn: ${note}`);
+    stdout.mockClear();
+    stderr.length = 0;
+    const info = vi.fn();
+    expect(await runStorePersonal(h.a.ports, { choice: "keep" })).toMatchObject({ status: "ok" });
+    await handleSync({ json: true }, { ...output, log: { ...output.log, info } }, makeInteractionContext({ machineReadable: true }), h.a.store, { renderer });
+    expect(info).toHaveBeenCalledWith("Kept andrew's own record changes in this clone.");
+    expect(stderr.join("\n")).not.toContain("andrew's own record");
+    const kept = JSON.parse(stdout.mock.calls.map(([chunk]) => String(chunk)).join(""));
+    expect(kept).toMatchObject({ exitCode: 0, state: { push: { personalHeld: { identity: "andrew", reason: "keep",
+      families: ["personal", "claims"], remote: "origin" } } } });
+    expect(kept.state.push.personalHeld).not.toHaveProperty("address");
+    expect(kept.recommendedSummaryLine ?? "").not.toContain("andrew's own record");
+  } finally {
+    stdout.mockRestore();
+    process.chdir(cwd);
+    process.exitCode = exitCode;
+  }
+}, personalTimeout);
