@@ -4686,3 +4686,23 @@ complete pass, so nobody reads the text that the cut left behind.
   § Recurrence that the stop there is on repairs of the cause, and point to that rule. Check that the bullet on a
   finding that only adds a list member still reads right beside it.
 - _Files:_ `packages/arc-framework/arc/system/methods/review-model.md`, its `.arc/` copy and its manifest line.
+
+### `[ ]` **Count the same reviews against the limit in `arc review resolve` and `arc review local prepare`**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `00dbfcd9`
+
+- _Kind:_ Fix
+- _Area:_ Review
+- _Observation:_ on a branch whose complete reviews were made before reviews recorded their launch, `resolve` and
+  `prepare` disagree about how many count. `resolve` falls back to counting the older reviews
+  (`handlers/review-next-pass-context.ts`, the `completePasses` fallback), says the limit is reached and returns
+  `approval-required / obtain-ceiling-override`. `prepare` counts only launched reviews
+  (`runtime/local-launch-admission.ts`), so it refuses the approval as `pass-count-mismatch`. Once the approval is
+  recorded, `prepare` reads it back and refuses at that head even when the request leaves it out, so no local review can
+  start there. Moving the head frees it, since an Errand's approval reaches only its exact head.
+- _Approach:_ have `resolve` count only launched reviews against the limit, as `prepare` and the lane's own record do.
+  Test it with a lane holding two older complete reviews: `resolve` offers the next review as 1 of 2, `prepare` admits
+  it, and a stored approval that no longer applies doesn't block `prepare`.
+- _Scope:_ only branches with complete reviews from before that change. It lapses when the last of them lands.
+- _Captured during:_ `update-merge-base`, bringing `main` in before its complete review.
