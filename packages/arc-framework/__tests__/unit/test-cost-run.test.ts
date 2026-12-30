@@ -113,12 +113,16 @@ describe("measured project sets", () => {
     return argv;
   }
 
-  it.each(["integration", "lane"] as const)("measure the %s tier without the suites that run by reach", async (set) => {
+  it.each([
+    ["integration", "__tests__/integration/store-ref-*.test.ts"],
+    ["lane", "__tests__/integration/store-ref-*.test.ts"],
+    ["e2e", "__tests__/e2e/landing-review-*.e2e.test.ts"],
+  ] as const)("measure the %s tier without the suites that run by reach", async (set, suites) => {
     expect(await measuredArguments(set)).toEqual(["vitest", "run", ...localVitestTierArguments(set),
-      "--exclude", "__tests__/integration/store-ref-*.test.ts", "--maxWorkers", "12"]);
+      "--exclude", suites, "--maxWorkers", "12"]);
   });
 
-  it.each(["unit", "e2e", "full"] as const)("measure the %s tier with every suite it holds", async (set) => {
+  it.each(["unit", "full"] as const)("measure the %s tier with every suite it holds", async (set) => {
     expect(await measuredArguments(set)).toEqual(["vitest", "run", ...localVitestTierArguments(set),
       "--maxWorkers", "12"]);
   });

@@ -1,12 +1,12 @@
 /** Suites run by reach: what a change reaches, which form a run takes, and what each tier leaves to the reach check. */
 import { readdir, readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { posix, resolve } from "node:path";
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 import { CheckDeclarationSchema } from "../../../src/lib/checks/declaration.js";
 import { resolveCheckForecast } from "../../../src/lib/checks/forecast.js";
-import { portabilityTakesReachSuites, reachSuiteExclusions } from "../../../src/lib/local-vitest-runner.js";
-import { describeReachSelection } from "../../../src/lib/reach-check.js";
+import { localVitestTierRunArguments, portabilityTakesReachSuites, reachSuiteExclusions } from "../../../src/lib/local-vitest-runner.js";
+import { createReachFiles, describeReachSelection } from "../../../src/lib/reach-check.js";
 import {
   globPattern, locateFromOwnPath, ReachDeclarationSchema, ReachError, resolveReachForm, selectionPathsChanged,
   selectReachSuites, type ReachDeclaration, type ReachFiles, type ReachForm,
@@ -79,6 +79,39 @@ describe("selection by reach", () => {
     expect(selection.reachedBy).toEqual(["pkg/helpers/only-one.ts"]);
     expect(select("reach", ["pkg/src/store.ts"]).suites)
       .toEqual(["pkg/tests/probe-one.test.ts", "pkg/tests/probe-two.test.ts"]);
+  });
+
+  it("stops at an import that leads out of the directories it follows", () => {
+    const followed = declaration({ follows: ["pkg/helpers/"], locating: [{ module: "pkg/helpers/commands.ts", finds: [] }] });
+    const reached = (path: string) => selectReachSuites(followed, memoryFiles(repository),
+      { form: "reach", changed: [path], environment: {} }).suites;
+    expect(reached("pkg/helpers/only-one.ts")).toEqual(["pkg/tests/probe-one.test.ts"]);
+    expect(reached("pkg/tests/probe-one.test.ts")).toEqual(["pkg/tests/probe-one.test.ts"]);
+    expect(reached("pkg/src/store.ts")).toEqual([]);
+  });
+
+  it("counts a module only counted modules use, however far down, and leaves one anything else uses", () => {
+    const files = { ...repository,
+      "pkg/src/review.ts": 'import "./review-only.js";\nimport "./shared.js";\n',
+      "pkg/src/review-only.ts": 'import "./deeper.js";\n',
+      "pkg/src/deeper.ts": 'import "./review-only.js";\n',
+      "pkg/src/shared.ts": 'import "./below-shared.js";\n',
+      "pkg/src/below-shared.ts": "",
+      "pkg/src/entry.ts": 'import "./review.js";\nimport "./shared.js";\n',
+      "pkg/src/unrelated.ts": 'import "./unrelated-format.js";\n',
+      "pkg/src/unrelated-format.ts": 'import type { Input } from "./unrelated.js";\n',
+    };
+    const counted = (helpersIn: string[]) => (path: string) => selectReachSuites(
+      declaration({ widening: ["pkg/src/review.ts"], helpersIn }), memoryFiles(files),
+      { form: "reach", changed: [path], environment: {} }).reachedBy;
+    for (const path of ["pkg/src/review.ts", "pkg/src/review-only.ts", "pkg/src/deeper.ts"]) {
+      expect(counted(["pkg/src/"])(path)).toEqual([path]);
+    }
+    for (const path of ["pkg/src/shared.ts", "pkg/src/below-shared.ts", "pkg/src/entry.ts", "pkg/src/unrelated.ts",
+      "pkg/src/unrelated-format.ts"]) {
+      expect(counted(["pkg/src/"])(path)).toEqual([]);
+    }
+    expect(counted([])("pkg/src/review-only.ts")).toEqual([]);
   });
 
   it("passes a change reaching no suite with a report saying so", () => {
@@ -195,19 +228,74 @@ describe("the store check's declaration", () => {
       SEPARATE_CONFORMANCE_PARTS.map(part => `${directory}/store-ref-separate-conformance-${part}.test.ts`).sort());
   });
 
-  it("forecasts six CI shards, each handing its shard to the runner, while a local run stays one", async () => {
+  it.each([["store-suites", 6], ["landing-review-suites", 3]] as const)(
+    "forecasts the %s check's %i CI shards, each handing its shard to the runner, while a local run stays one", async (file, count) => {
     const reach = ReachDeclarationSchema.parse(JSON.parse(await readFile(
-      resolve(repositoryRoot, "packages/arc-framework/__tests__/reach/store-suites.json"), "utf8")));
+      resolve(repositoryRoot, `packages/arc-framework/__tests__/reach/${file}.json`), "utf8")));
     const checks = CheckDeclarationSchema.parse(load(await readFile(resolve(repositoryRoot, reach.check.declaration), "utf8")));
     const forecast = resolveCheckForecast(checks.checks[reach.check.id]!, repositoryRoot, [], "linux");
     const [run] = forecast.batches;
     expect(forecast.batches).toHaveLength(1);
     expect(run?.some(argument => argument.startsWith("--shard"))).toBe(false);
-    expect(forecast.shards).toEqual([1, 2, 3, 4, 5, 6].map(index => ({ index, batches: [[...run!, `--shard=${index}/6`]] })));
+    expect(forecast.shards).toEqual(Array.from({ length: count }, (_, shard) => shard + 1)
+      .map(index => ({ index, batches: [[...run!, `--shard=${index}/${count}`]] })));
+  });
+});
+
+describe("the landing review tests' reach", () => {
+  const packagePath = "packages/arc-framework/";
+  const landing = async (changed: string) => {
+    const reach = ReachDeclarationSchema.parse(JSON.parse(await readFile(
+      resolve(repositoryRoot, "packages/arc-framework/__tests__/reach/landing-review-suites.json"), "utf8")));
+    return selectReachSuites(reach, createReachFiles(repositoryRoot),
+      { form: "reach", changed: [posix.join(packagePath, changed)], environment: {} });
+  };
+
+  it.each([
+    ["review code", "src/scripts/review-gate/status.ts"],
+    ["a stored review record", "src/lib/store/kinds/review/decision/held-additional-pass.ts"],
+    ["the merge", "src/scripts/integration/merge.ts"],
+    ["an Errand's merge", "src/lib/errand/merge.ts"],
+    ["publication", "src/lib/work-unit/verbs/publish-store.ts"],
+    ["how review commands take their input", "src/lib/command-input/review-request-action.ts"],
+    ["the check that a merge is possible", "src/lib/git/merge-feasibility.ts"],
+    ["where an accepted stop starts", "src/lib/git/accepted-stop-starting-point.ts"],
+    ["where a local read starts", "src/lib/git/local-read-starting-point.ts"],
+    ["how review results read", "src/handlers/command-result-reading.ts"],
+    ["the base merge command", "src/handlers/base.ts"],
+    ["the cases", "__tests__/helpers/landing-review-matrix-cases.ts"],
+    ["a helper the cases import", "__tests__/helpers/landing-driver.ts"],
+    ["the tier's setup", "__tests__/e2e/global-setup.ts"],
+    ["the Git settings every test runs with", "__tests__/fixtures/git/global.gitconfig"],
+    ["the code that chooses a tier's files", "src/lib/local-vitest-runner.ts"],
+    ["the code that starts the tests", "src/lib/vitest-execution.ts"],
+    ["the CI workflow", "../../.github/workflows/ci.yml"],
+  ])("takes every file for a change to %s", async (_, changed) => {
+    const { suites, total } = await landing(changed);
+    expect(total).toBeGreaterThan(0);
+    expect(suites).toHaveLength(total);
+  });
+
+  it.each([
+    ["storage the helpers import", "src/lib/store/projection/ignore-guard.ts"],
+    ["the CLI's entry", "src/cli.ts"],
+    ["another E2E test", "__tests__/e2e/rename.e2e.test.ts"],
+  ])("takes none for a change to %s", async (_, changed) => {
+    expect((await landing(changed)).suites).toEqual([]);
   });
 });
 
 describe("tiers that leave reach suites to their check", () => {
+  const packageRoot = resolve(repositoryRoot, "packages/arc-framework");
+  it("leaves each tier's own reach suites out, and no other tier's", async () => {
+    expect(await localVitestTierRunArguments(packageRoot, "e2e", {}))
+      .toEqual(["--project", "e2e", "--exclude", "__tests__/e2e/landing-review-*.e2e.test.ts"]);
+    const integration = await localVitestTierRunArguments(packageRoot, "integration", {});
+    expect(integration).toContain("__tests__/integration/store-ref-*.test.ts");
+    expect(integration).not.toContain("__tests__/e2e/landing-review-*.e2e.test.ts");
+    expect(await localVitestTierRunArguments(packageRoot, "full", {})).toEqual([]);
+  });
+
   const suites = ["__tests__/integration/store-ref-*.test.ts"];
   it("leaves them out of the integration tier, the lane, and a pull request's portability run", () => {
     const excluded = ["--exclude", "__tests__/integration/store-ref-*.test.ts"];

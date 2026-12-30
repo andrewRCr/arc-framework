@@ -22,6 +22,7 @@ import { captureHistoricalNamespaces, type HistoricalNamespaceEvidence } from ".
 import { refObjectFault } from "./object-fault.js";
 import { decodeChannel, type DecodeEvent } from "../diagnostics.js";
 import { missingHistoryRefs } from "./missing-history.js";
+import { unreadRecordRemedy } from "../unread-record-remedy.js";
 
 /** Exact state at a commit before attaching the commit's provenance. */
 export type HistoricalState = Pick<HistoryEntry, "reference" | "version" | "content">;
@@ -145,7 +146,8 @@ async function historicalRecordState(context: RefBackendContext, requested: Reco
   const reference = decoded && "owner" in decoded ? decoded : RecordReferenceSchema.parse({ ...requested, owner: requested.owner.type === "project" ? requested.owner : refOwner(home.ref, family, metadata) });
   const definition = context.registry[reference.kind];
   const formatVersion = metadata.formats[refFormatKey(reference)] ?? 1;
-  if (formatVersion > definition.formatVersion) return { status: "refused", refusal: malformedHistory(reference, "Stored format version is newer than this build supports.") };
+  if (formatVersion > definition.formatVersion) return { status: "refused", refusal: {
+    ...malformedHistory(reference, "Stored format version is newer than this build supports."), remedy: { text: unreadRecordRemedy(undefined, "saved") } } };
   // Historical bytes do not acquire today's semantic parser requirements.
   const content = memo.content(reference.kind, definition, object);
   if ("condition" in content) return { status: "refused", refusal: malformedHistory(reference, content.condition) };

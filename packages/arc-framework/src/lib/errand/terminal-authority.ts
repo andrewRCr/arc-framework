@@ -93,6 +93,14 @@ function authorizeFromCheckout(options: AuthorizeErrandTerminalOptions, storeBas
   if (generation === null) {
     return { kind: "refused", reason: "authority-unresolved", message: "Terminal generation is unavailable." };
   }
+  // a request that names another generation is refused even from the subject's own checkout, which needs no confirmation
+  if (options.confirmForeignGeneration !== undefined && options.confirmForeignGeneration !== generation) {
+    return {
+      kind: "refused",
+      reason: "generation-mismatch",
+      message: "The supplied foreign confirmation does not match the current Errand generation.",
+    };
+  }
   if (options.frame.entering.kind === "selected"
     && options.frame.entering.row.checkout.path === row.checkout.path
     && sameSubject(options.frame.entering.row, options.subject)) {
@@ -117,13 +125,6 @@ function authorizeFromCheckout(options: AuthorizeErrandTerminalOptions, storeBas
       ...restorationCheckout(options, row.parentCheckoutPath),
       generation,
       row,
-    };
-  }
-  if (options.confirmForeignGeneration !== undefined) {
-    return {
-      kind: "refused",
-      reason: "generation-mismatch",
-      message: "The supplied foreign confirmation does not match the current Errand generation.",
     };
   }
   return {

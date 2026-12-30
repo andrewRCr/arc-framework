@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { criteriaFinding } from "../fixtures/review-report-input.js";
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "./landing-driver.js";
 import type { Continuation } from "./review-continuation-walk.js";
 import { cleanupTempDir } from "../e2e/helpers.js";
@@ -152,7 +153,7 @@ export function stepValues(values: (result: Printed) => Promise<Record<string, u
   const paths = command.supply?.map(({ path }) => path.join(".")) ?? [];
   if (paths.includes("source.record")) {
     return Promise.resolve({ "source.record": { ...cleanCriteriaValues(), report: "The empty case is missing." },
-      "source.dispositions": [{ findingId: "missing-empty-path", action: "fix", account: "Cover the empty path." }],
+      "source.findings": [criteriaFinding("missing-empty-path", "Cover the empty path.")],
       groups: undefined, localCodeReaderUnavailable: undefined });
   }
   return values({ ...result, continuation: command });

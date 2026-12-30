@@ -9,6 +9,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "store": "Manage ARC state stored in Git refs",
   "store conflict": "Inspect or explicitly discard an exact stored conflict",
   "store migrate": "Move stored state or finish a recorded move",
+  "store personal": "Show or answer for personal state publication",
   "store remote": "Inspect or set the ref store's remote roles",
   "store repair-review-roots": "Preview or select a competing approved-response root",
   "inbox": "List entries in an inbox or work item",

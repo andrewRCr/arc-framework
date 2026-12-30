@@ -1,4 +1,5 @@
 /** A paused publisher in another checkout re-reads the shared follow designation before any push. */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -43,6 +44,7 @@ it("restarts a second worktree's already-pulled publisher after the follow and s
       await Promise.race([paused, syncing.then(result => { throw new Error(`The push ended before its captured listing: ${JSON.stringify(result)}`); })]);
     });
     expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: h.follower.root, ports: h.follower.ports })).result.status).toBe("ok");
+    expect(await runStorePersonal(h.follower.ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
     resume();
     if (!syncing) throw new Error("The sibling publisher did not start");
     success(await syncing);

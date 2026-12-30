@@ -96,6 +96,33 @@ describe("resolveMissingBaselines", () => {
     expect(resolution).toEqual({ recovered: {}, edits: [PATH] });
   });
 
+  test("replaces a stored text the manifest does not record with the one before it", async () => {
+    const resolution = await resolveMissingBaselines(
+      planWith([merge(PATH, { pristineContent: "v2\n", previousContent: "v1\n" })]), installed("v1\n"), ARC,
+      { readFile: reader(onDisk("v1\nlocal edit\n", "v2\n")) }, renderCtx,
+    );
+
+    expect(resolution).toEqual({ recovered: { [PATH]: "v1\n", [`previous:${PATH}`]: "v2\n" }, edits: [] });
+  });
+
+  test("clears a stored text the manifest does not record and names the customized file", async () => {
+    const resolution = await resolveMissingBaselines(
+      planWith([merge(PATH, { pristineContent: "v1\n" })]), installed("v2\n"), ARC,
+      { readFile: reader(onDisk("v2\nlocal edit\n", "v3\n")) }, renderCtx,
+    );
+
+    expect(resolution).toStrictEqual({ recovered: { [PATH]: undefined }, edits: [PATH] });
+  });
+
+  test("keeps a stored text when the manifest records no hash to check it against", async () => {
+    const resolution = await resolveMissingBaselines(
+      planWith([merge(PATH, { pristineContent: "v1\n" })]), makeManifest({ [PATH]: { classification: "Configurable" } }),
+      ARC, { readFile: reader(onDisk("local edit\n", "v2\n")) }, renderCtx,
+    );
+
+    expect(resolution).toEqual({ recovered: {}, edits: [] });
+  });
+
   test("passes a stored baseline, a file already matching the update, a missing file, and a Framework file", async () => {
     const resolution = await resolveMissingBaselines(
       planWith([

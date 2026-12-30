@@ -430,11 +430,10 @@ describe("applyChangePlan", () => {
   });
 
   describe("merges — Configurable three-way merge", () => {
-    test("preserves the baseline metadata of a legacy entry on conflict", async () => {
+    test("records the new version for a legacy entry on conflict, without its undeclared fields", async () => {
       const arcDir = "/project/arc";
       const path = "system/arc-config.yml";
-      const pristineHash = hashContent("base");
-      const entry = { classification: "Configurable", pristine_hash: pristineHash, layer: "core" } as const;
+      const entry = { classification: "Configurable", pristine_hash: hashContent("base"), layer: "core" } as const;
       const legacy = makeManifest({ [path]: entry });
       const manifest = await readManifest("manifest.json", async () => JSON.stringify(legacy));
       const { installed } = resolveInstallSet(literalClaims([path], "Configurable"), [path], {});
@@ -453,7 +452,7 @@ describe("applyChangePlan", () => {
       expect(result.conflicts).toEqual([path]);
       expect(result.newManifestFiles[path]).toStrictEqual({
         classification: "Configurable",
-        pristine_hash: pristineHash,
+        pristine_hash: hashContent("updated"),
       });
     });
 
@@ -662,7 +661,7 @@ describe("applyChangePlan", () => {
       expect(result.newPristineStore[path]).toBe(updated);
     });
 
-    test("keeps the recorded entry when a held Configurable merge conflicts", async () => {
+    test("keeps the recorded class and moves the base when a held Configurable merge conflicts", async () => {
       const path = "system/methods/project.md";
       const currentPath = join(arcDir, path);
       const base = "# Starter title\n";
@@ -683,9 +682,9 @@ describe("applyChangePlan", () => {
       const result = await applyChangePlan(plan, arcDir, manifest, merge, io, renderCtx);
 
       expect(result.conflicts).toStrictEqual([path]);
-      expect(result.newManifestFiles[path]).toStrictEqual(entry);
+      expect(result.newManifestFiles[path]).toStrictEqual({ ...entry, pristine_hash: hashContent(updated) });
       expect(await io.readFile(currentPath)).toBe(conflicted);
-      expect(result.newPristineStore[path]).toBe(base);
+      expect(result.newPristineStore[path]).toBe(updated);
     });
 
     test.each([

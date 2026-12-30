@@ -1,8 +1,11 @@
 /** Atomic work-unit and cohort closeout over backend-assigned archive coordinates. */
+
 import { posix } from "node:path";
 import { formatPushDestination, type PushResult, type SyncState } from "../../store/sync.js";
 import { projectPull } from "../../store/operational-sync-bindings.js";
 import { displayRemoteAddress } from "../../store/remote-address.js";
+import { formatPersonalHeld } from "../../store/personal-report.js";
+import { personalVisibility, type PersonalVisibilityRequest } from "../../store/personal-visibility.js";
 import type { Store } from "../../store/contract.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../kernel/index.js";
 import { ParsedMetaRecordSchema } from "../../active/meta-schema.js";
@@ -50,7 +53,7 @@ export async function runStoreArchive(ctx: ArchiveContext & { executor: ArchiveC
   }
   const meta = parsed.data;
   if (primary.placement?.kind === "completed" && meta.state === "Shipped" && meta.currentWorkflow === null) {
-    return settleStoredArchive(ctx.executor.cwd, store, primary, completedOutcome(), meta.prUrl);
+    return settleStoredArchive(ctx.executor.cwd, store, primary, completedOutcome(), meta.prUrl, ctx.personalVisibilityRequest);
   }
   const date = ctx.clock(), quarter = ArchiveQuarterSchema.parse(`${date.getFullYear()}-q${Math.floor(date.getMonth() / 3) + 1}`);
   const inventory = await readArchiveInventory(ctx.executor.cwd, store, primary);
@@ -72,7 +75,7 @@ export async function runStoreArchive(ctx: ArchiveContext & { executor: ArchiveC
   if (outcome.status !== "ok") return { status: "rejected", reason: outcome.message,
     ...("refusal" in outcome && outcome.refusal !== undefined ? { refusal: outcome.refusal } : {}),
     ...("remedy" in outcome && outcome.remedy !== undefined ? { remedy: outcome.remedy } : {}) };
-  return settleStoredArchive(ctx.executor.cwd, store, primary, outcome, facts.prUrl);
+  return settleStoredArchive(ctx.executor.cwd, store, primary, outcome, facts.prUrl, ctx.personalVisibilityRequest);
 }
 
 /** the complete inventory an archive writes from, with its subject in it */
@@ -90,15 +93,15 @@ async function readArchiveInventory(checkoutRoot: string, store: Store, primary:
 
 // Settlement notices become archive warnings or accompany a rejection after the archive persisted.
 async function settleStoredArchive(checkoutRoot: string, store: Store, primary: StoreRecord,
-  outcome: Extract<TransitionOutcome, { status: "ok" }>, prUrl: string | null): Promise<ArchiveResult> {
-  const settlement: ArchiveSettlement = { notices: [] };
+  outcome: Extract<TransitionOutcome, { status: "ok" }>, prUrl: string | null, request?: PersonalVisibilityRequest): Promise<ArchiveResult> {
+  const settlement: ArchiveSettlement = { notices: [], visibility: personalVisibility(request) };
   const result = await settleStoredArchiveSteps(checkoutRoot, store, primary, outcome, settlement);
   if (result.status !== "rejected") return result;
   const reported = [...archivePrUrlWarnings(prUrl, SAVE_PR_URL, EDIT_PR_URL), ...settlement.notices, ...settlement.published ? [settlement.published] : []];
   return reported.length ? { ...result, reason: `${result.reason} Also reported: ${reported.join(" ")}` } : result;
 }
 
-interface ArchiveSettlement { notices: string[]; published?: string }
+interface ArchiveSettlement { notices: string[]; published?: string; visibility: ReturnType<typeof personalVisibility> }
 
 async function settleStoredArchiveSteps(checkoutRoot: string, store: Store, primary: StoreRecord, outcome: Extract<TransitionOutcome, { status: "ok" }>,
   settlement: ArchiveSettlement): Promise<ArchiveResult> {
@@ -168,7 +171,12 @@ function archiveProvenance(primary: StoreRecord, completed: readonly StoreRecord
 async function publishArchive(store: Store, retry: string, settlement: ArchiveSettlement): Promise<Extract<ArchiveResult, { status: "rejected" }> | undefined> {
   const synced = await store.push();
   if (synced.status === "refused") return reportFailure(retry, synced.refusal);
-  const { destination } = synced.result;
+  const { destination, personalHeld } = synced.result;
+  if (personalHeld?.reason === "unanswered") {
+    const visibility = await settlement.visibility(personalHeld.address);
+    const message = formatPersonalHeld(personalHeld, visibility);
+    if (!settlement.notices.includes(message)) settlement.notices.push(message);
+  }
   if (destination?.address) settlement.published = `State pushed to ${formatPushDestination(destination)}.`;
   settlement.notices.push(...pullOutcomeNotices(synced.result.pulls).map(displayRemoteAddress));
   const held = archivePublicationHold(retry, synced.result) ?? archivePublicationFailure(retry, synced.result);

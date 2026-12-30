@@ -12,6 +12,31 @@ import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { continuation, localPrepareRequest, type LocalPreparePayload } from "./review-protocol.js";
 import { printedRespond } from "./printed-respond.js";
+import { stateDirectory, stateGit } from "./store-locus-inbox-fixture.js";
+import { seedWorkUnit } from "./store/seed-work-unit.js";
+
+/**
+ * prepare the save another session makes while the host merges, and leave the state as it was before it
+ * @param cwd - the repository's primary checkout
+ * @returns the environment that has the GitHub double land the save inside its merge, and whether it did
+ */
+export async function saveDuringHostMerge(cwd: string, identity: string) {
+  const state = await stateDirectory(cwd);
+  const stateRefs = async () => new Map((await stateGit(cwd, ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"]))
+    .split("\n").filter(Boolean).map(line => line.split(" ") as [string, string]));
+  const before = await stateRefs();
+  await seedWorkUnit(cwd, "another-session", { identity });
+  const moved = [...await stateRefs()].filter(([ref, tip]) => before.get(ref) !== tip);
+  expect(moved).not.toEqual([]);
+  for (const [ref] of moved) {
+    const tip = before.get(ref);
+    await stateGit(cwd, ["update-ref", ...(tip === undefined ? ["-d", ref] : [ref, tip])]);
+  }
+  return {
+    env: { ARC_TEST_HOST_OUTSIDE_SAVE: JSON.stringify({ state, updates: moved.map(([ref, tip]) => `update ${ref} ${tip}\n`).join("") }) },
+    landed: async () => { const now = await stateRefs(); return moved.every(([ref]) => now.has(ref) && now.get(ref) !== before.get(ref)); },
+  };
+}
 
 /** construct historical Candidate bytes for the exact stored owner */
 export function olderCandidate(owner: OwnerIdentity, attestedBy: string, baseRevision: string) {
@@ -47,12 +72,15 @@ const attempts = ${JSON.stringify(join(bin, "merge-attempts"))};
 const merged = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim() : "";
 const base = git("rev-parse", "refs/heads/main");
 const hasPr = fs.existsSync(${JSON.stringify(join(bin, "open"))});
-const head = hasPr ? git("rev-parse", "refs/heads/" + branch) : "";
+// a merged request keeps its head once its branch is deleted
+const head = hasPr ? git("rev-parse", merged ? merged + "^2" : "refs/heads/" + branch) : "";
 const testMerge = "a".repeat(40);
 const url = "https://github.com/" + repository + "/pull/${pull}";
 const closed = fs.existsSync(${JSON.stringify(join(bin, "closed"))});
 const pr = { number: ${pull}, url, state: merged ? "MERGED" : closed ? "CLOSED" : "OPEN", baseRefName: "main", headRefName: branch,
   headRefOid: head };
+const asked = args[args.indexOf("--json") + 1]?.split(",") ?? [];
+if (asked.includes("mergeCommit")) Object.assign(pr, { mergeCommit: merged ? { oid: merged } : null, reviewDecision: "" });
 const print = value => console.log(JSON.stringify(value));
 const stackTip = ${JSON.stringify(stackTip ?? null)};
 const runsFile = ${JSON.stringify(join(bin, "runs.json"))};
@@ -65,11 +93,10 @@ if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef
 else if (command === "pr ready") process.exitCode = 0;
 else if (command === "pr close") fs.writeFileSync(${JSON.stringify(join(bin, "closed"))}, "");
 else if (command === "pr list") {
-  const keys = args[args.indexOf("--json") + 1]?.split(",") ?? [];
   const headFilter = args.includes("--head") ? args[args.indexOf("--head") + 1] : branch;
   const stateFilter = args.includes("--state") ? args[args.indexOf("--state") + 1] : "open";
   const matches = hasPr && branch === headFilter && (stateFilter === "all" || stateFilter === pr.state.toLowerCase());
-  print(matches ? [keys.includes("isCrossRepository") ? { ...pr, isCrossRepository: false } : pr] : []);
+  print(matches ? [asked.includes("isCrossRepository") ? { ...pr, isCrossRepository: false } : pr] : []);
 }
 else if (command === "pr view") print(hasPr ? { ...pr, isCrossRepository: false } : {});
 else if (command === "pr checks" && runs === null) print([{ name: "CI", state: "SUCCESS", bucket: "pass", link: "" }]);
@@ -107,6 +134,8 @@ else if (command === "api repos/" + repository + "/pulls/${pull}/merge") {
   const sha = git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", "commit-tree", tree, "-p", base, "-p", head, "-m", "Merge pull request");
   git("update-ref", "refs/heads/main", sha, base);
   fs.appendFileSync(log, sha + "\\n");
+  const save = JSON.parse(process.env.ARC_TEST_HOST_OUTSIDE_SAVE || "null");
+  if (save) execFileSync("git", ["--git-dir", save.state, "update-ref", "--stdin"], { input: save.updates });
   print({ sha, merged: true, message: "merged" });
 }
 else { console.error("Unexpected host invocation:", ...args); process.exitCode = 1; }

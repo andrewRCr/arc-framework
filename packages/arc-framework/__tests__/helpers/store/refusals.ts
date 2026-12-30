@@ -3,6 +3,7 @@
 import { type RecordReference, type StoreRefusal, type StoreResult, type LookupInput } from "../../../src/lib/store/index.js";
 import { IDENTITY_STATUS_FILENAME } from "../../../src/lib/user-surfaces.js";
 import { canonicalReference, ownerNameKey, recordKey, type MemoryState } from "./model.js";
+import { unreadRecordRemedy } from "../../../src/lib/store/unread-record-remedy.js";
 
 /** Wrap a successful operation payload.
  * @param result - Public contract result.
@@ -75,7 +76,7 @@ export function missingLookup(lookup: LookupInput): StoreRefusal {
 export function malformed(reference: RecordReference, rule: string, cause: "content" | "newer-format" = "content"): StoreRefusal {
   return {
     code: "record-malformed", class: "recoverable", reference, rule, condition: rule,
-    remedy: { text: cause === "newer-format" ? "Return to the merge base or rebuild with support for this format version." : "Repair the content to satisfy the named validation rule, then retry the write." },
+    remedy: { text: cause === "newer-format" ? unreadRecordRemedy() : "Repair the content to satisfy the named validation rule, then retry the write." },
   };
 }
 

@@ -51,8 +51,8 @@ group and union coherence. Resolve each recorded locus against the current task 
 ambiguous, or mismatched member report is an unresolved `[ ]`, not permission to reopen that member's bounded walk.
 
 An amendment recorded with `_Work:_ generate-tasks` feeds the first task list through the amended design. Validate
-its obligations in the ordinary criteria walk. On successful terminal verification, change its `_Revalidated:_`
-value from `pending → verify-design-unit` to `verify-design-unit`.
+its obligations in the ordinary criteria walk, and leave its `_Revalidated:_ pending → verify-design-unit` as it is.
+[`archive-design-unit`][archive-design-unit] closes the row.
 
 One report has one exact `criteria-slice` and one shared `span`. Every criterion in that slice gets one entry. Its
 `locus` is the heading path plus 1-based ordinal — for example,
@@ -169,8 +169,8 @@ while the detour is open.
 When the caller is that covering verifier and the row is pending, run the bounded delta walk over the amendment's
 changed criteria and span, and record its delta in the caller's verification evidence under the row id before composing
 the effective report. Preserve the base report and inherited criterion digests; this is not a fresh member walk.
-Close the row only after the verifier passes. Member completion stays unresolved while any effective criterion remains
-`[ ]`.
+Close the row only after the verifier passes, or at the archive where that verifier is the terminal task. Member
+completion stays unresolved while any effective criterion remains `[ ]`.
 
 For `_Work:_ none`, consume only the delta keyed by the amendment row's id in the named verifier's verification evidence.
 A missing or ambiguous delta leaves the affected member unresolved `[ ]`; never substitute another amendment's evidence.
@@ -195,5 +195,6 @@ Any `scopeSelection` must name that returned target, rather than the HEAD used t
 ---
 
 [amend-design]: ../workflows/arc/supplemental/amend-design.md
+[archive-design-unit]: ../workflows/arc/design-unit-lifecycle/archive-design-unit.md
 [verification-review]: verification-review.md
 [deliver-stack]: ../workflows/arc/supplemental/deliver-stack.md

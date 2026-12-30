@@ -1,5 +1,8 @@
 /** Capture changed state refs under a stable, globally ordered local lock set. */
 
+import type { Slug } from "../../kernel/schema/slug.js";
+import type { RefRemoteDesignation } from "./designation.js";
+import { personalPublicationSelector } from "./personal-publication.js";
 import type { PushRefChange } from "../../git/push.js";
 import { HistoryRefSchema, type HistoryRef } from "../refusal.js";
 import type { RefBackendContext } from "./context.js";
@@ -17,14 +20,16 @@ export interface RefPushListing {
 }
 
 /** Release and retake the whole lock set whenever the locked listing gains a ref. */
-export async function capturePushListing(context: RefBackendContext, remote: string, identity: string | null,
-  diverged: ReadonlySet<string> = new Set(), blocked: ReadonlySet<string> = new Set()): Promise<RefPushListing> {
+export async function capturePushListing(context: RefBackendContext, remote: RefRemoteDesignation, identity: Slug | null,
+  diverged: ReadonlySet<string> = new Set(), blocked: ReadonlySet<string> = new Set()) {
+  const select = personalPublicationSelector(context, remote, identity);
+  const capture = async () => select(await readPushListing(context, remote.name, identity, { diverged, blocked }));
   for (;;) {
-    const initial = await readPushListing(context, remote, identity, { diverged, blocked });
-    const locked = new Set([...initial.changes.map(({ ref }) => ref), ...initial.pending]);
+    const initial = await capture();
+    const locked = new Set([...initial.listing.changes.map(({ ref }) => ref), ...initial.listing.pending]);
     const result = await withRefLocks(context, locked, async () => {
-      const current = await readPushListing(context, remote, identity, { diverged, blocked });
-      return [...current.changes.map(({ ref }) => ref), ...current.pending].some((ref) => !locked.has(ref)) ? null : current;
+      const current = await capture();
+      return [...current.listing.changes.map(({ ref }) => ref), ...current.listing.pending].some((ref) => !locked.has(ref)) ? null : current;
     });
     if (result) return result;
   }

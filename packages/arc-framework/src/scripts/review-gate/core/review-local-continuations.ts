@@ -65,7 +65,8 @@ function freshPrepareContinuation(invariant: string, retry?: { retryOfLaunchId?:
 /** the criteria read's part of a joint response, which its launch identifies and the caller returns */
 const CRITERIA_SUPPLY = [
   { path: ["criteria", "record"], detail: CRITERIA_RECORD_DETAIL },
-  { path: ["criteria", "dispositions"], detail: "The disposition of each finding the criteria read reports, empty where it found none." },
+  { path: ["criteria", "findings"], detail: "Each finding the criteria read reports, judged in the fields `arc review report` takes for one; "
+    + "empty where it found none." },
 ];
 
 /** the judgment a response asks its caller for where the project configures a local reader and the read did not use it */

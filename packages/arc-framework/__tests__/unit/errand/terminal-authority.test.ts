@@ -214,6 +214,13 @@ describe("Errand terminal authority", () => {
     }
   });
 
+  it.each(["close", "leave", "abandon", "promote"] as const)("refuses to %s its own checkout's Errand for a request that names another", (operation) => {
+    const named = (confirmForeignGeneration: string) => authorizeErrandTerminal({ frame: frame(), operation, subject: SUBJECT, confirmForeignGeneration });
+
+    expect(named(`errand-v1/${SUBJECT.slug}/${"b".repeat(32)}`)).toMatchObject({ kind: "refused", reason: "generation-mismatch" });
+    expect(named(GENERATION)).toMatchObject({ kind: "authorized", authority: "current-checkout", generation: GENERATION });
+  });
+
   it("fails identity-backed mutations closed when the shared identity basis is incomplete", () => {
     const rootFailure = {
       ...frame(),

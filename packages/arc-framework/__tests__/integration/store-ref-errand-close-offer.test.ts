@@ -83,7 +83,8 @@ it("reports the queued entry it finished when a merge closes the Errand, and lea
   const { claimId, branch } = JSON.parse(success(await store.read({ reference })).content) as { claimId: string; branch: string };
   const merged = { slug: SlugSchema.parse(slug), claimId, branch, generation: `errand-v1/${slug}/${claimId}` };
   const landed = { target: { repository: "owner/repo", pullRequest: 1, baseRef: "main", headRef: branch, headSha: head }, mergeCommitSha: head };
-  expect(await closeMergedErrandGeneration({ exec: f.exec, store }, f.cwd, "test-user", merged, landed))
+  expect(await closeMergedErrandGeneration({ exec: f.exec, store, live: store, withLiveReads: read => read() },
+    f.cwd, "test-user", merged, landed))
     .toMatchObject({ outcome: "applied", finished: [{ inbox: "project", id: held }] });
   expect(success(await store.read({ reference })).placement?.kind).toBe("completed");
   expect(await listErrandQueue(h.context)).toEqual(before);

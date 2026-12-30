@@ -649,6 +649,34 @@ checks:
     shards:
       count: 8
       argument: --shard={index}/{count}
+  # The landing review tests are the longest of the E2E tier, which leaves them to this check. They run by reach as the
+  # store suites do, divided among shards by the E2E durations.
+  test:e2e:landing:
+    runner: true
+    command:
+      - node
+      - --import
+      - tsx
+      - scripts/run-reach-check.mjs
+      - packages/arc-framework/__tests__/reach/landing-review-suites.json
+    gate: merge
+    ci_only: true
+    mode: files
+    pass_paths: false
+    widen: false
+    inputs:
+      - '**'
+      - '!.arc/active/**'
+      - '!.arc/backlog/**'
+      - '!.arc/completed/**'
+      - '!.arc/system/.internal/candidates/**'
+    environment_inputs:
+      ARC_LANDING_CHECK: value
+      ARC_TEST_DURATION_FILE: file
+    shards:
+      routed: true
+      count: 3
+      argument: --shard={index}/{count}
   # The hosted Windows/macOS job divides the tier among shards balanced by each platform's own recorded durations, or
   # by the integration durations until a full run has saved them; the Linux job runs it whole. Outside a pull request,
   # a change that reaches none of the store suites leaves them all out; any other run takes them all.

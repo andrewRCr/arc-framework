@@ -1,4 +1,5 @@
 /** Manual backend and receiver probes for a designated disposable HTTPS repository. */
+import { seedPersonalAnswer } from "../helpers/store/personal-answer.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
@@ -39,6 +40,7 @@ export async function probeBackend(input: { root: string; remote: string; eviden
   assert(ownedRefs.every(ref => !before.has(ref)), "Native probe refs must be absent before starting");
   for (const [label, path] of [["a", a], ["b", b]] as const) {
     await git(`backend-clone-${label}`, root, ["clone", "--no-checkout", "--", remote, path]);
+    await seedPersonalAnswer(path, join(path, ".git"), "andrew", remote);
     assert.equal((await git(`default-clone-${label}`, path, ["for-each-ref", "--format=%(refname)", "refs/arc/"])).trim(), "");
     const config: readonly (readonly [string, string])[] = [["arc.identity", "andrew"], ["user.name", "Host probe"], ["user.email", "host-probe@example.invalid"],
       ["remote.origin.arc-state", "push"]];
