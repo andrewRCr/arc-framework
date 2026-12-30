@@ -760,6 +760,20 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - For a declaration too slow to fit, each case's stops are also checked against that case's own passes, and
           one that fits is named in the capture as a suspected hang (M2).
 
+### `[ ]` **5.7 Keep the live source index within hosted macOS's heap — § 8.1, § 8.5**
+
+- _Goal:_ Indexing the package's whole test tree, and `time-limit-source-index.test.ts` with it, runs within a 1.5 GB
+  heap, under the about 1.75 GB Node gives itself by default on hosted macOS. The index's output is unchanged, and no
+  existing test file is edited, so the files 5.5.a's run located stay as dispatched.
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29, "The source
+  index's memory"
+
+- _Outcome:_ The index kept every test file's syntax tree, 946 of the 1,094 MB it held. It now keeps each file's text
+  and line starts, and each unregistered call's callee span (`source-index.ts`). It holds 187 MB, and
+  `time-limit-source-index.test.ts` passes at a 1.5 GB heap. A dump of the index, its sites and class calls is
+  byte-identical before and after, and indexing takes 1.09 times as long.
+
 ### `[ ]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
 - _Goal:_ The derived limits hold on a whole-suite run: on Windows and macOS no case ends at a time limit beyond the
