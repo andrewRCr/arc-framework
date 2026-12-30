@@ -784,7 +784,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
 - _Goal:_ It is known whether a spec adds anything over its draft, what a task list carries at what cost, what a review
   pass makes of two faults a person caught, and what of a handoff reaches the opening report.
 
-    - `[ ]` **5.4.a The spec from a settled draft**
+    - `[~]` **5.4.a The spec from a settled draft**
         - Deferred to `workflow-eval-coverage`, for a case from finished work (A1). Until it runs, nothing shows whether
           a spec adds anything over its draft.
 
