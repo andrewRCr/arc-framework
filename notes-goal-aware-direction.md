@@ -87,8 +87,8 @@ The mock put the whole plan of 2026-12-28 into the document's shape.
 
 ## What reads a record's history
 
-The spec accepts that the store does for these two records what it does for every one. The paths known to read or carry a
-record's history, for whoever writes the cost tests:
+The spec accepts that the store does for these two records what it does for every one. The paths known to read or carry
+a record's history, for whoever writes the cost tests:
 
 - the search for a stale file's base, at a save (`readRefHistoryDetails`) and at a refresh
   (`readHistoricalBaseContent`), both bounded since #1663;
