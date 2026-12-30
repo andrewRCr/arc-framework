@@ -19,6 +19,7 @@ export { validateMarkdownPath } from "./contracts.js";
 
 const PACKAGE_ARC_PREFIX = "packages/arc-framework/arc/";
 const PROJECT_ARC_PREFIX = ".arc/";
+const PROJECT_INBOX_PATH = resolveArcPath({ kind: "inbox", scope: { kind: "project" } });
 
 /** stable authority identities consumed by Markdown operation policy */
 export type MarkdownAuthorityKind =
@@ -103,6 +104,7 @@ export function isMarkdownPathExcluded(path: ManagedPath): boolean {
   return segments.some((segment) => segment === "node_modules" || segment === "venv" || segment.startsWith(".venv"))
     || path.startsWith(".arc/completed/")
     || /^\.arc\/user\/[^/]+\/(?:WORKING-MEMORY|USER-INBOX|INBOX\.USER)\.md$/u.test(path)
+    || path === PROJECT_INBOX_PATH
     || /^\.arc\/(?:.*\/)?temp-[^/]*\.md$/u.test(path)
     || path.startsWith("arc/");
 }
