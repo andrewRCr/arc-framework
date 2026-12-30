@@ -186,3 +186,17 @@
   D2.7 already asks. A merge resolved by hand stops before its commit. Say also which stop applies when a clean merge
   then fails that check.
 - _Captured during:_ a read of which stops a unit still makes while it builds under deferred review
+
+### `[ ]` **Take the review of the two wrong first versions from `workflow-eval-coverage`**
+
+- _Shapes:_ `` `draft-unit-scoped-review.md` § Part 2 of the autonomy-levels model ``
+- _Created:_ `2026-12-30`
+- _Id:_ `15533c8e`
+
+- _Observation:_ entry `98515d27` says that a third run stays with `workflow-eval-harness`: the first batch's two wrong
+  first versions under code review, whose result comes to this unit's planning. That unit has built and rehearsed the
+  job and won't run it. Both faults are small ones in its practice project, so a review that caught them wouldn't show
+  that a stop can be skipped. `workflow-eval-coverage` takes it over with a case from finished work (`f77292bb`).
+- _Approach:_ read the result from there. If this unit is planned first, its model has only its own run 2 and real use
+  to bound the cost of undoing a choice, so it should say so, or ask for that case to run first.
+- _Captured during:_ a review of `workflow-eval-harness`'s amended plan, 2026-12-30.
