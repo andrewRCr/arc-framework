@@ -759,7 +759,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - For a declaration too slow to fit, each case's stops are also checked against that case's own passes, and
           one that fits is named in the capture as a suspected hang (M2).
 
-### `[ ]` **5.7 Keep the live source index within hosted macOS's heap — § 8.1, § 8.5**
+### `[x]` **5.7 Keep the live source index within hosted macOS's heap — § 8.1, § 8.5**
 
 - _Goal:_ Indexing the package's whole test tree, and `time-limit-source-index.test.ts` with it, runs within a 1.5 GB
   heap, under the about 1.75 GB Node gives itself by default on hosted macOS. The index's output is unchanged, and no
