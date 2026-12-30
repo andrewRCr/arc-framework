@@ -90,7 +90,7 @@
     },
     "reference/strategies/arc/strategy-session-operations.md": {
       "classification": "Framework",
-      "pristine_hash": "5b7518a1ac356fd014082e39ee1c49a27261ff6b36087ed892ef0bf4169e1265"
+      "pristine_hash": "f09f5f31b2ed1146333a449182cb106481347426e460639f96e4cf9946e8bb6d"
     },
     "reference/strategies/arc/strategy-state-storage.md": {
       "classification": "Framework",
@@ -238,7 +238,7 @@
     },
     "system/.internal/harness-hooks/common/session-start-compact.mjs": {
       "classification": "Framework",
-      "pristine_hash": "27fdb09e987175fa35c766868b09f7f14bfe4de548d0b6c02151fe59b79a9a47"
+      "pristine_hash": "660d5fc74dcffb5e9cef26ab19575562d3f1f31fb95edab983c4ed75257e8d3e"
     },
     "system/.internal/harness-hooks/common/user-prompt-recover.mjs": {
       "classification": "Framework",
@@ -578,7 +578,7 @@
     },
     "system/workflows/arc/session-lifecycle/session-handoff.md": {
       "classification": "Framework",
-      "pristine_hash": "3dff906d6f449a08023b8efc27e93e51c14dd643947da05208271d9d0bba3722"
+      "pristine_hash": "38a2f3adbe34f153d5d0b26c332b0c8f590d14ec74c443204ffeb3832d43d1f0"
     },
     "system/workflows/arc/session-lifecycle/session-init.md": {
       "classification": "Framework",

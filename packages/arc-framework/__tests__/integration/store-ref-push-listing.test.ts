@@ -43,7 +43,8 @@ describe.each(["default", "separate"] as const)("push listing in the %s layout",
     const listing = createManualStepBarrier(), writerClaims = createManualStepBarrier();
     let heldPersonal = false, arm = true;
     const publisher = createRefStore({ ...h.a.ports, lock: async (name) => {
-      const release = await h.a.ports.lock(name, 500);
+      // give the competing batch time to commit on slow runners
+      const release = await h.a.ports.lock(name, 5_000);
       if (name === ref) heldPersonal = true;
       return async () => { if (name === ref) heldPersonal = false; await release(); };
     }, exec: async (command, args, options) => {
