@@ -282,5 +282,6 @@ every place that states its rule was the commonest fault in both checks.
 - **A unit still being built is read from its spec, not its branch.** `shared-inbox-model`'s branch accepted a removal
   its spec refuses, because the task that builds the refusal had not run.
 
-- **One correction to the record of pass 1,** which takes no additions: its note on the round's ninth finding names
-  `prepareCurrentWrites`, and the function that refuses a whole batch on a version conflict is `prepareCapturedWrites`.
+- **One correction to the record of the draft's first review** (draft-readiness pass 1), which takes no additions: its
+  note on the round's ninth finding names `prepareCurrentWrites`, and the function that refuses a whole batch on a
+  version conflict is `prepareCapturedWrites`.
