@@ -18,39 +18,22 @@ random-merge test passes, and every other entry list merges byte for byte as it 
 - _Goal:_ Any code that holds a direction document's text can say what its items are, what each one's fields read, and
   where each stands, and can write the text back unchanged.
 
-- _Context:_ `EntryListConfig` names fixed sections today, and `parseEntryList` looks one up by a stored kind. The new
-  form is a configuration that both documents share, and the part that reads a text takes it directly, so this phase
-  needs no stored kind. It joins `ENTRY_CONFIGS` when each kind is registered (2.1, 5.1).
-
     - `[ ]` **1.1.a Headings as items**
-        - `EntryListConfig` gains a form in which each second-level heading is an outcome, each third-level heading an
-          entry, and one named heading the last list. `splitEntryList` and `parseEntryList` read it.
-        - Each item says which it is and which outcome stands above it. `section` holds that outcome's heading for
-          messages and conflict records, and nothing decides from it.
-        - Build `test-first` (one behavior at a time):
-            - everything from an item's heading to the next one is its own, a `---` line and a comment among it
-            - an entry above the first outcome serves none, as does one in the last list
-            - the last list reads as last wherever its heading stands, and is written at the end
-            - a heading inside a comment is no item, and one inside a code block is, as in every other list
-            - text that belongs to no item, above the first one or under the last list's heading, comes back as it was
+        - `EntryListConfig` is now `SectionListConfig` or `OutcomeListConfig`, told apart by `shape`. `DIRECTION_CONFIG`
+          is the one both documents share, and `parseListText` reads a text with a configuration in hand.
+        - `ListEntry.item` says what an item is and where it stands. `section` is only for showing a reader.
+        - `withLastListLast` writes the last list at the end. It leaves a text alone while a comment in it is never
+          closed, since anything moved below that comment would be hidden.
 
     - `[ ]` **1.1.b Fields, by the item they belong to**
-        - `Why here`, `Work`, `By`, `Done when` and `Order confirmed` join `ENTRY_FIELDS` and its grammar, and
-          `changeEntryFields` writes them on both kinds of item.
-        - A line is read as one of them only where the list's configuration admits it. `fieldOnLine` knows one set of
-          fields for every list, so a `- _By:_` line in an inbox entry's text would otherwise be taken for a field.
-        - Build `test-first` (one behavior at a time):
-            - `Work` reads as separate names, and it and the prose fields may wrap over several lines
-            - an inbox entry whose text has a line with one of these labels comes through every edit as it was
-            - a value that does not fit its field is refused, naming the item, the field and the value
-            - `Work` on an outcome, or `By` or `Done when` on an entry, is kept as written and reported as misplaced
-            - an item with a title and an ID alone is valid
-            - `Order confirmed` with any value but a date or `unconfirmed` reads as never confirmed
+        - `fieldLines`, `changeEntryFields` and `splitEntryText` take the fields a list admits, which `itemFields` gives
+          for an item. Without them they read the other lists' fields alone (`SECTION_LIST_FIELDS`), so a caller that
+          forgets them adds a second `Work` line.
+        - `readOrderConfirmed` and `writeOrderConfirmed` handle the line above the first item. Several `Work` lines read
+          as one list, and a date without its backticks is refused.
 
     - `[ ]` **1.1.c A version of the item alone**
-        - `entryVersion` covers an item's own text for these lists and leaves out its place. Moving an entry, or
-          renaming its outcome, changes no entry's version. An outcome's covers its heading and own text only.
-        - Every other list's versions stay as they are.
+        - `entryVersion` leaves the section out for an item. A test pins the version of a stored list's entry.
 
 ### `[ ]` **1.2 Give every item one ID — D1.2, D2.4**
 
