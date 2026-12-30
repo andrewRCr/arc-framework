@@ -578,3 +578,15 @@ read from the base branch's copy, does not change.
 | F1      | major |                  | the halt for a required host review waits for a review that the draft lock keeps from being requested     | local correction: the halt is cut, a missing required review brings the ask again, and the cost is stated |
 | F2      | major | `review-records` | a further pass chosen inside the ceiling is not stored, so a word given in the same answer can outlast it | new design: review's fix for it is added to what must land before switch-on                               |
 | F3      | minor |                  | a sentence promises that a settings change holds for every clone once it lands                            | local correction: the clause says every clone reads the same copy                                         |
+
+### Draft review, loop 3, fix check, round 1 since pass 3 (2026-12-30)
+
+- **Reviewer:** independent, a fresh headless run on the same disposable clone at `9ac849aabe`. It is given the draft as
+  pass 3 read it and as it stands, the upstream chain, pass 3's report as returned, and the account of the changes made
+  for it. These notes are not given to it.
+- **Kept files,** in the same folder: the prompt, `5888efbc288328f5e6ff9b5c03c20e07527b85a7a7ef35bb6840fc95827afbc7.md`.
+- **Reviewed versions,** kept until the loop ends: the draft as pass 3 read it,
+  `3dc0be6f96dd120756c88fd770e75d378dbf898b7fea90f09e65e30e65c41612`, and as settled,
+  `8f1f1da4be0fe3e5816f0ef360fee4860caefdf4c397efb8791c723ad7920edf`; these notes as they stood at the launch,
+  `4e805feab7c6f935bc1d9445ef40c287081f662c1afb653c8e815eac5f54e320`.
+- **Status:** launched, as the review's last look.
