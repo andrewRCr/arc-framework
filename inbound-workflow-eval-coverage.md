@@ -180,3 +180,22 @@
 - _Jobs this takes over:_ the design conversation, the spec from a settled draft, the task list from a settled spec, and
   the two wrong first versions under a code review.
 - _Captured during:_ a review of the first unit's results, 2026-12-30.
+
+### `[ ]` **Test whether ARC's reviewer brief earns its place over a one-line request, on enough real work**
+
+- _Shapes:_ `Scope, "Scenarios seeded from session records", and which jobs come first.`
+- _Created:_ `2026-12-30`
+- _Id:_ `9a6f43c7`
+
+- _Observation:_ in the first unit's first batch, on one real plan, a one-line request found more of the known faults
+  than ARC's brief did. That unit's rule was to replace the brief with the line. It now reads its plan reviews only as
+  leads for improving the brief, because three plans on one model are too few to retire it. So nothing else decides
+  whether the brief is worth keeping.
+- _What a case needs:_
+    - More real plans and changes than the first unit's, each with an audited key. A key built only from reviews that
+      used the brief leans toward it.
+    - The model and reasoning level that real reviews run at, since a brief may help one model and not another.
+    - The brief as it stands then, any improvement included, beside the line.
+- _May also take over:_ the first unit's code review of three real changes, with their audited keys. The person decides
+  that once that unit's plan reviews have been read.
+- _Captured during:_ a review of the first unit's amended plan, 2026-12-30.
