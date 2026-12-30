@@ -300,13 +300,10 @@ shows every entry with its state, label and flags, and a session started on a na
 - _Goal:_ Now, Next and Later, and everything ARC can detect as wrong, are worked out in one place that every display
   reads.
 
-    - Build `test-first` (one behavior at a time):
-        - an entry is Now when any of its names runs, Next when only another entry of its outcome does, and else Later
-        - an entry that serves no outcome is Now or Later, and each outcome counts its three
-        - each row of § D4.6 gives its flag, and the flag names its command or its edit
-        - a paused or a parked unit does not make its entry Now
-        - a unit running in no entry is flagged, and the ready units in none are counted
-        - an item in conflict has no state and carries the conflict's flag alone
+- _Outcome:_ `workOutDirection` in `lib/direction/direction.ts` turns the parsed document, its conflicts and the project
+  view's facts into one structure, `DirectionSchema`, a list of outcomes with their entries. A flag is a code, what it is
+  about, and the command or edit that fixes it. An entry in conflict has no label but still counts as naming its units,
+  so a running one isn't flagged as named nowhere.
 
 ### `[ ]` **3.3 Open the project view with the order — D4.3, D4.5**
 
