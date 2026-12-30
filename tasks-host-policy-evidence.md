@@ -319,29 +319,19 @@ that then lands under that approval or says what holds it.
   reviews, and without counting an approval that was never given.
 
     - `[ ]` **4.2.a Review first**
-        - `waitsForBase` in `checkpoint-reconcile.ts` decides which open steps wait for the merge. The merge act uses
-          the same function.
-        - Build `test-first` (one behavior at a time):
-            - a clean base merge with a review open gives `closure-open` naming the review, and the base merge once it
-              is settled
-            - a step that waits for the base merge does not hold it
-            - a conflict, one in generated files alone included, gives the base merge's result whatever is open
+        - Before a clean base merge, whether the plan or the host calls for it, the merge act reads closure and names an
+          open review first. A conflict, one in generated files alone included, still gives the base merge's result.
+        - `waitsForBase` moved to `scripts/review-gate/review-closure-schema.ts`, which the checkpoint shares. The act
+          also lets through a comparison or a fix's owed read that two merge bases stop, since neither can run until
+          that base is merged in.
 
     - `[ ]` **4.2.b The printed command**
-        - The result prints what `errandBaseReconcileRemedy` builds, with the base it saw, and names `mergeMethod` as
-          the caller's to supply, as `errandMergeContinuation` does.
-        - Build `test-first` (one behavior at a time):
-            - the printed input, with the method filled in, is one `ErrandBaseReconcileInputSchema` accepts, and the
-              merge runs
-            - a failure before the base merge starts, one from `handlers/errand-merge.ts` or in a conflict's
-              continuation included, prints that same input again, and never a request to merge the Errand
+        - The act prints what `errandBaseReconcileCommand` builds, with the merge method for the caller to supply. A
+          failure before the base merge starts gives `base-merge`, `blocked / stop`, with the same input again.
 
     - `[ ]` **4.2.c The count before an approval**
-        - The input's shared fields gain an optional member that says no approval was given yet. `conflictResume` and
-          the checkout's conflict record carry it too, since a continuation has to match that record exactly.
-        - Build `test-first` (one behavior at a time):
-            - with it, a base merge counts no approval asked again, whether clean or finished by hand
-            - without it, the merge command's own base merge counts one
+        - `beforeApproval` on the reconcile's input says that nobody has approved the merge yet. The conflict record and
+          its continuation keep it, and the act's command carries it.
 
 ## **Phase 5:** An Errand's merge, the shared text and the decision record
 
