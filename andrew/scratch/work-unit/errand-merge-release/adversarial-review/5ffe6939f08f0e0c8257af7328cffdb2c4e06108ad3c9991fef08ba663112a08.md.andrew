@@ -1,0 +1,62 @@
+findings:
+  - title: The overlap rule leaves retained branch links unclassified
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:203–212, The overlap read
+    evidence: |
+      packages/arc-framework/src/lib/errand/promote-store.ts:118–133 preserves the Errand's branch link and appends the promoted branch. packages/arc-framework/src/lib/store/lifecycle-branch.ts:14–32 selects one current link. packages/arc-framework/src/lib/git/in-flight-store.ts:73–97,142–158 treats both links as known but captures tips only for the selected branch. The probe in review-probes/fold-boundaries.mjs supplied both remote tips and got only the promoted branch's tip, with no warning.
+    rationale: |
+      The new boundary excludes fetched branches that no active record names. It leaves a branch that an active record names only as history between that exclusion and the promise to read every visible tip. If the old branch touches the target path and the promoted branch does not, scanning every recorded link and scanning only the current branch produce different merge decisions.
+    fails: Propagation and completeness of the overlap inventory rule.
+
+  - title: The findings-ask explanation still promises performance of the original fix set
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:173–177, Review's own answer
+    evidence: |
+      packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:180–191 skips response blockers for an exact withdrawn fix set. packages/arc-framework/src/lib/store/kinds/review/decision/accepted-stop.ts:82–86 retains that withdrawal across later decisions, and packages/arc-framework/src/scripts/review-gate/runtime/accepted-stop-policy.ts:46–59 lets a newer credited read displace the standing stop. The probe in review-probes/fold-boundaries.mjs produced a complete-pass credit and no response blocker while the earlier set still had no performance record.
+    rationale: |
+      The four-part condition delegates this decision to review's closure, but the next sentence says closure holds the merge until that particular set's fixes are made. A spec that enforces the sentence would restore a performance requirement for a withdrawn set even after the new credited pass.
+    fails: Closure of F2 and behavioral grounding of the findings-ask explanation.
+
+  - title: Review being off or stopped can still leave a merge blocker
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:177–183, Review's own answer and Halts and asks
+    evidence: |
+      packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:347–355,376–398 includes undisposed findings and unperformed fixes independently of configured sources or ownerAccepted. .arc/system/methods/code-review.md:482–507 explicitly preserves these obligations at an accepted stop. packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts:209–219 refuses to compose the ordinary merge ask while a blocker remains.
+    rationale: |
+      The draft says review being off or a stop holding brings the ordinary ask because neither can produce a refusal. Turn review off after a launched look returns undisposed findings and the closure still refuses. The halt paragraph preserves that refusal, so the two paragraphs give different next steps for the same state.
+    fails: Behavioral grounding and propagation of the halt and fallback rules.
+
+  - title: The catch-all ending rule also covers releases that are expressly exempt
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:93–116, What ends it and No new word at any other ask
+    evidence: |
+      The new sentence says every ask outside the three writes an ending. The preceding rule says a held commit or push release writes none. .arc/reference/strategies/arc/strategy-integration.md:169–170 gives manual commit and push interlocks their own stops, and .arc/system/workflows/arc/supplemental/run-errand.md:290–301 includes the push release after the change gate or findings ask.
+    rationale: |
+      An Errand can give the word at its change gate and then separately approve a held push without changing the head. Applying the catch-all ends that word and brings the merge ask. Applying the release exception leaves the word standing.
+    fails: Propagation and completeness of F3 and new failure in the ending rule.
+
+  - title: A published ending can reach a clone through a replacement publisher
+    severity: minor
+    locus: .arc/active/current/draft-errand-merge-release.md:262–270, A limit on unseen endings
+    evidence: |
+      packages/arc-framework/src/lib/store/ref/migrate-remote-copy.ts:119–132,182–208 copies the existing state to the replacement destination. packages/arc-framework/src/lib/store/ref/migrate-copy.ts:20–37 includes live work refs. The move-plan probe in review-probes/fold-boundaries.mjs included a live work ref for publication to the replacement. packages/arc-framework/src/lib/store/ref/pull.ts:96–115 reconciles incoming state from the reader's publisher.
+    rationale: |
+      A writer can publish an ending to the old destination and keep that designation while the merging clone reads the replacement. The ending can arrive there with the migrated Errand ref. The explanation makes a publisher shared by both copies a prerequisite even for an ending already carried to the replacement.
+    fails: Behavioral grounding of F4's publisher rule.
+
+  - title: The offer still overstates when a fix must be read
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:59–62, Three asks can give it
+    evidence: |
+      .arc/reference/adr/adr-051-land-changes-through-one-head-bound-sequence.md:123–134 lets an accepted stop waive a fix read. The draft sends a standing accepted stop to the ordinary merge path. Even on the word path, packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:319–332 takes a carries verdict from review's comparison, and packages/arc-framework/src/lib/git/review-comparison.ts:185–218 can return carries for unequal trees. The Git probe in review-probes/fold-boundaries.mjs reproduced that verdict for a roadmap-only difference.
+    rationale: |
+      The offer promises coverage before any merge and describes identical landing content as the only exception to a fix read. An ordinary merge can proceed on an accepted stop, and an early merge can use credited coverage across a difference review exempts. The promise shown to the approver therefore differs from the four-part admission rule.
+    fails: Closure of F5 and behavioral grounding of the approval disclosure.
+
+withstood:
+  - The stable fetched branch with no active record now has an explicit outcome. The probe confirmed that an unmatched branch can appear as advisory residue without becoming an overlap candidate.
+  - The four-part predicate drops the separate hosted receipt requirement. The revised implementation note under “For the spec” moves no decision out of the draft.
+  - The unrecorded rerun's standalone report now gives no new word. The author check retains its explicit exception.
+  - Two identities in linked worktrees use different actor IDs and can read the same local work ref without a publisher. The revised shared-store explanation matches the probe.
+
+verdict: "Andrew, the changes do not fully hold at fold scope. Runner independent. No session files loaded. The raw replay was unavailable for verification."
