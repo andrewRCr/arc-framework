@@ -1,4 +1,5 @@
 /** Lossless generic Markdown entry splitting and stable managed identity stamping. */
+import type { Copies } from "./three-way.js";
 
 /** the grammar of a list whose entries stand in sections that its caller names. `boldTitles` refuses an entry whose heading
  * has no bold title. */
@@ -17,6 +18,32 @@ export interface OutcomeListConfig {
   readonly outcomeFields: readonly string[];
   readonly entryFields: readonly string[];
   readonly topFields: readonly string[];
+  readonly confirmation: ConfirmationLine;
+}
+/** how a merge handles the line above an outcome list's first item that says when a person last stood behind its order. its
+ * kind brings this along with the grammar, since the line is a field of its own, and the merge works out what it reads. */
+export interface ConfirmationLine {
+  /** takes the line out of the text above the first item, which has no blank line at its end */
+  readonly take: (text: string) => TakenConfirmation;
+  /** puts the line that was chosen, or one that says `unconfirmed`, back in that text once it is merged, in the place that a
+   * copy gave it. `newline` is the line end for what it writes itself. */
+  readonly put: (text: string, chosen: TakenConfirmation | "unconfirmed", taken: Copies<TakenConfirmation>, newline: string) => string;
+}
+/** the line that says when the order was confirmed, taken out of its text, where every part is empty when there is none */
+export interface TakenConfirmation {
+  /** the text without the line */
+  readonly rest: string;
+  /** a date, `unconfirmed`, or undefined when it says neither */
+  readonly value: string | undefined;
+  /** what stands after its label, comments aside, and the comments on it */
+  readonly written: string;
+  readonly comments: string;
+  /** the whole line, over several when it wraps */
+  readonly line: string;
+  /** how many lines of `rest` stood above it, and the line ends and blank lines on each side of it */
+  readonly at: number;
+  readonly above: string;
+  readonly below: string;
 }
 /** how a list is split into entries, told apart by `shape` */
 export type EntryListConfig = SectionListConfig | OutcomeListConfig;

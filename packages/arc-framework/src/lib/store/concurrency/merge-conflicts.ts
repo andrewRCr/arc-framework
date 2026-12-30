@@ -17,6 +17,19 @@ export function entryConflict(input:MergeTextInput,id:string,base:ListEntry|unde
     incoming:{content:incoming.bytes,section:incoming.section,label:input.incomingLabel}};
 }
 
+/** record that both sides changed one text apart, over everything from the first line in which they differ
+ * @param input - the merge, for the record and its sides' labels, with the text's three versions
+ * @returns the conflict, whose lines count from the text's first
+ */
+export function textConflict(input: MergeTextInput): TextConflictRecord {
+  const [base, current, incoming] = [input.base, input.current, input.incoming].map(text => text === "" ? [] : text.replace(/\n$/u, "").split("\n")) as [string[], string[], string[]];
+  const apart = current.findIndex((line, index) => line !== incoming[index] || line !== base[index]), start = apart === -1 ? current.length : apart;
+  const rest = (lines: readonly string[]) => lines.slice(start).join("\n");
+  return { record: input.record, location: { kind: "hunk", start, end: base.length }, baseVersion: input.baseVersion,
+    currentLines: current.length - start, incomingLines: incoming.length - start, base: rest(base),
+    current: { content: rest(current), label: input.currentLabel }, incoming: { content: rest(incoming), label: input.incomingLabel } };
+}
+
 /** place the line conflicts of a part of the base document in the whole of it
  * @param conflicts - conflicts whose line ranges count from the part's first line
  * @param lineOf - gives the line of the base document that a line of the part is

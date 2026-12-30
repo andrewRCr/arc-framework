@@ -9,9 +9,10 @@ export const LAST = "last";
 /** the place of every outcome */
 export const OUTCOMES = "outcomes";
 
-/** an item as one document holds it. its place is `TOP`, `LAST` or the key of the outcome above it, and an outcome's is
- * `OUTCOMES`. */
-export interface HeldItem { readonly entry: ListEntry; readonly place: string }
+/** where an item stands: `TOP`, `LAST` or the key of the outcome above it, and `OUTCOMES` for an outcome */
+export interface PlacedItem { readonly place: string }
+/** an item as one document holds it */
+export interface HeldItem extends PlacedItem { readonly entry: ListEntry }
 
 /** a document in blocks, each known by a key: `TOP`, `LAST` or an item's own */
 export interface OutcomeDocument {
@@ -62,6 +63,16 @@ export function readOutcomeDocument(written: string, config: OutcomeListConfig):
     texts.set(last, [...block.kind === "top" ? [] : [texts.get(LAST)].filter(held => held !== undefined), text.slice(0, text.length - blank.length)].join(`${newline}${newline}`));
   }
   return { content, newline, items, texts, gaps, end };
+}
+
+/** list a document's items in order, each with where it stands, its last list last
+ * @param content - the document's text
+ * @param config - its grammar
+ * @returns for each item its key and place on one line, or undefined while it has no ID
+ */
+export function itemPlaces(content: string, config: OutcomeListConfig): (string | undefined)[] {
+  return splitEntryList(withLastListLast(content, config), config).parts.flatMap(part => part.kind !== "entry" ? []
+    : [part.id === undefined ? undefined : `${itemKey(part.item?.role ?? "entry", part.id)} ${placeOf(part)}`]);
 }
 
 function placeOf({ item }: ListEntry): string {

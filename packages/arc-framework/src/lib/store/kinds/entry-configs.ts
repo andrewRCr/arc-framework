@@ -1,5 +1,6 @@
 /** Kind-owned grammar data, independent of registration and backend modules. */
 import { PERSONAL_FIELDS } from "./entry-fields.js";
+import { ORDER_CONFIRMED_LINE } from "./order-confirmed.js";
 import type { EntryListConfig, OutcomeListConfig, SectionListConfig } from "../concurrency/entries.js";
 
 /** the grammar that a project's direction document shares with each person's own: outcomes, the entries that serve them,
@@ -7,6 +8,7 @@ import type { EntryListConfig, OutcomeListConfig, SectionListConfig } from "../c
 export const DIRECTION_CONFIG = {
   shape: "outcomes", lastList: "No outcome",
   outcomeFields: ["Why here", "By", "Done when"], entryFields: ["Why here", "Work"], topFields: ["Order confirmed"],
+  confirmation: ORDER_CONFIRMED_LINE,
 } as const satisfies OutcomeListConfig;
 
 /** each entry kind's grammar */

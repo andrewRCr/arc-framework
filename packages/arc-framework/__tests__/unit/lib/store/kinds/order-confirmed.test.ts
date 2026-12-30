@@ -3,7 +3,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { splitEntryList } from "../../../../../src/lib/store/concurrency/entries.js";
 import { DIRECTION_CONFIG } from "../../../../../src/lib/store/kinds/entry-configs.js";
-import { readOrderConfirmed, writeOrderConfirmed } from "../../../../../src/lib/store/kinds/order-confirmed.js";
+import { confirmEditedOrder, readOrderConfirmed, writeOrderConfirmed } from "../../../../../src/lib/store/kinds/order-confirmed.js";
 
 const newlines = ["\n", "\r\n"];
 const label = "- _Order confirmed:_";
@@ -96,5 +96,67 @@ describe("writing when the order was confirmed", () => {
       expect(write(written, value)).toBe(written);
       expect(write(without, undefined)).toBe(without);
     }), { numRuns: 3000 });
+  });
+});
+
+describe("the day an edited file sets", () => {
+  const today = "2027-01-05", day = "2026-12-29";
+  const item = (heading: string, id?: string) => `${heading}\n\n${id === undefined ? "" : `- _Id:_ \`${id}\`\n\n`}Text.\n\n`;
+  const goal = item("## Goal", "aaaaaaaa"), one = item("### One", "11111111"), two = item("### Two", "22222222"), second = item("## Second", "bbbbbbbb"), three = item("### Three", "33333333");
+  const dated = (value: string, body: string) => `# Direction\n\nA note.\n\n${label} \`${value}\`\n\n${body}`;
+  const saved = (content: string, before: string) => confirmEditedOrder(content, before, today, DIRECTION_CONFIG);
+  const before = goal + one + two + second + three;
+
+  const edits: { edit: string; after: string; from?: string }[] = [
+    { edit: "adding an entry", after: goal + one + two + item("### New", "44444444") + second + three },
+    { edit: "adding an item that has no ID yet", after: goal + one + two + item("## New") + second + three },
+    { edit: "moving an entry within its outcome", after: goal + two + one + second + three },
+    { edit: "moving an entry to another outcome", after: goal + one + second + two + three },
+    { edit: "moving an outcome with its entries", after: second + three + goal + one + two },
+    { edit: "taking an entry out", after: goal + one + second + three },
+    { edit: "putting an outcome's heading above entries that had none", after: goal + one + two + second + three, from: one + two + second + three },
+    { edit: "deleting an outcome's heading alone", after: before.replace("## Second\n\n", "") },
+  ];
+
+  it.each(newlines.flatMap(newline => edits.map(each => ({ newline, ...each }))))("is today after $edit (line end $newline)", ({ newline, after, from = before }) => {
+    const [content, base] = [dated(day, after), dated(day, from)].map(text => text.replaceAll("\n", newline));
+    expect(saved(content ?? "", base ?? "")).toBe(dated(today, after).replaceAll("\n", newline));
+  });
+
+  it("is put on a line of its own where the file had none", () => {
+    expect(saved(`# Direction\n\n${goal}${two}${one}`, `# Direction\n\n${goal}${one}${two}`)).toBe(`# Direction\n\n${label} \`${today}\`\n\n${goal}${two}${one}`);
+  });
+
+  it.each([
+    { edit: "an item's text", after: before.replace("Text.", "Another text.") },
+    { edit: "an outcome's heading", after: before.replace("## Goal", "## Another goal") },
+    { edit: "the text above the first item", after: `More.\n\n${before}` },
+    { edit: "the blank lines", after: before.replaceAll("\n\n", "\n\n\n") },
+    { edit: "nothing", after: before },
+  ])("is left as it was by a change of $edit alone", ({ after }) => {
+    for (const value of [day, "unconfirmed"]) expect(saved(dated(value, after), dated(value, before))).toBe(dated(value, after));
+    expect(saved(after, before)).toBe(after);
+  });
+
+  it("is left as it was when the last list's heading alone moved, since the list is always last", () => {
+    const last = `## No outcome\n\n${three}`;
+    expect(saved(dated(day, goal + one + last), dated(day, last + goal + one))).toBe(dated(day, goal + one + last));
+  });
+
+  it("does not answer a question that a merge raised, which only a day typed over it does", () => {
+    const moved = goal + two + one + second + three;
+    expect(saved(dated("unconfirmed", moved), dated("unconfirmed", before))).toBe(dated("unconfirmed", moved));
+    expect(saved(dated(day, moved), dated("unconfirmed", before))).toBe(dated(day, moved));
+    expect(saved(dated(day, before), dated("unconfirmed", before))).toBe(dated(day, before));
+    expect(saved(dated("unconfirmed", moved), dated(day, before))).toBe(dated("unconfirmed", moved));
+  });
+
+  it("is today for a first document that holds an item, and is left alone in one that holds none", () => {
+    expect(saved(goal, "")).toBe(`${label} \`${today}\`\n\n${goal}`);
+    expect(saved(dated(day, item("### One")), "")).toBe(dated(today, item("### One")));
+    for (const content of ["", "# Direction\n", "# Direction\n\n## No outcome\n", dated(day, "")]) {
+      expect(saved(content, "")).toBe(content);
+      expect(saved(content, dated(day, before))).toBe(content);
+    }
   });
 });

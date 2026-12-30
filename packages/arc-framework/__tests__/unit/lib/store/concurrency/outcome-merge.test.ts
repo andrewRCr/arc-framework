@@ -1,4 +1,5 @@
-/** two changed copies of a list whose headings are its items: what each item says, which items remain and where they stand */
+/** two changed copies of a list whose headings are its items: what each item says, which items remain, where they stand and
+ * when a person last confirmed their order */
 import { describe, expect, it } from "vitest";
 import type { TextConflictRecord } from "../../../../../src/lib/store/conflict.js";
 import { splitEntryList, type ListEntry } from "../../../../../src/lib/store/concurrency/entries.js";
@@ -6,6 +7,7 @@ import { mergeEntryText } from "../../../../../src/lib/store/concurrency/entry-m
 import type { MergeTextResult } from "../../../../../src/lib/store/concurrency/line-merge.js";
 import { keyedReference, OwnerIdentitySchema } from "../../../../../src/lib/store/identity.js";
 import { DIRECTION_CONFIG } from "../../../../../src/lib/store/kinds/entry-configs.js";
+import { readOrderConfirmed } from "../../../../../src/lib/store/kinds/order-confirmed.js";
 
 const record = keyedReference(OwnerIdentitySchema.parse({ type: "person", name: "owner" }), "personal/document", "list.md");
 const currentLabel = { actor: "current", time: "2026-10-01T00:00:00Z" }, incomingLabel = { actor: "incoming", time: "2026-10-01T01:00:00Z" };
@@ -64,10 +66,14 @@ function merge(base: string, current: string, incoming: string): MergeTextResult
   return result;
 }
 /** merge without a clash, and give the document */
-function merged(base: string, current: string, incoming: string): string {
+function wholeMerged(base: string, current: string, incoming: string): string {
   const { content, conflicts } = merge(base, current, incoming);
   expect(conflicts).toEqual([]);
   return content;
+}
+/** the same without the line by which a merge asks a person to look at the order, whose tests stand apart */
+function merged(base: string, current: string, incoming: string): string {
+  return wholeMerged(base, current, incoming).replace(/(?:\r?\n){2}- _Order confirmed:_ `unconfirmed`|^- _Order confirmed:_ `unconfirmed`(?:\r?\n){2}/u, "");
 }
 
 describe("what an item says", () => {
@@ -157,6 +163,22 @@ describe("text that belongs to no item", () => {
     const { content, conflicts } = merge(base, doc("a 1 | last", { last: "Current." }), doc("a 1 | last", { last: "Incoming." }));
     expect(content).toBe(doc("a 1 | last", { last: "Current." }));
     expect(conflicts).toMatchObject([{ location: { kind: "hunk", start: end, end }, base: "" }]);
+  });
+});
+
+describe("a comment that a merge by lines would cut open", () => {
+  const texts = ["note\n\nmore", "more", "<!-- one\n\ntwo -->\n\n# D\n\nmore"].map((text, index) => index === 2 ? text : `# D\n\n${text}`) as [string, string, string];
+  const hidden = ["<!--\na\nkept\n-->\nmore", "<!--\na\n### Not an entry\nkept\n-->\nmore", "a\nkept\nmore"] as [string, string, string];
+
+  it.each([
+    { where: "above the first item", at: "top", texts }, { where: "in the last list", at: "last", texts },
+    { where: "above the first item, showing what it hid", at: "top", texts: hidden }, { where: "in the last list, showing what it hid", at: "last", texts: hidden },
+  ])("is a clash over that whole text, which leaves every item to be read: $where", ({ at, texts }) => {
+    const [base, one, other] = texts.map(text => doc("a 1 | last 2", { [at]: text })) as [string, string, string];
+    const { content, conflicts } = merge(base, doc("a 1 3 | last 2", { [at]: texts[1] }), other);
+    expect(content).toBe(doc("a 1 3 | last 2", { [at]: texts[1] }));
+    expect(conflicts).toMatchObject([{ location: { kind: "hunk" }, current: { content: expect.stringContaining(texts[1].split("\n").at(-1) ?? "") }, incoming: { content: expect.stringContaining(texts[2].split("\n").at(-1) ?? "") } }]);
+    expect(outline(merge(base, one, other).content)).toBe("a 1 | last 2");
   });
 });
 
@@ -331,6 +353,140 @@ describe("the blank lines beside an item that moved", () => {
   ]))("are one on each side wherever it lands, and all others stay: $what (line end $newline)", ({ newline, moved, apart }) => {
     const top = "# Direction", base = "a 1 2 3 | b 4 | last 5";
     expect(merged(tight(doc(base), newline), tight(doc(moved), newline), tight(doc(base, { top }), newline))).toBe(tight(doc(moved, { top }), newline, ...apart));
+  });
+});
+
+describe("when the merged order was confirmed", () => {
+  const [day, later, latest] = ["2026-12-01", "2026-12-10", "2026-12-20"];
+  const line = (value: string) => `- _Order confirmed:_ \`${value}\``;
+  /** a document that was confirmed on a day, or never */
+  const on = (outline: string, value?: string, texts: Texts = {}) => doc(outline, { top: ["# Direction", ...value === undefined ? [] : [line(value)]].join("\n\n"), ...texts });
+  const read = (content: string) => readOrderConfirmed(content, DIRECTION_CONFIG);
+  const base = "a 1 2 3 | b 4 | last 5";
+
+  it.each([
+    { what: "each moved an entry", current: "a 2 1 3 | b 4 | last 5", incoming: "a 1 2 3 4 | b | last 5" },
+    { what: "each added an entry", current: "a 1 2 3 6 | b 4 | last 5", incoming: "a 1 2 3 | b 4 7 | last 5" },
+    { what: "one moved an outcome and the other added one", current: "b 4 | a 1 2 3 | last 5", incoming: "a 1 2 3 | b 4 | c | last 5" },
+    { what: "both moved one entry, to different outcomes", current: "a 2 3 | b 1 4 | last 5", incoming: "a 2 3 | b 4 | last 1 5" },
+    { what: "both moved one, and one of them another", current: "a 2 1 3 | b 4 | last 5", incoming: "a 2 1 3 4 | b | last 5" },
+  ])("is open when both copies changed the order apart: $what", ({ current, incoming }) => {
+    expect(read(wholeMerged(on(base, day), on(current, later), on(incoming, latest)))).toBe("unconfirmed");
+  });
+
+  it("is the later day when both copies changed the order the same way", () => {
+    expect(read(wholeMerged(on(base, day), on("a 2 1 3 | b 4 6 | last 5", later), on("a 2 1 3 | b 4 6 | last 5", latest)))).toBe(latest);
+    expect(read(wholeMerged(on(base, day), on("a 2 1 3 | b 4 | last 5", day), on("a 2 1 3 | b 4 | last 5", later)))).toBe(later);
+    expect(read(wholeMerged(on(base, day), on("a 2 1 3 | b 4 | last 5", latest), on("a 2 1 | b 4 | last 5", later)))).toBe(latest);
+  });
+
+  it("is open when an outcome or an edited entry came back, though neither copy changed the order", () => {
+    expect(wholeMerged(on("a 1 | b", day), on("a 1", later), on("a 1 | b", day, { b: "Edited." }))).toBe(on("a 1 | b", "unconfirmed", { b: "Edited." }));
+    expect(wholeMerged(on("a 1 | b", day), on("a 1", day), on("a 1 | b 2", later))).toBe(on("a 1 | b 2", "unconfirmed"));
+    expect(wholeMerged(on("a 1 2", day), on("a 1", later), on("a 1 2", day, { 2: "Edited." }))).toBe(on("a 1 2", "unconfirmed", { 2: "Edited." }));
+  });
+
+  it("is open when both copies reorder, one takes an entry out and the other edits it, and the entry stays in its place", () => {
+    expect(wholeMerged(on("a 1 2 3 4", day), on("a 4 1 3", later), on("a 1 2 4 3", latest, { 2: "Edited." }))).toBe(on("a 4 1 2 3", "unconfirmed", { 2: "Edited." }));
+  });
+
+  it.each([
+    { what: "moved an entry", incoming: on("a 2 1 3 | b 4 | last 5", later) },
+    { what: "added one", incoming: on("a 1 2 3 | b 4 6 | last 5", later) },
+    { what: "confirmed the order", incoming: on(base, later) },
+    { what: "took an entry out", incoming: on("a 1 2 | b 4 | last 5", later) },
+  ])("stays open where a merge left it open in one copy and the other $what", ({ incoming }) => {
+    expect(read(wholeMerged(on(base, day), on(base, "unconfirmed", { 1: "Edited." }), incoming))).toBe("unconfirmed");
+  });
+
+  it("is settled by a day given to the question that both copies found, unless the other copy changed the order", () => {
+    expect(read(wholeMerged(on(base, "unconfirmed"), on(base, later), on(base, "unconfirmed", { 1: "Edited." })))).toBe(later);
+    expect(read(wholeMerged(on(base, "unconfirmed"), on(base, later), on("a 2 1 3 | b 4 | last 5", "unconfirmed")))).toBe("unconfirmed");
+  });
+
+  it.each([
+    { what: "moved an entry in the file", changed: "a 2 1 3 | b 4 | last 5", value: later },
+    { what: "moved one by command", changed: "a 2 1 3 | b 4 | last 5", value: day },
+    { what: "only added one by command", changed: "a 1 2 3 | b 4 6 | last 5", value: day },
+    { what: "only added an outcome by command", changed: "a 1 2 3 | b 4 | c | last 5", value: day },
+    { what: "moved one between two places without an outcome", changed: "top 5 | a 1 2 3 | b 4 | last", value: day },
+  ])("is what the one copy that changed the order says, though the other confirmed the old one: $what", ({ changed, value }) => {
+    expect(wholeMerged(on(base, day), on(changed, value), on(base, latest))).toBe(on(changed, value));
+    expect(wholeMerged(on(base), on(changed), on(base, latest))).toBe(on(changed));
+  });
+
+  it("is what the copies made of it when neither changed the order, and taking an entry out is no change", () => {
+    const edited = { 1: "Edited." }, less = "a 1 2 3 | b 4 | last";
+    expect(wholeMerged(on(base, day), on(base, day, edited), on(less, day))).toBe(on(less, day, edited));
+    expect(wholeMerged(on(base, day), on(base, later), on(less, day, edited))).toBe(on(less, later, edited));
+    expect(wholeMerged(on(base, day), on(base, later), on(less, latest, edited))).toBe(on(less, latest, edited));
+    expect(wholeMerged(on(base, day), on(base, undefined, edited), on(less, day))).toBe(on(less, undefined, edited));
+    expect(wholeMerged(on(base, day), on(base), on(less, later))).toBe(on(less, later));
+  });
+
+  it("is open when no base tells what each copy changed", () => {
+    expect(wholeMerged("", on("a 1", day), on("b 2", later))).toBe(on("a 1 | b 2", "unconfirmed"));
+  });
+
+  describe("on its line", () => {
+    const top = (...parts: string[]) => ["# Direction", ...parts].join("\n\n");
+    const written = (outline: string, text: string, texts: Texts = {}) => doc(outline, { ...texts, top: text });
+
+    it.each(newlines)("stands where the copies have it, not at the end of the text (line end %j)", newline => {
+      const crlf = (content: string) => content.replaceAll("\n", newline);
+      expect(wholeMerged(crlf(written("a 1 2", top(line(day), "A note."))), crlf(written("a 2 1", top(line(later), "A note."))), crlf(written("a 1 2", top(line(day), "A new note.", "More.")))))
+        .toBe(crlf(written("a 2 1", top(line(later), "A new note.", "More."))));
+      expect(wholeMerged(crlf(written("a 1", `${top("A note.")}\n${line(day)}`)), crlf(written("a 1", `${top("A note.")}\n${line(later)}`)), crlf(written("a 1", `${top("A new note.")}\n${line(day)}`))))
+        .toBe(crlf(written("a 1", `${top("A new note.")}\n${line(later)}`)));
+    });
+
+    it("stands where one copy moved it, and in the higher place when both did", () => {
+      const base = written("a 1", top("One.", "Two.", line(day)));
+      expect(wholeMerged(base, written("a 1", top("One.", line(day), "Two.")), written("a 1", top("One.", "Two.", line(later)), { 1: "Edited." }))).toBe(written("a 1", top("One.", line(later), "Two."), { 1: "Edited." }));
+      expect(wholeMerged(base, written("a 1", top("One.", line(day), "Two.")), written("a 1", top(line(later), "One.", "Two.")))).toBe(written("a 1", top(line(later), "One.", "Two.")));
+    });
+
+    it("stands where the one copy that has it does, and at the end when a merge asks and neither has it", () => {
+      expect(wholeMerged(written("a 1 2", top("A note.")), written("a 1 2", top(line(day), "A note.")), written("a 1 2", top("A note.", "More."), { 1: "Edited." }))).toBe(written("a 1 2", top(line(day), "A note.", "More."), { 1: "Edited." }));
+      expect(wholeMerged(written("a 1 2", top("A note.")), written("a 2 1", top("A note.")), written("a 1 2 3", top("A note.")))).toBe(written("a 2 1 3", top("A note.", line("unconfirmed"))));
+      expect(wholeMerged(written("a 1 2", ""), written("a 2 1", ""), written("a 1 2 3", ""))).toBe(written("a 2 1 3", line("unconfirmed")));
+    });
+
+    it("stays below text that the other copy put above it, and above text put below", () => {
+      const base = written("a 1", top("A note.", line(day)));
+      expect(wholeMerged(base, written("a 1", top("A note.", line(day), "Below.")), written("a 1", top("Above.", "A note.", line(later))))).toBe(written("a 1", top("Above.", "A note.", line(later), "Below.")));
+      expect(wholeMerged(base, written("a 1", top(line(day))), written("a 1", top("A note.", line(later))))).toBe(written("a 1", top(line(later))));
+    });
+
+    it("keeps the comments beside it, those of both copies when they changed them apart", () => {
+      const beside = (value: string, comment: string) => written("a 1", top(`${line(value)} <!-- ${comment} -->`)), edited = (content: string) => content.replace("Its text.", "Edited.");
+      expect(wholeMerged(beside(day, "all of us"), beside(later, "all of us"), edited(beside(day, "all of us")))).toBe(edited(beside(later, "all of us")));
+      expect(wholeMerged(beside(day, "old"), beside(later, "one"), beside(day, "two"))).toBe(beside(later, "one --> <!-- two"));
+      expect(wholeMerged(written("a 1 2", top()), written("a 2 1", top()), written("a 1 2", top(`${line(later)} <!-- why -->`)))).toBe(written("a 2 1", top("<!-- why -->")));
+      const open = `${line(day)} <!-- over\ntwo lines -->`;
+      expect(wholeMerged(written("a 1", top(open)), written("a 1", top(open.replace(day, later))), written("a 1", top(open), { 1: "Edited." }))).toBe(written("a 1", top(line(later), "<!-- over\ntwo lines -->"), { 1: "Edited." }));
+    });
+
+    it("never stands inside a comment, where nobody would read it", () => {
+      const noted = written("a 1", top("<!-- one\ntwo\nthree -->\nSeen.", line(day))), other = written("a 1", top("Other.", line(day)));
+      const { content } = merge("", noted, other);
+      expect(content).toBe(noted);
+      const between = written("a 1", top("Other.", line(day), "More."));
+      for (const [current, incoming] of [[other, noted], [between, noted], [noted, between]] as const) expect(read(mergeOnce("", current, incoming).content)).toBe(day);
+    });
+
+    it("keeps words that are no day when the copy that wrote them is the one that counts", () => {
+      const words = `- _Order confirmed:_ soon,\n  we hope`;
+      expect(wholeMerged(written("a 1", top(line(day))), written("a 1", top(words)), written("a 1", top(line(day)), { 1: "Edited." }))).toBe(written("a 1", top(words), { 1: "Edited." }));
+    });
+
+    it("leaves the lines of a clash over the text beside it counted in the whole base document", () => {
+      for (const [parts, start] of [[(note: string) => top(line(day), note), 4], [(note: string) => top(note, line(day)), 2]] as const) {
+        const result = merge(written("a 1", parts("Base.")), written("a 1", parts("Current.")), written("a 1", parts("Incoming.")));
+        expect(result.content).toBe(written("a 1", parts("Current.")));
+        expect(result.conflicts).toMatchObject([{ location: { kind: "hunk", start, end: start + 1 }, base: "Base." }]);
+      }
+    });
   });
 });
 
