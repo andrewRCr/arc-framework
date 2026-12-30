@@ -993,7 +993,7 @@ export interface SingletonCheckpointPort {
 }
 
 /** a ready composition with the check reading it took, whole, for the host's verdict to be weighed with */
-export type ObservedReadyComposition = CheckpointReadyComposition & { checkReading: RequiredChecksObservationResult };
+type ObservedReadyComposition = CheckpointReadyComposition & { checkReading: RequiredChecksObservationResult };
 
 /** a singleton's ready composition, with the hosted command its reserved review runs next while it is still owed */
 export type SingletonReadyComposition = ObservedReadyComposition & { hostedRemedy?: SpineRemedy };

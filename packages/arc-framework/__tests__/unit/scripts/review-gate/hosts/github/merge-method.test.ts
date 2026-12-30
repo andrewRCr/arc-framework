@@ -12,20 +12,15 @@ const repositoryPolicy = { allow_merge_commit: true, allow_rebase_merge: false, 
 const classicFields = {
   requiresLinearHistory: true,
   requiresConversationResolution: false,
-  requiredStatusCheckContexts: [],
 };
 const classicRule = {
   ...classicFields,
-  requiresStatusChecks: false,
-  requiresApprovingReviews: false,
   requiresCommitSignatures: false,
   requiresDeployments: false,
   lockBranch: false,
 };
 const refUpdateRule = {
   ...classicFields,
-  requiredApprovingReviewCount: 0,
-  requiresCodeOwnerReviews: false,
   requiresSignatures: false,
 };
 

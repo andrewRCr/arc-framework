@@ -26,7 +26,7 @@ export interface ErrandMergeDraft {
 }
 
 /** one base merge to start: by hand over a conflict, or a clean one with the rule and overlap that call for it */
-export type ErrandBaseMerge = { expectedBase: string } & ({ manual: true }
+type ErrandBaseMerge = { expectedBase: string } & ({ manual: true }
   | { manual: false; plan: { rule: "ambiguous-merge-base" | "base-currentness-required" | "overlapping"; movement: BaseMovement } });
 
 /** the final plan `arc errand merge` would act on, as far as the act has to tell its answers apart */

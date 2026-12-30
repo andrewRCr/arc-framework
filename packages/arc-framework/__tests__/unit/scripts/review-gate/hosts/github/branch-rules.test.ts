@@ -12,9 +12,6 @@ const rulesetsPath = `repos/${repository}/rules/branches/${encodeURIComponent(br
 const classicRule = {
   requiresLinearHistory: false,
   requiresConversationResolution: false,
-  requiresStatusChecks: false,
-  requiredStatusCheckContexts: [],
-  requiresApprovingReviews: true,
   requiresCommitSignatures: false,
   requiresDeployments: false,
   lockBranch: false,
@@ -23,9 +20,6 @@ const classicRule = {
 const refUpdateRule = {
   requiresLinearHistory: false,
   requiresConversationResolution: false,
-  requiredStatusCheckContexts: [],
-  requiredApprovingReviewCount: 0,
-  requiresCodeOwnerReviews: false,
   requiresSignatures: false,
 };
 
@@ -113,7 +107,7 @@ describe("GitHub branch rules", () => {
   it("finds a named required check in classic protection", async () => {
     await expect(read({
       branch: branchWithCheck,
-      graph: graph({ ...classicRule, requiresStatusChecks: true, requiredStatusCheckContexts: ["build"] }),
+      graph: graph(classicRule),
     })).resolves.toEqual({ ...noRules, requiredStatusCheck: "named" });
   });
 
@@ -143,8 +137,6 @@ describe("GitHub branch rules", () => {
         requiresConversationResolution: true,
         requiresLinearHistory: true,
         requiresSignatures: true,
-        requiredApprovingReviewCount: 2,
-        requiresCodeOwnerReviews: true,
       }),
     })).resolves.toEqual({
       ...noRules,
@@ -234,8 +226,7 @@ describe("GitHub branch rules", () => {
     await expect(read({
       branch: branchWithCheck,
       rulesets: forbidden(),
-      graph: graph({ ...classicRule, requiresLinearHistory: true, requiresStatusChecks: true,
-        requiredStatusCheckContexts: ["build"] }),
+      graph: graph({ ...classicRule, requiresLinearHistory: true }),
     })).resolves.toEqual({
       requiredStatusCheck: "named",
       threadsMustBeResolved: null,

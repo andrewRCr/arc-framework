@@ -14,15 +14,12 @@ import {
 
 const QUERY = "query($owner:String!,$name:String!,$branch:String!,$ref:String!){repository(owner:$owner,name:$name){"
   + "mergeQueue(branch:$branch){id} ref(qualifiedName:$ref){"
-  + "branchProtectionRule{requiresLinearHistory requiresConversationResolution requiresStatusChecks "
-  + "requiredStatusCheckContexts requiresApprovingReviews requiresCommitSignatures requiresDeployments lockBranch} "
-  + "refUpdateRule{requiresLinearHistory requiresConversationResolution requiredStatusCheckContexts "
-  + "requiredApprovingReviewCount requiresCodeOwnerReviews requiresSignatures}}}}";
+  + "branchProtectionRule{requiresLinearHistory requiresConversationResolution requiresCommitSignatures requiresDeployments lockBranch} "
+  + "refUpdateRule{requiresLinearHistory requiresConversationResolution requiresSignatures}}}}";
 
 const classicFields = {
   requiresLinearHistory: z.boolean(),
   requiresConversationResolution: z.boolean(),
-  requiredStatusCheckContexts: z.array(z.string()).nullable(),
 };
 
 const ClassicResponseSchema = z.object({
@@ -33,16 +30,12 @@ const ClassicResponseSchema = z.object({
       ref: z.object({
         branchProtectionRule: z.object({
           ...classicFields,
-          requiresStatusChecks: z.boolean(),
-          requiresApprovingReviews: z.boolean(),
           requiresCommitSignatures: z.boolean(),
           requiresDeployments: z.boolean(),
           lockBranch: z.boolean(),
         }).nullable(),
         refUpdateRule: z.object({
           ...classicFields,
-          requiredApprovingReviewCount: z.number().int().nullable(),
-          requiresCodeOwnerReviews: z.boolean(),
           requiresSignatures: z.boolean(),
         }).nullable(),
       }),

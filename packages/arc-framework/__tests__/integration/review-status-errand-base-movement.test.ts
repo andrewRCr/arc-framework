@@ -127,9 +127,8 @@ async function installHost(root: string, headSha: string, remote: string, branch
   }));
   const classicRules = { data: { repository: { mergeQueue: null, ref: {
     branchProtectionRule: contexts.length === 0 ? null : {
-      requiresLinearHistory: false, requiresConversationResolution: false, requiresStatusChecks: true,
-      requiredStatusCheckContexts: contexts, requiresApprovingReviews: false, requiresCommitSignatures: false,
-      requiresDeployments: false, lockBranch: false,
+      requiresLinearHistory: false, requiresConversationResolution: false, requiresCommitSignatures: false, requiresDeployments: false,
+      lockBranch: false,
     }, refUpdateRule: null,
   } } } };
   const body = `const args = process.argv.slice(2);
