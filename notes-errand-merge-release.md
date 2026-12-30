@@ -300,4 +300,11 @@ goes ahead while a hosted response awaits its receipts.
   grant takes no ending, since that unit records every ask of a granted run itself; whether the second step also takes
   this step's setting is left to that unit, since its ceiling allows grants by default; and a word must fit the log's
   limit on an entry, which is a line under For the spec.
-- **Status:** launched. The report has not come back.
+- **Kept report,** in the same folder: `1c90bd923e20858f9060a6b9d48595a3231a2ceaf272ec56c1ea6e070d792135.md`.
+- **Result:** 8 findings, all verified at source, none refuted: 1 critical, 6 major and 1 minor, at the reviewer's
+  grades. The critical one is a word that stands past a question still open in a second session, which loop 2's pass 2
+  also raised by another order of events. Two more are places where the log as read may not be the whole log, three are
+  conditions that leave a result or a default unstated, one is the close entry's promise, and one is an ADR
+  disposition's reason.
+- **Status:** the findings are verified and their dispositions are proposed, all eight as fixes, with three choices put
+  to the unit's Owner (F1, F4, F6). Nothing is approved or folded.
