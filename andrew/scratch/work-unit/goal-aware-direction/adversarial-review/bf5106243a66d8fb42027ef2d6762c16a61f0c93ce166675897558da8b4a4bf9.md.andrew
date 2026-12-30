@@ -1,0 +1,213 @@
+findings:
+  - id: F1
+    title: A heading can change kind while the other copy still needs it as a parent
+    severity: major
+    locus: Tasks 1.1.a, 1.2, 1.3.b, 1.4.c and 1.6, specification D1.2 and D2.1–D2.2
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:26–36,61–66,83–89,118–124` makes heading level determine
+      kind and uses one ID space. In `packages/arc-framework/src/lib/store/`, `projection/write-back-ids.ts:19–38`
+      retains a unique ID and `concurrency/entry-merge.ts:31–54` chooses text by ID. Neither compares item kinds.
+    rationale: >-
+      Start with an empty outcome O after another outcome. One editor changes O from `##` to `###` with its ID intact.
+      Another adds E under O. The first has the only text edit to O, but the second supplies E's only parent.
+      The result cannot keep both under one ID. Specify how a kind change is admitted or reconciled and exercise this
+      case in both directions, including the resulting confirmation and a way to settle it.
+    fails: Masked design decision and interface contract. The text and place decisions can demand incompatible output.
+
+  - id: F2
+    title: Reordering can hide a surviving item inside another item's open code fence
+    severity: major
+    locus: Tasks 1.1.a, 1.3.a, 1.4.c and 1.6, specification D1.2 and D2.1
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:32–36,76–81,120–122,156–164` excludes headings in code blocks
+      and requires a move to survive an edit. In `packages/arc-framework/src/lib/store/`, `concurrency/entry-ids.ts:8–18`
+      checks only recognized items. `ref/write-merge.ts:40–50` parses the merged text without comparing its IDs to the
+      selected set. The checks in `packages/arc-framework/src/lib/inbox/list-readback.ts:84–95` address open comments.
+    rationale: >-
+      One editor appends an unclosed fenced example to B at the end of A,B. The other moves A after B. Both inputs
+      still parse as two identified items. With the required blank line between them, the merged A is now inside
+      the fence and disappears on reread. Define a recoverable boundary for open constructs and check the rendered
+      merge by reparsing it in stale saves and syncs.
+    fails: Unexposed assumption and test strategy. Individually parseable items need not remain separable after movement.
+
+  - id: F3
+    title: Renaming an older archive by UID redirects entries that name a newer shipment
+    severity: major
+    locus: Tasks 3.1.a, 4.8 and 5.4.b, specification D1.4, D6.1 and D6.3
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:334,621–627` picks the latest shipment but protects rewrites
+      only against other open holders. In `packages/arc-framework/src/lib/store/`, `creation-admission.ts:37–40` allows
+      reuse, `subject-operand.ts:27–36` selects by UID, and `lifecycle-rename.ts:133–141` already checks which subject
+      owns shared references. `packages/arc-framework/__tests__/unit/work-unit/verbs/rename-store.test.ts:227–233`
+      exercises an archived rename. `review-probes/standing.mjs` ran the standing selector with two shipped holders.
+    rationale: >-
+      Two generations of `docs` have shipped. An entry still lists `docs` alongside an open unit. Rename the older
+      generation by UID to `legacy`. The selector returned generation 2 for `docs` both before and after, and generation 1
+      for `legacy`. With no open `docs` the specified rewrite silently changes which unit the entry names. Require the
+      subject to be the standing referent before the change and after substitution, and cover replay in both documents.
+    fails: Unexposed assumption. Absence of another open holder does not establish that the reference names the subject.
+
+  - id: F4
+    title: Saving a new header-only file can create a document before its first item
+    severity: major
+    locus: Tasks 2.4.a and 5.1.b, specification D1.1
+    evidence: >-
+      `.arc/active/current/spec-goal-aware-direction.md:130–132` distinguishes creation from removal of the last item.
+      `.arc/active/current/tasks-goal-aware-direction.md:264–270,678–690` adopts like an inbox and tests the latter.
+      In `packages/arc-framework/src/lib/store/`, `kinds/entry-list.ts:26–40` accepts zero entries,
+      `projection/check-edit.ts:38–49` prepares them and `projection/admission-planner.ts:78–90` emits a create on success.
+    rationale: >-
+      Save a new file containing just the template title and note. Following the inbox path writes a permanent record
+      with no item. Rejecting empty text in the parser would also break an existing document after its last deletion.
+      Specify the creation-only check, how the file is retained, and test that no ref appears until an item is added
+      and saved, for each scope.
+    fails: Missing acceptance criterion and propagation gap. The inherited creation path does not enforce D1.1.
+
+  - id: F5
+    title: A name repair can expose delivered work after housekeeping's only tidy pass
+    severity: major
+    locus: Tasks 3.5.b, 4.5.b and 6.1.a–b, phase 6 exit and success criterion 15, specification D7.1
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:393–400,576–578,783–801,911–912` keeps unknown names, runs
+      tidy before repairs and then asks about remaining flags. `packages/arc-framework/src/lib/store/ref/codec.ts:107–122`
+      retains former names. `packages/arc-framework/src/lib/store/lifecycle-standing.ts:46–57` selects completed units
+      by current name. `.arc/active/current/spec-goal-aware-direction.md:559,662–673` makes the repair deterministic
+      and all shipped a flag.
+    rationale: >-
+      A missed rename leaves a sole former name on an entry. Its unique holder has since shipped. Tidy leaves it,
+      then check supplies the current name. Now the entry is fully delivered. Asking about it violates the no-ask
+      rule and skipping it leaves settled work behind. Refresh and finish deterministic cleanup after repairs before
+      collecting questions. Test a repair that also leaves an empty outcome in that same run.
+    fails: Ordering and dependency risk. The exit fixture separates conditions that can occur on the same entry.
+
+  - id: F6
+    title: Status can say ready without explaining why the same unit was omitted at session start
+    severity: major
+    locus: Tasks 3.1.b, 3.3 and 3.7, specification D4.1 and D4.4
+    evidence: >-
+      `.arc/active/current/spec-goal-aware-direction.md:478–480,537–539` requires the block to explain a missing
+      dependency. In `packages/arc-framework/src/lib/`, `session-init/store-worktree-selection.ts:20–30` uses
+      `store/lifecycle-index.ts:49–53`, a meta-only list. `status/store-project-dependencies.ts:71–110` also follows
+      lineage. `packages/arc-framework/__tests__/unit/status/store-project-dependencies-errand-reuse.test.ts:14–41,61–80`
+      shows a planned dependent of `former` resolving through a rename to shipped `reused`, ready with no warning.
+    rationale: >-
+      Put that dependent first in the document. Task 3.7 omits it because `former` is absent from the sweep. Task 3.1.b
+      takes project readiness, which has no unmet name for 3.3 to print. Carry the reason for the short-list exclusion
+      separately using the listing already available and test both displays together, without new session lookups.
+    fails: Interface contract and coverage. The existing readiness result cannot supply the explanation D4.4 promises.
+
+  - id: F7
+    title: An add with no placement option can miss the end of the list at write time
+    severity: major
+    locus: Task 4.1.a–b, specification D5.1 and D2.2–D2.3
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:478–501` promises placement at the write but requires an
+      observation only for a named place. In `packages/arc-framework/src/lib/`, `inbox/route-insert.ts:27–34` excludes
+      the destination. `store/ref/write-current.ts:48–57` merges a stale put to an existing list instead of returning
+      the version conflict `inbox/decision.ts:91–96` needs to retry.
+    rationale: >-
+      Two sessions append to an existing last list with no option. Let the larger ID land first. Both additions are
+      in one gap, so D2.2 puts the smaller, second addition first and D2.3 marks the order unconfirmed. The first-item
+      race in 4.1.b uses a different path. Require the same observation and retry for default placement as for
+      `--under none`, or specify the weaker concurrent behavior, and test it with controlled IDs.
+    fails: Scope ambiguity. The two ways of requesting the same tail placement have different concurrency guarantees.
+
+  - id: F8
+    title: Replaying sync in Git parent order can attribute an unresolved edit to the sync author
+    severity: major
+    locus: Tasks 5.5 and 5.6.b, specification D2.1 and D7.2
+    evidence: >-
+      In `packages/arc-framework/src/lib/store/ref/`, `sync-merge.ts:161–164,174–182` records local then incoming.
+      `sync-tree.ts:82–90` and `sync-records.ts:51–55` make incoming current on an ordinary sync.
+      `review-probes/sync-sides.mjs` exercised those selections and `chooseEntries` from
+      `packages/arc-framework/src/lib/store/concurrency/entry-merge.ts`. Ordinary sync retained the published edit,
+      first-parent replay the local edit, each with one conflict.
+    rationale: >-
+      Two clones edit the same item's text differently. Sync files a clash, leaving the published text visible.
+      Comparing that result to a first-parent-current replay invents a change even though nobody settled the clash.
+      Specify the mapping from ordered parents to merge roles and test the still-open conflict, followed by a
+      separate resolution credited once to its author.
+    fails: Interface contract and test strategy. Naming both parents and the base still leaves a side-sensitive replay.
+
+  - id: F9
+    title: History labels can add one read per version to saves without failing the cost tests
+    severity: major
+    locus: Tasks 3.5.a, 3.8 and 5.5, Engineering Standards on Cost at scale
+    evidence: >-
+      In `packages/arc-framework/src/lib/store/`, `projection/base-recovery.ts:85–94` can request all versions on a lost
+      stamp. `ref/history-snapshots.ts:80–98` already has each commit in a batch. `ref/side-labels.ts:20–27` reads one
+      commit anew, and `ref/batch-read.ts:140–157` retains those objects only with write evidence.
+      `.arc/active/current/tasks-goal-aware-direction.md:395–396,454–458,750` varies shipped units and search depth.
+    rationale: >-
+      On `arc save` of an edited file missing its stamp, calling `readStoredMergeLabel` for each ordinary HistoryEntry
+      adds reads proportional to that file's revisions. Both prescribed checks can pass with identical file histories
+      and unchanged stopping points. Require decoding the captured commits or restricting added work to explicit
+      requests. Compare incremental reads with short and long histories on this save path.
+    fails: Test strategy gap on shared code. A new history-dependent cost is outside the exception for existing store work.
+
+  - id: F10
+    title: A live Errand reusing a shipped name is invisible to the required matcher
+    severity: critical
+    locus: Tasks 3.1.a and 4.5.b, specification D1.4 and D6.2
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:330–335` requires Errand names flagged using standing entries
+      alone. In `packages/arc-framework/src/lib/store/`, `lifecycle-index.ts:49–53,123–125` takes only `work-item/meta`.
+      `lifecycle-standing.ts:46–57` therefore sees just the shipment. In `packages/arc-framework/__tests__/unit/status/`,
+      `store-project-dependencies-errand-reuse.test.ts:14–32,49–59` constructs that reuse and verifies live lookup
+      returns `work-item/record`.
+    rationale: >-
+      Write the live Errand's name as the sole Work value. Direction can report the earlier design unit as shipped
+      and tidy can delete the entry as done. Specify how to carry live non-design-unit holders into matching within
+      the read budget, and test that this collision is flagged and survives cleanup.
+    fails: Source-grounding and interface contract. Identical meta listings need different answers with and without the Errand.
+
+  - id: F11
+    title: Split repair can add a declared existing destination that received no work
+    severity: minor
+    locus: Tasks 3.5.c and 4.9.a–b, specification D5.6 and D6.4
+    evidence: >-
+      In `packages/arc-framework/src/lib/decompose/`, `check-homes.ts:21–34` resolves every declared existing home.
+      `cut-map-cardinality-validation.ts:34–44` requires coverage only for extracted new members.
+      `discard-plan.ts:49–53` separately joins sourceAllocations to destination IDs to find edited existing homes.
+    rationale: >-
+      A map can declare an existing home while allocating nothing to it. Reading the destinations array alone
+      would put unrelated work on the entry or withhold a repair if that unused name no longer resolves. Add this
+      negative case to the preview, update and historical check, using actual allocations for existing units.
+    fails: Test strategy gap. The positive recipient rule is inferable but does not test the distinction in the map.
+
+  - id: F12
+    title: The one-item checks manufacture a second item under the new heading grammar
+    severity: major
+    locus: Tasks 1.1.a, 4.1.a and 4.2.a, specification D1.2 and D5.1–D5.2
+    evidence: >-
+      `.arc/active/current/tasks-goal-aware-direction.md:26–30,508–515` makes section display-only and calls for
+      `readBackLists` on ordinary edits. In `packages/arc-framework/src/lib/inbox/`, `route-insert.ts:70–73` and
+      `list-readback.ts:83–89` prepend a second-level section heading and require exactly one parsed entry.
+      `entry-body.ts:30–34` assumes `config.sections[0]` and uses the same trick for `--text`.
+    rationale: >-
+      Edit just the reason on an entry under an ordinary named outcome. The synthetic heading is itself an outcome,
+      so `readWritten` sees two items and refuses valid input. The special order check in 4.2.b does not cover that
+      field-only edit. Assign a direction-aware single-item parse to insertion, body validation and read-back.
+      Exercise both kinds under real headings, including a mixed-list request.
+    fails: Source-grounding propagation. Several consumers still rely on a section heading being inert.
+
+withstood:
+  - >-
+    The revised right-base qualification in 1.4 and 1.6, the side swap for conflict comparisons and the separate
+    history rule for tied moves address different observability limits. The no-common-base case in 5.5 now matches
+    `packages/arc-framework/src/lib/store/ref/sync-graph.ts:32–41`.
+  - >-
+    The separate live-ref predicate in 2.2.a avoids bringing retained history into `captureRefViewState`.
+    Registering removal kinds in 2.1.a makes the older-build fixtures in 2.6 constructible, and 4.3.b checks
+    the repaired removal with the real older build.
+  - >-
+    The decision record, Principle 7 change and five storage-register additions are assigned in 6.3. The existing
+    register row, store measurements and hand-kept order cannot be independently checked here. The clone lacks
+    the store and that order. `review-input/notes-mock-section.md` supports the migration cases.
+  - >-
+    Task 5.1.a explicitly waits for and rechecks the pending personal-publication change. Its implementation is
+    unavailable on this commit.
+
+verdict: Andrew, the list cannot deliver the whole specification as written. Full task-audit with artifact-scope source grounding on commit 37f0e2b846, runner independent, no session files loaded. The supplied notes excerpt was reviewed.
+
+Findings: 1 critical, 10 major, 1 minor
