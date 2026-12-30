@@ -55,7 +55,9 @@ const settlement = z.discriminatedUnion("kind", [
 ]);
 
 const restorationField = { restorationCheckoutPath: LocusAbsolutePathSchema.nullable().optional() };
-const finished = z.array(z.strictObject({ inbox: z.enum(["personal", "project"]), id: z.string() })).optional();
+/** the queued entries that ended with an Errand because its description held them */
+export const FinishedQueueEntriesSchema = z.array(z.strictObject({ inbox: z.enum(["personal", "project"]), id: z.string() }));
+const finished = FinishedQueueEntriesSchema.optional();
 const exactSuccess = {
   ...common,
   finished,

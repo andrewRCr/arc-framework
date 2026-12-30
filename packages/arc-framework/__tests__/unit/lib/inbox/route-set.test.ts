@@ -271,6 +271,45 @@ describe("a late edit in a set", () => {
   });
 });
 
+describe("a repeat of a move that joined an edit to the original", () => {
+  /** an entry in an open Errand, moved there with a label, beside an edit of it that was carried there afterwards */
+  async function carried() {
+    const set = await lists(), { h, personal, context } = set, errand = slugOf(await h.errand("fix"));
+    expect(outcomes(await routeEntries([await moveOf(context, "personal", one, errand, { options: { kind: "Fix" } })], context))).toEqual(["routed"]);
+    const carry = async (prose: string, options: MoveRequest["options"] = {}) => {
+      await saveLateEdit(h.context.store, personal, content => content.replace("Prose", prose));
+      const move = await moveOf(context, "personal", one, errand, { options }), [joined] = settledEntries(await routeEntries([move], context));
+      if (joined?.outcome !== "routed" || joined.carried !== "cited") throw new Error("Expected the edit beside the original");
+      return { move, joined };
+    };
+    return { ...set, errand, carry, first: await carry("Late edit") };
+  }
+
+  it("names that edit, and not the original, also once the original has gone on", async () => {
+    const { context, errand, first: { move, joined }, batches } = await carried(), written = batches.length;
+    const { entryId, version, destination } = joined, repeated = { id: one, list: "personal", outcome: "already-home", entryId, version, destination };
+    expect(settledEntries(await routeEntries([move], context))).toEqual([repeated]);
+    expect(batches).toHaveLength(written);
+    expect(outcomes(await routeEntries([await moveOf(context, errand, one, "project")], context))).toEqual(["routed"]);
+    expect(settledEntries(await routeEntries([move], context))).toEqual([repeated]);
+  });
+
+  it("is left when only the original has what it asks for", async () => {
+    const { h, context, errand, first: { move } } = await carried();
+    expect((await listedEntry(h.context, errand, one)).fields.Kind).toBe("Fix");
+    expect(settledEntries(await routeEntries([{ ...move, options: { kind: "Fix" } }], context))).toMatchObject([{ outcome: "left", code: "entry-gone", home: { section: "Description" } }]);
+  });
+
+  it("is left when it fits several such edits, with the list to read, and names the one that alone fits", async () => {
+    const { h, context, errand, carry, first: { move } } = await carried(), second = await carry("Later edit", { area: "Storage" });
+    const [left] = settledEntries(await routeEntries([move], context)), edits = (await listed(h.context, errand)).filter(({ fields }) => fields.Cites === one).map(({ id }) => id);
+    expect(edits).toHaveLength(2);
+    expect(left).toMatchObject({ outcome: "left", code: "entry-gone", home: { section: "Description" }, remedy: { text: expect.stringContaining(`\`arc inbox ${errand}\``) } });
+    for (const id of edits) expect(left).toMatchObject({ reason: expect.stringContaining(id) });
+    expect(settledEntries(await routeEntries([second.move], context))).toMatchObject([{ outcome: "already-home", entryId: second.joined.entryId }]);
+  });
+});
+
 /** record that the shared ID went from the project inbox to the design unit too */
 async function receiptFromProject(h: Harness): Promise<void> {
   const { reference } = success(await h.context.store.lookup({ kind: "slug", slug: h.fixture.reference("work-item/meta", "target").owner.name }));

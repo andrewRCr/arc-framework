@@ -590,7 +590,7 @@ async function runErrandOpenHandler(
       companionWrites: entryWrites,
       ownerUid: adoption.ownerUid,
       planCompanions: adoption.planCompanions,
-      judgeNamed: adoption.judgeNamed,
+      refuseRecorded: adoption.refuseRecorded,
       ...(plannedResume === undefined ? {} : { plannedResume }),
       provenanceVerb: "errand-open",
       planRollbackCompanions: planHandlerErrandReturn(slug, inboxContext),
@@ -741,7 +741,7 @@ export async function handleErrandLink(
     emitErrandLinkResult(prepared.result, opts.json === true);
     return;
   }
-  const { writes: entryWrites, origin: inbox, closed: closedHome, resumes: plannedGeneration, planCompanions, judgeNamed } = prepared.adoption;
+  const { writes: entryWrites, origin: inbox, closed: closedHome, resumes: plannedGeneration, planCompanions, refuseRecorded } = prepared.adoption;
   if (inbox === null) {
     emitErrandLinkFailure("locus.errand-link.inbox", "An inbox origin is required.", opts.json === true);
     return;
@@ -751,7 +751,7 @@ export async function handleErrandLink(
   try {
     result = await linkOrdinaryErrandAtRuntime({
       store,
-      companionWrites: entryWrites, planCompanions, judgeNamed,
+      companionWrites: entryWrites, planCompanions, refuseRecorded,
       ...(plannedGeneration === undefined ? {} : { plannedGeneration }),
       provenanceVerb: "errand-link",
       slug,

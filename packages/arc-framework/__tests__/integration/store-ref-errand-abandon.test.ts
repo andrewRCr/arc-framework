@@ -109,8 +109,11 @@ it("reports a survivor clash before it frees the checkout, then abandons with th
   expect(carried, JSON.stringify(carried)).toMatchObject({ exitCode: 0 });
   const result = await repairCli(f, abandon, { store: h.context.store });
   expect(result, JSON.stringify(result)).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
-  const returned = [...await listed(h.context, "project"), ...await listed(h.context, "personal")];
-  expect(returned.map(row => row.raw).join("\n")).toContain("Late edit from an older copy");
+  const project = await listed(h.context, "project");
+  expect(project).toHaveLength(2);
+  expect(project.find(row => row.id === id)?.raw).toContain("Prose");
+  expect(project.find(row => row.id !== id)?.raw).toContain("Late edit from an older copy");
+  expect(await listed(h.context, "personal")).toEqual([]);
   expect(await readWorktreeMarkerGeneration(f.cwd)).toMatchObject({ kind: "absent" });
 }, 4 * CALL_LIMIT);
 
@@ -180,6 +183,8 @@ it.each(["the inbox", "the Errand"] as const)("keeps every entry where it is whi
   await saveList(h.other, place === "the inbox" ? inbox.reference : description, text => text.replace("never closed", "closed -->"));
   const result = await repairCli(f, abandon, { store: h.context.store });
   expect(result, JSON.stringify(result)).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
-  const returned = [...await listed(h.context, "project"), ...await listed(h.context, "personal")];
-  expect(returned.map(row => row.id).sort()).toEqual([id, other]);
+  // the Errand's own addition came from no inbox, so it goes to the abandoner's
+  const [project, personal] = place === "the inbox" ? [[id, other], []] : [[id], [other]];
+  expect((await listed(h.context, "project")).map(row => row.id).sort()).toEqual(project);
+  expect((await listed(h.context, "personal")).map(row => row.id)).toEqual(personal);
 }, 4 * CALL_LIMIT);

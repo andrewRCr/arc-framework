@@ -1665,7 +1665,7 @@ const entryEditCommand = entryCmd
   .description("Change an entry where it is, or several from a request file, each only at the version you read")
   .option("--in <list>", "List that holds the entry: personal, project, or a work item")
   .option("--expected-version <version>", "Entry version observed in the listing")
-  .option("--clear <field>", "Drop a field a person sets: Kind, Area, Waits on, Shapes, Hold, Remind or WU_Target (repeatable)",
+  .option("--clear <field>", "Drop a field a person sets: Kind, Area, Waits on, Shapes, Remind or WU_Target; or the retired Hold, which a new entry leaves out (repeatable)",
     (value: string, previous: string[]) => [...previous, value], [])
   .option("--text <file>", "Replace everything below the entry's fields with the text in a file or - for stdin")
   .option("--file <file>", "Read a JSON request that names several entries from a file or - for stdin")

@@ -60,6 +60,39 @@ it("does not take the place of a text whose open comment hides other entries, un
   expect(await content()).toBe(before.replace("Prose <!-- never closed", "New text."));
 });
 
+describe("a separator that ends no line of an entry", () => {
+  it.each(["\r", "\u2028", "\u2029"].flatMap(at => ["\n", "\r\n"].map(newline => ({ at, newline }))))("lands in a new text before what looks like a field, and sets no field ($at in lines that end in $newline)", async ({ at, newline }) => {
+    const { h, content } = await project(`## Inbox\n\n${entry(one, "One")}\n\n${entry(two, "Two")}\n`.replaceAll("\n", newline)), before = await content();
+    const { fields } = await listedEntry(h.context, "project", two), text = `Notes${at}- _Reviewed:_ \`2026-01-29\``;
+    expect(await editListed(h.context, "project", two, { text })).toMatchObject({ entries: [{ outcome: "edited" }] });
+    expect(await content()).toBe(before.replace(`${two}\`${newline}${newline}Prose`, `${two}\`${newline}${newline}${text}`));
+    expect((await listedEntry(h.context, "project", two)).fields).toEqual(fields);
+  });
+});
+
+describe("a target whose value runs over two lines", () => {
+  const wrapped = "- _WU_Target:_ `other-unit\n  (planned)`";
+
+  it("leaves the entry when only the new text gives it, and names the field", async () => {
+    const h = createInboxHarness(); await h.inbox("personal", entry(one, "One"));
+    const before = await listed(h.context, "personal"), { code, reason, remedy } = leftIn(await editListed(h.context, "personal", one, { text: `Notes\n${wrapped}` }));
+    expect({ code, reason }).toEqual({ code: "invalid-text", reason: `This edit of entry ${one} would also change WU_Target, which it does not ask for.` });
+    expect(remedy.text).toContain("Take it out of the edit.");
+    expect(await listed(h.context, "personal")).toEqual(before);
+    expect(await editListed(h.context, "personal", one, { text: "Notes" })).toMatchObject({ entries: [{ outcome: "edited" }] });
+  });
+
+  it("is not lost with the text it stands in: the entry is left until the value is on one line", async () => {
+    const h = createInboxHarness(), saved = await h.inbox("personal", entry(one, "One").replace("- _Id:_", `${wrapped}\n- _Id:_`)), before = await listed(h.context, "personal");
+    expect(leftIn(await editListed(h.context, "personal", one, { text: "New text." }))).toMatchObject({ code: "invalid-text", reason: expect.stringContaining("change WU_Target,"),
+      remedy: { text: expect.stringContaining("first put it on one line in the projected list") } });
+    expect(await listed(h.context, "personal")).toEqual(before);
+    await saveList(h.context.store, saved.reference, content => content.replace("other-unit\n  (planned)", "other-unit (planned)"));
+    expect(await editListed(h.context, "personal", one, { text: "New text." })).toMatchObject({ entries: [{ outcome: "edited" }] });
+    expect(await listedEntry(h.context, "personal", one)).toMatchObject({ fields: { WU_Target: "other-unit (planned)" }, raw: expect.stringMatching(/\n\nNew text\.$/u) });
+  });
+});
+
 describe("a text that its list would not read as text", () => {
   const refused = [
     { name: "is empty", text: "", says: "empty" },

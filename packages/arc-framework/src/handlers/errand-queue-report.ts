@@ -5,6 +5,11 @@ import type { CloseQueueOffer } from "../lib/inbox/close-offer.js";
 import { ErrandTerminalResultSchema, type ErrandTerminalResult } from "../lib/errand/terminal-result.js";
 import type { QueueOfferProblem } from "../lib/inbox/offer.js";
 
+/** say which queued entries ended with the Errand that held them */
+export function describeFinishedEntries(finished: readonly QueueReference[]): string[] {
+  return finished.map(({ inbox, id }) => `Queued entry ${inbox}:${id} finished with this Errand.`);
+}
+
 /** Append qualified queue reports without changing the machine result or an empty report's narration. */
 export function formatErrandQueueReport(result: {
   recommendedPromptText: string;
@@ -18,7 +23,7 @@ export function formatErrandQueueReport(result: {
   if (result.operation === "errand-close" && result.nextOffer?.version !== undefined) {
     lines.push(`Next queued Errand: ${formatErrandOffer(result.nextOffer)}.`);
   }
-  for (const { inbox, id } of result.finished ?? []) lines.push(`Queued entry ${inbox}:${id} finished with this Errand.`);
+  lines.push(...describeFinishedEntries(result.finished ?? []));
   for (const [label, problems] of [["Left out", result.leftOut ?? []], ["Skipped", result.skipped ?? []]] as const) {
     for (const problem of problems) lines.push(`${label} ${problem.inbox}:${problem.id}: ${problem.reason} ${problem.remedy.text}`);
   }

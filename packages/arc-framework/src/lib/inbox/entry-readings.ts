@@ -71,9 +71,9 @@ export function shareEntryReadings(context: InboxContext, ended?: EndedErrand): 
     records.set(uid, read);
     return read;
   }
-  const list = perKey((inbox: Inbox) => resolveEntryList(inbox, context));
+  const list = perKey((inbox: Inbox) => resolveEntryList(inbox, context)), itemLists: ItemLists = new Map();
   const home = perKey((selector: string): ReturnType<HomeReader> => selector === "personal" || selector === "project" ? list(selector)
-    : readOpenHome(selector, { openWork, record }, context));
+    : readOpenHome(selector, { openWork, record, itemLists }, context));
   const entryIds = perKey(async (inbox: Inbox) => {
     const source = await list(inbox), held = predictPartialRemoval ? await marker() : null;
     return source.status === "refused" ? source : idsIn(source.result, inbox, held?.kind === "open" && held.errand === closing ? held : null);
@@ -117,8 +117,12 @@ function findOpenItem({ items }: OpenWorkInClone, selector: string): OpenWorkIte
     ?? stored.find(({ formerNames }) => formerNames.some(name => name === selector)) ?? null;
 }
 
-/** find a work item among the open ones and read its list by the reference found there */
-async function readOpenHome(selector: string, { openWork, record }: OpenWorkReader, context: InboxContext): ReturnType<HomeReader> {
+/** the list of each open work item that was read, by the item's UID */
+type ItemLists = Map<string, ReturnType<typeof readPrimaryList>>;
+
+/** find a work item among the open ones and read its list by the reference found there. receipts can name one item by its
+ * UID and by each name it had, so its list is kept by the UID. */
+async function readOpenHome(selector: string, { openWork, record, itemLists }: OpenWorkReader & { itemLists: ItemLists }, context: InboxContext): ReturnType<HomeReader> {
   const open = await openWork();
   if (open.status === "refused") return open;
   const found = findOpenItem(open.result, selector);
@@ -129,7 +133,11 @@ async function readOpenHome(selector: string, { openWork, record }: OpenWorkRead
     return lost === undefined ? { status: "ok", result: null } : { status: "refused", refusal: withProvenance(lost.refusal) };
   }
   const primary = await record(found);
-  return primary.status === "refused" ? { status: "refused", refusal: withProvenance(primary.refusal) } : readPrimaryList(selector, primary.result, context);
+  if (primary.status === "refused") return { status: "refused", refusal: withProvenance(primary.refusal) };
+  const reading = itemLists.get(found.uid) ?? readPrimaryList(selector, primary.result, context);
+  itemLists.set(found.uid, reading);
+  const read = await reading;
+  return read.status === "refused" ? read : { status: "ok", result: { ...read.result, selector } };
 }
 
 /** where a receipt says an entry went. a design unit or an Errand also has whether it is still open, and its name and type

@@ -1,10 +1,21 @@
 /** a new text for an entry, under the heading and the fields it keeps */
 import { maskComments, splitEntryList } from "../store/concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryKind } from "../store/kinds/entry-configs.js";
-import { joinEntryText, splitEntryText } from "../store/kinds/entry-fields.js";
+import { ENTRY_FIELDS, joinEntryText, readEntryField, splitEntryText, type EntryField } from "../store/kinds/entry-fields.js";
 import { openCommentAt } from "./entry-text.js";
 import { failure } from "./refusals.js";
 import type { InboxOutcome, InboxRow } from "./types.js";
+
+/** find the fields that an edit would change without being asked to. a target whose value runs over two lines does that: its
+ * reader takes it, while it counts as text where an entry is split. both versions are read as the store reads an entry back.
+ * @param before - the entry's bytes, without the fields the edit clears
+ * @param after - its new bytes
+ * @param set - the fields the edit gives a value
+ */
+export function fieldsChangedUnasked(before: string, after: string, set: readonly EntryField[]): EntryField[] {
+  const was = maskComments(before), is = maskComments(after);
+  return ENTRY_FIELDS.filter(field => !set.includes(field) && readEntryField(was, field) !== readEntryField(is, field));
+}
 
 /** put a new text in place of everything below an entry's fields. its heading, its fields and the list it came from keep
  * their bytes.

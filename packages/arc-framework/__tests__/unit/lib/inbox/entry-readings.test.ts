@@ -4,7 +4,8 @@ import { describeHome, shareEntryReadings } from "../../../../src/lib/inbox/entr
 import type { InboxContext } from "../../../../src/lib/inbox/types.js";
 import type { OpenWorkItem } from "../../../../src/lib/store/open-work.js";
 import type { StoreRefusal } from "../../../../src/lib/store/refusal.js";
-import { createInboxHarness } from "../../../helpers/inbox-harness.js";
+import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
+import { countReads } from "../../../helpers/inbox-triage.js";
 import { openWork, watchOpenWork } from "../../../helpers/store/open-work-watch.js";
 import { seed, success } from "../../../helpers/store/suite-tools.js";
 
@@ -41,6 +42,15 @@ describe("a receipt's design unit or Errand", () => {
     const h = createInboxHarness(), [now, before] = [await h.workUnit("now"), await h.workUnit("before")].map(({ reference }) => reference.owner.name);
     if (now === undefined || before === undefined) throw new Error("Expected two units");
     expect(await bothAnswers(withOpenWork(h.context, { [now]: before }), now)).toMatchObject({ described: { state: "open", name: now }, read: now });
+  });
+
+  it("has its list read once, by whichever of its names receipts give it", async () => {
+    const h = createInboxHarness(), { reference: { owner } } = await h.errand("fix", entry());
+    if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected a stored item");
+    const { store, reads } = countReads(h.context.store), { home } = shareEntryReadings(withOpenWork({ ...h.context, store }, { "old-name": owner.name })), names = [owner.uid, owner.name, "old-name"];
+    const lists = await Promise.all(names.map(name => home(name)));
+    expect(lists.map(list => list.status === "ok" ? [list.result?.selector, list.result?.saved?.reference.owner.name] : list)).toEqual(names.map(name => [name, owner.name]));
+    expect(reads.filter(read => read.includes("work-item"))).toEqual([`read work-item/record of ${owner.name}`, `read work-item/description of ${owner.name}`]);
   });
 
   it("has ended when nothing open has or had the name, and when a cohort did", async () => {

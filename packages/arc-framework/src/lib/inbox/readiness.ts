@@ -1,9 +1,12 @@
 /** whether an entry can start, by its kind and what it waits for: one answer wherever an entry is shown, offered or reviewed */
 import { z } from "zod";
 import { SlugSchema } from "../kernel/index.js";
-import type { EntryReadings } from "./entry-readings.js";
+import { hasEmptyWait } from "../store/kinds/entry-fields.js";
+import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY, type MalformedListEntry } from "../store/kinds/entry-list.js";
+import { describeHome, type EntryReadings } from "./entry-readings.js";
 import { errandHome } from "./errand-home.js";
 import { rowsInList } from "./listing.js";
+import type { ResolvedEntryList } from "./lists.js";
 import type { InboxRefusal, InboxRow } from "./types.js";
 
 /** what a value on a wait was found to name: open work by its present name, or the inbox an entry is in */
@@ -12,7 +15,8 @@ export const WaitTargetSchema = z.strictObject({ type: z.enum(["work-unit", "coh
 export type WaitTarget = z.infer<typeof WaitTargetSchema>;
 
 /** one value in backticks on a wait. `found` holds what it names, so it is empty for a date, for a value that matches
- * nothing, and for one that cannot be checked. `reason` says why it has its state, and reads on from the value itself. */
+ * nothing, and for one that cannot be checked. `reason` says why it has its state, and reads on from the value itself. an
+ * empty value stands for a wait line with nothing on it, whose reason stands alone. */
 export const WaitValueSchema = z.strictObject({ value: z.string(), kind: z.enum(["date", "entry", "name", "unchecked"]),
   state: z.enum(["open", "over", "unknown"]), found: z.array(WaitTargetSchema), reason: z.string() });
 /** one such value */
@@ -32,17 +36,22 @@ export type EntryStatus = z.infer<typeof EntryStatusSchema>;
 export interface EntryReadiness { readonly status: EntryStatus; readonly wait: EntryWait | null }
 
 /** decide whether an entry can start. that it is in flight, in conflict or back from a move is no part of this.
- * @param entry - the entry as its list shows it
+ * @param entry - the entry as its list shows it. an empty wait line may stand for a wait that nobody wrote down, so with
+ *   one, whatever else the entry waits for, someone has to look.
  * @param readings - the caller's readings, shared by every entry it asks about
  */
-export async function readReadiness({ fields }: Pick<InboxRow, "fields">, readings: EntryReadings): Promise<EntryReadiness> {
-  const line = fields["Waits on"], wait = line === undefined ? null : await readWait(line, readings);
+export async function readReadiness({ fields, raw }: Pick<InboxRow, "fields" | "raw">, readings: EntryReadings): Promise<EntryReadiness> {
+  const empty = hasEmptyWait(raw), line = fields["Waits on"] ?? (empty ? "" : undefined), read = line === undefined ? null : await readWait(line, readings);
+  const wait = read === null || !empty ? read : { ...read, values: [...read.values, EMPTY_WAIT_VALUE] };
   if (fields.Kind === "Decide") return { status: "needs-decision", wait };
   if (wait === null) return { status: "ready", wait };
+  if (empty) return { status: "needs-look", wait };
   if (wait.values.some(({ state }) => state === "open")) return { status: "waiting", wait };
   const over = wait.values.length > 0 && wait.values.every(({ state }) => state === "over");
   return { status: over ? "ready" : "needs-look", wait };
 }
+
+const EMPTY_WAIT_VALUE: WaitValue = { value: "", kind: "unchecked", state: "unknown", found: [], reason: "the `Waits on` line is empty" };
 
 /** a code span: as many backticks at its end as at its start */
 const CODE_SPAN = /(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)/gu;
@@ -60,7 +69,7 @@ export async function readWait(line: string, readings: EntryReadings): Promise<E
  * @param values - values of one wait
  */
 export function describeWaitValues(values: readonly WaitValue[]): string {
-  return values.map(({ value, reason }) => `\`${value}\` ${reason}`).join("; ");
+  return values.map(({ value, reason }) => value === "" ? reason : `\`${value}\` ${reason}`).join("; ");
 }
 
 async function checkValue(value: string, readings: EntryReadings): Promise<WaitValue> {
@@ -117,20 +126,31 @@ async function checkEntry(value: string, readings: EntryReadings): Promise<WaitV
 /** find the open Errand whose description holds an entry, among those that its receipts name
  * @param unread - receives the reason for each part that could not be read
  */
-async function findHoldingErrand(id: string, { receipts, home }: EntryReadings, unread: string[]): Promise<string | null> {
-  const read = await receipts();
+async function findHoldingErrand(id: string, readings: EntryReadings, unread: string[]): Promise<string | null> {
+  const read = await readings.receipts();
   if (read.status === "refused") { unread.push(sayRefusal(read.refusal)); return null; }
   const places = new Set(read.result.filter(({ entryId }) => entryId === id).map(({ destination }) => destination.list));
-  for (const place of places) {
-    if (place === "personal" || place === "project") continue;
-    const list = await home(place);
+  for (const place of [...places].filter(list => list !== "personal" && list !== "project")) {
+    // an entry on a design unit's list is unknown whatever that list holds, so it is not read
+    const described = await describeHome({ list: place }, readings);
+    if (described.status === "ok" && described.result.item?.type === "work-unit") continue;
+    const list = await readings.home(place);
     if (list.status === "refused") { unread.push(sayRefusal(list.refusal)); continue; }
     const errand = list.result === null ? null : errandHome(list.result).held;
     if (list.result === null || errand === null) continue;
     // the entry may have left the Errand since, which only its description shows
-    const rows = rowsInList(list.result);
-    if (rows.status === "refused") unread.push(sayRefusal(rows.refusal));
-    else if (rows.result.some(row => row.id === id)) return errand.slug;
+    if (holdsEntry(list.result, id, unread)) return errand.slug;
   }
   return null;
+}
+
+/** whether a list holds an entry, a malformed one with that ID included
+ * @param unread - receives the reason for the list, or for each entry in it whose ID cannot be read and so may be this one
+ */
+function holdsEntry(list: ResolvedEntryList, id: string, unread: string[]): boolean {
+  const malformed: MalformedListEntry[] = [], rows = rowsInList(list, malformed);
+  if (rows.status === "refused") { unread.push(sayRefusal(rows.refusal)); return false; }
+  if ([...rows.result, ...malformed].some(entry => entry.id === id)) return true;
+  unread.push(...malformed.filter(entry => entry.id === undefined).map(entry => `${describeMalformedEntry(entry)}: ${entry.reason} ${MALFORMED_ENTRY_REMEDY}`));
+  return false;
 }

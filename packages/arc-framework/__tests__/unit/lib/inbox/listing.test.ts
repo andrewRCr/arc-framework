@@ -74,9 +74,9 @@ describe("store inbox listing", () => {
     expect(result.state, JSON.stringify(result)).toBe("listed");
     if (result.state !== "refused") expect(result.entries).toMatchObject([{ id: "12345678", version: entryVersion({ section, bytes: raw }), raw, sourceVersion: saved.version }]);
   });
-  it("filters all target spellings and refuses target filters on other lists", async () => {
+  it.each(["- WU_Target: example", "- _WU_Target:_\n  `example`", "- WU_Target: another\n- _WU_Target:_\n  `example`"])("filters the target spelling %j and refuses target filters on other lists", async (target) => {
     const { f, context } = fixture();
-    await seed(f, f.reference("personal/inbox"), '## Work Unit\n### **Concern**\n- WU_Target: example\n- _Id:_ `12345678`\n');
+    await seed(f, f.reference("personal/inbox"), `## Work Unit\n### **Concern**\n${target}\n- _Id:_ \`12345678\`\n`);
     expect((await listInbox({ list: "personal", target: "example" }, context)).state).toBe("named");
     expect((await listInbox({ list: "personal", target: "elsewhere" }, context)).state).toBe("clear");
     expect(await listInbox({ list: "project", target: "example" }, context)).toMatchObject({ state: "refused", remedy: { text: expect.stringContaining("arc inbox personal --target") } });

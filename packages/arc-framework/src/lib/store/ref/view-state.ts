@@ -21,11 +21,30 @@ export interface RefViewState { refs: ReadonlyMap<string, RefViewGroup>; objects
 
 const REGISTRY_REF = "refs/arc/project/registry";
 
-/** Read only the caller's captured tips, retaining unavailable refs for diagnostics. */
-export async function captureRefViewState(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<RefViewState> {
+/**
+ * Read only the caller's captured tips, retaining unavailable refs for diagnostics.
+ * @param options - `identityOnly` takes from the registry only the project's identity, for a reader of records kept elsewhere
+ */
+export async function captureRefViewState(context: RefBackendContext, tips: ReadonlyMap<string, string>,
+  options: { identityOnly?: boolean } = {}): Promise<RefViewState> {
   const selected = new Map([...tips].filter(([ref]) => isManifestRef(ref)));
-  const trees = selected.size ? await readRefTrees(context, selected) : new Map<string, RefTreeEntry[]>();
+  const whole = options.identityOnly ? withoutRegistry(selected) : selected;
+  const trees = whole.size ? await readRefTrees(context, whole) : new Map<string, RefTreeEntry[]>();
+  if (options.identityOnly) await addProjectIdentity(context, selected, trees);
   return stateFromTrees(context, selected, trees);
+}
+
+function withoutRegistry(tips: ReadonlyMap<string, string>): Map<string, string> {
+  return new Map([...tips].filter(([ref]) => ref !== REGISTRY_REF));
+}
+
+/** the registry gains a file, and lines in its metadata, for every unit abandoned or split up, so a record kept elsewhere
+ * takes only the project's identity from it */
+async function addProjectIdentity(context: RefBackendContext, tips: ReadonlyMap<string, string>, trees: Map<string, RefTreeEntry[]>): Promise<void> {
+  const tip = tips.get(REGISTRY_REF);
+  if (tip === undefined) return;
+  const scoped = (await readRefTrees(context, new Map([[REGISTRY_REF, tip]]), ["identity.json"])).get(REGISTRY_REF);
+  if (scoped) trees.set(REGISTRY_REF, scoped);
 }
 
 /**
@@ -37,19 +56,15 @@ export async function captureRefPointViewState(context: RefBackendContext, tips:
   const home = expandStoredPath(reference, { registry: context.registry });
   const project = reference.owner.type === "project";
   const selected = selectPointTips(context, tips, reference, home.ref);
-  // the registry gains a file for every unit abandoned or split up, so it is never read whole for one project record
-  const trees = await readRefTrees(context, new Map([...selected].filter(([ref]) => !project || ref !== REGISTRY_REF)));
-  const tip = selected.get(home.ref), registry = selected.get(REGISTRY_REF);
+  const trees = await readRefTrees(context, project ? withoutRegistry(selected) : selected);
+  const tip = selected.get(home.ref);
   if (tip && !trees.has(home.ref)) {
     const scoped = await readScopedPointTree(context, reference, home, tip)
       // without readable metadata nothing scopes the read, and only the whole tree says what is wrong
       ?? (home.ref === REGISTRY_REF && project ? (await readRefTrees(context, new Map([[home.ref, tip]]))).get(home.ref) : undefined);
     if (scoped) trees.set(home.ref, scoped);
   }
-  if (project && registry && home.ref !== REGISTRY_REF) {
-    const scoped = (await readRefTrees(context, new Map([[REGISTRY_REF, registry]]), ["identity.json", "metadata-registry.json"])).get(REGISTRY_REF);
-    if (scoped) trees.set(REGISTRY_REF, scoped);
-  }
+  if (project && home.ref !== REGISTRY_REF) await addProjectIdentity(context, selected, trees);
   const archived = archiveOwnerTrees(new Map([...trees].filter(([ref]) => isArchiveRef(ref))), [reference.owner]);
   for (const ref of trees.keys()) if (isArchiveRef(ref)) trees.set(ref, archived.get(ref) ?? []);
   return stateFromTrees(context, selected, trees);

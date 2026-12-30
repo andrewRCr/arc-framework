@@ -1,6 +1,6 @@
 /** ordinary v3 Errand open composition */
 
-import type { EntryRefusal, EntryVerdict } from "../inbox/left-entry.js";
+import type { EntryRefusal, LeftVerdict } from "../inbox/left-entry.js";
 import { z } from "zod";
 
 import {
@@ -77,8 +77,9 @@ export interface OpenOrdinaryErrandExecution {
 
 /** injected authority and local-provisioning boundaries for ordinary Errand open */
 export interface OpenOrdinaryErrandDependencies {
-  /** judge the entry again at the version the start names, when an Errand of its name is open already; absent when it names none */
-  judgeNamed?: () => Promise<EntryVerdict<unknown>>;
+  /** say why an Errand that already names the start's entry as its origin may not be resumed for it; absent when that
+   * Errand held the entry before the start read it */
+  refuseRecorded?: () => Promise<LeftVerdict>;
   mintClaimId?: () => string;
   readFrame(): Promise<DerivedLocusFrame>;
   readIdentity(): Promise<IdentityReadResult>;
@@ -95,7 +96,7 @@ export interface OpenOrdinaryErrandDependencies {
   rollbackResume?: (
     previous: OrdinaryErrandRecord,
     resumed: OrdinaryErrandRecord,
-  ) => Promise<{ kind: "rolled-back" | "generation-mismatch" }>;
+  ) => Promise<OpenClaimRollback>;
   observeRollbackDisposition?: (disposition: Exclude<OpenRollbackDisposition, "not-required">) => void;
   provision(options: Omit<ProvisionTransientLocusOptions, "dependencies">): Promise<ProvisionTransientLocusResult>;
 }
@@ -180,8 +181,8 @@ export async function openOrdinaryErrand(
         options.type,
       );
       if (continuity !== null) return openRefusal("identity-conflict", continuity);
-      const changed = await refuseNamedEntry(options.dependencies);
-      if (changed !== null) return changed;
+      const unheld = await refuseUnheldEntry(options.dependencies);
+      if (unheld !== null) return unheld;
       if (existing.state === "open") {
         const recoverOpen = options.dependencies.recoverOpen;
         if (recoverOpen === undefined) {
@@ -413,11 +414,11 @@ function resumeHead(record: OrdinaryErrandRecord): string {
   throw new Error("Resume provisioning requires an identity tail");
 }
 
-/** refuse to resume an Errand that another start opened with the entry this one named at a version */
-async function refuseNamedEntry({ judgeNamed }: OpenOrdinaryErrandDependencies): Promise<ErrandOperationResult | null> {
+/** refuse to resume an Errand for an entry that it did not hold when the start read it */
+async function refuseUnheldEntry({ refuseRecorded }: OpenOrdinaryErrandDependencies): Promise<ErrandOperationResult | null> {
   try {
-    const judged = await judgeNamed?.();
-    return judged?.status === "refused" ? createErrandEntryRefusalResult("errand-open", judged.refusal) : null;
+    const left = await refuseRecorded?.();
+    return left === undefined ? null : createErrandEntryRefusalResult("errand-open", left.refusal);
   } catch (error) {
     return openError("locus.errand-open.inbox", error instanceof Error ? error.message : String(error));
   }
@@ -482,7 +483,7 @@ async function rollbackAfterRefusal(
   );
   const start = `Errand open refused: ${reason}.`;
   const result = rollback.kind === "failed" ? openError("locus.errand-open.rollback", rollback.message)
-    : rollback.kind === "return-refused" ? openError("locus.errand-open.rollback", start)
+    : standsAfterRollback(rollback) ? openError("locus.errand-open.rollback", start)
     : openRefusal(reason, rollback.kind === "retained"
       ? `${start} The identity claim is retained because provisioning left ${rollback.residue}.` : start);
   return reportFailedOpenEntry(result, rollback, options.slug, options.dependencies.capturedEntry?.(), spawned);
@@ -504,9 +505,14 @@ async function rollbackAfterFailure(
   );
   const message = error instanceof Error ? error.message : String(error);
   const result = rollback.kind === "failed" ? openError("locus.errand-open.rollback", rollback.message)
-    : openError(rollback.kind === "return-refused" ? "locus.errand-open.rollback" : code,
+    : openError(standsAfterRollback(rollback) ? "locus.errand-open.rollback" : code,
       rollback.kind === "retained" ? `${message} — the identity claim is retained because provisioning left ${rollback.residue}` : message);
   return reportFailedOpenEntry(result, rollback, options.slug, options.dependencies.capturedEntry?.(), spawned);
+}
+
+/** whether undoing the start failed and wrote nothing, so that the claim stands as the start made it */
+function standsAfterRollback({ kind }: OpenRollback): boolean {
+  return kind === "return-refused" || kind === "undo-failed";
 }
 
 /**
@@ -535,14 +541,14 @@ async function rollbackIdentity(
       result = await options.dependencies.rollbackClaim(record);
     } else {
       if (rollbackResume === undefined) {
-        return { kind: "failed", message: "Resume rollback authority is unavailable." };
+        return { kind: "undo-failed", condition: "Resume rollback authority is unavailable." };
       }
       result = await rollbackResume(previousRecord, record);
     }
     return result.kind === "generation-mismatch"
       ? { kind: "failed", message: "The identity claim changed before rollback." } : result;
   } catch (error) {
-    return { kind: "failed", message: error instanceof Error ? error.message : String(error) };
+    return { kind: "undo-failed", condition: error instanceof Error ? error.message : String(error) };
   }
 }
 

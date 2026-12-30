@@ -179,9 +179,9 @@ nobody has started, nothing may be lost by waiting. Every other outcome stops, a
 `pm.mode: external` nothing new joins the project inbox: that `errand` goes where the project's convention says.
 
 Each Owner stop shows the outcome, `_Shapes:_`, any pair, and the coupled target's horizon advisory before a write.
-Cascade sweeps what was not routed when raised; it has no new stop and captures its routes. Its `errand`, and the fast
-path's, Errand route-to-home's, and owner's-pass deferred `errand`, are `§ Errand` captures. The drain places its
-`errand` as above.
+Cascade sweeps what was not routed when raised; it has no new stop and captures its routes, an `errand` as a `§ Errand`
+capture. The drain places its `errand` as above. At the other doors, an `errand` approved at the stop and not run now is
+decided work: it goes to the project inbox, as the binding's capture vehicles say.
 
 **Unclear Errand line:** at a door with an Owner stop, return both `errand` and the design-unit candidate with the four
 record answers; the Owner picks there. Cascade instead returns `capture` for the drain to decide.
@@ -213,9 +213,10 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
   `_Created:_`, and drops any ID, date, capturer, or hold its text brings. The verb also writes `_Routed from:_` into an
   inbound list, and drops fields the destination does not take.
 
-  Give a `hold` its confirmed `_Shapes:_` in the move itself, with `--shapes`. `already-home` is a completed route. If a
-  refusal names a newer version, re-list the source, compare the entry with what was decided about it, and reconsider
-  the route before retrying. Several moves go in one request, with `arc route --file`.
+  Give a `hold` its confirmed `_Shapes:_` in the move itself, with `--shapes`. Add `--decided` to each move and edit a
+  person answered about at an Owner stop, and to no other, since it restarts the entry's review. `already-home` is a
+  completed route. If a refusal names a newer version, re-list the source, compare the entry with what was decided about
+  it, and reconsider the route before retrying. Several moves go in one request, with `arc route --file`.
 - **Changes in place:** `arc entry edit <id> --in <list> --expected-version <version>` changes an entry's labels, its
   opening sentence or its whole text, and `arc entry split <id> --in <list> --expected-version <version> --file <parts>`
   puts several entries in its place. Anyone may do so in the project inbox, each person in their own inbox, and only the
@@ -248,8 +249,8 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
 - **Route-now and an Errand's route-to-home:** the session carries out its own confirmed route with these verbs and
   `arc stub`; no Errand carries it. An Errand's route-to-home may also weave a `fold` into a backlog stub's draft,
   saved with `arc save`.
-- **Survivors:** an inbox row carrying `survivor` was edited after it was routed. Look for the entry with the
-  same ID at `survivor.home` before anything else.
+- **Survivors:** an inbox row carrying `survivor` was edited after it was routed. Look for the entry with the same ID at
+  `survivor.home` before anything else. The drain carries an edit only on the person's answer.
     - **It is there:** if the carry would drop an already routed concern, preserve the held entry and confirm how to
       reconcile it with the Owner. Otherwise carry through the move form to its named home, with no `--section` unless
       that home is a personal inbox, where the copy's section is needed. Add `--home-version <version>`, the version
@@ -262,14 +263,23 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
       the new entry landed, leave the row. Remove it with nothing added only when the person drops the edit.
 - **Mints:** create the design unit first, then move its entries into its list, and write into its draft only what
   arrived. It stays when none of them arrives.
-- **Capture vehicles:** a deferred route is a pre-routed capture with `WU_Target` and `_Shapes:_`, and a deferred
-  `errand` an Errand capture. A concern that has no entry yet is added with
-  `arc route --to personal --section <"Work Unit" | Errand>`. One that has an entry, in any list, moves by its ID, since
-  adding it would leave a second copy:
+- **Capture vehicles:** a deferred route is a pre-routed capture with `WU_Target` and `_Shapes:_`. A deferred `errand`
+  goes by whether a person approved it:
+    - **Approved for later,** it joins the project inbox. Look there first for an entry that covers it, with
+      `arc inbox project --json`. One that has an entry, in any list, moves by its ID, with
+      `arc route <id> --from <list> --expected-version <version> --to project --decided` and its `--kind`, `--area` and
+      `--opening`, and `--waits-on` when it waits for something. One that has none is added with
+      `arc route --to project --decided`, on the form that `arc route --to project --template` prints. Under
+      `pm.mode: external` it goes where the project's convention says, and an entry it had is removed as `folded` once
+      that place holds it.
+    - **Not approved,** it is an Errand capture.
+
+  A concern that has no entry yet is added with `arc route --to personal --section <"Work Unit" | Errand>`. One that has
+  an entry, in any list, moves by its ID, since adding it would leave a second copy:
   `arc route <id> --from <list> --expected-version <version> --to personal --section <"Work Unit" | Errand>`. The same
   move, to `Work Unit`, takes back an inbound entry whose home is undecided again. A personal entry that names a design
   unit it no longer belongs to also drops the name, with `arc entry edit` and `--clear WU_Target`. `fold` into the
-  session's own design unit and an `errand` execute directly. Every new capture gets the full gate at the drain;
+  session's own design unit and an `errand` run now execute directly. Every new capture gets the full gate at the drain;
   pre-routed values are first candidates, and disagreements enter its routing plan.
 - **Cascade vehicles:** `hold <other>` and `new-stub` are pre-routed captures.
 - **Minted design:** carry slug, commitment, priority, Class, and origin through

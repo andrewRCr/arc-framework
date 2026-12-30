@@ -12,7 +12,7 @@ export const ENTRY_FIELD_GRAMMAR: Readonly<Record<EntryField, string>> = {
   Id: "eight lowercase hexadecimal digits, which arc route stamps on a new entry",
   Created: "a date as YYYY-MM-DD, which arc route stamps",
   Remind: "`true`, or leave the field out",
-  Hold: "`true`, or leave the field out",
+  Hold: "no value, because it is retired: leave the field out",
   WU_Target: "a design-unit slug, the slug followed by (planned) or (provisional), or TBD",
   Shapes: "one line naming the decision or section the entry shapes",
   Kind: "one line without backticks saying what sort of work it is: Fix, Improve, Find out or Decide",
@@ -72,6 +72,18 @@ const ROUTED_FROM_LINE = /^- _Routed from:_/u;
 /** the label a line opens with, with or without its bullet, whatever follows it */
 const FIELD_LABEL = /^(?:-[ \t]+)?_(.+?):_/u;
 
+/** a wait with nothing on its line, nor on one it wraps onto */
+const EMPTY_WAIT = /^- _Waits on:_\s*$/u;
+
+/** Find a wait line that says nothing, which its reader takes for no wait at all.
+ * @param raw - Entry body.
+ * @returns Whether the entry has one, above or below any other wait.
+ */
+export function hasEmptyWait(raw: string): boolean {
+  const lines = maskComments(raw).split("\n");
+  return lines.some((line, index) => EMPTY_WAIT.test(line) && EMPTY_WAIT.test(fieldItem(lines, index).text));
+}
+
 /** join a prose field with the lines it wraps onto, and any other field with a value alone on the next line */
 function fieldItem(lines: readonly string[], index: number): { text: string; lineCount: number } {
   const first = lines[index] ?? "";
@@ -118,6 +130,30 @@ function readShapes(raw: string): string | undefined {
 export function targetNamedByLine(line: string): string | undefined {
   return TARGET_VALUE.exec(targetLineValue(line) ?? "")?.[1];
 }
+
+/** one target that an entry gives: the design unit's name, and the text that gives it, on one line */
+export interface NamedTarget { readonly name: string; readonly line: string }
+/** find every target in a text: each capture spelling on its own line, and each managed field, whose value may stand on
+ * the next line. an older entry can give several.
+ * @param visible - an entry or a whole list, its comments out of the way
+ * @returns each target in the text's order. a line without a bullet is among them when the field's reader takes it.
+ */
+export function readNamedTargets(visible: string): NamedTarget[] {
+  const found = new Map<number, { value: string; text: string }>();
+  let start = 0;
+  for (const text of visible.split("\n")) {
+    const value = targetLineValue(text);
+    if (value !== undefined) found.set(start, { value, text });
+    start += text.length + 1;
+  }
+  for (const { index, 0: text, 1: value = "" } of visible.matchAll(new RegExp(managedFieldLine("WU_Target"), "gu"))) {
+    if (!found.has(index)) found.set(index, { value, text });
+  }
+  return [...found].sort(([one], [other]) => one - other).flatMap(([, { value, text }]) => {
+    const name = TARGET_VALUE.exec(value)?.[1];
+    return name === undefined ? [] : [{ name, line: text.trimEnd().replace(/\s*[\r\n]\s*/gu, " ") }];
+  });
+}
 /** Extract an inbox heading's human title, with its optional checkbox.
  * @param line - Entry heading.
  * @returns Its bold title or null.
@@ -130,9 +166,9 @@ export function matchInboxEntryTitle(line: string): string | null {
  * @returns Trigger text, including a terminal period if present.
  */
 export function readRemovalTrigger(raw: string): string | undefined {
-  const legacy = /^\s*[_*]Remove when:[_*]\s*(.+)$/mu.exec(raw)?.[1];
+  const legacy = /(?<![^\n])\s*[_*]Remove when:[_*]\s*([^\n]+)/u.exec(raw)?.[1];
   if (legacy !== undefined) return legacy.trim();
-  return /^\s*([_*])Remove when:\s*([\s\S]*?)\1(?=\s*(?:\r?\n|$))/mu.exec(raw)?.[2]?.trim();
+  return /(?<![^\n])\s*([_*])Remove when:\s*([\s\S]*?)\1(?=\s*(?:\n|$))/u.exec(raw)?.[2]?.trim();
 }
 /** Format the required trigger in the canonical underscore spelling.
  * @param trigger - Removal condition.
@@ -151,7 +187,9 @@ export function writeEntryFields(raw: string, changes: Readonly<Record<string, s
   for (const [field, value] of Object.entries(fields)) {
     if (value !== undefined && !validEntryFieldValue(field, value)) throw new Error(invalidEntryFieldValue(field, value));
   }
-  const kept = attachTrailingEntryComments(initial.header, withoutFields(initial.body, (text) => fieldOnLine(text) !== undefined), newline);
+  // an empty wait has no value to write, so its line stays with the text until the wait itself changes
+  const isWritten = (text: string): boolean => fieldOnLine(text) !== undefined && (Object.hasOwn(changes, "Waits on") || !EMPTY_WAIT.test(text));
+  const kept = attachTrailingEntryComments(initial.header, withoutFields(initial.body, isWritten), newline);
   const body = kept.body.split("\n");
   while (body[0]?.trim() === "") body.shift();
   const bodyText = body.join("\n");
@@ -297,6 +335,7 @@ function isBlank(line: string | undefined): boolean { return line !== undefined 
 
 function fieldOnLine(line: string): string | undefined {
   if (TARGET_LINE.test(line)) return "WU_Target";
+  if (EMPTY_WAIT.test(line)) return "Waits on";
   const field = FIELD_LABEL.exec(line)?.[1];
   return field !== undefined && (ENTRY_FIELDS as readonly string[]).includes(field) && readEntryField(line, field) !== undefined ? field : undefined;
 }
@@ -320,7 +359,7 @@ function writtenFields(visible: string): Record<string, string | undefined> {
 export function writeRoutedFrom(raw: string, origin?: string): string {
   const rewritten = withoutFields(raw, (text) => ROUTED_FROM_LINE.test(text));
   if (origin === undefined) return rewritten;
-  const identity = /^- _Id:_[^\r\n]*(?:\r?\n|$)/mu.exec(maskComments(rewritten));
+  const identity = /(?<![^\n])- _Id:_[^\n]*(?:\n|$)/u.exec(maskComments(rewritten));
   if (identity === null) throw new Error("A routed entry must have an identity");
   const newline = raw.includes("\r\n") ? "\r\n" : "\n";
   const position = identity.index + identity[0].length;

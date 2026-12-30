@@ -7,7 +7,7 @@ import { entryEditStep } from "../store/pre-flip-steps.js";
 import { unlistedAreaWarnings } from "./area-warnings.js";
 import { runDecision, type DecisionPlan, type InboxDecision } from "./decision.js";
 import { applyEntryOptions, EntryOptionsSchema, keepsEntryOptions, pickEntryOptions, readEntryOptions, type EntryOptions } from "./entry-options.js";
-import { withEntryText } from "./entry-body.js";
+import { fieldsChangedUnasked, withEntryText } from "./entry-body.js";
 import { readEntryRequest } from "./entry-request.js";
 import { LeftEntryResultSchema, leftEntryResult, NamedEntrySchema, refusedRequest, RefusedRequestSchema } from "./entry-set-result.js";
 import { unreadInFlight } from "./in-flight-check.js";
@@ -18,8 +18,8 @@ import { leaveHiding } from "./removal.js";
 import { InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxRefusal, type InboxRow, type InboxWarning } from "./types.js";
 import { warnOfWaits, type WrittenWait } from "./wait-warnings.js";
 
-/** the fields a person sets, which an edit may therefore clear. the ID, the two dates and who captured an entry are
- * written by commands alone, as is the entry that one cites. */
+/** the fields a person sets, which an edit may therefore clear, and `Hold`, which only older entries still have. the
+ * ID, the two dates and who captured an entry are written by commands alone, as is the entry that one cites. */
 export const CLEARABLE_FIELDS = ["Kind", "Area", "Waits on", "Shapes", "Hold", "Remind", "WU_Target"] as const satisfies readonly EntryField[];
 
 /** one entry's edit, as a request gives it. `text` takes the place of everything below the entry's fields. */
@@ -95,7 +95,7 @@ async function judgeEdit(entry: NamedEdit, records: InPlaceRecords, context: Inb
   if (asked.status === "refused") return asked;
   const found = await judgeInPlace(entry, records, context);
   if (found.status === "refused") return found;
-  const { row, list } = found.result, { options, cleared } = asked.result;
+  const { row, list } = found.result, { options, set, cleared } = asked.result;
   const kept = keepsEntryOptions(options, list);
   if (kept.status === "refused") return kept;
   const hiding = entry.edit.text === undefined ? null : leaveHiding(list, row, "replacing");
@@ -103,24 +103,27 @@ async function judgeEdit(entry: NamedEdit, records: InPlaceRecords, context: Inb
   const fielded = changeEntryFields(row.raw, cleared), today = localCalendarDate(context.now());
   const texted = entry.edit.text === undefined ? { status: "ok" as const, result: fielded } : withEntryText({ id: row.id, raw: fielded }, entry.edit.text, list.kind);
   if (texted.status === "refused") return texted;
-  const raw = applyEntryOptions(texted.result, options, today);
+  const raw = applyEntryOptions(texted.result, options, today), unasked = fieldsChangedUnasked(fielded, raw, set);
+  if (unasked.length > 0) return failure("invalid-text", `This edit of entry ${row.id} would also change ${unasked.join(" and ")}, which it does not ask for.`,
+    "A field whose value runs over two lines does this. Take it out of the edit. When the entry itself has it, first put it on one line in the projected list and run arc save. Then retry.");
   return { status: "ok", result: { before: row, rewrite: { entry, id: row.id, list, raw,
     written: [{ id: row.id, section: row.section, raw, options: { asked: options, since: today } }] } } };
 }
 
 /** read what an edit asks for, before any list is */
-function readChanges(edit: EntryEdit): InboxOutcome<{ options: EntryOptions; cleared: Record<string, undefined> }> {
+function readChanges(edit: EntryEdit): InboxOutcome<{ options: EntryOptions; set: EntryField[]; cleared: Record<string, undefined> }> {
   const options = readEntryOptions(pickEntryOptions(edit)), clear = edit.clear ?? [];
   if (options.status === "refused") return options;
   const unknown = clear.filter(field => !(CLEARABLE_FIELDS as readonly string[]).includes(field));
-  if (unknown.length > 0) return failure("invalid-input", `An edit cannot clear ${unknown.join(" or ")}.`, `Clear only a field a person sets: ${CLEARABLE_FIELDS.join(", ")}.`);
+  if (unknown.length > 0) return failure("invalid-input", `An edit cannot clear ${unknown.join(" or ")}.`, `Clear only a field a person sets (${CLEARABLE_FIELDS.filter(field => field !== "Hold").join(", ")}), or the retired Hold of an older entry.`);
   const { kind, area, waitsOn, shapes, opening, decided } = options.result;
-  const both = Object.entries({ Kind: kind, Area: area, "Waits on": waitsOn, Shapes: shapes }).filter(([field, value]) => value !== undefined && clear.includes(field));
-  if (both.length > 0) return failure("invalid-input", `The edit both sets and clears ${both.map(([field]) => field).join(" and ")}.`, "Give each field a value or clear it, then retry.");
+  const given = { Kind: kind, Area: area, "Waits on": waitsOn, Shapes: shapes, Reviewed: decided || undefined };
+  const set = (["Kind", "Area", "Waits on", "Shapes", "Reviewed"] as const).filter(field => given[field] !== undefined), both = set.filter(field => clear.includes(field));
+  if (both.length > 0) return failure("invalid-input", `The edit both sets and clears ${both.join(" and ")}.`, "Give each field a value or clear it, then retry.");
   if (clear.length === 0 && edit.text === undefined && [kind, area, waitsOn, shapes, opening].every(value => value === undefined) && decided !== true) {
     return failure("invalid-input", "The edit names no change.", "Give a label, an opening, a decision, a new text or a field to clear, or leave the entry out of the request.");
   }
-  return { status: "ok", result: { options: options.result, cleared: Object.fromEntries(clear.map(field => [field, undefined])) } };
+  return { status: "ok", result: { options: options.result, set, cleared: Object.fromEntries(clear.map(field => [field, undefined])) } };
 }
 
 function waitsSet({ edited }: EditedEntries): WrittenWait[] {

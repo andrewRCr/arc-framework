@@ -2,7 +2,7 @@
 import { z } from "zod";
 import type { MalformedListEntry } from "../store/kinds/entry-list.js";
 import type { RoutingReceipt } from "../store/kinds/routing-receipt.js";
-import { conflictReasons } from "./conflicts.js";
+import { conflictReasons, type RecordConflict } from "./conflicts.js";
 import { describeHome, EntryHomeSchema, readOpenUnit, type EntryHome, type EntryReadings, type OpenWorkReader } from "./entry-readings.js";
 import { errandInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
@@ -57,8 +57,14 @@ export async function divideInbox({ rows, malformed }: { rows: readonly InboxRow
     else divided.apart.push({ ...row, reasons });
   }
   divided.apart.push(...malformed.map(({ id, section, title, bytes, reason }) => ({ ...(id === undefined ? {} : { id }), section, title, raw: bytes,
-    reasons: [{ kind: "malformed" as const, reason }] })));
+    reasons: [...id === undefined ? [] : reasonsById(id, list, reads.partial, conflicts), { kind: "malformed" as const, reason }] })));
   return { status: "ok", result: divided };
+}
+
+/** what is known of a malformed entry by its ID alone: the partial Errand that recorded that ID, and its conflicts */
+function reasonsById(id: string, { inbox }: ResolvedEntryList, partial: PartialErrandRead, conflicts: readonly RecordConflict[]): SetApartReason[] {
+  const held = partial.kind === "open" && partial.entry?.kind === "id" && partial.entry.list === inbox && partial.entry.id === id;
+  return [...(held ? [{ kind: "in-flight" as const, errand: partial.errand }] : []), ...conflictReasons(conflicts, id).map(reason => ({ kind: "conflict" as const, reason }))];
 }
 
 /** warn that no entry could be set apart as in flight, because the clone's partial Errand could not be looked for

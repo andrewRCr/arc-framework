@@ -40,7 +40,7 @@ it("goes again and lands when another session deletes the same receipt after the
   } });
   expect(await routeEntry(await moveRequest(h.context, "personal", one, "project"), { ...h.context, store: race.store })).toMatchObject({ state: "routed" });
   expect(race.writes).toMatchObject([{ landed: false, merged: [] },
-    { landed: true, merged: [], reads: expect.arrayContaining(["personal/routing-receipt", "project-inbox/routing-receipt"]) }]);
+    { landed: true, merged: [], reads: expect.arrayContaining(["personal/inbox", "project-inbox/inbox", "personal/routing-receipt", "project-inbox/routing-receipt"]) }]);
   expect(await listed(h.context, "project")).toMatchObject([{ id: one }]);
 });
 

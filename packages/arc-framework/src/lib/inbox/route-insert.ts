@@ -7,6 +7,7 @@ import { acceptsEntries, destinationSection } from "./admission.js";
 import { entryConflictRefusal } from "./conflicts.js";
 import { listRecords, type InboxDecision } from "./decision.js";
 import { keepsEntryOptions, type EntryOptions } from "./entry-options.js";
+import { openCommentAt } from "./entry-text.js";
 import { readBackLists } from "./list-readback.js";
 import { rowsInList } from "./listing.js";
 import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
@@ -72,6 +73,9 @@ function readNewEntry(content: string, { destination, section, held }: { destina
   if (!parsed.success || entry === undefined) return failure("invalid-input", parsed.success ? "Insert exactly one entry."
     : parsed.readable?.malformed.length === 1 && parsed.readable.entries.length === 0 ? parsed.readable.malformed[0]?.reason ?? parsed.error : parsed.error,
     `Supply one corrected entry on stdin; ${templateCommand(destination, section)} prints its shape.`);
+  // one left open inside the entry is part of its text, which is read back with its list
+  if (parsed.data.parts.some(part => part.kind === "outside" && openCommentAt(part.bytes) !== null)) return failure("invalid-text",
+    "The text opens a comment after its entry and never closes it, which would hide the rest of the text.", "Close the comment with `-->`, or take it out, then retry with the corrected entry.");
   if (hasStrayText(parsed.data)) return failure("invalid-text", "The text has lines outside its entry, which would not be kept.",
     `Put them under the entry's heading or leave them out; ${templateCommand(destination, section)} prints an entry's shape.`);
   const taken = new Set([...held.map(row => row.id), ...(entry.id === undefined ? [] : [entry.id])]);

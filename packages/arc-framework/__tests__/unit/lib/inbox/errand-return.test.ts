@@ -10,6 +10,7 @@ import { writeRoutingReceipt } from "../../../../src/lib/store/kinds/routing-rec
 import type { StoreRecord } from "../../../../src/lib/store/read.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
 import { removeListed } from "../../../helpers/entry-removal.js";
+import { listed, moveRequest, saveList } from "../../../helpers/inbox-route.js";
 
 it("returns the project capture with its date and leaves it ordinary, and replay writes nothing",async()=>{
  const h=createInboxHarness();await h.inbox("project");const target=await h.errand();
@@ -62,7 +63,34 @@ it.each(["ordinary", "personal", "project"])("gives %s a canonical carry destina
  success(await write({writes:returned.result.writes,provenance:{verb:"errand-abandon",lifecycleAction:"abandon"}}));
  const project=await listInbox({list:"project"},h.context),personal=await listInbox({list:"personal"},h.context);
  if(project.state==="refused"||personal.state==="refused")throw new Error("Unreadable returned inbox");
- expect([...project.entries,...personal.entries].map(e=>e.title).sort()).toEqual(["Concern","Survivor concern"]);
+ expect(project.entries.map(e=>e.title).sort()).toEqual(["Concern","Survivor concern"]);
+ expect(personal.entries).toEqual([]);
+});
+it.each([["project","Inbox","is still there"],["project","Inbox","has moved on"],["personal","Work Unit","is still there"],["personal","Work Unit","has moved on"]] as const)(
+ "returns a carried edit to %s, section %s, where its original came from, when the original %s",async(inbox,section,original)=>{
+ const h=createInboxHarness(),id="12345678";const other=inbox==="project"?"personal":"project";await h.inbox(other,"");const source=await h.inbox(inbox);
+ const errand=await h.errand(),slug=errand.reference.owner.name,unit=(await h.workUnit("elsewhere")).reference.owner.name;
+ const move=async(from:string,to:string)=>expect(await routeEntry(await moveRequest(h.context,from,id,to),h.context)).toMatchObject({state:"routed"});
+ await move(inbox,slug);
+ await saveList(h.context.store,source.reference,()=>source.content.replace("Prose","Late edit"));
+ await move(inbox,slug);
+ const carried=(await listed(h.context,slug)).find(row=>row.fields.Cites===id);if(carried===undefined)throw new Error("Expected an edit that cites its original");
+ if(original==="has moved on")await move(slug,unit);
+ const returned=await prepareErrandReturn(slug,h.context);if(returned.status!=="ok")throw new Error(returned.refusal.condition);
+ success(await h.context.store.batch({writes:returned.result.writes,provenance:{verb:"errand-abandon",lifecycleAction:"abandon"}}));
+ const back=(await listed(h.context,inbox)).map(row=>({id:row.id,section:row.section}));
+ expect(back).toHaveLength(original==="is still there"?2:1);
+ expect(back).toEqual(expect.arrayContaining([{id:carried.id,section},...(original==="is still there"?[{id,section}]:[])]));
+ expect(await listed(h.context,other)).toEqual([]);
+});
+it("returns an entry to the personal inbox when no receipt says where the one it cites came from",async()=>{
+ const h=createInboxHarness();await h.inbox("personal","");await h.inbox("project","");
+ const target=await h.errand("text",entry("12345678").replace("- _Id:_","- _Cites:_ `87654321`\n- _Id:_")),slug=target.reference.owner.name;
+ expect((await listed(h.context,slug))[0]?.fields.Cites).toBe("87654321");
+ const returned=await prepareErrandReturn(slug,h.context);if(returned.status!=="ok")throw new Error(returned.refusal.condition);
+ success(await h.context.store.batch({writes:returned.result.writes,provenance:{verb:"errand-abandon",lifecycleAction:"abandon"}}));
+ expect(await listed(h.context,"personal")).toMatchObject([{id:"12345678",section:"Errand"}]);
+ expect(await listed(h.context,"project")).toEqual([]);
 });
 const uidOf=({reference:{owner}}:StoreRecord):string=>owner.type==="work-item"?owner.uid??"":"";
 it("leaves the description when a later inbox receipt names another open Errand",async()=>{

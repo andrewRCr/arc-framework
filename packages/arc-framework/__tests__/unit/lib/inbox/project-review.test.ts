@@ -210,8 +210,9 @@ describe("what it reads", () => {
   it("is each record once, for any number of queued, waiting and conflicted entries and for the reports, and nothing finished", async () => {
     const h = createInboxHarness(), unit = (await h.workUnit()).reference.owner.name; await h.workUnit("done", "test-user", "completed");
     const planned = (await h.workUnit("planned", "test-user", "backlog", aged("11111111", 20), "Planning")).reference.owner.name;
-    const saved = await h.inbox("project", [aged(A, 100), aged(B, 100, { "Waits on": `\`${unit}\`` }), aged(C, 100, { "Waits on": `\`${unit}\` and \`99999999\`` }), aged(D, 100), aged(E, 100), aged(F, 100)].join("\n\n"));
+    const saved = await h.inbox("project", [aged(A, 100), aged(B, 100, { "Waits on": `\`${unit}\`` }), aged(C, 100, { "Waits on": `\`${unit}\`, \`99999999\` and \`22222222\`` }), aged(D, 100), aged(E, 100), aged(F, 100), aged("22222222", 100)].join("\n\n"));
     expect(await routeEntry(await moveRequest(h.context, "project", D, unit), h.context)).toMatchObject({ state: "routed" });
+    expect(await routeEntry(await moveRequest(h.context, "project", "22222222", planned), h.context)).toMatchObject({ state: "routed" });
     await saveLateEdit(h.context.store, saved, content => content.replace(`Entry ${D}`, "Late edit"));
     await conflictOn(h, E);
     await seedQueue(h.context, project(A, B, C, D, E, F));

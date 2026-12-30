@@ -1,11 +1,12 @@
 /** What an entry carries with it through a move, a return and a late edit. */
 import { describe, expect, it } from "vitest";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
-import { carryRequest } from "../../../helpers/inbox-route.js";
+import { carryRequest, listed, listedEntry, moveOf, moveRequest, saveLateEdit, settledEntries } from "../../../helpers/inbox-route.js";
+import { editEntries } from "../../../../src/lib/inbox/edit.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { prepareErrandAdoption } from "../../../../src/lib/inbox/errand-adoption.js";
 import { prepareErrandReturn } from "../../../../src/lib/inbox/errand-return.js";
-import { routeEntry } from "../../../../src/lib/inbox/route.js";
+import { routeEntries, routeEntry } from "../../../../src/lib/inbox/route.js";
 import { success } from "../../../helpers/store/suite-tools.js";
 import type { InboxRow } from "../../../../src/lib/inbox/types.js";
 
@@ -66,6 +67,38 @@ async function seeded(h: Harness, list: (typeof lists)[number], entries: string)
   const primary = list.endsWith("unit") ? await h.workUnit(suffix, "test-user", "active", entries) : await h.errand(suffix, entries);
   return primary.reference.owner.name;
 }
+
+describe("a field that only the destination reads, with a value it refuses", () => {
+  const other = "87654321";
+  it.each([
+    { from: "project", to: "personal", field: "Remind", line: "- _Remind:_ `false`", takes: "Remind takes `true`" },
+    { from: "project", to: "errand", field: "Hold", line: "_Hold:_ `no`", takes: "Hold takes no value" },
+    { from: "unit", to: "personal", field: "WU_Target", line: "- `WU_Target: Not A Slug`", takes: "WU_Target takes a design-unit slug" },
+    { from: "unit", to: "project", field: "Kind", line: "- _Kind:_ ` `", takes: "Kind takes one line" },
+  ] as const)("leaves the entry in $from with the line of its $field, moves the others to $to, and moves it once that is cleared", async ({ from, to, field, line, takes }) => {
+    const h = createInboxHarness(), source = await seeded(h, from, `${labelled(`${line}\n`)}\n\n${entry(other, "Other")}`), destination = await seeded(h, to, "");
+    const section = to === "personal" ? { section: "Errand" } : {}, before = await listedEntry(h.context, source, "12345678");
+    const alone = await routeEntry(await moveRequest(h.context, source, "12345678", destination, section), h.context);
+    expect(alone).toMatchObject({ state: "refused", code: "invalid-text", reason: expect.stringContaining(`${source}:12345678`), remedy: { text: expect.stringContaining(`--expected-version ${before.version} --clear ${field}`) } });
+    for (const part of [destination, `"${line}"`, takes]) expect(alone).toMatchObject({ reason: expect.stringContaining(part) });
+    const moves = [await moveOf(h.context, source, "12345678", destination, section), await moveOf(h.context, source, other, destination, section)];
+    expect(settledEntries(await routeEntries(moves, h.context))).toMatchObject([{ outcome: "left", code: "invalid-text" }, { outcome: "routed" }]);
+    expect([await listed(h.context, source), (await listed(h.context, destination)).map(({ id }) => id)]).toMatchObject([[{ id: "12345678", version: before.version }], [other]]);
+    expect(await editEntries([{ in: source, id: "12345678", expectedVersion: before.version, clear: [field] }], h.context)).toMatchObject({ entries: [{ outcome: "edited" }] });
+    expect(await routeEntry(await moveRequest(h.context, source, "12345678", destination, section), h.context)).toMatchObject({ state: "routed" });
+  });
+
+  it("stops an edit that joins the original in an Errand, and not one that replaces a copy, which keeps its own fields", async () => {
+    for (const to of ["errand", "personal"] as const) {
+      const h = createInboxHarness(), saved = await h.inbox("project", entry()), destination = await seeded(h, to, ""), section = to === "personal" ? { section: "Errand" } : {};
+      expect(await routeEntry(await moveRequest(h.context, "project", "12345678", destination, section), h.context)).toMatchObject({ state: "routed" });
+      await saveLateEdit(h.context.store, saved, text => text.replace("- _Id:_", "- _Remind:_ `false`\n- _Id:_"));
+      const move = await moveRequest(h.context, "project", "12345678", destination, section);
+      expect(await routeEntry(to === "errand" ? move : await carryRequest(h.context, { ...move, entryId: "12345678" }), h.context))
+        .toMatchObject(to === "errand" ? { state: "refused", code: "invalid-text", reason: expect.stringContaining("Remind") } : { state: "routed", carried: "replaced" });
+    }
+  });
+});
 
 describe("the dates and the capturer on a move", () => {
   const history = { Created: "2026-01-01", "Captured by": "someone-else", Reviewed: "2026-01-20" };

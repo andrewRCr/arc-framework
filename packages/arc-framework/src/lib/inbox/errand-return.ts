@@ -6,7 +6,8 @@ import { resolveEntryList, resolveWorkItemList, readPrimaryList, failure, type R
 import { attemptDecision, listRecords, type DecisionPlan, type ReadRecord } from "./decision.js";
 import { readBackMove } from "./list-readback.js";
 import { rowsInList } from "./listing.js";
-import { latestRoutingReceipt, listCoordinate, sameRoutingList, type SavedReceipt } from "./receipts.js";
+import { latestReceiptFrom, latestRoutingReceipt, listCoordinate, readRoutingReceipts, sameRoutingList, type RoutingCoordinate, type SavedReceipt } from "./receipts.js";
+import type { RoutingReceipt } from "../store/kinds/routing-receipt.js";
 import { openErrandHolding } from "./errand-home.js";
 import { guardPrimaries, prepareEntryMove } from "./mover.js";
 import { prepareReceiptRemovals } from "./old-receipts.js";
@@ -65,14 +66,14 @@ async function planDescriptionReturn(original: ResolvedEntryList, context: Inbox
 
 type ReturnEntry = { kind: "held"; errand: string } | { kind: "move"; destination: ResolvedEntryList; writes: Mutation[]; receipts: readonly SavedReceipt[] };
 async function prepareReturnEntry(entry: InboxRow, source: ResolvedEntryList, destinations: ReadonlyMap<string, ResolvedEntryList>, context: InboxContext): Promise<InboxOutcome<ReturnEntry>> {
-  const latest = await latestRoutingReceipt(entry.id, listCoordinate(source), context);
-  if (latest.status === "refused") return latest;
-  const origin = latest.result?.source;
-  const holdingScope = origin !== null && origin !== undefined && ["personal", "project"].includes(origin.list) ? origin : listCoordinate(source);
+  const receipts = await readRoutingReceipts(context), here = listCoordinate(source);
+  if (receipts.status === "refused") return receipts;
+  const latest = latestReceiptFrom(receipts.result, entry.id, here), origin = latest?.source;
+  const holdingScope = origin !== null && origin !== undefined && ["personal", "project"].includes(origin.list) ? origin : here;
   const holder = await openErrandHolding(entry.id, holdingScope, context);
   if (holder.status === "refused") return holder;
   if (holder.result.held !== null && (source.primary === null || !sameOwner(holder.result.held.reference.owner, source.primary.reference.owner))) return { status: "ok", result: { kind: "held", errand: holder.result.held.slug } };
-  const previous = latest.result?.source;
+  const previous = (citedArrival(entry, here, receipts.result) ?? latest)?.source;
   const original = previous?.list === "project" || (previous?.list === "personal" && previous.identity === context.identity);
   const selector = original ? previous.list : "personal";
   // an overlay over an absent list has synthetic bytes, but its stored absence can still carry conflicts
@@ -81,6 +82,12 @@ async function prepareReturnEntry(entry: InboxRow, source: ResolvedEntryList, de
   const conflict = await entryConflictRefusal(resolved.result, entry.id, context);
   if (conflict !== null) return conflict;
   return returnToDestination(entry, source, destinations.get(selector) ?? resolved.result, original ? previous.section : undefined, context);
+}
+
+/** the latest receipt that brought here the entry this one cites. an edit that was carried here joined under an ID of its
+ * own, which its receipt does not name, so it came from where the entry it cites did. */
+function citedArrival({ fields: { Cites: cited } }: InboxRow, here: RoutingCoordinate, receipts: readonly RoutingReceipt[]): RoutingReceipt | null {
+  return cited === undefined ? null : latestReceiptFrom(receipts.filter(({ destination }) => sameRoutingList(destination, here)), cited, here);
 }
 
 async function returnToDestination(entry: InboxRow, source: ResolvedEntryList, destination: ResolvedEntryList, previousSection: string | undefined, context: InboxContext): Promise<InboxOutcome<ReturnEntry>> {

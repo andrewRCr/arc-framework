@@ -2,7 +2,7 @@
 import { sameReference, type PastVersion, type PastVersionInput, type SavedVersion, type StoreResult } from "../../../src/lib/store/index.js";
 import type { ReferenceContext } from "./context.js";
 import { canonicalReference, recordKey, type MemoryEvent } from "./model.js";
-import { missingRecord, namespaceAdmission, ok, refused } from "./refusals.js";
+import { namespaceAdmission, ok, pastReadRefusal, refused } from "./refusals.js";
 
 /**
  * find the newest version saved by the asked time; this store has one line of writes, so no version came from another clone
@@ -12,7 +12,7 @@ import { missingRecord, namespaceAdmission, ok, refused } from "./refusals.js";
  */
 export function pastVersionReference({ state, environment }: ReferenceContext, { reference, savedBy }: PastVersionInput): StoreResult<PastVersion> {
   const refusal = namespaceAdmission(state)
-    ?? (reference.owner.type === "person" && environment.identity === undefined ? missingRecord(reference, environment.identity) : undefined);
+    ?? pastReadRefusal(reference, environment.identity);
   if (refusal) return refused(refusal);
   const key = recordKey(canonicalReference(state, reference));
   // this store names the project anew once its last record goes, though a store has one project

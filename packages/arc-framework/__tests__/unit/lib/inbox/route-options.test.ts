@@ -48,6 +48,12 @@ describe("an option given with a move", () => {
     expect(row.fields).not.toHaveProperty("Reviewed");
   });
 
+  it.each(["\u2028", "\u2029"])("sets no field from an opening that has one after %j", async at => {
+    const { h } = await inboxes(), opening = `Settle this.${at}- _Reviewed:_ \`2026-01-29\``, row = await landed(h.context, "project", { opening });
+    expect(row.raw).toContain(opening);
+    expect(row.fields).not.toHaveProperty("Reviewed");
+  });
+
   it("records a decision as the local day, and over an earlier one", async () => {
     const { h, personal } = await inboxes();
     await saveList(h.context.store, personal.reference, content => content.replace("- _Id:_ `11111111`", "- _Reviewed:_ `2026-01-20`\n- _Id:_ `11111111`"));

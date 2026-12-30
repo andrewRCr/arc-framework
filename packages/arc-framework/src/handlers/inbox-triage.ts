@@ -48,7 +48,7 @@ function triageLines(result: TriageRead): string[] {
       ...entry.pastRemovals.map(removal => `    Removed before: ${describeRemoval(removal)}`)]),
     `Set apart: ${result.setApart.length}`,
     ...result.setApart.map(entry => `  ${entry.id === undefined ? "" : `${entry.id} `}${entry.title}: ${entry.reasons.map(describeReason).join("; ")}`),
-    ...queueLines(result.queue),
+    ...queueLines(result.queue, localCalendarDate(new Date(result.removalsSince))),
     `Units named: ${result.units.length}`,
     ...result.units.flatMap(unitLines),
   ];
@@ -58,11 +58,11 @@ function describeReason(reason: Reason): string {
   return reason.kind === "queued" ? "in your Errand queue" : describeSetApart(reason);
 }
 
-function queueLines(queue: TriageRead["queue"]): string[] {
+function queueLines(queue: TriageRead["queue"], since: string): string[] {
   const conflicts = (queue.conflicts ?? []).map(conflict => `  ${describeQueueConflict(conflict)}`);
   if (queue.state === "refused") return [`Queue: it cannot be read, so no entry is known to be queued. ${queue.reason} ${queue.remedy.text}`, ...conflicts];
   return [`Queue: ${queue.members.length}${queue.version === null ? "" : `, at version ${queue.version}`}`,
-    ...queue.members.map(({ inbox, id, title, gone }) => `  ${inbox}:${id} ${title}${gone === undefined ? "" : ` (gone: ${describeGone(gone)})`}`), ...conflicts];
+    ...queue.members.map(({ inbox, id, title, gone }) => `  ${inbox}:${id} ${title}${gone === undefined ? "" : ` (gone: ${describeGone(id, gone, since)})`}`), ...conflicts];
 }
 
 function unitLines({ name, entries, state, items }: TriageRead["units"][number]): string[] {
@@ -78,7 +78,7 @@ function describeItem({ type, name, owner, state, scopeWindow, ask, unread }: Tr
   return `${kind} ${name}${facts.length === 0 ? "" : ` (${facts.join("; ")})`}`;
 }
 
-function describeGone({ moved, removals }: NonNullable<Extract<TriageRead["queue"], { state: "listed" }>["members"][number]["gone"]>): string {
+function describeGone(id: string, { moved, removals }: NonNullable<Extract<TriageRead["queue"], { state: "listed" }>["members"][number]["gone"]>, since: string): string {
   const known = [...(moved === undefined ? [] : [`moved to ${describeHome(moved.home)} on ${localCalendarDate(new Date(moved.at))}`]), ...removals.map(removal => `removed, ${describeRemoval(removal)}`)];
-  return known.length === 0 ? "nothing records where it went" : known.join("; ");
+  return known.length === 0 ? `nothing found since ${since} says where it went; run arc entry removals ${id} to find an older removal` : known.join("; ");
 }

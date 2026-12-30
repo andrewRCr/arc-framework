@@ -84,6 +84,13 @@ describe("what an old entry's text brings", () => {
     expect(row.raw).not.toMatch(/Hold|Reviewed|someone-else|2026-01/u);
   });
 
+  it.each(["\r", "\u2028", "\u2029"])("gives it no field that follows %j inside a line", async at => {
+    const h = createInboxHarness(); await h.inbox("project", "");
+    const text = `Notes${at}- _Reviewed:_ \`2026-01-20\``, row = await listedEntry(h.context, "project", await add(h, "project", `### **Concern**\n\n${text}`));
+    expect(row.raw).toContain(text);
+    expect(row.fields).toEqual({ Id: row.id, Created: "2026-02-01", "Captured by": "test-user" });
+  });
+
   it("is dated by the answer that comes with the request, not by the one in the text", async () => {
     const h = createInboxHarness(); await h.inbox("project", "");
     const id = await add(h, "project", old, { options: { decided: true } });
@@ -98,6 +105,16 @@ it("refuses text that leaves a comment open, adds nothing, and adds the correcte
   expect(success(await h.context.store.read({ reference: saved.reference }))).toEqual(saved);
   await add(h, "project", `${text} -->`);
   expect(await listed(h.context, "project")).toHaveLength(1);
+});
+
+it.each(["---", "## Notes", "### **Capture**\n\nProse\n\n<!-- closed -->\n\n---"])("refuses a comment left open past the entry's end, after %j, and adds the entry once it is closed", async boundary => {
+  const h = createInboxHarness(), saved = await h.inbox("project", "");
+  const text = `${boundary.startsWith("###") ? "" : "### **Capture**\n\nProse\n\n"}${boundary}\n\n<!-- unfinished note\nMore about it\n`;
+  expect(await routeEntry({ to: "project", content: text }, h.context)).toMatchObject({ state: "refused", code: "invalid-text",
+    reason: expect.stringContaining("opens a comment after its entry and never closes it"), remedy: { text: expect.stringContaining("`-->`") } });
+  expect(success(await h.context.store.read({ reference: saved.reference }))).toEqual(saved);
+  await add(h, "project", `${text}-->\n`);
+  expect(await listed(h.context, "project")).toMatchObject([{ title: "Capture" }]);
 });
 
 describe("an added entry beside one whose adding left a receipt", () => {

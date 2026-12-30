@@ -9,7 +9,7 @@ import { linkOrdinaryErrand, type LinkOrdinaryErrandDependencies } from "./link.
 export interface LinkOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOptions {
   readonly slug: string;
   readonly inbox: ErrandInboxOrigin;
-  readonly judgeNamed?: LinkOrdinaryErrandDependencies["judgeNamed"];
+  readonly refuseRecorded?: LinkOrdinaryErrandDependencies["refuseRecorded"];
   readonly updatedAt: string;
   readonly identity: string;
   readonly exec: GitExec;
@@ -26,7 +26,7 @@ export async function linkOrdinaryErrandAtRuntime(
     inbox: options.inbox,
     updatedAt: options.updatedAt,
     dependencies: {
-      judgeNamed: options.judgeNamed,
+      refuseRecorded: options.refuseRecorded,
       readIdentity: async (slug) => {
         return readRuntimeErrand(options, io, slug);
       },

@@ -11,17 +11,18 @@ import { listRecords, runDecision, type DecisionPlan, type InboxDecision, type L
 import { checkEntryRequest, readEntryRequest } from "./entry-request.js";
 import { LeftEntryResultSchema, leftEntryResult, NamedEntrySchema, refusedRequest, RefusedRequestSchema } from "./entry-set-result.js";
 import { withoutEntry } from "./entry-text.js";
-import { leaveInFlight, readInFlight, unreadInFlight } from "./in-flight-check.js";
+import { shareEntryReadings, type EntryReadings } from "./entry-readings.js";
+import { leaveInFlight, unreadInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import { changedEntry, entryQueued, keptGone, keptPrivate, type EntryName, type EntryVerdict } from "./left-entry.js";
 import { readBackLists } from "./list-readback.js";
 import type { ResolvedEntryList } from "./lists.js";
-import { findNamedEntry, type ReceiptReader } from "./named-entry.js";
+import { findNamedEntry } from "./named-entry.js";
 import { listsRead, readNamedLists, refuseRepeatedEntry, type NamedLists } from "./named-lists.js";
 import { readQueueState, type QueueState } from "./queue-storage.js";
-import { readRoutingReceipts } from "./receipts.js";
 import { failure } from "./refusals.js";
 import { leaveHiding, removalRecord } from "./removal.js";
+import { openHomeFirst } from "./survivors.js";
 import { InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxRefusal, type InboxRow, type InboxWarning } from "./types.js";
 
 /** one entry's removal, as a request gives it. `kept` names the entry that stays in its place, at the version compared. */
@@ -56,7 +57,7 @@ interface RemovedEntries { records: ReadonlyMap<NamedRemoval, RemovalRecord>; wa
 
 /** every record a removal is decided from, with the lists of the entries that stay among `lists`. the queue is read only for
  * a personal inbox, whose entries it alone can hold back. */
-interface RemovalRecords { list: ResolvedEntryList; lists: NamedLists; queue: QueueState | null; partial: PartialErrandRead; receipts: ReceiptReader }
+interface RemovalRecords extends Pick<EntryReadings, "receipts" | "home"> { list: ResolvedEntryList; lists: NamedLists; queue: QueueState | null; partial: PartialErrandRead }
 
 const KINDS = RemovalKindSchema.options.join(", ");
 
@@ -134,9 +135,9 @@ async function readRemovalRecords(entries: readonly NamedRemoval[], context: Inb
   if (repeated !== null) return repeated;
   const queue = list.inbox === "personal" ? await readQueueState(context) : null;
   if (queue?.status === "refused") return queue;
-  let receipts: ReturnType<ReceiptReader> | undefined;
+  const { receipts, home, partial } = shareEntryReadings(context);
   return { status: "ok", result: { observed: [...listRecords(list), ...listsRead(lists), ...(queue === null ? [] : [queue.result])],
-    records: { list, lists, queue: queue?.result ?? null, partial: await readInFlight(context), receipts: () => receipts ??= readRoutingReceipts(context) } } };
+    records: { list, lists, queue: queue?.result ?? null, partial: await partial(), receipts, home } } };
 }
 
 /** whether the entry that stays is one that those who read the other entry's list cannot see. only one selector names a
@@ -144,8 +145,8 @@ async function readRemovalRecords(entries: readonly NamedRemoval[], context: Inb
 function isKeptPrivate(kept: EntryName, list: string): boolean { return kept.list === "personal" && list !== "personal"; }
 
 async function judgeRemoval(entry: NamedRemoval, request: readonly NamedRemoval[], records: RemovalRecords, context: InboxContext): Promise<EntryVerdict<PlannedRemoval>> {
-  const { list, queue, partial, receipts } = records;
-  const found = await findNamedEntry(entry, list, context, receipts);
+  const { list, queue, partial, receipts, home } = records;
+  const found = await findNamedEntry(entry, list, context, receipts, openHomeFirst(home, context));
   if (found.status === "refused") return found;
   const row = found.result, may = mayRemoveEntry(list, context.identity);
   if (may.status === "refused") return failure(may.refusal.code, may.refusal.condition,
@@ -165,14 +166,14 @@ async function judgeRemoval(entry: NamedRemoval, request: readonly NamedRemoval[
  * @returns the list it stays in, or why the other entry is left
  */
 async function judgeKept(kept: EntryName & { expectedVersion: string }, request: readonly NamedRemoval[],
-  { list, lists, receipts }: RemovalRecords, context: InboxContext): Promise<EntryVerdict<ResolvedEntryList>> {
+  { list, lists, receipts, home: openHome }: RemovalRecords, context: InboxContext): Promise<EntryVerdict<ResolvedEntryList>> {
   if (isKeptPrivate(kept, list.selector)) return keptPrivate(kept);
   const home = lists.get(kept.list);
   if (home === undefined) throw new Error(`${kept.list} was not read with the request that names it`);
   // a list that never was, or that went with its design unit, holds the entry no more than an emptied one does
   if (home.status === "refused") return home.refusal.code === "not-found" || home.refusal.code === "destination-refused" ? keptGone(kept, home.refusal) : home;
   if (sameReference(home.result.reference, list.reference) && request.some(({ id }) => id === kept.id)) return keptGone(kept, null);
-  const found = await findNamedEntry(kept, home.result, context, receipts);
+  const found = await findNamedEntry(kept, home.result, context, receipts, openHomeFirst(openHome, context));
   if (found.status === "ok") return { status: "ok", result: home.result };
   const { code, foundVersion } = found.refusal;
   if (code === "entry-gone" || code === "entry-held") return keptGone(kept, found.refusal);

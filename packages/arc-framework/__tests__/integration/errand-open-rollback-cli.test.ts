@@ -10,6 +10,7 @@ import { readWorktreeMarker, resolveWorktreeMarkerPath } from "../../src/lib/git
 import { createInboxRaceHarness, raceWrites } from "../helpers/inbox-race.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { listed, saveLateEdit, saveList } from "../helpers/inbox-route.js";
+import { addBareRemote } from "../helpers/integration.js";
 import { scanRegisteredWorktrees } from "../../src/lib/git/worktree-roster.js";
 import { ErrandOperationResultSchema } from "../../src/lib/errand/operation-result.js";
 import { readRoutingReceipts } from "../../src/lib/inbox/receipts.js";
@@ -131,6 +132,50 @@ it("keeps its claim when an edit brings the entry back, then opens by name after
   const retry = await repairCli(f, ["errand", "open", command ?? "", "--json"], { store: h.context.store });
   expect(retry, JSON.stringify(retry)).toMatchObject({ exitCode: 0, result: { subject: { key: slug } } });
   expect(success(await h.context.store.lookup({ kind: "slug", slug: SlugSchema.parse(slug) }))).toEqual(active);
+  expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "present", marker: { createdFor: { slug } } });
+}, 60000);
+
+it.each(["started", "resumed"] as const)("says why a %s Errand's checkout failed and why that could not be undone, then opens it once both are fixed", async start => {
+  const f = await repairCliFixture(), slug = "undo-retry", { store } = f.h.context, batch = store.batch.bind(store);
+  const key = "project:12345678";
+  let lock = "";
+  if (start === "started") await queueEntry(f);
+  else {
+    await addBareRemote(f.cwd);
+    await f.exec("git", ["push", "-u", "origin", "main"]);
+    expect(await repairCli(f, ["errand", "open", slug, "--from-inbox", key, "--json"])).toMatchObject({ exitCode: 0 });
+    await f.exec("git", ["push", "-u", "origin", "HEAD"]);
+    expect(await repairCli(f, ["errand", "leave", slug, "--state", "paused", "--json"])).toMatchObject({ exitCode: 0 });
+  }
+  const claim = vi.spyOn(store, "batch").mockImplementation(async request => {
+    const result = await batch(request);
+    const primary = request.writes.find(write => write.reference.kind === "work-item/record");
+    const branch = primary?.action === "put" ? primary.links?.branches?.[0]?.ref : undefined;
+    if (result.status !== "ok" || branch === undefined) return result;
+    // a new branch fails on its own lock, and one that exists already on the checkout's
+    lock = join(f.cwd, ".git", start === "started" ? `refs/heads/${branch}.lock` : "index.lock");
+    await mkdir(dirname(lock), { recursive: true });
+    await writeFile(lock, "Fixture lock\n");
+    vi.spyOn(store, "pull").mockResolvedValue({ status: "ok", result: { states: [{ status: "move-incomplete",
+      condition: "State was only partly pulled.", remedy: { text: "Repair the state remote." } }], pulls: [] } });
+    return result;
+  });
+  const failed = await repairCli(f, ["errand", "open", slug, "--from-inbox", key]);
+  claim.mockRestore();
+  vi.spyOn(store, "pull").mockRestore();
+  const reported = failed.stdout + failed.stderr;
+  expect(failed.exitCode).toBe(1);
+  expect(reported).toContain(start === "started" ? "cannot lock ref" : "index.lock");
+  expect(reported).toContain("The start could not be undone. State was only partly pulled. Repair the state remote.");
+  expect(reported).not.toContain("changed before rollback");
+  if (start === "started") expect(reported).toContain(`Errand ${slug} keeps entry ${key}.`);
+  expect(await cliRows(f, "project")).toEqual([]);
+  expect(await cliRows(f, slug)).toMatchObject([{ id: "12345678" }]);
+  await rm(lock);
+  const command = start === "started" ? /`arc errand open ([^`]+)`/u.exec(reported)?.[1] : slug;
+  expect(command).toBe(slug);
+  const opened = await repairCli(f, ["errand", "open", command ?? "", "--json"]);
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 0, result: { subject: { key: slug }, identity: { state: "open" } } });
   expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "present", marker: { createdFor: { slug } } });
 }, 60000);
 

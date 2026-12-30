@@ -41,13 +41,13 @@ One that writes belongs in the ask (§ 3).
 
 Settle what is set apart by its reason:
 
-| Reason      | What to do                                                                                                                                                                                   |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `queued`    | Leave it, whatever other reason it has: the person has chosen it. Place it again only when they ask, and take it off the queue first                                                         |
-| `in-flight` | Leave it with the Errand named, which takes it out when it closes                                                                                                                            |
-| `survivor`  | It was edited after it moved. Compare it with the copy at `home`. Carry an edit that only adds; put one that could drop routed work in the ask, and one with no copy there that you can read |
-| `conflict`  | Give the reason in the report, with `arc status --conflicts`, which lists each open conflict                                                                                                 |
-| `malformed` | Repair the line the reason names in the inbox's file when the meaning is plain, save with `arc save`, and read the list again; otherwise ask                                                 |
+| Reason      | What to do                                                                                                                                                      |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `queued`    | Leave it, whatever other reason it has: the person has chosen it. Place it again only when they ask, and take it off the queue first                            |
+| `in-flight` | Leave it with the Errand named, whatever other reason it has: that Errand works from it, and takes it out when it closes                                        |
+| `survivor`  | It was edited after it moved. Compare it with the copy at `home`, and put it in the ask with what a carry would add or drop, or that you can read no copy there |
+| `conflict`  | Give the reason in the report, with `arc status --conflicts`, which lists each open conflict                                                                    |
+| `malformed` | Repair the line the reason names in the inbox's file when the meaning is plain, save with `arc save`, and read the list again; otherwise ask                    |
 
 ### 2. Plan a place for each entry
 
@@ -67,9 +67,10 @@ route-discovered-work:
 - **Under `pm.mode: external`,** decided work goes where the project's convention says, which takes the project inbox's
   part in this plan. Nothing new joins the project inbox.
 - **For the project inbox,** compare the entry with those in its area that `arc inbox project --json` lists, and with
-  the open Errands, whose descriptions are under `.arc/active/in-flight/errands/`. Two that describe one thing are a
-  duplicate to merge. Then choose its `Kind`, its `Area` and any `Waits on`, and write the one sentence that says what
-  goes wrong and for whom.
+  the open Errands whose descriptions are under `.arc/active/in-flight/errands/`. That folder holds everyone's only when
+  `git config arc.inflightView` prints `all`. Otherwise it leaves out other people's and paused ones, so say in the ask
+  and in the report that those were not compared. Two that describe one thing are a duplicate to merge. Then choose its
+  `Kind`, its `Area` and any `Waits on`, and write the one sentence that says what goes wrong and for whom.
 - **For a design unit nobody has started,** ask what waiting costs and what the unit is waiting for. When the entry
   cannot wait, and the part that hurts now passes the method's test for an Errand by itself, plan a split: that part
   becomes an Errand, and the design question goes to the unit. When no part does, ask whether to plan the unit sooner.
@@ -86,8 +87,8 @@ route-discovered-work:
 ### 3. Ask once
 
 First set aside what never goes ahead by itself, whatever its answers. A queued entry stays where it is until the person
-asks. An entry that still carries `Hold`, and a late edit with no copy at its home that you can read, go on the second
-list. Never remove that edit before the person answers: it may be the only copy of its text.
+asks. An entry that still carries `Hold`, and every late edit, go on the second list. Never remove a late edit before
+the person answers: it may be the only copy of its text.
 
 Then sort the rest into two lists.
 
@@ -98,8 +99,7 @@ Then sort the rest into two lists.
   was filed as spec-worthy, and the unit's `scopeWindow.window` is `open`. When it is `null`, run the command its `ask`
   gives, which reads the window from the unit's checkout. With no `ask`, give its `reason` and put the move on the
   second list, until the unit's session or owner confirms its position;
-- a move to a design unit nobody has started, by the same test, when you can say why nothing is lost by waiting;
-- carrying a late edit that drops nothing from the copy at its home.
+- a move to a design unit nobody has started, by the same test, when you can say why nothing is lost by waiting.
 
 **Stops for the person: everything else.** The usual ones are:
 
@@ -109,7 +109,8 @@ Then sort the rest into two lists.
 - an entry for an unstarted unit where waiting costs something, or you cannot tell. The person may waive this one for a
   named unit during this triage;
 - a queue conflict, a damaged queue to replace, or a queue member to drop because its entry has gone;
-- a late edit whose carry could drop work already routed, or whose home has no copy that you can read;
+- a late edit, with what its carry would add to the copy at its home or drop from it, or that you can read no copy
+  there;
 - a message to a live design unit's session;
 - entries worth running now.
 
@@ -139,8 +140,8 @@ and no other: it is what restarts an entry's review.
   "decided":true}]}
 ```
 
-Just before a move to a started unit, read `arc status <slug> --json` again, and put the entry in the ask when its
-window is no longer `open`.
+Just before a move to a design unit, started or not, read `arc status <slug> --json` again, and put the entry in the ask
+when the unit's window is no longer `open`.
 
 **Edits** use `arc entry edit --file <file | -> --json`, with `in` for the source list. For **removals** use
 `arc entry remove --file <file | -> --json` with `from`, one list to a request, each with `as` and `reason`. A set that
@@ -156,12 +157,13 @@ person answered about back to them.
   marked `decided`. It stays even when none arrives.
 - **A fold** moves the entry to the unit's list first. Then work its text into the draft, run `arc check increment`,
   save with `arc save`, and confirm that `arc status --json` shows a ready projection with no `files` or `copies` for
-  that record. Only then remove the entry from the unit's list as `folded`.
+  that record, and that the draft holds the text with no unresolved ARC conflict block. Only then remove the entry from
+  the unit's list as `folded`.
 - **A merge** edits the entry that stays first, with the text of both (`text`). Then remove the other as `folded`, with
   `kept` as the one that stays and `keptVersion` as the version the edit returned. If the edit is refused, remove
   nothing. An entry of the project inbox or a unit's list cannot go in favor of a personal one: move that one first.
-- **A late edit** is carried with a move to its `home` that also gives `homeVersion`, the version its copy is listed at
-  there. When the person releases a queued one, take it off the queue first, with a queue set of its own, written as § 6
+- **A late edit** the person wants carried moves to its `home`, with `homeVersion`, the version its copy is listed at
+  there. When they release a queued one, take it off the queue first, with a queue set of its own, written as § 6
   shows. An open Errand, or a started unit that someone else owns, takes the edit under a new ID: report the one the
   result gives. With no copy there, carry out the person's answer as the method's binding says for survivors.
 - **An entry placed outside ARC,** as decided work is under `pm.mode: external`, stays until its new home holds it. Then
@@ -221,7 +223,7 @@ at most once in a run.
 `entries` with the `group` `not-due` are there because the list is past half of the most it can hold (`size`). Once the
 due ones are done, go on with them the same way until the list is back under half, the person stops, or all have been
 asked about; read `--review` again to see its size. When it is still over half then, or was with nothing to ask about,
-say so and name the largest entries, those set apart included.
+say so and name the largest entries of the whole list, which `arc inbox project --json` gives.
 
 ## Close
 
@@ -229,7 +231,8 @@ say so and name the largest entries, those set apart included.
 
 Write the queue only when it changes: work the person chose to run, a conflict they settled, or a member to drop. Read
 `arc errand queue --json` just before the write, keep its members in order, and add each chosen entry once at the end.
-Under `pm.mode: external` only a personal entry joins:
+To drop a member because its entry had gone, first read the triage again, and keep the member unless it still has
+`gone`. Under `pm.mode: external` only a personal entry joins:
 
 ```json
 {"schemaVersion":1,"expectedVersion":"<queue-version>",

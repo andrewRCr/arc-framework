@@ -1,7 +1,7 @@
 /** lossless existing-entry edits and canonical newly inserted list fragments */
 import { maskComments, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryKind } from "../store/kinds/entry-configs.js";
-import { ENTRY_FIELDS, matchInboxEntryTitle, readEntryField, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
+import { ENTRY_FIELDS, matchInboxEntryTitle, readEntryField, validEntryFieldValue, writeEntryFields, writeRoutedFrom, type EntryField } from "../store/kinds/entry-fields.js";
 import type { RoutingCoordinate } from "./receipts.js";
 
 const TRAILING_LINE_ENDS = /(?:\r?\n[ \t]*)+$/u;
@@ -17,6 +17,24 @@ export function openCommentAt(text: string): number | null {
 
 /** what an entry says about its own past, which a copy of its text does not bring to a new one */
 const OWN_HISTORY: readonly string[] = ["Created", "Captured by", "Reviewed", "Hold"];
+
+/** find a field that a list of this kind keeps and whose value it refuses, as an entry can bring one from a list that does
+ * not keep the field and so never read it
+ * @param raw - existing entry bytes
+ * @param kind - destination grammar
+ * @returns the field with its value and the line it starts on, or null when the destination can take every one
+ */
+export function unfitField(raw: string, kind: EntryKind): { field: EntryField; value: string; line: string } | null {
+  const admitted: readonly string[] = ENTRY_CONFIGS[kind].managedFields, visible = maskComments(raw);
+  for (const field of ENTRY_FIELDS) {
+    // a move writes no citation of its source's
+    const value = field === "Cites" || !admitted.includes(field) ? undefined : readEntryField(visible, field);
+    if (value === undefined || validEntryFieldValue(field, value)) continue;
+    const label = new RegExp(`^(?:-[ \\t]+)?[_\`]?${field}:`, "u");
+    return { field, value, line: visible.split("\n").find(line => label.test(line))?.trim() ?? "" };
+  }
+  return null;
+}
 
 /** apply the destination's field rules while retaining every unowned prose descriptor
  * @param raw - existing entry bytes, or an added entry's text

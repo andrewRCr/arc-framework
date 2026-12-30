@@ -8,7 +8,7 @@ import type { InboxContext, InboxWarning } from "./types.js";
  * @param markdown - one entry or several
  */
 export function areasIn(markdown: string): string[] {
-  return [...maskComments(markdown).matchAll(new RegExp(managedFieldLine("Area"), "gmu"))].flatMap(([, area]) => area ?? []);
+  return [...maskComments(markdown).matchAll(new RegExp(managedFieldLine("Area"), "gu"))].flatMap(([, area]) => area ?? []);
 }
 
 /** warn about the areas that a write names and the project does not list. the configuration is read only when it names one.

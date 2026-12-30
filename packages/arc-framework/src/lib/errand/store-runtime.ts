@@ -219,7 +219,7 @@ function refuseEntryDecision(entryRefusal: EntryRefusal): Extract<TransformOutco
 }
 
 function changedIdentity(slug: string): Extract<TransformOutcome, { kind: "refused" }> {
-  return { kind: "refused", reason: `Identity '${slug}' changed before the requested transition` };
+  return { kind: "refused", reason: `Identity '${slug}' changed before the requested transition`, recordChanged: true };
 }
 
 async function rereadExpectedMutation(store: Store, slug: string, { reference, mutation, content, placement, links }: PreparedMutation,
@@ -230,7 +230,7 @@ async function rereadExpectedMutation(store: Store, slug: string, { reference, m
     if (conflict !== null) return conflict;
     if (agrees(reread.result, content, placement.kind, links)) return { kind: "idempotent", value, tip: null };
     if (mutation.expected !== null && placement.kind === "active" && reread.result.placement?.kind === "completed") return { kind: "refused",
-      reason: `Errand '${slug}' ended before the requested transition. Choose an open Errand and retry.` };
+      reason: `Errand '${slug}' ended before the requested transition. Choose an open Errand and retry.`, recordChanged: true };
     if (reread.result.version === mutation.expected) return null;
   } else if (reread.refusal.code === "not-found" && mutation.expected === null) return null;
   return changedIdentity(slug);

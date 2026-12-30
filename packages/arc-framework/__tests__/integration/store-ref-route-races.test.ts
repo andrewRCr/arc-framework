@@ -56,7 +56,7 @@ describe("an unrelated change after a move's check", () => {
     const { h } = await inboxes();
     const { context, writes } = raced(h, { rival: () => setQueue(other(h), [two]) });
     expect(await routeEntry(await moveRequest(h.context, "personal", one, "project"), context)).toMatchObject({ state: "routed" });
-    expect(writes).toMatchObject([{ landed: false, merged: [] }, { landed: true, merged: [], reads: expect.arrayContaining(["personal/errand-queue"]) }]);
+    expect(writes).toMatchObject([{ landed: false, merged: [] }, { landed: true, merged: [], reads: expect.arrayContaining(["personal/inbox", "project-inbox/inbox", "personal/errand-queue"]) }]);
   });
 
   it("leaves the work item's own record as it was, and goes again when another session edits that record", async () => {
@@ -65,7 +65,7 @@ describe("an unrelated change after a move's check", () => {
     const { context, writes } = raced(h, { rival: async () => success(await h.other.write({ ...recordPut(unit, { content: edit }), provenance: testProvenance })) });
     expect(await routeEntry(await moveRequest(h.context, "personal", one, slugOf(unit)), context)).toMatchObject({ state: "routed" });
     expect(success(await h.fixture.store.read({ reference: unit.reference })).content).toBe(edit);
-    expect(writes).toMatchObject([{ landed: false, merged: [] }, { landed: true, merged: [] }]);
+    expect(writes).toMatchObject([{ landed: false, merged: [] }, { landed: true, merged: [], reads: expect.arrayContaining(["personal/inbox", "work-item/inbound"]) }]);
   });
 });
 

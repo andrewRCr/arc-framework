@@ -12,7 +12,7 @@ import { personal, seedQueue } from "../../../helpers/inbox-queue.js";
 import { listedEntry, moveRequest, saveLateEdit, saveList } from "../../../helpers/inbox-route.js";
 import { countReads, inPrimaryCheckout, setStoreClock, triage } from "../../../helpers/inbox-triage.js";
 import { removeListed } from "../../../helpers/entry-removal.js";
-import { partialErrandMarker } from "../../../helpers/primary-checkout-markers.js";
+import { ENTRY_VERSION, partialErrandMarker } from "../../../helpers/primary-checkout-markers.js";
 import { success, testProvenance, update } from "../../../helpers/store/suite-tools.js";
 
 const A = "aaaaaaaa", B = "bbbbbbbb", C = "cccccccc", D = "dddddddd";
@@ -111,6 +111,19 @@ describe("entries set apart", () => {
     const read = await triage(h.context);
     expect(read.setApart).toEqual([{ id: B, title: "Other", section: "Work Unit", raw: expect.stringContaining("soon"), reasons: [{ kind: "malformed", reason: expect.any(String) }] }]);
     expect(read.undecided).toMatchObject([{ id: A }]);
+  });
+
+  it("name what else is known of a malformed one by its ID, and nothing of one without an ID", async () => {
+    const h = createInboxHarness(), saved = await h.inbox("personal", `${entry(A)}\n\n${entry(B, "Other")}\n\n${entry(C, "Third")}`);
+    for (const side of ["Local", "Incoming"]) await saveLateEdit(h.context.store, saved, content => content.replace("Concern", `${side} concern`));
+    await seedQueue(h.context, personal(A));
+    const context = await inPrimaryCheckout(h.context, partialErrandMarker("tidy", { originEntry: `personal:${A}`, originEntryVersion: ENTRY_VERSION }));
+    const reasons = async () => Object.fromEntries((await triage(context)).setApart.map(row => [row.title.endsWith("oncern") ? A : row.title, row.reasons]));
+    const known = [{ kind: "queued" }, { kind: "in-flight", errand: "tidy" }, { kind: "conflict", reason: expect.stringContaining("unresolved conflict") }];
+    expect(await reasons()).toEqual({ [A]: known });
+    await saveList(h.context.store, saved.reference, content => content.replaceAll("2026-01-01", "soon").replace(`\`${C}\``, "`no ID`"));
+    const malformed = { kind: "malformed", reason: expect.any(String) };
+    expect(await reasons()).toEqual({ [A]: [...known, malformed], Other: [malformed], Third: [malformed] });
   });
 });
 

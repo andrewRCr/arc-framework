@@ -10,21 +10,20 @@ import { batchLifecycleWrites, recordPut } from "../../src/lib/store/lifecycle-w
 import { observeRecords } from "../../src/lib/store/record-observations.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
 import type { Mutation } from "../../src/lib/store/write.js";
+import { gitReads, type GitReads } from "../helpers/store/objects-read.js";
 import { createRefFixture, type RefConformanceFixture } from "../helpers/store/ref-fixture.js";
+import { retireUnit } from "../helpers/store/retired-units.js";
 import { mutationOf, seed, success, testProvenance, update } from "../helpers/store/suite-tools.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4");
 
-/** Open a store on the fixture's state that counts the Git reads it makes, and runs one hook before each lock it takes. */
+/** Open a store on the fixture's state that counts the histories it reads, and runs one hook before each lock it takes. */
 function countingStore(f: RefConformanceFixture, beforeLock?: (ref: string) => Promise<void>) {
-  const reads = { histories: 0, objects: 0 };
-  const count = (args: readonly string[], input?: string | Uint8Array): void => {
-    if (args.includes("rev-list")) reads.histories += 1;
-    if (args.includes("cat-file") && input !== undefined) reads.objects += Buffer.from(input).toString().trimEnd().split("\n").length;
-  };
+  const reads = { histories: 0 };
+  const count = (args: readonly string[]): void => { if (args.includes("rev-list")) reads.histories += 1; };
   const store = createRefStore({ ...f.ports,
     exec: (command, args, options) => { count(args); return f.ports.exec(command, args, options); },
-    rawExec: (args, options) => { count(args, options?.input); return f.ports.rawExec(args, options); },
+    rawExec: (args, options) => { count(args); return f.ports.rawExec(args, options); },
     lock: async (ref, wait) => { await beforeLock?.(ref); return f.ports.lock(ref, wait); } });
   return { store, reads };
 }
@@ -37,18 +36,6 @@ async function olderWrite(f: RefConformanceFixture, suffix = "list"): Promise<{ 
 }
 
 const mergedList = "ONE\ntwo\nthree\nfour\nFIVE\n";
-
-/** End a unit without completing it, which leaves its record in the project registry. */
-async function retireUnit(f: RefConformanceFixture, suffix: string, unit?: StoreRecord): Promise<void> {
-  const meta = unit ?? await seed(f, f.reference("work-item/meta", suffix));
-  const lineage = RecordReferenceSchema.parse({ owner: meta.reference.owner, kind: "lineage/transition" });
-  // each unit's record needs its own bytes: equal records are one Git object, whose reads would not grow
-  const content = JSON.stringify({ ...JSON.parse(f.content(lineage)) as object, unit: suffix });
-  success(await f.store.batch({ writes: [
-    { action: "put", reference: lineage, expected: null, content },
-    { action: "remove", reference: meta.reference, expected: meta.version },
-  ], provenance: { verb: "decompose", lifecycleAction: "terminal" } }));
-}
 
 describe("comparing observations before preparing the write", () => {
   it("refuses an out-of-date observation without reading a saved version of the list the batch writes", async () => {
@@ -155,23 +142,22 @@ describe("comparing observations before preparing the write", () => {
   });
 
   it.each(["project-inbox/inbox", "project-registry/identity", "project-registry/counter"] as const)(
-    "compares %s with the same number of objects after many more units retire", async kind => {
+    "compares %s with no more to read after many more units retire", async kind => {
       const f = await createRefFixture();
       const identity = await seed(f, f.reference("project-registry/identity"));
       const record = kind === "project-registry/identity" ? identity : await seed(f, f.reference(kind));
       const target = await seed(f, f.reference("personal/document"), "original\n");
       const write = mutationOf(update(f, target, "accepted\n"));
-      const compare = async (): Promise<number> => {
-        const { store, reads } = countingStore(f);
+      const compare = (): Promise<GitReads> => gitReads(f.ports, async store => {
         expect(await store.batch({ writes: [write], provenance: testProvenance, observations: [{ reference: record.reference, expected: null }] }))
           .toMatchObject({ status: "refused", refusal: { code: "version-conflict", records: [record.reference] } });
-        return reads.objects;
-      };
+      });
       await retireUnit(f, "first");
       const few = await compare();
-      expect(few).toBeGreaterThan(0);
+      expect(few.objects).toBeGreaterThan(0);
       for (const suffix of ["second", "third", "fourth", "fifth", "sixth"]) await retireUnit(f, suffix);
-      expect(await compare()).toBe(few);
+      // a record kept in the registry is read with the registry's own metadata, which names every retired unit
+      expect(await compare()).toEqual(kind === "project-inbox/inbox" ? few : { objects: few.objects, bytes: expect.any(Number) });
       success(await f.store.batch({ writes: [write], provenance: testProvenance, observations: observeRecords([record]) }));
     });
 
@@ -212,7 +198,7 @@ describe("callers that already observe records", () => {
     } };
     const open = (selected: typeof f.store) => transitionStoreErrand({ store: selected, identity: "test-user", projectId: async () => "project-id",
       sync: { pull: async () => ({ status: "skipped" }) } as never }, { kind: "create", record });
-    expect(await open(store)).toEqual({ kind: "refused", reason: "Identity 'fix-it' changed before the requested transition" });
+    expect(await open(store)).toEqual({ kind: "refused", reason: "Identity 'fix-it' changed before the requested transition", recordChanged: true });
     expect(await open(f.store)).toMatchObject({ kind: "applied" });
   });
 });

@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import { EntryEditResultSchema } from "../../src/lib/inbox/edit.js";
 import { EntrySplitResultSchema } from "../../src/lib/inbox/split.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { runArc } from "../e2e/helpers.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { partialErrandMarker } from "../helpers/primary-checkout-markers.js";
 import { cliRows, repairCli, repairCliFixture, type RepairCliFixture } from "../helpers/repair-cli.js";
@@ -30,6 +31,11 @@ it("writes the options given for one entry, and clears each field named", async 
   expect(Object.keys(last.fields).sort()).toEqual(["Area", "Created", "Id", "Reviewed"]);
   expect(await repairCli(f, [...name, last.version, "--waits-on", "`other-unit`"])).toMatchObject({ exitCode: 0, stderr: expect.stringContaining("Warning [wait-not-open]: Entry project:") });
 }, 4 * CALL_LIMIT);
+
+it("names the fields that --clear drops, with Hold as one that a new entry leaves out", async () => {
+  const { stdout } = await runArc(["entry", "edit", "--help"], process.cwd());
+  expect(stdout.replace(/\s+/gu, " ")).toContain("Drop a field a person sets: Kind, Area, Waits on, Shapes, Remind or WU_Target; or the retired Hold, which a new entry leaves out (repeatable)");
+}, CALL_LIMIT);
 
 it("reads a set from a file and from standard input, lands what it can and exits 1 for what it left", async () => {
   const f = await repairCliFixture(), row = await projectRow(f), path = join(f.cwd, "edits.json");

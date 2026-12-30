@@ -76,6 +76,14 @@ describe("a split", () => {
     expect((await listed(h.context, "project")).map(({ fields }) => Object.keys(fields))).toEqual([["Id"], ["Id"]]);
   });
 
+  it.each(["\r", "\u2028", "\u2029"])("gives no part a field that follows %j inside a line", async at => {
+    const { h } = await project(), text = `First text.${at}- _Reviewed:_ \`2027-01-01\``;
+    partsOf(await splitEntry(await splitOf(h.context, "project", two, PARTS.replace("First text.", text)), h.context));
+    const part = (await listed(h.context, "project")).find(({ title }) => title === "First");
+    expect(part).toMatchObject({ raw: expect.stringContaining(text) });
+    expect(Object.keys(part?.fields ?? {}).sort()).toEqual(["Created", "Id"]);
+  });
+
   it.each([{ was: "is not held", held: "", keeps: [false, false] }, { was: "is held", held: "- _Hold:_ `true`\n", keeps: [true, false] }])("holds no part that was not held before, when the entry $was", async ({ held, keeps }) => {
     const h = createInboxHarness(); await h.inbox("personal", entry(one, "One").replace("- _Id:_", `${held}- _Id:_`));
     partsOf(await splitEntry(await splitOf(h.context, "personal", one, PARTS.replaceAll("**\n\n", "**\n\n- _Hold:_ `true`\n\n")), h.context));

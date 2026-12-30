@@ -77,8 +77,9 @@ record's `_Captures:_` category, save it with `arc save`, and confirm the edit i
 check Step 3 describes. Then remove each entry the pass settled here, whether folded, rejected, or dismissed, with
 `arc entry remove <id> --from <personal | list> --expected-version <version> --as <kind> --reason <text>`, taking the ID
 and version from its listed row and the kind and reason from its outcome. An entry that moved elsewhere has already left
-its list. An inbound entry that becomes an Errand capture, or whose home is undecided again, moves to the personal inbox
-by its ID, through the binding's capture vehicles. A capture of either kind stays there and drops this unit's name, with
+its list. An entry approved as an Errand for later moves to the project inbox by its ID, and an inbound entry whose home
+is undecided again to the personal one, through the binding's capture vehicles. A capture of that second kind stays
+there and drops this unit's name, with
 `arc entry edit <id> --in personal --expected-version <version> --clear WU_Target`. A refused removal or edit means the
 entry changed or left: refresh the listing and settle what it says now. With a Delivery Plan, list both again as above.
 

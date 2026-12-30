@@ -12,7 +12,7 @@ import { runDerivedLocusStateProbe } from "../../handlers/derived-locus-state-pr
 import type { GitExec } from "../git/exec.js";
 import { normalizeGitRejection } from "../git/process-error.js";
 import { plannedErrandOwnerUid, transformStoreErrand, type ErrandStoreOptions } from "./store-runtime.js";
-import { rollbackOpenClaim, type CapturedOpenEntry, type OpenReturnPlanner } from "./open-rollback.js";
+import { classifyFailedUndo, rollbackOpenClaim, type CapturedOpenEntry, type OpenReturnPlanner } from "./open-rollback.js";
 import {
   provePauseHead,
   rollbackOrdinaryErrandResumeTransform,
@@ -63,7 +63,7 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
   /** owner UID of the live Errand the open's description plan expects to resume. the plan wrote no description for a
    * new generation, so reaching a fresh claim instead refuses, as does reading or resuming another live generation. */
   readonly plannedResume?: string;
-  readonly judgeNamed?: OpenOrdinaryErrandDependencies["judgeNamed"];
+  readonly refuseRecorded?: OpenOrdinaryErrandDependencies["refuseRecorded"];
   readonly postCreateScript: string;
   readonly registeredHarnessDirs: string;
   readonly exec: GitExec;
@@ -128,7 +128,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
           ? { kind: "refused" as const, reason: read.reason }
           : { kind: "error" as const, message: read.message };
       },
-      judgeNamed: options.judgeNamed,
+      refuseRecorded: options.refuseRecorded,
       authorizeResume: (record) => authorizeOpenResume(options, record),
       recoverOpen: (record) => recoverOpenIdentityBranch(options.exec, options.base, record),
       capturedEntry: () => capturedEntry,
@@ -174,9 +174,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
           message: `arc: roll back errand resume ${previous.slug}`,
           transform: rollbackOrdinaryErrandResumeTransform(previous, resumed),
         });
-        return rollback.kind === "applied" || rollback.kind === "idempotent"
-          ? { kind: "rolled-back" as const }
-          : { kind: "generation-mismatch" as const };
+        return rollback.kind === "applied" || rollback.kind === "idempotent" ? { kind: "rolled-back" } : classifyFailedUndo(rollback);
       },
       provision: async (request) => {
         const provisioned = await provisionTransientLocus({

@@ -434,7 +434,7 @@ async function openElsewhere(h: Harness, { cwd, exec }: Awaited<ReturnType<typeo
     execInput: h.fixture.ports.execInput })).toMatchObject({ outcome: "applied" });
 }
 
-it.each(["a version", "no version"] as const)("answers for the entry it named when a rival starts an edit under the same name: %s", async named => {
+it.each(["a version", "no version"] as const)("refuses the entry it read when a rival starts an edit under the same name: %s named", async named => {
   const f = await repairCliFixture(), rival = await repairCliFixture(), h = await createInboxRaceHarness();
   const inbox = await h.inbox("project", entry(one)), { version } = await listedEntry(h.context, "project", one);
   let raced = false;
@@ -451,11 +451,9 @@ it.each(["a version", "no version"] as const)("answers for the entry it named wh
   } }), { rival: async () => {} });
   const opened = await repairCli(f, [...openArgs, ...named === "a version" ? ["--expected-version", version] : []], { store: race.store });
   expect(raced).toBe(true);
-  if (named === "a version") {
-    expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "entry-held", errand: slug } });
-    expect(race.writes).toEqual([]);
-    expect((await f.exec("git", ["branch", "--list", `chore/${slug}*`])).stdout.trim()).toBe("");
-  } else expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 0 });
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "entry-held", errand: slug } });
+  expect(race.writes).toEqual([]);
+  expect((await f.exec("git", ["branch", "--list", `chore/${slug}*`])).stdout.trim()).toBe("");
   expect((await listedEntry(h.context, slug, one)).raw).toContain("Edited by the rival");
   expect(await listed(h.context, "project")).toEqual([]);
 }, 4 * CALL_LIMIT);

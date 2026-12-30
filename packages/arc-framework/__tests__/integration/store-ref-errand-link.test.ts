@@ -143,8 +143,8 @@ async function linkEdited({ f, h, inbox }: Linked): Promise<void> {
     exec: f.exec, execInput: h.fixture.ports.execInput })).toMatchObject({ outcome: "applied" });
 }
 
-it.each([["before the identity read", "a version"], ["before the identity read", "no version"], ["at the write", "a version"]] as const)(
-  "answers for the version it named when a rival links an edit %s: %s", async (moment, named) => {
+it.each([["before the identity read", "a version"], ["before the identity read", "no version"], ["at the write", "a version"], ["at the write", "no version"]] as const)(
+  "refuses the version it read when a rival links an edit %s: %s named", async (moment, named) => {
     const linked = await fixture(), { f, h } = linked;
     const { version } = await listedEntry(h.context, "project", id);
     let raced = false;
@@ -156,8 +156,7 @@ it.each([["before the identity read", "a version"], ["before the identity read",
       return name === "lookup" ? lookup : Reflect.get(target, name, target) as unknown;
     } }), { rival: async () => { if (moment === "at the write") await linkEdited(linked); } });
     const result = await repairCli(f, [...link, ...named === "a version" ? ["--expected-version", version] : []], { store: race.store });
-    if (named === "no version") expect(result, JSON.stringify(result)).toMatchObject({ exitCode: 0, result: { outcome: "idempotent" } });
-    else expect(result, JSON.stringify(result)).toMatchObject({ exitCode: 1, result: { outcome: "refused",
+    expect(result, JSON.stringify(result)).toMatchObject({ exitCode: 1, result: { outcome: "refused",
       ...(moment === "at the write" ? {} : { reason: "entry-held", errand: slug }) } });
     expect(race.writes.filter(({ landed }) => landed)).toEqual([]);
     expect((await listedEntry(h.context, slug, id)).raw).toContain("Edited by the rival");

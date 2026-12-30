@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
 import { personal, seedQueue } from "../../../helpers/inbox-queue.js";
+import { editListed } from "../../../helpers/entry-in-place.js";
 import { moveRequest, saveLateEdit } from "../../../helpers/inbox-route.js";
 import { ENTRY_VERSION, partialErrandMarker } from "../../../helpers/primary-checkout-markers.js";
 import { createCountingStore } from "../../../helpers/store/counting-store.js";
@@ -96,6 +97,18 @@ describe("a member that is not ready", () => {
     expect(await offerOf(h.context)).toMatchObject({ nextOffer: null, leftOut: [{ id: one }] });
     await end(h, unit);
     expect(await offerOf(h.context)).toEqual({ nextOffer: { kind: "errand", key: `personal:${one}`, version: expect.stringMatching(/^v1:[0-9a-f]{16}$/u), parentCheckoutPath: null }, leftOut: [], skipped: [] });
+  });
+
+  it("is passed over while its wait line is empty, until an edit clears or corrects the line", async () => {
+    const h = createInboxHarness();
+    await h.inbox("personal", [waiting(one, "\n- _Waits on:_ `2026-01-01`"), waiting(two, ""), entry(three, "Three")].join("\n\n"));
+    await seedQueue(h.context, personal(one, two, three));
+    const reason = "Whether the entry's wait is over is not known: the `Waits on` line is empty.";
+    expect(await offerOf(h.context)).toMatchObject({ nextOffer: { key: `personal:${three}` }, leftOut: [{ id: one, reason }, { id: two, reason }] });
+    await editListed(h.context, "personal", two, { clear: ["Waits on"] });
+    expect(await offerOf(h.context)).toMatchObject({ nextOffer: { key: `personal:${two}` }, leftOut: [{ id: one }] });
+    await editListed(h.context, "personal", one, { waitsOn: "`2026-01-02`" });
+    expect(await offerOf(h.context)).toMatchObject({ nextOffer: { key: `personal:${one}` } });
   });
 
   it("is passed over while a partial Errand in this clone works on it", async () => {

@@ -6,24 +6,25 @@ import type { Mutation } from "../store/write.js";
 import { judgeCameBack } from "./came-back.js";
 import { listRecords, type ReadRecord } from "./decision.js";
 import { leaveForOwner, readListEditRights, type ListEditRights } from "./edit-rights.js";
+import { shareEntryReadings, type EntryReadings } from "./entry-readings.js";
 import { replaceEntries } from "./entry-text.js";
-import { leaveInFlight, readInFlight } from "./in-flight-check.js";
+import { leaveInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import type { EntryName, EntryVerdict, LeftVerdict } from "./left-entry.js";
 import { readBackLists, type WrittenEntry } from "./list-readback.js";
 import type { ResolvedEntryList } from "./lists.js";
-import { findNamedEntry, type ReceiptReader } from "./named-entry.js";
+import { findNamedEntry } from "./named-entry.js";
 import { listsRead, readNamedLists, refuseRepeatedEntry, type NamedLists } from "./named-lists.js";
-import { readRoutingReceipts } from "./receipts.js";
 import { failure } from "./refusals.js";
+import { openHomeFirst } from "./survivors.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 
 /** an entry to change where it is, at the version its decider saw */
 export interface EntryInPlace extends EntryName { expectedVersion: string }
 
 /** every record the change is decided from, and the clone's open partial Errand */
-export interface InPlaceRecords { lists: NamedLists; rights: (list: ResolvedEntryList) => Promise<InboxOutcome<ListEditRights>>;
-  receipts: ReceiptReader; partial: PartialErrandRead }
+export interface InPlaceRecords extends Pick<EntryReadings, "receipts" | "home"> { lists: NamedLists; rights: (list: ResolvedEntryList) => Promise<InboxOutcome<ListEditRights>>;
+  partial: PartialErrandRead }
 
 /** read the lists a request names, and refuse it when it names one entry twice. a list that cannot be read is no refusal
  * here: it leaves only its own entries.
@@ -37,9 +38,8 @@ export async function readInPlace(entries: readonly EntryInPlace[], context: Inb
   const repeated = refuseRepeatedEntry(entries, lists);
   if (repeated !== null) return repeated;
   const rights = new Map<string, Promise<InboxOutcome<ListEditRights>>>();
-  let receipts: ReturnType<ReceiptReader> | undefined;
-  return { status: "ok", result: { observed: listsRead(lists).flatMap(listRecords), records: { lists, partial: await readInFlight(context),
-    receipts: () => receipts ??= readRoutingReceipts(context),
+  const { receipts, home, partial } = shareEntryReadings(context);
+  return { status: "ok", result: { observed: listsRead(lists).flatMap(listRecords), records: { lists, receipts, home, partial: await partial(),
     rights(list) {
       const known = rights.get(list.selector) ?? readListEditRights(list, identity.data, context);
       rights.set(list.selector, known);
@@ -59,14 +59,14 @@ export async function judgeInPlace(entry: EntryInPlace, records: InPlaceRecords,
   const read = records.lists.get(entry.list);
   if (read === undefined) throw new Error(`${entry.list} was not read with the request that names it`);
   if (read.status === "refused") return read;
-  const list = read.result, found = await findNamedEntry(entry, list, context, records.receipts);
+  const list = read.result, found = await findNamedEntry(entry, list, context, records.receipts, openHomeFirst(records.home, context));
   if (found.status === "refused") return found;
   const row = found.result, rights = await records.rights(list);
   if (rights.status === "refused") return rights;
   if (rights.result.kind === "protected") return leaveForOwner({ ...entry, version: row.version }, list, rights.result.owner, context.identity);
   const inFlight = leaveInFlight(entry, { row, inbox: list.inbox }, records.partial);
   if (inFlight !== null) return inFlight;
-  const settled = await judgeCameBack(entry, row, list, context, records.receipts);
+  const settled = await judgeCameBack(entry, row, list, context, records.receipts, records.home);
   return settled.status === "refused" ? settled : { status: "ok", result: { row, list } };
 }
 

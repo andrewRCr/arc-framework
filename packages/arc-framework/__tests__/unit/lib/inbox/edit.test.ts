@@ -4,7 +4,7 @@ import { CLEARABLE_FIELDS, editEntries, readEntryEdits } from "../../../../src/l
 import { readListEditRights } from "../../../../src/lib/inbox/edit-rights.js";
 import { resolveEntryList } from "../../../../src/lib/inbox/lists.js";
 import { listErrandQueue } from "../../../../src/lib/inbox/queue.js";
-import { routeEntry } from "../../../../src/lib/inbox/route.js";
+import { routeEntries, routeEntry } from "../../../../src/lib/inbox/route.js";
 import type { InboxContext } from "../../../../src/lib/inbox/types.js";
 import type { BatchInput } from "../../../../src/lib/store/write.js";
 import { SlugSchema } from "../../../../src/lib/kernel/index.js";
@@ -13,7 +13,7 @@ import { success } from "../../../helpers/store/suite-tools.js";
 import { editListed, editOf, leftIn, type AskedEdit } from "../../../helpers/entry-in-place.js";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
 import { setQueue } from "../../../helpers/inbox-queue.js";
-import { listed, listedEntry, moveRequest, printedRoute, saveLateEdit, saveList } from "../../../helpers/inbox-route.js";
+import { listed, listedEntry, moveOf, moveRequest, printedRoute, saveLateEdit, saveList, settledEntries } from "../../../helpers/inbox-route.js";
 
 const one = "11111111", two = "22222222", three = "33333333";
 // 7:46 pm on 2026-12-03 in US Central, already 2026-12-04 in UTC
@@ -116,7 +116,8 @@ describe("a field an edit clears", () => {
 
   it.each(["Id", "Created", "Captured by", "Reviewed", "Cites", "hold"])("is never %s, and the refusal names those it may be", async field => {
     const { h } = await inboxes(), before = await listed(h.context, "personal");
-    expect(leftIn(await editListed(h.context, "personal", one, { clear: [field] }))).toMatchObject({ code: "invalid-input", reason: expect.stringContaining(field), remedy: { text: expect.stringContaining("Hold") } });
+    expect(leftIn(await editListed(h.context, "personal", one, { clear: [field] }))).toMatchObject({ code: "invalid-input", reason: expect.stringContaining(field),
+      remedy: { text: "Clear only a field a person sets (Kind, Area, Waits on, Shapes, Remind, WU_Target), or the retired Hold of an older entry." } });
     expect(await listed(h.context, "personal")).toEqual(before);
   });
 });
@@ -183,6 +184,29 @@ describe("who may change an entry where it is", () => {
       expect(left.remedy.text).not.toContain("arc route");
       expect(await editListed(as(h, owner), names[list], id, { decided: true }), "its owner changes it").toMatchObject({ entries: [{ outcome: "edited" }] });
     }
+  });
+
+  it.each([
+    { list: "active", id: "44444444", owner: "alice" }, { list: "backlog", id: "55555555", owner: "alice" }, { list: "errand", id: "66666666", owner: "test-user" },
+  ] as const)("leaves an entry that a move would keep on the $list list just as an edit does, and lets its owner change it so", async ({ list, id, owner }) => {
+    const { h, names } = await lists(), context = as(h, "bob"), before = await listed(context, names[list]);
+    const resolved = await resolveEntryList(names[list], context), unit = resolved.status === "ok" ? resolved.result.primary?.reference.owner : undefined;
+    if (unit?.type !== "work-item" || unit.uid === undefined) throw new Error("Expected a UID");
+    const left = leftIn(await editListed(context, names[list], id, { decided: true }));
+    for (const to of [names[list], unit.uid]) {
+      const move = await moveOf(context, names[list], id, to, { options: { decided: true, opening: "Settle this first." } });
+      expect(settledEntries(await routeEntries([move], context))).toEqual([left]);
+    }
+    expect(await listed(context, names[list])).toEqual(before);
+    const own = as(h, owner);
+    expect(await routeEntries([await moveOf(own, names[list], id, unit.uid, { options: { decided: true } })], own)).toMatchObject({ entries: [{ outcome: "routed" }] });
+    expect((await listedEntry(own, names[list], id)).fields.Reviewed).toBe("2026-12-03");
+  });
+
+  it("lets anyone move an entry within the project inbox", async () => {
+    const { h } = await lists(), context = as(h, "bob");
+    expect(await routeEntries([await moveOf(context, "project", three, "project", { options: { kind: "Fix" } })], context)).toMatchObject({ entries: [{ outcome: "routed" }] });
+    expect((await listedEntry(context, "project", three)).fields.Kind).toBe("Fix");
   });
 
   it("keeps each person to their own personal inbox", async () => {

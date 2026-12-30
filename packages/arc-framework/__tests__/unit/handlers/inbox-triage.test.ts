@@ -4,6 +4,7 @@ import { handleInboxTriage } from "../../../src/handlers/inbox-triage.js";
 import { InboxTriageResultSchema } from "../../../src/lib/inbox/triage.js";
 import { readReviewAfterDays } from "../../../src/lib/inbox/settings.js";
 import type { Store } from "../../../src/lib/store/contract.js";
+import { localCalendarDate } from "../../../src/lib/local-calendar-date.js";
 import { inboxListStep } from "../../../src/lib/store/pre-flip-steps.js";
 import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
 import { configuredCheckout } from "../../helpers/inbox-settings.js";
@@ -27,9 +28,11 @@ it("prints each group, why an entry is set apart, and the queue with its version
   const h = createInboxHarness();
   await h.inbox("personal", `${entry(A).replace("- _Id:_", "- _Hold:_ `true`\n- _Id:_")}\n\n${entry(B, "Other")}`);
   const queue = await seedQueue(h.context, personal(B, "cccccccc")), { version } = await listedEntry(h.context, "personal", A);
+  // two review periods of 90 days, as the project's configuration leaves them
+  const since = localCalendarDate(new Date(Date.now() - 180 * 86_400_000));
   expect(await run(h.context.store, await configured())).toEqual({ exit: 0, stderr: "", stdout: [
     "Undecided: 1", `  ${A} ${version} Concern (Hold)`, "Set apart: 1", `  ${B} Other: in your Errand queue`,
-    `Queue: 2, at version ${queue.version}`, `  personal:${B} ${B}`, "  personal:cccccccc cccccccc (gone: nothing records where it went)", "Units named: 0", ""].join("\n") });
+    `Queue: 2, at version ${queue.version}`, `  personal:${B} ${B}`, `  personal:cccccccc cccccccc (gone: nothing found since ${since} says where it went; run arc entry removals cccccccc to find an older removal)`, "Units named: 0", ""].join("\n") });
 });
 
 it("covers two of the periods the project's configuration sets", async () => {

@@ -6,6 +6,7 @@ import type { InboxContext } from "../../src/lib/inbox/types.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { PROJECTED_RECORD_MAX_BYTES } from "../../src/lib/store/limits.js";
 import { inCheckout } from "../helpers/entry-in-place.js";
+import { makeGitExec } from "../helpers/integration.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { createInboxRaceHarness, expectObservationsToRefuse, raceWrites } from "../helpers/inbox-race.js";
 import { listed, listedEntry, moveOf, saveList, settledEntries } from "../helpers/inbox-route.js";
@@ -57,6 +58,22 @@ it("leaves the entry that a partial Errand holds in this clone, and moves the re
   await writeWorktreeMarker(root, partialErrandMarker("small-fix", { originEntry: `personal:${two}`, originEntryVersion: moves[1]!.expectedVersion }));
   expect(settledEntries(await routeEntries(moves, inCheckout(h.context, root)))).toMatchObject([{ outcome: "routed" }, { outcome: "left", code: "entry-in-flight", errand: "small-fix" }, { outcome: "routed" }]);
   expect(await ids(h.context, "personal")).toEqual([two, three]);
+});
+
+it("writes nothing when it names one entry twice, by one name of its list or by two, and lands once it names each once", async () => {
+  const set = await lists(), { h, unit } = set, { owner } = (await h.workUnit("holder", "test-user", "active", entry(four, "Four"))).reference;
+  if (owner.type === "person" || owner.uid === undefined) throw new Error("A stored work unit has a UID");
+  const [first, ...others] = await threeMoves(set), move = await moveOf(h.context, owner.name, four, "project");
+  expect(await routeEntries([first!], h.context), "a move that leaves receipts").toMatchObject({ entries: [{ outcome: "routed" }] });
+  const refs = async () => (await makeGitExec(h.fixture.root)("git", ["for-each-ref", "--format=%(refname) %(objectname)", "--exclude=refs/arc/tmp/", "refs/arc/"])).stdout, before = await refs();
+  expect(before).toContain("refs/arc/project/inbox");
+  for (const again of [{ ...move, to: "personal", section: "Errand" }, { ...move, list: owner.uid }]) {
+    expect(await routeEntries([...others, move, again], h.context)).toMatchObject({ state: "refused", code: "invalid-input",
+      reason: expect.stringMatching(new RegExp(`names entry \\S+:${four} twice\\. Nothing was written`, "u")), remedy: { text: expect.stringContaining("Name each entry once") } });
+    expect(await refs(), "every list and receipt is as it was").toBe(before);
+  }
+  expect(settledEntries(await routeEntries([...others, move], h.context)).map(({ outcome }) => outcome)).toEqual(["routed", "routed", "routed"]);
+  expect([await ids(h.context, "personal"), await ids(h.context, "project"), await ids(h.context, unit)]).toEqual([[three], [one, four], [two]]);
 });
 
 it("writes nothing when it would take a list past the size cap, and lands once entries are taken out of that list first", async () => {

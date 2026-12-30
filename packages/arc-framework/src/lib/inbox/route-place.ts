@@ -1,11 +1,14 @@
 /** where the entries of one request land: each move in turn, over the lists as the moves before it leave them */
 import { localCalendarDate } from "../local-calendar-date.js";
 import { sameReference } from "../store/identity.js";
+import { invalidEntryFieldValue } from "../store/kinds/entry-fields.js";
 import type { RoutingReceipt } from "../store/kinds/routing-receipt.js";
 import type { Mutation } from "../store/write.js";
+import { mayReplaceEntry } from "./admission.js";
 import { carryTo, leaveCameBack, type CameBack } from "./came-back.js";
 import { carriedEntry } from "./carry.js";
 import type { EntryOptions } from "./entry-options.js";
+import { unfitField } from "./entry-text.js";
 import { changedEntry, type EntryName, type EntryVerdict, type LeftVerdict } from "./left-entry.js";
 import { draftList, finishDraft, putIn, takeOut, type DraftRow, type ListDraft } from "./list-draft.js";
 import { readWritten } from "./list-readback.js";
@@ -71,6 +74,9 @@ async function placeMove(move: ReadyMove, trial: Trial, findings: Findings, cont
   if (standing.version !== entry.version) return changedEntry(request, standing.version);
   const copy = judgeCopy(move, trial, findings, context.identity);
   if (copy.status === "refused") return copy;
+  // an edit that takes a copy's place leaves its own fields behind
+  const unfit = copy.result !== null && mayReplaceEntry(destination, context.identity) ? null : leaveUnfitField(move);
+  if (unfit !== null) return unfit;
   const now = context.now(), input = { source, destination, entry, section, options };
   const landing = copy.result === null ? { status: "ok" as const, result: { id: entry.id, raw: movedEntry(input, context.identity, now) } }
     : await carriedEntry(input, copy.result, new Set(into.rows.keys()), context);
@@ -85,6 +91,13 @@ async function placeMove(move: ReadyMove, trial: Trial, findings: Findings, cont
   trial.receipts.push(...routingReceiptMutations([source, destination], receipt, context));
   trial.landed.set(move, landing.result);
   return { status: "ok", result: true };
+}
+
+/** why the destination cannot take one of the entry's fields as it is written, or null when it can take them all */
+function leaveUnfitField({ request, destination, entry }: ReadyMove): LeftVerdict | null {
+  const unfit = unfitField(entry.raw, destination.kind);
+  return unfit === null ? null : failure("invalid-text", `Entry ${request.list}:${entry.id} has a field that ${request.to} cannot take, on the line "${unfit.line}". ${invalidEntryFieldValue(unfit.field, unfit.value)}`,
+    `Clear it with \`arc entry edit ${entry.id} --in ${request.list} --expected-version ${entry.version} --clear ${unfit.field}\`, or correct that line in the projected list and run arc save. Then list the entry again and retry.`);
 }
 
 /** judge the entry by what its destination now holds under its ID

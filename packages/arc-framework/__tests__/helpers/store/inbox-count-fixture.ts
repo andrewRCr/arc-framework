@@ -7,12 +7,11 @@ import { seedQueue } from "../inbox-queue.js";
 import type { ProjectionTimingCounts } from "./ref-projection-timing.js";
 import { success, testProvenance } from "./suite-tools.js";
 
-const retired = { abandoned: 1, decomposed: 1 };
-
 export const inboxCountSizes: ProjectionTimingCounts = {
-  // both manifests have an archive directory even though the larger one has many more finished units
+  // both manifests have an archive directory and both registries a record of each kind of ending, even though the larger
+  // store has many more finished units of every kind
   backlog: 2, active: 1, baselineArchived: 1, archived: 1500, quarters: 8, archiveExtra: 0,
-  lifecycle: { renamedBacklog: 0, small: retired, large: retired },
+  lifecycle: { renamedBacklog: 0, small: { abandoned: 1, decomposed: 1 }, large: { abandoned: 40, decomposed: 25 } },
 };
 
 export const namedUnit = "timing-active-0000";

@@ -25,7 +25,7 @@ import type { Mutation } from "../lib/store/write.js";
 
 /** Invocation's capture basis and atomic companions. */
 export interface HandlerErrandAdoption { origin: ErrandInboxOrigin | null; writes: Mutation[]; closed?: string; resumes?: string; ownerUid?: string; planCompanions?: ErrandStoreOptions["planCompanions"];
-  judgeNamed?: ErrandLinkAdmission["judgeNamed"] }
+  refuseRecorded?: ErrandLinkAdmission["refuseRecorded"] }
 /** a handler's selected entry or free-text concern */
 export interface HandlerErrandAdoptionInput { slug: string; literal?: string; intent?: string; protection?: "full" | "partial";
   expectedVersion?: string; fromOffer?: boolean }

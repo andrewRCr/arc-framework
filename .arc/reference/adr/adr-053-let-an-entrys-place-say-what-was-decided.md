@@ -97,8 +97,9 @@ Alternatives considered:
 10. **A removal by command has a kind and a reason.** The kind is `declined`, `folded`, `duplicate` or `done`. Both are
     kept in the store's history with the write that removed the entry, and its ID finds them later. A list that others
     read never loses an entry in favor of one that only its owner can see.
-11. **A move's receipt goes once it is 30 days old and its entry is closed.** Every listing reads every receipt, so they
-    must not grow with a project's history. Adding an entry writes none.
+11. **A move's receipt goes once it is over 30 days old and its entry is closed,** on the next move that writes to that
+    inbox's receipts. Every listing reads every receipt, so they must not grow with a project's history. Adding an entry
+    writes none.
 
 ## Consequences
 

@@ -608,13 +608,13 @@ it("carries the dates and capturer through a backlog list and labels the entry i
   const waiting = await reviewRead(repo, guide);
   expect(waiting.reports.waitingOnUnstarted).toMatchObject({ count: 1, oldestDate: priorReview, oldestAgeDays: expect.any(Number) });
 
-  // the person takes up backlog re-triage; project-wide applicability now makes this a clear project entry
+  // the person takes up backlog re-triage and answers that this is an Errand, since the unit held it as part of its design
   expect(await route(repo, guide, batch([{ id: first, from: unit, expectedVersion: inbound.version, to: "project",
-    kind: "Improve", area: "index", waitsOn: "Next index format" }]))).toMatchObject({ entries: [{ id: first, outcome: "routed" }] });
+    kind: "Improve", area: "index", waitsOn: "Next index format", decided: true }]))).toMatchObject({ entries: [{ id: first, outcome: "routed" }] });
   expect(await entriesIn(repo, guide, unit)).toEqual([]);
   const project = await entriesIn(repo, guide, "project");
-  expectEntry(byId(project, first), { ...original, fields: { ...capturer, Kind: "Improve", Area: "index", "Waits on": "Next index format" } });
-  expect(await reviewRead(repo, guide)).toMatchObject({ entries: [{ id: first, fields: { Reviewed: priorReview } }], setApart: [],
+  expectEntry(byId(project, first), { ...original, reviewed: today(), fields: { ...capturer, Kind: "Improve", Area: "index", "Waits on": "Next index format" } });
+  expect(await reviewRead(repo, guide)).toMatchObject({ entries: [], setApart: [],
     reports: { movement: { arrived: 0, left: 0, comparedWith: { version: "first" } }, waitingOnUnstarted: { count: 0 }, declinedByOthers: [] } });
   expect((await readQueue(repo, guide)).members).toEqual([]);
 }, ERRAND_TIMEOUT_MS);
@@ -702,8 +702,10 @@ it("makes one triage ask, places the clear homes, and leaves a changed entry and
   expect(resultJson(await run(repo, entryWrite(guide, "edit"), batch([
     { id: stale, in: "personal", expectedVersion: byId(triage.undecided, stale).version, text: "The refresh failure spans two units." },
   ])))).toMatchObject({ entries: [{ id: stale, outcome: "edited" }] });
-  const status = command(guide, /`arc (status <slug> --json)`/u, { "<slug>": startedUnit });
-  expect(resultJson(await run(repo, status))).toMatchObject({ scopeWindow: { window: "open" } });
+  for (const slug of [startedUnit, unit]) {
+    expect(resultJson(await run(repo, command(guide, /unit, started or not, read `arc (status <slug> --json)`/u, { "<slug>": slug }))))
+      .toMatchObject({ scopeWindow: { window: "open" } });
+  }
   const move = await route(repo, guide, batch([
     { id: started, from: "personal", expectedVersion: byId(triage.undecided, started).version, to: startedUnit, shapes: "Pagination contract" },
     { id: clear, from: "personal", expectedVersion: byId(triage.undecided, clear).version, to: "project", kind: "Fix", area: "index" },
@@ -869,8 +871,19 @@ it.each([false, true])("continues to the second review batch and asks once even 
   if (sizePressure) {
     expect(review.size.bytes).toBeGreaterThan(review.size.maxBytes / 2);
     expect(review.entries.map(row => row.id)).toEqual(rows.map(row => row.id));
-    const largest = [...review.entries].sort((one, other) => Buffer.byteLength(other.raw) - Buffer.byteLength(one.raw)).slice(0, 2);
+    // a queued entry is not asked about, and still counts toward the size
+    const last = byId(after, "0000000c"), queue = await readQueue(repo, guide);
+    expect(await setQueue(repo, guide, JSON.stringify({ schemaVersion: 1, expectedVersion: queue.version,
+      members: [{ id: last.id, inbox: "project", expectedVersion: last.version }] }))).toMatchObject({ state: "set" });
+    expect((await reviewRead(repo, guide)).entries.map(row => row.id)).not.toContain(last.id);
+    const sizes = guide.replace(/\s+/gu, " ").match(/largest entries of the whole list, which `arc (inbox project --json)` gives/u)?.[1];
+    if (sizes === undefined) throw new Error("Workflow command missing: the whole list");
+    const whole = ProjectInboxResultSchema.parse(resultJson(await run(repo, sizes.split(" "))));
+    if (whole.state !== "listed") throw new Error(JSON.stringify(whole));
+    const largest = [...whole.entries].sort((one, other) => Buffer.byteLength(other.raw) - Buffer.byteLength(one.raw)).slice(0, 2);
     expect(largest.map(row => row.title)).toEqual(["Index observation 10", "Index observation 11"]);
+    expect(whole.entries.map(row => row.id)).toContain(last.id);
+    expect(await setQueue(repo, guide, JSON.stringify({ schemaVersion: 1, expectedVersion: (await readQueue(repo, guide)).version, members: [] }))).toMatchObject({ state: "set" });
   } else {
     expect(review.entries.map(row => row.id)).toEqual(asked[0]);
   }
@@ -998,6 +1011,14 @@ it("keeps a broken queue and a gone member in the triage ask until the person se
     ({ id, raw: byId(clean.setApart, id).raw, reasons: [{ kind: "queued" }] })));
   expect(gone.undecided).toMatchObject([{ id: fourth, raw: byId(starting.undecided, fourth).raw }]);
 
+  // an entry that is back when the triage is read again keeps its place, though the person had agreed to drop it
+  const without = await repo.read(personalInbox);
+  await repo.put(personalInbox, source.content, without.version);
+  const { queue: again } = await triageRead(repo, guide);
+  expect(again).toMatchObject({ state: "listed", members: [{ id: second }, { id: third }, { id: first }] });
+  expect(again.state === "listed" && again.members.every(row => row.gone === undefined)).toBe(true);
+  await repo.put(personalInbox, without.content, (await repo.read(personalInbox)).version);
+
   // the person drops the gone pick and leaves the remaining pick at the front
   const current = await readQueue(repo, guide);
   expect(await setQueue(repo, guide, JSON.stringify({ schemaVersion: 1, expectedVersion: current.version,
@@ -1005,13 +1026,13 @@ it("keeps a broken queue and a gone member in the triage ask until the person se
   expect((await readQueue(repo, guide)).members.map(row => row.id)).toEqual([second, third]);
 }, ERRAND_TIMEOUT_MS);
 
-it("defers entries at a planning gate under their own IDs and leaves the gate clear", async () => {
+it("shares approved Errands at a planning gate, defers the undecided under their own IDs and leaves the gate clear", async () => {
   const repo = await errandRepository();
   const method = await readFile(join(repo.root, ".arc/system/methods/route-discovered-work.md"), "utf8");
   const planning = await readFile(join(repo.root, ".arc/system/workflows/arc/create-spec.md"), "utf8");
   const unit = "planning-gate";
   await stub(repo, method, unit);
-  await repo.put(personalInbox, `## Work Unit\n\n${datedCapture("Run on its own", first)}\n${datedCapture("No home yet", second)}\n${datedCapture("Names the unit", third, { WU_Target: unit })}`,
+  await repo.put(personalInbox, `## Work Unit\n\n${datedCapture("Run on its own", first)}\n${datedCapture("No home yet", second)}\n${datedCapture("Names the unit", third, { WU_Target: unit })}\n${datedCapture("Approved for later", fourth, { WU_Target: unit })}`,
     (await repo.read(personalInbox)).version);
   const guide = await workflow(repo, drain), personal = await entriesIn(repo, guide, "personal");
   expect(await route(repo, guide, batch([first, second].map(id => ({ id, from: "personal", expectedVersion: byId(personal, id).version, to: unit })))))
@@ -1020,17 +1041,27 @@ it("defers entries at a planning gate under their own IDs and leaves the gate cl
   const defer = (id: string, list: string, version: string, section: string) => run(repo, command(method,
     /`arc (route <id> --from <list> --expected-version <version> --to personal --section <"Work Unit" \| Errand>)`/u,
     { "<id>": id, "<list>": list, "<version>": version, '<"Work Unit" | Errand>': section }));
-  expect(resultJson(await defer(first, unit, byId(inbound, first).version, "Errand"))).toMatchObject({ state: "routed", entryId: first });
+  const share = (id: string, list: string, version: string) => run(repo, [...command(method,
+    /`arc (route <id> --from <list> --expected-version <version> --to project --decided)`/u,
+    { "<id>": id, "<list>": list, "<version>": version }), "--kind", "Fix", "--area", "index", "--opening", "Readers miss stale rows."]);
+  for (const [id, list, version] of [[first, unit, byId(inbound, first).version], [fourth, "personal", byId(personal, fourth).version]] as const) {
+    expect(resultJson(await share(id, list, version))).toMatchObject({ state: "routed", entryId: id, destination: { list: "project" } });
+  }
   expect(resultJson(await defer(second, unit, byId(inbound, second).version, "Work Unit"))).toMatchObject({ state: "routed", entryId: second });
   const cleared = EntryEditResultSchema.parse(resultJson(await run(repo, [...command(planning,
     /`arc (entry edit <id> --in personal --expected-version <version> --clear WU_Target)`/u,
     { "<id>": third, "<version>": byId(personal, third).version }), "--json"])));
   const row = cleared.state === "settled" ? cleared.entries[0] : undefined;
   if (row?.outcome !== "edited") throw new Error(JSON.stringify(cleared));
-  expect(resultJson(await defer(third, "personal", row.version, "Errand"))).toMatchObject({ state: "routed", entryId: third });
 
+  const shared = await entriesIn(repo, guide, "project");
+  expect(shared.map(({ id }) => id).sort()).toEqual([first, fourth]);
+  for (const entry of shared) {
+    expect(entry.fields).toMatchObject({ Kind: "Fix", Area: "index", Reviewed: today() });
+    expect(entry.fields).not.toHaveProperty("WU_Target");
+  }
   const deferred = await entriesIn(repo, guide, "personal");
-  expect(deferred.map(({ id, section }) => [id, section]).sort()).toEqual([[first, "Errand"], [second, "Work Unit"], [third, "Errand"]]);
+  expect(deferred.map(({ id, section }) => [id, section]).sort()).toEqual([[second, "Work Unit"], [third, "Work Unit"]]);
   expect(resultJson(await run(repo, command(planning, /`arc (inbox personal --target \{name\} --json)`/u).map(argument => argument === "{name}" ? unit : argument))))
     .toMatchObject({ state: "clear" });
   expect(resultJson(await run(repo, ["inbox", unit, "--json"]))).toMatchObject({ entries: [], pending: { count: 0 } });

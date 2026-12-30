@@ -14,7 +14,7 @@ import {
   type ErrandOperationResult,
 } from "./operation-result.js";
 import type { ErrandInboxOrigin } from "./inbox-origin.js";
-import type { EntryVerdict } from "../inbox/left-entry.js";
+import type { LeftVerdict } from "../inbox/left-entry.js";
 import { SlugSchema } from "../kernel/index.js";
 
 type LinkTransition = Extract<OrdinaryErrandTransition, { kind: "link" }>;
@@ -22,8 +22,9 @@ type LinkTransition = Extract<OrdinaryErrandTransition, { kind: "link" }>;
 /** exact identity and inbox evidence boundaries for one v3 late-link operation */
 export interface LinkOrdinaryErrandDependencies {
   readIdentity(slug: string): Promise<IdentityTransactionOutcome<TransientIdentityRecord | null>>;
-  /** judge the entry again at the version the link names, when the Errand is already linked to it; absent when it names none */
-  judgeNamed?: () => Promise<EntryVerdict<unknown>>;
+  /** say why an Errand that already names the link's entry as its origin is not linked to it; absent when that Errand held
+   * the entry before the link read it */
+  refuseRecorded?: () => Promise<LeftVerdict>;
   transact(request: LinkTransition): Promise<IdentityTransactionOutcome<OrdinaryErrandRecord | null>>;
 }
 
@@ -102,15 +103,15 @@ export async function linkOrdinaryErrand(
   });
 }
 
-/** refuse to link an Errand that is linked to another capture, or to this one at another version than the link names */
+/** refuse to link an Errand that is linked to another capture, or that did not hold this one when the link read it */
 async function refuseRelink({ slug, originEntry, originEntrySourceDigest }: Extract<OrdinaryErrandRecord, { origin: "inbox" }>,
   { inbox, dependencies }: LinkOrdinaryErrandOptions): Promise<ErrandOperationResult | null> {
   if (originEntry !== inbox.title || originEntrySourceDigest !== inbox.sourceDigest) {
     return linkRefusal("inbox-link-conflict", `Errand '${slug}' is already linked to another inbox capture.`);
   }
   try {
-    const judged = await dependencies.judgeNamed?.();
-    return judged?.status === "refused" ? createErrandEntryRefusalResult("errand-link", judged.refusal) : null;
+    const left = await dependencies.refuseRecorded?.();
+    return left === undefined ? null : createErrandEntryRefusalResult("errand-link", left.refusal);
   } catch (error) {
     return linkError("locus.errand-link.inbox", errorMessage(error));
   }

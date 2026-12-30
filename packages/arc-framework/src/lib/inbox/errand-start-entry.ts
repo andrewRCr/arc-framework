@@ -4,6 +4,7 @@ import { judgeCameBack } from "./came-back.js";
 import { prepareCaptureMove, readErrandAdoptionResume, resolveErrandDescription, resuming, type ErrandAdoption } from "./errand-adoption.js";
 import { shareEntryReadings, type EntryReadings } from "./entry-readings.js";
 import { openErrandHolding } from "./errand-home.js";
+import { entryOutsideErrand } from "./errand-put-back.js";
 import { leaveInFlight, unreadInFlight } from "./in-flight-check.js";
 import type { EntryVerdict, LeftVerdict } from "./left-entry.js";
 import { rowsInList } from "./listing.js";
@@ -26,8 +27,9 @@ export interface ErrandEntryPlan { writes: readonly Mutation[]; observations: re
 export interface FullErrandEntryRequest { slug: string; from: string; ownerUid: string; expectedVersion?: string; fromOffer?: boolean }
 /** entry admission ready to go again in the claim's transaction, or an existing generation to resume */
 export interface FullErrandEntryAdmission extends ErrandAdoption { ownerUid: string; planCompanions?: () => Promise<EntryVerdict<ErrandEntryPlan>>;
-  /** judge the entry again at the version the start names, for when another start took its name first; absent when it names none */
-  judgeNamed?: () => Promise<EntryVerdict<unknown>> }
+  /** say why the start may not resume an Errand that names this entry as its origin; absent when the entry had already left
+   * its inbox for that Errand, which the start then resumes */
+  refuseRecorded?: () => Promise<LeftVerdict> }
 
 /** the capture named by an Errand start and any version or offer its caller expects */
 export type StartEntry = QueueReference & { expectedVersion?: string; fromOffer?: boolean };
@@ -63,15 +65,23 @@ export async function prepareFullErrandStart(input: FullErrandEntryRequest, cont
   const resumed = resuming(destination.result.primary);
   return { status: "ok", result: { origin: { title: input.from, sourceDigest: null, executeBound: false, version },
     writes: [], ownerUid: input.ownerUid, ...resumed, ...prior.result,
-    ...(input.expectedVersion === undefined ? {} : { judgeNamed: () => judgeEntryAgain(entry, bound) }),
+    refuseRecorded: () => refuseAvailableEntry({ ...entry, expectedVersion: version }, { command: "open", slug: input.slug }, bound),
     ...(resumed.resumes === undefined ? { planCompanions: () => planErrandCapture({ ...entry, expectedVersion: version }, bound,
       () => ({ status: "ok", result: { list: destination.result } })) } : {}) } };
 }
 
-/** judge an entry from fresh records at the version its caller named, whatever the queue offers by then */
-export async function judgeEntryAgain(entry: StartEntry, context: InboxContext): Promise<EntryVerdict<InboxRow>> {
+/** say why an Errand that names an entry as its origin may not be resumed for it, when the caller read that entry in its
+ * inbox: another session has taken or changed it since, or it is still there and the Errand no longer holds it
+ * @param entry - the entry at the version its caller holds
+ * @param caller - the command that asks, and the Errand it names
+ */
+export async function refuseAvailableEntry(entry: StartEntry, caller: { command: "open" | "link"; slug: string }, context: InboxContext): Promise<LeftVerdict> {
+  // the version decides here, whatever the queue offers by now
   const again = await readErrandStartRecords({ ...entry, fromOffer: false }, context);
-  return again.status === "refused" ? again : judgeErrandStartEntry(entry, again.result, context);
+  if (again.status === "refused") return again;
+  const judged = await judgeErrandStartEntry(entry, again.result, context);
+  return judged.status === "refused" ? judged
+    : entryOutsideErrand({ inbox: entry.inbox, row: judged.result }, again.result.queue, caller, context);
 }
 
 /** read a qualified capture name with the version and offer the caller expects */

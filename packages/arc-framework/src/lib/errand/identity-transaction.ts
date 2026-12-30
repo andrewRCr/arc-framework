@@ -32,7 +32,7 @@ export type IdentityTransformDecision<T> =
       /** explicit intended puts/removals; omission retains the existing whole-record producer behavior */
       mutationKeys?: ReadonlySet<string> }
   | { kind: "idempotent"; value: T }
-  | { kind: "refused"; reason: string };
+  | { kind: "refused"; reason: string; recordChanged?: true };
 
 /** pure expected-state transform re-entered after every bounded retry */
 export type IdentityTransform<T> = (
@@ -59,7 +59,7 @@ export type IdentityTransactionStage = "fetch" | "basis" | "transform" | "write"
 export type IdentityTransactionOutcome<T> =
   | { kind: "applied"; value: T; tip: string }
   | { kind: "idempotent"; value: T; tip: string | null }
-  | { kind: "refused"; reason: string; entryRefusal?: EntryRefusal; divergentKeys?: string[]; divergentRecords?: ReadonlyMap<string, TransientIdentityRecord> }
+  | { kind: "refused"; reason: string; /** the record was read and is not the one the caller expected */ recordChanged?: true; entryRefusal?: EntryRefusal; divergentKeys?: string[]; divergentRecords?: ReadonlyMap<string, TransientIdentityRecord> }
   | { kind: "error"; stage: IdentityTransactionStage; message: string; remoteFailure?: RemotePublicationFailure; invalidKeys?: string[]; retriesExhausted?: boolean; retryCount?: number; error?: unknown };
 
 interface CompleteBasis {

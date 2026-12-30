@@ -2,10 +2,12 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { closeMergedErrandGeneration } from "../../src/handlers/errand-merge-close.js";
 import { ErrandOperationResultSchema } from "../../src/lib/errand/operation-result.js";
 import { ErrandTerminalResultSchema } from "../../src/lib/errand/terminal-result.js";
 import { readWorktreeMarker, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { listErrandQueue } from "../../src/lib/inbox/queue.js";
+import { SlugSchema } from "../../src/lib/kernel/index.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { seedQueue } from "../helpers/inbox-queue.js";
@@ -14,6 +16,7 @@ import { listedEntry, saveLateEdit, saveList } from "../helpers/inbox-route.js";
 import { addBareRemote } from "../helpers/integration.js";
 import { repairCli, repairCliFixture, type RepairCliFixture } from "../helpers/repair-cli.js";
 import { openWork, watchOpenWork } from "../helpers/store/open-work-watch.js";
+import { success } from "../helpers/store/suite-tools.js";
 import { CALL_LIMIT } from "../helpers/call-limit.js";
 
 const slug = "first-errand", held = "12345678", waiting = "22222222", fallback = "33333333";
@@ -66,6 +69,24 @@ it.each(["full", "partial"] as const)("offers a wait that the %s close ends, and
   expect(watch.reads()).toBe(1);
   expect(await listErrandQueue(h.context)).toEqual(before);
   await startOffer(f, h.context.store, ended.result, waiting);
+}, 4 * CALL_LIMIT);
+
+it("reports the queued entry it finished when a merge closes the Errand, and leaves the queue as it was", async () => {
+  const { f, h } = await fixture("full"), { store } = h.context;
+  await seedQueue(h.context, members(waiting, held));
+  const before = await listErrandQueue(h.context);
+  const remote = (await f.exec("git", ["config", "--get", "remote.origin.url"])).stdout.trim();
+  await f.exec("git", ["config", `url.${remote}.insteadOf`, "https://github.com/owner/repo.git"]);
+  await f.exec("git", ["config", "remote.origin.url", "https://github.com/owner/repo.git"]);
+  const head = (await f.exec("git", ["rev-parse", "HEAD"])).stdout.trim();
+  const { reference } = success(await store.lookup({ kind: "slug", slug: SlugSchema.parse(slug) }));
+  const { claimId, branch } = JSON.parse(success(await store.read({ reference })).content) as { claimId: string; branch: string };
+  const merged = { slug: SlugSchema.parse(slug), claimId, branch, generation: `errand-v1/${slug}/${claimId}` };
+  const landed = { target: { repository: "owner/repo", pullRequest: 1, baseRef: "main", headRef: branch, headSha: head }, mergeCommitSha: head };
+  expect(await closeMergedErrandGeneration({ exec: f.exec, store }, f.cwd, "test-user", merged, landed))
+    .toMatchObject({ outcome: "applied", finished: [{ inbox: "project", id: held }] });
+  expect(success(await store.read({ reference })).placement?.kind).toBe("completed");
+  expect(await listErrandQueue(h.context)).toEqual(before);
 }, 4 * CALL_LIMIT);
 
 it.each(["full", "partial"] as const)("offers an edited capture that survives the %s close", async protection => {

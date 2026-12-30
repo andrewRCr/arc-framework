@@ -6,16 +6,17 @@ import type { GitExec } from "../../../../src/lib/git/exec.js";
 import { writeWorktreeMarker, type WorktreeMarker } from "../../../../src/lib/git/worktree-marker.js";
 import { shareEntryReadings, type EndedErrand } from "../../../../src/lib/inbox/entry-readings.js";
 import { prepareErrandAdoption } from "../../../../src/lib/inbox/errand-adoption.js";
-import { readReadiness, readWait, type EntryReadiness, type WaitValue } from "../../../../src/lib/inbox/readiness.js";
+import { describeWaitValues, readReadiness, readWait, type EntryReadiness, type WaitValue } from "../../../../src/lib/inbox/readiness.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
 import type { InboxContext } from "../../../../src/lib/inbox/types.js";
 import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
-import { RecordReferenceSchema } from "../../../../src/lib/store/identity.js";
+import { recordReferences, RecordReferenceSchema } from "../../../../src/lib/store/identity.js";
 import { recordPut } from "../../../../src/lib/store/lifecycle-write.js";
 import type { StoreRecord } from "../../../../src/lib/store/read.js";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
 import { removeListed } from "../../../helpers/entry-removal.js";
-import { moveRequest, saveList } from "../../../helpers/inbox-route.js";
+import { listedEntry, moveRequest, saveList } from "../../../helpers/inbox-route.js";
+import { countReads } from "../../../helpers/inbox-triage.js";
 import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { partialErrandMarker, ENTRY_VERSION } from "../../../helpers/primary-checkout-markers.js";
 import { watchOpenWork } from "../../../helpers/store/open-work-watch.js";
@@ -40,7 +41,7 @@ async function check(context: InboxContext, value: string, ended?: EndedErrand):
 }
 
 const status = async (context: InboxContext, fields: Record<string, string>): Promise<EntryReadiness["status"]> =>
-  (await readReadiness({ fields }, shareEntryReadings(context))).status;
+  (await readReadiness({ fields, raw: "" }, shareEntryReadings(context))).status;
 
 async function end({ context }: Harness, { reference }: StoreRecord): Promise<void> {
   const record = success(await context.store.read({ reference }));
@@ -83,9 +84,29 @@ describe("an entry's status", () => {
   it("comes with the whole line and each value on it, for a decision and for a wait that looks over too", async () => {
     const { context } = createInboxHarness(), line = "the note in ``a `b` c``, `2026-01-01`, and a call";
     const wait = { line, values: [expect.objectContaining({ value: "a `b` c", kind: "unchecked", state: "unknown" }), expect.objectContaining({ value: "2026-01-01", state: "over" })] };
-    expect(await readReadiness({ fields: { Kind: "Decide", "Waits on": line } }, shareEntryReadings(context))).toEqual({ status: "needs-decision", wait });
-    expect(await readReadiness({ fields: { "Waits on": "`2026-01-01` or so" } }, shareEntryReadings(context))).toMatchObject({ status: "ready", wait: { line: "`2026-01-01` or so" } });
-    expect(await readReadiness({ fields: {} }, shareEntryReadings(context))).toEqual({ status: "ready", wait: null });
+    expect(await readReadiness({ fields: { Kind: "Decide", "Waits on": line }, raw: "" }, shareEntryReadings(context))).toEqual({ status: "needs-decision", wait });
+    expect(await readReadiness({ fields: { "Waits on": "`2026-01-01` or so" }, raw: "" }, shareEntryReadings(context))).toMatchObject({ status: "ready", wait: { line: "`2026-01-01` or so" } });
+    expect(await readReadiness({ fields: {}, raw: "" }, shareEntryReadings(context))).toEqual({ status: "ready", wait: null });
+  });
+});
+
+describe("a wait line with nothing on it", () => {
+  const blank = "- _Waits on:_", empty = "the `Waits on` line is empty";
+  it.each([
+    { where: "alone", lines: [blank], says: empty },
+    { where: "with only a comment", lines: [`${blank} <!-- which release? -->`], says: empty },
+    { where: "above a wait that is open", lines: [`${blank}  `, `${blank} \`2026-03-01\``], says: empty },
+    { where: "below a wait that is over", lines: [`${blank} \`2026-01-01\``, blank], says: `\`2026-01-01\` is past; ${empty}` },
+  ])("needs a look $where, and says that it is empty", async ({ lines, says }) => {
+    const h = createInboxHarness();
+    await h.inbox("project", entry(one).replace("- _Id:_", `${lines.join("\n")}\n- _Id:_`));
+    const { status, wait } = await readReadiness(await listedEntry(h.context, "project", one), shareEntryReadings(h.context));
+    expect([status, describeWaitValues(wait?.values ?? [])]).toEqual(["needs-look", says]);
+  });
+
+  it("still needs a decision when its kind is Decide", async () => {
+    const { context } = createInboxHarness();
+    expect(await readReadiness({ fields: { Kind: "Decide" }, raw: blank }, shareEntryReadings(context))).toMatchObject({ status: "needs-decision", wait: { line: "", values: [{ value: "", reason: empty }] } });
   });
 });
 
@@ -174,6 +195,20 @@ describe("eight hex digits", () => {
     expect(await check(h.context, one)).toEqual({ value: one, kind: "entry", state: "unknown", found: [], reason: "is not found in either inbox or an open Errand" });
   });
 
+  it("name an entry in an open Errand beside a malformed one, and stay unknown when the malformed one may be it", async () => {
+    const h = createInboxHarness(), errand = await h.errand();
+    await h.inbox("personal", `${entry(one, "One")}\n\n${entry(two, "Two")}`);
+    for (const id of [one, two]) await start(h, errand, `personal:${id}`);
+    const { owner } = errand.reference;
+    if (owner.type === "person") throw new Error("Expected a stored item");
+    const malform = (from: string, to: string) => saveList(h.context.store, recordReferences["work-item/description"](owner), content => content.replace(from, to));
+    await malform(`- _Id:_ \`${two}\``, `- _WU_Target:_ \`Not A Slug\`\n- _Id:_ \`${two}\``);
+    for (const id of [one, two]) expect(await check(h.context, id), id).toMatchObject({ state: "open", found: [{ type: "errand", name: nameOf(errand) }] });
+    await malform(`- _Id:_ \`${two}\``, "- _Id:_ `not an ID`");
+    expect(await check(h.context, one)).toMatchObject({ state: "open" });
+    expect(await check(h.context, two)).toMatchObject({ state: "unknown", found: [], reason: expect.stringMatching(/not all of them could be read: Entry "Two" \(Description\): Invalid/u) });
+  });
+
   it("are unknown once the entry has been removed from the open Errand", async () => {
     const h = createInboxHarness(), errand = await h.errand();
     await h.inbox("personal", entry(one, "One"));
@@ -199,6 +234,17 @@ describe("eight hex digits", () => {
     const h = createInboxHarness(), reference = h.fixture.reference("work-item/meta");
     await seed(h.fixture, RecordReferenceSchema.parse({ ...reference, owner: { ...reference.owner, name: one } }), makeMetaFixture(one, { state: "Active", owner: "test-user" }), { kind: "active" });
     expect(await check(h.context, one)).toMatchObject({ kind: "entry", state: "unknown", found: [] });
+  });
+});
+
+describe("where an entry went", () => {
+  it("is looked at only when it is an open Errand, so no design unit is read", async () => {
+    const h = createInboxHarness(), unit = await h.workUnit();
+    await h.inbox("project", entry(one, "One"));
+    expect(await routeEntry(await moveRequest(h.context, "project", one, nameOf(unit)), h.context)).toMatchObject({ state: "routed" });
+    const { store, reads } = countReads(h.context.store);
+    expect(await check({ ...h.context, store }, one)).toEqual({ value: one, kind: "entry", state: "unknown", found: [], reason: "is not found in either inbox or an open Errand" });
+    expect(reads.filter(read => read.includes("work-item"))).toEqual([]);
   });
 });
 
@@ -230,9 +276,9 @@ describe("the read of open work", () => {
     await start(h, errand, `personal:${one}`);
     const { store, reads } = watchOpenWork(h.context.store), readings = shareEntryReadings({ ...h.context, store });
     const without: Record<string, string>[] = [{}, { Kind: "Decide" }, { "Waits on": "a reply" }, { "Waits on": "`2026-01-01`" }, { "Waits on": "`a reply`" }];
-    for (const fields of without) await readReadiness({ fields }, readings);
+    for (const fields of without) await readReadiness({ fields, raw: "" }, readings);
     expect(reads()).toBe(0);
-    await Promise.all([nameOf(unit), "gone-unit", one, nameOf(errand)].map(value => readReadiness({ fields: { "Waits on": `\`${value}\`` } }, readings)));
+    await Promise.all([nameOf(unit), "gone-unit", one, nameOf(errand)].map(value => readReadiness({ fields: { "Waits on": `\`${value}\`` }, raw: "" }, readings)));
     expect(reads()).toBe(1);
   });
 });

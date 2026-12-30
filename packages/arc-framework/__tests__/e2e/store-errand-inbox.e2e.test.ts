@@ -70,7 +70,8 @@ it("moves a queued project capture and repairs an abandon collision by carrying 
   expect((await repo.read(projectInbox)).content).toContain("Original concern");
   expect((await repo.read(projectInbox)).content).toContain("- _Id:_ `12345678`");
   expect((await repo.read(projectInbox)).content).toContain("- _Created:_ `2026-01-01`");
-  expect((await repo.read(personalInbox)).content).toContain("Survivor concern");
+  expect((await repo.read(projectInbox)).content).toContain("Survivor concern");
+  expect((await repo.read(personalInbox)).content).not.toContain("Survivor concern");
   expect((await repo.read(description)).content).not.toMatch(/Original concern|Survivor concern/u);
   expect((await repo.read(primary.reference)).placement?.kind).toBe("completed");
   await expect(access(markerPath(repo.root))).rejects.toMatchObject({ code: "ENOENT" });

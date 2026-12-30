@@ -79,6 +79,17 @@ describe.each(backends)("a past version in the %s store", (_name, create) => {
     expect(await at(f.store, inbox, day(1))).toEqual({ state: "younger", first: { content: holding(A), savedAt: day(2) } });
   });
 
+  it("is never another person's, by its date or from a saved state", async () => {
+    const f = await create(), personal = f.reference("personal/inbox");
+    const saved = await save(f, day(1), personal, listContent("personal/inbox", [A])), asOf = await f.settle();
+    expect(await at(f.store, personal, day(2))).toMatchObject({ state: "saved" });
+    expect(success(await f.store.read({ reference: personal, asOf }))).toEqual(saved);
+    f.identity("alice");
+    for (const read of [f.store.pastVersion?.({ reference: personal, savedBy: day(2) }), f.store.read({ reference: personal, asOf })]) {
+      expect(await read).toMatchObject({ status: "refused", refusal: { code: "not-found", reference: personal } });
+    }
+  });
+
   it("is still found after its unit is renamed and completed", async () => {
     const f = await create();
     writeOn(f.store, day(1));
@@ -131,13 +142,6 @@ describe("a past version from the commits of a ref", () => {
     expect(await at(f.store, inbox, day(3))).toMatchObject({ state: "saved", version: { savedAt: day(3) } });
     await removeLooseObject(f.root, commits[2]!);
     expect(await f.store.pastVersion?.({ reference: inbox, savedBy: day(2) })).toMatchObject({ status: "refused", refusal: { code: "state-unresolvable" } });
-  });
-
-  it("is never another person's", async () => {
-    const f = await createRefFixture(), personal = f.reference("personal/inbox");
-    await save(f, day(1), personal, listContent("personal/inbox", [A]));
-    f.identity("alice");
-    expect(await f.store.pastVersion?.({ reference: personal, savedBy: day(2) })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   });
 });
 

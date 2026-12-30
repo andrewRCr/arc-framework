@@ -105,6 +105,12 @@ describe("route entry templates", () => {
       reason: `Invalid ${field} entry value: ${value} — ${field} takes ${ENTRY_FIELD_GRAMMAR[field]}.` });
   });
 
+  it("tells the author of a malformed Hold to leave the field out, and never to set it", async () => {
+    const h = createInboxHarness(); await h.inbox("personal", "");
+    const refused = await routeEntry({ to: "personal", section: "Errand", content: "### **Concern**\n\n- _Hold:_ `false`\n\nProse" }, h.context);
+    expect(refused).toMatchObject({ state: "refused", reason: "Invalid Hold entry value: false \u2014 Hold takes no value, because it is retired: leave the field out." });
+  });
+
   it("refuses a personal heading without a bold title, naming the heading's shape", async () => {
     const h = createInboxHarness(); await h.inbox("personal", "");
     expect(await routeEntry({ to: "personal", section: "Errand", content: "### Plain title\n\nProse" }, h.context))

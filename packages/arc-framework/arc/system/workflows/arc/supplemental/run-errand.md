@@ -99,6 +99,7 @@ session at that checkout and stop before execution.
      at the version found only when they choose it again.
    - `entry-gone`: go by the home named, or find why with `arc entry removals <id>`.
    - `entry-held` or `entry-in-flight`: name the Errand that holds it, and ask before continuing there.
+   - `entry-not-held`: the entry is back in its inbox. Follow the remedy.
    - `entry-moved`, or `entry-held` for an edit that came back: it may be the edit's only copy. Settle it as [the
      routing binding][route-discovered-work] says for survivors.
 
@@ -109,17 +110,17 @@ session at that checkout and stop before execution.
    - `retained` with `returnRefusal`: the Errand keeps the entry. Open the Errand again by its name alone, without
      `--from-inbox`. An abandon refuses until it has a branch.
 
-   In Launch mode, execute subsequent commands from `allocation.checkoutPath`; in Resume mode, remain in the selected
-   checkout. Retain `parentCheckoutPath` when present as the warm-return parent; terminal results own restoration.
-   Under full protection, read the Errand's description as its goal with `arc inbox <list> --json`. Use the Errand's
-   slug as the list selector, and for `personal` or `project` use the Errand's work-item UID. Under partial protection,
-   use the inbox origin entry when one was adopted, or the seed or intent agreed at launch for a direct Errand.
+   In Launch mode, run later commands from `allocation.checkoutPath`; in Resume mode, stay in the selected checkout.
+   Retain `parentCheckoutPath` when present as the warm-return parent; terminal results own restoration.
+   Under full protection, read the Errand's description as its goal with `arc inbox <list> --json`, where `<list>` is its
+   slug, or for `personal` or `project` its UID. Under partial protection, use the inbox origin entry when one was
+   adopted, or the seed or intent agreed at launch for a direct Errand.
 
 4. **Late inbox adoption, when needed.** If an in-flight ordinary full-mode Errand acquires a matching capture after
    open, run `arc errand link <slug> --from-inbox <personal|project>:<id> --expected-version <version> --json`, with the
    version you compared. It refuses by the codes above. It moves that entry into the Errand's description, takes its
-   member off the queue, and adds the one exact origin back-pointer an otherwise linkable v3 claim takes. Conflicts,
-   legacy records, missing captures, and partial mode refuse; never edit the identity or inbox by hand.
+   member off the queue, and adds the one exact origin back-pointer an otherwise linkable v3 claim takes. Partial
+   mode refuses, as do conflicts; never edit the identity or inbox by hand.
 
 ## Execute
 
@@ -152,8 +153,8 @@ route-discovered-work:
 
 Carry out the confirmed route through the method's binding, which writes the store and never this Errand's change: a
 `fold` into a backlog stub, `hold <design-unit>`, or `new-stub` lands directly, with any live target's confirmed message
-beside it; `errand` waits as a `§ Errand` capture unless the Owner runs it as its own Errand; `capture` has its home
-undecided; `dismiss` writes nothing.
+beside it; `errand` joins the project inbox unless the Owner runs it now; `capture` has its home undecided; `dismiss`
+writes nothing.
 
 **Explicit abandon.** On explicit direction to discard a safely preserved generation, invoke
 `arc errand abandon <slug> --json`. A full identity and its local review tail abandon only when the verb proves
@@ -516,7 +517,8 @@ the transcript's measures and marks those about reviews as not applicable.
   twice.
 
 Report each supplied `leftOut` and `skipped` queue member by inbox and entry ID with its reason and remedy. Report
-these diagnostics even when `nextOffer` is null. A member under `finished` was done with this Errand and needs nothing.
+these diagnostics even when `nextOffer` is null. A member under `finished`, here or in the merge's `close`, was done with
+this Errand.
 
 When the current conversation has already agreed one exact next Errand, that named target takes precedence over
 `nextOffer` and needs no additional completion offer. From `restorationCheckoutPath`, check its entry as Launch step 1
