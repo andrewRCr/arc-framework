@@ -374,52 +374,58 @@ Prerequisites) is one of them.
   stays this unit's: the act entry and the close entry.
 - **A word covers one exact head,** so any later commit ends its use, a base merge included. A merge given with a queue
   names no head and still stands after a base merge that the merge command makes (D3.11).
+- **A word counts only in the clone that wrote it,** and only while every word and ending in the log is that clone's own.
+  Each names its clone by the ID a grant uses (`getOrCreateMachineId`, D2.3). A word has nothing like the move of a run.
 - **An act entry names a generation or a word, never both** (D2.4, D2.5; Tasks 1.3 and 3.1). For a merge given ahead it
   also holds the evidence, a verdict with one ID or count for each condition and never a list. Composed in full that is
   about 1,400 characters, and about 1,600 with a base branch name of 244, inside the limit of 2,000.
-- **A close names the landing and every act entry for it** (D3.12; Task 4.3). The landing is the request, the head and
-  the merge commit the host reports. After a retry several act entries can name that request and head, and nothing says
-  which attempt landed, since entry order after a sync carries no time (`orderEntries`). Where none does, as after a
-  merge made on the host, the close says so. It credits the landing to none of them. The closing command writes a close
-  entry for any Errand whose log holds a word or a grant.
+- **A close names the landing only** (D2.5, D3.11, D3.12; Tasks 4.3 and 5.5): the request, the head and the merge commit
+  the host reports. The spec has it name the merge's record. That record is now the act entries for the same request and
+  head, read from the log beside the close whenever they arrive. After a retry there can be several, and nothing says
+  which attempt landed, since entry order after a sync carries no time (`orderEntries`). The closing command writes a
+  close entry for any Errand whose log holds a word or a grant.
 - **Three asks can give a word,** where the spec names the change gate alone (D2.7, D3.11, § Prerequisites): the change
   gate, a findings ask and the author check's ask. An Errand whose log shows a grant is offered none at any of them, and
   a word given before the grant stops counting.
 - **A retry gets no exception** (D2.4, D3.11). An admission ends nothing. Each run of the merge command reads the log
   for an ending and checks every condition afresh, and one that finds the merge landed only closes the Errand. On a word
-  that command writes no ending when a condition fails, which is still open there. On a merge given with a queue it logs
-  the end, as D3.11 says.
+  that command writes no ending when a condition fails: the merge ask that follows ends the word. On a merge given with
+  a queue it logs the end, as D3.11 says.
 - **Every condition about the change and the host is shared** (D2.2, D2.8, D3.11). The base branch, the merge method,
   the host's merge policy, the paths and the size are each compared with what the person was shown. A path counts where
   the change adds, changes or removes a file, a rename at both ends, and a copy's unchanged source does not. The review
-  condition also asks that the response to every look with findings is settled (`reviewOutcomeIsSettled`). D3.11 is
+  condition is that review's closure for a merge at the head returns no blocker and names the complete pass it credits
+  (`blockers`, `codeBar`), with the response to every look with findings settled (`reviewOutcomeIsSettled`). D3.11 is
   stricter, since any look with findings brings the merge ask. The conditions about the word itself are the first
   step's alone.
-- **The paths and the size limit are read from the base branch's copy of the settings,** as the remote holds it when the
-  merge runs. So the queue's confirmation shows them from that copy too, and offers no merge where it cannot be read
-  (D2.8, D3.11; Task 5.5). Shown from a checkout behind the base, they would differ at the merge with nothing changed.
-- **The host's rules must require a check on the base branch,** and every check they require has passed at the head. So
-  the queue's confirmation reads the host, and offers no merge where no check is required or the host cannot be read
-  (D2.8, D3.11). That narrows who can give a merge with a queue, so it is asked as a cut.
+- **The switch, the paths and the size limit are read from the base branch's copy of the settings,** as the remote holds it when the
+  merge runs. So the queue's confirmation shows what it shows of them from that copy too, and offers no merge where it
+  cannot be read (D2.8, D3.11; Task 5.5). Shown from a checkout behind the base, they would differ at the merge with nothing changed.
+- **The host's rules must require a check on the base branch,** and every check they require has passed at the head by
+  the host's verdict. At least one has run and succeeded there, so a change whose required checks were all skipped takes
+  the merge ask. So the queue's confirmation reads the host, and offers no merge where no check is required or the host cannot be read
+  (D2.8, D3.11). Both narrow what a merge given with a queue reaches, so they are asked as one cut.
 - **The size is counted one way everywhere:** what `resolveChangeStats` counts from the head's merge base with the base
   branch to the head. The merge's own count decides, whatever an ask or a confirmation showed.
-- **A merge halts on a log entry its build does not know,** by its type or its fields, and on one it cannot read, which
-  `readEntryList` sets aside as malformed. The word stands, and the remedy is to update ARC or repair the entry. The
-  first step also halts on a word that lists an ending the log lacks. Today's parser reports nothing about an entry of
-  an unknown type (`parseEntryList`), so without the halt a build from between the two landings would miss a grant that
-  a newer one gave, and merge on the word. D2.1 already says that a record a build cannot read whole releases nothing.
-  Task 1.3's reader has no test yet for a log that holds either kind of entry.
+- **The merge command goes by the log only on a whole read, and halts otherwise.** The store reports this clone's log
+  reconciled with its state remote at this fetch, or no state remote at all. No conflict on the log is open. Every entry
+  can be read (`readEntryList` sets the others aside as malformed) and is of a type and fields this build knows. And
+  every ending a word lists is there, which is the first step's alone. It is this spec's own rule that an unreadable,
+  missing or conflicting state releases nothing (§ Authority and trust), so a merge given with a queue takes it too, as
+  a stall that ends nothing (D3.11). Its fetch narrows the window D2.11 states for a merge. Today's parser reports
+  nothing about an entry of an unknown type (`parseEntryList`), and Task 1.3's reader has no test yet for any of these.
 - **Build order.** Whichever unit lands first builds the merge command's act and close entries, their parser and those
   halts, and the second builds the check that a log shows a grant. Tasks 1.3, 3.1, 4.2, 4.3 and 5.5 then extend what
   exists.
-- **Raised with that unit, with no answer yet.** Its rule writes an ending before every ask once the log holds an entry.
-  On a log that shows a grant that would record each ask twice, since a run logs it as a stop (A11), and no word counts
-  there. And a word that names the path settings has to fit the log's 2,000 characters however long those are.
+- **On a log that shows a grant no ending is written,** since a run logs every ask as a stop (A11) and no word counts
+  there.
 - **One more question for the Owner, with the three the handoff lists:** whether a queue's approval offers the merge
-  only where the project has turned merges given ahead on. That setting is the first step's alone in its draft, and
-  absent means off while the step is unproven. A project that never turned it on could still take a merge from a queue,
-  since `autonomy.ceiling` allows grants by default (D1.5). Recommended: one setting for both steps, asked as a cut,
-  since a queue then offers no merge where the project left it off.
+  only where the project has turned merges given ahead on. That takes two settings, the switch and a list of paths never
+  merged this way. Either one absent leaves it off, an empty list counts as set, and ARC ships no list. The draft leaves
+  the second step to this unit. A project that set neither could still take a merge from a queue, since
+  `autonomy.ceiling` allows grants by default (D1.5), and it would then have no paths for the shared condition to check.
+  Recommended: the same two settings for both steps, asked as a cut, since a queue then offers no merge where either is
+  absent.
 
 ## Names set aside
 
