@@ -4684,9 +4684,10 @@ most of the pool comes due in March 2027.
 
 - _Observation:_ the review of the project inbox was built so that no entry goes unanswered for long. Tests show that
   it finds the due entries, but only use shows whether people keep up with them.
-- _Approach:_ run `arc inbox project --review --json` and count the entries more than 30 days past their review date.
-  The goal is none. If there are any, say how many and how late, and whether the wait before a review, the number
-  offered at a time or the triage itself should change.
+- _Approach:_ run `arc inbox project --json`, which lists every entry, and count those whose `ageDays` is more than 30
+  over the wait before a review (`inbox.review_after_days`, 90 by default). Don't count from `--review`: it leaves out
+  the entries you have queued. The goal is none. If there are any, say how many and how late, and whether the wait
+  before a review, the number offered at a time or the triage itself should change.
 - _Scope:_ find out and report. A change to the review is its own entry.
 
 ### `[ ]` **Check that Errands start and close safely during a triage**
