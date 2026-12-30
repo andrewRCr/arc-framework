@@ -298,8 +298,8 @@ describe("weighing the step's own check reading on an allowed merge", () => {
 
   it("retries an unavailable reading where the branch names no check", async () => {
     expect(await decide(allowingHost("none"), { checks: await checkReading("unavailable") })).toEqual({
-      outcome: "retry", verdict: "allowed", findings: [], unread: [expect.stringContaining("Checks service unavailable")],
-      otherRules: [], detail: expect.stringContaining("Checks service unavailable"),
+      outcome: "retry", reason: "checks-unavailable", verdict: "allowed", findings: [],
+      unread: [expect.stringContaining("Checks service unavailable")], otherRules: [], detail: expect.stringContaining("Checks service unavailable"),
     });
   });
 
@@ -311,6 +311,7 @@ describe("weighing the step's own check reading on an allowed merge", () => {
       for (const [ports, says] of [[allowingHost("unknown", [unread]), unread], [failing, "Rules service unavailable"]] as const) {
         const outcome = await decide(ports, { checks });
         expect(outcome).toMatchObject({ outcome: "retry", verdict: "allowed", findings: [], otherRules: [] });
+        expect(outcome).not.toHaveProperty("reason");
         expect(outcome).toMatchObject({
           unread: expect.arrayContaining([expect.stringContaining(says)]), detail: expect.stringContaining(says),
         });
@@ -407,5 +408,7 @@ describe("host merge outcome schema", () => {
     assertSchemaRefuses(HostMergeOutcomeSchema, { ...evidence, outcome: "wait", reason: "checks-failed" }, ["reason"]);
     assertSchemaAccepts(HostMergeOutcomeSchema, { ...evidence, outcome: "stop", reason: "checks-failed" });
     assertSchemaRefuses(HostMergeOutcomeSchema, { ...evidence, outcome: "stop", reason: "checks-pending" }, ["reason"]);
+    assertSchemaAccepts(HostMergeOutcomeSchema, { ...evidence, outcome: "retry", reason: "checks-unavailable" });
+    assertSchemaRefuses(HostMergeOutcomeSchema, { ...evidence, outcome: "retry", reason: "checks-failed" }, ["reason"]);
   });
 });

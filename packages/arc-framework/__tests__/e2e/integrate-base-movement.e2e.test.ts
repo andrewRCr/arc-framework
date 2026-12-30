@@ -154,9 +154,12 @@ else if (command === "api repos/${REPOSITORY}/pulls/${PULL_REQUEST}") {
   print({ number: ${PULL_REQUEST}, state: merged === "" ? "open" : "closed", merged: merged !== "", draft: false,
     head: headCoordinate(${JSON.stringify(HEAD_REF)}, head), base: baseCoordinate,
     merge_commit_sha: merged || ${JSON.stringify(testMerge)}, mergeable: merged === "" ? mergeable : null,
-    mergeable_state: mergeable ? "clean" : "dirty", rebaseable: mergeable });
+    mergeable_state: read(${JSON.stringify(join(repository, ".arc-fixture", "merge-state"))}) || (mergeable ? "clean" : "dirty"),
+    rebaseable: mergeable });
 }
-else if (command === "api repos/${REPOSITORY}/branches/main") print({ protected: false });
+else if (command === "api repos/${REPOSITORY}/branches/main") print(process.env.ARC_TEST_REQUIRED_CHECK === "1"
+  ? { name: "main", protected: true, protection: { required_status_checks: { contexts: ["CI"], enforcement_level: "everyone" } } }
+  : { protected: false });
 else if (command === "api repos/${REPOSITORY}/commits/${testMerge}") {
   const testBase = read(${JSON.stringify(join(repository, ".arc-fixture", "test-base"))}) || base;
   print({ parents: [{ sha: testBase }, { sha: head }] });
@@ -671,6 +674,56 @@ describe("the window between a minted handle and the merge that consumes it", ()
         .not.toBe(baseBefore);
     }, 60_000,
   );
+});
+
+describe("the host's own answer before the approval", () => {
+  const arrange = (fixture: LandingFixture, file: "merge-state" | "review-decision", value: string) =>
+    writeFile(join(fixture.repository, ".arc-fixture", file), value);
+  const requiredCheckRuns = { ARC_TEST_REQUIRED_CHECK: "1", ARC_TEST_CHECK_BUCKET: "pending" };
+
+  it("stops on a merge the host holds, naming what holds it, and goes on once that clears", async () => {
+    const fixture = await publishedAtLanding();
+    await arrange(fixture, "merge-state", "blocked");
+    await arrange(fixture, "review-decision", "REVIEW_REQUIRED");
+    const env = { ...fixture.env, ...requiredCheckRuns };
+
+    const held = await runCheckpoint(fixture, env);
+    expect(held, JSON.stringify(held)).toMatchObject({ state: "blocked", nextAction: "stop", reason: "host-rules-unmet",
+      payload: { verdict: "held", findings: [{ kind: "check-unfinished", check: { name: "CI" } }, { kind: "review-required" }] } });
+    const { stderr } = await runArc(["integrate", "checkpoint", WORK_UNIT], fixture.repository, { env });
+    expect(stderr).toMatch(/blocked: Check CI is unfinished\. A review is required\./u);
+    expect(stderr).toContain("can merge the pull request on GitHub");
+    expect(stderr).toContain(`Run: arc integrate checkpoint ${WORK_UNIT}`);
+
+    await arrange(fixture, "merge-state", "");
+    await arrange(fixture, "review-decision", "");
+    const ready = await takeContinuation(fixture, held);
+    expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", nextAction: "request-approval" });
+  }, 60_000);
+
+  it("asks for approval over a required check the host counts as met, and notes ARC's own reading", async () => {
+    const fixture = await publishedAtLanding();
+    const ready = await runCheckpoint(fixture, { ...fixture.env, ...requiredCheckRuns });
+    expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", payload: { statusSummary: { requiredChecks: "pending" },
+      interlockSurface: { machineEvidence: { text: expect.stringContaining(
+        "- Required checks: The host allows the merge. ARC reads its checks differently: CI is unfinished.") } } } });
+  }, 60_000);
+
+  it("merges in a disjoint base the host wants the head to contain", async () => {
+    const fixture = await publishedAtLanding();
+    await advanceFor(fixture, "disjoint");
+    await arrange(fixture, "merge-state", "behind");
+    const result = await runCheckpoint(fixture);
+    if (onStore()) {
+      expect(result, JSON.stringify(result)).toMatchObject({ state: "reconciled", nextAction: "run-quality-gates",
+        overlappingReconcile: { status: "observed", value: 0, plan: { rule: "base-currentness-required", movement: "disjoint" } } });
+    } else {
+      expect(result, JSON.stringify(result)).toMatchObject({ state: "reconcile", nextAction: "reconcile-base",
+        payload: { observation: { movement: "disjoint", admission: { state: "base-currentness-required" } } } });
+      expect(await takeContinuation(fixture, result)).toMatchObject({ state: "merged" });
+    }
+    await git(fixture.repository, ["merge-base", "--is-ancestor", "origin/main", "HEAD"]);
+  }, 60_000);
 });
 
 describe("the checkpoint's own base read", () => {

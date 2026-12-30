@@ -83,6 +83,7 @@ import { lifecycleArtifactFacts, type ReviewReadinessFact } from "../review-gate
 import { createGhChangeRequestResolutionPort } from "../review-gate/hosts/github/change-request.js";
 import { createGhChangeRequestMergeObservationPort } from
   "../review-gate/hosts/github/merge-observation.js";
+import { createGhHostHoldPorts } from "../review-gate/hosts/github/host-hold-ports.js";
 import { observeGhVehicleChecks, observePublishedHead } from "../review-gate/hosts/github/published-check-observation.js";
 import { GitObjectIdSchema } from "../review-gate/core/gate-contract-v2-schema.js";
 import { resolveAcceptableDeliveryBaseRefs } from
@@ -495,10 +496,10 @@ async function readCheckpointHostChecks(target: Parameters<typeof observeGhVehic
   if (checks.state === "stale-target" || checks.state === "target-mismatch") {
     throw new Error("The required-check observation belongs to a different change request or head.");
   }
-  return { requiredChecks: checks.state,
+  return { checkReading: checks, summary: { requiredChecks: checks.state,
     ...("detail" in checks && checks.detail !== undefined ? { requiredChecksDetail: checks.detail } : {}),
     ...(!delivery ? { checkEvidence: checks.checks } : {}),
-    ...("hostReview" in observed ? { hostReview: observed.hostReview } : {}) };
+    ...("hostReview" in observed ? { hostReview: observed.hostReview } : {}) } };
 }
 
 /**
@@ -1395,6 +1396,11 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       }
       return { status: "commit-required", boundaryPath };
     },
+    hostMerge: {
+      openPorts: publishedHead => createGhHostHoldPorts(hostedGhRunner, publishedHead),
+      // only an exact draft lock lets a draft through, so a value that cannot be read stops one
+      readMergeLock: async () => (await settings()).settings["merge.lock"] === "draft" ? "draft" : "none",
+    },
     resolveMergeMethod: async (repository, stackPosition, baseRef) => {
       const config = await settings();
       return resolveMergeMethod(
@@ -1479,11 +1485,11 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       }
       const hostedReviewPending = publicationLocus.locus === "hosted-review-pending"
         && !discharge.discharged;
-      const checks = await readCheckpointHostChecks({ repository: changeRequest.targetRef.repository,
+      const { checkReading, summary: checks } = await readCheckpointHostChecks({ repository: changeRequest.targetRef.repository,
         pullRequest: changeRequest.candidate.number, headSha: currentness.recognizedRevision },
       delivery.status === "ready", async () => (await settings()).settings);
       const fromRevision = value.effective.durableBaselineTarget.revision;
-      return CheckpointReadyCompositionSchema.parse({
+      return { checkReading, ...CheckpointReadyCompositionSchema.parse({
         approvedHead: currentness.recognizedRevision,
         candidateTailDiff: {
           fromRevision,
@@ -1517,7 +1523,7 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
           },
           ...checks,
         },
-      });
+      }) };
     },
     composeSettlementPlan: async ({ workUnit, baseRevision, composition }) => composeCanonicalSettlementPlan(
       (composition.approvedBase === undefined
@@ -1586,7 +1592,7 @@ async function composeSingletonCheckpoint(input: ReviewInvocationContext & {
     throw new Error("The open change request does not match the approved head and configured base.");
   }
   const target = { repository: targetRef.repository, pullRequest: observed.number, headSha: approvedHead };
-  const [discharge, checks] = await Promise.all([
+  const [discharge, { checkReading, summary: checks }] = await Promise.all([
     readSingletonCheckpointDischarge({ ...input, approvedHead, baseRevision, discharge: {
       reservation: boundary.reservation, approvedHead, changeRequest: target, singletonOwnerUid: boundary.ownerUid,
     } }),
@@ -1597,7 +1603,7 @@ async function composeSingletonCheckpoint(input: ReviewInvocationContext & {
   const hostedRemedy = singletonHostedReviewRemedy(discharge, target, { launch,
     wholeTarget: launch && await recordedHostedScope(input, await input.projectId()),
     sources: resolveConfiguredLanePolicy({ lane: "standard", settings: (await input.settings()).settings }).sources });
-  return { ...(hostedRemedy === undefined ? {} : { hostedRemedy }), ...CheckpointReadyCompositionSchema.parse({
+  return { checkReading, ...(hostedRemedy === undefined ? {} : { hostedRemedy }), ...CheckpointReadyCompositionSchema.parse({
     approvedHead, approvedBase: baseRevision,
     requirementSummary: { conclusion: discharge.discharged ? "satisfied" : "pending",
       requirements: [{ id: HOSTED_REVIEW_REQUIREMENT_ID, state: discharge.discharged ? "satisfied" : "pending",

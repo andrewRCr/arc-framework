@@ -8,7 +8,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { readCommandResult } from "../../../../src/handlers/command-result-reading.js";
 import { checkpointIntegration } from "../../../../src/scripts/integration/checkpoint.js";
 import { continueCheckpoint } from "../../../../src/scripts/integration/checkpoint-continuation.js";
-import { checkpointDependencies } from "../../../helpers/integration-checkpoint.js";
+import { checkpointDependencies, checkReading } from "../../../helpers/integration-checkpoint.js";
 
 import {
   mergeIntegration,
@@ -675,7 +675,8 @@ describe("integration merge", () => {
           return { ...drift, verdict: "clean", movement: "disjoint" };
         },
         readSingleton: async () => ({ readBoundary: async head => ({ composeReady: async (lifecycle, approvedBase) => ({
-          approvedHead: head, approvedBase, requirementSummary: { conclusion: "satisfied", requirements: [] },
+          checkReading: checkReading("green"), approvedHead: head, approvedBase,
+          requirementSummary: { conclusion: "satisfied", requirements: [] },
           statusSummary: { lifecycle, requiredChecks: "green", changeRequest: { repository: "owner/repo", pullRequest: 42,
             baseRef: "main", headRef: "feat/example", headSha: head, state: "open" } },
         }) }) }),

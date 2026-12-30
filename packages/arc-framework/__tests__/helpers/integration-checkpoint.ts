@@ -2,10 +2,41 @@
 
 import type { IntegrationCheckpointDependencies } from "../../src/scripts/integration/checkpoint.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
+import type { RequiredCheck, RequiredChecksObservationResult } from "../../src/scripts/review-gate/checks-await.js";
+import type { HostHoldPorts } from "../../src/scripts/review-gate/host-hold.js";
+import type { HostMergeReading } from "../../src/scripts/review-gate/host-merge-verdict.js";
 import { composeCanonicalSettlementPlan } from "../../src/scripts/integration/settlement-plan.js";
 
 const oid = (character: string): string => character.repeat(40);
 const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
+
+const observed = { schemaVersion: 1, mode: "review-checks-observe", repository: "owner/repo", pullRequest: 42,
+  headSha: oid("c") } as const;
+
+/** a check reading of the fixture's head, as the observation gives it for these checks */
+export function checkReading(state: "green" | "failed" | "pending", checks: RequiredCheck[] = [{ name: "CI", state }]):
+RequiredChecksObservationResult {
+  switch (state) {
+    case "green": return { ...observed, state, nextAction: "complete", checks };
+    case "failed": return { ...observed, state, nextAction: "stop", checks };
+    case "pending": return { ...observed, state, nextAction: "retry", checks, diagnosticFailures: [] };
+  }
+}
+
+/** a host that answers its verdict and refuses every other read a case does not arrange */
+export function hostAnswering(reading: HostMergeReading, overrides: Partial<HostHoldPorts> = {}): HostHoldPorts {
+  const unexpected = (read: string) => async () => { throw new Error(`Nothing here needs ${read}.`); };
+  return {
+    verdict: { read: async () => reading },
+    checks: { emptyRollupRequiresReport: true, resolveRepository: unexpected("another check reading"),
+      readHead: unexpected("the head"), readRequiredChecks: unexpected("the checks"), readObservedChecks: unexpected("other checks") },
+    review: { read: unexpected("the host's review") },
+    rules: { read: unexpected("the branch's rules") },
+    threads: { readOpen: unexpected("the open threads") },
+    wait: async () => {},
+    ...overrides,
+  };
+}
 
 export function checkpointDependencies(): IntegrationCheckpointDependencies {
   return {
@@ -69,6 +100,10 @@ export function checkpointDependencies(): IntegrationCheckpointDependencies {
     readDeliveryTerminalRemedy: async () => null,
     composeDelivery: async () => ({ status: "not-applicable" }),
     readShippedDeliveryPublicationCommit: async () => ({ status: "none" }),
+    hostMerge: {
+      openPorts: () => hostAnswering({ state: "read", verdict: "allowed", draft: false, rebaseable: true, baseRef: "main" }),
+      readMergeLock: async () => "none",
+    },
     resolveMergeMethod: async (_repository, stackPosition) => ({
       schemaVersion: 1,
       mode: "review-merge-method-resolve",
@@ -81,6 +116,7 @@ export function checkpointDependencies(): IntegrationCheckpointDependencies {
       policyFingerprint: digest("d"),
     }),
     composeReady: async ({ lifecycle }) => ({
+      checkReading: checkReading("green"),
       approvedHead: oid("c"),
       candidateTailDiff: {
         fromRevision: oid("a"),

@@ -273,7 +273,7 @@ it.each([
   const ready = readResult(await checkpoint(f), 0);
   expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", nextAction: "request-approval", payload: {
     statusSummary: { requiredChecks: "unreported", requiredChecksDetail: unreported, checkEvidence: [] } } });
-  expect(ready.payload.interlockSurface.machineEvidence.text).toContain(`- Required checks: ${unreported}`);
+  expect(ready.payload.interlockSurface.machineEvidence.text).toContain(`- Required checks: The host allows the merge. ${unreported}`);
   let handle = ready.payload.checkpointHandle as string;
   if (conclusion !== null) {
     await f.host.reportRuns([{ conclusion }]);

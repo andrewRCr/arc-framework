@@ -46,7 +46,12 @@ export const HostMergeOutcomeSchema = z.discriminatedUnion("outcome", [
       "host-rules-unmet", "host-state-unrecognized", "pull-request-draft", "rebase-unavailable", "checks-failed",
     ]),
   }),
-  z.strictObject({ ...EvidenceShape, outcome: z.literal("retry") }),
+  z.strictObject({
+    ...EvidenceShape,
+    outcome: z.literal("retry"),
+    /** set where the pull request's own runs could not be read and the branch names no check, so they decide */
+    reason: z.literal("checks-unavailable").optional(),
+  }),
   z.strictObject({ outcome: z.literal("reconcile"), verdict: HostMergeVerdictSchema, detail: TextSchema }),
   z.discriminatedUnion("difference", [
     z.strictObject({ ...MovedShape, difference: z.literal("repository"), actual: TextSchema }),
@@ -141,7 +146,7 @@ async function weighUnsettledChecks(
   switch (checks.state) {
     case "pending": return { outcome: "wait", reason: "checks-pending", ...evidence, detail: describe("wait") };
     case "failed": return { outcome: "stop", reason: "checks-failed", ...evidence, detail: describe("stop") };
-    case "unavailable": return { outcome: "retry", ...evidence, detail: describe("retry") };
+    case "unavailable": return { outcome: "retry", reason: "checks-unavailable", ...evidence, detail: describe("retry") };
   }
 }
 
