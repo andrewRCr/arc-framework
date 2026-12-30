@@ -104,6 +104,16 @@ async function minorRepairs(rejected: "minor" | "major" = "major") {
   return { f, first, fixedHead, fixes };
 }
 
+it("names a fix's running read in status though the base branch follows a remote with no local copy", async () => {
+  const { f, fixedHead: headSha } = await minorRepairs();
+  await f.git("push", "origin", "HEAD");
+  await prepareRead(f.review, reviewRequest, "incremental");
+  await f.git("config", "branch.main.remote", "upstream");
+  const status = readResult(await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]), 0);
+  expect(status, JSON.stringify(status)).toMatchObject({ state: "blocked", reason: "review-look-open",
+    routedObligation: { openLook: { kind: "code-read-pending", headSha } } });
+}, scenarioTimeout);
+
 it("gives a full-final fix read each approved minor repair and omits a rejected finding", async () => {
   const { f, first, fixedHead, fixes } = await minorRepairs();
   const admitted = await f.review(["local", "prepare"], reviewRequest);

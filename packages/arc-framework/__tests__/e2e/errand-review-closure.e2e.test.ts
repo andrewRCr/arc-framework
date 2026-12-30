@@ -8,6 +8,7 @@ import { nativeReviewInFlightRecordPrefix } from "../../src/scripts/review-gate/
 import { terminalFlightLocation } from "../../src/scripts/review-gate/runtime/terminal-review-records.js";
 import { branch, createCrisscross, pullRequest, repository, slug } from "../helpers/hosted-admission-e2e.js";
 import { additionalRead, attestRead, moveReviewBase, prepareRead, readResult, revertAdoptedReview } from "../helpers/review-closure-e2e.js";
+import { launchSizing } from "../helpers/review-protocol.js";
 import { scenarioTimeout, adoptionTimeout, reviewedPath, reviewRequest, standardReview, resolveArgv, mergeArgv, errand, type Fixture,
   records, approval, merge, checkAsks, checkMergeBlocked, checkReady, finishMerge, reviewErrandHead, completeErrandHostedPass }
   from "../helpers/errand-review-closure-e2e.js";
@@ -177,6 +178,45 @@ it("blocks both Errand asks and the approved merge until a pending look conclude
     expect.objectContaining({ value: expect.objectContaining({ choice: expect.objectContaining({ kind: "local-result-confirmed" }) }) }),
   ]) });
   await finishMerge(f, approved);
+}, scenarioTimeout);
+
+/** start a review of the Errand's current head that has not returned */
+async function startReview(f: Fixture) {
+  const headSha = await f.git("rev-parse", "HEAD");
+  const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha } }), 0);
+  return prepareRead(f.review, { ...reviewRequest, launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] } }, "complete");
+}
+
+async function moveHead(f: Fixture) {
+  await f.git("mv", "retained.ts", "renamed.ts");
+  await f.git("commit", "-m", "Rename the separate contribution");
+  await f.git("push", "origin", "HEAD");
+  return f.git("rev-parse", "HEAD");
+}
+
+it("names a review already running at a head past the accepted stop", async () => {
+  const f = await errand(false);
+  const offer = readResult(await f.review(["stop", "--json"], { schemaVersion: 1, action: "offer" }), 0);
+  const stop = readResult(await f.review(["stop", "--json"], { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
+    judgment: { mode: "owner-accepted", covers: "The remaining review.", reason: "Proceed with the accepted change." } }), 0);
+  const headSha = await moveHead(f);
+  expect(await statusAt(f, headSha)).toMatchObject({ state: "review-required",
+    routedObligation: { acceptedStop: { kind: "ended", decisionKey: stop.payload.reference.key } } });
+  await startReview(f);
+  await checkAsks(f, headSha, { blockers: expect.arrayContaining([expect.objectContaining({ kind: "code-read-pending", headSha })]) }, true);
+  expect(await statusAt(f, headSha)).toMatchObject({ state: "blocked", nextAction: "stop", reason: "review-look-open",
+    routedObligation: { openLook: { kind: "code-read-pending", headSha } } });
+}, scenarioTimeout);
+
+it("asks for a new review once the head has moved past one still running, and leaves that one running", async () => {
+  const f = await errand(false);
+  await startReview(f);
+  const headSha = await moveHead(f), before = await f.operations();
+  const status = await statusAt(f, headSha);
+  expect(status, JSON.stringify(status)).toMatchObject({ state: "review-required" });
+  expect(status).not.toHaveProperty("routedObligation.openLook");
+  expect(await f.operations()).toEqual(before);
 }, scenarioTimeout);
 
 it.each([

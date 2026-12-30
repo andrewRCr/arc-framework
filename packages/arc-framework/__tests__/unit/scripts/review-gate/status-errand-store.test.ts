@@ -455,10 +455,4 @@ describe("an Errand's review step that is already open", () => {
     h.moveHead(priorHead);
     expect(await h.run()).toEqual({ state: "blocked", detail: expect.stringContaining("does not match the exact review head") });
   });
-
-  it("is a new review once the head has moved past one still running", async () => {
-    const h = await protectedFixture();
-    await look(h, priorHead, "running");
-    expect(await h.run()).toMatchObject({ state: "review-required", detail: "No standard review is recorded for this Errand head." });
-  });
 });

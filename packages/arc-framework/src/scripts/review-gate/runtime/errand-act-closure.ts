@@ -88,6 +88,7 @@ export async function errandReviewBranchAtHead(exec: GitExec, branch: string, re
  */
 export async function readOpenErrandLook(input: Invocation & {
   target: { headSha: string; headRef: string }; remote?: string; repositoryId: string; owner?: OwnerIdentity;
+  baseTipSha?: string;
 }): Promise<OpenCodeLook | undefined> {
   if (input.owner === undefined || !input.store.capabilities.stateOffBranch) return undefined;
   const { settings } = await readConfigSettings(input.cwd);
