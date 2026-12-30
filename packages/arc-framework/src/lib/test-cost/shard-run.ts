@@ -1,10 +1,12 @@
-/** Invoke Vitest's collecting list form to obtain effective CI E2E membership. */
+/** Invoke Vitest's collecting list form to obtain the E2E membership of the CI tier's own jobs. */
 
 import { readFile } from "node:fs/promises";
-import { relative, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 import { execa } from "execa";
 
+import { suitesLeftToOwnChecks } from "../local-vitest-runner.js";
+import { globPattern } from "../vitest-reach.js";
 import {
   parseWorkflowE2EShards,
   validateE2EShardMembership,
@@ -18,6 +20,8 @@ export interface E2EShardRunDependencies {
     options: { cwd: string; env: Readonly<Record<string, string | undefined>> },
   ) => Promise<{ stdout: string }>;
   readonly readWorkflow: (path: string) => Promise<string>;
+  /** package-relative globs of the E2E files that run in jobs of their own */
+  readonly readLeftOut: (packageRoot: string, env: Readonly<Record<string, string | undefined>>) => Promise<readonly string[]>;
 }
 
 export interface E2EShardRunInput {
@@ -39,12 +43,14 @@ export async function deriveEffectiveE2EShards(
   const env = { ...input.env, ARC_E2E_SKIP_BUILD: "1",
     ARC_TEST_DURATION_FILE: input.durationFile === undefined ? input.env["ARC_TEST_DURATION_FILE"] : resolve(input.durationFile) };
   const readMembership = async (selection: readonly string[]): Promise<string[]> => {
-    const result = await dependencies.execute(process.platform === "win32" ? "npx.cmd" : "npx",
-      ["vitest", ...selection, "--json"], { cwd: input.packageRoot, env });
+    const result = await dependencies.execute(process.execPath,
+      [join(input.packageRoot, "../../node_modules/vitest/vitest.mjs"), ...selection, "--json"], { cwd: input.packageRoot, env });
     return parseListedFiles(result.stdout, input.packageRoot);
   };
-  const whole = await readMembership(args);
-  const legs = await Promise.all(shards.map((shard) => readMembership([...args, `--shard=${shard}/${count}`])));
+  const leftOut = (await dependencies.readLeftOut(input.packageRoot, input.env)).map(globPattern);
+  const whole = (await readMembership(args)).filter((file) => !leftOut.some((pattern) => pattern.test(file)));
+  // vitest's list ignores exclusions for a project configured inline, so each shard is given the files to divide
+  const legs = await Promise.all(shards.map((shard) => readMembership([...args, ...whole, `--shard=${shard}/${count}`])));
   return validateE2EShardMembership(whole, legs);
 }
 
@@ -54,6 +60,7 @@ const DEFAULT_DEPENDENCIES: E2EShardRunDependencies = {
     return { stdout: result.stdout };
   },
   readWorkflow: async (path) => await readFile(path, "utf8"),
+  readLeftOut: async (packageRoot, env) => await suitesLeftToOwnChecks(packageRoot, "e2e", env),
 };
 
 function parseListedFiles(stdout: string, packageRoot: string): string[] {

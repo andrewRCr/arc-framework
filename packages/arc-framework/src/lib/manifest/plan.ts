@@ -9,7 +9,7 @@
  */
 
 import type { InstallResolution } from "../template/claims-resolution.js";
-import { hashContent } from "./hash.js";
+import { matchesRecordedHash, previousTextKey } from "./recorded-text.js";
 import { diffFileLists } from "./update-files.js";
 import type { Classification, FileEntry, Manifest } from "../types.js";
 
@@ -35,6 +35,8 @@ export interface PlannedMerge {
   classification: Classification;
   /** merge base from the pristine store or the verified copy of a file raised to Configurable. undefined triggers baseline recovery. */
   pristineContent: string | undefined;
+  /** the text the file's last change replaced, which is the base again once that change is undone */
+  previousContent?: string;
 }
 
 /** a scaffolded file to skip (adopter-owned, carried forward in manifest) */
@@ -71,12 +73,6 @@ export interface FileChangePlan {
 export function raisesOwnership(recordedClass: Classification, claimedClass: Classification): boolean {
   return (recordedClass === "Scaffolded" && claimedClass !== "Scaffolded")
     || (recordedClass === "Configurable" && claimedClass === "Framework");
-}
-
-function matchesRecordedHash(copy: string, recordedHash: string): boolean {
-  if (hashContent(copy) === recordedHash) return true;
-  const lfCopy = copy.replaceAll("\r\n", "\n");
-  return hashContent(lfCopy) === recordedHash || hashContent(lfCopy.replaceAll("\n", "\r\n")) === recordedHash;
 }
 
 function assessRaise(
@@ -117,7 +113,11 @@ function planKeptFile(
   }
 
   const takeoverBase = classification === "Configurable" ? verifiedCopy : undefined;
-  plan.merges.push({ outputPath, templateFile, classification, pristineContent: takeoverBase ?? pristineStore[outputPath] });
+  const previousContent = pristineStore[previousTextKey(outputPath)];
+  plan.merges.push({
+    outputPath, templateFile, classification, pristineContent: takeoverBase ?? pristineStore[outputPath],
+    ...previousContent === undefined ? {} : { previousContent },
+  });
 }
 
 /**
