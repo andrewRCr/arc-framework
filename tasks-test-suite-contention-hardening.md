@@ -721,35 +721,23 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           (O2).
 
     - `[ ]` **5.5.b Run the first derivation**
-        - _Note:_ `--write` refuses a checkout whose table differs from its head, so the settings and reviewed inputs
-          this derivation uses are committed before it runs, and its review covers that commit with the derivation's.
-        - The lifted run's hook bound, the lifted limit under which every lifted suite hook finished on each platform,
-          setups and teardowns alike (§ 1.5), goes into the table as a reviewed floor on each hook default, with the
-          settings and other reviewed inputs committed before the derivation runs (A13).
-        - Over `main`'s nights in the window, the branch-head dispatches (4.1), the head's dispatch (5.5.a) and the
-          lifted run (4.5), the last three by run ID. The window read goes into the notes. The lifted run's first read
-          names all 13 Windows archives 4.5 read, or the derivation stops, since its samples exist nowhere else.
-        - The session edits each row the script lists, and the diff names those edits. The session proposes each named
-          setting's default from the measurement, and the same diff's review settles them.
-        - Each group the script lists takes a recorded disposition in the diff: an edit at its call, or no edit with its
-          reason, as for a renamed or deleted case or a limit a test checks (A8).
-        - No interim class or `nestedRunLimit` remains: `call-limit.ts`'s callers name classes, and each mock of
-          `call-limit.js`, such as `execa-time-limits.test.ts`'s, moves with them, its short deadline still controlling
-          its test.
-        - The invocation names every run: `--run` for the four branch-head dispatches `50179838413`, `50407519430`,
-          `50551771228` and `50921587025` and for 5.5.a's dispatch, `--locating-run` that dispatch, and `--lifted
-          51613506052 --lift-cap 3600000`, with `main`'s nights from the table's `nights`; `51599563685` and
-          `51431944110` stay out. Before review, the recorded reading names all 13 lifted Windows archives once each
-          and every named run at its attempt (U1).
-        - Each listed group's disposition records its cases, passes per platform, old effective limit and chosen
-          class, and checks that the chosen limit covers every pass with the margin on every platform. A limit chosen
-          by platform sizes each arm from its own platforms' passes. The store conformance, delivery-position,
-          candidate-lineage and landing-review-matrix families are one read each (I1, M1, D1).
-        - The written table holds no interim class, its conflicts list is empty, and every pair is in order on every
-          platform. Settings that cannot meet this are refit and reviewed together, or go through the amendment gate;
-          no limit is lowered to make them fit (A1).
-        - The whole hook bound, and the tests that move with the interim form, are in the notes' § Task 5.5's audit
-          (A2, T1).
+        - The settings commit `ce28184e30` sets percentile 0.02, class ratio 1.5, margin 1.5, a 500 ms Linux floor,
+          ceiling share 0.6, five nights, near-limit share 0.8, re-derivation at 14 days and a five-night success run,
+          and the lifted run's hook bound as a 900,000 ms Windows floor on each project's hook default (A13). The
+          diff's review settles them.
+        - The derivation ran at `879fd79b4c` over `main`'s nights `52719776381` to `51927156129`, the four branch-head
+          dispatches, 5.5.a's `52632778017` as the locating run, and the lifted run `51613506052` at a 3,600,000 ms cap.
+          Its record names all 13 lifted Windows archives once and every run at attempt 1 (U1); the window read is in
+          the notes' § Task 5.5's audit, "5.5.b's first derivation".
+        - It writes 27 classes, factors 1, 1.33 and 1, the hook class `derived748183ms` and the project defaults, with
+          no conflict, no interim class and every pair in order (A1). `879fd79b4c` also fixes the source editor, which
+          gave an `it.for` case its class after the body.
+        - Every listed group has its disposition in the notes (A8, I1, M1, D1). Five cases of the delivery-position and
+          candidate-lineage families pass on Windows only in the lifted run and take the class that covers it at their
+          calls; every other case the head registers holds its passes times the margin on every platform.
+        - No interim class or `nestedRunLimit` remains. `call-limit.ts`'s callers name classes, the CI producer's limit
+          takes a name `execa-time-limits.test.ts`'s 2,000 ms mock replaces, and the tests that move with the interim
+          form are in the notes (A2, T1).
 
     - `[ ]` **5.5.c Route the derivation's suspects and too-slow cases**
         - Each suspected hang the derivation flags is routed as 4.6 routes the lifted run's (§ 10), and each case too
