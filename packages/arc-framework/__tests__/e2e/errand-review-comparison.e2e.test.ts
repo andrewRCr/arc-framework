@@ -714,6 +714,26 @@ it("defers a hosted fix read at a push with an open pull request and requires it
   });
 }, testTimeout);
 
+it("records a started review whose result named no target, once it is prepared again as the refusal says", async () => {
+  const fixture = await reviewedErrand(false, "clean", "delegated-agent", false);
+  const headSha = fixture.prior.target.headSha;
+  const sizing = JSON.parse((await fixture.invoke(["review", "changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: fixture.base, headSha } })).stdout);
+  const run = async (command: string, input: object) => JSON.parse((await fixture.invoke(["review", "local", command, "--json"], input)).stdout);
+  const { launch, ...request } = { ...localPrepareRequest(), launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] } };
+  const started = await run("prepare", { ...request, launch });
+  expect(started, JSON.stringify(started)).toMatchObject({ state: "ready" });
+  const result = { status: "complete", result: "clean", findings: [], applicabilityId: null, disclosure: evaluatorDisclosure(),
+    reviewRunId: "started-run", evaluatorIdentity: started.payload.request.evaluatorIdentity };
+  const attest = (extra: object) => run("attest", { schemaVersion: 1, ...continuation(started.payload), result: { ...result, ...extra } });
+  expect(await attest({})).toMatchObject({ error: { code: "invalid-input",
+    message: expect.stringMatching(/arc review local prepare again with the same request, leaving out its launch/u) } });
+  const again = await run("prepare", request);
+  expect(again, JSON.stringify(again)).toMatchObject({ state: "ready", payload: { operationId: started.payload.operationId } });
+  const targetId = /`targetId`[^`]*`(sha256:[0-9a-f]{64})`/u.exec(again.payload.reviewerPayload.reviewerInstructions)?.[1];
+  expect(await attest({ targetId })).toMatchObject({ state: "attested-current", payload: { receiptRecorded: true } });
+}, testTimeout);
+
 it("keeps a launched local failure blocking the push gate after an accepted stop", async () => {
   const fixture = await reviewedErrand(true, "terminal-failure");
   const headSha = fixture.prior.target.headSha;

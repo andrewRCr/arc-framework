@@ -160,12 +160,15 @@ function sameReceipt(recorded: ReviewReceiptV2, composed: ReturnType<typeof comp
   return composed.recordable && canonicalize(recorded) === canonicalize(composed.receipt);
 }
 
-/** require a new result to name the target its reviewer was given, from a run that no other review recorded */
+/**
+ * require a new result to name the target its reviewer was given, from a run not recorded for another of the same work
+ * item's reviews
+ */
 function assertResultOfReview(request: AttestRequest, state: LocalReviewState, recorded: readonly ReviewReceiptV2[]): void {
   const { targetId, reviewRunId } = request.result;
   if (targetId === undefined) throw new LocalAttestCommandError("invalid-input",
-    "The result does not name the target its reviewer was given. Run arc review local prepare again with the same request, give the "
-    + "reviewer the instructions it returns, and attest the result with the targetId they name.");
+    "The result does not name the target its reviewer was given. Run arc review local prepare again with the same request, leaving "
+    + "out its launch, give the reviewer the instructions it returns, and attest the result with the targetId they name.");
   if (recorded.some(receipt => receipt.reviewRunId === reviewRunId && receipt.requestId !== state.requestId)) {
     throw new LocalAttestCommandError("invalid-input", `Review run ${reviewRunId} is already recorded for another review. `
       + "Attest the result of a run made for this one, with a reviewRunId of its own.");
