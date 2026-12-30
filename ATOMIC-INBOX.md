@@ -4567,7 +4567,8 @@ file.
   `changeset.advisory_threshold_files`, joined `arc-config.yml`. For an older config, `arc update` adds them to its
   record of the installed text only (`ensureChangesetAdvisoryThresholds` in `commands/update.ts`). The file then looks
   as if the project had deleted them, so even an unedited one gets a conflict marker. The configs of July 23 and
-  August 4 each conflict once, edited or not. Nothing is lost, and a later install never reaches this step.
+  August 4 each conflict once, edited or not, and so does the config of the published 0.1.0. Nothing is lost, and a
+  later install never reaches this step.
 
 - _Approach:_ decide whether to limit that step to configs that already have the settings, or to remove it before the
   prerelease. Without it, both old configs update cleanly when unedited. Two tests in `update.test.ts` rely on it: the
