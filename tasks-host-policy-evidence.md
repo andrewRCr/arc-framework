@@ -270,12 +270,12 @@ base merge or a failed check, ahead of it.
 _Mode:_ `slice` through Phase 5 — closes on an Errand that is asked for once, after its base merge and its checks, and
 that then lands under that approval or says what holds it.
 
-### `[ ]` **4.1 The merge act makes the merge command's decision — D2, D4**
+### `[x]` **4.1 The merge act makes the merge command's decision — D2, D4**
 
 - _Goal:_ `arc review resolve` answers an Errand's merge act with `act-ready` only where `arc errand merge` would send
   the merge, and otherwise with what to do first.
 
-    - `[ ]` **4.1.a The three reads**
+    - `[x]` **4.1.a The three reads**
         - `resolveErrandActClosure` is now `resolveErrandPushAct` and `resolveErrandMergeAct`. The merge act reads the
           merge command's own final plan, review at that plan's base, the head's checks and the host, in
           `scripts/review-gate/runtime/errand-merge-act.ts`. `handlers/errand-merge-act.ts` passes the reads in.
@@ -283,7 +283,7 @@ that then lands under that approval or says what holds it.
         - What clears each of the host's reasons is said once, in `scripts/review-gate/host-clearing.ts`, for the
           checkpoint, the merge command and the act.
 
-    - `[ ]` **4.1.b `merge-not-ready`**
+    - `[x]` **4.1.b `merge-not-ready`**
         - One arm of the result schema for each next action, each with its own reasons and a continuation. `closure` is
           absent where the plan answered before review was read.
         - Where a required review is missing under the draft lock, `release` holds the command that lifts the lock, for
