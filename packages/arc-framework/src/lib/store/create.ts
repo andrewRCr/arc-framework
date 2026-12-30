@@ -91,6 +91,14 @@ async function selectRefPorts(ports: StorePorts): Promise<RefStorePorts | Tracke
   return refusal ?? composeRefStorePorts(ports);
 }
 
+/** read the name of the checkout's single state publisher */
+export async function readStorePublisher(ports: RefStorePorts): Promise<string | undefined> {
+  const [{ createRefBackendContext }, { readRefDesignation, statePublisher }] = await Promise.all([
+    import("./ref/context.js"), import("./ref/designation.js"),
+  ]);
+  return statePublisher(await readRefDesignation(createRefBackendContext(ports)))?.name;
+}
+
 /** Construct the dark ref backend without consulting any dependency. */
 export function createRefStore(ports: RefStorePorts): Store {
   return lazyStore(ports.checkoutRoot, { stateOffBranch: true, batchedReads: true }, () => import("./ref/backend.js")

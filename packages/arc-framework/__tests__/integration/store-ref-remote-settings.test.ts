@@ -392,10 +392,11 @@ it.each(["default", "separate"] as const)("refuses a second push designation wit
   const target = layout === "default" ? "other" : "origin";
   const other = layout === "default" ? "origin" : "backing";
   const result = await runStoreRemote(h.a.ports, { remote: target, role: "push" });
+  const move = `Run arc store migrate --to ${target} to move state and its designation.`;
+  const remedy = layout === "default" ? move
+    : `${move} If the backing repository is gone and ${target} holds the project's state, run arc store migrate --leave-source --to ${target}.`;
   expect(result).toMatchObject({ status: "refused", refusal: { code: "role-conflict", class: "recoverable",
-    condition: expect.stringContaining(other), remedy: { text: expect.stringContaining(`arc store migrate --to ${target}`) } } });
-  if (result.status !== "refused" || !("remedy" in result.refusal)) throw new Error("Role conflict missing");
-  expect(result.refusal.remedy.text).toContain(`arc store remote ${other} off`);
+    condition: `${other} is the configured state publisher.`, remedy: { text: remedy } } });
   expect((await h.a.exec("git", ["config", "--null", "--list", "--local"])).stdout).toBe(codeConfig);
   expect((await h.a.git(["config", "--null", "--list", "--local"])).stdout).toBe(storeConfig);
   expect((await runStoreRemote(h.a.ports, { remote: other, role: "off" })).status).toBe("ok");
@@ -424,9 +425,7 @@ it("names leaving a gone backing repository for a code remote that holds the pro
   const refused = await runStoreRemote(h.a.ports, { remote: "origin", role: "push" });
   expect(refused).toMatchObject({ status: "refused", refusal: { code: "role-conflict", condition: expect.stringContaining("backing"),
     remedy: { argv: ["arc", "store", "migrate", "--to", "origin"] } } });
-  for (const route of ["arc store migrate --leave-source --to origin", "arc store remote backing off"]) {
-    expect(refused).toMatchObject({ refusal: { remedy: { text: expect.stringContaining(route) } } });
-  }
+  expect(refused).toMatchObject({ refusal: { remedy: { text: "Run arc store migrate --to origin to move state and its designation. If the backing repository is gone and origin holds the project's state, run arc store migrate --leave-source --to origin." } } });
 });
 
 it.each([{ remote: "origin" }, { role: "push" as const }, { remote: "", role: "push" as const }])("refuses the incomplete or invalid setting %j as invalid input naming the remote command", async (input) => {
