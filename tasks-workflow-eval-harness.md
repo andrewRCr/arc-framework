@@ -915,7 +915,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
           ADR-056 names again first, and cite its edition.
         - Each states what was built, so anything the build settled another way is in it.
 
-    - `[ ]` **5.9.b Change the three passages of `strategy-procedure-evolution.md`**
+    - `[x]` **5.9.b Change the three passages of `strategy-procedure-evolution.md`**
         - Evals are now called the only instrument that tests judgment prose, and no type system. Principle 5 says that
           they run on demand and block nothing, and its heading follows. Principle 6 points to `workflow-eval-coverage`
           for evals across models.
