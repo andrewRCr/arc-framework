@@ -1,0 +1,98 @@
+findings:
+  - id: F1
+    title: "A sync can combine two valid documents into a record that ARC cannot read"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:241–251,325–333,932–934,964–987"
+    evidence: "merge-boundaries.mjs uses ../review-input/figures/rules.mjs to combine two 1,048,467-byte inputs into 1,048,760 bytes. In ../packages/arc-framework/src/lib/store/ref/, write-merge.ts:39–49 validates the merged size on a stale save. sync-records.ts:146–155 writes the combined blob directly, sync-checks.ts:17–33 only reports notices and sync-merge.ts:127–147 commits the result. content-read.ts:60–63 rejects a projected blob over 1 MiB. history-snapshots.ts:60–69,149–152 applies the byte check to history too."
+    rationale: "Two clones near the cap each append a different entry that fits locally. Keeping both can exceed the cap. A normal sync can leave the document and its history unreadable, with no specified way to reconcile the entries. Define the size check before installing the merged version, how to preserve both inputs and how to resume after reducing them. Test the crossing in both save and sync."
+    fails: "Design-audit failure modes, detailed-spec binding completeness and Engineering Standards, Recovery-complete refusals."
+
+  - id: F2
+    title: "Rebuilding the index on an older build leaves an ownerless file that a normal newer refresh skips"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:394–398,432–435,989–996"
+    evidence: "In ../packages/arc-framework/src/lib/store/projection/, materialization.ts:123,172–180 records unknown files as ownerless and withheld on a complete rebuild. adoption.ts:20–32 reports that hold again. refresh.ts:216–221 skips a non-record entry except a special incomplete-evidence hold, distinguished in materialization-file.ts:145–149. removal-files.ts:63–67 refuses retirement while the file remains."
+    rationale: "Follow D3.5 after a downgrade, delete the index, let the old build rebuild, then return to the new build with the file on disk. There is an index entry at the path, but no record binding. Even forcing the tip comparison cannot settle this hold. Specify safe rebinding of verifiably unchanged bytes and the copy-out, removal and reapply route for edits. Test this sequence, including a further change on another checkout."
+    fails: "Source-grounding propagation, design-audit fit and Engineering Standards, Recovery-complete refusals."
+
+  - id: F3
+    title: "The new list names can block review launch and hide an Errand's description"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:133–134,572–574,795–801"
+    evidence: "Under ../packages/arc-framework/src/, scripts/review-gate/runtime/review-launch-command.ts:125 calls review-launch-captures.ts:19, which substitutes a UID only for personal or project and throws on a refused inbound listing. lib/inbox/listing.ts calls resolveEntryList in lib/inbox/lists.ts:32–47 for both inbound lists and Errand descriptions. ../packages/arc-framework/arc/system/workflows/arc/generate-tasks.template.md:57–59 and ../packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:102–104 prescribe the same two-name exception."
+    rationale: "A unit named project-direction reaches review with an empty inbound list. The gate generates the reserved selector and stops on D5's refusal even if the caller identified the unit correctly. A full-mode Errand named personal-direction is likewise sent to the wrong list. Extend the UID rule to all work items and the callers that construct selectors, keep target filters as slugs, and test both collisions."
+    fails: "Artifact source-grounding propagation, detailed-spec binding completeness and design-audit fit."
+
+  - id: F4
+    title: "An entry cannot be moved out of an outcome by command when the last list is empty"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:170–181,556–563,580–584,593–600,610–612,1039–1040"
+    evidence: "D1.2 excludes No outcome from the outcomes, so it has no item ID. D5.2 accepts only an entry neighbor or an outcome. Only a new entry defaults to the last list. ../.arc/active/current/draft-goal-aware-direction.md:104,663–666 leaves placement for this specification to settle."
+    rationale: "With two entries under one outcome and none outside it, a session needs to detach one while leaving the other in place. No legal destination names the empty list. Removing the outcome moves both. Removing and adding the entry changes its ID and history. Define a command destination for the ungrouped position and verify a move into an empty list retains the item and its version."
+    fails: "Detailed-spec binding completeness and design-audit partial efficacy for command editing."
+
+  - id: F5
+    title: "A stale direction edit inherits a retry command that the specification expressly refuses"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:57–63,572–574,625–628,970"
+    evidence: "In ../packages/arc-framework/src/lib/inbox/, in-place.ts:62 and remove.ts:141,168–172 use named-entry.ts:22–30. On version mismatch left-entry.ts:31–34 tells the caller to reread with arc inbox followed by the list name. D5 rejects both direction names there. Only arc direction --personal reads the personal document."
+    rationale: "A second session edits the item between listing it and submitting an edit or a removal. Following the resulting remedy produces another refusal and a bare arc direction redirect would read the project document for a personal item. Bind rereads to the originating document, including a changed kept entry, and verify that the exact returned continuation permits a successful retry."
+    fails: "Source-grounding propagation and Engineering Standards, Recovery-complete refusals."
+
+  - id: F6
+    title: "Running work outside the order loses the draft's actionable flag"
+    severity: minor
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:500–503,519,539–552,760–766"
+    evidence: "../.arc/active/current/draft-goal-aware-direction.md:372–385 explicitly flags running work no entry names and requires a command for each flag. D4.3 lists those units but D4.6 has no matching flag, and D7.1 asks about flagged items only. The add offer at session start is for the unit being started."
+    rationale: "Work may already be running when the order is adopted or lose its last entry afterwards. One implementation can list it silently forever, another can flag it with an add action and bring it to housekeeping. Specify the flag, its remedy and its treatment in housekeeping for an existing project order."
+    fails: "Detailed-spec coherence and retention of the approved draft's behavior."
+
+  - id: F7
+    title: "A conflict drawn only in one checkout is invisible to the promised automatic-change guard"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:241–242,325–333,531–537,679–689,985–987"
+    evidence: "In ../packages/arc-framework/src/lib/store/projection/, checkout-merge.ts:47–54 produces a local drawing. write-back.ts:153–166,210–230 returns clashed before making a put, and checkout-drawing.ts:19–31 installs markers in that checkout. ../packages/arc-framework/src/lib/store/ref/sync-records.ts:51–65 files sync conflicts on the ref. D2.4 and D6.1 cover any unsettled conflict."
+    rationale: "An editor saves a stale buffer a second time and gets an entry conflict in the file. Before it is resolved, another checkout lands the named unit. A read of the stored document sees no local markers and can remove the entry. Define which conflicts the guard, status and session start can see, what happens to the pending edit and how to settle each kind. Test the landing between drawing and resolution."
+    fails: "Detailed-spec binding completeness, design-audit failure behavior and source-grounding of the conflict boundary."
+
+  - id: F8
+    title: "The checkout refresh budget omits the reads needed to draw new conflicts"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:382–390,924–928,1008–1010"
+    evidence: "In ../packages/arc-framework/src/lib/store/projection/, refresh.ts:104–116,221,281–282 reads the record and passes it to materialization-file.ts:76. record-render.ts:49–55,115–124 reads each conflict without a held marker separately. Cost allows these reads for status and session start, but budgets one record for a changed document at refresh."
+    rationale: "A sync brings several new entry conflicts to a checkout with a clean file. Rendering the file adds a read per new conflict before any status output. This cost grows with open conflicts, even with a fixed number of shipped units. Account for these reads or specify reuse of the conflict contents, and verify the refresh separately with zero and multiple conflicts."
+    fails: "Artifact source-grounding of the cost claim and Engineering Standards, Cost at scale."
+
+  - id: F9
+    title: "Refreshing a marked file still needs a rule for the two copies of one item's ID"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:325–333,382–390,982–988,997–998"
+    evidence: "Under ../packages/arc-framework/, src/lib/store/projection/refresh.ts:268–282 calls conflicted-refresh.ts:30–50. It merges by lines and installs a clean result in the file. __tests__/unit/store/projection/conflicted-refresh.test.ts:154–175 demonstrates why the marker sides contain the same ID twice. The path is separate from mergeCheckoutBase and is still present on origin/main."
+    rationale: "Leave one stored conflict open, then sync a change to an unrelated entry. Keeping the current refresh uses the line result D2.4 bans. Applying the entry merge directly to the marked file sees duplicate IDs. Specify how to isolate the markers and refresh the other entries, or how a held refresh resumes. Verify the second change and the original conflict both survive resolution."
+    fails: "Detailed-spec binding completeness and source-grounding propagation of the no-line-merge decision."
+
+  - id: F10
+    title: "A pasted duplicate can take the original item's ID before the whole-document conflict check"
+    severity: major
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:175–181,241–242,327–329,775–786"
+    evidence: "In ../packages/arc-framework/src/lib/store/, projection/write-back.ts:150–155,316–324 runs projection/write-back-ids.ts:18–37 first. It keeps the first occurrence and changes later copies. ../packages/arc-framework/__tests__/unit/store/projection/write-back-ids.test.ts:25–38 pins this behavior. ref/sync-records.ts:96–113,138–144 handles competing stored copies at a later boundary."
+    rationale: "Paste an entry above its original, change the pasted title and work, then save over a concurrent change. The normal file path can give the pasted work the original ID and history while assigning a new ID to the untouched original. D2.4 instead promises a whole-document conflict. Define the check before ID repair or expressly scope it to stored inputs, and test the duplicate-first save and recovery."
+    fails: "Detailed-spec coherence, behavioral grounding and design-audit fit for persistent item identity."
+
+  - id: F11
+    title: "The ADR instructions drop the exception for two copies making the same change"
+    severity: minor
+    locus: "../.arc/active/current/spec-goal-aware-direction.md:308–316,818–821,982–987"
+    evidence: "The ADR-059 brief says to mark the order unconfirmed when both copies changed it. D2.3 distinguishes identical changes. In merge-boundaries.mjs, the two copies make the same adjacent swap and ../review-input/figures/rules.mjs retains the date."
+    rationale: "Two people independently make the same reorder in their files. The ADR as summarized would require another confirmation where the algorithm accepts their agreement. Preserve the same-order exception in the decision record."
+    fails: "Detailed-spec coherence between the binding rule and its decision record."
+
+withstood:
+  - "The separate refs and checkout-specific tip comparisons serve concrete compatibility needs. In ../packages/arc-framework/src/lib/store/, registry.ts:175–176 reserves both families, ref/manifest-read.ts:53–63 rejects an unknown ref and commit-provenance.ts:62–68 parses removals as one set. The kept-entry restriction protects that boundary."
+  - "The position-based merge has a defensible proportionality case. The supplied two-move probes in ../review-input/figures/ reproduced 98.68% overall and all 155,480 separated cases. Short seed-13 whole-document, confirmation and chained runs found no loss or unmarked reversal under their checks. The generators use distinct new IDs and do not simulate the full file write path."
+  - "Under ../packages/arc-framework/src/lib/, work-unit/verbs/archive-store.ts:104–124 reads the lifecycle view after publication and session-init/store-worktree-selection.ts:20–30 obtains a listing even with no active unit. The revised closeout and session-start designs have the required existing reads."
+  - "The growing stale-base search windows were checked against origin/main. The clone lacks the ARC store, hand-kept order and mock, so the older-build trials, store timings and plan counts could not be reproduced."
+
+verdict: "Andrew, the specification is not yet complete enough for task generation. The design leaves material storage, conflict and recovery cases unsettled. Source-grounding scope artifact, runner independent, no session files loaded."
+
+Findings: 0 critical, 9 major, 2 minor
