@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Once the prerequisites land, check the spec and the task list against `main`, then run pass 3 of the list's review
+- **Next Action:** Once the prerequisites land, check the spec and list against `main`, then run review pass 3
 
-- **State at Handoff:** `6ce99ca2247bfcfb82f889d0f84d05fe050bfdd1`
+- **State at Handoff:** `c499e5c58bff1314a68f1c899e3b724899fd0783`
 - **Commit at Handoff:** `35d17768d74533e383ace1f0b49f7ec2ad1c8269`
 
 - **PR URL:** [none]
