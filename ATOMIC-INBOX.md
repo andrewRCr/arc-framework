@@ -5059,3 +5059,23 @@ People capturing work to the project inbox get two lint checks failing on lines 
   runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
+
+### `[ ]` **Find out whether `teardown.e2e.test.ts`'s Windows time-limit stop is an intermittent hang**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `5f3026c6`
+
+- _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
+  case limit in a run while its passes there fit that limit with the margin. Once `test-suite-contention-hardening`
+  lands, the Windows limit is 58,241 ms (`derived43790ms` times Windows' 1.33).
+- _Stops:_ at its limit in night `51927156129` (`full-portability-report-Windows-6-1`).
+- _Cases:_ each with the limit it stopped at, and its passes across the runs read:
+    - "arc teardown (CLI surface) refuses the husk sweep from inside a husk and names the outside continuation": 30 s; 9
+      Windows passes, 8.1 s to 15.1 s; Linux 2.0 s to 3.9 s, macOS 2.4 s to 5.8 s.
+- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
+  this capture.
+- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
+  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
+  runner and fix at its cause.
+- _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
+  2026-12-30.
