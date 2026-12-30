@@ -9,7 +9,7 @@
 ## Planning Continuity
 
 - **Readiness:** formalization-ready by the author's check, with the fixes of a fresh review's three passes, and of the
-  checks of the first two, folded. A check of the third pass's fixes has not come back.
+  checks of them, folded. The review stopped as an accepted risk: no complete pass came back without a major finding.
 - **Resolved:** which asks give the word; that a word binds its exact head and counts in one clone; what ends it and
   where it lives; the conditions and the merge's record; where the step's settings live; what the second step shares;
   the limits it states and what it does not keep; what precedes switching it on.
@@ -17,7 +17,7 @@
   where the word lives), and how an entry states its type is settled with that unit before this unit's spec is reviewed.
   Whether the second step takes this step's switch is that unit's to settle (§ The merge given ahead, what the second
   step shares).
-- **Next:** a check of the third pass's fixes, then create-spec.
+- **Next:** create-spec.
 
 ## Problem / Motivation
 
@@ -146,7 +146,7 @@ this unit has not landed when that work reaches the second step, the step moves 
 | Size within the project's limit                                    | `resolveChangeStats`, merge base to head      |
 | A code review settled at this head                                 | review's own answer                           |
 | Every required check passed, and at least one run and succeeded    | the host's rules and results at this head     |
-| No review the host requires missing                                | the host                                      |
+| The host's review verdict clear                                    | the host                                      |
 | No grant shown in the log                                          | the log                                       |
 | An overlap read, complete and clean                                | the overlap read                              |
 
@@ -173,17 +173,22 @@ this unit has not landed when that work reaches the second step, the step moves 
   fields this build knows, as a grant that a later build wrote is not; and where every ending a word lists is there. The
   repair is the store's own remedy, updating ARC, or bringing in the missing entries. The overlap read's fetch takes the
   same test. A condition in the table that fails for any other reason brings today's merge ask, with the condition
-  named. A review the host requires that is still missing is such a failure, so where a host requires a review a word
-  will seldom reach a merge. What the merge command refuses today keeps the step it gives today: a conflict, or a base
-  to merge in first, is resolved as now, and the commit that makes leaves the head with no word. A repository whose base
-  branch requires no check does not use this step: no word is offered there, and a word that reaches a merge there
-  brings the ask. Neither does a clone with a read source, alone or beside a publisher. The step is used only where a
-  clone fetches state from nowhere but its own publisher, since nothing a read source holds is reconciled into the log
-  it reads (`pullRemote`). That arrangement is standing, so it takes the ask and no halt. Each required check passes by
-  the host's own verdict, as at any merge today, which counts a skipped or neutral check as passed (`checkState`). At
-  least one of them must also have run and succeeded at this head, so that a machine's result stands where no person is
-  looking, and a change whose required checks were all skipped brings the ask. `merge-confirmation` adds one more
-  condition when it lands: no confirmation owed (`draft-merge-confirmation.md`).
+  named. The host's review is one: its condition passes only where the host's verdict is clear (`hostReviewStatus`), so
+  a required review still missing and a review that asks for changes both bring the ask. A word never releases the draft
+  lock, which the merge command releases only as it merges (`runErrandMerge`; ADR-031), so nothing the host starts at
+  that release arrives on a word. Its request for a required review is one such thing, and where a host requires a
+  review a word will seldom reach a merge. A required check that a project starts only once the request leaves draft is
+  another: its halt does not clear by waiting. The person then takes the word back, the merge no longer goes by a word
+  (what ends it, above), and today's merge ask comes and offers the release. What the merge command refuses today keeps
+  the step it gives today: a conflict, or a base to merge in first, is resolved as now, and the commit that makes leaves
+  the head with no word. A repository whose base branch requires no check does not use this step: no word is offered
+  there, and a word that reaches a merge there brings the ask. Neither does a clone with a read source, alone or beside
+  a publisher. The step is used only where a clone fetches state from nowhere but its own publisher, since nothing a
+  read source holds is reconciled into the log it reads (`pullRemote`). That arrangement is standing, so it takes the
+  ask and no halt. Each required check passes by the host's own verdict, as at any merge today, which counts a skipped
+  or neutral check as passed (`checkState`). At least one of them must also have run and succeeded at this head, so that
+  a machine's result stands where no person is looking, and a change whose required checks were all skipped brings the
+  ask. `merge-confirmation` adds one more condition when it lands: no confirmation owed (`draft-merge-confirmation.md`).
 - **The overlap read.** It passes only on positive evidence: for every other in-flight work item, at every tip this
   clone can see for it, a path read that loses nothing, all on one observation (`spec-autonomy-levels.md`, §
   Prerequisites and D3.9). It opens by fetching what it reads, since today's inventory is derived without a fetch
@@ -275,11 +280,11 @@ this unit has not landed when that work reaches the second step, the step moves 
   checks, which the merge ask does not catch today either.
 - **Before it is switched on,** the test § Success Signal names passes, the repairs to today's overlap read have landed
   (project inbox `eaf24b5e`), the build's cost test finds only the growth this draft accepts (cost, below), and review
-  stores a person's choice of another complete pass inside the ceiling as it does past it (`spec-autonomy-levels.md`, §
-  Prerequisites, a chosen complete pass stored inside the ceiling too), since without it a further pass chosen in the
-  answer that gives a word is no part of review's closure. The replay is rerun weekly as merges are added. The first
-  merge made this way also waits for a repair to how review records a result, which the project manager names when it
-  lands.
+  stores a person's choice of another complete pass inside the ceiling as it does past it (`settleHoldingPass`;
+  `spec-autonomy-levels.md`, § Prerequisites, a chosen complete pass stored inside the ceiling too; built as #1687),
+  since without it a further pass chosen in the answer that gives a word is no part of review's closure. The replay is
+  rerun weekly as merges are added. The first merge made this way also waits for a repair to how review records a
+  result, which the project manager names when it lands.
 - **Not built: one answer for a list of merges.** The project manager counts the first 30 merges where the word could
   have been given, with the reason for each that fell back to an ask. The list is built if at least a third fell back
   and they tend to wait in groups. Lost until then: each fallback takes its own ask, as today. The count reads merges
@@ -379,6 +384,8 @@ step is on.
 - which reader lists the change's paths, since `readChangedPaths` reads without rename or copy detection and
   `change-facts.ts` keeps both ends of a copy;
 - how the change-gate ask is composed, and how each ask that can give the word says what it covers;
+- a further review pass chosen in the answer that gives a word is stored before the word is written: with the approval
+  where the answer approves a fix, and by the command review names where every finding was declined (#1687);
 - how the merge command learns from the store that its fetch reconciled the log with the clone's publisher, or that the
   clone has neither a publisher nor a read source, and that no read source sits beside a publisher, which the store
   allows (`settingLayout`), since a pull reports success in other cases too (`consumePull`) and the store answers
