@@ -99,11 +99,13 @@ export interface TestSourceIndex {
   families(file: string): readonly string[];
 }
 
-// a call that registers nothing keeps its node, its callee's text taken only when a row names it
-type CallAt = LocatedCall | { readonly found: "node"; readonly call: ts.CallExpression };
+// a call that registers nothing keeps where its callee lies, its text taken only when a row names it
+type CallAt = LocatedCall | { readonly found: "callee"; readonly start: number; readonly end: number };
 
+// what a lookup reads in a file, kept in place of its syntax tree so the index holds no tree once built
 interface FileCalls {
-  readonly module: SourceModule;
+  readonly text: string;
+  readonly lineStarts: readonly number[];
   readonly at: ReadonlyMap<string, readonly CallAt[]>;
   readonly families: readonly string[];
 }
@@ -226,14 +228,14 @@ function callsAt(module: SourceModule, calls: readonly ts.CallExpression[], regi
   for (const call of calls) {
     const location = key(spotOf(module, runnerPosition(call)));
     if (!registered.has(`${module.path}:${location}`)) {
-      add(location, { found: "node", call });
+      add(location, { found: "callee", start: call.expression.getStart(module.source), end: call.expression.end });
     }
   }
   return at;
 }
 
-function calleeText(module: SourceModule, call: ts.CallExpression): string {
-  return call.expression.getText(module.source).replaceAll(/\s+/gu, " ");
+function calleeText(text: string, { start, end }: { readonly start: number; readonly end: number }): string {
+  return text.slice(start, end).replaceAll(/\s+/gu, " ");
 }
 
 // a helper the package declares that a test file calls to register its cases, such as a shared suite, names the
@@ -250,12 +252,11 @@ function families(module: SourceModule, found: readonly FoundRegistration[], mod
   });
 }
 
-function inside({ source }: SourceModule, { line, column }: TaskLocation): boolean {
-  const starts = source.getLineStarts();
-  const start = starts[line - 1];
+function inside({ text, lineStarts }: FileCalls, { line, column }: TaskLocation): boolean {
+  const start = lineStarts[line - 1];
   if (start === undefined || column < 1) return false;
-  const end = starts[line] ?? source.text.length;
-  return column <= source.text.slice(start, end).replace(/\r?\n$/u, "").length;
+  const end = lineStarts[line] ?? text.length;
+  return column <= text.slice(start, end).replace(/\r?\n$/u, "").length;
 }
 
 /** index the registrations of every module under a package's tests */
@@ -275,7 +276,8 @@ export function indexTestSources({ port, table, defaultExclude }: SourceIndexInp
     indexed.push({ module, declarations: found.declarations });
     const own = registrationsOf(module, found.registrations, indexing);
     registrations.push(...own);
-    files.set(path, { module, at: callsAt(module, found.calls, own), families: families(module, found.registrations, modules) });
+    files.set(path, { text: module.source.text, lineStarts: module.source.getLineStarts(),
+      at: callsAt(module, found.calls, own), families: families(module, found.registrations, modules) });
   }
   return {
     projects,
@@ -285,13 +287,13 @@ export function indexTestSources({ port, table, defaultExclude }: SourceIndexInp
     locate: (file, location) => {
       const entry = files.get(file);
       if (entry === undefined) return { found: "nothing", reason: "no-file" };
-      if (!inside(entry.module, location)) return { found: "nothing", reason: "outside-file" };
+      if (!inside(entry, location)) return { found: "nothing", reason: "outside-file" };
       const calls = entry.at.get(key(location)) ?? [];
       const registered = calls.filter(({ found }) => found === "registration");
       if (registered.length > 1) return { found: "nothing", reason: "ambiguous" };
       const [first] = registered.length === 1 ? registered : calls;
-      if (first?.found !== "node") return first ?? { found: "nothing", reason: "no-call" };
-      return { found: "call", callee: calleeText(entry.module, first.call) };
+      if (first?.found !== "callee") return first ?? { found: "nothing", reason: "no-call" };
+      return { found: "call", callee: calleeText(entry.text, first) };
     },
     families: file => files.get(file)?.families ?? [],
   };
