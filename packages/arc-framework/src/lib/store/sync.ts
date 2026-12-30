@@ -87,8 +87,20 @@ export const CarryOutcomeSchema = z.discriminatedUnion("status", [
 ]);
 /** A carried code ref's result. */
 export type CarryOutcome = z.infer<typeof CarryOutcomeSchema>;
+/** the publisher, its accepted address, and the tracked pointer when it differs */
+export const PushDestinationSchema = z.strictObject({
+  remote: z.string().min(1), address: z.string().min(1).optional(), backingPointer: z.string().min(1).optional(),
+});
+/** the destination selected by the state leg */
+export type PushDestination = z.infer<typeof PushDestinationSchema>;
+
+/** format the state publisher and the tracked pointer when both are reported */
+export function formatPushDestination({ remote, address, backingPointer }: PushDestination): string {
+  return `${remote}${address ? ` (${address})` : ""}${backingPointer ? `, with tracked backing repository ${backingPointer}` : ""}`;
+}
+
 /** Pulls remain ordered across every attempt of the publishing loop. */
-export const PushResultSchema = z.strictObject({ states, pulls: z.array(PullOutcomeSchema), publishes: z.array(PublishOutcomeSchema), carry: CarryOutcomeSchema.optional() });
+export const PushResultSchema = z.strictObject({ states, pulls: z.array(PullOutcomeSchema), publishes: z.array(PublishOutcomeSchema), destination: PushDestinationSchema.optional(), carry: CarryOutcomeSchema.optional() });
 /** Complete publishing result, including independent code-ref and family failures. */
 export type PushResult = z.infer<typeof PushResultSchema>;
 /** Backends without Git maintenance report null rather than fabricated measurements. */

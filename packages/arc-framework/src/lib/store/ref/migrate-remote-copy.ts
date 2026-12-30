@@ -11,7 +11,7 @@ import { pushRefs, type PushOutcome, type PushRefChange } from "../../git/push.j
 import { classifyPushOutcome } from "../../git/push-classification.js";
 import type { RefBackendContext } from "./context.js";
 import { readRefRepository } from "./repository.js";
-import { commitMigrationRegistry, requireMoveProject } from "./migrate-registry.js";
+import { commitMigrationRegistry, requireMoveProject, directPublicationRemedy } from "./migrate-registry.js";
 import { prepareRefCopy } from "./migrate-copy.js";
 import { fetchLayoutObjects, requireLayoutTransaction } from "./migrate-layout-build.js";
 import { clearMigrationRefs, fetchMigrationRemote } from "./migrate-remote-fetch.js";
@@ -58,7 +58,8 @@ async function copyRemoteRound(code: RefBackendContext, transports: MoveTranspor
     if (!trial) await releaseCopyJournal(code);
     return { recorded, report: carried ?? await readRemoteCopyReport(code), source: incoming, destination: held };
   }
-  await requireMoveProject(code, incoming.get(registryRef), source.name);
+  await requireMoveProject(code, incoming.get(registryRef), source.name,
+    !prior && incoming.size === 0 ? await directPublicationRemedy(code, transports, local) : undefined);
   await retainKnownCopyVersion(code, recorded, held);
   await code.migrateStep?.("remote.build");
   const prepared = await buildRemoteCopy(code, incoming, held);

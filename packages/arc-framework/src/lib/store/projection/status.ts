@@ -10,7 +10,7 @@ import { parseAsideFile } from "./aside.js";
 import { observeAsideCopy } from "./aside-copies.js";
 import { formatConflictToken } from "../../status/conflict-token.js";
 import { renderRemedyArgument } from "../../../scripts/integration/spine-refusal.js";
-import { projectionTripwires, formatProjectionTripwire, type ProjectionTripwire } from "./timings.js";
+import { projectionTripwires, type ProjectionTripwire } from "./timings.js";
 
 /** A projected file with outstanding state, omitting filesystem stats from the JSON view. */
 export interface ProjectionFileStatus {
@@ -137,7 +137,6 @@ function renderRecordedStatus(status: RecordedProjectionStatus): string[] {
   if (status.kind === "no-projection") return ["No projection is recorded in this checkout."];
   if (status.kind === "unusable") return [`Projection index is ${status.cause}.`, renderRemedy(status.remedy)];
   const lines = status.files.flatMap(renderFile);
-  lines.push(...(status.tripwires ?? []).map(formatProjectionTripwire));
   for (const copy of status.copies) lines.push(`aside copy ${copy.copy}${copy.withheld ? " (withheld)" : ""}`,
     copy.path === null ? "  Original path unavailable." : `  From ${copy.path}`);
   return lines;

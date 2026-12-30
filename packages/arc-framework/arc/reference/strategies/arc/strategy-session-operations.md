@@ -173,7 +173,7 @@ session-entry slot shapes are available through `arc schema get session-init-env
 | `pushability`, `releaseRouting` | Branch push pre-checks and resolved wrapper routes with their rationale.       |
 | `restateCandidates`             | Commits, closed tasks, and note changes for the handoff's restatement filter.  |
 | `pathSet`                       | Resolved paths, including the working-memory file and its checkout.            |
-| `recommendedSummaryLine`        | Branch reconciliation or unpushed-work guidance when applicable.               |
+| `recommendedSummaryLine`        | Reconcile or unpushed-work guidance. Sync's own also names where state went.   |
 
 The workflow uses `syncInterlock` to decide whether to invoke `arc sync`. The sync command owns the store
 exchange, branch policy, and each leg's result.

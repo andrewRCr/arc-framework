@@ -164,6 +164,19 @@ rewrite of unchanged historical bodies.
 - Disposition quality and reader independence require judgment. Static checks enforce status and numeric identity,
   while review must assess whether the decision record actually explains its subject.
 
+**Amendment (2026-12-29):** `lint:adr:numbers` also compares the records a change adds with those on every local and
+remote-tracking branch. Where a branch gives the same number to a record at another path, the path that sorts first keeps
+the number and the check refuses a change that adds the other, so one side renumbers. Which was committed first doesn't
+count, because Git's history can answer that differently on each branch. The same path on two branches is one record. A
+path that the other side's history has held is taken as another name of the same record, not a clash; a number freed in
+shared history and then reused can therefore pass on both branches until they merge.
+Without a base the comparison is left out, because nothing then says which records the change adds. Renumbering targets,
+and the next free number that `npm run -s lint:adr -- next` prints, lie above the numbers on every branch.
+
+The check reuses no earlier pass, since another branch can take a number at any time. It still reserves nothing: records
+that no fetched branch holds can collide, which the merged tree then shows. A branch holds its numbers until it is
+deleted.
+
 ---
 
 [adr-020]: adr-020-adopt-principle-anchored-scalable-core.md
