@@ -152,12 +152,12 @@ that then lands under that approval or says what holds it.
     - `RequiredCheckSchema` and `HostHoldFindingSchema` moved to modules of their own, which the wait's result needs.
     - Without the option, the wait's requests, results and printed commands are what they were.
 
-### `[ ]` **2.3 The checkpoint asks the host last — D2, D4, D6**
+### `[x]` **2.3 The checkpoint asks the host last — D2, D4, D6**
 
 - _Goal:_ A checkpoint handle exists only for a merge the host would accept, and every stop before it says what holds
   the merge and which command goes on.
 
-    - `[ ]` **2.3.a The host's place in the order**
+    - `[x]` **2.3.a The host's place in the order**
         - Outside a delivery the check gate is gone, and `evaluateReadyCheckpoint` asks the host directly before
           `createHandle`, through `scripts/integration/checkpoint-host-merge.ts`, with the check reading that
           `composeReady` took. A stop ARC can name itself is therefore never hidden by a running check.
@@ -165,13 +165,13 @@ that then lands under that approval or says what holds it.
           without a Candidate. A pull request that moved gives the stop a stale composition gives.
         - Where the branch requires no check, the pull request's own runs give the results they gave before.
 
-    - `[ ]` **2.3.b What each stop says**
+    - `[x]` **2.3.b What each stop says**
         - `host-rules-unmet`, `host-state-unrecognized`, `pull-request-draft` and `rebase-unavailable` are new blocked
           reasons, and `host-pending` also covers a host that has no answer yet. Each carries the verdict, the findings,
           what could not be read and the branch's other rules, and its text says what clears each one.
         - `merge-method-blocked` shows the resolver's own remedy outside a delivery.
 
-    - `[ ]` **2.3.c The ready evidence**
+    - `[x]` **2.3.c The ready evidence**
         - The check line says that the host allows the merge, with ARC's own reading as a note where it differs or is
           `unreported`. Only a line without a note counts as clean. A delivery's line is unchanged.
 
