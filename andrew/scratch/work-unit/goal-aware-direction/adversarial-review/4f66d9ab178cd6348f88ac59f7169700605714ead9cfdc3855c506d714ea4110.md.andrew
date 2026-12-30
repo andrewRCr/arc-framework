@@ -1,0 +1,50 @@
+findings:
+  - id: F1
+    title: Resolving a refreshed file can store an entry assembled by lines
+    severity: major
+    locus: ../.arc/active/current/spec-goal-aware-direction.md:246–248,327–332
+    evidence: "Under ../packages/arc-framework/src/lib/store/projection/, conflicted-refresh.ts:30–50 merges the entire marked file by lines. staging.ts:56–84 stamps the result with the current stored base. On the next save, base-selection.ts:49–54 and write-back.ts:147–169,210–218 accept the resolved text against that base. fold-boundaries.mjs demonstrates the unmarked combination using Git's line merge as a model."
+    rationale: "A checkout-only clash on entry A can leave a pending edit to entry B in the drawing. Another checkout then edits a different line of B. If the file still matches the drawing, the refresh can combine both edits to B without a marker. Resolving only A and saving persists a B assembled by lines, where D2.1 requires a conflict. Apply the no-line-merge rule to the later save of refreshed bytes outside the markers."
+    fails: "Closure of prior F9, behavioral grounding and new failure."
+
+  - id: F2
+    title: The conflict cost rule omits the history walk used for a marked file
+    severity: major
+    locus: ../.arc/active/current/spec-goal-aware-direction.md:938–970
+    evidence: "Under ../packages/arc-framework/src/lib/store/projection/, conflicted-refresh.ts:30–35 requests history to the indexed base before rendering. On origin/main, ../packages/arc-framework/src/lib/store/ref/history.ts:76–96 lists the full path history before bounding the snapshot reads. record-render.ts:49–65 skips separate reads for conflict records whose markers it already holds."
+    rationale: "A save leaves checkout-only markers and another checkout advances the direction tip. The next local projection refresh, including at arc status, walks the document's accumulated versions even with zero stored conflicts. The per-conflict charge misses that growth, and the three enumerated history costs omit this refresh path. Account for the history walk and for the conflict records the renderer actually reads."
+    fails: "Closure of prior F8, behavioral grounding and Engineering Standards Cost at scale."
+
+  - id: F3
+    title: The prescribed personal-direction continuations still select the project order
+    severity: major
+    locus: ../.arc/active/current/spec-goal-aware-direction.md:553–589,639–651,773–782
+    evidence: "D5 redirects both refused inbox selectors to bare arc direction. D5.4 requires --personal to read the personal document. D4.6 gives bare arc direction confirm after either document's unconfirmed flag, and D7.1 uses it for both documents. Inherited reread messages also cover missing arguments and gone entries in ../packages/arc-framework/src/handlers/entry.ts:116–130 and ../packages/arc-framework/src/lib/inbox/left-entry.ts:31–42."
+    rationale: "A person who follows the redirect after arc inbox personal-direction reads the project order. In housekeeping, a yes to the personal order can send its version to the project confirmation command. Specify the personal selector at both sites and verify the emitted continuation against the document it came from."
+    fails: "Closure of prior F5, propagation and completeness, and Engineering Standards Recovery-complete refusals."
+
+  - id: F4
+    title: Housekeeping can still omit the running-unit flag
+    severity: minor
+    locus: ../.arc/active/current/spec-goal-aware-direction.md:38,511–515,551–565,773–779
+    evidence: "D4.6 adds a flag about a design unit with no entry. D4.3 puts JSON flags on outcomes and entries and lists unmatched running units separately. D7.1 asks about each other flagged item, and Item means an entry or outcome. ../.arc/active/current/draft-goal-aware-direction.md:372–385 includes unlisted running work in the flags to act on."
+    rationale: "When a unit starts before anyone adds it to an existing project order, the text block shows its flag. A housekeeping workflow that iterates the specified item flags can still omit that unit from its ask. Carry the flag in the structured result and include it explicitly in the ask."
+    fails: "Closure of prior F6 and propagation to housekeeping."
+
+  - id: F5
+    title: The downgrade recovery gives no way to restore an unsaved first direction file
+    severity: major
+    locus: ../.arc/active/current/spec-goal-aware-direction.md:130–132,441–445,1007–1010
+    evidence: "D1.1 allows a first file before a record exists. Under ../packages/arc-framework/src/lib/store/projection/, materialization.ts:172–180 records an unknown file as ownerless and withheld, adoption.ts:23–39 reports the hold, and withheld.ts:14–25 releases it after deletion. The remedy in materialization-file.ts:162–169 describes reapplying edits once their record is projected. D3.5 promises to lay the document again."
+    rationale: "A user can have a stored project order and an unsaved first personal direction file when an older build rebuilds the index. On returning to the new build, copying out and deleting the withheld personal file leaves no personal record to lay. The remedy needs to say how to recreate and save the first file from the preserved copy. The generic return-to-newer-build test leaves both first-file recovery and release of a leftover file unverified."
+    fails: "Closure of prior F2, propagation to first-file adoption, and Engineering Standards Recovery-complete refusals."
+
+withstood:
+  - "For a document already in the store, startup releases an ownerless withheld entry after its file is deleted and before refresh. That gives D3.3's missing-index-entry rule a way to re-lay the current document. The clone has no refs/arc/*, so this path was traced and the older-build trials and store timings could not be rerun."
+  - "A checkout-only clash produces a pending drawing without a store put, while sync files stored conflicts on the ref. That supports the distinction in the automatic-change guard. A focused probe also confirmed that the existing ID repair helper keeps the first textual copy's ID and reassigns the later one."
+  - "Both entry commands define --under none as the end of the last list. The specified empty-list move test checks that the ID and version survive."
+  - "ADR-059 keeps the same-order exception. The supplied prototype retained confirmation when both copies made the same reorder among the entries the merge kept, including when only one copy removed another entry."
+
+verdict: "Andrew, the changes resolve some prior findings and leave material gaps in conflict handling, recovery, and cost accounting. Source-grounding scope fold, runner independent, no session files loaded."
+
+Findings: 0 critical, 4 major, 1 minor
