@@ -289,13 +289,13 @@ this unit has not landed when that work reaches the second step, the step moves 
   archive: a log archives with its Errand. The project's cost rule names the commands that must not do work that grows
   with finished Errands, and the build's test decides what a log adds to them. It seeds finished Errands that hold a
   log, for one set and for twice as many, and counts the objects read and the entries examined by each command the rule
-  names. Known today, each with its project inbox entry: a listing by kind (`listCapturedRecords`; `725e88ea`), the
-  reads that load the whole saved state (`captureRefViewState`; `f9354e0e`), and the archive read that examines every
-  entry of a quarter once for each of its folders (`archivedFolders`; `3f4ee1e2`). The step is not switched on, and no
-  log is written outside a test store, until the test finds one growth and no other: the file name and format entry that
-  each such Errand adds to listings and folder metadata those commands already read, each examined once. That is about
-  half of the 250 bytes `spec-autonomy-levels.md` D2.10 accepts for a granted Errand's grant and log, reached here by
-  Errands with no grant, and it is accepted on the same terms.
+  names. Known today, each with its capture: a listing by kind (`listCapturedRecords`; `725e88ea`), the reads that load
+  the whole saved state (`captureRefViewState`; `f9354e0e`), and the archive read that examines every entry of a quarter
+  once for each of its folders (`archivedFolders`; `3f4ee1e2`). The step is not switched on, and no log is written
+  outside a test store, until the test finds one growth and no other: the file name and format entry that each such
+  Errand adds to listings and folder metadata those commands already read, each examined once. That is about half of the
+  250 bytes `spec-autonomy-levels.md` D2.10 accepts for a granted Errand's grant and log, reached here by Errands with
+  no grant, and it is accepted on the same terms.
 
 ## The decision record
 
