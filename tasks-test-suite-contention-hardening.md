@@ -710,16 +710,15 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29
 
     - `[ ]` **5.5.a Locate every case at the head**
-        - After the branch's last base merge, a whole-suite `full-portability.yml` dispatch at the head gives each row
-          its location; its run ID goes into `notes-test-suite-contention-hardening.md`.
-        - § 15's count runs on this dispatch and goes into the notes' § Amendment A3 before 5.5.b; a cause it finds is
-          handled as 5.6 sets out.
-        - This dispatch is the first derivation's locating run (§ 8.5, A8): a row it leaves unlocated is listed, not
-          located.
-        - Before 5.5.b, every reviewed reference in the table resolves to one declaration on this dispatch's rows and
-          at its head. The settings commit before 5.5.b changes no test source, and a § 15 remedy that changes one
-          takes a fresh locating dispatch (O2).
-        - § 15's count follows the procedure in the notes' § Task 5.5's audit (U2).
+        - The locating run is `52632778017`, a whole-suite `full-portability.yml` dispatch at `c538e6679b`, after the
+          base merge `add563b3c9` and 5.R5. Its 138,309 rows map to their declarations at that head, and the 5,897 it
+          leaves listed are nearly all in the families 5.5.b reads as one each (`notes-test-suite-contention-hardening.md`
+          § Task 5.5's audit).
+        - § 15's count, by the notes' procedure (U2), is in the notes' § Amendment A3: 148 Windows and 4 macOS case
+          cuts, none followed by a case that fails with another error, so no cause reaches § 15's remedies.
+        - Every reviewed reference resolves to one declaration on the run's rows and at its head: all twelve sides of
+          the six pairs. Test source stays as dispatched until 5.5.b's derivation; the settings commit changes none
+          (O2).
 
     - `[ ]` **5.5.b Run the first derivation**
         - _Note:_ `--write` refuses a checkout whose table differs from its head, so the settings and reviewed inputs
