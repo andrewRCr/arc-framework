@@ -1,0 +1,53 @@
+findings:
+  - title: A former publisher can still hold an ending after the draft treats the local log as whole
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:178–209, Halts and asks and The overlap read
+    evidence: |
+      `settingLayout` in packages/arc-framework/src/lib/store/ref/remote-setting.ts:101–111 allows a code remote's role to change. `resolveFirstDesignation` in packages/arc-framework/src/lib/store/ref/designation-first.ts:32–45 reports `no-remote` when there is no publisher, including with a designated read source. The probe in review-probes/fold-behavior.mjs observed `no-remote` and a successful read-source fetch with zero writable reconciliations. The publisher-only merge is in packages/arc-framework/src/lib/store/ref/pull.ts:104–130. The overlap inventory likewise starts from the selected store, whose ordinary listing reads the writable namespace. See packages/arc-framework/src/lib/git/in-flight-store.ts:38–49 and packages/arc-framework/src/lib/store/ref/read.ts:208–218.
+    rationale: |
+      A clone can retain a word after switching its publisher to `read` or `off`. An ending published there before the merge can then be absent from the writable log indefinitely. The draft leaves it open whether `no-remote` qualifies that clone for the local-only exception. Applying the same test to overlap leaves it open whether work visible in the read-source namespace must be inventoried.
+    fails: F2 closure, behavioral grounding, and propagation across store arrangements.
+
+  - title: Discarding a log conflict can restore eligibility after a foreign ending was received
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:92–103, 125–130, and 183–189
+    evidence: |
+      The entry ID draw checks only locally used IDs in packages/arc-framework/src/lib/store/concurrency/stamp.ts:74–87. An ordinary sync prefers the published side in packages/arc-framework/src/lib/store/ref/sync-records.ts:50–55. In review-probes/fold-behavior.mjs, `chooseEntries` retained A's published word and filed the same-ID ending from B as a conflict. `runRefConflict` then discarded only the conflict record, leaving the selected log intact. See packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:31–53 and packages/arc-framework/src/lib/store/ref/conflict-command.ts:11–21.
+    rationale: |
+      A stale clone can log an ending before its ask, then pull and lose that ending to a collision with a published word. After ordinary conflict discard, the issuing clone can read a reconciled, conflict-free log containing only its own entries. The word passes the stated predicate even though the other clone showed an ask. The new halt protects the open conflict, but the stated recovery leaves the original failure reachable.
+    fails: F3 closure and propagation through recovery, with consequences for F1.
+
+  - title: A credited code bar can survive with review switched off
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:164–177, Review's own answer
+    evidence: |
+      `readComparisonClosure` still compares standing evidence for a merge with no configured sources. `readCreditedCodeBar` can return a complete producer from that comparison, and `owedPassBlockers` suppresses the successor-pass blocker when sources are empty. See packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:389–398 and 432–499. The focused probe in review-probes/fold-behavior.mjs used the archived #1678 review chain at the comparison seam and retained its code bar with review off. A test variant with a verified major under the stored `full-final` terms produced one owed-pass blocker with review enabled and zero with it off. review-inputs/spec-autonomy-levels.md:1025–1033 expressly allows a retained credited look while forbidding release when review is off.
+    rationale: |
+      A merge can meet the stated positive predicate of a code bar, no blockers and settled responses while the same paragraph requires an ask because review is off. The code bar resolves which pass supplies coverage. It does not establish that review is enabled or that the pass's terms were enforced.
+    fails: F5 behavioral grounding and new failure in the admission predicate.
+
+  - title: Queue approval leaves its path policy both shared and open
+    severity: major
+    locus: .arc/active/current/draft-errand-merge-release.md:17–20 and 211–230
+    evidence: |
+      The draft requires the queue step to compare the path and size settings with the confirmation, then defers whether that step takes the first step's settings. The first step now defines its activation settings as both the switch and the explicit path list. review-inputs/spec-autonomy-levels.md D2.2 and D3.11 require path and size comparison, while D2.3 describes grant suspension and clone binding. The source settings reader fills absent keys from defaults and separately records which keys were absent. See packages/arc-framework/src/lib/config/status-reader.ts:122–148.
+    rationale: |
+      For a project that permits queue grants and has never chosen a path list, one implementation can treat absence as an effective policy to show and compare. Another can require an explicit list as a shared prerequisite. The first-step repair resolves this case for individual words, but its propagation leaves the queue step's existing comparison rule and its open activation decision overlapping.
+    fails: F6 propagation and completeness at the second-step boundary.
+
+  - title: The cited clone ID is scoped to a configured identity within the clone
+    severity: minor
+    locus: .arc/active/current/draft-errand-merge-release.md:99–102 and 242–256
+    evidence: |
+      `machineIdPath` includes the identity under the common Git directory, and `getOrCreateMachineId` uses that path. The production actor caller supplies the configured identity. See packages/arc-framework/src/lib/store/machine-id.ts:21–34 and packages/arc-framework/src/lib/store/default-ports.ts:43–48. The focused probe in review-probes/fold-behavior.mjs returned distinct IDs for two identities in one common directory.
+    rationale: |
+      Using the named primitive binds a word to a clone and identity. Linked worktrees share the ID when they use the same identity. The draft states the boundary and the withdrawal remedy in terms of the clone alone, so returning to that clone under another identity need not recover the writer's ID.
+    fails: F1 behavioral grounding of the clone binding and withdrawal instruction.
+
+withstood:
+  - An ordinary synchronized history containing a distinct foreign ending no longer admits a renewed word. The draft explicitly accepts the same-clone case where a second session recorded its question before the later word's ask and still awaits an answer.
+  - The required-check rule now distinguishes host-green from successful execution. The probe confirmed that the existing check projection maps success, skipped and neutral to green, so the additional requirement changes the all-skipped result as intended.
+  - The close now records the landing independently of the admissions. The store routes a late live write into retained history and refreshes the eligible archive folder, which supports reading a late admission beside a single existing close.
+  - The first step explicitly distinguishes an absent path list from an empty one. The starting size names its tactical disposition, and the reviewed implementation deferrals leave the governing decisions in the draft.
+
+verdict: "Andrew, the fixes do not all hold at fold scope. Runner independent. No session files loaded. The raw replay was unavailable, and the retained writer census covered 258 of the stated 262 Errands."
