@@ -1,9 +1,12 @@
 /**
  * the merge approval asked again, as each merge command's result carries it.
  *
- * an approval binds the head, the target, the merge method and its policy fingerprint. a merge result counts one ask
- * where it requires a new merge ask because one of those no longer binds what would land, and zero where it lands,
- * replays or retries under the approval. a base move alone changes none of the four, so it counts zero, unless the
+ * an approval binds the head, the target and the merge method. a design unit's also binds the unit's record, with the
+ * lifecycle it shows, and the settlement its checkpoint saved; a delivery's ends on those too, without counting them. a
+ * delivery's, and an Errand's, also binds the policy fingerprint its method was resolved under. a merge result counts one
+ * ask where it requires a new merge ask because one of those no longer binds what would land, and zero where it lands,
+ * replays or retries under the approval. outside a delivery, a lock that could not be put back counts zero whatever it
+ * followed, since the next attempt compares again. a base move alone changes none of them, so it counts zero, unless the
  * refusal it causes can only be remedied by a reconcile that lands a new head. the identity names the approval and
  * whether it was asked again, so every result that asks it again is one count.
  *
@@ -11,12 +14,13 @@
  */
 import { z } from "zod";
 import { landingMeasureFrame, landingMeasureIdentity } from "../../lib/landing-measure.js";
+import { lockRefusalChange } from "../review-gate/merge-lock-refusal.js";
 import { MergeMethodResolveResultSchema, type MergeMethodResolveResult } from "../review-gate/merge-method.js";
 
 const MEASURE = "merge-approval-asked-again";
 const EVENT = "approved binding compared at the merge";
 
-export const ApprovalBindingMemberSchema = z.enum(["head", "target", "method", "policy"]);
+export const ApprovalBindingMemberSchema = z.enum(["head", "target", "method", "policy", "record", "settlement"]);
 export type ApprovalBindingMember = z.infer<typeof ApprovalBindingMemberSchema>;
 
 /** the count's schema for one merge command */
@@ -50,13 +54,14 @@ export function targetChanges(approved: Target, observed: Target | null | undefi
 /**
  * the binding members a resolved merge method moved, or null where the method could not be resolved
  *
- * @param approved - the method and policy the approval bound, with the repository and stack position resolved for it
+ * @param approved - the method the approval bound, with the repository and stack position resolved for it, and the policy
+ *   fingerprint where the approval binds that too
  * @param observed - the method resolved at the merge
  */
-export function methodChanges(approved: { method: string; policyFingerprint: string; repository?: string | null;
+export function methodChanges(approved: { method: string; policyFingerprint?: string; repository?: string | null;
   stackPosition?: string }, observed: MergeMethodResolveResult): ApprovalBindingMember[] | null {
   if (observed.state !== "validated") return null;
-  const policyMoved = observed.policyFingerprint !== approved.policyFingerprint
+  const policyMoved = (approved.policyFingerprint !== undefined && observed.policyFingerprint !== approved.policyFingerprint)
     || (approved.repository != null && observed.repository?.toLowerCase() !== approved.repository.toLowerCase())
     || (approved.stackPosition !== undefined && observed.stackPosition !== approved.stackPosition);
   return [...(observed.method === approved.method ? [] : ["method" as const]), ...(policyMoved ? ["policy" as const] : [])];
@@ -108,13 +113,33 @@ function headMismatchChanges(approved: Target | null, observed: Target | null,
 }
 
 /** the method and policy a design unit's merge-method refusal names, or why they cannot be compared */
-function integrationMethodChanges(payload: Record<string, unknown>): ApprovalBindingMember[] | { unavailable: string } {
+function integrationMethodChanges(payload: Record<string, unknown>, outsideDelivery: boolean): ApprovalBindingMember[] | { unavailable: string } {
   const approved = z.object({ method: z.string(), policyFingerprint: z.string(), repository: z.string().nullable(),
     stackPosition: z.string() }).safeParse(payload.approvedMergeMethod);
   const observed = MergeMethodResolveResultSchema.safeParse(payload.mergeMethod);
-  const changed = approved.success && observed.success ? methodChanges(approved.data, observed.data) : null;
+  if (outsideDelivery && observed.success && observed.data.state === "blocked" && forbidsMethod(observed.data)) return ["method"];
+  const changed = approved.success && observed.success ? methodChanges(outsideDelivery
+    ? { ...approved.data, policyFingerprint: undefined } : approved.data, observed.data) : null;
   return changed ?? { unavailable: "The merge method could not be resolved, so whether it moved is unknown." };
 }
+
+/** whether the branch answered that the approved method cannot be used, rather than leaving its rules unread */
+export function forbidsMethod({ reason }: Extract<MergeMethodResolveResult, { state: "blocked" }>): boolean {
+  return reason === "method-disallowed" || reason === "merge-queue";
+}
+
+const LockRefusalSchema = z.object({ diagnostics: z.array(z.object({ code: z.string(), message: z.string() })) });
+
+/** what a refused release shows has changed */
+function lockChanges(payload: Record<string, unknown>): ApprovalBindingMember[] {
+  const change = lockRefusalChange(LockRefusalSchema.safeParse(payload.release).data?.diagnostics);
+  return change === null ? [] : [change];
+}
+
+/** the members only an approval outside a delivery is counted by, for each refusal that names one */
+const OWN_MEMBERS: ReadonlyMap<unknown, ApprovalBindingMember> = new Map([
+  ["record-moved", "record"], ["lifecycle-moved", "record"], ["settlement-invalidated", "settlement"],
+]);
 
 /** the refusals remedied only by a reconcile or a fix, either of which lands a head the approval does not name */
 const HEAD_MUST_CHANGE: ReadonlySet<unknown> = new Set(["head-moved", "checks-failed", "drift-reconcile",
@@ -127,25 +152,37 @@ interface IntegrationMergeOutcome {
   payload?: unknown;
 }
 
+/** what a design unit's merge result shows has changed, or why that cannot be told */
+function integrationChanges(reason: unknown, { coordinates }: IntegrationMergeOutcome, payload: Record<string, unknown>,
+  outsideDelivery: boolean): readonly ApprovalBindingMember[] | { unavailable: string } {
+  if (HEAD_MUST_CHANGE.has(reason)) return ["head"];
+  const own = outsideDelivery ? OWN_MEMBERS.get(reason) : undefined;
+  if (own !== undefined) return [own];
+  switch (reason) {
+    case "checkpoint-missing":
+      return { unavailable: "The approved checkpoint's composition is unavailable, so its binding cannot be compared." };
+    case "head-mismatch": return headMismatchChanges(coordinates?.approvedTarget ?? null, coordinates?.observedTarget ?? null, payload);
+    case "merge-method-moved": return integrationMethodChanges(payload, outsideDelivery);
+    case "release-blocked": return outsideDelivery ? lockChanges(payload) : [];
+    default: return [];
+  }
+}
+
 /**
  * the count a design unit's merge result carries, read from the invalidation it names
  *
- * @param checkpointHandle - the approved checkpoint, which binds the head, target, method and policy
- * @param result - the merge result; a refusal that could not restore the lock still names the invalidation it followed
+ * @param checkpointHandle - the approved checkpoint, which binds what the approval covers
+ * @param result - the merge result; a delivery's refusal that could not restore the lock still names the invalidation it
+ *   followed
+ * @param outsideDelivery - whether the checkpoint is a design unit's outside a delivery, which the result does not say
  */
-export function integrationApprovalAskedAgain(checkpointHandle: string, result: IntegrationMergeOutcome) {
+export function integrationApprovalAskedAgain(checkpointHandle: string, result: IntegrationMergeOutcome, outsideDelivery: boolean) {
   const payload = (typeof result.payload === "object" && result.payload !== null ? result.payload : {}) as Record<string, unknown>;
   // a failed check that did not end the approval can pass on a rerun at the same head
   const kept = result.reason === "checks-failed" ? undefined : result.reason;
-  const reason = result.state === "invalidated" ? result.reason : payload.invalidationReason ?? kept;
-  const approved = result.coordinates?.approvedTarget ?? null;
-  const changed = reason === "checkpoint-missing"
-    ? { unavailable: "The approved checkpoint's composition is unavailable, so its binding cannot be compared." }
-    : HEAD_MUST_CHANGE.has(reason) ? ["head" as const]
-      : reason === "head-mismatch" ? headMismatchChanges(approved, result.coordinates?.observedTarget ?? null, payload)
-        : reason === "merge-method-moved" ? integrationMethodChanges(payload)
-          : [];
-  return approvalAskedAgain(INTEGRATE_MERGE_PRODUCER, { checkpointHandle }, changed);
+  const followed = outsideDelivery ? undefined : payload.invalidationReason;
+  const reason = result.state === "invalidated" ? result.reason : followed ?? kept;
+  return approvalAskedAgain(INTEGRATE_MERGE_PRODUCER, { checkpointHandle }, integrationChanges(reason, result, payload, outsideDelivery));
 }
 
 /** what names an Errand's approved merge request: its generation, target and merge method */

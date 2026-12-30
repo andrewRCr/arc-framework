@@ -142,9 +142,17 @@ const print = value => console.log(JSON.stringify(value));
 if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
 else if (command === "pr ready") {
   const ready = !args.includes("--undo");
+  if (!ready && state("refuse-hold") !== "") {
+    console.error("gh: The lock was refused (HTTP 502)");
+    process.exit(1);
+  }
   fs.writeFileSync(stateFile("draft"), ready ? "" : "true");
   // what else happens on the pull request as it is marked ready, one file for each thing it changes
   if (ready) for (const [name, value] of Object.entries(JSON.parse(state("on-ready") || "{}"))) fs.writeFileSync(stateFile(name), value);
+}
+else if (command === "pr list" && state("refuse-list") !== "") {
+  console.error("gh: The pull request list timed out (HTTP 502)");
+  process.exitCode = 1;
 }
 else if (command === "pr list") {
   const flag = name => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
@@ -636,11 +644,13 @@ describe("the window between a minted handle and the merge that consumes it", ()
     const handle = await mintHandle(fixture);
     const merged = await runMerge(fixture, handle, restricted);
     expect(merged).toMatchObject({ state: "invalidated", reason: "merge-method-moved",
-      payload: { mergeMethod: { reason: "method-disallowed" } },
+      payload: { mergeMethod: { reason: "method-disallowed" } }, approvalAskedAgain: { value: 1, changed: ["method"] },
       remedy: { argv: ["arc", "review", "merge-method", "resolve", "--base", "main"] } });
     const mergeRetry = (merged["remedy"] as { argv: string[] }).argv;
     const retried = await runArc(mergeRetry.slice(1), repository, { env: restricted });
     expect(JSON.parse(retried.stdout), retried.stderr).toMatchObject({ state: "blocked", reason: "method-disallowed" });
+    // the approval ended for that attempt, and binds again once the branch allows its method
+    expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged", approvalAskedAgain: { value: 0 } });
   }, 60_000);
 
   it.runIf(onStore())("asks for the base deletion at the approved head and keeps its handle", async () => {
@@ -817,6 +827,65 @@ describe("the host's own answer after the approval", () => {
       approvalAskedAgain: { value: 1, changed: ["target"] } });
     expect(await hostState(fixture, "draft")).toBe("true");
     expect(await hostState(fixture, "merged-sha")).toBe("");
+  }, 60_000);
+});
+
+describe("what an approval outlives", () => {
+  const arrange = (fixture: LandingFixture, file: string, value: string) => writeFile(join(fixture.repository, ".arc-fixture", file), value);
+  const drafted = (fixture: LandingFixture) => readFile(join(fixture.repository, ".arc-fixture", "draft"), "utf8");
+
+  it("a base that could not be read", async () => {
+    const fixture = await publishedAtLanding();
+    const handle = await mintHandle(fixture);
+    const shimDir = await mkdtemp(join(tmpdir(), "arc-integrate-shim-"));
+    cleanups.push(shimDir);
+    const shim = await writeUnavailableBaseReadShim({ dir: shimDir });
+    const failed = await runMerge(fixture, handle, { ...fixture.env, PATH: [shimDir, fixture.env.PATH].join(delimiter), [shim.armVariable]: "1" });
+    expect(failed, JSON.stringify(failed)).toMatchObject({ state: "blocked", nextAction: "retry", reason: "operation-failed",
+      detail: expect.stringContaining("base movement could not be established"), payload: { checkpointHandle: handle },
+      remedy: { argv: ["arc", "integrate", "merge", WORK_UNIT, "--checkpoint", handle] }, approvalAskedAgain: { value: 0 } });
+    expect(await takeContinuation(fixture, failed)).toMatchObject({ state: "merged" });
+  }, 60_000);
+
+  it.each([
+    { name: "a lock the host would not put back", file: "refuse-hold" },
+    { name: "a lock left off because the read before it failed", file: "refuse-list" },
+  ])("$name, once the printed lock command has run", async ({ file }) => {
+    const fixture = await publishedAtLanding({ mergeLock: "draft" });
+    const { repository, env } = fixture;
+    await arrange(fixture, "draft", "true");
+    const handle = await mintHandle(fixture);
+    const head = await git(repository, ["rev-parse", "HEAD"]);
+    await arrange(fixture, "on-ready", JSON.stringify({ "merge-state": "blocked", "review-decision": "REVIEW_REQUIRED", [file]: "yes" }));
+
+    const leftOff = await runMerge(fixture, handle);
+    expect(leftOff, JSON.stringify(leftOff)).toMatchObject({ state: "blocked", nextAction: "retry", reason: "relock-failed",
+      detail: expect.stringMatching(/^The pull request may still be unlocked\..*A review is required\./u), approvalAskedAgain: { value: 0 },
+      remedy: { argv: ["arc", "merge", "lock", "hold", "-"], stdin: { target: { repository: REPOSITORY, pullRequest: PULL_REQUEST, headSha: head } },
+        text: expect.stringContaining(`Then run \`arc integrate merge ${WORK_UNIT} --checkpoint ${handle}\``) } });
+    expect(await drafted(fixture)).toBe("");
+
+    for (const cleared of ["merge-state", "review-decision", "on-ready", file]) await arrange(fixture, cleared, "");
+    const { argv, stdin } = leftOff["remedy"] as { argv: string[]; stdin: unknown };
+    const held = await runArcWithStdin(argv.slice(1), repository, `${JSON.stringify(stdin)}\n`, { env });
+    expect(JSON.parse(held.stdout), held.stderr).toMatchObject({ state: "held" });
+    expect(await drafted(fixture)).toBe("true");
+    expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged", approvalAskedAgain: { value: 0 } });
+  }, 60_000);
+
+  it.runIf(onStore())("an edit to the design unit's record that is taken back", async () => {
+    const fixture = await publishedAtLanding();
+    const handle = await mintHandle(fixture);
+    const setPriority = async (priority: string) => {
+      const run = await runArc(["set-priority", priority, WORK_UNIT], fixture.repository, { env: fixture.env });
+      expect(run.exitCode, run.stdout + run.stderr).toBe(0);
+    };
+    await setPriority("P1");
+    const ended = await runMerge(fixture, handle);
+    expect(ended, JSON.stringify(ended)).toMatchObject({ state: "invalidated", nextAction: "checkpoint", reason: "record-moved",
+      approvalAskedAgain: { value: 1, changed: ["record"] }, remedy: { argv: ["arc", "integrate", "checkpoint", WORK_UNIT] } });
+    await setPriority("P2");
+    expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged", approvalAskedAgain: { value: 0 } });
   }, 60_000);
 });
 

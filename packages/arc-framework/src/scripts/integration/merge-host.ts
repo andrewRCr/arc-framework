@@ -50,11 +50,13 @@ const AWAITED = {
     correction: "Retry the same checkpoint after host evidence is available" },
 } as const;
 
-function resultFrame({ workUnit }: IntegrationMergeRequest) {
+/** what every result of the merge command opens with */
+export function resultFrame({ workUnit }: IntegrationMergeRequest) {
   return { schemaVersion: 1, mode: "integrate-merge", workUnit } as const;
 }
 
-function sendAgainArgv({ workUnit, checkpointHandle }: IntegrationMergeRequest): string[] {
+/** the merge command on the same checkpoint */
+export function sendAgainArgv({ workUnit, checkpointHandle }: IntegrationMergeRequest): string[] {
   return ["arc", "integrate", "merge", workUnit, "--checkpoint", checkpointHandle];
 }
 

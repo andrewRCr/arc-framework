@@ -1,34 +1,19 @@
 /** an approved merge asks the host last: before the draft lock is lifted, after it, and once more after a refusal */
 import { describe, expect, it } from "vitest";
 import { readCommandResult } from "../../../../src/handlers/command-result-reading.js";
-import { IntegrationCheckpointCompositionRecordSchema } from "../../../../src/scripts/integration/checkpoint-store.js";
 import {
-  IntegrationBindingChangedError, IntegrationMergeResultSchema, mergeIntegration,
-  type IntegrationFinalPlan, type IntegrationMergeDependencies, type IntegrationMergeResult, type IntegrationMergeTarget,
+  IntegrationMergeResultSchema, type IntegrationMergeResult, type IntegrationMergeTarget,
 } from "../../../../src/scripts/integration/merge.js";
-import { composeCanonicalSettlementPlan } from "../../../../src/scripts/integration/settlement-plan.js";
 import type { BranchRules } from "../../../../src/scripts/review-gate/branch-rules.js";
 import type { RequiredCheck, RequiredChecksObservationResult } from "../../../../src/scripts/review-gate/checks-await.js";
 import type { HostHoldPorts } from "../../../../src/scripts/review-gate/host-hold.js";
-import type { HostMergeReading } from "../../../../src/scripts/review-gate/host-merge-verdict.js";
 import { MergeLockTransitionRequestSchema } from "../../../../src/scripts/review-gate/merge-lock.js";
-import type { MergeMethod } from "../../../../src/scripts/review-gate/merge-method.js";
 import type { ReviewClosure } from "../../../../src/scripts/review-gate/review-closure-schema.js";
-import { checkReading, hostAnswering } from "../../../helpers/integration-checkpoint.js";
+import { again, allowed, approvedUnit, BASE, checkpointHandle, facts, HEAD, noNewApproval, oid, planned, printed, target,
+  type Arranged, type Host, type Reading } from "../../../helpers/approved-merge.js";
+import { checkReading } from "../../../helpers/integration-checkpoint.js";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../../helpers/schema-assertion.js";
 
-type Reading = Extract<HostMergeReading, { state: "read" }>;
-
-const oid = (character: string): string => character.repeat(40);
-const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
-const BASE = oid("b"), HEAD = oid("c");
-const checkpointHandle = `checkpoint-v1:${HEAD}:${digest("e")}`;
-const request = { schemaVersion: 1, workUnit: "example", checkpointHandle } as const;
-const again = ["arc", "integrate", "merge", "example", "--checkpoint", checkpointHandle];
-const target: IntegrationMergeTarget = { repository: "owner/repo", pullRequest: 42, baseRef: "main", headRef: "feat/example", headSha: HEAD };
-
-const facts = { state: "read", draft: false, rebaseable: true, baseRef: "main" } as const;
-const allowed: Reading = { ...facts, verdict: "allowed" };
 const held: Reading = { ...facts, verdict: "held" };
 const behind: Reading = { ...facts, verdict: "behind" };
 const rules: BranchRules = { requiredStatusCheck: "named", threadsMustBeResolved: false, mergeQueue: false,
@@ -55,103 +40,7 @@ function explaining(overrides: Partial<HostHoldPorts> = {}, checks: RequiredChec
 }
 const missingReview = explaining({ review: { read: async () => ({ state: "approval-required" }) } });
 
-/** the pull request as the host holds it, and how often it was unlocked, read and asked to merge */
-interface Host { locked: boolean; merged: boolean; head: string; baseRef: string; lifts: number; verdicts: number; merges: number }
-
-interface Arranged {
-  lock?: "draft" | "none";
-  verdict?: (host: Host) => Reading;
-  ports?: Partial<HostHoldPorts>;
-  checks?: (host: Host) => RequiredChecksObservationResult;
-  method?: MergeMethod;
-  headContainsBase?: boolean | null;
-  stackPosition?: "non-delivery" | "top";
-  refusal?: string;
-  /** what else changes as the lock comes off */
-  onLift?: (host: Host) => void;
-  overrides?: Partial<IntegrationMergeDependencies>;
-}
-
-function planned(current: IntegrationMergeTarget): Extract<IntegrationFinalPlan, { status: "available" }> {
-  return { status: "available", target: current, baseOid: BASE, plan: { state: "proceed" },
-    observation: { movement: "disjoint", integrationEvidenceComplete: true, feasibility: { state: "clean", base: BASE, head: current.headSha },
-      admission: { state: "mergeable", repository: current.repository, changeRequest: current.pullRequest, baseRef: current.baseRef,
-        base: BASE, head: current.headSha } } };
-}
-
-/** an approved design unit at a host that lifts and holds its draft lock, and merges whatever it is asked to unless it refuses */
-function approvedUnit({ lock = "draft", verdict = () => allowed, ports = {}, checks = () => checkReading("green"), method = "merge",
-  headContainsBase = false, stackPosition = "non-delivery", refusal, onLift = () => {}, overrides = {} }: Arranged = {}) {
-  const host: Host = { locked: lock === "draft", merged: false, head: HEAD, baseRef: "main", lifts: 0, verdicts: 0, merges: 0 };
-  const mergeMethod = { schemaVersion: 1, mode: "review-merge-method-resolve", repository: "owner/repo", stackPosition, state: "validated",
-    nextAction: "use-method", method, allowedMethods: [method], policyFingerprint: digest("d") } as const;
-  const readVerdict: HostHoldPorts["verdict"]["read"] = async asked => {
-    host.verdicts += 1;
-    const actual = { pullRequest: 42, headSha: host.head, baseRef: host.baseRef };
-    if (asked.headSha !== host.head) return { state: "target-mismatch", difference: "head", actual };
-    if (asked.baseRef !== undefined && asked.baseRef !== host.baseRef) return { state: "target-mismatch", difference: "base-ref", actual };
-    const reading = verdict(host);
-    return reading.verdict === "pending" ? reading : { ...reading, draft: reading.draft || host.locked };
-  };
-  const dependencies: IntegrationMergeDependencies = {
-    readCheckpoint: async () => IntegrationCheckpointCompositionRecordSchema.parse({ schemaVersion: 1,
-      semanticsVersion: "integration-checkpoint-composition/v1", checkpointId: "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
-      workUnit: "example", approvedHead: HEAD, target, lifecycleVersion: "meta-example:v1",
-      settlementPlan: composeCanonicalSettlementPlan([]), mergeMethod: { ...mergeMethod, allowedMethods: [method] }, compositionDigest: digest("e") }),
-    executeSettlement: async () => ({ state: "settled", completedActions: 0 }),
-    readStatus: async () => ({ actualHead: HEAD, lifecycleComplete: true, lifecycleVersion: "meta-example:v1", target }),
-    readMerged: async () => host.merged ? { merged: true, providerMergeId: oid("d") } : { merged: false, providerMergeId: null },
-    readConfiguredBase: async () => "main",
-    refreshTarget: async asked => {
-      if (asked.baseRef !== host.baseRef) {
-        throw new IntegrationBindingChangedError("target", "The live target no longer identifies the checkpointed change request.");
-      }
-      return { ...asked, headSha: host.head };
-    },
-    releaseLock: async () => {
-      if (!host.locked) return { state: "no-lock" };
-      Object.assign(host, { locked: false, lifts: host.lifts + 1 });
-      onLift(host);
-      return { state: "released" };
-    },
-    holdLock: async asked => {
-      if (lock === "none") return { state: "no-lock" };
-      if (asked?.headSha !== host.head) return { state: "blocked" };
-      host.locked = true;
-      return { state: "held" };
-    },
-    createLockRequest: async asked => MergeLockTransitionRequestSchema.parse({ schemaVersion: 1, treeRoot: "/candidate",
-      target: { repository: "owner/repo", pullRequest: 42, headSha: asked?.headSha ?? HEAD },
-      vehicle: { kind: "work-unit", slug: "example", archiveCadence: "manual" } }),
-    observeChecks: async () => checks(host),
-    resolveMergeMethod: async () => ({ ...mergeMethod, allowedMethods: [method] }),
-    hostMerge: {
-      openPorts: () => hostAnswering(allowed, { ...ports, verdict: { read: readVerdict } }),
-      readMergeLock: async () => lock,
-      readHeadContainsBase: async () => headContainsBase,
-    },
-    readFinalPlan: async (current, refused) => refused === undefined ? planned(current)
-      : { ...planned(current), plan: { state: "blocked", reason: "host-refused", detail: refused.detail } },
-    mergePinned: async asked => {
-      host.merges += 1;
-      if (refusal !== undefined) return { state: "refused", target: asked, detail: refusal };
-      host.merged = true;
-      return { state: "merged", target: asked, providerMergeId: oid("d") };
-    },
-    ...overrides,
-  };
-  return { host, merge: () => mergeIntegration(request, dependencies) };
-}
-
-/** the command a stop prints, and the text around it */
-function printed(result: IntegrationMergeResult): { argv: readonly string[]; text: string } {
-  if (result.state === "awaiting-checks") return result.payload.retry;
-  if (result.state !== "blocked") throw new Error(`Expected a stop, not ${JSON.stringify(result)}`);
-  return result.remedy;
-}
-
 const nothingFound = { findings: [], unread: [], otherRules: [] };
-const noNewApproval = { status: "observed", value: 0, changed: [] };
 
 interface Stop {
   name: string;
@@ -404,13 +293,13 @@ describe("the last read, after the lock is lifted", () => {
   });
 
   it.each([
-    { name: "a hold", verdict: held, ports: missingReview, invalidationReason: "merge-blocked", value: 0 },
-    { name: "a base merge", verdict: behind, ports: {}, invalidationReason: "base-currentness-required", value: 1 },
-  ])("reports a lock it could not put back after $name", async ({ verdict, ports, invalidationReason, value }) => {
+    { name: "a hold", verdict: held, ports: missingReview, invalidationReason: "merge-blocked" },
+    { name: "a base merge", verdict: behind, ports: {}, invalidationReason: "base-currentness-required" },
+  ])("reports a lock it could not put back after $name", async ({ verdict, ports, invalidationReason }) => {
     const { host, merge } = approvedUnit({ verdict: ({ locked }) => locked ? allowed : verdict, ports,
       overrides: { holdLock: async () => { throw new Error("The host refused the lock."); } } });
-    await expect(merge()).resolves.toMatchObject({ state: "blocked", nextAction: "stop", reason: "relock-failed",
-      payload: { invalidationReason }, remedy: { argv: ["arc", "merge", "lock", "hold", "-"] }, approvalAskedAgain: { value } });
+    await expect(merge()).resolves.toMatchObject({ state: "blocked", nextAction: "retry", reason: "relock-failed",
+      payload: { invalidationReason }, remedy: { argv: ["arc", "merge", "lock", "hold", "-"] }, approvalAskedAgain: noNewApproval });
     expect(host).toMatchObject({ locked: false, merges: 0 });
   });
 });

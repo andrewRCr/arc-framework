@@ -329,7 +329,8 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
             return;
           }
         }
-        throw new Error("The selected work-item generation differs from the checkpoint. Recompose its checkpoint, then retry.");
+        throw new IntegrationBindingChangedError("identity",
+          "The selected work-item generation differs from the checkpoint. Recompose its checkpoint, then retry.");
       },
       writeLandingCommit: async (workUnit, sha, checkpoint) => writeWorkUnitLandingCommit({ store: input.store,
         projectId: input.projectId, workUnit, owner: await nativeCheckpointOwner(checkpoint, input.projectId), sha }),

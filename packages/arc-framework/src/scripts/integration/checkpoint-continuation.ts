@@ -8,7 +8,7 @@ export const CHECKPOINT_KEPT = ["candidate-publication-required", "blocked run-c
 export const IntegrationCheckpointPrintedResultSchema = continuedResultSchema(IntegrationCheckpointResultSchema,
   { kept: CHECKPOINT_KEPT });
 
-const CHECKPOINT_LIFETIME = "Use it while the approved head, change request, lifecycle, settlement and merge policy still match. "
+const CHECKPOINT_LIFETIME = "Use it while the approved head, change request, lifecycle, settlement and merge method still match. "
   + "Merge rechecks base movement and current review, and can use the same handle after a clean base advance. "
   + "Keep it to retry the landed merge's remaining effects.";
 

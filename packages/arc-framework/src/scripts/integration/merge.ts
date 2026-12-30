@@ -31,6 +31,7 @@ import {
   MergeLockTransitionRequestSchema,
   type MergeLockTransitionRequest,
 } from "../review-gate/merge-lock.js";
+import { IntegrationBindingChangedError } from "./binding-changed.js";
 import { IntegrationCheckpointMismatchError, type IntegrationCheckpointCompositionRecord } from "./checkpoint-store.js";
 import {
   SpineRemedySchema,
@@ -40,10 +41,12 @@ import {
 } from "./spine-refusal.js";
 import type { SettlementExecutionResult } from "./settlement-execution.js";
 import { BEHIND_HEAD_PLAN, CHECKPOINT_HOST_REASONS, CheckpointHostEvidenceSchema, observeBehindHead } from "./checkpoint-host-merge.js";
-import { describeAwaitedChecks, describeHeldMerge, describeMovedTarget, describeRefusedMerge, readMergeHost,
+import { describeAwaitedChecks, describeHeldMerge, describeMovedTarget, describeRefusedMerge, readMergeHost, resultFrame,
   type MergeHostPort, type PlannedMerge } from "./merge-host.js";
-import { approvalAskedAgain, INTEGRATE_MERGE_PRODUCER, integrationApprovalAskedAgain,
+import { describeFailedAttempt, lastReadTarget, relockAfterAttempt, unreadPlanDetail } from "./merge-approval-kept.js";
+import { approvalAskedAgain, forbidsMethod, INTEGRATE_MERGE_PRODUCER, integrationApprovalAskedAgain,
   IntegrationApprovalAskedAgainSchema } from "./merge-approval-measure.js";
+import { describeLockRefusal, lockRefusalChange, type LockDiagnostics } from "../review-gate/merge-lock-refusal.js";
 
 const ObjectIdSchema = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u);
 const CheckpointHandleSchema = z.string().regex(
@@ -67,16 +70,7 @@ export const IntegrationMergeTargetSchema = z.strictObject({
 });
 export type IntegrationMergeTarget = z.infer<typeof IntegrationMergeTargetSchema>;
 
-/** An authoritative read proves that an approved integration binding changed. */
-export class IntegrationBindingChangedError extends Error {
-  constructor(
-    readonly binding: "identity" | "target",
-    message: string,
-  ) {
-    super(message);
-    this.name = "IntegrationBindingChangedError";
-  }
-}
+export { IntegrationBindingChangedError };
 
 export const PinnedMergeResultSchema = z.discriminatedUnion("state", [
   z.strictObject({
@@ -133,6 +127,7 @@ export const IntegrationMergeInvalidationReasonSchema = z.enum([
   "checkpoint-missing",
   "settlement-invalidated",
   "head-mismatch",
+  "record-moved",
   "lifecycle-moved",
   "release-blocked",
   "checks-failed",
@@ -189,6 +184,11 @@ const MERGE_REMEDIES: Record<
   "head-mismatch": (workUnit) => spineRemedy(
     "A merge lands only the exact approved head.",
     "Re-checkpoint over the current head",
+    checkpointResumeArgv(workUnit),
+  ),
+  "record-moved": (workUnit) => spineRemedy(
+    "The approval covers the design unit's record as the checkpoint read it.",
+    "Take the edit back and re-run the merge, or re-checkpoint",
     checkpointResumeArgv(workUnit),
   ),
   "lifecycle-moved": (workUnit) => spineRemedy(
@@ -277,7 +277,7 @@ export function mergeRemedy(
     "base-currentness-required", workUnit, undefined, checkpointHandle, reconcileCoordinates,
   );
   if (reason === "base-observation-changed") return spineRemedy(
-    "The approval stays bound to the original target and merge policy.",
+    "The approval stays bound to the original target and merge method.",
     "Retry the same checkpoint against the newly observed base",
     ["arc", "integrate", "merge", workUnit, "--checkpoint", CheckpointHandleSchema.parse(checkpointHandle)],
   );
@@ -367,6 +367,11 @@ const MergedPayloadSchema = z.strictObject({
 const RETRIED_REASONS: ReadonlySet<z.infer<typeof MergeBlockedReasonSchema>> = new Set([
   "host-pending", "merge-outcome-unknown", "review-closure-open", "base-reconcile-required", "base-observation-changed",
   "host-rules-unmet", "checks-failed", "pull-request-draft",
+]);
+
+/** the blocked reasons that stop a delivery and that any other approval can retry */
+const STOPS_A_DELIVERY: ReadonlySet<z.infer<typeof MergeBlockedReasonSchema>> = new Set([
+  "host-refused", "operation-failed", "relock-failed",
 ]);
 
 export const IntegrationMergeResultSchema = z.union([
@@ -468,8 +473,8 @@ export const IntegrationMergeResultSchema = z.union([
     remedy: SpineRemedySchema,
     payload: z.record(z.string(), z.unknown()),
   }).superRefine((result, context) => {
-    // a refusal stops a delivery, and lets any other merge retry unless the host's answer says that cannot help
-    if (result.reason === "host-refused") return;
+    // each of these stops a delivery, and lets any other merge retry unless the host's answer says that cannot help
+    if (STOPS_A_DELIVERY.has(result.reason)) return;
     if (result.nextAction !== (RETRIED_REASONS.has(result.reason) ? "retry" : "stop")) {
       context.addIssue({ code: "custom", path: ["nextAction"], message: "must match the blocked reason" });
     }
@@ -562,6 +567,7 @@ const INVALIDATION_DETAILS: Record<IntegrationMergeInvalidationReason, string> =
   "checkpoint-missing": "The persisted checkpoint composition is unavailable.",
   "settlement-invalidated": "The checkpointed settlement no longer applies to the exact approved target.",
   "head-mismatch": "The observed target no longer matches the exact approved head and change request.",
+  "record-moved": "The design unit's record changed after the approval.",
   "lifecycle-moved": "The design-unit lifecycle is no longer complete at the approved checkpoint.",
   "release-blocked": "The merge lock could not be released for the exact approved target.",
   "checks-failed": "Required checks failed on the exact approved target.",
@@ -613,6 +619,14 @@ function mergeCoordinates(
   };
 }
 
+function sameTarget(observed: IntegrationMergeTarget, approved: IntegrationMergeTarget): boolean {
+  return observed.repository.toLowerCase() === approved.repository.toLowerCase() && observed.pullRequest === approved.pullRequest
+    && observed.baseRef === approved.baseRef && observed.headRef === approved.headRef && observed.headSha === approved.headSha;
+}
+
+/** a lock's answer, with what its refusal reports */
+interface LockAnswer { readonly state: string; readonly diagnostics?: LockDiagnostics }
+
 export interface IntegrationMergeDependencies {
   readonly stateOffBranch?: boolean;
   readCheckpoint(workUnit: string, handle: string): Promise<IntegrationCheckpointCompositionRecord | null>;
@@ -636,8 +650,8 @@ export interface IntegrationMergeDependencies {
   readArchiveContinuation?(target: IntegrationMergeTarget, checkpoint: IntegrationCheckpointCompositionRecord):
     Promise<{ prUrl: string } | null>;
   refreshTarget(target: IntegrationMergeTarget): Promise<IntegrationMergeTarget>;
-  releaseLock(target: IntegrationMergeTarget): Promise<{ state: string }>;
-  holdLock(target?: IntegrationMergeTarget): Promise<{ state: string }>;
+  releaseLock(target: IntegrationMergeTarget): Promise<LockAnswer>;
+  holdLock(target?: IntegrationMergeTarget): Promise<LockAnswer>;
   createLockRequest(target?: IntegrationMergeTarget): Promise<MergeLockTransitionRequest>;
   observeChecks(target: IntegrationMergeTarget, delivery?: boolean): Promise<RequiredChecksObservationResult>;
   /** the host's own answer on the merge, read last before it is sent outside a delivery */
@@ -655,50 +669,75 @@ export interface IntegrationMergeDependencies {
   ): Promise<PinnedMergeResult>;
 }
 
+/** one run of the merge command */
+interface MergeAttempt {
+  readonly request: IntegrationMergeRequest;
+  readonly dependencies: IntegrationMergeDependencies;
+  /** false until the checkpoint is read, since only it says whether it is a delivery's */
+  outsideDelivery: boolean;
+}
+
 async function invalidated(
-  base: { schemaVersion: 1; mode: "integrate-merge"; workUnit: string },
+  attempt: MergeAttempt,
   reason: IntegrationMergeInvalidationReason,
   payload: Record<string, unknown>,
-  dependencies: IntegrationMergeDependencies,
   target?: IntegrationMergeTarget,
-  remedy?: SpineRemedy,
+  { remedy, lastRead }: { remedy?: SpineRemedy; lastRead?: IntegrationMergeTarget } = {},
 ): Promise<IntegrationMergeResult> {
-  return await restoreIntegrationMergeLock(base, reason, payload, dependencies, target)
-    ?? describeInvalidation(base, reason, payload, target, remedy);
+  return await restoreIntegrationMergeLock(attempt, reason, payload, target, lastRead)
+    ?? describeInvalidation(attempt.request, reason, payload, target, remedy);
 }
 
 function describeInvalidation(
-  base: { schemaVersion: 1; mode: "integrate-merge"; workUnit: string },
+  request: IntegrationMergeRequest,
   reason: IntegrationMergeInvalidationReason,
   payload: Record<string, unknown>,
   target?: IntegrationMergeTarget,
   remedy?: SpineRemedy,
 ): IntegrationMergeResult {
   return IntegrationMergeResultSchema.parse({
-    ...base,
+    ...resultFrame(request),
     state: "invalidated",
     nextAction: "checkpoint",
     reason,
     detail: invalidationDetail(reason, payload),
     coordinates: mergeCoordinates(target, payload),
-    remedy: remedy ?? mergeRemedy(reason, base.workUnit),
+    remedy: remedy ?? mergeRemedy(reason, request.workUnit),
     payload,
   });
 }
 
-async function restoreIntegrationMergeLock(
-  base: { schemaVersion: 1; mode: "integrate-merge"; workUnit: string },
+/** keep the approval after a step that failed without showing a change, with the lock put back first */
+async function keepApproval(attempt: MergeAttempt, payload: Record<string, unknown> & { detail: string },
+  target: IntegrationMergeTarget): Promise<IntegrationMergeResult> {
+  return await restoreIntegrationMergeLock(attempt, "merge-blocked", payload, target)
+    ?? IntegrationMergeResultSchema.parse(describeFailedAttempt(attempt.request, { payload,
+      detail: invalidationDetail("merge-blocked", payload), coordinates: mergeCoordinates(target, payload) }));
+}
+
+/** put the draft lock back after an attempt that stopped, or return the result where it may still be off */
+async function restoreIntegrationMergeLock(attempt: MergeAttempt, reason: IntegrationMergeInvalidationReason,
+  payload: Record<string, unknown>, target?: IntegrationMergeTarget, lastRead?: IntegrationMergeTarget):
+Promise<IntegrationMergeResult | undefined> {
+  if (!attempt.outsideDelivery || target === undefined) return restoreDeliveryLock(attempt, reason, payload, target);
+  const coordinates = mergeCoordinates(target, payload);
+  const leftOff = await relockAfterAttempt(attempt, { reason, followed: invalidationDetail(reason, payload), coordinates,
+    lastRead: lastRead ?? lastReadTarget(target, coordinates.observedTarget) });
+  return leftOff === undefined ? undefined : IntegrationMergeResultSchema.parse(leftOff);
+}
+
+/** put the lock back for a delivery, or before the checkpoint says which it is; a lock left off then stops the merge */
+async function restoreDeliveryLock(
+  { request, dependencies }: MergeAttempt,
   reason: IntegrationMergeInvalidationReason,
   payload: Record<string, unknown>,
-  dependencies: IntegrationMergeDependencies,
   target?: IntegrationMergeTarget,
-  liveTarget = target,
 ): Promise<IntegrationMergeResult | undefined> {
   let holdRequest: MergeLockTransitionRequest | null = null;
   try {
-    const holdTarget = liveTarget === undefined
+    const holdTarget = target === undefined
       ? undefined
-      : await dependencies.refreshTarget(liveTarget);
+      : await dependencies.refreshTarget(target);
     holdRequest = await dependencies.createLockRequest(holdTarget);
     const hold = await dependencies.holdLock(holdTarget);
     if (hold.state !== "held" && hold.state !== "no-lock") throw new Error("lock hold was refused");
@@ -707,15 +746,15 @@ async function restoreIntegrationMergeLock(
     const detail = boundedDetail(error instanceof Error ? error.message : String(error),
       "The merge lock could not be restored after invalidation.");
     return IntegrationMergeResultSchema.parse({
-      ...base,
+      ...resultFrame(request),
       state: "blocked",
       nextAction: "stop",
       reason: relockFailed ? "relock-failed" : "operation-failed",
       detail,
       coordinates: mergeCoordinates(target, payload),
       remedy: relockFailed
-        ? mergeRemedy("relock-failed", base.workUnit, holdRequest ?? undefined)
-        : mergeRemedy("operation-failed", base.workUnit),
+        ? mergeRemedy("relock-failed", request.workUnit, holdRequest ?? undefined)
+        : mergeRemedy("operation-failed", request.workUnit),
       payload: {
         invalidationReason: reason,
         detail,
@@ -725,8 +764,9 @@ async function restoreIntegrationMergeLock(
   return undefined;
 }
 
-async function checkpointOwnershipRefusal(workUnit: string, checkpoint: IntegrationCheckpointCompositionRecord,
-  dependencies: IntegrationMergeDependencies, landed: boolean): Promise<IntegrationMergeResult | undefined> {
+async function checkpointOwnershipRefusal({ request, dependencies, outsideDelivery }: MergeAttempt,
+  checkpoint: IntegrationCheckpointCompositionRecord, landed: boolean): Promise<IntegrationMergeResult | undefined> {
+  const { workUnit } = request;
   // A landed retry under the name bound by the handle keeps its generation after slug reuse.
   if (landed && workUnit === checkpoint.workUnit) return undefined;
   try {
@@ -734,7 +774,12 @@ async function checkpointOwnershipRefusal(workUnit: string, checkpoint: Integrat
     return undefined;
   } catch (error) {
     if (error instanceof FrontlineReviewWorkError) throw error;
-    return mergeOperationRefusal(workUnit, nativeRefusalText(error) ?? (error instanceof Error ? error.message : String(error)));
+    const detail = boundedDetail(nativeRefusalText(error) ?? (error instanceof Error ? error.message : String(error)),
+      "The checkpoint's owner could not be read.");
+    // no retry can use a checkpoint that names no owner, or another generation's
+    const unusable = checkpoint.nativeOwnership === undefined || error instanceof IntegrationBindingChangedError;
+    return !outsideDelivery || unusable ? mergeOperationRefusal(workUnit, detail)
+      : IntegrationMergeResultSchema.parse(describeFailedAttempt(request, { detail, coordinates: mergeCoordinates(checkpoint.target, {}) }));
   }
 }
 
@@ -792,15 +837,15 @@ export async function mergeIntegration(
   dependencies: IntegrationMergeDependencies,
 ): Promise<IntegrationMergeResult> {
   const request = IntegrationMergeRequestSchema.parse(input);
-  const result = await runIntegrationMerge(request, dependencies);
+  const attempt: MergeAttempt = { request, dependencies, outsideDelivery: false };
+  const result = await runIntegrationMerge(attempt);
   return result.approvalAskedAgain !== undefined || result.workUnit === null ? result : IntegrationMergeResultSchema.parse({
-    ...result, approvalAskedAgain: integrationApprovalAskedAgain(request.checkpointHandle, result) });
+    ...result, approvalAskedAgain: integrationApprovalAskedAgain(request.checkpointHandle, result, attempt.outsideDelivery) });
 }
 
 /** stop a delivery on its required checks, which it reads before anything else, or return nothing where they let it go on */
-async function stopDeliveryOnChecks(request: IntegrationMergeRequest, target: IntegrationMergeTarget,
-  dependencies: IntegrationMergeDependencies): Promise<IntegrationMergeResult | undefined> {
-  const base = { schemaVersion: 1, mode: "integrate-merge", workUnit: request.workUnit } as const;
+async function stopDeliveryOnChecks(attempt: MergeAttempt, target: IntegrationMergeTarget): Promise<IntegrationMergeResult | undefined> {
+  const { request, dependencies } = attempt;
   const checks = await dependencies.observeChecks(target, true);
   switch (checks.state) {
     case "pending": return IntegrationMergeResultSchema.parse(describeAwaitedChecks({ request, target, baseOid: null },
@@ -809,41 +854,39 @@ async function stopDeliveryOnChecks(request: IntegrationMergeRequest, target: In
     case "unavailable": return IntegrationMergeResultSchema.parse(describeAwaitedChecks({ request, target, baseOid: null },
       { observationKind: "unavailable", checks: checks.checks, diagnosticFailures: checks.diagnosticFailures, cause: checks.cause,
         detail: checks.detail }, boundedDetail(checks.detail, "Required-check evidence is unavailable.")));
-    case "failed": return invalidated(base, "checks-failed", { checks: checks.checks }, dependencies, target);
-    case "stale-target": return invalidated(base, "head-mismatch",
-      { approvedHead: target.headSha, actualHead: checks.actualHeadSha }, dependencies, target);
-    case "target-mismatch": return invalidated(base, "head-mismatch",
-      { approvedRepository: target.repository, actualRepository: checks.actualRepository }, dependencies, target);
+    case "failed": return invalidated(attempt, "checks-failed", { checks: checks.checks }, target);
+    case "stale-target": return invalidated(attempt, "head-mismatch",
+      { approvedHead: target.headSha, actualHead: checks.actualHeadSha }, target);
+    case "target-mismatch": return invalidated(attempt, "head-mismatch",
+      { approvedRepository: target.repository, actualRepository: checks.actualRepository }, target);
     case "green":
     case "not-required":
     case "unreported": {
       const liveTarget = IntegrationMergeTargetSchema.parse(await dependencies.refreshTarget(target));
       const unmoved = liveTarget.repository === target.repository && liveTarget.pullRequest === target.pullRequest
         && liveTarget.baseRef === target.baseRef && liveTarget.headRef === target.headRef && liveTarget.headSha === target.headSha;
-      return unmoved ? undefined : invalidated(base, "head-mismatch",
-        { approvedHead: target.headSha, actualHead: liveTarget.headSha, checkpointTarget: target, liveTarget }, dependencies, target);
+      return unmoved ? undefined : invalidated(attempt, "head-mismatch",
+        { approvedHead: target.headSha, actualHead: liveTarget.headSha, checkpointTarget: target, liveTarget }, target);
     }
   }
 }
 
 /** stop a merge the host does not allow, with a lock this attempt lifted put back first, or return nothing where it does */
-async function stopOnHostAnswer(merge: PlannedMerge, dependencies: IntegrationMergeDependencies,
+async function stopOnHostAnswer(attempt: MergeAttempt, merge: PlannedMerge,
   reading: { lockLifted: boolean; checks?: RequiredChecksObservationResult }): Promise<IntegrationMergeResult | undefined> {
-  const { request, target } = merge;
-  const base = { schemaVersion: 1, mode: "integrate-merge", workUnit: request.workUnit } as const;
+  const { request, dependencies } = attempt, { target } = merge;
   const { outcome, mergeLock } = await readMergeHost(merge, reading, dependencies.hostMerge);
   if (outcome.outcome === "proceed") return undefined;
   if (outcome.outcome === "target-moved") {
     // the lock goes back on the pull request the host reported, since the approved target no longer finds it
     const moved = describeMovedTarget(target, outcome);
-    return await restoreIntegrationMergeLock(base, "head-mismatch", moved, dependencies, target, moved.liveTarget)
-      ?? describeInvalidation(base, "head-mismatch", moved, target);
+    return invalidated(attempt, "head-mismatch", moved, target, { lastRead: moved.liveTarget });
   }
   const relocked = (reason: IntegrationMergeInvalidationReason) => reading.lockLifted
-    ? restoreIntegrationMergeLock(base, reason, { detail: outcome.detail }, dependencies, target) : undefined;
+    ? restoreIntegrationMergeLock(attempt, reason, { detail: outcome.detail }, target) : undefined;
   if (outcome.outcome === "reconcile") {
     const final = { ...merge.final, observation: observeBehindHead(merge.final.observation, outcome.detail), plan: BEHIND_HEAD_PLAN };
-    if (dependencies.stateOffBranch === false) return invalidated(base, "drift-reconcile", { final }, dependencies, target);
+    if (dependencies.stateOffBranch === false) return invalidated(attempt, "drift-reconcile", { final }, target);
     return await relocked("base-currentness-required") ?? integrationReconcileRequired(request, final);
   }
   const held = describeHeldMerge(merge, { outcome, mergeLock }, reading.checks);
@@ -851,16 +894,9 @@ async function stopOnHostAnswer(merge: PlannedMerge, dependencies: IntegrationMe
     detail: boundedDetail(held.detail, "The host does not allow this merge now.") });
 }
 
-async function runIntegrationMerge(
-  request: IntegrationMergeRequest,
-  dependencies: IntegrationMergeDependencies,
-  observeAfterBaseMove = false,
-): Promise<IntegrationMergeResult> {
-  const base = {
-    schemaVersion: 1 as const,
-    mode: "integrate-merge" as const,
-    workUnit: request.workUnit,
-  };
+async function runIntegrationMerge(attempt: MergeAttempt, observeAfterBaseMove = false): Promise<IntegrationMergeResult> {
+  const { request, dependencies } = attempt;
+  const base = resultFrame(request);
   let checkpoint: IntegrationCheckpointCompositionRecord | null = null;
   let target: IntegrationMergeTarget | undefined;
   let preMergeBaseOid: string | undefined;
@@ -869,23 +905,19 @@ async function runIntegrationMerge(
   try {
     checkpoint = await dependencies.readCheckpoint(request.workUnit, request.checkpointHandle);
     if (checkpoint === null) {
-      return await invalidated(
-        base,
-        "checkpoint-missing",
-        { checkpointHandle: request.checkpointHandle },
-        dependencies,
-      );
+      return await invalidated(attempt, "checkpoint-missing", { checkpointHandle: request.checkpointHandle });
     }
     target = IntegrationMergeTargetSchema.parse(checkpoint.target);
+    attempt.outsideDelivery = checkpoint.mergeMethod.stackPosition === "non-delivery";
     const existing = await dependencies.readMerged(target);
-    const refusal = await checkpointOwnershipRefusal(request.workUnit, checkpoint, dependencies, existing.merged);
+    const refusal = await checkpointOwnershipRefusal(attempt, checkpoint, existing.merged);
     if (refusal !== undefined) return refusal;
     if (existing.merged) return await completeMergedIntegration(request, checkpoint, target,
       existing.providerMergeId, dependencies, { confirmationDetail: existing.confirmationDetail });
     if (!observeAfterBaseMove) {
       const settlement = await dependencies.executeSettlement(checkpoint);
       if (settlement.state === "invalidated") {
-        return await invalidated(base, "settlement-invalidated", { settlement }, dependencies, target);
+        return await invalidated(attempt, "settlement-invalidated", { settlement }, target);
       }
     }
 
@@ -898,72 +930,80 @@ async function runIntegrationMerge(
       || liveTarget.pullRequest !== checkpoint.target.pullRequest
       || liveTarget.baseRef !== checkpoint.target.baseRef
       || liveTarget.headRef !== checkpoint.target.headRef
-      || status.lifecycleVersion !== checkpoint.lifecycleVersion
+      || (!attempt.outsideDelivery && status.lifecycleVersion !== checkpoint.lifecycleVersion)
     ) {
-      return await invalidated(base, "head-mismatch", {
+      return await invalidated(attempt, "head-mismatch", {
         approvedHead: checkpoint.approvedHead,
         actualHead: status.actualHead,
         checkpointTarget: checkpoint.target,
         liveTarget,
         checkpointLifecycleVersion: checkpoint.lifecycleVersion,
         liveLifecycleVersion: status.lifecycleVersion,
-      }, dependencies, target);
+      }, target);
     }
     target = liveTarget;
+    // a delivery's changed record was answered above, as a moved head
+    if (status.lifecycleVersion !== checkpoint.lifecycleVersion) {
+      const versions = { checkpointLifecycleVersion: checkpoint.lifecycleVersion, liveLifecycleVersion: status.lifecycleVersion };
+      const configuredBase = await dependencies.readConfiguredBase();
+      return configuredBase === target.baseRef ? await invalidated(attempt, "record-moved", versions, target)
+        : await invalidated(attempt, "head-mismatch", { configuredBase, targetBase: target.baseRef, ...versions }, target);
+    }
     if (!status.lifecycleComplete) {
-      return await invalidated(base, "lifecycle-moved", {}, dependencies, target);
+      return await invalidated(attempt, "lifecycle-moved", {}, target);
     }
     const configuredBaseBeforeRelease = await dependencies.readConfiguredBase();
     if (configuredBaseBeforeRelease !== target.baseRef) {
-      return await invalidated(base, "head-mismatch", {
+      return await invalidated(attempt, "head-mismatch", {
         configuredBase: configuredBaseBeforeRelease,
         targetBase: target.baseRef,
-      }, dependencies, target);
+      }, target);
     }
 
-    if (checkpoint.mergeMethod.stackPosition !== "non-delivery") {
-      const stopped = await stopDeliveryOnChecks(request, target, dependencies);
+    if (!attempt.outsideDelivery) {
+      const stopped = await stopDeliveryOnChecks(attempt, target);
       if (stopped !== undefined) return stopped;
     }
 
     const stackPosition = checkpoint.mergeMethod.stackPosition;
     const baseRef = stackPosition === "non-delivery" ? target.baseRef : undefined;
     const mergeMethod = await dependencies.resolveMergeMethod(target.repository, stackPosition, baseRef);
+    if (attempt.outsideDelivery && mergeMethod.state === "blocked" && !forbidsMethod(mergeMethod)) {
+      return await keepApproval(attempt, { mergeMethod, detail: boundedDetail(mergeMethod.detail, "The merge method's rules could not be read.") }, target);
+    }
     if (
       mergeMethod.state !== "validated"
       || mergeMethod.repository?.toLowerCase() !== target.repository.toLowerCase()
       || mergeMethod.stackPosition !== checkpoint.mergeMethod.stackPosition
       || mergeMethod.method !== checkpoint.mergeMethod.method
-      || mergeMethod.policyFingerprint !== checkpoint.mergeMethod.policyFingerprint
+      || (!attempt.outsideDelivery && mergeMethod.policyFingerprint !== checkpoint.mergeMethod.policyFingerprint)
     ) {
-      const queued = mergeMethod.state === "blocked" && mergeMethod.reason === "merge-queue";
-      return await invalidated(base, "merge-method-moved", {
+      const resolver = mergeMethod.state === "blocked" && (attempt.outsideDelivery || mergeMethod.reason === "merge-queue") ? mergeMethod : null;
+      return await invalidated(attempt, "merge-method-moved", {
         mergeMethod,
         approvedMergeMethod: checkpoint.mergeMethod,
-        ...(queued ? { detail: mergeMethod.detail } : {}),
-      }, dependencies, target, queued ? mergeMethod.remedy : MERGE_REMEDIES["merge-method-moved"](base.workUnit, baseRef));
+        ...(resolver?.detail === undefined ? {} : { detail: resolver.detail }),
+      }, target, { remedy: resolver?.remedy ?? MERGE_REMEDIES["merge-method-moved"](base.workUnit, baseRef) });
     }
 
     {
       const final = await dependencies.readFinalPlan(target);
       if (final.status === "unavailable") {
         if (observeAfterBaseMove) return integrationBaseObservationRetry(request, final);
-        return await invalidated(base, "drift-reconcile", { final }, dependencies, target);
+        return attempt.outsideDelivery ? await keepApproval(attempt, { final, detail: final.detail }, target)
+          : await invalidated(attempt, "drift-reconcile", { final }, target);
       }
-      const exactTarget = final.target.repository.toLowerCase() === target.repository.toLowerCase()
-        && final.target.pullRequest === target.pullRequest
-        && final.target.baseRef === target.baseRef
-        && final.target.headRef === target.headRef
-        && final.target.headSha === target.headSha;
-      const exactObservation = final.observation.feasibility.base === final.baseOid
-        && final.observation.feasibility.head === target.headSha
+      const exactTarget = sameTarget(final.target, target);
+      const observedTarget = final.observation.feasibility.head === target.headSha
         && final.observation.admission.repository.toLowerCase() === target.repository.toLowerCase()
         && final.observation.admission.changeRequest === target.pullRequest
-        && final.observation.admission.base === final.baseOid
         && final.observation.admission.head === target.headSha;
-      if (!exactTarget || !exactObservation) {
-        return await invalidated(base, "head-mismatch", { target, final }, dependencies, target);
+      const observedBase = final.observation.feasibility.base === final.baseOid && final.observation.admission.base === final.baseOid;
+      const unread = attempt.outsideDelivery ? unreadPlanDetail(final) : null;
+      if (!exactTarget || !observedTarget || (!observedBase && unread === null)) {
+        return await invalidated(attempt, "head-mismatch", { target, final }, target);
       }
+      if (unread !== null) return await keepApproval(attempt, { final, detail: unread }, target);
       if (final.plan.state === "blocked" && final.plan.reason === "host-pending") {
         return IntegrationMergeResultSchema.parse({
           ...base,
@@ -1013,14 +1053,12 @@ async function runIntegrationMerge(
         });
       }
       if (final.plan.state !== "proceed") {
-        if (final.plan.state === "reconcile" && checkpoint.mergeMethod.stackPosition === "non-delivery"
-          && dependencies.stateOffBranch !== false) {
+        if (final.plan.state === "reconcile" && attempt.outsideDelivery && dependencies.stateOffBranch !== false) {
           return integrationReconcileRequired(request, final);
         }
-        return await invalidated(base, "drift-reconcile", { final }, dependencies, target);
+        return await invalidated(attempt, "drift-reconcile", { final }, target);
       }
-      const closure = checkpoint.mergeMethod.stackPosition === "non-delivery"
-        ? await dependencies.readClosure?.(request.workUnit, final.baseOid, final.target.headSha) : undefined;
+      const closure = attempt.outsideDelivery ? await dependencies.readClosure?.(request.workUnit, final.baseOid, final.target.headSha) : undefined;
       const blocker = closure?.blockers[0];
       if (blocker !== undefined) return IntegrationMergeResultSchema.parse({
         ...base, state: "blocked", nextAction: "retry", reason: "review-closure-open", detail: blocker.remedy,
@@ -1035,24 +1073,26 @@ async function runIntegrationMerge(
       if (stackPosition === "non-delivery") planned = { request, target, method: mergeMethod.method, final };
     }
     if (planned !== undefined) {
-      const stopped = await stopOnHostAnswer(planned, dependencies, { lockLifted: false, checks: await dependencies.observeChecks(target, false) });
+      const stopped = await stopOnHostAnswer(attempt, planned, { lockLifted: false, checks: await dependencies.observeChecks(target, false) });
       if (stopped !== undefined) return stopped;
     }
     const configuredBaseBeforeMerge = await dependencies.readConfiguredBase();
     if (configuredBaseBeforeMerge !== target.baseRef) {
-      return await invalidated(base, "head-mismatch", {
+      return await invalidated(attempt, "head-mismatch", {
         configuredBase: configuredBaseBeforeMerge,
         targetBase: target.baseRef,
-      }, dependencies, target);
+      }, target);
     }
 
     const release = await dependencies.releaseLock(target);
     if (release.state !== "released" && release.state !== "no-lock") {
-      return await invalidated(base, "release-blocked", { release }, dependencies, target);
+      return attempt.outsideDelivery && lockRefusalChange(release.diagnostics) === null
+        ? await keepApproval(attempt, { release, detail: describeLockRefusal(release.diagnostics) }, target)
+        : await invalidated(attempt, "release-blocked", { release }, target);
     }
 
     if (planned !== undefined && release.state === "released") {
-      const stopped = await stopOnHostAnswer(planned, dependencies, { lockLifted: true });
+      const stopped = await stopOnHostAnswer(attempt, planned, { lockLifted: true });
       if (stopped !== undefined) return stopped;
     }
 
@@ -1063,32 +1103,29 @@ async function runIntegrationMerge(
         state: "refused",
         detail: mergedDetail,
       });
-      if (final.status === "unavailable"
-        || final.target.repository.toLowerCase() !== target.repository.toLowerCase()
-        || final.target.pullRequest !== target.pullRequest
-        || final.target.baseRef !== target.baseRef
-        || final.target.headRef !== target.headRef
-        || final.target.headSha !== target.headSha) {
-        return await invalidated(base, "head-mismatch", { target, final }, dependencies, target);
+      if (attempt.outsideDelivery && final.status === "unavailable") {
+        return await keepApproval(attempt, { final, detail: `${mergedDetail} ARC could not plan the merge again: ${final.detail}` }, target);
+      }
+      if (final.status === "unavailable" || !sameTarget(final.target, target)) {
+        return await invalidated(attempt, "head-mismatch", { target, final }, target);
       }
       if (final.baseOid !== preMergeBaseOid) {
-        if (checkpoint.mergeMethod.stackPosition === "non-delivery" && dependencies.stateOffBranch !== false) {
-          const failure = await restoreIntegrationMergeLock(base, "drift-reconcile", { final }, dependencies, target);
-          return failure ?? await runIntegrationMerge(request, dependencies, true);
+        if (attempt.outsideDelivery && dependencies.stateOffBranch !== false) {
+          const failure = await restoreIntegrationMergeLock(attempt, "drift-reconcile", { final }, target);
+          return failure ?? await runIntegrationMerge(attempt, true);
         }
-        return await invalidated(base, "drift-reconcile", {
+        return await invalidated(attempt, "drift-reconcile", {
           target,
           final,
           detail: "The target base moved while the definitive host refusal was being classified.",
           previousBaseOid: preMergeBaseOid,
           observedBaseOid: final.baseOid,
-        }, dependencies, target);
+        }, target);
       }
       const relocked = await invalidated(
-        base,
+        attempt,
         "merge-blocked",
         { merge: { ...merged, detail: mergedDetail } },
-        dependencies,
         target,
       );
       if (relocked.state === "blocked") return relocked;
@@ -1156,28 +1193,27 @@ async function runIntegrationMerge(
         detail: mergedDetail,
       });
       if (final.status === "available" && final.baseOid !== preMergeBaseOid) {
-        if (checkpoint.mergeMethod.stackPosition === "non-delivery" && dependencies.stateOffBranch !== false) {
-          const failure = await restoreIntegrationMergeLock(base, "drift-reconcile", { final }, dependencies, target);
-          return failure ?? await runIntegrationMerge(request, dependencies, true);
+        if (attempt.outsideDelivery && dependencies.stateOffBranch !== false) {
+          const failure = await restoreIntegrationMergeLock(attempt, "drift-reconcile", { final }, target);
+          return failure ?? await runIntegrationMerge(attempt, true);
         }
-        return await invalidated(base, "drift-reconcile", {
+        return await invalidated(attempt, "drift-reconcile", {
           target,
           final,
           detail: "The target base moved while the host currentness requirement was being classified.",
           previousBaseOid: preMergeBaseOid,
           observedBaseOid: final.baseOid,
-        }, dependencies, target);
+        }, target);
+      }
+      if (attempt.outsideDelivery && unreadPlanDetail(final) !== null) {
+        return await keepApproval(attempt, { final, detail: unmergedBaseExplanation(final) }, target);
       }
       const reconcileAuthorized = final.status === "available"
-        && final.target.repository.toLowerCase() === target.repository.toLowerCase()
-        && final.target.pullRequest === target.pullRequest
-        && final.target.baseRef === target.baseRef
-        && final.target.headRef === target.headRef
-        && final.target.headSha === target.headSha
+        && sameTarget(final.target, target)
         && final.plan.state === "reconcile"
         && final.plan.nextAction === "reconcile-base";
       const relocked = await invalidated(
-        base,
+        attempt,
         "base-currentness-required",
         {
           target: merged.target,
@@ -1191,7 +1227,6 @@ async function runIntegrationMerge(
                 terminalExplanation: unmergedBaseExplanation(final),
               }),
         },
-        dependencies,
         target,
       );
       if (relocked.state === "blocked") return relocked;
@@ -1210,22 +1245,22 @@ async function runIntegrationMerge(
         : relocked;
     }
     if (merged.state === "head-moved") {
-      return await invalidated(base, "head-moved", {
+      return await invalidated(attempt, "head-moved", {
         target: merged.target,
         actualHead: merged.actualHead,
         detail: boundedDetail(merged.detail, "The change-request head moved after approval."),
-      }, dependencies, target);
+      }, target, { lastRead: { ...target, headSha: merged.actualHead } });
     }
     if (merged.state === "operation-failed") {
       const mergedDetail = boundedDetail(
         merged.detail,
         "The provider operation failed before mutation was established.",
       );
+      if (attempt.outsideDelivery) return await keepApproval(attempt, { target: merged.target, observedBaseOid: preMergeBaseOid, detail: mergedDetail }, target);
       const relocked = await invalidated(
-        base,
+        attempt,
         "merge-blocked",
         { merge: { ...merged, detail: mergedDetail } },
-        dependencies,
         target,
       );
       if (relocked.state === "blocked") return relocked;
@@ -1252,7 +1287,7 @@ async function runIntegrationMerge(
       try {
         const recovered = await dependencies.readMerged(target);
         if (recovered.merged && checkpoint !== null) {
-          const refusal = await checkpointOwnershipRefusal(request.workUnit, checkpoint, dependencies, true);
+          const refusal = await checkpointOwnershipRefusal(attempt, checkpoint, true);
           return refusal ?? await completeMergedIntegration(request, checkpoint, target,
             recovered.providerMergeId, dependencies, { confirmationDetail: recovered.confirmationDetail, acceptedRisk });
         }
@@ -1264,9 +1299,10 @@ async function runIntegrationMerge(
       error instanceof Error ? error.message : String(error),
       "The integration merge operation failed without diagnostic detail.",
     );
-    const result = await invalidated(base, "merge-blocked", {
+    if (attempt.outsideDelivery && target !== undefined) return keepApproval(attempt, { detail: failureDetail }, target);
+    const result = await invalidated(attempt, "merge-blocked", {
       detail: failureDetail,
-    }, dependencies, target);
+    }, target);
     if (result.state === "invalidated") {
       return IntegrationMergeResultSchema.parse({
         ...base,
