@@ -4739,11 +4739,12 @@ some nights, though they pass well inside it on the others.
       Linux 3.0 s, macOS 3.1 s to 4.5 s.
     - "writes the history pull notice before propagating a failed recapture": 30 s; 5 Windows passes, 7.9 s to 14.5 s;
       Linux 2.9 s, macOS 2.7 s to 4.7 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
-- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
-  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
-  runner and fix at its cause.
+- _Known failures:_ none for now. Until the known-failures check counts time limits, an entry for an intermittent case
+  excuses nothing and turns the nightly red as cleanup once the case passes three scheduled nightlies running, so this
+  capture alone holds the case. Its entries go on with the change that makes the check count time limits, which also
+  sets how the list marks a hang.
+- _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a
+  Windows runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -4765,11 +4766,12 @@ nights, though it passes well inside it on the others.
 - _Cases:_ each with the limit it stopped at, and its passes across the runs read:
     - "keeps generated-origin entry notes through onward routing with "\n" endings": 30 s; 9 Windows passes, 7.9 s to
       14.1 s; Linux 2.0 s to 3.3 s, macOS 2.1 s to 4.9 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
-- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
-  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
-  runner and fix at its cause.
+- _Known failures:_ none for now. Until the known-failures check counts time limits, an entry for an intermittent case
+  excuses nothing and turns the nightly red as cleanup once the case passes three scheduled nightlies running, so this
+  capture alone holds the case. Its entries go on with the change that makes the check count time limits, which also
+  sets how the list marks a hang.
+- _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a
+  Windows runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -4791,11 +4793,12 @@ it passes well inside it on the others.
 - _Cases:_ each with the limit it stopped at, and its passes across the runs read:
     - "arc join restores editor documents when joining a fresh clone": 30 s; 9 Windows passes, 8.9 s to 14.8 s; Linux
       2.2 s to 3.8 s, macOS 2.8 s to 5.9 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
-- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
-  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
-  runner and fix at its cause.
+- _Known failures:_ none for now. Until the known-failures check counts time limits, an entry for an intermittent case
+  excuses nothing and turns the nightly red as cleanup once the case passes three scheduled nightlies running, so this
+  capture alone holds the case. Its entries go on with the change that makes the check count time limits, which also
+  sets how the list marks a hang.
+- _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a
+  Windows runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -4817,11 +4820,12 @@ nights, though it passes well inside it on the others.
 - _Cases:_ each with the limit it stopped at, and its passes across the runs read:
     - "ref store metadata facts lists an entry whose metadata blob is missing with a restore remedy": 5 s; 9 Windows
       passes, 199 ms to 3.0 s; Linux 1.5 s to 2.6 s, macOS 190 ms to 2.6 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
-- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
-  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
-  runner and fix at its cause.
+- _Known failures:_ none for now. Until the known-failures check counts time limits, an entry for an intermittent case
+  excuses nothing and turns the nightly red as cleanup once the case passes three scheduled nightlies running, so this
+  capture alone holds the case. Its entries go on with the change that makes the check count time limits, which also
+  sets how the list marks a hang.
+- _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a
+  Windows runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -4877,10 +4881,11 @@ nights, though they pass well inside it on the others.
       passes, 1 ms to 2 ms; Linux 1 ms to 2 ms, Windows 1 ms to 2 ms.
     - "operational store selection builds the ref backend from the caller's ports with the override unset": 5 s; 9 macOS
       passes, 377 ms to 3.0 s; Linux 477 ms to 644 ms, Windows 541 ms to 3.8 s.
-- _Known failures:_ one `macos` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
-- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
-  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a macOS
+- _Known failures:_ none for now. Until the known-failures check counts time limits, an entry for an intermittent case
+  excuses nothing and turns the nightly red as cleanup once the case passes three scheduled nightlies running, so this
+  capture alone holds the case. Its entries go on with the change that makes the check count time limits, which also
+  sets how the list marks a hang.
+- _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a macOS
   runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
@@ -4930,11 +4935,12 @@ nights, though it passes well inside it on the others.
 - _Cases:_ each with the limit it stopped at, and its passes across the runs read:
     - "stale-build guard lets the compaction-seed write proceed and still names the stale build": 30 s; 8 Windows
       passes, 9.8 s to 16.4 s; Linux 2.8 s to 4.8 s, macOS 3.2 s to 7.0 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
-- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
-  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
-  runner and fix at its cause.
+- _Known failures:_ none for now. Until the known-failures check counts time limits, an entry for an intermittent case
+  excuses nothing and turns the nightly red as cleanup once the case passes three scheduled nightlies running, so this
+  capture alone holds the case. Its entries go on with the change that makes the check count time limits, which also
+  sets how the list marks a hang.
+- _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a
+  Windows runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -4956,11 +4962,12 @@ nights, though it passes well inside it on the others.
 - _Cases:_ each with the limit it stopped at, and its passes across the runs read:
     - "moves a queued project capture and repairs an abandon collision by carrying its listed survivor": 90 s; 9 Windows
       passes, 39.2 s to 59.9 s; Linux 9.1 s to 16.5 s, macOS 11.8 s to 39.2 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
-- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
-  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
-  runner and fix at its cause.
+- _Known failures:_ none for now. Until the known-failures check counts time limits, an entry for an intermittent case
+  excuses nothing and turns the nightly red as cleanup once the case passes three scheduled nightlies running, so this
+  capture alone holds the case. Its entries go on with the change that makes the check count time limits, which also
+  sets how the list marks a hang.
+- _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a
+  Windows runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -5007,11 +5014,12 @@ nights, though they pass well inside it on the others.
       `52265229629` (`full-portability-report-Windows-6-1`); night `52719776381`
       (`full-portability-report-Windows-11-1`); 8 Windows passes, 7.5 s to 16.1 s; Linux 1.5 s to 2.2 s, macOS 2.3 s to
       4.5 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
-- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
-  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
-  runner and fix at its cause.
+- _Known failures:_ none for now. Until the known-failures check counts time limits, an entry for an intermittent case
+  excuses nothing and turns the nightly red as cleanup once the case passes three scheduled nightlies running, so this
+  capture alone holds the case. Its entries go on with the change that makes the check count time limits, which also
+  sets how the list marks a hang.
+- _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a
+  Windows runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -5062,11 +5070,12 @@ some nights, though it passes well inside it on the others.
 - _Cases:_ each with the limit it stopped at, and its passes across the runs read:
     - "offers a usable escape when a recorded follow cannot read its source": 60 s; 9 Windows passes, 26.5 s to 39.6 s;
       Linux 3.1 s to 7.1 s, macOS 8.4 s to 16.2 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
-- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
-  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
-  runner and fix at its cause.
+- _Known failures:_ none for now. Until the known-failures check counts time limits, an entry for an intermittent case
+  excuses nothing and turns the nightly red as cleanup once the case passes three scheduled nightlies running, so this
+  capture alone holds the case. Its entries go on with the change that makes the check count time limits, which also
+  sets how the list marks a hang.
+- _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a
+  Windows runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -5088,11 +5097,12 @@ though it passes well inside it on the others.
 - _Cases:_ each with the limit it stopped at, and its passes across the runs read:
     - "arc teardown (CLI surface) refuses the husk sweep from inside a husk and names the outside continuation": 30 s; 9
       Windows passes, 8.1 s to 15.1 s; Linux 2.0 s to 3.9 s, macOS 2.4 s to 5.8 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
-- _Approach:_ read the nightlies once the derived limits land. A case that passes three scheduled nightlies running
-  turns the nightly red as cleanup until its entry comes off; a stop at the new limit is a hang to diagnose on a Windows
-  runner and fix at its cause.
+- _Known failures:_ none for now. Until the known-failures check counts time limits, an entry for an intermittent case
+  excuses nothing and turns the nightly red as cleanup once the case passes three scheduled nightlies running, so this
+  capture alone holds the case. Its entries go on with the change that makes the check count time limits, which also
+  sets how the list marks a hang.
+- _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a
+  Windows runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
