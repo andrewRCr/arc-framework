@@ -10,6 +10,8 @@ import { openCommentAt } from "./entry-text.js";
 import type { EntryVerdict, LeftVerdict } from "./left-entry.js";
 import type { ResolvedEntryList } from "./lists.js";
 import { failure } from "./refusals.js";
+import { leaveHiding } from "./removal.js";
+import type { InboxRow } from "./types.js";
 
 /** an entry that a write puts in a list, or puts back there changed. `options` are what it must say. */
 export interface WrittenEntry { id: string; section: string; raw: string; options?: { asked: EntryOptions; since: string } }
@@ -35,6 +37,19 @@ export function readBackLists(writes: readonly Mutation[], changes: readonly Lis
     if (unfit !== null) return unfit;
   }
   return null;
+}
+
+/** read a move of one entry back from both of its lists
+ * @param move - the lists and the entry as they were read, and the section the entry goes to
+ * @param prepared - the move's writes, and the entry as its destination is to hold it
+ * @returns an `invalid-text` refusal when the entry would be hidden, or would hide or take along another; otherwise null
+ */
+export function readBackMove({ source, destination, entry, section }: { source: ResolvedEntryList; destination: ResolvedEntryList; entry: InboxRow; section: string },
+  { writes, raw }: { writes: readonly Mutation[]; raw: string }): LeftVerdict | null {
+  const hiding = leaveHiding(source, entry);
+  if (hiding !== null) return hiding;
+  return readBackLists(writes, [{ list: destination, written: [{ id: entry.id, section, raw }], removed: [] },
+    { list: source, written: [], removed: [entry.id] }])?.verdict ?? null;
 }
 
 function readBackList(content: string, change: ListChange): UnfitEntry | null {

@@ -8,7 +8,7 @@ export type ExecutionNextOffer = ErrandOffer | null;
 
 export type ExecutionOfferResolution =
   | { readonly kind: "resolved"; readonly nextOffer: ExecutionNextOffer; readonly leftOut?: QueueOfferProblem[]; readonly skipped?: QueueOfferProblem[] }
-  | { readonly kind: "refused"; readonly reason: string; readonly remedy?: string };
+  | { readonly kind: "refused"; readonly reason: string; readonly remedy?: string; readonly code?: string; readonly foundVersion?: string };
 
 export type ExecutionStartupOfferResolution = ExecutionOfferResolution;
 

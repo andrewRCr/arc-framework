@@ -3,7 +3,7 @@
  */
 
 import { readdir, readFile } from "node:fs/promises";
-import { relative, resolve } from "node:path";
+import { posix, relative, resolve } from "node:path";
 
 import ts from "typescript";
 import { buildPromptSourceIndex, type PromptSourceIndex } from "./prompt-source.js";
@@ -307,7 +307,50 @@ function actionHasConstantMachineMode(call: ts.CallExpression): boolean {
       && value.body.kind === ts.SyntaxKind.TrueKeyword);
 }
 
-/** extract the canonical Commander tree and its syntax-owned values */
+/** follow a named import to the text of the module that declares it */
+function importedSource(file: ts.SourceFile, name: string, sourceFiles: SourceInput["sourceFiles"]): { file: string; sourceText: string } | undefined {
+  for (const statement of file.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings === undefined || !ts.isNamedImports(bindings) || !bindings.elements.some((element) => element.name.text === name)) continue;
+    const path = posix.join(posix.dirname(file.fileName), statement.moduleSpecifier.text.replace(/\.js$/u, ".ts"));
+    const sourceText = sourceFiles?.[path];
+    return sourceText === undefined ? undefined : { file: path, sourceText };
+  }
+  return undefined;
+}
+
+/** read the options that a shared function declares on the command it is given, in the order it declares them */
+function declaredOptions(source: { file: string; sourceText: string }, name: string): readonly DiscoveredOption[] {
+  const file = sourceFile(source);
+  const options: DiscoveredOption[] = [];
+  const visit = (node: ts.Node): void => {
+    // the last call of a chain is the outermost one, so each receiver is read before its own call
+    ts.forEachChild(node, visit);
+    const option = ts.isCallExpression(node) ? parseOption(node, file, source.file) : undefined;
+    if (option !== undefined) options.push(option);
+  };
+  const shared = file.statements.find((statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === name);
+  if (shared !== undefined) visit(shared);
+  return options;
+}
+
+/** find the options that a call such as `addOptions(command)` puts on a command from another module, by command path */
+function sharedOptions(file: ts.SourceFile, sourceFiles: SourceInput["sourceFiles"],
+  resolvePath: (expression: ts.Expression) => readonly string[] | undefined): ReadonlyMap<string, readonly DiscoveredOption[]> {
+  const byPath = new Map<string, readonly DiscoveredOption[]>();
+  for (const statement of file.statements) {
+    if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression)) continue;
+    const { expression: callee, arguments: [command] } = statement.expression;
+    const path = ts.isIdentifier(callee) && command !== undefined ? resolvePath(command)?.join(" ") : undefined;
+    if (!ts.isIdentifier(callee) || !path) continue;
+    const source = importedSource(file, callee.text, sourceFiles);
+    if (source !== undefined) byPath.set(path, [...byPath.get(path) ?? [], ...declaredOptions(source, callee.text)]);
+  }
+  return byPath;
+}
+
+/** extract the canonical Commander tree and its syntax-owned values, including options a shared function declares */
 export function scanCommanderSource(input: SourceInput): CommanderSourceScan {
   const file = sourceFile(input);
   const initializers = new Map<string, ts.Expression>();
@@ -397,7 +440,8 @@ export function scanCommanderSource(input: SourceInput): CommanderSourceScan {
   };
   visit(file);
   commands.sort((left, right) => left.source.line - right.source.line);
-  return { commands };
+  const shared = sharedOptions(file, input.sourceFiles, resolveExpression);
+  return { commands: commands.map((command) => ({ ...command, options: [...command.options, ...shared.get(command.path) ?? []] })) };
 }
 
 function calleeText(call: ts.CallExpression, file: ts.SourceFile): string {
@@ -620,7 +664,7 @@ export async function loadCommandInputSourceSnapshot(options: {
   const cliPath = relative(sourceRoot, cliFile).replaceAll("\\", "/");
   const cliText = sourceFiles[cliPath];
   if (cliText === undefined) throw new Error(`CLI source is outside the source snapshot: ${cliFile}`);
-  const commands = scanCommanderSource({ file: cliPath, sourceText: cliText }).commands;
+  const commands = scanCommanderSource({ file: cliPath, sourceText: cliText, sourceFiles }).commands;
   // parsing dominates the scan; the reachability walk and the prompt index share one tree per module
   const parsed = new Map<string, ts.SourceFile>();
   const parse = (file: string): ts.SourceFile => {

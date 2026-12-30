@@ -243,7 +243,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     notes: [
       ["Why it goes:", "--as is declined, folded (its content is now in a design unit or another entry), duplicate or done. --reason is one line of at most 300 characters. "
         + "A duplicate names the entry that stays with --kept and --kept-version, and so does a folded entry when its text went into another one. arc entry removals finds the reason later."],
-      ["What is left alone:", "An entry that changed since you listed it, that waits in your Errand queue or that an Errand holds, and one whose --kept entry changed or has gone. "
+      ["What is left alone:", "An entry that changed since you listed it or that an Errand holds, one in your personal inbox that waits in your Errand queue, and one whose --kept entry changed or has gone. "
         + "Anyone removes from the project inbox or a backlog design unit's list, and only the owner from any other design unit's list."],
       ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"from\", \"expectedVersion\", \"as\", \"reason\"}]}, with kept and keptVersion where they apply, and - reads standard input. "
         + "All entries come from one list. Those that cannot be removed are named and left, the rest go, and the exit code is then 1."],

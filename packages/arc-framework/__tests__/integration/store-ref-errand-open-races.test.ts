@@ -1,7 +1,10 @@
 /** full starts take the capture that was read, across changes by another session */
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
+import { openOrdinaryErrandAtRuntime } from "../../src/lib/errand/open-runtime.js";
+import { prepareFullErrandStart } from "../../src/lib/inbox/errand-start-entry.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { resolveArcPath } from "../../src/lib/layout/projection.js";
 import { formatConflictToken } from "../../src/lib/status/conflict-token.js";
@@ -374,4 +377,85 @@ it("gives the entry's new home when it moved before the command began", async ()
   const { version } = await listedEntry(h.context, "project", one);
   expect(await repairCli(f, [...openArgs, "--expected-version", version], { store: h.context.store }))
     .toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+}, 4 * CALL_LIMIT);
+
+it("never starts afresh when the Errand it would resume is abandoned between its reads", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  const inbox = await h.inbox("project", entry(one)), holder = await h.errand("rival"), name = holder.reference.owner.name;
+  await startRival(h, holder);
+  const reads = { "project-inbox/inbox": 0, "project-inbox/routing-receipt": 0 };
+  let abandoned = false;
+  const list: Store["list"] = async input => {
+    const { kind } = input;
+    // the first reading of each finds the holder; whichever is read next is the resume's own
+    if (kind === "project-inbox/inbox" || kind === "project-inbox/routing-receipt") {
+      reads[kind] += 1;
+      if (!abandoned && reads[kind] === 2) { abandoned = true; await endRival(h, holder, true); }
+    }
+    return h.context.store.list(input);
+  };
+  const store = new Proxy(h.context.store, { get(target, key) {
+    return key === "list" ? list : Reflect.get(target, key, target) as unknown;
+  } });
+  const race = raceWrites(store, { rival: () => saveList(h.other, inbox.reference, text => text.replace("Prose", "Later edit")) });
+  const args = ["errand", "open", name, "--from-inbox", `project:${one}`, "--json"];
+  const opened = await repairCli(f, args, { store: race.store });
+  expect(abandoned).toBe(true);
+  expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "entry-gone" } });
+  expect(race.writes).toEqual([]);
+  expect((await listed(h.context, "project")).map(({ id }) => id)).toEqual([one]);
+  expect(await listed(h.context, name)).toEqual([]);
+  await saveList(h.other, inbox.reference, text => text.replace("Prose", "Later edit"));
+  expect(await repairCli(f, args, { store: h.context.store })).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+  expect((await listedEntry(h.context, name, one)).raw).toContain("Later edit");
+}, 4 * CALL_LIMIT);
+
+it("refuses to start a capture whose open comment would hide what follows it", async () => {
+  const f = await repairCliFixture(), h = await createInboxRaceHarness();
+  const { reference } = await h.inbox("project", entry(one, "Concern", "Prose <!-- never closed"));
+  const before = await listed(h.context, "project");
+  const refused = await repairCli(f, openArgs, { store: h.context.store });
+  expect(refused, JSON.stringify(refused)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "invalid-text",
+    condition: expect.stringContaining(`project:${one}`) } });
+  expect(await listed(h.context, "project")).toEqual(before);
+  await saveList(h.other, reference, text => text.replace("never closed", "closed -->"));
+  expect(await repairCli(f, openArgs, { store: h.context.store })).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+  expect((await listed(h.context, slug)).map(({ id }) => id)).toEqual([one]);
+}, 4 * CALL_LIMIT);
+
+/** another session's full start of the entry as it is now, in a checkout of its own */
+async function openElsewhere(h: Harness, { cwd, exec }: Awaited<ReturnType<typeof repairCliFixture>>): Promise<void> {
+  const context = { ...h.context, store: h.other }, ownerUid = randomUUID();
+  const plan = await prepareFullErrandStart({ slug, from: `project:${one}`, ownerUid }, context);
+  if (plan.status === "refused") throw new Error(plan.refusal.condition);
+  expect(await openOrdinaryErrandAtRuntime({ store: h.other, companionWrites: plan.result.writes, planCompanions: plan.result.planCompanions, ownerUid,
+    provenanceVerb: "errand-open", cwd, slug, inbox: plan.result.origin, protection: "full", base: "main", syncBase: false, createdAt: new Date().toISOString(),
+    identity: context.identity, locationTemplate: "../{repo}.{slug}", repo: "rival", postCreateScript: "", registeredHarnessDirs: "", exec,
+    execInput: h.fixture.ports.execInput })).toMatchObject({ outcome: "applied" });
+}
+
+it.each(["a version", "no version"] as const)("answers for the entry it named when a rival starts an edit under the same name: %s", async named => {
+  const f = await repairCliFixture(), rival = await repairCliFixture(), h = await createInboxRaceHarness();
+  const inbox = await h.inbox("project", entry(one)), { version } = await listedEntry(h.context, "project", one);
+  let raced = false;
+  const lookup: Store["lookup"] = async input => {
+    if (!raced && input.kind === "slug" && input.slug === slug) {
+      raced = true;
+      await saveList(h.other, inbox.reference, text => text.replace("Prose", "Edited by the rival"));
+      await openElsewhere(h, rival);
+    }
+    return h.context.store.lookup(input);
+  };
+  const race = raceWrites(new Proxy(h.context.store, { get(target, key) {
+    return key === "lookup" ? lookup : Reflect.get(target, key, target) as unknown;
+  } }), { rival: async () => {} });
+  const opened = await repairCli(f, [...openArgs, ...named === "a version" ? ["--expected-version", version] : []], { store: race.store });
+  expect(raced).toBe(true);
+  if (named === "a version") {
+    expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "entry-held", errand: slug } });
+    expect(race.writes).toEqual([]);
+    expect((await f.exec("git", ["branch", "--list", `chore/${slug}*`])).stdout.trim()).toBe("");
+  } else expect(opened, JSON.stringify(opened)).toMatchObject({ exitCode: 0 });
+  expect((await listedEntry(h.context, slug, one)).raw).toContain("Edited by the rival");
+  expect(await listed(h.context, "project")).toEqual([]);
 }, 4 * CALL_LIMIT);

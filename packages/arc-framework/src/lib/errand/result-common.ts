@@ -54,10 +54,16 @@ export const ErrandEntryRefusalSchema = z.strictObject({
   currentOffer: ErrandOfferSchema.nullable().optional(),
 });
 
+/** say a refusal's condition and remedy, and between them the version found when neither names it */
+export function explainEntryRefusal({ condition, remedy, foundVersion }: Pick<EntryRefusal, "condition" | "remedy" | "foundVersion">): string {
+  const named = foundVersion === undefined || `${condition} ${remedy.text}`.includes(foundVersion);
+  return renderExplained(named ? [condition] : [condition, `The version found (\`foundVersion\`) is ${foundVersion}.`], remedy);
+}
+
 /** project an inbox decision's refusal to the same fields for any Errand command */
 export function errandEntryRefusalFields({ code, condition, remedy, foundVersion, home, errand, currentOffer }: EntryRefusal):
   z.infer<typeof ErrandEntryRefusalSchema> & { recommendedPromptText: string } {
-  return { reason: code, condition, remedy, recommendedPromptText: renderExplained([condition], remedy),
+  return { reason: code, condition, remedy, recommendedPromptText: explainEntryRefusal({ condition, remedy, foundVersion }),
     ...(foundVersion === undefined ? {} : { foundVersion }), ...(home === undefined ? {} : { home }),
     ...(errand === undefined ? {} : { errand }), ...(currentOffer === undefined ? {} : { currentOffer }) };
 }

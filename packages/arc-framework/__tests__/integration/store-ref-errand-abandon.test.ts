@@ -165,3 +165,21 @@ it("frees a partial checkout after the entry left, even when its queue cannot be
   expect(success(await h.context.store.read({ reference: queue.reference }))).toEqual(corrupt);
   expect(race.writes).toEqual([]);
 }, 4 * CALL_LIMIT);
+
+it.each(["the inbox", "the Errand"] as const)("keeps every entry where it is while an open comment in %s would hide one, then abandons", async place => {
+  const { f, h, inbox, description } = await fixture();
+  const other = "22222222";
+  if (place === "the inbox") await saveList(h.other, inbox.reference, text => `${text}\n${entry(other, "Unfinished", "Text <!-- never closed")}\n`);
+  else await saveList(h.other, description, text => `${text}\n${entry(other, "Unfinished", "Text <!-- never closed")}\n`);
+  const before = { project: await listed(h.context, "project"), errand: await listed(h.context, slug) };
+  const refused = await repairCli(f, abandon, { store: h.context.store });
+  expect(refused, JSON.stringify(refused)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "invalid-text",
+    condition: expect.stringContaining(other), remedy: { text: expect.stringContaining("arc save") } } });
+  expect({ project: await listed(h.context, "project"), errand: await listed(h.context, slug) }).toEqual(before);
+  expect(await readWorktreeMarkerGeneration(f.cwd)).toMatchObject({ kind: "present" });
+  await saveList(h.other, place === "the inbox" ? inbox.reference : description, text => text.replace("never closed", "closed -->"));
+  const result = await repairCli(f, abandon, { store: h.context.store });
+  expect(result, JSON.stringify(result)).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+  const returned = [...await listed(h.context, "project"), ...await listed(h.context, "personal")];
+  expect(returned.map(row => row.id).sort()).toEqual([id, other]);
+}, 4 * CALL_LIMIT);

@@ -4,6 +4,10 @@ import { listErrandQueue } from "../../src/lib/inbox/queue.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { routeEntry } from "../../src/lib/inbox/route.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
+import { linkOrdinaryErrandAtRuntime } from "../../src/lib/errand/link-runtime.js";
+import { prepareErrandLinkEntry } from "../../src/lib/inbox/errand-link-entry.js";
+import type { Store } from "../../src/lib/store/contract.js";
+import { recordReferences } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { seedQueue } from "../helpers/inbox-queue.js";
@@ -110,3 +114,52 @@ it("checks an explicitly listed version and accepts a fresh one", async () => {
     .toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
   expect((await listedEntry(h.context, slug, id)).raw).toContain("Changed before link");
 }, 4 * CALL_LIMIT);
+
+it("leaves the entry in its inbox while the Errand's description ends in an open comment, then links it", async () => {
+  const { f, h } = await fixture();
+  const { reference } = success(await h.context.store.lookup({ kind: "slug", slug: SlugSchema.parse(slug) }));
+  const description = recordReferences["work-item/description"](reference.owner);
+  await saveList(h.other, description, text => `${text.trimEnd()} <!-- never closed\n`);
+  const before = { project: await listed(h.context, "project"), errand: await listed(h.context, slug), queue: await listErrandQueue(h.context) };
+  const refused = await repairCli(f, link, { store: h.context.store });
+  expect(refused, JSON.stringify(refused)).toMatchObject({ exitCode: 1, result: { outcome: "refused", reason: "invalid-text",
+    condition: expect.stringContaining(`${slug}:${before.errand[0]?.id ?? "missing"}`) } });
+  expect({ project: await listed(h.context, "project"), errand: await listed(h.context, slug), queue: await listErrandQueue(h.context) }).toEqual(before);
+  await saveList(h.other, description, text => text.replace("never closed", "closed -->"));
+  expect(await repairCli(f, link, { store: h.context.store })).toMatchObject({ exitCode: 0, result: { outcome: "applied" } });
+  expect((await listed(h.context, slug)).map(row => row.id)).toContain(id);
+}, 4 * CALL_LIMIT);
+
+type Linked = Awaited<ReturnType<typeof fixture>>;
+
+/** another session edits the entry and links the new version to the same Errand */
+async function linkEdited({ f, h, inbox }: Linked): Promise<void> {
+  const context = { ...h.context, store: h.other };
+  await saveList(h.other, inbox.reference, text => text.replace("Prose", "Edited by the rival"));
+  const plan = await prepareErrandLinkEntry({ slug, from: key }, context);
+  if (plan.status === "refused" || plan.result.origin === null) throw new Error("Expected the rival's link plan");
+  expect(await linkOrdinaryErrandAtRuntime({ slug, inbox: plan.result.origin, updatedAt: new Date().toISOString(), identity: context.identity,
+    store: h.other, planCompanions: plan.result.planCompanions, companionWrites: plan.result.writes, provenanceVerb: "errand-link",
+    exec: f.exec, execInput: h.fixture.ports.execInput })).toMatchObject({ outcome: "applied" });
+}
+
+it.each([["before the identity read", "a version"], ["before the identity read", "no version"], ["at the write", "a version"]] as const)(
+  "answers for the version it named when a rival links an edit %s: %s", async (moment, named) => {
+    const linked = await fixture(), { f, h } = linked;
+    const { version } = await listedEntry(h.context, "project", id);
+    let raced = false;
+    const lookup: Store["lookup"] = async input => {
+      if (moment === "before the identity read" && !raced && input.kind === "slug") { raced = true; await linkEdited(linked); }
+      return h.context.store.lookup(input);
+    };
+    const race = raceWrites(new Proxy(h.context.store, { get(target, name) {
+      return name === "lookup" ? lookup : Reflect.get(target, name, target) as unknown;
+    } }), { rival: async () => { if (moment === "at the write") await linkEdited(linked); } });
+    const result = await repairCli(f, [...link, ...named === "a version" ? ["--expected-version", version] : []], { store: race.store });
+    if (named === "no version") expect(result, JSON.stringify(result)).toMatchObject({ exitCode: 0, result: { outcome: "idempotent" } });
+    else expect(result, JSON.stringify(result)).toMatchObject({ exitCode: 1, result: { outcome: "refused",
+      ...(moment === "at the write" ? {} : { reason: "entry-held", errand: slug }) } });
+    expect(race.writes.filter(({ landed }) => landed)).toEqual([]);
+    expect((await listedEntry(h.context, slug, id)).raw).toContain("Edited by the rival");
+    expect(await listed(h.context, "project")).toEqual([]);
+  }, 4 * CALL_LIMIT);

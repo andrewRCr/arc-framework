@@ -9,7 +9,7 @@ import { resolveInboxEntryOperand } from "../lib/inbox-entry-operand.js";
 import { bindStoreSyncPort } from "../lib/store/operational-sync.js";
 import { consumePull, writePullNotices } from "../lib/store/pull-consumption.js";
 import { parseStartEntry, prepareFullErrandStart, preparePartialErrandStart } from "../lib/inbox/errand-start-entry.js";
-import { prepareErrandLinkEntry } from "../lib/inbox/errand-link-entry.js";
+import { prepareErrandLinkEntry, type ErrandLinkAdmission } from "../lib/inbox/errand-link-entry.js";
 import { prepareErrandAdoption } from "../lib/inbox/errand-adoption.js";
 import { prepareErrandReturn, type ErrandReturn } from "../lib/inbox/errand-return.js";
 import type { ErrandStoreOptions } from "../lib/errand/store-runtime.js";
@@ -17,13 +17,15 @@ import type { ErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
 import { createErrandEntryRefusalResult, createErrandOperationResult, type ErrandOperationResult } from "../lib/errand/operation-result.js";
 import { errandErrorCode } from "../lib/errand/result-common.js";
 import type { PartialErrandInboxSettlement } from "../lib/errand/partial-settle-runtime.js";
-import type { EntryVerdict } from "../lib/inbox/left-entry.js";
+import type { EntryVerdict, LeftVerdict } from "../lib/inbox/left-entry.js";
+import { failure } from "../lib/inbox/refusals.js";
 import type { InboxContext } from "../lib/inbox/types.js";
 import type { StoreRecord } from "../lib/store/read.js";
 import type { Mutation } from "../lib/store/write.js";
 
 /** Invocation's capture basis and atomic companions. */
-export interface HandlerErrandAdoption { origin: ErrandInboxOrigin | null; writes: Mutation[]; closed?: string; resumes?: string; ownerUid?: string; planCompanions?: ErrandStoreOptions["planCompanions"] }
+export interface HandlerErrandAdoption { origin: ErrandInboxOrigin | null; writes: Mutation[]; closed?: string; resumes?: string; ownerUid?: string; planCompanions?: ErrandStoreOptions["planCompanions"];
+  judgeNamed?: ErrandLinkAdmission["judgeNamed"] }
 /** a handler's selected entry or free-text concern */
 export interface HandlerErrandAdoptionInput { slug: string; literal?: string; intent?: string; protection?: "full" | "partial";
   expectedVersion?: string; fromOffer?: boolean }
@@ -32,7 +34,9 @@ export interface HandlerErrandAdoptionInput { slug: string; literal?: string; in
 export async function prepareHandlerErrandAdoption(input: HandlerErrandAdoptionInput, context: InboxContext,
   legacy: () => Promise<ErrandInboxOrigin>, operation: "errand-open" | "errand-link" = "errand-open"): Promise<EntryVerdict<HandlerErrandAdoption>> {
   const selected = input.literal !== undefined;
-  if (!context.store.capabilities.stateOffBranch) return { status: "ok", result: { origin: selected ? await legacy() : null, writes: [] } };
+  if (!context.store.capabilities.stateOffBranch) {
+    return refuseUncheckedOptions(input, operation) ?? { status: "ok", result: { origin: selected ? await legacy() : null, writes: [] } };
+  }
   const pulled = consumePull(await (context.sync ?? bindStoreSyncPort(context.store)).pull());
   writePullNotices(pulled.notices, context.writeNotice);
   if (pulled.kind === "stop") throw new Error(pulled.reason);
@@ -48,6 +52,14 @@ export async function prepareHandlerErrandAdoption(input: HandlerErrandAdoptionI
   if (operation === "errand-link" && from !== undefined) return prepareErrandLinkEntry({ slug, from, expectedVersion }, context);
   return prepareErrandAdoption({ slug, from, intent: input.intent, partial: input.protection === "partial" }, context);
 }
+
+/** refuse the entry options that an inbox kept in the checkout has nothing to check against */
+function refuseUncheckedOptions({ slug, expectedVersion, fromOffer }: HandlerErrandAdoptionInput, operation: "errand-open" | "errand-link"): LeftVerdict | null {
+  const given = [...(expectedVersion === undefined ? [] : ["--expected-version"]), ...(fromOffer ? ["--from-offer"] : [])];
+  return given.length === 0 ? null : failure("invalid-input", `An inbox kept in the checkout has no entry versions, so ${given.join(" and ")} cannot be checked.`,
+    `Run \`arc ${operation === "errand-open" ? "errand open" : "errand link"} ${slug} --from-inbox <title>\` with the capture's title and without ${given.join(" or ")}.`);
+}
+
 /** distinguish a completed entry refusal from an unexpected preparation failure at the handler boundary */
 export async function prepareErrandEntryOperation(operation: "errand-open" | "errand-link", input: HandlerErrandAdoptionInput, context: InboxContext,
   legacy: () => Promise<ErrandInboxOrigin>): Promise<{ kind: "ready"; adoption: HandlerErrandAdoption } | { kind: "finished"; result: ErrandOperationResult }> {

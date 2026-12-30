@@ -119,3 +119,28 @@ it("passes over the partial Errand's entry while closing a full Errand in a link
     nextOffer: { key: `project:${waiting}` }, leftOut: [{ id: fallback, reason: expect.stringContaining("partial Errand in-flight") }] } });
   expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "present", marker: { createdFor: { slug: "in-flight" } } });
 }, 4 * CALL_LIMIT);
+
+it.each([
+  ["full close", "full", [close]], ["partial close", "partial", [close]],
+  ["queue read", "full", [["errand", "next"], ["errand", "queue"]]],
+] as const)("gives a damaged queue's code, repair and version as JSON and in print from a %s, and the repair works", async (_reader, protection, commands) => {
+  const { f, h } = await fixture(protection), store = h.context.store;
+  const queue = await seedQueue(h.context, members(fallback));
+  const damaged = await saveList(h.other, queue.reference, text => text.replace(/- _Rank:_ `[^`]+`/u, "- _Rank:_ `bad rank`"));
+  for (const command of commands) {
+    const refused = await repairCli(f, [...command, "--json"], { store });
+    const result = refused.result as Record<string, unknown>;
+    expect(refused.exitCode, refused.stdout + refused.stderr).toBe(1);
+    expect(result).toMatchObject({ foundVersion: damaged.version });
+    expect([result.code, result.reason]).toContain("record-malformed");
+    expect(JSON.stringify(result.remedy)).toContain("arc errand queue set");
+    const human = await repairCli(f, command, { store }), printed = (human.stdout + human.stderr).replace(/[\s│■]+/gu, " ");
+    for (const said of ["[record-malformed]", damaged.version, "arc errand queue set"]) expect(printed).toContain(said);
+    expect(printed.split(damaged.version)).toHaveLength(2);
+  }
+  expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "present" });
+  const { version } = await listedEntry(h.context, "project", fallback);
+  expect(await repairCli(f, ["errand", "queue", "set", "-"], { store, stdin: JSON.stringify({ schemaVersion: 1,
+    expectedVersion: damaged.version, members: members(fallback).map(member => ({ ...member, expectedVersion: version })) }) })).toMatchObject({ exitCode: 0 });
+  for (const command of commands) expect(await repairCli(f, [...command, "--json"], { store })).toMatchObject({ exitCode: 0 });
+}, 6 * CALL_LIMIT);

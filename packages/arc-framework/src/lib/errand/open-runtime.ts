@@ -22,6 +22,7 @@ import type { TransientIdentityRecord } from "./identity-record.js";
 import { transactTransientIdentities } from "./identity-transaction.js";
 import {
   openOrdinaryErrandWithDisposition,
+  type OpenOrdinaryErrandDependencies,
   type OpenOrdinaryErrandExecution,
   type ResumeAuthorizationResult,
 } from "./open.js";
@@ -62,6 +63,7 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
   /** owner UID of the live Errand the open's description plan expects to resume. the plan wrote no description for a
    * new generation, so reaching a fresh claim instead refuses, as does reading or resuming another live generation. */
   readonly plannedResume?: string;
+  readonly judgeNamed?: OpenOrdinaryErrandDependencies["judgeNamed"];
   readonly postCreateScript: string;
   readonly registeredHarnessDirs: string;
   readonly exec: GitExec;
@@ -126,6 +128,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
           ? { kind: "refused" as const, reason: read.reason }
           : { kind: "error" as const, message: read.message };
       },
+      judgeNamed: options.judgeNamed,
       authorizeResume: (record) => authorizeOpenResume(options, record),
       recoverOpen: (record) => recoverOpenIdentityBranch(options.exec, options.base, record),
       capturedEntry: () => capturedEntry,

@@ -4,6 +4,7 @@ import type { Mutation, RecordObservation } from "../store/write.js";
 import { RecordVersionSchema, sameReference, sameOwner } from "../store/identity.js";
 import { resolveEntryList, resolveWorkItemList, readPrimaryList, failure, type ResolvedEntryList } from "./lists.js";
 import { attemptDecision, listRecords, type DecisionPlan, type ReadRecord } from "./decision.js";
+import { readBackMove } from "./list-readback.js";
 import { rowsInList } from "./listing.js";
 import { latestRoutingReceipt, listCoordinate, sameRoutingList, type SavedReceipt } from "./receipts.js";
 import { openErrandHolding } from "./errand-home.js";
@@ -98,8 +99,11 @@ async function returnToDestination(entry: InboxRow, source: ResolvedEntryList, d
     return { status: "refused", refusal: { ...refused.refusal, foundVersion: duplicate.version } };
   }
   const section = previousSection ?? (destination.inbox === "project" ? "Inbox" : "Errand");
-  const prepared = await prepareEntryMove({ source, destination, entry, section, preserveCreated: true }, context);
+  const move = { source, destination, entry, section, preserveCreated: true };
+  const prepared = await prepareEntryMove(move, context);
   if (prepared.status === "refused") return prepared;
+  const unread = readBackMove(move, prepared.result);
+  if (unread !== null) return unread;
   const guarded = guardPrimaries(prepared.result.writes, [source, destination]);
   return guarded.status === "refused" ? guarded : { status: "ok", result: { kind: "move", destination, writes: guarded.result, receipts: prepared.result.receipts } };
 }

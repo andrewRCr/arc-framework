@@ -590,6 +590,7 @@ async function runErrandOpenHandler(
       companionWrites: entryWrites,
       ownerUid: adoption.ownerUid,
       planCompanions: adoption.planCompanions,
+      judgeNamed: adoption.judgeNamed,
       ...(plannedResume === undefined ? {} : { plannedResume }),
       provenanceVerb: "errand-open",
       planRollbackCompanions: planHandlerErrandReturn(slug, inboxContext),
@@ -740,7 +741,7 @@ export async function handleErrandLink(
     emitErrandLinkResult(prepared.result, opts.json === true);
     return;
   }
-  const { writes: entryWrites, origin: inbox, closed: closedHome, resumes: plannedGeneration, planCompanions } = prepared.adoption;
+  const { writes: entryWrites, origin: inbox, closed: closedHome, resumes: plannedGeneration, planCompanions, judgeNamed } = prepared.adoption;
   if (inbox === null) {
     emitErrandLinkFailure("locus.errand-link.inbox", "An inbox origin is required.", opts.json === true);
     return;
@@ -750,7 +751,7 @@ export async function handleErrandLink(
   try {
     result = await linkOrdinaryErrandAtRuntime({
       store,
-      companionWrites: entryWrites, planCompanions,
+      companionWrites: entryWrites, planCompanions, judgeNamed,
       ...(plannedGeneration === undefined ? {} : { plannedGeneration }),
       provenanceVerb: "errand-link",
       slug,
@@ -1341,7 +1342,7 @@ export async function closeFullProtectionErrand(input: {
       ...(store.capabilities.stateOffBranch ? { prepareInbox: async (parentCheckoutPath: string | null, primary: StoreRecord | null, primaryCheckoutPath: string) => {
         const offer = await resolveCloseQueueOffer({ ...inboxContext, checkout: { root: primaryCheckoutPath, exec: io.exec, primary: true } },
           parentCheckoutPath, primary);
-        if (offer.status === "refused") return { kind: "refused" as const, reason: `${offer.refusal.condition} ${offer.refusal.remedy.text}` };
+        if (offer.status === "refused") return { kind: "refused" as const, entryRefusal: offer.refusal };
         queueReport.value = offer.result;
         return { kind: "ready" as const };
       } } : {}),

@@ -886,8 +886,8 @@ errand
   .option("--type <type>", "Errand branch nature-type: fix, chore, refactor, or hotfix (default: chore; full protection only)")
   .option("--intent <text>", "Free-text statement of the errand's concern (default: the slug)")
   .option("--from-inbox <list:id>", "Adopt an inbox entry by personal:<id> or project:<id> from arc inbox")
-  .option("--expected-version <version>", "Require the listed entry version for a full start")
-  .option("--from-offer", "Require the current queue offer for a full start (use with --from-inbox and --expected-version)")
+  .option("--expected-version <version>", "Start only while the entry is at this listed version")
+  .option("--from-offer", "Start only while the entry is still the queue's current offer (use with --from-inbox and --expected-version)")
   .option("--isolate", "Always provision a transient worktree, leaving the primary free (full protection only)")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(

@@ -1,6 +1,6 @@
 /** ordinary v3 Errand open composition */
 
-import type { EntryRefusal } from "../inbox/left-entry.js";
+import type { EntryRefusal, EntryVerdict } from "../inbox/left-entry.js";
 import { z } from "zod";
 
 import {
@@ -77,6 +77,8 @@ export interface OpenOrdinaryErrandExecution {
 
 /** injected authority and local-provisioning boundaries for ordinary Errand open */
 export interface OpenOrdinaryErrandDependencies {
+  /** judge the entry again at the version the start names, when an Errand of its name is open already; absent when it names none */
+  judgeNamed?: () => Promise<EntryVerdict<unknown>>;
   mintClaimId?: () => string;
   readFrame(): Promise<DerivedLocusFrame>;
   readIdentity(): Promise<IdentityReadResult>;
@@ -178,6 +180,8 @@ export async function openOrdinaryErrand(
         options.type,
       );
       if (continuity !== null) return openRefusal("identity-conflict", continuity);
+      const changed = await refuseNamedEntry(options.dependencies);
+      if (changed !== null) return changed;
       if (existing.state === "open") {
         const recoverOpen = options.dependencies.recoverOpen;
         if (recoverOpen === undefined) {
@@ -407,6 +411,16 @@ function resumeHead(record: OrdinaryErrandRecord): string {
   if (record.state === "paused") return record.savedHead;
   if (record.state === "awaiting-merge") return record.changeRequest.headSha;
   throw new Error("Resume provisioning requires an identity tail");
+}
+
+/** refuse to resume an Errand that another start opened with the entry this one named at a version */
+async function refuseNamedEntry({ judgeNamed }: OpenOrdinaryErrandDependencies): Promise<ErrandOperationResult | null> {
+  try {
+    const judged = await judgeNamed?.();
+    return judged?.status === "refused" ? createErrandEntryRefusalResult("errand-open", judged.refusal) : null;
+  } catch (error) {
+    return openError("locus.errand-open.inbox", error instanceof Error ? error.message : String(error));
+  }
 }
 
 function validateResumeContinuity(

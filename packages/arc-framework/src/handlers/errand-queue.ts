@@ -1,5 +1,6 @@
 /** CLI boundary for the person's reference-based Errand queue. */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
+import { explainEntryRefusal } from "../lib/errand/result-common.js";
 import type { QueueConflict } from "../lib/inbox/queue-conflicts.js";
 import { listErrandQueue, setErrandQueue, ErrandQueueResultSchema, type ErrandQueueResult } from "../lib/inbox/queue.js";
 import { openInboxRuntime, readInboxCommandInput, inboxOutput, type InboxHandlerPorts } from "./inbox-runtime.js";
@@ -34,7 +35,7 @@ function emitQueue(result: ErrandQueueResult, json: boolean, ports: InboxHandler
   const output = inboxOutput(ports);
   output.exit(result.state === "refused" ? 1 : 0);
   if (json) output.stdout(`${JSON.stringify(result)}\n`);
-  else if (result.state === "refused") output.stderr(`${[`Error [${result.code}]: ${result.reason} ${result.remedy.text}`, ...(result.conflicts ?? []).map(describeQueueConflict)].join("\n")}\n`);
+  else if (result.state === "refused") output.stderr(`${[`Error [${result.code}]: ${explainEntryRefusal({ ...result, condition: result.reason })}`, ...(result.conflicts ?? []).map(describeQueueConflict)].join("\n")}\n`);
   else {
     const members = result.members.map((member) => `${member.inbox}:${member.id} ${member.title}`);
     output.stdout(`${[...members.length ? members : ["The execution queue is empty."], ...(result.state === "listed" ? result.conflicts : []).map(describeQueueConflict)].join("\n")}\n`);

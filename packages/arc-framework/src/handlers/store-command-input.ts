@@ -1,6 +1,7 @@
 /** Input schemas and interaction policy for newly registered store verbs. */
 import { z } from "zod";
 import { SlugSchema } from "../lib/kernel/index.js";
+import { EntryOptionsSchema } from "../lib/inbox/entry-options.js";
 import { EntryIdSchema } from "../lib/store/identity.js";
 import { declareCliOptionSite, declareCliOperandSite, declareInteractionSite, type CommandInputDeclaration } from "../lib/command-input/declaration.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
@@ -8,13 +9,15 @@ import type { CommandInputRegistration } from "../lib/command-input/registry.js"
 /** Personal/project/work-item list selector; generation IDs are admitted by store lookup. */
 const list = z.string().min(1);
 const file = z.string().min(1);
-/** A selected inbox with its optional target, the triage read in place of a listing, and the output mode; the handler refuses a target with a triage. */
-export const InboxInputSchema = z.strictObject({ list, target: SlugSchema.optional(), triage: z.boolean().optional(), json: z.boolean().optional() });
+/** A selected inbox with its filters, the triage or review read in place of a listing, and the output mode; the handler refuses a mix it cannot answer. */
+export const InboxInputSchema = z.strictObject({ list, target: SlugSchema.optional(), area: z.string().optional(), kind: z.string().optional(),
+  triage: z.boolean().optional(), review: z.boolean().optional(), json: z.boolean().optional() });
 /** Move source fields are optional in the insertion form, and a request file stands alone; the handler refuses a mix. */
-export const RouteInputSchema = z.strictObject({ entryId: z.string().regex(/^[0-9a-f]{8}$/u).optional(), from: list.optional(), expectedVersion: z.string().min(1).optional(), to: list.optional(), section: z.string().min(1).optional(), file: file.optional() });
+export const RouteInputSchema = z.strictObject({ entryId: z.string().regex(/^[0-9a-f]{8}$/u).optional(), from: list.optional(), expectedVersion: z.string().min(1).optional(), to: list.optional(),
+  homeVersion: z.string().min(1).optional(), section: z.string().min(1).optional(), template: z.boolean().optional(), file: file.optional(), ...EntryOptionsSchema.shape });
 /** One entry by its ID, list and version, or a request file alone; the handler refuses a mix. */
 export const EntryEditInputSchema = z.strictObject({ id: EntryIdSchema.optional(), in: list.optional(), expectedVersion: z.string().min(1).optional(),
-  clear: z.array(z.string()).optional(), text: file.optional(), file: file.optional(), json: z.boolean().optional() });
+  clear: z.array(z.string()).optional(), text: file.optional(), file: file.optional(), ...EntryOptionsSchema.shape, json: z.boolean().optional() });
 /** One entry by its ID, list and version, and the file that holds its parts. */
 export const EntrySplitInputSchema = z.strictObject({ id: EntryIdSchema, in: list, expectedVersion: z.string().min(1), file, json: z.boolean().optional() });
 /** One entry by its ID, list and version, with why it goes, or a request file alone; the handler refuses a mix. */
@@ -35,11 +38,13 @@ export const CohortCloseInputSchema = z.strictObject({ cohort: z.union([SlugSche
 /** Removal owns a distinct schema registration with the same operand shape. */
 export const CohortRemoveInputSchema = CohortCloseInputSchema.clone();
 
+const entryOptionFields = { "option.kind": "kind", "option.area": "area", "option.waits-on": "waitsOn", "option.shapes": "shapes", "option.opening": "opening", "option.decided": "decided" } as const;
+
 /** Canonical schemas for each invocable command path. */
 export const storeCommandInputRegistrations = [
-  { commandPath: "inbox", schema: InboxInputSchema, schemaFields: { "operand.list": "list", "option.target": "target", "option.triage": "triage", "option.json": "json" } },
-  { commandPath: "route", schema: RouteInputSchema, schemaFields: { "operand.entry-id": "entryId", "option.from": "from", "option.expected-version": "expectedVersion", "option.to": "to", "option.section": "section", "option.file": "file" } },
-  { commandPath: "entry edit", schema: EntryEditInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.clear": "clear", "option.text": "text", "option.file": "file", "option.json": "json" } },
+  { commandPath: "inbox", schema: InboxInputSchema, schemaFields: { "operand.list": "list", "option.target": "target", "option.area": "area", "option.kind": "kind", "option.triage": "triage", "option.review": "review", "option.json": "json" } },
+  { commandPath: "route", schema: RouteInputSchema, schemaFields: { "operand.entry-id": "entryId", "option.from": "from", "option.expected-version": "expectedVersion", "option.to": "to", "option.home-version": "homeVersion", "option.section": "section", "option.template": "template", "option.file": "file", ...entryOptionFields } },
+  { commandPath: "entry edit", schema: EntryEditInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.clear": "clear", "option.text": "text", "option.file": "file", ...entryOptionFields, "option.json": "json" } },
   { commandPath: "entry split", schema: EntrySplitInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry remove", schema: EntryRemoveInputSchema, schemaFields: { "operand.id": "id", "option.from": "from", "option.expected-version": "expectedVersion", "option.as": "as", "option.reason": "reason", "option.kept": "kept", "option.kept-version": "keptVersion", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry removals", schema: EntryRemovalsInputSchema, schemaFields: { "operand.ids": "ids", "option.since": "since", "option.json": "json" } },

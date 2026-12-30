@@ -26,7 +26,7 @@ const CLOCK_SLACK_SECONDS = 86_400;
 export async function readRefPastRemovals(context: RefBackendContext, input: PastRemovalsInput): Promise<StoreResult<PastRemovals>> {
   const identity = await context.identity();
   return restartOnVanishedStore(context, async bound => {
-    const tips = await readRefTips(bound, { includeHistory: true });
+    const tips = await readRefTips(bound, { includeHistory: input.lists === "all" });
     const personal = identity === null ? null : expandStoredPath(
       recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: identity })), { registry: bound.registry }).ref;
     const covered = [...tips].filter(([ref]) => ref === personal && input.lists !== "live" || matchesFamilyRef(ref, "project-inbox")

@@ -115,6 +115,31 @@ describe("command-input source scanner", () => {
     });
   });
 
+  it("finds the options that a shared declaration adds to a command", () => {
+    const shared = `
+      export function addLabels(command: Command): Command {
+        return command.option("--kind <kind>", "Kind").option("--decided", "Decided");
+      }
+      export function unrelated(command: Command): Command { return command.option("--unrelated", "Unused"); }
+    `;
+    const result = scanCommanderSource({
+      file: "cli.ts",
+      sourceFiles: { "lib/labels.ts": shared },
+      sourceText: `
+        import { addLabels } from "./lib/labels.js";
+        const program = new Command();
+        const edit = program.command("edit").option("--json", "machine output");
+        addLabels(edit);
+        program.command("plain").option("--json", "machine output");
+      `,
+    });
+
+    expect(result.commands.map(({ path, options }) => [path, options.map(({ flags, file }) => [flags, file])])).toEqual([
+      ["edit", [["--json", "cli.ts"], ["--kind <kind>", "lib/labels.ts"], ["--decided", "lib/labels.ts"]]],
+      ["plain", [["--json", "cli.ts"]]],
+    ]);
+  });
+
   it("excludes rejected JSON flags while retaining supported hidden options", () => {
     const result = scanCommanderSource({
       file: "src/cli.ts",

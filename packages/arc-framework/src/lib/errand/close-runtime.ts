@@ -63,7 +63,7 @@ export interface CloseOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageO
   readonly onNotice?: (notice: string) => void;
   /** read-only inbox readiness after authority, before checkout or ref cleanup */
   readonly prepareInbox?: (parentCheckoutPath: string | null, primary: StoreRecord | null, primaryCheckoutPath: string) => Promise<
-    { kind: "ready" } | Extract<CloseInboxResult, { kind: "refused" | "error" }>
+    { kind: "ready" } | Extract<CloseOccupancyResult, { entryRefusal: unknown }> | Extract<CloseInboxResult, { kind: "error" }>
   >;
   readonly removeInbox: (
     record: OrdinaryErrandRecord,
@@ -300,8 +300,7 @@ async function readCloseOccupancy(
     return { kind: "refused", reason: "checkout-missing", message: "Primary checkout is unavailable." };
   }
   const inbox = await options.prepareInbox?.(authority.parentCheckoutPath, authority.storePrimary ?? null, primaryCheckoutPath);
-  if (inbox?.kind === "refused") return { kind: "refused", reason: "identity-conflict", message: inbox.reason };
-  if (inbox?.kind === "error") return inbox;
+  if (inbox?.kind === "refused" || inbox?.kind === "error") return inbox;
   return {
     kind: "clear",
     settle: async (): Promise<CloseLocusSettlementResult> => {

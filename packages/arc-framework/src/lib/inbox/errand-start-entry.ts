@@ -1,7 +1,7 @@
 /** version-bound entry admission and companion plans for a full start */
 import { attemptDecision, type ReadRecord } from "./decision.js";
 import { judgeCameBack } from "./came-back.js";
-import { prepareCaptureMove, prepareErrandAdoption, resolveErrandDescription, resuming, type ErrandAdoption } from "./errand-adoption.js";
+import { prepareCaptureMove, readErrandAdoptionResume, resolveErrandDescription, resuming, type ErrandAdoption } from "./errand-adoption.js";
 import { shareEntryReadings, type EntryReadings } from "./entry-readings.js";
 import { openErrandHolding } from "./errand-home.js";
 import { leaveInFlight, unreadInFlight } from "./in-flight-check.js";
@@ -25,7 +25,9 @@ export interface ErrandEntryPlan { writes: readonly Mutation[]; observations: re
 /** the entry and generation named by a full start */
 export interface FullErrandEntryRequest { slug: string; from: string; ownerUid: string; expectedVersion?: string; fromOffer?: boolean }
 /** entry admission ready to go again in the claim's transaction, or an existing generation to resume */
-export interface FullErrandEntryAdmission extends ErrandAdoption { ownerUid: string; planCompanions?: () => Promise<EntryVerdict<ErrandEntryPlan>> }
+export interface FullErrandEntryAdmission extends ErrandAdoption { ownerUid: string; planCompanions?: () => Promise<EntryVerdict<ErrandEntryPlan>>;
+  /** judge the entry again at the version the start names, for when another start took its name first; absent when it names none */
+  judgeNamed?: () => Promise<EntryVerdict<unknown>> }
 
 /** the capture named by an Errand start and any version or offer its caller expects */
 export type StartEntry = QueueReference & { expectedVersion?: string; fromOffer?: boolean };
@@ -48,8 +50,10 @@ export async function prepareFullErrandStart(input: FullErrandEntryRequest, cont
     const rows = rowsInList(read.result.source);
     if (checked.refusal.errand !== input.slug || input.expectedVersion !== undefined
       || rows.status !== "ok" || rows.result.some(({ id }) => id === entry.id)) return checked;
-    const resume = await prepareErrandAdoption(input, bound);
-    return resume.status === "refused" ? resume : { status: "ok", result: { ...resume.result, ownerUid: input.ownerUid } };
+    // the holder can have ended since: this read only resumes, because a start needs its entry and queue checked again
+    const resume = await readErrandAdoptionResume(input.slug, input.from, entry.id, read.result.source, bound);
+    if (resume.status === "refused") return resume;
+    return resume.result === null ? checked : { status: "ok", result: { ...resume.result, ownerUid: input.ownerUid } };
   }
   const destination = await resolveErrandDescription(input.slug, bound, input.ownerUid);
   if (destination.status === "refused") return destination;
@@ -59,8 +63,15 @@ export async function prepareFullErrandStart(input: FullErrandEntryRequest, cont
   const resumed = resuming(destination.result.primary);
   return { status: "ok", result: { origin: { title: input.from, sourceDigest: null, executeBound: false, version },
     writes: [], ownerUid: input.ownerUid, ...resumed, ...prior.result,
+    ...(input.expectedVersion === undefined ? {} : { judgeNamed: () => judgeEntryAgain(entry, bound) }),
     ...(resumed.resumes === undefined ? { planCompanions: () => planErrandCapture({ ...entry, expectedVersion: version }, bound,
       () => ({ status: "ok", result: { list: destination.result } })) } : {}) } };
+}
+
+/** judge an entry from fresh records at the version its caller named, whatever the queue offers by then */
+export async function judgeEntryAgain(entry: StartEntry, context: InboxContext): Promise<EntryVerdict<InboxRow>> {
+  const again = await readErrandStartRecords({ ...entry, fromOffer: false }, context);
+  return again.status === "refused" ? again : judgeErrandStartEntry(entry, again.result, context);
 }
 
 /** read a qualified capture name with the version and offer the caller expects */

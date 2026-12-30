@@ -317,6 +317,23 @@ describe("past removals from the history of refs", () => {
     expect(sent.join("\n")).not.toMatch(new RegExp(`${theirs.tip}|user/alice`, "u"));
   });
 
+  it("list the history refs of ended items only for a search of every list", async () => {
+    const f = await createRefFixture(), { store, starts, reset } = observed(f), since = new Date(0);
+    const list = await seedList(f, "project-inbox/inbox", [A]);
+    await removeEntries(f, list, [removalRecord(list.reference, A)]);
+    await complete(f, await seed(f, f.reference("work-item/meta")));
+    const listsHistory = async (input: PastRemovalsInput) => {
+      reset();
+      expect(found(await search(store, input)).map(({ id }) => id)).toEqual([A]);
+      const listings = starts.filter(([command]) => command === "for-each-ref");
+      expect(listings).not.toEqual([]);
+      return listings.some(args => !args.includes("--exclude=refs/arc/history/"));
+    };
+    expect(await listsHistory({ lists: "inboxes", since })).toBe(false);
+    expect(await listsHistory({ lists: "live", since })).toBe(false);
+    expect(await listsHistory({ lists: "all", since })).toBe(true);
+  });
+
   it("take one walk of the history, however many units and removals there are", async () => {
     const f = await createRefFixture(), { store, starts, reset } = observed(f);
     const grow = async (from: number, to: number) => {

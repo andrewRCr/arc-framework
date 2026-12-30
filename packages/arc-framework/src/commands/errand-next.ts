@@ -7,6 +7,7 @@ import { openDefaultStore } from "../handlers/lifecycle-shared.js";
 import { ErrandOfferSchema, formatErrandOffer } from "../lib/inbox/offer-reference.js";
 import { resolveQueueExecutionOffer, QueueOfferProblemSchema } from "../lib/inbox/offer.js";
 import { resolveExecutionStartupOffer, type ExecutionStartupOfferResolution } from "../lib/user-sync/execution-offer.js";
+import { explainEntryRefusal } from "../lib/errand/result-common.js";
 import type { Store } from "../lib/store/contract.js";
 import { withLockedUserInbox, type UserIOContext } from "./user.js";
 
@@ -45,7 +46,9 @@ export const ErrandNextResultSchema = z.discriminatedUnion("state", [
     state: z.literal("refused"),
     nextAction: z.literal("stop"),
     nextOffer: z.null(),
+    code: z.string().min(1).optional(),
     reason: z.string().min(1),
+    foundVersion: z.string().min(1).optional(),
     remedy: z.string().min(1),
     retryCommand: z.literal("arc errand next --json"),
     recommendedPromptText: z.string().min(1),
@@ -60,6 +63,7 @@ export function buildErrandNextResult(
 ): ErrandNextResult {
   if (resolution.kind === "refused") {
     const inbox = basename(resolveArcPath({ kind: "inbox", scope: { kind: "identity", identity: SlugSchema.parse("identity") } }), ".md");
+    const { code, reason, foundVersion } = resolution;
     const remedy = refusalRemedy ?? resolution.remedy ?? `Repair the reported \`${inbox}\` condition.`;
     return ErrandNextResultSchema.parse({
       schemaVersion: 1,
@@ -67,11 +71,13 @@ export function buildErrandNextResult(
       state: "refused",
       nextAction: "stop",
       nextOffer: null,
-      reason: resolution.reason,
+      ...(code === undefined ? {} : { code }),
+      reason,
+      ...(foundVersion === undefined ? {} : { foundVersion }),
       remedy,
       retryCommand: "arc errand next --json",
-      recommendedPromptText: "The Errand queue could not be read safely. "
-        + `${resolution.reason} ${remedy} Retry with \`arc errand next --json\`.`,
+      recommendedPromptText: `The Errand queue could not be read safely${code === undefined ? "" : ` [${code}]`}. `
+        + `${explainEntryRefusal({ condition: reason, remedy: { text: remedy }, foundVersion })} Retry with \`arc errand next --json\`.`,
     });
   }
   if (resolution.nextOffer === null) {
@@ -126,7 +132,9 @@ async function resolveCurrentExecutionStartupOffer(options: {
   if (store.capabilities.stateOffBranch) {
     const offer = await resolveQueueExecutionOffer({ store, identity: options.identity, now: () => new Date(),
       checkout: { root: options.cwd, exec: options.io.exec } }, options.parentCheckoutPath);
-    return offer.status === "refused" ? { kind: "refused", reason: offer.refusal.condition, remedy: offer.refusal.remedy.text } : { kind: "resolved", ...offer.result };
+    if (offer.status === "ok") return { kind: "resolved", ...offer.result };
+    const { code, condition, remedy, foundVersion } = offer.refusal;
+    return { kind: "refused", code, reason: condition, remedy: remedy.text, foundVersion };
   }
   const { postImage } = await withLockedUserInbox(
     { cwd: options.cwd, io: options.io, identity: options.identity, store: options.store },
