@@ -4626,17 +4626,16 @@ returning the pending review.
 - _Kind:_ `Fix`
 - _Area:_ `Review`
 
-A session that reads `arc review status` before an Errand's merge is told to run another review, though nothing is owed
-and the merge would go through.
+A session that reads `arc review status` before an Errand's merge is told to run another review, though nothing is owed and
+the merge would go through.
 
 - _Observation:_ After an Errand's review findings are fixed and the fix's read is clean, `arc review status --target …`
-  answers `review-required / run-review` ("The exact Errand standard-review lane requires ready/local-prepare"). At the
-  same head, `arc review resolve -` with `errandAct: "merge"` answers `act-ready / request-approval`, and the merge
-  lands. Status asks whether the lane would admit another pass (`readUnreviewedErrandHead` in
-  `review-gate/status-errand.ts`, reached when the head has no attempts and passes have completed), not whether one is
-  owed. Seen on #1673 before its merge.
-- _Approach:_ have status answer from the same closure the merge reads, so a head that owes nothing reads as settled.
-  Check both answers side by side at a head whose fix was read clean.
+  answers `review-required / run-review` ("The exact Errand standard-review lane requires ready/local-prepare"). At the same
+  head, `arc review resolve -` with `errandAct: "merge"` answers `act-ready / request-approval`, and the merge lands. Status
+  asks whether the lane would admit another pass (`readUnreviewedErrandHead` in `review-gate/status-errand.ts`, reached when
+  the head has no attempts and passes have completed), not whether one is owed. Seen on #1673 before its merge.
+- _Approach:_ have status answer from the same closure the merge reads, so a head that owes nothing reads as settled. Check
+  both answers side by side at a head whose fix was read clean.
 - _Captured during:_ the merge ask for `drop-timing-lines` (#1673)
 
 ### `[ ]` **Identify a branch's pull request the same way at each step of a merge**
