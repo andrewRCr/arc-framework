@@ -331,7 +331,7 @@ shows every entry with its state, label and flags, and a session started on a na
 - _Goal:_ A session can repair a flagged name when the records give exactly one answer, and is told what they show when
   they don't.
 
-    - `[ ]` **3.5.a Every unit that holds the name, or held it**
+    - `[x]` **3.5.a Every unit that holds the name, or held it**
         - `readNameRecords` in `lib/direction/name-records.ts` gives everything that has the name or had it, and what
           this clone lacks. A record that can't be read may have had any name, so it holds back every repair.
         - A history read gives each version's `author` and `date` when asked by `attribution`, from the commits it holds.
@@ -347,7 +347,7 @@ shows every entry with its state, label and flags, and a session started on a na
         - `arc direction check` is registered in every place `arc direction` is, with every result and refusal in
           `--json`.
 
-    - `[ ]` **3.5.c Where a split sent the work**
+    - `[x]` **3.5.c Where a split sent the work**
         - A unit that the split made is followed by its UID, so a rename of it does no harm. An existing one is known by
           its name in the split's map alone, so that name must never have belonged to another unit. A destination that has
           itself retired holds the repair back and is not followed further.
