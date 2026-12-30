@@ -7,6 +7,12 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 
 - **The spec and the task list were checked against `review-orchestration-right-sizing`'s code,** which has landed
   (`c8cdf18f03`). The build starts once the prerequisites listed at the end of these notes allow it.
+- **Before the first build task, the Owner is asked once how the build runs,** in the session that will do it: whether
+  everything up to verification goes under deferred review, with a commit for each task, and `main` merged in when a
+  task needs it and it merges cleanly. The project manager's brief for this unit, § When you start building, holds the
+  wording, the conditions and what still stops, and is read then. Nothing is permitted until the Owner answers there,
+  and a fresh session that takes the build over asks again. This is deferred review as ARC has it today, not a level,
+  and the asks the task list itself names still stand.
 - **The person is asked before the record that supersedes ADR-016 is written.**
 - **The always-on commit command lands before the first public release.** Part 1 may land ahead of it on that condition
   only.
