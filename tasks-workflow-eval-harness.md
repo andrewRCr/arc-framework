@@ -839,7 +839,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
 
 - _Goal:_ A reader can recompute every figure in a published account from the tables beside it.
 
-    - `[ ]` **5.6.a Write `evals/publish.py`**
+    - `[x]` **5.6.a Write `evals/publish.py`**
         - `collect` writes a result's trials and runs from its batches, `fill` puts the figures in its account, and
           `check` fails when the two differ. A number in the account that no table gives is refused, unless it is marked
           as no figure.
