@@ -1,0 +1,141 @@
+findings:
+  - id: F1
+    title: Rename and Direction disagree about which shipment an entry names
+    severity: major
+    locus: ../.arc/active/current/spec-goal-aware-direction.md §§ D1.4, D6.1 and D6.3, and ../.arc/active/current/tasks-goal-aware-direction.md Task 4.8
+    evidence: >-
+      `readRenameResolution` uses a typed read that treats multiple candidates in the best tier as ambiguous.
+      `selectStandingLifecycleEntries` picks the latest shipment. `rename-standing.mjs` reproduced both results.
+      See `../packages/arc-framework/src/lib/store/rename-reference-resolution.ts:24–40`,
+      `../packages/arc-framework/src/lib/store/ref/reference-resolution.ts:19–35`, and
+      `../packages/arc-framework/src/lib/store/lifecycle-standing.ts:47–58`.
+    rationale: >-
+      After two generations of `docs` ship, rename the newer one by UID. The typed read skips the rewrite, so the
+      entry now points to the older shipment. A rename can also pass the old-name check and redirect the entry by
+      taking a name held by a later shipment. The existing test at
+      `../packages/arc-framework/__tests__/integration/store-ref-rename-history-rounds-cli.test.ts:110–162`
+      exercises that rename. Check which unit Direction resolves before and after the substitution.
+    fails: Closure and behavioral grounding.
+
+  - id: F2
+    title: A resumed rename loses the evidence that established what the old name meant
+    severity: major
+    locus: ../.arc/active/current/spec-goal-aware-direction.md § D6.1 and ../.arc/active/current/tasks-goal-aware-direction.md Task 4.8
+    evidence: >-
+      `renameOrigin` recovers the spelling, and `persistReplay` bypasses the original batch preparation.
+      The typed lookup ranks a completed current name above a completed former name. See
+      `../packages/arc-framework/src/lib/store/lifecycle-rename.ts:65–71,104–107`,
+      `../packages/arc-framework/src/lib/work-unit/verbs/rename-store.ts:145–176`, and
+      `../packages/arc-framework/src/lib/store/ref/lookup-primary.ts:33–44`.
+    rationale: >-
+      Even with the fresh-rename rule corrected, interrupt the newer shipment's rename after the rename lands and before
+      Direction is updated. On replay the old name resolves to the older shipment. Task 4.8 tests an open renamed unit,
+      whose former name ranks above the older shipment. Recovery needs the original binding evidence and a rule for names
+      reused before the retry.
+    fails: Closure, behavioral grounding, and new failure in the specified continuation.
+
+  - id: F3
+    title: A second save from the same editor buffer can restore the converted item's old ID
+    severity: major
+    locus: ../.arc/active/current/spec-goal-aware-direction.md §§ D1.2 and D2.4, and ../.arc/active/current/tasks-goal-aware-direction.md Tasks 1.2 and 2.4
+    evidence: >-
+      `selectPersistedBase` chooses the prior accepted save when the editor repeats the old stamp.
+      `reused-editor-stamp.mjs` reproduced that choice with the original ID still in the buffer.
+      `restoreWriteBackIds` preserves a unique explicit ID. See
+      `../packages/arc-framework/src/lib/store/projection/base-selection.ts:47–54`,
+      `../packages/arc-framework/src/lib/store/projection/taken-in.ts:157–166,204–222`, and
+      `../packages/arc-framework/src/lib/store/projection/write-back-ids.ts:23–36`.
+    rationale: >-
+      Convert outcome X to an entry and save, giving it ID Y. Edit its reason in the same buffer without reloading
+      and save again. The selected base has Y and the buffer still has X, so a kind check against that base can
+      accept X as a new entry. A later sync with a clone that kept outcome X and added a child brings back the
+      original collision. Carry the ID replacement through write-back and test the second save.
+    fails: Closure, propagation and completeness, and new failure.
+
+  - id: F4
+    title: An open comment still hides a surviving item after a merge moves it
+    severity: major
+    locus: ../.arc/active/current/tasks-goal-aware-direction.md Tasks 1.1.a, 1.4.c and 2.4, and ../.arc/active/current/spec-goal-aware-direction.md § D2
+    evidence: >-
+      `comment-boundary.mjs` exercised the shipped splitter. Both input orders exposed two IDs. After applying the
+      specified move, the fence exposed both IDs and the open comment exposed only one.
+      `mergeRefMutation` parses the result without checking it against the selected IDs. See
+      `../packages/arc-framework/src/lib/store/concurrency/entries.ts:23–54,114–115` and
+      `../packages/arc-framework/src/lib/store/ref/write-merge.ts:40–49`.
+    rationale: >-
+      One person appends an unclosed comment to the last item while another moves its neighbor after it. The merged
+      bytes hide the neighbor even though both inputs showed it. Require a recoverable check on the save and sync paths
+      and verify that correcting the comment lets the change land.
+    fails: Closure and behavioral grounding.
+
+  - id: F5
+    title: A newly stored empty document makes housekeeping ask to confirm an unwritten order
+    severity: major
+    locus: ../.arc/active/current/spec-goal-aware-direction.md §§ D1.1, D5.4 and D7.1, and ../.arc/active/current/tasks-goal-aware-direction.md Tasks 2.4.a, 3.4 and 6.1.a
+    evidence: >-
+      `planAdoption` stores a file that passes validation at
+      `../packages/arc-framework/src/lib/store/projection/admission-planner.ts:78–90`. D1.1 now presents an empty
+      record as unwritten. Task 3.4 marks a missing date as due, while D7.1 skips only a missing record.
+    rationale: >-
+      Save a template with no items or date, then run housekeeping. The record exists and is due, so the workflow
+      asks the person to confirm an order the display calls unwritten. Define when an itemless record is due for
+      confirmation while preserving its stored version and history.
+    fails: Propagation and completeness, and new failure.
+
+  - id: F6
+    title: Eager history labels still add work per revision to save and projection refresh
+    severity: major
+    locus: ../.arc/active/current/tasks-goal-aware-direction.md Task 3.5.a, and ../.arc/active/current/spec-goal-aware-direction.md § D7.2 and § Cost
+    evidence: >-
+      `readHistorySnapshots` already captures the commits. Applying `readStoredMergeLabel` to those bytes still adds
+      actor extraction and time formatting. Ordinary history also serves recovery after a lost stamp and refresh with
+      open markers. See `../packages/arc-framework/src/lib/store/ref/history-snapshots.ts:80–98`,
+      `../packages/arc-framework/src/lib/store/ref/side-labels.ts:20–27`,
+      `../packages/arc-framework/src/lib/store/projection/base-recovery.ts:81–94`, and
+      `../packages/arc-framework/src/lib/store/projection/conflicted-refresh.ts:30–35`.
+    rationale: >-
+      Save a heavily revised list after losing its stamp, or refresh a conflicted checkout whose base is old. Eager
+      labeling adds work for each revision visited even while the read count holds steady. Restrict label work to
+      callers that use it and verify that ordinary save and refresh skip it.
+    fails: Behavioral grounding and propagation under Cost at scale.
+
+  - id: F7
+    title: An unused cut-map name can still veto an exact historical repair
+    severity: major
+    locus: ../.arc/active/current/spec-goal-aware-direction.md § D5.6 and ../.arc/active/current/tasks-goal-aware-direction.md Tasks 3.5.c and 4.9.a
+    evidence: >-
+      `checkDecomposeHomes` validates every declared home, while the coverage rule requires allocations only for new
+      extraction members. `discard-plan.ts` separately joins allocations to destination IDs. See
+      `../packages/arc-framework/src/lib/decompose/check-homes.ts:21–35`,
+      `../packages/arc-framework/src/lib/decompose/cut-map-cardinality-validation.ts:33–43`, and
+      `../packages/arc-framework/src/lib/decompose/discard-plan.ts:49–53`. D5.6 and Task 3.5.c still require a name in
+      the map to fit one unit.
+    rationale: >-
+      Retire an origin with a valid unused home alongside actual recipients, then abandon that unused home. Task 4.9.a
+      excludes it from the live update, but the historical check can withhold the repair because its name no longer
+      resolves. Filter to recipients before resolving names and test the historical repair with an unused, unavailable home.
+    fails: Closure and propagation and completeness.
+
+  - id: F8
+    title: A refused tidy sends the person a delivered entry that ARC can still clear
+    severity: major
+    locus: ../.arc/active/current/spec-goal-aware-direction.md §§ D4.6, D5.7, D6.2 and D7.1, and ../.arc/active/current/tasks-goal-aware-direction.md Tasks 4.5.a and 6.1.a
+    evidence: >-
+      D5.7 gives tidy a per-document refusal and retry. D4.6 flags all-shipped entries, and D7.1 sends every
+      remaining flag to the person. D6.2 assigns delivered-entry cleanup to ARC.
+      `../packages/arc-framework/src/lib/inbox/decision.ts:110–124` shows the three-attempt refusal.
+    rationale: >-
+      A former-name repair lands and makes the entry fully delivered. Concurrent writes then exhaust tidy's retries.
+      The remaining all-shipped flag goes into the person's ask even though ARC already knows what to do. Keep the
+      refusal on its retry path and verify that a later tidy clears the entry without a decision.
+    fails: Closure and propagation under Stop routing and Recovery-complete refusals.
+
+withstood:
+  - D4.4 now allows the short list to omit a unit whose dependency project status resolves through a rename. Task 3.7 still uses the sweep's listing without a second lookup.
+  - Task 4.1.b puts the default append behind the same observed-version check as named placement. The store checks that observation before preparing a stale merge, so the command can retry against the new tail.
+  - Ordinary sync records local first and published second, and selects the published text on a clash. Task 5.6.b uses those roles for replay and distinguishes a later settlement that changes text.
+  - The supplied mock excerpt supports Task 6.4's migration cases. This clone lacks the ARC store and hand-kept order needed to repeat their measurements. The personal-publication implementation that Task 5.1 awaits is also absent from this commit.
+
+verdict: Andrew, the folds resolve several findings, but material defects remain. Fold-scope source grounding on `37f0e2b846`, runner independent, no session files loaded.
+
+Findings: 0 critical, 8 major, 0 minor
