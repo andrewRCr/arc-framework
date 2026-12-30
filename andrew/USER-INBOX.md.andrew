@@ -1421,3 +1421,26 @@
 - _Files:_ `packages/arc-framework/src/lib/store/projection/refresh.ts`, `refresh-rebuild.ts`, `inventory.ts`,
   `index-schema.ts`; `packages/arc-framework/src/lib/store/ref/changes-records.ts`
 - _Captured during:_ the Errand `rebuild-newer-records`
+
+### `[ ]` **Let a project require a check after the merge, not only before it**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `7380ec7a`
+
+- _Observation:_ a check declares a deadline of commit, push or merge. A team that merges many times an hour may prefer
+  a few fast checks before the merge and the whole suite on the base branch afterwards, on a schedule or per merge. ARC
+  has no way to declare that, so such a team writes custom CI and ARC can't say that the later check is still owed or
+  that it failed.
+- _Example:_ this repository did it by hand twice, for the store suites and the landing review tests: a pull request
+  runs those its change reaches, and `main` runs them all. Each needed its own workflow conditions and its own setting.
+- _Design questions:_
+    - What holds when a check after the merge fails: does it warn, open work, or hold the next merge?
+    - How does a merge ask name the checks that haven't run yet, so an approval isn't read as covering them?
+    - Does a session's report of the tests it chose count as evidence, or only a run the host recorded?
+    - Which commit is the last fully checked one, so that a release can be cut from it?
+- _Limits to keep:_ a project opts in. The default stays the whole suite before the merge, since self-chosen tests miss
+  failures: in this repository about 17 of 285 pull request runs from 2026-12-09 to 2026-12-30 failed on what look like
+  real problems, after the session had run the tests it picked.
+- _Neighbors:_ `merge-queue-landing` (which checks run on a queued merge), `test-cost-budgets` (who acts on a breach).
+- _Timing:_ after the first public release.
+- _Captured during:_ a comparison of merge-queue practice with this repository's checks, 2026-12-30.
