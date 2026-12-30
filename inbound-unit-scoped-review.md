@@ -165,3 +165,24 @@
 - _Approach:_ name the stop in this unit's spec. The likely answer is the publication ask, which says that no read has
   run yet.
 - _Captured during:_ the review of `autonomy-levels`' amended spec.
+
+### `[ ]` **Say what a level does with a base merge made inside a span**
+
+- _Shapes:_ `` `draft-unit-scoped-review.md` § The levels for a design unit ``
+- _Created:_ `2026-12-29`
+- _Id:_ `ae86ff52`
+
+- _Observation:_ This unit's draft says which commits a level releases from `phase` up, and names tasks only. A long
+  build sometimes needs changes that have landed on the base branch, and the merge that brings them in is a commit that
+  belongs to no task. Today's text leaves it open too: `strategy-concurrent-work.md` says how to merge the base in
+  mid-flight and which check follows, `DEV-RULES.ARC` § Review-Increment Invariant sends a merge resolved by hand to its
+  approval gate before the unit's review has settled, and neither says whether a range already approved for deferred
+  review covers a merge that applies cleanly. Units building under such a range have handled it both ways. For an Errand
+  the model has the answer: a clean base merge that a result names is released, and one resolved by hand stops
+  (`spec-autonomy-levels.md`, D3.2 and D3.9).
+- _Approach:_ Settle it in this unit's spec, starting from the Errand's rule. From `phase` up a clean merge of the base
+  is released when a task in the span needs what it brings, no review of the branch is running or already counted, and
+  `arc check new-head` passes afterwards. It is logged, and the span's report lists commits instead of one range, as
+  D2.7 already asks. A merge resolved by hand stops before its commit. Say also which stop applies when a clean merge
+  then fails that check.
+- _Captured during:_ a read of which stops a unit still makes while it builds under deferred review
