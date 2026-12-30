@@ -1,0 +1,151 @@
+findings:
+  - title: A carried approval can authorize a different landing under rebase
+    severity: critical
+    locus: ".arc/active/current/draft-errand-merge-release.md:57–69,115–129,239–241"
+    evidence: >-
+      packages/arc-framework/src/lib/git/review-comparison.ts:163–198 compares two locally composed merge trees.
+      packages/arc-framework/src/scripts/review-gate/merge-method.ts:106–109 permits rebase for an Errand.
+      In review-probes/rebase.py the approved head adds change.txt, two subsequent commits add and remove shared.txt,
+      and the base independently adds identical shared.txt. The net changes are disjoint and both comparison trees
+      are identical. Rebasing the approved head preserves shared.txt. Rebasing the later head succeeds and deletes it.
+      .arc/reference/strategies/arc/strategy-integration.md:118–122 documents this limitation of local composition.
+    rationale: >-
+      The draft promises that an undone correction carries approval only for the same landing. The probe produces
+      different landings with the same merge method and policy, without a concurrent base movement or a conflict.
+      ADR-051 accepts this exposure for review while binding merge authority to an exact head. Extending authority
+      across heads needs a decision about rebase eligibility, a stronger comparison, or explicit acceptance of the
+      additional loss.
+    fails: >-
+      Design-audit efficacy and mechanism validity, source-grounding behavior-grade, and assess-draft-readiness
+      criterion 1. The proposed comparison cannot establish the stated authority boundary for a supported method.
+
+  - title: A fully synchronized log can retain a renewed approval past an unanswered ask in another clone
+    severity: critical
+    locus: ".arc/active/current/draft-errand-merge-release.md:72–77,97–103,157–159,172–179"
+    evidence: >-
+      review-inputs/spec-autonomy-levels.md:535–536 excludes timestamps from decisions and lines 782–787 establish
+      that two clones can resume the same Errand. Its single-clone rule at lines 462–466 applies to granted runs.
+      Using packages/arc-framework/src/lib/store/concurrency/entry-merge.ts:28–44 and entry-order.ts:18–54,
+      review-probes/readers.mjs retained an original word, two independently written endings naming it, and one
+      replacement word, with zero conflicts.
+    rationale: >-
+      Clone A ends the original word and obtains a replacement. Clone B still sees the original, ends it before
+      showing a later question, and waits for an answer. A fetch brings both endings into A before merge.
+      Neither ending names the replacement. Both sessions obeyed the writing rule, so the accepted limits for an
+      omitted ending and an unseen withdrawal do not cover this case. Settle how competing histories prevent
+      release or explicitly bound the exposure of simultaneous runs.
+    fails: >-
+      Design-audit efficacy and failure modes, assess-design-proportionality's unobservable-history rule, and
+      assess-draft-readiness criterion 1. The promised unanswered-ask interlock can fail after a fresh read.
+
+  - title: An approval can be withdrawn or superseded before there is a word for the ending to name
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:49–60,72–79,99–102,157–168"
+    evidence: >-
+      .arc/system/methods/code-review.md:333–359 requires approval before mutation and can require hosted settlement
+      before applying fixes. .arc/system/rules/DEV-RULES.ARC.md:114–121 sends the round back to the approver for
+      ambiguous host state, a new finding or a failure without an in-scope correction. The draft writes a word
+      only after carrying out the answer, requires an ending before another ask, and requires that ending to name
+      the word.
+    rationale: >-
+      A person can approve fixes and the merge, then withdraw only the merge while the fixes are being performed.
+      A necessary intervening decision can arise in the same interval. No recorded word exists to end.
+      One implementation would discard the pending permission, while another would write it after completing the
+      approved fixes and find no ending at merge. Define when pending permission is cancelled and what a withdrawal
+      from another clone can reach during this interval.
+    fails: >-
+      Assess-draft-readiness criterion 1 and design-audit failure modes. The lifetime of the person's authority
+      begins before the proposed durable representation exists.
+
+  - title: The named review-closure evidence cannot distinguish a hosted response still awaiting settlement
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:70–71,115–122,130–134"
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:180–192,347–355,432–455 checks
+      approval and fix performance without checking hosted settlement receipts.
+      packages/arc-framework/src/lib/store/kinds/review/outcome/settlement.ts:22–40 requires a receipt for every
+      sealed hosted finding. runtime/respond-command.ts:2862–2884 in the review-gate directory returns
+      ready-to-settle after approval. review-probes/readers.mjs varied the receipt of the archived no-fix response
+      under refs/arc/history/work/18c85424-85ce-479b-be51-37679777e801 in memory. Given launch credit, the closure
+      selectors returned the same complete bar and no response blockers with and without the receipt.
+    rationale: >-
+      The draft makes the CLI independently establish that no finding remains open. The cited closure can give
+      positive coverage evidence while the stored outcome's settlement reader still says the finding is open.
+      The session's obligation to finish the answer before writing a word cannot make those two CLI answers
+      equivalent. Settle which evidence establishes completed settlement and how the merge treats an approved
+      response awaiting its receipts.
+    fails: >-
+      Source-grounding behavior-grade and design-audit mechanism validity. The named positive evidence does not
+      establish the entire review condition.
+
+  - title: The project-wide hold lacks an authority and an effective-time rule across clones
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:46–48,127–134,157–164,207–210,293–295"
+    evidence: >-
+      .arc/reference/strategies/arc/strategy-configurability-architecture.md:214–225 places project merge policy
+      in arc-config.yml and personal interlocks in local Git configuration. The project file is tracked at
+      .arc/system/arc-config.yml. .arc/reference/strategies/arc/strategy-state-storage.md:51–68,125–129 supports
+      local-only stores and separate read sources. packages/arc-framework/src/lib/store/ref/pull.ts:54–57,90–114
+      can return success without a source and reconciles incoming state into the writable store only for a publisher.
+    rationale: >-
+      The draft promises that a person can hold every first-step merge without a base-branch merge. It leaves open
+      what proves the effective project decision in another checkout, whether a clone without shared state may use
+      the step, and what an absent setting means after rollout. A successful local read and a fresh observation of a
+      shared project decision authorize different merges. These choices govern the reach of the hold even if the
+      setting's name and storage format wait for the spec.
+    fails: >-
+      Assess-draft-readiness criterion 1 and design-audit system coherence. The authority and reach of a stop are
+      decision-bearing under draft-design.md § What a draft holds.
+
+  - title: The path exclusion and pre-commit offer still give opposite eligibility decisions for an unchanged-source copy
+    severity: major
+    locus: ".arc/active/current/draft-errand-merge-release.md:46–48,123–129,151–153,193–201,293–295"
+    evidence: >-
+      packages/arc-framework/src/lib/change-facts.ts:27–36,164–178,207–218 includes both copy endpoints in
+      affectedPaths. packages/arc-framework/src/lib/git/base-overlap.ts:232–240 reads changed paths with
+      --no-renames. review-probes/path.py copied 451 unchanged lines from restricted/file.txt to ordinary/file.txt.
+      The first reading includes the restricted source and the second names only the destination. Before commit,
+      git diff --cached -M -C counted 451 additions and adding --find-copies-harder counted zero. The latter
+      agrees with packages/arc-framework/src/lib/change-stats.ts:148–168.
+    rationale: >-
+      The revised final size rule settles the count at merge. It leaves two material choices. With the source
+      restricted, the path readers disagree about permission to merge. With both paths allowed, the staged counts
+      disagree about whether the person can give permission at the change gate. Specify which paths count and the
+      eligibility semantics of the offer so the activation replay has a determinate rule.
+    fails: >-
+      Assess-draft-readiness criterion 1 and design-audit fit. These choices change which Errands receive the
+      offer and which can merge without a further ask.
+
+  - title: The author-check proxy count needs a cutoff within December 29
+    severity: minor
+    locus: ".arc/active/current/draft-errand-merge-release.md:93–96"
+    evidence: >-
+      review-probes/archive.py matched archived Errand branches to first-parent base merges and inspected each
+      branch's own first-parent commits for Context: standalone (code review) without a disposition.
+      It found 28 through December 28 and 29 through December 29. Merge 22a1655417, PR #1669, added the matching
+      fix 86d51e7527 on December 29.
+    rationale: >-
+      The stated total is reproducible before that merge. Naming the cutoff commit or updating the full-day count
+      would make the evidence independently reproducible without changing the rationale for renewal.
+    fails: >-
+      Source-grounding behavior-grade. The historical figure is misstated for the complete stated date range,
+      without changing the design decision.
+
+withstood:
+  - >-
+    The archived standard-review outcomes reproduce 71 of 82 local first looks and 9 of 119 hosted first looks
+    with findings by recorded end date. Six hosted no-fix approvals had settlement receipts without performance
+    records, supporting the revised distinction between the response paths.
+  - >-
+    The separate requirement for a configured host check closes the zero-required-check fallback. The published
+    head reader can otherwise return green from optional runs and treats an unreported configured check as pending.
+  - >-
+    The revised close record avoids attributing an observed landing to a particular admission. The grant exclusion,
+    distinct queue conditions and shared-entry ownership agree with the proposed upstream amendment.
+  - >-
+    The activation signal separates historical replay from live overlap fixtures and later launch-backed review
+    evidence. The cost section identifies its accepted archive growth and makes activation depend on measuring the
+    commands covered by the project override. The ADR disposition covers the enduring decisions and gives a
+    temporary-choice reason for rollout order.
+
+verdict: "Andrew, the draft is not ready to formalize into a specification. Scope artifact, runner independent, no session files loaded. The live pending inbound count and raw historical replay could not be independently verified from this clone."
