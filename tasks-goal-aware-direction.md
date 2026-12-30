@@ -92,25 +92,16 @@ random-merge test passes, and every other entry list merges byte for byte as it 
   any merge.
 
     - `[ ]` **1.5.a After a merge**
-        - `Order confirmed` is taken out before the text above the first item merges by lines, and the five rules of
-          § D2.3 decide what goes back.
-        - Build `test-first` (one behavior at a time):
-            - both copies changed the order differently, and both changed it the same way
-            - an outcome or an edited entry came back
-            - the line turned `unconfirmed` in one copy while the other moved something, added something or confirmed
-            - an entry is removed in one copy and edited in the other while both reorder: it stays, in its place, and
-              the line reads `unconfirmed`
-            - one copy changed the order, or only added an item, while the other confirmed the old one
-            - neither changed the order, and one or both confirmed it
+        - `chooseConfirmation` in `order-confirmation.ts` holds the five rules. The list's configuration brings the
+          functions that take the line out and put it back (`ConfirmationLine`), because `concurrency/` may not import
+          from `kinds/`.
+        - The line goes back where a copy put it, the higher place when both moved it, and never inside a comment.
+        - The text around the items is one clash when merging it by lines would cut a comment open. An item below an open
+          comment is hidden from every reader.
 
     - `[ ]` **1.5.b After an edit of the file**
-        - One function takes the file's text and the text it came from. When an item was added, moved or removed it puts
-          the machine's local date on the line, unless the line reads `unconfirmed`, which only a confirmation clears.
-          The save calls it before anything merges (2.4).
-        - Build `test-first` (one behavior at a time):
-            - a change of text alone leaves the line as it was
-            - while the line reads `unconfirmed`, a move leaves it so, and a date typed over it stands
-            - deleting an outcome's heading alone sets the day, because an item left
+        - `confirmEditedOrder` runs once the IDs are restored. A date typed by hand gives way to today's when an item was
+          added, moved or removed, and stands when it was typed over `unconfirmed`.
 
 ### `[ ]` **1.6 Merge whole documents at random — D2.1, D2.2, D2.3**
 
