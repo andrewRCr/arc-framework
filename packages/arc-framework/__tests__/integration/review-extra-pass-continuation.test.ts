@@ -1,5 +1,4 @@
 /** Public extra-pass continuations retain one-pass authority across response and scope transitions. */
-import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
@@ -8,20 +7,14 @@ import { localReviewResult } from "../helpers/in-process-review.js";
 import { evaluatorDisclosureFor } from "../fixtures/evaluator-disclosure.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { approvedRecord } from "../fixtures/review-response-proof.js";
-import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
 import { renderMetaFile, writeMetaCurrentWorkflow } from "../../src/lib/store/kinds/meta/writers.js";
-import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key.js";
-import { recordReferences } from "../../src/lib/store/identity.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
-import { LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
 import { createCandidateAttestation, createCandidateReviewResponseEvidence } from "../../src/lib/work-unit/candidate-attestation.js";
 import { writeCandidateRecord, readCandidateRecordVersioned } from "../../src/lib/store/kinds/review/candidate/access.js";
 import { writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { projectCandidateReviewBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
-import { publishNativeReviewApproval } from "../../src/scripts/review-gate/runtime/native-review-approval.js";
-import { composeReviewDispositionRecord } from "../../src/lib/store/kinds/review/evidence/composed-record.js";
 import { readLaneResponsePerformance, recordLaneResponsePerformance, settleLaneAttempt } from "../../src/scripts/review-gate/lane-progress.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
@@ -31,12 +24,12 @@ import type { GitExec } from "../../src/lib/git/exec.js";
 import type { ReviewLaneJudgment } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import type { ReviewResult } from "../../src/scripts/review-gate/core/review-result.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
 
-async function subject(native: boolean) {
+async function subject() {
   const h = await createReviewRepositoryHarness(); onTestFinished(h.cleanup);
-  const selected = native ? h.native : h.inRepo;
-  // The in-repo checkout's handlers compose their store by default, so its cases select the in-repo implementation.
-  if (!native) useInRepoStore();
+  const selected = h.inRepo;
+  useInRepoStore();
   const { cwd } = selected;
   const realExec = selected.exec;
   const exec: GitExec = async (command, args, options) => {
@@ -45,7 +38,7 @@ async function subject(native: boolean) {
     throw new Error(`Unexpected host invocation: ${args.join(" ")}`);
   };
   const git = async (...args: string[]) => (await exec("git", args, { cwd })).stdout.trim();
-  const name = "example", branch = "feat/example", projectId = "123e4567-e89b-42d3-a456-426614174099";
+  const name = "example", branch = "feat/example";
   const remote = await git("remote", "get-url", "origin");
   await git("remote", "set-url", "origin", "git@github.com:owner/repo.git");
   await git("config", `url.${remote}.insteadOf`, "git@github.com:owner/repo.git");
@@ -71,34 +64,27 @@ async function subject(native: boolean) {
       baseRevision: original.revision, attestedBy: "andrew", attestedAt: "2026-10-27T12:00:00Z",
       verificationEvidenceRef: "test://verified" }), transitions: [], lineageAttestations: [] };
   const fields = { state: "Active" as const, owner: "andrew", branch, workClass: "Light" as const, taskList: "tasks-example.md",
-    currentWorkflow: "process-task-loop" as const, ...(native ? {} : { candidateId: candidate.attestation.candidateId }) };
-  const tasks = "# Task List\n\n## **Phase 1:** Build\n\n### `[x]` **1.1 Complete**\n";
-  let seeded: Awaited<ReturnType<typeof h.reference.seedMeta>> | undefined;
-  if (native) {
-    await h.reference.seedProject(projectId);
-    const primary = seeded = await h.reference.seedMeta(name, fields, { kind: "active" }, {
-      branches: [{ repository: projectId, ref: branch, linkedAs: "created", excluded: [] }],
-    });
-    await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner), tasks);
-  } else {
-    await mkdir(join(cwd, ".arc/active"), { recursive: true });
-    await writeFile(join(cwd, ".arc/active/meta-example.md"), renderMetaFile(name, fields));
-    await writeFile(join(cwd, ".arc/active/tasks-example.md"), tasks);
-  }
+    currentWorkflow: "process-task-loop" as const, candidateId: candidate.attestation.candidateId };
+  const tasks = "# Task List\n\n## **Phase 1:** Build\n\n### `[x]` **1.1 Complete**\n"
+    + "\n## **Phase 2:** Verification\n\n### `[x]` **2.1 Complete verification**\n";
+  await mkdir(join(cwd, ".arc/active"), { recursive: true });
+  await writeFile(join(cwd, ".arc/active/meta-example.md"), renderMetaFile(name, fields));
+  await writeFile(join(cwd, ".arc/active/tasks-example.md"), tasks);
   const store = selected.store!;
-  const lookup = seeded
-    ?? lifecycleSuccess(await store.lookup({ kind: "claim", claim: { kind: "work-unit", slug: candidate.attestation.workUnit } }));
+  const lookup = lifecycleSuccess(await store.lookup({ kind: "claim", claim: { kind: "work-unit", slug: candidate.attestation.workUnit } }));
   const owner = lookup.reference.owner;
   const input = { ...selected, exec, store, workItem: owner };
   await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "andrew", createdAt: "2026-10-27T12:00:00Z",
-    createdFor: seeded === undefined ? { kind: "work-unit", name } : boundWorkUnitSubject(seeded) });
+    createdFor: { kind: "work-unit", name } });
   await writeCandidateRecord(cwd, name, candidate, null, { store, owner });
   await writeSubmissionBoundary(cwd, projectCandidateReviewBoundary({ workUnit: name,
-    candidateId: candidate.attestation.candidateId, candidateSubjectDigest: candidate.subject.subjectDigest }, native ? 2 : 1), null, { store, owner });
+    candidateId: candidate.attestation.candidateId, candidateSubjectDigest: candidate.subject.subjectDigest }, 1), null, { store, owner });
   await git("add", ".");
-  if (!native) await git("add", "-f", ".arc/system/.internal/candidates/example.json", ".arc/system/.internal/candidates/example.boundary.json");
+  await git("add", "-f", ".arc/system/.internal/candidates/example.json", ".arc/system/.internal/candidates/example.boundary.json");
   if ((await git("diff", "--cached", "--name-only")) !== "") await git("commit", "-m", "Record Candidate");
   const context = createReviewCompositionContext(input);
+  if (context.family.mode !== "in-repo") throw new Error("Expected the in-repo review family");
+  const { dispositions } = context.family.ports;
   const reader = createRepositoryReviewResultReader(new RepositoryGitCommonStatePublisher(exec, cwd), input);
   const routingFacts = { contentKind: "code-bearing", reviewRisk: "sensitive", changeDeterminacy: "ordinary",
     ownership: "self", surfaceAuthority: "ordinary" };
@@ -108,14 +94,14 @@ async function subject(native: boolean) {
     await handler("-", { resolveRoot: () => cwd, readText: async () => JSON.stringify(request),
       write: text => { output += text; }, setExitCode: code => exits.push(code) }, undefined, input);
     expect(exits, output).toEqual([]);
-    return JSON.parse(output);
+    return JSON.parse(output) as unknown;
   };
   const review = async (judgment: ReviewLaneJudgment, findings = false) => {
-    const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
+    const prepared = LocalPrepareCommandEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
       evaluatorIdentity: "independent-reviewer", routingFacts, policyJudgment: judgment,
       coverageAdmission: { requestedCoverage: "complete" } }));
     if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
-    const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest,
+    const attested = LocalAttestCommandEnvelopeSchema.parse(await invoke(handleReviewLocalAttest,
       localReviewResult(prepared.payload, `run-${prepared.payload.request.logicalPass}`, findings ? [{
         findingId: "finding-1", severity: "major", locus: "source.ts:1", evidenceUrlOrId: "source.ts:1" }] : [])));
     if (attested.state !== "attested-current") throw new Error(JSON.stringify(attested));
@@ -128,21 +114,12 @@ async function subject(native: boolean) {
   const result = await review({ ceilingOverride: spent, additionalPassAuthorization: { headSha: first.target.headSha,
     precedingProducerId: first.producerId, completedPasses: 1, nextPass: 2 } }, true);
   expect(result.admission.logicalPass).toBe(2);
-  const approve = async (producer: ReviewResult, severity: "major" | "minor", disposition: "fix" | "defer", approvedAt: string) => {
-    if (context.family.mode === "stored") {
-      const outcome = await context.family.ports.outcomes.read(producer.producerId);
-      if (outcome === null) throw new Error("Expected immutable producer");
-      await publishNativeReviewApproval({ ...context.family.ports, readProjectId: context.projectId,
-        record: composeReviewDispositionRecord(outcome.value, [{ ...reviewEvidenceFixture(outcome.value, disposition), binding: {
-          kind: "candidate", candidate: { workUnit: candidate.attestation.workUnit, candidateId: candidate.attestation.candidateId } } }], owner),
-        now: () => approvedAt });
-      return await context.family.ports.dispositions.readDispositionRecord(producer.producerId);
-    }
+  const approve = async (producer: ReviewResult, severity: "major" | "minor", disposition: "fix" | "defer") => {
     const record = approvedRecord(producer, [{ sourceVerification: "verified", verifiedSeverity: severity, disposition }]);
-    await context.family.ports.dispositions.appendDispositionRecord(record);
+    await dispositions.appendDispositionRecord(record);
     return record;
   };
-  const approval = await approve(result, "major", "fix", "2026-10-27T12:01:00Z");
+  const approval = await approve(result, "major", "fix");
   if (approval === null) throw new Error("Expected approved response");
   await writeFile(join(cwd, "source.ts"), "export const value = 2;\n");
   await git("commit", "-am", "Apply approved fix");
@@ -161,81 +138,56 @@ async function subject(native: boolean) {
   lifecycleSuccess(await store.write({ action: "put", reference: meta.reference, expected: meta.version,
     placement: { kind: "active" }, content: writeMetaCurrentWorkflow(meta.content, "prepare-work-unit"),
     provenance: { verb: "prepare-work-unit", lifecycleAction: "prepare" } }));
-  if (!native) { await git("add", "."); await git("commit", "-m", "Record response"); }
+  await git("add", ".");
+  await git("commit", "-m", "Record response");
   expect(await readIncrementalPredecessorResponseEvidence(result, context.family.ports.dispositions,
     predecessor => readLaneResponsePerformance(context.family.ports.inFlight, predecessor))).toMatchObject({ status: "performed" });
   const prepublish = async (judgments: unknown, expectedExits: number[] = []) => {
     let output = ""; const exits: number[] = [];
-    await handleReviewPrePublication(name, { selfReview: "settled", lanes: "lanes.json", changeSet: "facts.json" }, {
+    const options = { selfReview: "settled" as const, lanes: "lanes.json", changeSet: "facts.json" };
+    await handleReviewPrePublication(name, options, {
       resolveRoot: () => cwd, readText: async source => JSON.stringify(source === "facts.json"
         ? { changeSetState: "known", ...routingFacts } : judgments), write: text => { output += text; },
       setExitCode: code => exits.push(code) }, undefined, input);
     expect(exits, output).toEqual(expectedExits);
     return JSON.parse(output);
   };
-  let retained: ReviewLaneJudgment["ceilingOverride"] = spent;
-  if (context.family.mode === "stored") {
-    const listing = await context.family.ports.decisions.list();
-    if (listing.status !== "complete") throw new Error(listing.reason);
-    const grant = listing.records.find(({ value }) => value.choice.kind === "extra-pass" && value.choice.precondition.kind === "ceiling");
-    if (grant === undefined) throw new Error("Expected the original ceiling decision");
-    retained = { ...spent, decisionKey: reviewDecisionKey(grant.value) };
-  }
-  return { ...input, candidate, result, spent: retained, context, prepublish, invoke, reader, routingFacts, approve };
+  return { ...input, candidate, result, spent, context, prepublish, invoke, reader, routingFacts, approve };
 }
 
-it.each([false, true])("public post-fix re-entry omits the consumed complete-pass override (native=%s)", async native => {
-  const h = await subject(native);
-  const grants = async () => {
-    if (h.context.family.mode !== "stored") return [];
-    const listing = await h.context.family.ports.decisions.list();
-    if (listing.status !== "complete") throw new Error(listing.reason);
-    return listing.records.filter(({ value }) => value.choice.kind === "extra-pass");
-  };
-  const before = await grants();
+it("public post-fix re-entry omits the consumed complete-pass override", async () => {
+  const h = await subject();
   const result = await h.prepublish({ standard: { ceilingOverride: h.spent } });
   expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-review-pending", policy: { state: "ready", nextAction: "local-prepare",
     payload: { pass: 3, ceilingOverrideApplied: false } } });
-  expect(await grants()).toEqual(before);
 }, 45_000);
 
 
-it.each([false, true].flatMap(native => (["whole-target", "chunked"] as const).map(fromScope => ({ native, fromScope,
-  toScope: fromScope === "whole-target" ? "chunked" as const : "whole-target" as const }))))(
-  "public additional pass retains its clean $fromScope fix-check predecessor for $toScope (native=$native)", async ({ native, fromScope, toScope }) => {
-  const h = await subject(native);
+it.each(["whole-target", "chunked"] as const)(
+  "public additional pass retains its clean %s fix-check predecessor across a scope change", async fromScope => {
+  const toScope = fromScope === "whole-target" ? "chunked" : "whole-target";
+  const h = await subject();
   const request = { schemaVersion: 1, evaluatorIdentity: "independent-reviewer", routingFacts: h.routingFacts,
     policyJudgment: { scopeMode: fromScope } };
-  const offer = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, request));
+  const offer = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, request));
   if (offer.state !== "coverage-required") throw new Error(JSON.stringify(offer));
   const coverageAdmission = offer.payload.coverageSelectionAction.choices.find(choice => choice.requestedCoverage === "incremental");
   if (coverageAdmission === undefined) throw new Error("Expected the approved fix-check choice");
-  const prepared = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request, coverageAdmission }));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request, coverageAdmission }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
   await h.invoke(handleReviewLocalAttest, localReviewResult(prepared.payload, "clean-fix-check", [],
     evaluatorDisclosureFor(fromScope)));
   await h.invoke(handleReviewReduce, { schemaVersion: 1, operationId: prepared.payload.operationId });
   const predecessor = await h.reader.readResult(prepared.payload.operationId);
   expect(predecessor).toMatchObject({ admission: { logicalPass: 3, scopeMode: fromScope, effectiveCoverage: "incremental" }, originalOutcome: "clean" });
-  let judgment: ReviewLaneJudgment = { scopeMode: toScope,
+  const judgment: ReviewLaneJudgment = { scopeMode: toScope,
     additionalPassAuthorization: { precedingProducerId: predecessor.producerId, headSha: predecessor.target.headSha,
       completedPasses: 3, nextPass: 4 } };
   const lanes = () => ({ standard: judgment });
   const result = await h.prepublish(lanes());
   expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-review-pending", policy: { state: "ready", nextAction: "local-prepare",
     payload: { pass: 4, scope: toScope, sourceId: "delegated-agent", ceilingOverrideApplied: true } } });
-  if (h.context.family.mode === "stored") {
-    const listing = await h.context.family.ports.decisions.list();
-    if (listing.status !== "complete") throw new Error(listing.reason);
-    const grant = listing.records.find(({ value }) => value.choice.kind === "extra-pass" && value.choice.passCount === 3
-      && value.choice.precondition.kind === "additional");
-    if (grant === undefined || judgment.additionalPassAuthorization === undefined) throw new Error("Expected the successor decision");
-    expect(grant.value.decidedBy).toBe("andrew");
-    judgment = { ...judgment, additionalPassAuthorization: { ...judgment.additionalPassAuthorization, decisionKey: reviewDecisionKey(grant.value) } };
-    expect(await h.prepublish(lanes())).toMatchObject({ policy: result.policy });
-    expect(await h.context.family.ports.decisions.list()).toEqual(listing);
-  }
-  const successor = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request,
+  const successor = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request,
     policyJudgment: judgment, coverageAdmission: { requestedCoverage: "complete" } }));
   expect(successor, JSON.stringify(successor)).toMatchObject({ state: "ready", payload: { request: { logicalPass: 4 } } });
   if (successor.state !== "ready") throw new Error("Expected complete-successor preparation");
@@ -244,55 +196,38 @@ it.each([false, true].flatMap(native => (["whole-target", "chunked"] as const).m
   await h.invoke(handleReviewReduce, { schemaVersion: 1, operationId: successor.payload.operationId });
   const completed = await h.reader.readResult(successor.payload.operationId);
   expect(completed).toMatchObject({ admission: { logicalPass: 4, scopeMode: toScope, effectiveCoverage: "complete" } });
-  if (h.context.family.mode === "stored") {
-    const key = judgment.additionalPassAuthorization?.decisionKey;
-    if (key === undefined) throw new Error("Expected the original decision key");
-    expect((await h.context.family.ports.decisions.read(key))?.value).toMatchObject({ decidedBy: "andrew",
-      choice: { passCount: 3, precondition: { kind: "additional", precedingProducerId: predecessor.producerId } } });
-    const refused = await h.prepublish(lanes(), [1]);
-    expect(refused).toMatchObject({ error: { code: "invalid-input" } });
-    expect(refused.error.message).toContain("matching live decision reference");
-  }
   const settled = await h.prepublish({});
   expect(["candidate-convergence-verification-pending", "candidate-publish-ready"]).toContain(settled.locus);
 }, 45_000);
 
-it.each([false, true])("public additional pass admits the complete successor of a fix check converged on a deferred minor finding (native=%s)", async native => {
-  const h = await subject(native);
+it("public additional pass admits the complete successor of a fix check converged on a deferred minor finding", async () => {
+  const h = await subject();
   const request = { schemaVersion: 1, evaluatorIdentity: "independent-reviewer", routingFacts: h.routingFacts,
     policyJudgment: { scopeMode: "whole-target" } };
-  const offer = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, request));
+  const offer = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, request));
   if (offer.state !== "coverage-required") throw new Error(JSON.stringify(offer));
   const coverageAdmission = offer.payload.coverageSelectionAction.choices.find(choice => choice.requestedCoverage === "incremental");
   if (coverageAdmission === undefined) throw new Error("Expected the approved fix-check choice");
-  const prepared = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request, coverageAdmission }));
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request, coverageAdmission }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
-  const attested = LocalAttestEnvelopeSchema.parse(await h.invoke(handleReviewLocalAttest, localReviewResult(prepared.payload,
+  const attested = LocalAttestCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalAttest, localReviewResult(prepared.payload,
     "minor-fix-check", [{ findingId: "finding-minor", severity: "minor", locus: "source.ts:1", evidenceUrlOrId: "source.ts:1" }])));
   if (attested.state !== "attested-current") throw new Error(JSON.stringify(attested));
   const predecessor = await h.reader.readResult(prepared.payload.operationId);
   expect(predecessor).toMatchObject({ admission: { logicalPass: 3, effectiveCoverage: "incremental" }, originalOutcome: "findings" });
-  const deferred = await h.approve(predecessor, "minor", "defer", "2026-10-27T12:03:00Z");
+  const deferred = await h.approve(predecessor, "minor", "defer");
   if (deferred === null) throw new Error("Expected approved response");
   await settleLaneAttempt(h.context.family.ports.inFlight, { lane: "standard", repositoryId: predecessor.repositoryId,
     headSha: predecessor.target.headSha, lineage: predecessor.admission.lineage, attemptId: predecessor.producerId,
     dispositionSetId: deferred.currentDispositionSetId, producedHeadSha: predecessor.target.headSha,
     now: "2026-10-27T12:04:00Z" });
   const lanes = (standard: ReviewLaneJudgment) => ({ standard });
-  let judgment: ReviewLaneJudgment = { scopeMode: "whole-target", additionalPassAuthorization: {
+  const judgment: ReviewLaneJudgment = { scopeMode: "whole-target", additionalPassAuthorization: {
     precedingProducerId: predecessor.producerId, headSha: predecessor.target.headSha, completedPasses: 3, nextPass: 4 } };
   const result = await h.prepublish(lanes(judgment));
   expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-review-pending", policy: { state: "ready",
     nextAction: "local-prepare", payload: { pass: 4, coverage: "complete", ceilingOverrideApplied: true } } });
-  if (h.context.family.mode === "stored") {
-    const listing = await h.context.family.ports.decisions.list();
-    if (listing.status !== "complete") throw new Error(listing.reason);
-    const grant = listing.records.find(({ value }) => value.choice.kind === "extra-pass" && value.choice.passCount === 3
-      && value.choice.precondition.kind === "additional");
-    if (grant === undefined || judgment.additionalPassAuthorization === undefined) throw new Error("Expected the successor decision");
-    judgment = { ...judgment, additionalPassAuthorization: { ...judgment.additionalPassAuthorization, decisionKey: reviewDecisionKey(grant.value) } };
-  }
-  const successor = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request,
+  const successor = LocalPrepareCommandEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request,
     policyJudgment: judgment, coverageAdmission: { requestedCoverage: "complete" } }));
   expect(successor, JSON.stringify(successor)).toMatchObject({ state: "ready", payload: { request: { logicalPass: 4 } } });
 }, 45_000);

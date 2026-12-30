@@ -33,6 +33,10 @@ export function selectStore(ports: StorePorts, environment: Readonly<Record<stri
 
 /** a command's store and the lifetime of its captured reads */
 export interface StoreHandle {
+  /** read live evidence for movement checks and push through the selected backend */
+  readonly live: Store;
+  /** end the current capture and keep reads live while an action runs */
+  readonly withLiveReads: <T>(action: () => Promise<T>) => Promise<T>;
   readonly store: Store;
   /** pulls whose notices still need to be written if the command stops */
   readonly unwrittenPulls: () => readonly PullResult[];
@@ -85,6 +89,14 @@ async function selectRefPorts(ports: StorePorts): Promise<RefStorePorts | Tracke
   const refusal = await findTrackedStateRefusal((cmd, args, options) =>
     ports.exec(cmd, args, { ...options, cwd: ports.checkoutRoot }));
   return refusal ?? composeRefStorePorts(ports);
+}
+
+/** read the name of the checkout's single state publisher */
+export async function readStorePublisher(ports: RefStorePorts): Promise<string | undefined> {
+  const [{ createRefBackendContext }, { readRefDesignation, statePublisher }] = await Promise.all([
+    import("./ref/context.js"), import("./ref/designation.js"),
+  ]);
+  return statePublisher(await readRefDesignation(createRefBackendContext(ports)))?.name;
 }
 
 /** Construct the dark ref backend without consulting any dependency. */

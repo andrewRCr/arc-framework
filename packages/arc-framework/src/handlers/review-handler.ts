@@ -2,12 +2,21 @@
 import { readFile } from "node:fs/promises";
 import { z, type ZodType } from "zod";
 import { resolveArcRoot } from "../lib/paths.js";
+import { writeCommandResult } from "./command-result-reading.js";
 import { ReviewCommandErrorEnvelopeSchema } from "../scripts/review-gate/core/review-command-envelope.js";
 import { reviewFailureRequestRemedy } from "../scripts/review-gate/runtime/project-identity-remedy.js";
 import { reviewContinuationRequestError } from "../scripts/review-gate/runtime/continuation-invocation.js";
 import type { SpineRemedy } from "../scripts/integration/spine-refusal.js";
 import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
 import { reviewCommandError, type ReviewFamilyMode, type ReviewHandlerErrorPhase } from "./review-handler-errors.js";
+import type { GitExec } from "../lib/git/exec.js";
+import { requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
+import type { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
+
+/** require the original Git object view before deriving coordinates or returning a saved review */
+export async function requireReviewRepository(exec: GitExec, cwd: string): Promise<void> {
+  await requireUnreplacedGitObjects(exec, cwd, "review command");
+}
 /**
  * Build the request-source operand schema owned by one review command.
  *
@@ -46,7 +55,8 @@ export function defaultReviewHandlerBoundary(): ReviewHandlerBoundary {
   return {
     resolveRoot: resolveArcRoot,
     readText: async (source) => source === "-" ? readStdin() : readFile(source, "utf8"),
-    write: (text) => process.stdout.write(text),
+    // the command's output scope decides between its reading and its JSON result
+    write: (text) => { writeCommandResult(text); },
     setExitCode: (code) => {
       process.exitCode = code;
     },
@@ -65,8 +75,12 @@ export async function executeReviewHandler(input: {
   errorSchema?: ZodType;
   dependencies: ReviewHandlerBoundary;
   execute(request: unknown, root: string): Promise<unknown>;
+  commandReads?: ReviewCommandReads;
+  checkRepository?(root: string): Promise<void>;
   /** Corrective continuation for an execution refusal, given the request exactly as submitted. */
   remedyFor?(error: unknown, submittedRequest: unknown): SpineRemedy | undefined;
+  /** name the command an ordinary result's next action runs, given the request it answered */
+  continueWith?(request: unknown, result: unknown): unknown;
 }): Promise<void> {
   const errorSchema = input.errorSchema ?? ReviewCommandErrorEnvelopeSchema;
   const operand = ReviewCommandInputSchema.safeParse({ input: input.source });
@@ -80,6 +94,7 @@ export async function executeReviewHandler(input: {
     const resolved = input.dependencies.resolveRoot(process.cwd());
     if (resolved === null) throw new Error("Not inside an ARC project.");
     root = resolved;
+    await input.checkRepository?.(root);
   } catch (error) {
     emitReviewCommandError(input.mode, error, "execution", input.dependencies, errorSchema);
     return;
@@ -93,14 +108,17 @@ export async function executeReviewHandler(input: {
       ? input.requestSchema.parse(submittedRequest)
       : await input.parseRequest(submittedRequest, root);
   } catch (error) {
-    const remedy = reviewFailureRequestRemedy(input.mode, error, submittedRequest);
-    emitReviewCommandError(input.mode, error, "request", input.dependencies, errorSchema, remedy, submittedRequest);
+    const failure = input.commandReads === undefined ? error
+      : await input.commandReads.run(() => Promise.resolve(error)).catch((cause: unknown) => cause);
+    const remedy = reviewFailureRequestRemedy(input.mode, failure, submittedRequest);
+    emitReviewCommandError(input.mode, failure, "request", input.dependencies, errorSchema, remedy, submittedRequest);
     return;
   }
 
   let rawResult: unknown;
   try {
-    rawResult = await input.execute(request, root);
+    const execute = () => input.execute(request, root);
+    rawResult = await (input.commandReads?.run(execute) ?? execute());
   } catch (error) {
     if (error instanceof FrontlineReviewWorkError) await error.completeVehicle();
     const remedy = reviewFailureRequestRemedy(input.mode, error, submittedRequest)
@@ -110,7 +128,7 @@ export async function executeReviewHandler(input: {
   }
 
   try {
-    const result = input.resultSchema.parse(rawResult);
+    const result = input.resultSchema.parse(input.continueWith?.(request, rawResult) ?? rawResult);
     input.dependencies.write(`${JSON.stringify(result)}\n`);
   } catch (error) {
     emitReviewCommandError(input.mode, error, "output", input.dependencies, errorSchema);

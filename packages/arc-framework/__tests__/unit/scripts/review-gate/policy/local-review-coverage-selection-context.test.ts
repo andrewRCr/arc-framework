@@ -99,7 +99,7 @@ it("renders each fact with the decision it informs and asks for an advisory reco
   const text = materialOffer().interactionText;
   expect(text).toContain("Complete passes: 1 of 4");
   expect(text).toMatch(/Complete passes:[^\n]*tight budget favors[^\n]*fix check/u);
-  expect(text).toContain("Fix checks since the last complete pass: 1");
+  expect(text).toContain("Fix checks under the latest complete pass: round 1");
   expect(text).toContain("Fix range: 5 changed lines in 1 file; target: 100 changed lines in 10 files");
   expect(text).toContain("Correction chain: proven");
   expect(text).toContain("Critical and major findings, those sharing a cause key counted once: Standard pass 1: 2 → 1.");
@@ -137,7 +137,7 @@ it("groups the offered critical and major counts by complete pass, not by look",
       complete, check, { ...check, provisional: true }] }).join("\n");
   expect(text).toContain("Critical and major findings, those sharing a cause key counted once: Standard pass 1: 2 → 1 → 1; Standard pass 2: 1 → 0 "
     + "(this look).");
-  expect(text).toContain("Fix checks since the last complete pass: 1 (round 1: clean)");
+  expect(text).toContain("Fix checks under the latest complete pass: round 1: clean");
   expect(text).not.toContain("pass 4");
 });
 

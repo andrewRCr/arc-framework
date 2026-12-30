@@ -2,12 +2,13 @@
 import { stripVTControlCharacters } from "node:util";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { reportHandoffTripwires, type HandoffTripwireReport } from "../lib/handoff/tripwires.js";
+import { displayRemoteAddress } from "../lib/store/remote-address.js";
 import type { Store } from "../lib/store/contract.js";
 import { pullResultNotices, type PullResult } from "../lib/store/operational-sync.js";
 import { projectPull, pullSelectedStore } from "../lib/store/operational-sync-bindings.js";
 import { consumePull, pullDesignation, pullOutcomeNotices, renderExplained, uniquePullNotices } from "../lib/store/pull-consumption.js";
 import type { StoreRefusal, StoreResult } from "../lib/store/refusal.js";
-import type { PullNotice, PushResult } from "../lib/store/sync.js";
+import { formatPushDestination, type PullNotice, type PushResult } from "../lib/store/sync.js";
 import type { SyncOutput } from "../lib/sync-output.js";
 import { syncStoreDesignationSite } from "../prompts/sync-store-designation.js";
 import { offerStoreDesignation, type StoreDesignationPorts } from "./store-designation.js";
@@ -76,21 +77,26 @@ async function publish(store: Store, pull: LegOutcomeRecord, output: SyncOutput,
     raised.push(...pushed.result.pulls.flatMap(each => each.notices));
     for (const notice of pullOutcomeNotices(pushed.result.pulls)) output.log.warn(notice);
   }
-  const push = pushRecord(pushed);
+  const destination = pushed.status === "ok" ? pushed.result.destination : undefined;
+  const push = { ...pushRecord(pushed), ...destination };
   const failed = push.result === "failed" || push.result === "blocked";
-  switch (push.result) {
-    case "failed": case "blocked": output.log.error(`State push ${push.result}: ${push.detail}`); break;
-    case "skipped": output.log.info("State push skipped because no state push remote is designated."); break;
-    case "success": output.log.info("State pushed."); break;
-    case "noop": output.log.info("State already current on its remote."); break;
-  }
+  reportPush(output, push);
   const tripwires = pushed.status === "ok" ? contention(pushed.result) : undefined;
   if (tripwires?.contention) output.log.warn(tripwires.contention.text);
   return { state: { pull, push }, failed, ...(tripwires === undefined ? {} : { tripwires }) };
 }
 
+function reportPush(output: SyncOutput, push: LegOutcomeRecord): void {
+  if (push.remote && push.address) output.log.info(`State pushed to ${formatPushDestination({ ...push, remote: push.remote })}.`);
+  if (push.result === "failed" || push.result === "blocked") output.log.error(`State push${push.remote ? ` to ${push.remote}` : ""} ${push.result}: ${push.detail}`);
+  else if (push.result === "skipped") output.log.info("State push skipped because no state push remote is designated.");
+  else if (!push.address) output.log.info(push.remote
+    ? `No state changes to publish to ${push.remote}.` : push.result === "success" ? "State pushed." : "State already current on its remote.");
+}
+
 function operationError(action: "pull" | "push", error: unknown, output: SyncOutput): LegOutcomeRecord {
-  const message = error instanceof Error ? error.message : String(error);
+  const raw = error instanceof Error ? error.message : String(error);
+  const message = action === "push" ? displayRemoteAddress(raw) : raw;
   const detail = `${message} Resolve the reported store error, then retry with arc sync.`;
   output.log.error(`State ${action} failed: ${detail}`);
   return { action, result: "failed", detail };
@@ -114,7 +120,7 @@ function pushRecord(result: StoreResult<PushResult>): LegOutcomeRecord {
   for (const publish of result.result.publishes) {
     if (publish.status === "failed") return failedPush(publish.failure);
     // A conflict explains itself; a published or current family does not.
-    if ("condition" in publish) return { action: "push", result: "failed", detail: `${publish.condition} ${publish.remedy.text}` };
+    if ("condition" in publish) return { action: "push", result: "failed", detail: displayRemoteAddress(`${publish.condition} ${publish.remedy.text}`) };
   }
   return result.result.publishes.some(publish => publish.status === "pushed" || publish.status === "reconciled")
     ? { action: "push", result: "success" } : { action: "push", result: "noop" };
@@ -129,7 +135,7 @@ function stoppedPushRecord(result: PushResult): LegOutcomeRecord | undefined {
       detail: renderExplained([`Remote ${designation.remote} needs a store designation.`], designation.remedy) };
   }
   if ((observed.status === "unreachable" || observed.status === "incomplete") && consumePull(observed).kind === "stop") {
-    return { action: "push", result: "failed", detail: renderExplained([observed.condition], observed.remedy) };
+    return { action: "push", result: "failed", detail: displayRemoteAddress(renderExplained([observed.condition], observed.remedy)) };
   }
   if (result.states.some(state => state.status === "no-remote")) {
     return { action: "push", result: "skipped", detail: "no-remote" };
@@ -140,7 +146,7 @@ function stoppedPushRecord(result: PushResult): LegOutcomeRecord | undefined {
 function failedPush(failure: StoreRefusal): LegOutcomeRecord {
   const parts = [failure.condition];
   if ("message" in failure && failure.message !== failure.condition) parts.push(failure.message);
-  const detail = stripVTControlCharacters(renderExplained(parts, failure.remedy)).replace(/(?![\n\t])\p{Cc}/gu, "");
+  const detail = displayRemoteAddress(stripVTControlCharacters(renderExplained(parts, failure.remedy))).replace(/(?![\n\t])\p{Cc}/gu, "");
   return { action: "push", result: "failed", detail };
 }
 

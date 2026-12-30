@@ -73,16 +73,16 @@ it("lets a local-only clone follow after a moved publisher is added as a read so
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
 }, 60_000);
 
-it("names backing off then code push when the lost backing's state never reached that code remote", async () => {
+it("reports migration and leave-source remedies for a lost backing and an empty code remote", async () => {
   const h = await switchFixture("backing", "code");
   await rm(h.origin, { recursive: true, force: true });
-  for (const refused of [
-    (await invokeStoreRemote(["origin", "push", "--json"], { cwd: h.a.root, ports: h.ports })).result,
-    await invokeStoreMigrate(["--leave-source", "--to", "origin"], h.ports),
-  ]) {
-    expect(refused).toMatchObject({ status: "refused", refusal: { remedy: { text: expect.stringContaining("arc store remote backing off") } } });
-    expect(refused).toMatchObject({ status: "refused", refusal: { remedy: { text: expect.stringContaining("arc store remote origin push") } } });
-  }
+  const setting = await invokeStoreRemote(["origin", "push", "--json"], { cwd: h.a.root, ports: h.ports });
+  expect(setting.result).toMatchObject({ status: "refused", refusal: { code: "role-conflict",
+    remedy: { argv: ["arc", "store", "migrate", "--to", "origin"] } } });
+  const refused = await invokeStoreMigrate(["--leave-source", "--to", "origin"], h.ports);
+  expect(refused).toMatchObject({ status: "refused", refusal: { remedy: {
+    text: expect.stringContaining("Run arc store remote backing off where it carries push, then arc store remote origin push"),
+  } } });
   expect((await invokeStoreRemote(["backing", "off", "--json"], { cwd: h.a.root, ports: h.ports })).result.status).toBe("ok");
   expect((await invokeStoreRemote(["origin", "push", "--own-state", "--json"], { cwd: h.a.root, ports: h.ports })).result.status).toBe("ok");
   expect(success(await h.store.push()).states).toEqual([]);

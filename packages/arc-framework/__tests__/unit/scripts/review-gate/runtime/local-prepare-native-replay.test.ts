@@ -48,7 +48,7 @@ async function completedReview(result: "clean" | "findings" = "clean", candidate
   return { h, state, dependencies, request };
 }
 
-it("drops an exhausted singleton input before real policy validation and matches an omitted-input continuation", async () => {
+it("refuses a singleton carry from an older producer before real policy validation", async () => {
   const { h, state, dependencies, request } = await completedReview("clean", candidateFixture());
   if (state.vehicle.kind !== "work-unit") throw new Error("Expected a singleton work-unit producer");
   await h.outcomes.create(ReviewOutcomeSchema.parse(localOutcome({ target: state.target, lineage: state.lineage,
@@ -78,11 +78,10 @@ it("drops an exhausted singleton input before real policy validation and matches
   const { policyJudgment: removed, ...baseline } = request;
   void removed;
   const version = await h.store.version(), decisions = await h.operations.nativeFacts?.decisions.list();
-  const omitted = await prepareLocalReview(baseline, actual).then(() => null, (error: unknown) => error);
-  expect(omitted).toMatchObject({ name: "ReviewDriverAdmissionError", state: "approval-required" });
   await expect(prepareLocalReview({ ...baseline, policyJudgment: { additionalPassAuthorization: {
     headSha: state.target.headSha, precedingProducerId: state.operationId, completedPasses: 1, nextPass: 2 } } }, actual))
-    .rejects.toMatchObject({ name: "ReviewDriverAdmissionError", state: "approval-required" });
+     .rejects.toMatchObject({ code: "invalid-input", message: expect.stringContaining("older review"),
+      remedy: { text: expect.stringContaining("fresh review") } });
   expect(await h.operations.nativeFacts?.decisions.list()).toEqual(decisions);
   expect(await h.store.version()).toEqual(version);
 });

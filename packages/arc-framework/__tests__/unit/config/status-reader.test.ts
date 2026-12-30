@@ -7,8 +7,8 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 import { AGENT_CONSUMABLE_KEYS, readConfigSettings } from "../../../src/lib/config/status-reader.js";
@@ -439,6 +439,42 @@ describe("readConfigSettings — archive.cadence", () => {
     expect(message).toContain("'deferred'");
     expect(message).toContain("with-integration");
     expect(message).toContain("manual");
+  });
+});
+
+describe("readConfigSettings — storage.track_design_docs", () => {
+  let fixture: Fixture;
+  beforeEach(async () => {
+    fixture = await createFixture();
+  });
+  afterEach(async () => {
+    await rm(fixture.root, { recursive: true, force: true });
+  });
+
+  it("exports no design copy when the key is absent", async () => {
+    await writeFile(fixture.configPath, "pm.mode: arc-in-git\n");
+    const result = await readConfigSettings(fixture.root);
+    expect(result.settings["storage.track_design_docs"]).toBe("none");
+    expect(result.defaultsApplied).toContain("storage.track_design_docs");
+    expect(result.warnings).toHaveLength(0);
+  });
+
+  it("keeps an explicit none and an opted-in specs", async () => {
+    for (const value of ["none", "specs"]) {
+      await writeFile(fixture.configPath, `storage.track_design_docs: ${value}\n`);
+      const result = await readConfigSettings(fixture.root);
+      expect(result.settings["storage.track_design_docs"]).toBe(value);
+      expect(result.defaultsApplied).not.toContain("storage.track_design_docs");
+      expect(result.warnings).toHaveLength(0);
+    }
+  });
+
+  it.each(["packages/arc-framework/arc", ".arc"])("reads an explicit none from %s", async (tree) => {
+    const repository = resolve(import.meta.dirname, "../../../../..");
+    await writeFile(fixture.configPath, await readFile(join(repository, tree, "system", "arc-config.yml"), "utf8"));
+    const result = await readConfigSettings(fixture.root);
+    expect(result.settings["storage.track_design_docs"]).toBe("none");
+    expect(result.defaultsApplied).not.toContain("storage.track_design_docs");
   });
 });
 

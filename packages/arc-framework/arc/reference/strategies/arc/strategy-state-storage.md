@@ -17,11 +17,19 @@ evidence and claims, are maintained by ARC verbs and have no editable file. Stat
 from records.
 
 The code repository tracks project machinery, including framework files, project configuration, and the project's own
-reference documents. A specification can also have a tracked review copy under `.arc/specs/<slug>/`. The
-`storage.track_design_docs` setting in [Project Configuration][project-config] defaults to `specs`, which exports a
-single-file specification for review at attestation and after an applicable review fix; a layered PRD and RFC pair is
-not exported. `none` disables automatic export. The export flows from the store to the branch. Make design edits in the
-projection and save them there.
+reference documents. A design unit's design can also have one tracked review copy, which the
+`storage.track_design_docs` setting in [Project Configuration][project-config] decides:
+
+- `none`, the default, keeps the design in the store. Local reviewers are given it from there.
+- `specs` adds the copy at `.arc/specs/<slug>/spec-<slug>.md`. Publication writes and stages it from the design version
+  the change's reads were given, a PRD and then its RFC in one file where the design has both, and commits it before the
+  push. Under a `manual` commit interlock it stops for the session to commit that file alone and run publication again.
+  Integration removes the copy after review. A hosted reviewer sees the design only where the pull request's diff holds
+  the copy.
+
+The stored design stays the authority either way. Make design edits in the projection and save them there, never in the
+copy. Under a private delivery plan, `specs` has attestation and an applicable review fix write and stage the copy
+instead, for a single-file specification only.
 
 Workflows, extensions, and scripts read state from projected files or through ARC verbs. A branch tree, index,
 or branch diff cannot supply the current state. ARC's storage contract resolves records independently of their

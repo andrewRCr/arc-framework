@@ -32,10 +32,10 @@ const REFERENCES = [
 
 // Dormant in-repo arms still emit these commands. Remove each entry with its arm.
 const DORMANT_EMITTED_COMMANDS = [
-  "handlers/lifecycle.ts:1519: arc user close",
+  "handlers/lifecycle.ts:1538: arc user close",
   "lib/user-surface-migration.ts:111: arc user status",
   "lib/work-unit/lifecycle-executor.ts:778: arc user close",
-  "lib/work-unit/verbs/archive.ts:251: arc user close",
+  "lib/work-unit/verbs/archive.ts:252: arc user close",
 ];
 
 const BOUNDARY_ACTION_SOURCE = "scripts/review-gate/policy/integration-boundary-locus-shared.ts";
@@ -358,8 +358,8 @@ describe("documented command surface", () => {
   });
 
   it("passes `--json` only to commands that declare it, across all guidance", async () => {
-    expect(declaresJson.has("review status")).toBe(false);
-    expect(declaresJson.has("review resolve")).toBe(false);
+    expect(declaresJson.has("review changeset resolve")).toBe(false);
+    expect(declaresJson.has("review resolve")).toBe(true);
     expect(declaresJson.has("status")).toBe(true);
 
     const scanned = await Promise.all((await guidanceMarkdownFiles(root)).map(async (file) => (

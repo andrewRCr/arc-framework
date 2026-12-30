@@ -58,7 +58,7 @@ function target(kind: "change-set" | "delivery-member"): ReviewTarget {
 describe("target confirmation delegated to preparation", () => {
   const kinds = ["change-set", "delivery-member"] as const;
 
-  it.each(kinds)("routes attest, resume, and respond through prepare for a %s target", async (
+  it.each(kinds)("routes attest and resume through prepare for a %s target", async (
     kind,
   ) => {
     const attempted = target(kind);
@@ -68,12 +68,18 @@ describe("target confirmation delegated to preparation", () => {
     for (const create of [
       createLocalAttestDependencies,
       createLocalResumeDependencies,
-      createRespondDependencies,
     ]) {
       await expect(create(boundary).confirmTarget(attempted)).resolves.toBe(confirmation);
     }
 
-    expect(confirmTarget.mock.calls).toEqual([[attempted], [attempted], [attempted]]);
+    expect(confirmTarget.mock.calls).toEqual([[attempted], [attempted]]);
+  });
+
+  it("routes a pinned member response through prepare for confirmation", async () => {
+    const attempted = target("delivery-member");
+    const confirmation = { state: "current", target: attempted };
+    confirmTarget.mockReset().mockResolvedValue(confirmation);
+    await expect(createRespondDependencies(boundary).confirmTarget(attempted)).resolves.toBe(confirmation);
   });
 
   it.each(kinds)("routes reduction through prepare for a %s target", async (kind) => {

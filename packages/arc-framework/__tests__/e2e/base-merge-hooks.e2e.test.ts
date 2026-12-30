@@ -33,7 +33,7 @@ it("concludes a clean merge and enforces failing checks on the new head", async 
   await git(root, ["add", "-A"]);
   await git(root, ["commit", "-m", "current change"]);
   const head = await git(root, ["rev-parse", "HEAD"]);
-  const merged = await runArcNoTty(["base", "merge", "--expected-base", base, "--expected-head", head], root);
+  const merged = await runArcNoTty(["base", "merge", "--expected-base", base, "--expected-head", head, "--json"], root);
   expect(merged.exitCode, merged.stdout + merged.stderr).toBe(0);
   const result = JSON.parse(merged.stdout) as { actualHead: string };
   expect(result, merged.stdout).toMatchObject({

@@ -8,7 +8,7 @@ import { createReviewHarness } from "../../../../helpers/store/review-harness.js
 import { candidateRecordFixture } from "../../../../fixtures/review-candidate.js";
 import { readCandidateRecord } from "../../../../../src/lib/store/kinds/review/candidate/access.js";
 import { recordReferences } from "../../../../../src/lib/store/identity.js";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 it("exports the invocation Store's spec through the response composition", async () => {
@@ -19,6 +19,8 @@ it("exports the invocation Store's spec through the response composition", async
     { match: ["add", "--", path], responses: [{ stdout: "" }] },
   ] });
   onTestFinished(checkout.cleanup);
+  await mkdir(join(checkout.cwd, ".arc/system"), { recursive: true });
+  await writeFile(join(checkout.cwd, ".arc/system/arc-config.yml"), "storage.track_design_docs: specs\n");
   const dependencies = createRespondDependencies({ cwd: checkout.cwd, exec: checkout.exec,
     store: h.store, workItem: primary.reference.owner, projectId: h.projectId });
   expect(await dependencies.exportCandidateDesign?.("example")).toEqual({ path, overwritten: false });

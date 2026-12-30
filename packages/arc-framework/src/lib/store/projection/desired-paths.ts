@@ -7,7 +7,7 @@ import { SlugSchema, type Slug } from "../../kernel/index.js";
 import { ParsedMetaRecordSchema } from "../../active/meta-schema.js";
 import { identifyArcFileAddress, resolveArcPath, type ActiveLayoutContext, type WorkUnitPlacement, type WorkUnitArtifactKind } from "../../layout/index.js";
 import type { KindId } from "../catalog.js";
-import { KIND_REGISTRY } from "../registry.js";
+import { KIND_REGISTRY, UNLAID_LIST_KINDS } from "../registry.js";
 import { isExcludedProjectionPath } from "./discovery-exclusions.js";
 import { recordReferences, OwnerIdentitySchema, sameOwner, type RecordReference, type OwnerIdentity } from "../identity.js";
 import type { StoreRecord } from "../read.js";
@@ -155,7 +155,7 @@ const personalPaths: Partial<Record<KindId, (identity: Slug, key: RecordReferenc
 
 /** Whether any view could lay a record in a checkout under this identity, before its owner's placement is read. */
 export function projectableRecord(identity: Slug | null, reference: RecordReference): boolean {
-  if (KIND_REGISTRY[reference.kind].projection === "never") return false;
+  if (KIND_REGISTRY[reference.kind].projection === "never" || UNLAID_LIST_KINDS.includes(reference.kind)) return false;
   if (reference.owner.type !== "person") return true;
   const path = reference.owner.name === identity ? personalPaths[reference.kind]?.(identity, reference.key) ?? null : null;
   return path !== null && !isExcludedProjectionPath(path);

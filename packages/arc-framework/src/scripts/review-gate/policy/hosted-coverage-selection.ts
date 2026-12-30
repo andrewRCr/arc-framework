@@ -6,6 +6,20 @@ import { coverageSelectionChoices, type HostedReservationDischarge, type Increme
 import type { IncrementalReviewScope } from "../core/incremental-review-scope.js";
 import type { DeliveryReviewMemberVehicle } from "../../../lib/delivery/review-vehicle.js";
 import type { StandardReviewObligationProjection } from "./standard-review-projection-schema.js";
+import { laterReadRemedy, selectReviewSources } from "./review-source-eligibility.js";
+
+/** project a later singleton read from the live configuration rather than its first reservation */
+export function projectHostedLaterRead(input: Parameters<typeof selectReviewSources>[0]): HostedReservationDischarge | null {
+  if (input.nextPassContext?.laterRead === undefined) return null;
+  const { laterRead, refusal, sources } = selectReviewSources(input);
+  if (laterRead === undefined) return null;
+  const detail = refusal?.message ?? laterReadRemedy(laterRead);
+  const nextSource = sources[0] ?? null;
+  const scope = laterRead.kind === "local" ? input.nextPassContext.incremental?.scope : undefined;
+  return { discharged: false, nextSource, detail, laterRead,
+    ...(nextSource === null ? {} : { requestCoverage: scope === undefined ? "complete" : "incremental" }),
+    ...(scope === undefined ? {} : { correctionScope: scope }) };
+}
 
 /** Request a singleton's proven delta without retaining the earlier review or its source selection. */
 export function projectHostedDeltaCheck(input: {

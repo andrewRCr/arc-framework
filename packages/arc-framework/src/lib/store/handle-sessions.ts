@@ -45,6 +45,8 @@ export function createCommandStore(live: Store, openSession?: OpenSession): Stor
     historyRefs: refusal => sync.historyRefs(refusal),
   });
   return {
+    live,
+    withLiveReads: action => sessions.withLiveReads(action),
     store: {
       capabilities: live.capabilities,
       read: input => sessions.read(store => store.read(input)),
@@ -78,6 +80,7 @@ class CommandStoreSessions {
   private readonly pulls: PullResult[] = [];
   private moved?: StoreMovedRefusal;
   private recaptureFailure?: { readonly error: unknown };
+  private liveDepth = 0;
 
   constructor(private readonly live: Store, private readonly openSession?: OpenSession) {}
 
@@ -89,6 +92,10 @@ class CommandStoreSessions {
       if (this.pending === pending) this.pending = undefined;
       return this.read(operation);
     });
+    if (this.liveDepth > 0) return this.refuseMoved(this.barrier.then(() => {
+      this.checkCanGoOn();
+      return operation(this.live);
+    }));
     const slot = this.current;
     const opened = slot.opened ??= this.rememberThrownMove(this.barrier.then(() => {
       this.checkCanGoOn();
@@ -104,6 +111,22 @@ class CommandStoreSessions {
   openAfter(pull: Promise<unknown>): void {
     const previous = this.pending;
     this.pending = Promise.all([previous, settled(pull)]).then(() => undefined);
+  }
+
+  async withLiveReads<T>(action: () => Promise<T>): Promise<T> {
+    if (this.closing) throw new Error("The store handle is closed.");
+    const outer = this.liveDepth++ === 0;
+    try {
+      if (!outer) return await action();
+      const ended = this.current;
+      await this.change(() => Promise.resolve(), { maintains: true });
+      try { return await action(); }
+      finally {
+        await this.rememberThrownMove(this.endBeforeChange(ended));
+      }
+    } finally {
+      this.liveDepth--;
+    }
   }
 
   wrapExec(exec: GitExec): GitExec {

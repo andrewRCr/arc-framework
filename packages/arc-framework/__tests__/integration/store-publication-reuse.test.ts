@@ -1,20 +1,27 @@
-/** Publication and withdrawal retain their selected generation through Candidate and Git boundaries. */
+/** Publication and withdrawal retain their selected generation through review and Git boundaries. */
 import { expect, it } from "vitest";
-import { attestStorePublication as attestPublication } from "../helpers/store/publication-fixture.js";
+import { seedReadySingletonPublication } from "../helpers/store/publication-fixture.js";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { lifecycleReuseFixture } from "../fixtures/lifecycle-reuse.js";
+import { verificationTaskList } from "../fixtures/verification-task.js";
 import { createClashDouble } from "../helpers/store/clash-double.js";
 import { repairCli } from "../helpers/repair-cli.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { writeMetaDependsOn } from "../../src/lib/store/kinds/meta/writers.js";
+async function publicationFixture(former: boolean) {
+  const fixture = await lifecycleReuseFixture(former, {
+    taskList: `tasks-${former ? "current" : "example"}.md`,
+  });
+  await fixture.seed(recordReferences["work-item/task-list"](fixture.live.reference.owner), verificationTaskList("x"));
+  return fixture;
+}
 
-
-it.each([false, true])("publishes the live generation with real Candidate evidence, former=%s", async former => {
-  const f = await lifecycleReuseFixture(former);
-  await attestPublication(f);
+it.each([false, true])("publishes the live generation with head-bound readiness, former=%s", async former => {
+  const f = await publicationFixture(former);
+  await seedReadySingletonPublication(f);
   const result = await repairCli(f, ["publish", "example", "--json"], { store: f.store });
   expect(lifecycleSuccess(await f.store.read({ reference: f.archived.reference }))).toEqual(f.archived);
   expect(lifecycleSuccess(await f.store.read({ reference: f.oldNotes.reference }))).toEqual(f.oldNotes);
@@ -52,13 +59,13 @@ it.each([false, true])("reopens the live generation and withdraws its logical re
   expect(JSON.parse(await readFile(state, "utf8"))).toMatchObject({ state: "CLOSED" });
 }, 60_000);
 
-it("publishes an attested Candidate while its clashed dependency remains held", async () => {
-  const f = await lifecycleReuseFixture(false);
+it("publishes a singleton while its clashed dependency remains held", async () => {
+  const f = await publicationFixture(false);
   const target = await f.seedMeta("target", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
   const other = await f.seedMeta("other");
   lifecycleSuccess(await f.store.write({ ...recordPut(f.live, { content: writeMetaDependsOn(f.live.content, ["target"]) }),
     provenance: { verb: "fixture", lifecycleAction: "edit" } }));
-  await attestPublication(f);
+  await seedReadySingletonPublication(f);
   const store = createClashDouble(f.store, { slug: "target", holders: [target.reference, other.reference] });
   const result = await repairCli(f, ["publish", "example", "--json"], { store });
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);

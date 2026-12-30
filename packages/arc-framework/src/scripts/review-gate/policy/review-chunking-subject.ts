@@ -4,6 +4,7 @@ import { stagedIndexTree, stagedWorktreeTree } from "../../../lib/checks/tree.js
 import type { GitExec, RawGitExec } from "../../../lib/git/exec.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewChunkingResolveRequest } from "../core/review-chunking-command-schema.js";
+import type { ReviewTargetCoordinates } from "../core/review-target-coordinates.js";
 import { deriveLocalReviewTargetFromCoordinates } from "../hosts/local/repository-target.js";
 import { ReviewChunkingCommandError } from "./review-chunking-command.js";
 
@@ -13,9 +14,9 @@ export async function deriveReviewChunkingSubject(input: {
   raw: RawGitExec;
   cwd: string;
   repositoryId: string;
-  request: Pick<ReviewChunkingResolveRequest, "target" | "localSubject">;
+  request: { target: ReviewTargetCoordinates; localSubject?: ReviewChunkingResolveRequest["localSubject"] };
 }): Promise<ReviewTarget> {
-  const derive = (coordinates: ReviewChunkingResolveRequest["target"]) =>
+  const derive = (coordinates: ReviewTargetCoordinates) =>
     deriveLocalReviewTargetFromCoordinates({ ...input, coordinates });
   const target = await derive(input.request.target);
   if (input.request.localSubject === undefined) return target;

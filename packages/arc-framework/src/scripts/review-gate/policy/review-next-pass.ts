@@ -25,6 +25,7 @@ export interface ReviewCorrectionLegInput extends PerformedResponseProofInput {
 
 /** Current target and record readers shared by convergence and correction-chain confirmation. */
 export interface ReviewNextPassInput extends Omit<ReviewCorrectionLegInput, "predecessor" | "currentResult" | "currentTarget"> {
+  readonly headBoundLaterReads?: true;
   /** Caller-owned source and lifecycle admission; omission keeps delta checks unavailable. */
   readonly deltaAdmission?: {
     readonly sources: readonly string[];
@@ -32,7 +33,9 @@ export interface ReviewNextPassInput extends Omit<ReviewCorrectionLegInput, "pre
   };
   readonly completePasses: number;
   readonly completedPasses: number;
+  readonly predecessorLogicalPass?: number;
   readonly predecessor: ReviewResult | null;
+  readonly predecessorCarries?: true;
   readonly currentTarget: PerformedResponseProofInput["currentTarget"] | null;
   readonly standardReview: StandardReviewObligationProjection;
   readonly resultReader: ReviewResultReader;
@@ -47,13 +50,10 @@ async function approvedDispositionSet(input: Pick<PerformedResponseProofInput, "
   ).approvedDisposition.dispositionSet;
 }
 
-/**
- * Read the predecessor's convergence and response obligation, and whether its performed fixes were approved for `full`
- * verification, meaning they change behavior. A performed fix is never narrower than its approval.
- */
 async function predecessorFacts(input: Pick<PerformedResponseProofInput,
   "predecessor" | "dispositionStore" | "readResponsePerformance"
->): Promise<Pick<ReviewNextPassContext, "convergence" | "responseDue"> & { readonly behavioralFix: boolean }> {
+> & { headBoundLaterReads?: true }): Promise<Pick<ReviewNextPassContext, "convergence" | "responseDue">
+  & { readonly performedFix: boolean; readonly fixCheckRequired: boolean }> {
   const { predecessor } = input;
   const response = await readIncrementalPredecessorResponseEvidence(
     predecessor, input.dispositionStore, input.readResponsePerformance,
@@ -62,10 +62,12 @@ async function predecessorFacts(input: Pick<PerformedResponseProofInput,
   const findings = predecessor.originalOutcome === "clean" ? [] : set?.findings ?? null;
   const convergence = findings !== null && fixesMaterialFinding(findings) ? "unconverged"
     : response.status === "performed" ? "converged" : "pending";
+  const performedFix = response.status === "performed" && response.hasFix;
   return {
     convergence,
     responseDue: predecessor.originalOutcome === "findings" && response.status !== "performed",
-    behavioralFix: response.status === "performed" && response.hasFix && set?.proposedVerification === "full",
+    performedFix,
+    fixCheckRequired: performedFix && (input.headBoundLaterReads === true || set?.proposedVerification === "full"),
   };
 }
 
@@ -90,7 +92,7 @@ export async function confirmReviewCorrectionLeg(input: ReviewCorrectionLegInput
 function samePolicy(predecessor: ReviewResult, input: ReviewNextPassInput,
   currentTarget: PerformedResponseProofInput["currentTarget"]): boolean {
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = predecessor.requirement;
-  return predecessor.admission.logicalPass === input.completedPasses
+  return predecessor.admission.logicalPass === (input.predecessorLogicalPass ?? input.completedPasses)
     && predecessor.repositoryId === currentTarget.repositoryId
     && laneSubjectOwnerMatches(predecessor.admission.lineage, input.currentLineage)
     && canonicalize({ obligation, reasons: [...reasons].sort(), rubricVersion, rubricDigest, retrigger, count })
@@ -98,15 +100,15 @@ function samePolicy(predecessor: ReviewResult, input: ReviewNextPassInput,
 }
 
 /**
- * Under `full-final`, a converged look offers a fix check only when its approved fixes change behavior and the local
- * source can run it; the lane still closes only on a complete pass at the settled head.
+ * under full-final a converged look can admit a fix check when its vehicle calls for one and a local source can run it
  */
 function incrementalBasis(input: ReviewNextPassInput, ground: IncrementalPredecessorApplicability,
-  facts: Pick<Awaited<ReturnType<typeof predecessorFacts>>, "convergence" | "behavioralFix">,
+  facts: Pick<Awaited<ReturnType<typeof predecessorFacts>>, "convergence" | "fixCheckRequired">,
 ): "fix-check" | "delta-check" | null {
+  if (input.headBoundLaterReads === true && facts.fixCheckRequired) return "fix-check";
   if (ground !== "range-proven") {
     const repairsNeedCheck = facts.convergence === "unconverged" || (facts.convergence === "converged"
-      && facts.behavioralFix && input.deltaAdmission?.sources.includes("delegated-agent") === true);
+      && facts.fixCheckRequired && input.deltaAdmission?.sources.includes("delegated-agent") === true);
     return input.standardReview.retrigger === "full-final" && !repairsNeedCheck ? null : "fix-check";
   }
   const admission = input.deltaAdmission;
@@ -117,19 +119,31 @@ function incrementalBasis(input: ReviewNextPassInput, ground: IncrementalPredece
 
 /** Derive the predecessor's convergence, response obligation, and exact next correction scope. */
 export async function deriveReviewNextPassContext(input: ReviewNextPassInput): Promise<ReviewNextPassContext> {
+  const context = await deriveNextLook(input);
+  return input.currentLineage.kind === "head-bound" ? context : { ...context, endsOnResponse: true };
+}
+
+async function deriveNextLook(input: ReviewNextPassInput): Promise<ReviewNextPassContext> {
   const { predecessor, currentTarget, completePasses } = input;
   if (predecessor === null) return { completePasses, convergence: "none", responseDue: false, incremental: null };
   const readResponseEvidence = (result: ReviewResult) => readIncrementalPredecessorResponseEvidence(
-    result, input.dispositionStore, input.readResponsePerformance,
+    result, input.dispositionStore, input.readResponsePerformance, input.headBoundLaterReads,
   );
   const facts = await predecessorFacts({ ...input, predecessor });
   const { convergence, responseDue } = facts;
   if (currentTarget === null || !samePolicy(predecessor, input, currentTarget)) {
     return { completePasses, convergence, responseDue, incremental: null };
   }
+  if (input.predecessorCarries === true) {
+    return { completePasses, convergence, responseDue, incremental: null,
+      ...(convergence === "converged" && !responseDue && predecessor.admission.effectiveCoverage === "complete"
+        ? { carriedPredecessor: { producerId: predecessor.producerId, headSha: predecessor.target.headSha,
+          logicalPass: predecessor.admission.logicalPass } } : {}) };
+  }
   const { confirmApplicability, confirmCurrentApplicability } = input;
   const currentLeg: { ground: IncrementalPredecessorApplicability } = { ground: "unavailable" };
   const scope = await resolveIncrementalCorrectionScope({ predecessor, currentHeadSha: currentTarget.headSha }, {
+    boundedFindings: input.headBoundLaterReads,
     resultReader: input.resultReader,
     readResponseEvidence,
     confirmApplicability: (earlier, current) => confirmReviewCorrectionLeg({
@@ -149,7 +163,10 @@ export async function deriveReviewNextPassContext(input: ReviewNextPassInput): P
     },
   });
   const basis = incrementalBasis(input, currentLeg.ground, facts);
-  return { completePasses, convergence, responseDue, incremental: scope === null || basis === null ? null : { basis, scope } };
+  const laterRead = input.headBoundLaterReads !== true || predecessor.target.headSha === currentTarget.headSha
+    ? undefined : facts.performedFix ? "fix" : currentLeg.ground === "range-proven" ? "difference" : undefined;
+  return { completePasses, convergence, responseDue, incremental: scope === null || basis === null ? null : { basis, scope },
+    ...(laterRead === undefined ? {} : { laterRead }) };
 }
 
 /** Select a referenced terminal or an owning composition's earlier-head producer before deriving the next look. */

@@ -56,6 +56,10 @@ describe("checkCurrentWorkflowConsistency — encoding-consistency validator", (
       expect(check("Active", "prepare-work-unit", ["spec-foo.md"])).toEqual([]);
     });
 
+    it("verify-work-unit for an Active singleton reopened with no task", () => {
+      expect(check("Active", "verify-work-unit", ["spec-foo.md"])).toEqual([]);
+    });
+
     it("integrate-work-unit for an Integrating work unit", () => {
       expect(check("Integrating", "integrate-work-unit", ["spec-foo.md"])).toEqual([]);
     });

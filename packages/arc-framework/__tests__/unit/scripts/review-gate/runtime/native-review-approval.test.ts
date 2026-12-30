@@ -64,6 +64,22 @@ it.each([false, true])("finishes pending policy projection while retaining the s
   expect(await publishNativeReviewApproval(corrected)).toEqual(second);
 });
 
+it("keeps the taken pass pending in native evidence until its save is confirmed", async () => {
+  const { input, outcome } = await nativeApproval("local", "fix");
+  const pending = { ...input, record: { ...input.record, approvedDispositionLineage: input.record.approvedDispositionLineage.map(node => ({
+    ...node, policyProjectionPending: true as const, heldPassPending: true as const,
+  })) } };
+  const first = await publishNativeReviewApproval(pending);
+  expect(await input.evidence.readDispositionRecord(outcome.attemptId)).toEqual(pending.record);
+  await expect(publishNativeReviewApproval(input)).rejects.toThrow("Send the same answer again with the pass it took.");
+  expect(await input.evidence.read(first.value.dispositionSet.dispositionSetId)).toEqual(first);
+  const saved = { ...input, heldPassSaved: true as const };
+  const settled = await publishNativeReviewApproval(saved);
+  expect(settled.value).not.toHaveProperty("policyProjectionPending");
+  expect(settled.value).not.toHaveProperty("heldPassPending");
+  expect(await publishNativeReviewApproval(input)).toEqual(settled);
+});
+
 it("refuses a replacement approval for an existing set and replays the original after repair", async () => {
   const { input } = await nativeApproval("local");
   const first = await publishNativeReviewApproval(input);

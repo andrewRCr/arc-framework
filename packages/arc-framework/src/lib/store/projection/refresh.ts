@@ -28,7 +28,8 @@ import { markStoreRefusal } from "./refusal-mark.js";
 import { swapBatch, type SwapFile } from "./swap.js";
 import { findProjectionArrivals, projectionArrivalsInstalled } from "./ownership-handoff.js";
 import { readProjectionLinkBoundary } from "./discovery-links.js";
-import { planProjectionRebuild } from "./refresh-rebuild.js";
+import { holdsCurrentRecord, planProjectionRebuild } from "./refresh-rebuild.js";
+import { leaveUnopenedArchiveEdit } from "./archive-inspection.js";
 import { laidProjectionPaths } from "./discovery-exclusions.js";
 import { markArrivingRecord } from "./changed-mark.js";
 import type { StoreRefusal } from "../refusal.js";
@@ -267,6 +268,9 @@ async function settleEvidenceHeldFile(input: IndexedFileInput): Promise<IndexedF
 
 async function prepareCurrentFile(input: IndexedFileInput, entry: RecordEntry, record: StoreRecord): Promise<{ index: ProjectionIndex; file?: SwapFile; unresolved: boolean }> {
   const { root, path } = input;
+  // with no stored change to merge, an edit made without `arc edit` is not this command's to save
+  if (input.opened !== true && input.index.entries[path] !== undefined && holdsCurrentRecord(entry, record)
+    && await leaveUnopenedArchiveEdit(root, path, entry, input.reference)) return { index: input.index, unresolved: false };
   let rendered: RenderedRecord | undefined;
   if (entry.markers !== null && !entry.withheld && root.blockedByLink(path) === null) {
     const gate = await gateRead({ path: join(root.checkout, path), markdown: false });

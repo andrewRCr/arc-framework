@@ -62,7 +62,7 @@ describe("evidence applicability workflow fire-points", () => {
 
   it("runs the bounded movement check only on the Owner's choice", async () => {
     const method = await readPair("system/methods/assess-evidence-applicability.md");
-    const integrate = await readPair(workflows.integrate);
+    const memberReviews = await readPair(prepareWorkflow);
 
     expect(method).toMatch(softWrappedProse("Whether it runs is the Owner's choice"));
     expect(method).toMatch(softWrappedProse("Run the check only when the Owner chooses it"));
@@ -70,8 +70,8 @@ describe("evidence applicability workflow fire-points", () => {
     expect(method).toMatch(softWrappedProse("other evidence already reads each residual change"));
     expect(method).toMatch(softWrappedProse("the residual holds code no review or check has read"));
     expect(method).not.toMatch(softWrappedProse("nothing in the residual could contradict a premise"));
-    expect(integrate).toMatch(softWrappedProse("whether to run the movement check first"));
-    expect(integrate).not.toMatch(softWrappedProse("Show the bounded check's findings and"));
+    expect(memberReviews).toMatch(softWrappedProse("whether to run the movement check first"));
+    expect(memberReviews).not.toMatch(softWrappedProse("Show the bounded check's findings and"));
   });
 
   it("keeps the residual judgment for a fix that only adds verification", async () => {
@@ -86,7 +86,7 @@ describe("evidence applicability workflow fire-points", () => {
     expect(method).toMatch(softWrappedProse("with the same exception and conditions as outside a bound delivery"));
   });
 
-  it.each(Object.entries(workflows))("declares bounded residual judgment in %s", async (_name, path) => {
+  it.each(Object.entries({ prepare: prepareWorkflow, deliver: workflows.deliver }))("declares bounded residual judgment in %s", async (_name, path) => {
     const workflow = await readPair(path);
     const frontmatter = parseWorkflowFrontmatter(workflow);
 
@@ -134,10 +134,10 @@ describe("evidence applicability workflow fire-points", () => {
     expect(terminal).not.toContain("gh pr merge");
     expect(terminal).not.toContain("arc merge lock hold");
     expect(occurrences(terminal, "arc merge lock release -")).toBe(1);
-    expect(terminal).toMatch(softWrappedPattern(/applicability-judgment-required[\s\S]*fresh\s+integration\s+approval/iu));
-    expect(terminal).toMatch(softWrappedPattern(/arc base drift --json[\s\S]*last-observed\s+base\s+OID/iu));
+    expect(terminal).not.toContain("applicability");
+    expect(terminal).toMatch(softWrappedPattern(/`baseTipSha`[\s\S]*last\s+observed\s+base\s+OID/iu));
     expect(terminal).toMatch(softWrappedPattern(/required\s+checks\s+are\s+bound\s+to\s+the\s+approved\s+head[\s\S]*residual\s+race/iu));
-    expect(terminal).toMatch(softWrappedPattern(/base\s+OID\s+qualifies\s+the\s+evidence\s+but\s+is\s+not\s+merge\s+authority/iu));
+    expect(terminal).toMatch(softWrappedProse("base OID qualifies the evidence but is not merge authority"));
   });
 
   it("dispatches the coordinate-bound currentness remedy returned by terminal integration", async () => {

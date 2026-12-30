@@ -139,6 +139,15 @@ export async function observeDeliveryMemberChecks(
         checks: observation.checks,
         diagnosticFailures: observation.diagnosticFailures,
       });
+    case "unreported":
+      // a member's required checks hold until they report, so a head with none reported waits as before
+      return DeliveryMemberChecksResultSchema.parse({
+        ...base,
+        state: "pending",
+        nextAction: "retry",
+        checks: [],
+        diagnosticFailures: [],
+      });
     case "failed":
       return DeliveryMemberChecksResultSchema.parse({
         ...base,

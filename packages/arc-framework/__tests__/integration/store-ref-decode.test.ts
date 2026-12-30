@@ -28,12 +28,20 @@ import { reviewEvidenceRootSelectionKey } from "../../src/lib/store/kinds/review
 const uid = "12345678-1234-4234-8234-123456789abc";
 const retiredUid = "abcdef12-1234-4234-8234-123456789abc";
 const owner = { type: "work-item", name: "alpha", uid } as const;
+const launchId = "ab49e5a0-7261-40c4-8bef-6957d3b142b0";
 const rootSelection = rootSelectionContent();
 const REVIEW_CONTENT: Partial<Record<RecordReference["kind"], () => unknown>> = {
   "review/candidate": () => candidateRecordFixture().record, "review/integration-boundary": () => boundaryV2Fixture(),
   "review/evidence": () => reviewEvidenceFixture(), "review/outcome": () => localOutcome(),
   "review/decision": terminusDecision, "review/adversarial-pass": () => adversarialPassFixture(),
   "review/evidence-root-selection": () => rootSelection,
+  "review/launch": () => ({
+    schemaVersion: 1, id: launchId, repositoryId: "34567890-1234-4234-8234-123456789abc",
+    recordedAt: "2026-11-03T10:00:00Z",
+    binding: { kind: "singleton", singleton: { workUnit: owner.name, uid, headSha: "a".repeat(40) } },
+    artifacts: { design: [{ part: "spec", version: "spec-version" }], taskList: "task-list-version" },
+    criteria: [],
+  }),
 };
 function rootSelectionContent() {
   const outcome = ReviewOutcomeSchema.parse(localOutcome({ outcome: "findings", findings: [{ findingId: "finding-1",
@@ -77,7 +85,8 @@ describe.each(["files", "reftable"] as const)("registered ref decode (%s)", (for
             uid: origin ? retiredUid : errand ? "23456789-1234-4234-8234-123456789abc"
               : kind.owner === "cohort" ? "56789012-1234-4234-8234-123456789abc" : uid };
       const key = kind.id === "review/evidence-root-selection" ? reviewEvidenceRootSelectionKey(OwnerIdentitySchema.parse(owner), rootSelection.producerId)
-        : kind.key === "pass" ? { activity: "design", number: 2 } : kind.id === "claims/groom" ? "groom-one"
+        : kind.id === "review/launch" ? launchId
+          : kind.key === "pass" ? { activity: "design", number: 2 } : kind.id === "claims/groom" ? "groom-one"
         : kind.id === "personal/document" ? "extra.svg" : "one";
       const reference = RecordReferenceSchema.parse({ owner: recordOwner, kind: kind.id, ...(kind.key === null ? {} : { key }) });
       references.push(reference);

@@ -483,6 +483,9 @@ The required final phase of every task list contains that single terminal task p
 The pointer is a backticked filename only — task lists are relocatable, so they carry no
 relative-path links.
 
+The task covers the reads that workflow runs before publication and the fixes they draw, so it stays open until the
+publication ask closes it. With a private delivery plan, it closes before the Candidate is attested.
+
 ---
 
 ## Success Criteria Section

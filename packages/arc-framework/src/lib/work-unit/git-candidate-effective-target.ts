@@ -22,6 +22,7 @@ import {
   CandidateSubjectUncollectableError,
   collectGitCandidateSubject,
   resolveGitCandidateBaseRevision,
+  type CollectGitCandidateTargetInput,
   type CandidateSubjectCollection,
 } from "./git-candidate-subject.js";
 
@@ -47,10 +48,12 @@ async function readCommit(input: {
   cwd: string;
   exec: GitExec;
   expression: string;
+  freshObject?: true;
 }): Promise<string> {
   const revision = (await input.exec("git", ["rev-parse", "--verify", input.expression], {
     cwd: input.cwd,
     objectAccess: "local-only",
+    ...(input.freshObject === true ? { freshObject: true } : {}),
   })).stdout.trim();
   if (!isGitObjectId(revision)) {
     throw new Error(`Cannot resolve exact Candidate coordinate \`${input.expression}\``);
@@ -115,10 +118,12 @@ export interface GitCandidateEffectiveTargetInput {
   readonly record: CandidateManagedRecordV1;
   readonly exec: GitExec;
   readonly rawExec: RawGitExec;
+  readonly readEntries?: CollectGitCandidateTargetInput["readEntries"];
   /** Optional immutable historical coordinates, used when validating an already-reviewed target. */
   readonly target?: {
     readonly revision: string;
     readonly currentBase: string;
+    readonly observedMergeBase?: true;
   };
 }
 
@@ -126,23 +131,27 @@ export interface GitCandidateEffectiveTargetInput {
 export async function projectGitCandidateEffectiveTarget(
   input: GitCandidateEffectiveTargetInput,
 ): Promise<CandidateEffectiveTargetProjection> {
-  const observeEndpoints = async () => {
+  const observeEndpoints = async (freshObject?: true) => {
     const candidateHead = await readCommit({
       cwd: input.cwd,
       exec: input.exec,
       expression: input.target === undefined ? "HEAD^{commit}" : `${input.target.revision}^{commit}`,
+      freshObject: input.target === undefined ? undefined : freshObject,
     });
     const baseHead = input.target !== undefined
       ? await readCommit({
           cwd: input.cwd,
           exec: input.exec,
           expression: `${input.target.currentBase}^{commit}`,
+          freshObject,
         })
       : input.baseRevision ?? await resolveGitCandidateBaseRevision(input);
     if (!isGitObjectId(baseHead)) throw new Error("Cannot resolve exact Candidate base coordinate");
     return { candidateHead, baseHead };
   };
-  const observed = await observeEndpoints();
+  const observed = input.target?.observedMergeBase === true
+    ? { candidateHead: input.target.revision, baseHead: input.target.currentBase }
+    : await observeEndpoints();
   const committed = collectedSubject(await collectGitCandidateSubject({
     cwd: input.cwd,
     name: input.name,
@@ -150,6 +159,8 @@ export async function projectGitCandidateEffectiveTarget(
     baseRevision: observed.baseHead,
     exec: input.exec,
     revision: observed.candidateHead,
+    observedMergeBase: input.target?.observedMergeBase === true ? observed.baseHead : undefined,
+    readEntries: input.readEntries,
   }));
   if (input.target === undefined) {
     const staged = collectedSubject(await collectGitCandidateSubject({
@@ -158,6 +169,7 @@ export async function projectGitCandidateEffectiveTarget(
       baseBranch: input.baseBranch,
       baseRevision: observed.baseHead,
       exec: input.exec,
+      readEntries: input.readEntries,
     }));
     const stagedCurrentness = projectCandidateCurrentness({ record: input.record, current: staged });
     if (stagedCurrentness.status === "current") {
@@ -222,7 +234,7 @@ export async function projectGitCandidateEffectiveTarget(
     projectApplicability: (request) => projectGitCandidateApplicability({
       request,
       exec: input.rawExec,
-      observeEndpoints,
+      observeEndpoints: () => observeEndpoints(true),
     }),
   });
 }

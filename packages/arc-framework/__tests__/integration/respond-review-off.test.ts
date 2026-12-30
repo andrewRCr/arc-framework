@@ -8,8 +8,6 @@ import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-at
 import { writeCandidateRecord } from "../../src/lib/work-unit/candidate-record-store.js";
 import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
 import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/work-unit/submission-boundary-store.js";
-import { LocalPrepareEnvelopeSchema, ReduceEnvelopeSchema, RespondEnvelopeSchema } from
-  "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { createStandardReviewReservation, IntegrationBoundaryLocusSchema, projectPublicationBoundary } from
   "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
@@ -22,6 +20,8 @@ import { makeGitExec } from "../helpers/integration.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { LocalPrepareCommandEnvelopeSchema, ReduceCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
+import { printedRespond } from "../helpers/printed-respond.js";
 
 const configPath = ".arc/system/arc-config.yml";
 const timestamp = "2026-11-11T18:00:00Z";
@@ -58,6 +58,10 @@ async function candidateRepository(reserved: boolean) {
   const branch = "feat/example", workUnit = "example";
   const sources = reserved ? ["codex-pr", "delegated-agent"] : ["delegated-agent"];
   const { exec, git, baseRevision } = await createContribution(cwd, branch, sources, 4);
+  const origin = join(cwd, ".git", "origin.git");
+  await git("init", "--bare", origin);
+  await git("remote", "add", "origin", origin);
+  await git("push", "origin", "main");
   const collected = await collectGitCandidateSubject({ cwd, name: workUnit, baseBranch: "main", exec });
   if (collected.status !== "collected") throw new Error(collected.detail);
   const subject = collected.target.subject;
@@ -113,7 +117,7 @@ async function errandRepository() {
 
 async function admitFinding(cwd: string, severity: "major" | "minor", invocation?: ReviewInvocationOptions,
   forceLocal = false) {
-  const prepared = LocalPrepareEnvelopeSchema.parse(await inProcessReview.prepare(cwd, { schemaVersion: 1,
+  const prepared = LocalPrepareCommandEnvelopeSchema.parse(await inProcessReview.prepare(cwd, { schemaVersion: 1,
     evaluatorIdentity: "independent-reviewer", routingFacts,
     ...(forceLocal ? { policyJudgment: { invocation: { mode: "force", sourceId: "delegated-agent" } } } : {}),
   }, invocation));
@@ -123,7 +127,7 @@ async function admitFinding(cwd: string, severity: "major" | "minor", invocation
   const attested = await inProcessReview.attest(cwd, { ...localReviewResult(prepared.payload, "local-review", [finding]),
     operationRef }, invocation);
   expect(attested.state).toBe("attested-current");
-  const reduced = ReduceEnvelopeSchema.parse(await inProcessReview.reduce(cwd, { schemaVersion: 1, operationId,
+  const reduced = ReduceCommandEnvelopeSchema.parse(await inProcessReview.reduce(cwd, { schemaVersion: 1, operationId,
     operationRef }, invocation));
   if (reduced.state !== "findings") throw new Error(JSON.stringify(reduced));
   return { schemaVersion: 1, source: reduced.payload.responseSource, proposal: {
@@ -135,7 +139,7 @@ async function admitFinding(cwd: string, severity: "major" | "minor", invocation
 }
 
 async function projectedResponse(cwd: string, request: unknown, invocation?: ReviewInvocationOptions) {
-  const response = RespondEnvelopeSchema.parse(await inProcessReview.respond(cwd, request, invocation));
+  const response = printedRespond(await inProcessReview.respond(cwd, request, invocation));
   if (response.state !== "awaiting-approval") throw new Error(JSON.stringify(response));
   return response.payload.provisionalPassAssessment;
 }

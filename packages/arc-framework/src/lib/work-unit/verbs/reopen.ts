@@ -49,7 +49,7 @@ export interface ReopenParams {
   prMerged?: boolean;
   /** How to withdraw the open PR — `close` (default) or `draft`. */
   withdrawMode?: PrWithdrawMode;
-  /** Exact reopened task orientation; absent resumes Candidate preparation. */
+  /** exact reopened task orientation; absent resumes a singleton at its reads, or a private plan at Candidate preparation */
   nextTask?: string;
 }
 

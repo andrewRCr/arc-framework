@@ -49,7 +49,7 @@ export function emitsMachineReadablePayload(args: readonly string[]): boolean {
     || args[1] === "status"
     || (args[1] === "merge-method" && args[2] === "resolve")
     || (args[1] === "checks" && args[2] === "await")
-    || (args[1] === "change-request" && args[2] === "resolve");
+    || (args[1] === "change-request" && (args[2] === "resolve" || args[2] === "open"));
 }
 
 /**

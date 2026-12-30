@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createLocalPrepareDependencies } from "../../../../../src/scripts/review-gate/runtime/local-prepare-composition.js";
 import { storedLocalApproval } from "../../../../fixtures/review-family-access.js";
 import { scriptGitExec } from "../../../../helpers/git-exec-fake.js";
-import { createLocalReviewCandidateReader } from "../../../../../src/scripts/review-gate/runtime/local-prepare-composition.js";
+import { createLocalReviewCandidateReader } from "../../../../../src/scripts/review-gate/runtime/local-review-candidate-reader.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../../../helpers/store/lifecycle-harness.js";
 import { candidateFixture } from "../../../../helpers/store/tracked-write-fixture.js";
 import { recordReferences } from "../../../../../src/lib/store/identity.js";

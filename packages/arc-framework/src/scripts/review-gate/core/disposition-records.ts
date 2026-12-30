@@ -123,7 +123,7 @@ const DispositionSetFieldsShape = {
   rubricDigest: CanonicalDigestSchema.optional(),
   frontlineBinding: StoredFrontlineDispositionBindingSchema.optional(),
   proposedBy: IdentifierSchema,
-  proposedVerification: CandidateVerificationApplicabilitySchema,
+  proposedVerification: CandidateVerificationApplicabilitySchema.optional(),
   findings: z.array(DispositionReportItemSchema).min(1),
 };
 
@@ -199,8 +199,20 @@ export const DispositionApprovalSchema = z.strictObject({
   dispositionSetId: CanonicalDigestSchema,
   approvedBy: IdentifierSchema,
   approvedAt: z.iso.datetime({ offset: true }),
+  /** the Owner starts these causes afresh at the producer look bound by the approved set */
+  restartCauses: z.array(DispositionCauseSchema).min(1).refine(causes => new Set(causes).size === causes.length,
+    "restart causes must be unique").optional(),
 });
 export type DispositionApproval = z.infer<typeof DispositionApprovalSchema>;
+
+const ScalarRestartApprovalSchema = DispositionApprovalSchema.omit({ restartCauses: true })
+  .extend({ restartCause: DispositionCauseSchema });
+export const StoredDispositionApprovalSchema = z.union([DispositionApprovalSchema, ScalarRestartApprovalSchema])
+  .transform(approval => {
+    if (!("restartCause" in approval)) return approval;
+    const { restartCause, ...fields } = approval;
+    return { ...fields, restartCauses: [restartCause] };
+  }).pipe(DispositionApprovalSchema);
 
 const DispositionStateFields = {
   schemaVersion: z.literal(2),
@@ -229,7 +241,7 @@ const ApprovedDispositionSetObjectSchema = z.strictObject({
   state: z.literal("approved"),
   approval: DispositionApprovalSchema,
 });
-export const ApprovedDispositionSetSchema = ApprovedDispositionSetObjectSchema.superRefine((state, context) => {
+function checkApprovalBinding(state: z.infer<typeof ApprovedDispositionSetObjectSchema>, context: z.RefinementCtx): void {
   if (state.approval.targetId !== state.dispositionSet.targetId
     || state.approval.dispositionSetId !== state.dispositionSet.dispositionSetId) {
     context.addIssue({ code: "custom", message: "approval must bind the exact disposition set and target" });
@@ -237,7 +249,11 @@ export const ApprovedDispositionSetSchema = ApprovedDispositionSetObjectSchema.s
   if (state.approval.approvedBy === state.dispositionSet.proposedBy) {
     context.addIssue({ code: "custom", message: "approval actor must be distinct from the proposer" });
   }
-});
+}
+
+export const ApprovedDispositionSetSchema = ApprovedDispositionSetObjectSchema.superRefine(checkApprovalBinding);
+export const StoredApprovedDispositionSetSchema = ApprovedDispositionSetObjectSchema
+  .extend({ approval: StoredDispositionApprovalSchema }).superRefine(checkApprovalBinding);
 
 export const StandardApprovedDispositionSetSchema = ApprovedDispositionSetSchema.safeExtend({
   dispositionSet: StandardDispositionSetSchema,

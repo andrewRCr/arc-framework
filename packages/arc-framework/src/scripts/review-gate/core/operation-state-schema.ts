@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { OwnerIdentitySchema } from "../../../lib/store/identity.js";
+import { HostedCompletionSchema } from "../hosted/completion.js";
 import {
   StoredFrontlineAdmissionSchema,
   StoredFrontlineResponseBindingSchema,
@@ -406,6 +407,7 @@ export const HostedSealedResultSchema = z.strictObject({
   reviewUrl: z.url(),
   findings: HostedFindingsSchema,
   coverageEvidence: HostedCoverageEvidenceSchema.optional(),
+  completion: HostedCompletionSchema.optional(),
   hostedResultId: CanonicalDigestSchema,
 }).superRefine((result, context) => {
   if ((result.outcome === "clean") !== (result.findings.length === 0)) {
@@ -500,6 +502,7 @@ const HostedResultDigestPreimageSchema = z.strictObject({
   reviewUrl: HostedSealedResultSchema.shape.reviewUrl,
   findings: HostedSealedResultSchema.shape.findings,
   coverageEvidence: HostedSealedResultSchema.shape.coverageEvidence,
+  completion: HostedSealedResultSchema.shape.completion,
 });
 export type HostedResultDigestPreimage = z.infer<typeof HostedResultDigestPreimageSchema>;
 
@@ -521,6 +524,7 @@ export function createHostedSealedResult(
     outcome: preimage.outcome,
     reviewUrl: preimage.reviewUrl,
     findings: preimage.findings,
+    ...(preimage.completion === undefined ? {} : { completion: preimage.completion }),
     ...(preimage.coverageEvidence === undefined
       ? {}
       : { coverageEvidence: preimage.coverageEvidence }),

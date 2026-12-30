@@ -2,6 +2,8 @@
 
 import type { ProjectionRemovalSlots } from "../git/worktree-removal.js";
 import type { GitExec } from "../git/exec.js";
+import type { Store } from "../store/contract.js";
+import { runTerminalReviewCleanup, type TerminalReviewCleanup } from "../store/terminal-review-cleanup.js";
 import { pinRemoteBaseHead } from "./identity-claims.js";
 import type { DerivedLocusFrame } from "../locus/derived-reader.js";
 import { errandErrorCode, type ErrandRefusalReason } from "./result-common.js";
@@ -33,6 +35,8 @@ export type PartialErrandInboxSettlement =
   | { readonly kind: "error"; readonly message: string };
 
 export interface SettlePartialErrandRuntimeOptions {
+  readonly store?: Store;
+  readonly cleanReview?: TerminalReviewCleanup;
   readonly projectionRemovalSlots?: ProjectionRemovalSlots;
   readonly slug: string;
   readonly action: "close" | "abandon";
@@ -62,7 +66,7 @@ export async function settlePartialErrandAtRuntime(
   }
   if (matches.length === 0) {
     return currentPrimaryProvesAbsence(frame)
-      ? success(options, "idempotent", null)
+      ? success(options, "idempotent", null, primaryPath(frame))
       : refusal(
           operation,
           "authority-unresolved",
@@ -136,14 +140,19 @@ export async function settlePartialErrandAtRuntime(
     options,
     settled.kind === "applied" || inbox.kind === "applied" ? "applied" : "idempotent",
     inbox.nextOffer,
+    primaryCheckoutPath,
   );
 }
 
-function success(
+async function success(
   options: SettlePartialErrandRuntimeOptions,
   outcome: "applied" | "idempotent",
   nextOffer: Extract<TerminalOperationOutcome, { outcome: "applied" | "idempotent" }>["nextOffer"],
-): TerminalOperationOutcome {
+  primary: string | null,
+): Promise<TerminalOperationOutcome> {
+  if (options.store !== undefined && primary !== null) {
+    await runTerminalReviewCleanup(options.cleanReview, { store: options.store, exec: options.exec, cwd: primary });
+  }
   return createTerminalOperationOutcome({
     outcome,
     operation: options.action === "close" ? "errand-close" : "errand-abandon",

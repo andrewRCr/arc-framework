@@ -14,6 +14,9 @@ import { isAbsolute, posix } from "node:path";
 import { SlugSchema } from "../kernel/index.js";
 import { resolveArcPath, type WorkUnitPlacement } from "../layout/index.js";
 import { workItemArtifactPathAt } from "../store/lifecycle-storage.js";
+import {
+  routeWorkflow, workflowDocument, type LoadSetWorkUnitStage, type RoutePlanningStage, type RouteSessionType,
+} from "./workflow-route.js";
 
 import {
   LOAD_SET_MANIFEST_VERSION,
@@ -23,13 +26,13 @@ import {
 } from "./types.js";
 
 /** session type resolved by the active-work probe */
-export type LoadSetSessionType = "planning" | "execution" | "prepublication" | "integration";
+export type LoadSetSessionType = RouteSessionType;
 
 /** planning-stage workflow basename resolved from `Current Workflow` */
-export type LoadSetPlanningStage = "draft-design" | "create-spec" | "generate-tasks";
+export type LoadSetPlanningStage = RoutePlanningStage;
 
 /** deterministic work substage derived from canonical lifecycle facts */
-export type LoadSetWorkUnitStage = "task-work" | "verification-closeout" | "delivery-correction";
+export type { LoadSetWorkUnitStage } from "./workflow-route.js";
 
 /** already-resolved pointers needed to project the session load set */
 export interface LoadSetProjectionInput {
@@ -129,29 +132,10 @@ export function resolveLoadSetManifest(input: LoadSetProjectionInput): LoadSetMa
     })));
   }
 
-  if (input.sessionType === "planning" && input.planningStage !== null) {
-    entries.push(full(`${workflowRoot}/arc/${input.planningStage}.md`));
-  }
-
-  if (input.sessionType === "execution" || input.sessionType === "integration") {
-    if (workUnitStage === "verification-closeout") {
-      entries.push(full(`${workflowRoot}/arc/design-unit-lifecycle/verify-design-unit.md`));
-    } else if (workUnitStage === "task-work" || input.sessionType === "execution") {
-      if (input.taskListPath !== null) {
-        entries.push(partialStrategic(input.taskListPath));
-      }
-      entries.push(full(`${workflowRoot}/arc/process-task-loop.md`));
-    }
-  }
-
-  if (input.sessionType === "prepublication") {
-    entries.push(full(`${workflowRoot}/arc/design-unit-lifecycle/prepare-design-unit.md`));
-  }
-
-  if (input.sessionType === "integration"
-    && (workUnitStage === null || workUnitStage === "delivery-correction")) {
-    entries.push(full(`${workflowRoot}/arc/design-unit-lifecycle/integrate-design-unit.md`));
-  }
+  const workflow = routeWorkflow(input.sessionType, workUnitStage);
+  const document = workflowDocument(workflow, input.planningStage);
+  if (workflow === "process-task-loop" && input.taskListPath !== null) entries.push(partialStrategic(input.taskListPath));
+  if (document !== null) entries.push(full(`${workflowRoot}/${document}`));
 
   if (input.cohortDocPath !== null) {
     entries.push(full(input.cohortDocPath));

@@ -303,10 +303,10 @@ export async function readGitBlobEntries(
   ref: string | null,
   paths: readonly string[],
   options: { objectAccess?: "local-only"; indexFile?: string } = {},
+  exec = createRawGitExec(cwd),
 ): Promise<ReadonlyMap<string, GitBlobEntry>> {
   const selectedPaths = [...new Set(paths)];
   if (selectedPaths.length === 0) return new Map();
-  const exec = createRawGitExec(cwd);
   const metadata = await readGitBlobMetadataBatches({
     exec, ref, paths: selectedPaths,
     requestedByBytes: requestedGitPathsByBytes(selectedPaths),

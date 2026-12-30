@@ -29,7 +29,7 @@ export async function composeRefStorePorts(ports: StorePorts): Promise<RefStoreP
     import("./default-ports.js"), import("../config/status-reader.js")]);
   const { checkoutRoot } = ports;
   const base = createDefaultRefStorePorts({ checkoutRoot, exec: ports.exec, execInput: ports.execInput, fs: ports.fs,
-    backingRepository: () => readBackingRepository(checkoutRoot) });
+    backingRepository: () => readBackingRepository(checkoutRoot), gitFloor: ports.gitFloor });
   return { ...base, clock: ports.clock, identity: ports.identity };
 }
 

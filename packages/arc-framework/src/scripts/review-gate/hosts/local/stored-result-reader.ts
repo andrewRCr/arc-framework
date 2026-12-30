@@ -68,11 +68,12 @@ function hostedResult(outcome: ReviewOutcome, workItem: OwnerIdentity, evidence:
     admission: { lineage: hosted.admission.lineage, logicalPass: hosted.admission.logicalPass,
       retryGeneration: outcome.retryGeneration, requestedCoverage: hosted.requestedCoverage,
       effectiveCoverage: hosted.effectiveCoverage, scopeMode: "whole-target", policyVersion: hosted.requirement.policyVersion,
-      ...(hosted.admission.correctionScope === undefined
+      ...(hosted.admission.correctionScope === undefined || sealed.completion?.kind === "refused-completion"
         || (hosted.admission.sourceId === "coderabbit-pr" && sealed.coverageEvidence?.status !== "established")
         ? {} : { correctionScope: hosted.admission.correctionScope }) },
     laneOperationId: outcomeLaneOperationId(outcome), actorIdentity: hosted.actorIdentity, hostedTarget: hosted.target,
     requirement: hosted.requirement,
+    ...(sealed.completion?.kind === "refused-completion" ? { refusedCompletion: true as const } : {}),
     ...(sealed.coverageEvidence === undefined ? {} : { coverageEvidence: sealed.coverageEvidence }),
     ...(hosted.vehicle === undefined ? {} : { vehicle: hosted.vehicle }),
     hostSettlementFindingIds: sealed.findings.filter(finding => finding.settlement === "reply-and-resolve").map(finding => finding.findingId),

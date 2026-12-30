@@ -29,6 +29,7 @@ import type { StandardReviewReservationV1 } from "./integration-boundary-locus.j
 import type { ReviewApplicabilityConsumerAction } from "./review-applicability-authority.js";
 import type { HostedReservationDischarge } from "./hosted-reservation-discharge.js";
 import {
+  bindReviewPolicyEvidence,
   resolveEvidenceBoundReviewPolicyContinuation,
   type EvidenceBoundReviewPolicyDependencies,
 } from "./review-policy-evidence.js";
@@ -84,7 +85,7 @@ type EvidenceBoundHostedReservationPolicyInput = HostedReservationPolicyInput & 
 type HostedReservationEvidenceDependencies = Pick<
   EvidenceBoundReviewPolicyDependencies,
   "resultReader" | "dispositionStore" | "confirmTarget" | "confirmIncrementalApplicability"
-    | "readResponsePerformance" | "nextPassContext"
+    | "readResponsePerformance" | "nextPassContext" | "heldAdditionalPass"
 > & { readonly confirmCurrentApplicability?: (predecessor: ReviewResult) => Promise<IncrementalPredecessorApplicability> };
 
 /** Project driver-grade progress for one delivery member across exact head movement. */
@@ -371,6 +372,8 @@ export async function resolveEvidenceBoundSingletonHostedReservationPolicy(
     sources: input.reservation.sources,
     maxPasses: input.maxPasses,
     ...dependencies,
+    passNumbers: input.discharge.passNumbers,
+    completedTerminalPasses: input.discharge.passNumbers?.terminal === undefined ? undefined : input.discharge.completedPasses,
     selectionSources: input.reservation.sources,
     nextPassContext: input.discharge.nextPassContext ?? dependencies.nextPassContext,
     chosenCoverage: input.chosenCoverage,
@@ -488,7 +491,7 @@ function candidateCapacityAttemptMatchesTarget(
     && boundTarget.headSha === target.headSha;
 }
 
-/** Refuse a Candidate request that no longer has fresh discharge and driver admission. */
+/** refuse a Candidate request that no longer has fresh discharge and driver admission */
 export function assertCandidateHostedReservationPolicyAdmission(input: {
   readonly reservation: StandardReviewReservationV1;
   readonly discharge: HostedReservationDischarge;
@@ -528,44 +531,19 @@ export function assertCandidateHostedReservationPolicyAdmission(input: {
   readonly invocation?: HostedRequestEnvelope["invocation"];
   readonly ceilingOverride?: ReviewPolicyCommandRequest["ceilingOverride"];
   readonly additionalPassAuthorization?: ReviewPolicyCommandRequest["additionalPassAuthorization"];
-}): void {
-  assertCandidateHostedReservationPosition(input);
-  const currentHeadAttempts = input.progress?.attempts.filter((attempt) => (
-    candidateCapacityAttemptMatchesTarget(attempt, input.target)
-  )) ?? [];
-  if (currentHeadAttempts.some(({ outcome }) => outcome === "pending")) {
-    throw new Error("Hosted review capacity is already held by a pending request.");
-  }
-  const completedCurrentHeadAttempts = currentHeadAttempts.filter((attempt): attempt is typeof attempt & {
-    outcome: Exclude<typeof attempt.outcome, "pending">;
-  } => attempt.outcome !== "pending");
-  let lastSettledIndex = -1;
-  completedCurrentHeadAttempts.forEach((attempt, index) => {
-    if (attempt.outcome === "settled-findings") lastSettledIndex = index;
-  });
-  const attemptsBySource = new Map<string, ReviewPolicyCommandRequest["attempts"][number]>();
-  for (const attempt of [
-    ...dischargePolicyAttempts(input.discharge),
-    ...completedCurrentHeadAttempts.slice(lastSettledIndex + 1),
-  ]) {
-    attemptsBySource.set(attempt.sourceId, "attemptId" in attempt
-      ? projectReviewPolicyAttempt(attempt)
-      : attempt);
-  }
-  const attempts = input.reservation.sources.flatMap((sourceId) => {
-    const attempt = attemptsBySource.get(sourceId);
-    return attempt === undefined ? [] : [attempt];
-  });
-  if (attempts.length !== attemptsBySource.size) {
-    throw new Error("Hosted Candidate request progress names a source outside the reservation.");
-  }
+}, dependencies: Pick<HostedReservationEvidenceDependencies, "heldAdditionalPass"> = {}): void {
+  const { heldAdditionalPass } = dependencies;
+  const { attempts } = candidateHostedPolicyProgress(input, heldAdditionalPass);
+  const passNumbers = input.discharge.passNumbers;
   const admission = assertStandardReviewExecutionAdmission({
     chosenCoverage: "complete",
     nextPassContext: input.nextPassContext,
     target: input.target,
     frontlineActive: false,
     standardReview: input.reservation.obligation,
-    completedPasses: (input.progress?.completedPasses ?? 0) + (input.inheritedCompletedPasses ?? 0),
+    completedPasses: candidateHostedCompletedPasses(input),
+    heldAdditionalPass,
+    ...(passNumbers === undefined ? {} : { passNumbers }),
     attempts,
     sources: input.reservation.sources,
     maxPasses: input.maxPasses,
@@ -585,17 +563,14 @@ export function assertCandidateHostedReservationPolicyAdmission(input: {
   }
 }
 
-/**
- * Refuse a Candidate request unless its current terminal producer and performed response admit it.
- *
- * @param input - Candidate request, fresh discharge, progress, and policy judgments.
- * @param dependencies - Repository-bound readers and exact-target confirmation.
- * @returns Nothing; throws unless verified policy admits the requested source and logical pass.
- */
-function assertNoPendingHostedRequest(attempts: readonly { outcome: string }[]): void {
-  if (attempts.some(({ outcome }) => outcome === "pending")) {
-    throw new Error("Hosted review capacity is already held by a pending request.");
-  }
+function candidateHostedCompletedPasses(input: Parameters<typeof assertCandidateHostedReservationPolicyAdmission>[0]): number {
+  return (input.discharge.passNumbers === undefined ? undefined : input.discharge.completedPasses)
+    ?? ((input.progress?.completedPasses ?? 0) + (input.inheritedCompletedPasses ?? 0));
+}
+
+function isCandidateTerminalProducer(attempt: CandidateCapacityAttempt): boolean {
+  return attempt.terminalProducer === true
+    && (attempt.outcome === "clean" || attempt.outcome === "findings" || attempt.outcome === "settled-findings");
 }
 
 async function verifyCandidateAdditionalPassPredecessor(
@@ -609,14 +584,11 @@ async function verifyCandidateAdditionalPassPredecessor(
   if (authorization === undefined
     || attempts.at(-1)?.outcome === "clean"
     || attempts.at(-1)?.outcome === "findings") return false;
-  const predecessor = [...completed].reverse().find((attempt) => (
-    attempt.terminalProducer === true
-    && (attempt.outcome === "clean" || attempt.outcome === "findings"
-      || attempt.outcome === "settled-findings")
-  ));
+  const predecessor = [...completed].reverse().find(isCandidateTerminalProducer);
+  const passNumbers = input.discharge.passNumbers;
   if (predecessor === undefined
     || predecessor.attemptId !== authorization.precedingProducerId
-    || predecessor.logicalPass !== completedPasses) {
+    || predecessor.logicalPass !== (passNumbers?.terminal ?? completedPasses)) {
     throw new Error("Additional review pass lacks its exact latest completed terminal producer.");
   }
   const predecessorRequest = {
@@ -636,6 +608,7 @@ async function verifyCandidateAdditionalPassPredecessor(
     throw new Error("Additional review requires repository-derived complete-pass counts. Re-read the exact lane and retry.");
   }
   const nextPassContext = await deriveReviewNextPassContextFromAttempts({ attempts: predecessorRequest.attempts, completePasses, completedPasses,
+    predecessorLogicalPass: passNumbers?.terminal,
     currentTarget: producer.target, currentLineage: producer.admission.lineage,
     standardReview: input.reservation.obligation, resultReader: dependencies.resultReader,
     dispositionStore: dependencies.dispositionStore,
@@ -648,22 +621,24 @@ async function verifyCandidateAdditionalPassPredecessor(
     ...dependencies,
     selectionSources: input.reservation.sources,
     nextPassContext,
+    passNumbers,
+    completedTerminalPasses: passNumbers?.terminal === undefined ? undefined : completedPasses,
   };
-  const terminalPolicy = await resolveEvidenceBoundReviewPolicyContinuation(
-    predecessorRequest, predecessorResponse, predecessorDependencies,
-  );
-  if (terminalPolicy.state !== "pass-complete") {
-    throw new Error(
-      `Additional review pass lacks a verified, completed predecessor `
-      + `(${terminalPolicy.state}/${terminalPolicy.nextAction}).`,
+  const preceding = await bindReviewPolicyEvidence(predecessorRequest, predecessorDependencies);
+  const signal = preceding.verifiedTerminalSignal;
+  if (signal?.coverageAdequate !== true || signal.materialFix) {
+    const terminal = await resolveEvidenceBoundReviewPolicyContinuation(
+      predecessorRequest, predecessorResponse, predecessorDependencies,
     );
+    throw new Error(`Additional review pass lacks a verified, completed predecessor (${terminal.state}/${terminal.nextAction}). `
+      + "Re-read the exact lane with arc review resolve and use the successor it admits.");
   }
   const predecessorPolicy = await resolveEvidenceBoundReviewPolicyContinuation({
     ...predecessorRequest,
     additionalPassAuthorization: authorization,
   }, predecessorResponse, predecessorDependencies);
   if (predecessorPolicy.state !== "ready"
-    || predecessorPolicy.payload.pass !== completedPasses + 1) {
+    || predecessorPolicy.payload.pass !== (passNumbers?.next ?? completedPasses + 1)) {
     throw new Error(
       `Additional review pass lacks a verified, completed predecessor `
       + `(${predecessorPolicy.state}/${predecessorPolicy.nextAction}).`,
@@ -685,7 +660,7 @@ function candidateContinuationRequest(
           target: input.target,
           lane: "standard" as const,
           exhaustedPassCount: completedPasses,
-          nextPass: completedPasses + 1,
+          nextPass: input.discharge.passNumbers?.next ?? completedPasses + 1,
         }
       : undefined);
   return {
@@ -703,15 +678,18 @@ function candidateContinuationRequest(
   };
 }
 
-export async function assertEvidenceBoundCandidateHostedReservationPolicyAdmission(
+function candidateHostedPolicyProgress(
   input: Parameters<typeof assertCandidateHostedReservationPolicyAdmission>[0],
-  dependencies: HostedReservationEvidenceDependencies,
-): Promise<void> {
-  assertCandidateHostedReservationPosition(input);
+  heldAdditionalPass?: true,
+) {
+  if (heldAdditionalPass === true) assertHostedCoverageAdmission(input.provider, "complete");
+  else assertCandidateHostedReservationPosition(input);
   const currentHeadAttempts = input.progress?.attempts.filter((attempt) => (
     candidateCapacityAttemptMatchesTarget(attempt, input.target)
   )) ?? [];
-  assertNoPendingHostedRequest(currentHeadAttempts);
+  if (currentHeadAttempts.some(({ outcome }) => outcome === "pending")) {
+    throw new Error("Hosted review capacity is already held by a pending request.");
+  }
   const completed = currentHeadAttempts.filter((attempt): attempt is typeof attempt & {
     outcome: Exclude<typeof attempt.outcome, "pending">;
   } => attempt.outcome !== "pending");
@@ -719,10 +697,18 @@ export async function assertEvidenceBoundCandidateHostedReservationPolicyAdmissi
   completed.forEach((attempt, index) => {
     if (attempt.outcome === "settled-findings") lastSettledIndex = index;
   });
+  const outsideReservation = ({ sourceId }: CandidateCapacityAttempt) => !input.reservation.sources.includes(sourceId);
+  const outsideDetail = "Hosted Candidate request progress names a source outside the reservation.";
+  if (heldAdditionalPass && completed.some(attempt => outsideReservation(attempt) && !isCandidateTerminalProducer(attempt))) {
+    throw new Error(outsideDetail);
+  }
+  // a held pass keeps finished predecessors in its history while ordering requests by its own reservation
+  const ordered = completed.slice(lastSettledIndex + 1)
+    .filter(attempt => !heldAdditionalPass || !outsideReservation(attempt));
   const attemptsBySource = new Map<string, ReviewPolicyCommandRequest["attempts"][number]>();
   for (const attempt of [
     ...dischargePolicyAttempts(input.discharge),
-    ...completed.slice(lastSettledIndex + 1).map(projectReviewPolicyAttempt),
+    ...ordered.map(projectReviewPolicyAttempt),
   ]) {
     attemptsBySource.set(attempt.sourceId, attempt);
   }
@@ -731,10 +717,19 @@ export async function assertEvidenceBoundCandidateHostedReservationPolicyAdmissi
     return attempt === undefined ? [] : [attempt];
   });
   if (attempts.length !== attemptsBySource.size) {
-    throw new Error("Hosted Candidate request progress names a source outside the reservation.");
+    throw new Error(outsideDetail);
   }
-  const completedPasses = (input.progress?.completedPasses ?? 0) + (input.inheritedCompletedPasses ?? 0);
-  const verifiedSettledPredecessor = await verifyCandidateAdditionalPassPredecessor(
+  return { completed, attempts };
+}
+
+/** refuse a Candidate request unless its verified progress admits the requested source and logical pass */
+export async function assertEvidenceBoundCandidateHostedReservationPolicyAdmission(
+  input: Parameters<typeof assertCandidateHostedReservationPolicyAdmission>[0],
+  dependencies: HostedReservationEvidenceDependencies,
+): Promise<void> {
+  const { completed, attempts } = candidateHostedPolicyProgress(input, dependencies.heldAdditionalPass);
+  const completedPasses = candidateHostedCompletedPasses(input);
+  const verifiedSettledPredecessor = dependencies.heldAdditionalPass !== true && await verifyCandidateAdditionalPassPredecessor(
     input, completed, attempts, completedPasses, dependencies,
   );
   const latest = completed.at(-1);
@@ -749,6 +744,8 @@ export async function assertEvidenceBoundCandidateHostedReservationPolicyAdmissi
     ...dependencies,
     selectionSources: input.reservation.sources,
     nextPassContext: input.discharge.nextPassContext ?? dependencies.nextPassContext,
+    passNumbers: input.discharge.passNumbers,
+    completedTerminalPasses: input.discharge.passNumbers?.terminal === undefined ? undefined : completedPasses,
     chosenCoverage: "complete",
   });
   assertHostedPolicyResolution({ status: "resolved", policy }, input.provider);
@@ -862,16 +859,19 @@ export function assertHostedErrandAdmission(input: {
   }
 }
 
-/** Refuse a hosted target that does not belong to the carried reservation and current Candidate. */
-export function assertHostedReservationBindingAuthority(input: {
+type HostedReservationBindingAuthority = {
   reservation: StandardReviewReservationV1;
   repository: string;
   headSha: string;
   targetKind: "change-set" | "delivery-member";
   vehicle?: DeliveryReviewMemberVehicle;
+} & ({
   boundary: { candidateId: string; candidateSubjectDigest: string | null };
   candidate: { candidateId: string; subjectDigest: string; headSha: string };
-}): void {
+} | { publicationHead: string });
+
+/** refuse a hosted target outside the carried reservation and its owning authority */
+export function assertHostedReservationBindingAuthority(input: HostedReservationBindingAuthority): void {
   if (input.reservation.target.repository.toLowerCase() !== input.repository.toLowerCase()) {
     throw new Error("Hosted review target does not match the carried standard-review reservation.");
   }
@@ -887,6 +887,13 @@ export function assertHostedReservationBindingAuthority(input: {
   } else if (input.reservation.target.kind !== "pinned-head") {
     throw new Error("Hosted change-set target does not match the carried reservation vehicle.");
   }
+  if ("publicationHead" in input) {
+    if (input.targetKind !== "change-set" || input.publicationHead !== input.headSha
+      || input.reservation.target.kind !== "pinned-head" || input.reservation.target.headSha !== input.headSha) {
+      throw new Error("Hosted review requires the exact published singleton head. Refresh pre-publication and retry.");
+    }
+    return;
+  }
   // The caller supplies only a Candidate already proven current. Candidate review binds its current
   // host head directly; a delivery member instead arrives through the exact-head reverse lookup, while
   // this gate retains the originating Candidate's lineage authority without equating the two heads.
@@ -898,15 +905,8 @@ export function assertHostedReservationBindingAuthority(input: {
 }
 
 /** Admit the ordered source or an explicit selection within the current reservation. */
-export function assertHostedReservationAdmission(input: {
-  reservation: StandardReviewReservationV1;
+export function assertHostedReservationAdmission(input: HostedReservationBindingAuthority & {
   provider: string;
-  repository: string;
-  headSha: string;
-  targetKind: "change-set" | "delivery-member";
-  vehicle?: DeliveryReviewMemberVehicle;
-  boundary: { candidateId: string; candidateSubjectDigest: string | null };
-  candidate: { candidateId: string; subjectDigest: string; headSha: string };
   attempts: readonly ReservationAttempt[];
   applicabilityAction?: ReviewApplicabilityConsumerAction;
   invocation?: HostedRequestEnvelope["invocation"];

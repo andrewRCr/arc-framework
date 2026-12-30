@@ -124,3 +124,24 @@ it("returns only standard rejections in the Candidate lineage", async () => {
     { lane: "standard", findingId: "finding-1", sourceVerification: "verified" },
   ], facts: { completePasses: 1 } } });
 });
+
+it("shows only launch-named passes and lists their uncounted fix reads in launch order", async () => {
+  const fixture = await createLocalDeltaFixture("Light", 6);
+  const check = await fixture.moveHead();
+  await fixture.conclude(check, "clean");
+  const complete = await fixture.moveHead("f", { requestedCoverage: "complete" });
+  await fixture.conclude(complete, "clean");
+  const owner = fixture.laneProgress()!;
+  const launchedLooks = [check.operationId, complete.operationId].map((producerId, index) =>
+    ({ producerId, completePassOrdinal: index === 0 ? undefined : 1 }));
+  const result = await projectReviewLaneRead({ lineage: check.lineage,
+    progress: [{ ...owner, attempts: [...owner.attempts].reverse() }], dispositions: [],
+    nextPassContext: { completePasses: 1, convergence: "converged", responseDue: false, incremental: null },
+    launchedLooks, target: complete.target, sources: ["delegated-agent"], ceiling: 4,
+    exec: async () => { throw new Error("Git unavailable"); } });
+  expect(result.payload).toMatchObject({ facts: { completePasses: 1, ceiling: 4,
+    materialTrend: [{ producerId: check.operationId, coverage: "fix-check" },
+      { producerId: complete.operationId, coverage: "complete", completePassOrdinal: 1 }],
+  } });
+  if (result.state === "ready") expect(result.payload.facts.materialTrend).toHaveLength(2);
+});

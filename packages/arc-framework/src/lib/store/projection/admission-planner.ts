@@ -31,7 +31,7 @@ export async function planProjectionWrite(before: WriteCheckInput["before"], req
   registry: Readonly<Record<KindId, KindDefinition>>, memo?: HistoryMemo): Promise<StoreResult<ProjectionWritePlan> & { readonly nativeRefusal?: true }> {
   const view = createProjectionPreparationView(memo === undefined ? before : {
     read: input => before.read(input), list: input => before.list(input), lookup: input => before.lookup(input),
-    history: input => memo.read(input.reference) }, request.input.format);
+    history: input => memo.read(input.reference, input.through) }, request.input.format);
   const planned = await planFromView(view, request, registry);
   const native = view.nativeFailure();
   if (native) return { status: "refused", refusal: native, nativeRefusal: true };

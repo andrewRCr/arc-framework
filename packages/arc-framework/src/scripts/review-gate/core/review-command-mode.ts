@@ -8,6 +8,8 @@ export const ReviewCommandModeSchema = z.enum([
   "review-adversarial-record",
   "review-resolve",
   "review-chunking-resolve",
+  "review-launch",
+  "review-stop",
   "review-local-prepare",
   "review-local-attest",
   "review-local-cancel",

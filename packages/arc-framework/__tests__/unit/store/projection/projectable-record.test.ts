@@ -17,3 +17,10 @@ it("answers true for the identity's own scratch document and false for another i
   expect(projectableRecord(andrew, scratch("scratch/notes.md"))).toBe(true);
   expect(projectableRecord(andrew, scratch("scratch/notes.md", "bob"))).toBe(false);
 });
+
+it.each(["work-item/autonomy-grant", "work-item/autonomy-log", "personal/autonomy-grant", "personal/errand-queue"] as const)(
+  "answers false for %s, which no checkout lays as a file", kind => {
+    const owner = kind.startsWith("personal/") ? { type: "person", name: "andrew" } : { type: "work-item", name: "alpha" };
+    expect(projectableRecord(andrew, RecordReferenceSchema.parse({ kind, owner,
+      ...(kind === "personal/autonomy-grant" ? { key: "0a1b2c3d" } : {}) }))).toBe(false);
+  });

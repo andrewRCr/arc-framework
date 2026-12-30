@@ -20,15 +20,16 @@ export async function resolveNativeStatusPassJudgment(input: ReviewInvocationInp
   const listing = await facts.decisions.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
   if (judgment?.ceilingOverride === undefined && judgment?.additionalPassAuthorization === undefined
-    && !listing.records.some(({ value }) => value.lane === "standard" && value.choice.kind === "extra-pass"
-      && value.choice.precondition.kind !== "approved-fix")) return judgment;
+    && !listing.records.some(({ value }) => value.lane === "standard" && (value.choice.kind === "held-additional-pass"
+      || (value.choice.kind === "extra-pass" && value.choice.precondition.kind !== "approved-fix")))) return judgment;
   const subject = await readSubject();
   const context = await createHostedPassJudgmentContext({ ...input, ...subject, operationStore });
   const owner = await readLaneProgressOwner(operationStore, { repositoryId: subject.repositoryId,
     headSha: subject.reviewTarget.headSha, lineage: subject.lineage, lane: "standard" });
+  const launched = subject.lineage.kind === "delivery-member" ? undefined : await facts.readLaunchedPassProgress?.();
   const projected = await context.resolveGrants({ target: subject.policyTarget,
     ceilingOverride: judgment?.ceilingOverride, additionalPassAuthorization: judgment?.additionalPassAuthorization,
-    coverage: judgment?.coverage ?? subject.requestedCoverage }, owner);
+    coverage: judgment?.coverage ?? subject.requestedCoverage }, owner, launched);
   return optionalReviewStatusJudgment({ ...judgment, ceilingOverride: projected.ceilingOverride,
     additionalPassAuthorization: projected.additionalPassAuthorization });
 }
