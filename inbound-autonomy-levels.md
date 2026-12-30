@@ -29,19 +29,6 @@
   merge given ahead.
 - _Captured during:_ `errand-merge-release`'s draft approval
 
-### `[ ]` **Settle how an autonomy-log entry states its type, with `errand-merge-release`**
-
-- _Shapes:_ `` `spec-autonomy-levels.md`: D2.5 ``
-- _Created:_ `2026-12-30`
-- _Id:_ `c8581de2`
-
-- _Observation:_ `errand-merge-release` adds one entry type to the autonomy log, for a word and its ending, and each
-  unit's build must read the other's entries: the merge command halts on an entry whose type or fields its build does
-  not know. The log's kind manages no fields today, so its parser checks an entry's ID alone (`parseEntryList`). How an
-  entry states its type belongs to D2.5, and that unit's draft leaves it to be settled here before its own spec is
-  reviewed.
-- _Captured during:_ `errand-merge-release`'s draft approval
-
 ### `[ ]` **Decide whether a merge given with a queue's approval takes the first step's project switch**
 
 - _Shapes:_ `` `spec-autonomy-levels.md`: D3.11; § Rollout and compatibility ``
