@@ -637,49 +637,49 @@ area and any wait.
 
 ## Success Criteria
 
-- `[ ]` Every case in the design's race table has a passing test. Where the store alone would merge the older write, the
+- `[x]` Every case in the design's race table has a passing test. Where the store alone would merge the older write, the
   test of a refusal fails without the observation. A command that goes again is shown to have read its lists again, with
   nothing merged by the store.
 
-- `[ ]` In one clone under full protection, a triage, captures and Errand starts run together, and every entry ends in
+- `[x]` In one clone under full protection, a triage, captures and Errand starts run together, and every entry ends in
   exactly one place with its text whole.
 
-- `[ ]` A triage of a mixed batch moves only what the design lets go ahead, and stops once for everything else.
+- `[x]` A triage of a mixed batch moves only what the design lets go ahead, and stops once for everything else.
 
-- `[ ]` `arc inbox project` shows this repository's pool by area and kind with each entry's status, and a person can
+- `[x]` `arc inbox project` shows this repository's pool by area and kind with each entry's status, and a person can
   pick a session's Errands from it or from a short list without opening an entry.
 
-- `[ ]` An entry captured, triaged, queued, started, abandoned and kept at a review still has its first `Created`, its
+- `[x]` An entry captured, triaged, queued, started, abandoned and kept at a review still has its first `Created`, its
   `Captured by`, and in `Reviewed` the date of that last answer, in both protection modes.
 
-- `[ ]` A wait on a design unit, a cohort, an Errand, an entry and a date each has the right status before and after it
+- `[x]` A wait on a design unit, a cohort, an Errand, an entry and a date each has the right status before and after it
   ends. A wait on a partial Errand has it in that Errand's own clone.
 
-- `[ ]` A removal from a personal inbox, the project inbox and a design unit's list is each found by the entry's ID,
+- `[x]` A removal from a personal inbox, the project inbox and a design unit's list is each found by the entry's ID,
   with its reason.
 
-- `[ ]` `arc inbox project` stays within 1 s in this repository. No command that `store-cli-counts.e2e.test.ts` covers
+- `[x]` `arc inbox project` stays within 1 s in this repository. No command that `store-cli-counts.e2e.test.ts` covers
   gains work that grows with finished units, and the view, an offer and a move that need the open-work read do none.
 
-- `[ ]` After a move, the inbox groups it wrote to hold no receipt over 30 days old whose entry is closed, and still
+- `[x]` After a move, the inbox groups it wrote to hold no receipt over 30 days old whose entry is closed, and still
   hold every receipt of an open entry.
 
-- `[ ]` No shipped text or prompt teaches the `Hold` flag, retaining an entry in the personal inbox or
+- `[x]` No shipped text or prompt teaches the `Hold` flag, retaining an entry in the personal inbox or
   `arc user inbox-remove`, ties the project inbox to `arc-in-git`, or bars adding a decided entry to it. "Execute-bound"
   appears only for state kept in checkout files.
 
-- `[ ]` The working-memory entry `a84df9d5` is deleted, and the storage-coupling register has the design's rows.
+- `[x]` The working-memory entry `a84df9d5` is deleted, and the storage-coupling register has the design's rows.
 
-- `[ ]` Every entry in this repository's project inbox has an opening sentence, and labels and waits that the shipped
+- `[x]` Every entry in this repository's project inbox has an opening sentence, and labels and waits that the shipped
   reader reads. Each that kept an earlier date has it in `Created`.
 
-- `[ ]` The build before this one lists, moves and starts entries from lists this one wrote.
+- `[x]` The build before this one lists, moves and starts entries from lists this one wrote.
 
-- `[ ]` The two outcomes that show only in use are each an entry in the project inbox that waits for a date and is in
+- `[x]` The two outcomes that show only in use are each an entry in the project inbox that waits for a date and is in
   the maintainer's queue.
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
 
-- `[ ]` No removal from a list that others read names a personal entry as the one that stays.
+- `[x]` No removal from a list that others read names a personal entry as the one that stays.
