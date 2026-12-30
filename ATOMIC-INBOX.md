@@ -4497,7 +4497,6 @@ Someone settling a review whose findings were all declined is given a next comma
 - _Id:_ `3a2e7ea0`
 - _Kind:_ `Fix`
 - _Area:_ `Setup and config`
-- _Waits on:_ `update-merge-base`, which adds the helper this uses
 
 On Windows, `arc health` can report nearly every ARC file as modified when nobody has edited one.
 
