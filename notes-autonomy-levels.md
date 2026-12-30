@@ -427,6 +427,12 @@ Prerequisites) is one of them.
   the merge ask. So the queue's confirmation reads the host, and offers no merge where no check is required or the host
   cannot be read (D2.8, D3.11). These, the path list and the rule on read sources narrow what a merge given with a queue
   reaches, so they are asked as one cut.
+- **A review the host requires and nobody has given yet halts the first step,** and its word stands. One that asked for
+  changes fails the condition. D3.11 names no such halt, so on a merge given with a queue the missing review is a
+  failed condition: it ends that merge and brings the merge ask, which could not go through before the review is given
+  either. Recommended for the amendment: a stall that ends nothing, as D3.11 already treats checks still running (Task
+  5.5.b). It keeps a merge given ahead standing where the spec now ends it, so the ask that carries the amendment names
+  it.
 - **The size is counted one way everywhere:** what `resolveChangeStats` counts from the head's merge base with the base
   branch to the head. The merge's own count decides, whatever an ask or a confirmation showed.
 - **The merge command goes by the log only on a whole read, and halts otherwise.** This fetch reconciled the log with
@@ -445,8 +451,11 @@ Prerequisites) is one of them.
   clone's publisher is switched off or replaced, an end or a stop written in the other is never seen here, where D2.11
   says that a clone learns of it at its next sync.
 - **Build order.** Whichever unit lands first builds the merge command's act and close entries, their parser and those
-  halts, and the second builds the check that a log shows a grant. Tasks 1.3, 3.1, 4.2, 4.3 and 5.5 then extend what
-  exists.
+  halts. This unit builds the check that a log shows a grant in either order, since D2.4's merge rule needs it (Task
+  4.2). Task 5.5's note gives the rule about change gates to whichever unit lands second, so the amendment corrects it:
+  the check stays here, and where the first step lands second its offer reads that check. Where the first step lands
+  first, its build halts on a grant's entry as on any it does not know. Tasks 1.3, 3.1, 4.2, 4.3 and 5.5 then extend
+  what exists.
 - **On a log that shows a grant no ending is written,** since a run logs every ask as a stop (A11) and no word counts
   there.
 - **One more question for the Owner, with the three the handoff lists:** whether a queue's approval offers the merge
