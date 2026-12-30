@@ -28,6 +28,9 @@ import { withLifecycleEvidence } from "./sync-lifecycle-evidence.js";
 import { readSyncRefs } from "./sync-graph.js";
 import type { RefMergeOptions } from "./sync-merge.js";
 import { mergePulledRefState, captureFetchedHistories, isWithheld } from "./sync-pull-lifecycle.js";
+import { recordPersonalComparison } from "../personal-comparison.js";
+import type { UnansweredPersonalHold } from "../personal-report.js";
+import { observePersonalComparison } from "./personal-pull.js";
 import { isStateRef } from "./manifest.js";
 import { FORWARDING_REF, readForwardingRecord, forwardingFollowRemedy, readSourceForwardingRemedy } from "./forwarding-record.js";
 
@@ -78,7 +81,15 @@ async function pullRefStoreOnce(context: RefBackendContext, input: PullInput,
     pulls.push(outcome);
     if (timedOutPull(outcome)) break;
   }
-  return { status: "ok", result: { states, pulls } };
+  const result = { states, pulls };
+  rememberComparedPublisher(result, retained);
+  return { status: "ok", result };
+}
+
+function rememberComparedPublisher(result: PullResult, retained: ReadonlyMap<string, PullAttemptObservations>): void {
+  const publisher = result.pulls.find(outcome => outcome.status !== "failed" && outcome.role === "state");
+  const question = publisher && retained.get(publisher.remote)?.question;
+  if (question) recordPersonalComparison(result, question);
 }
 
 async function pullRemote(context: RefBackendContext, input: PullInput, designation: RefDesignation,
@@ -89,11 +100,12 @@ async function pullRemote(context: RefBackendContext, input: PullInput, designat
   const common = remotePullScope(remote, families, notices);
   try {
     const prefix = `refs/arc-remotes/${remote.name}/`;
-    const fetched = await fetchRefRemote(context, remote, designation, input.history, context.syncDeadline?.signal);
+    const fetched = await fetchRefRemote(context, remote, designation, input.history, context.syncDeadline?.signal, input.personalQuestion);
     notices.push(...fetched.notices);
     const followDue = fetched.observation?.tracking.has(`${prefix}${FORWARDING_REF.slice("refs/arc/".length)}`) ?? false;
     if (fetched.status === "unreachable") return await failedFetchPull(context, common, fetched, "The state fetch failed.", followDue);
     const { previous, tracking: fetchedTips, keepers } = fetched.observation;
+    observed.question = undefined;
     const forwarded = await readRemoteForwarding(context, common,
       fetchedTips.get(`${prefix}${FORWARDING_REF.slice("refs/arc/".length)}`));
     if (forwarded) return forwarded;
@@ -108,6 +120,7 @@ async function pullRemote(context: RefBackendContext, input: PullInput, designat
     const withheld = withholdRefs(incoming, refused, previous);
     const merged = remote.role === "push" ? await mergePulledRefState(context, incoming, designation, remote, input.history ?? [], {
       withheld, lock: context.lock, onObserved: (reported) => { notices.push(...reported); },
+      onCompared: await observePersonalComparison(context, remote.name, fetched.observation, notices, question => { observed.question = question; }),
       onApplied: async (physical, ref, before, after, applied) => {
         observed.changed = true;
         notices.push(...applied); await onApplied?.(physical, ref, before, after, applied);
@@ -115,20 +128,26 @@ async function pullRemote(context: RefBackendContext, input: PullInput, designat
     }, previous) : null;
     if (merged?.status === "restart") return "restart";
     if (merged?.status === "fetch-failed") return await failedFetchPull(context, common, merged.fetched, "The history fetch failed.", followDue);
-    if (merged) {
-      const applied = new Map([...incoming].filter(([ref]) => !isWithheld(ref, incoming, withheld)));
-      await releaseEndedRefKeepers(context, remote.name, applied, releasable);
-      onMerged?.(remote.name, applied);
-      if (pullChannel.hasSubscribers) {
-        // merge callbacks and the completed result can report the same notice
-        const reported = new Set([...notices, ...merged.notices]);
-        pullChannel.publish({ remote: remote.name, incomingRefs: [...incoming.keys()],
-          notices: structuredClone([...reported]), session: null } satisfies PullEvent);
-      }
-    } else await releaseEndedRefKeepers(context, remote.name, incoming, releasable, true);
+    await finishRemoteComparison(context, remote, incoming, withheld, releasable, merged, notices, onMerged);
     return { ...common, notices: uniqueNotices([...notices, ...merged?.notices ?? []]),
       status: observed.changed || merged?.changed ? "pulled" : "noop" };
   } catch (error) { return remotePullFailure(context, common, error); }
+}
+
+async function finishRemoteComparison(context: RefBackendContext, remote: RefRemoteDesignation, incoming: Map<string, string>,
+  withheld: ReadonlyMap<string, string>, releasable: ReadonlyMap<string, string>,
+  merged: Extract<Awaited<ReturnType<typeof mergePulledRefState>>, { status: "complete" }> | null,
+  notices: PullNotice[], onMerged: ((remote: string, incoming: ReadonlyMap<string, string>) => void) | undefined): Promise<void> {
+  if (!merged) return releaseEndedRefKeepers(context, remote.name, incoming, releasable, true);
+  const applied = new Map([...incoming].filter(([ref]) => !isWithheld(ref, incoming, withheld)));
+  await releaseEndedRefKeepers(context, remote.name, applied, releasable);
+  onMerged?.(remote.name, applied);
+  if (pullChannel.hasSubscribers) {
+    // merge callbacks and the completed result can report the same notice
+    const reported = new Set([...notices, ...merged.notices]);
+    pullChannel.publish({ remote: remote.name, incomingRefs: [...incoming.keys()],
+      notices: structuredClone([...reported]), session: null } satisfies PullEvent);
+  }
 }
 
 async function remotePullFailure(context: RefBackendContext, common: PullScope, error: unknown): Promise<PullOutcome | "restart"> {
@@ -225,7 +244,7 @@ function timedOutPull(outcome: PullOutcome): boolean {
   return outcome.status === "failed" && outcome.failure.code === "unreachable" && outcome.failure.cause === "timeout";
 }
 
-interface PullAttemptObservations { notices: PullNotice[]; changed: boolean }
+interface PullAttemptObservations { notices: PullNotice[]; changed: boolean; question?: UnansweredPersonalHold }
 
 type RefusedPull = Extract<StoreResult<never>, { status: "refused" }>;
 interface ForwardedPull { state: Extract<SyncState, { status: "moved" }>; partial?: PullOutcome }

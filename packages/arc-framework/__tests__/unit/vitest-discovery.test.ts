@@ -36,6 +36,20 @@ it("applies exact initial selection before determining heavy membership", async 
   expect(selection.specifications.map(({ moduleId }) => moduleId)).toEqual(["unit.test.ts"]);
 });
 
+it("keeps one controller's command-line exclusions out of the next one's", async () => {
+  // Vitest gives every project without its own exclusions the same default array
+  const defaults = ["configured"];
+  const [first, second] = [0, 1].map(() => {
+    const fake = makeVitestControllerFake([{ path: "suite.test.ts", project: "e2e" }]);
+    for (const { config } of fake.controller.projects) config.exclude = defaults;
+    return fake;
+  });
+  await discoverVitestSelection([], { exclude: ["left-out.test.ts"] }, undefined, first!.create);
+  await discoverVitestSelection([], {}, undefined, second!.create);
+  expect(first!.controller.projects.map(({ config }) => config.exclude)).toEqual([["configured", "left-out.test.ts"]]);
+  expect(second!.controller.projects.map(({ config }) => config.exclude)).toEqual([["configured"]]);
+});
+
 it.each([false, true])("awaits initial refinement before pre-parsing=%s and runtime membership", async (preParse) => {
   const fake = makeVitestControllerFake([
     { path: "unit.test.ts", project: "unit" }, { path: "heavy.test.ts", project: "e2e" },

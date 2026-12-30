@@ -1,4 +1,5 @@
 /** Native forwarding tracking locks retain typed recovery and release unrelated fetch keepers. */
+import { seedPersonalAnswer } from "../helpers/store/personal-answer.js";
 import { expect, it, onTestFinished } from "vitest";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -20,6 +21,7 @@ it.each(["files", "reftable"] as const)("refuses a forwarding tracking lock and 
   success(await base.write({ action: "put", reference: RecordReferenceSchema.parse({ kind: "project-registry/identity",
     owner: { type: "project", name: "project" } }), expected: null,
     content: JSON.stringify({ projectId: "34567890-1234-4234-8234-123456789abc" }), provenance: { verb: "init", lifecycleAction: "seed" } }));
+  await seedPersonalAnswer(h.root, join(h.root, ".git"), "andrew", h.remote);
   success(await base.push());
   const registryCommit = (await remote("git", ["rev-parse", "refs/arc/project/registry"])).stdout.trim();
   const { projectId } = JSON.parse((await remote("git", ["show", `${registryCommit}:identity.json`])).stdout) as { projectId: string };
