@@ -49,7 +49,7 @@ GitHub shows for them.
           `rebase` the host cannot do, and only then does the verdict decide. Only `allowed` can proceed.
         - A conflict is a retry here; what a conflict asks for belongs to the step that reads it.
 
-### `[ ]` **1.3 One reader of the branch's rules — D3, D6**
+### `[x]` **1.3 One reader of the branch's rules — D3, D6**
 
 - _Goal:_ One read says what a branch's rules require, however they were set up and whatever the account can see, and
   says so where it cannot tell.
