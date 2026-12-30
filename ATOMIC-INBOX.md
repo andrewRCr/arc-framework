@@ -5016,3 +5016,26 @@ People capturing work to the project inbox get two lint checks failing on lines 
   runner and fix at its cause.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
+
+### `[ ]` **Find why a case in `store-ref-follow-copy-layout.test.ts` never finishes on hosted Windows**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `34b590df`
+
+- _Observation:_ the first time-limit derivation flags this case as a suspected hang on hosted Windows: it ended at its
+  case limit in every run read that recorded it, and passed in none. Once `test-suite-contention-hardening` lands, the
+  Windows limit is 58,241 ms (`derived43790ms` times Windows' 1.33).
+- _Stops:_ at its limit in night `51927156129` (`full-portability-report-Windows-8-1`); night `52086982440`
+  (`full-portability-report-Windows-7-1`); night `52265229629` (`full-portability-report-Windows-7-1`); night
+  `52489873174` (`full-portability-report-Windows-7-1`); the locating dispatch `52632778017`
+  (`full-portability-report-Windows-11-1`); night `52719776381` (`full-portability-report-Windows-5-1`).
+- _Cases:_ each with the limit it stopped at, and its passes across the runs read:
+    - "keeps a backing source's uncertain evidence through both ordinary layout directions": 30 s; no Windows pass;
+      Linux 5.1 s to 7.8 s, macOS 8.1 s to 24.4 s.
+- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
+  this capture.
+- _Approach:_ run the file on a Windows runner with its limits raised tenfold to tell a slow case from one that never
+  finishes, then fix the cause; the fix takes the entries off the list, with a named-file run on Windows and macOS as
+  proof.
+- _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
+  2026-12-30.
