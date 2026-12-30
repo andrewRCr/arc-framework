@@ -5155,6 +5155,10 @@ again.
 
 - _Created:_ `2026-12-30`
 - _Id:_ `228d28ba`
+- _Kind:_ `Improve`
+- _Area:_ `Tests and CI`
+
+People waiting on a pull request's checks wait longer because the Windows and macOS run beside it repeats the same tests.
 
 - _Observation:_ `gh workflow run ci.yml -f run_portability_pair=true` runs the Windows and macOS pair and also every
   Linux suite, which the open pull request runs at the same commit. From 2026-12-28 to 2026-12-30, six dispatches
