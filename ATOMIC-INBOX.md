@@ -4497,7 +4497,6 @@ temporary file paths.
 - _Id:_ `1ee08595`
 - _Kind:_ `Fix`
 - _Area:_ `Review`
-- _Waits on:_ the open Errand `findings-report-tables`, which changes the same response files
 
 Someone settling a review whose findings were all declined is given a next command that ARC then refuses.
 
