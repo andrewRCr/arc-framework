@@ -168,36 +168,24 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
 - _Goal:_ Each checkout's file is right by the end of its own next command, however the document changed, and no other
   checkout writes it.
 
-- _Context:_ A refresh ends early when the token has not moved (`refreshTarget`), and a direction change never moves it.
-
     - `[ ]` **2.3.a The tips beside the token**
-        - The store gains a read that returns the token with the tip of each document's ref, from the one listing that
-          `version` makes. No Git process is added to a command's start.
-        - Each wrapper that passes `version` on passes this too, such as `withFanOut`, the session-bound store and the
-          read memo.
+        - `Store.versionWithDocuments` returns the token with each document's tip from the one listing. It is optional, and
+          a store without it leaves the documents alone (`readVersionWithDocuments`).
+        - A round's memo answers `version` from that read, so one round can't mix two states.
 
     - `[ ]` **2.3.b The checkout's own record of what it holds**
-        - A file named `direction` beside the projection index holds the tip that each laid document reflects. It is
-          written after the index. A file that is missing or cannot be read means the documents are laid again.
-        - Build `test-first` (one behavior at a time):
-            - a crash between the index and this file lays the same document again and changes nothing
-            - an index with no entry for a document the file names lays it again
-            - a document whose ref is gone has its file removed, and an edit not yet stored is kept
+        - `StandingDocuments` in `projection/standing-documents.ts` holds the rule. A tip is noted only once the file is
+          seen to reflect it, so a pass that left a document behind lays it at the next command.
+        - The record keeps a kind it doesn't know, which a newer build laid.
 
     - `[ ]` **2.3.c At a command's start, after its own write, and after a sync**
-        - Each compares the tips before the check that ends a refresh early, and lays only what differs.
-        - A full lay reads the documents as they stand. `readProjectionInventory` lists each family at a token, and no
-          token names a direction record.
-        - Build `test-first` (one behavior at a time):
-            - a checkout with no projection yet holds the document by the end of its own first command
-            - a document's first item gets its file by the end of the command that wrote it
-            - a change by command and a sync that brings only a direction change each leave the file right
-            - an edit not yet stored is still there after each of them
+        - An unstored edit is kept by three layers: the start's mark, the check before a file is replaced and the one after
+          it is moved aside. The tests take out every layer that holds a path, so they catch a lost edit and not one
+          missing layer.
+        - A stamped file that the index does not name is reported and left with its old text until 2.4.a.
 
     - `[ ]` **2.3.d A refresh by another checkout**
-        - It lays every other file as before, and leaves the direction file and the checkout's record of it alone. The
-          first lay of a worktree that a command creates does the same (`materializeSpawn`). The checkout's own next
-          command does both.
+        - Such a refresh is given no tips. The file, its index entry and the record then stay as they were.
 
 ### `[ ]` **2.4 Save an edited or a new file — D1.1, D1.5, D2.4**
 
