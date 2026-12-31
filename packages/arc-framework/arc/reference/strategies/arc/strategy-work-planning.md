@@ -40,8 +40,9 @@ Structure: Informal      Freeform               Template-based        Workflow-g
 Lifespan:  Transient     Ephemeral (deleted)    Semi-permanent        Active → archived
 ```
 
-> **arc-in-git mode** uses the project inbox for capture and stored backlog stubs for the pipeline preceding
-> active work. See [Planning Module][planning-module] for the readiness and triage conventions.
+> **arc-in-git mode** uses stored backlog stubs for the pipeline preceding active work. Errand-shaped work needs no spec
+> and waits in the project inbox, in every mode except `external`. See [Planning Module][planning-module] for the
+> readiness and triage conventions.
 
 **Key principle:** Each stage's documentation should match its fidelity level. Requiring spec-level
 structure in a draft is premature formalization. Leaving a spec at draft fidelity is

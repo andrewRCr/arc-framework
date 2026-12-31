@@ -154,7 +154,8 @@ it("opens a full Errand from the project queue, then abandons it back through re
   const listed = await invokeRegistered(h, ["errand", "queue", "--json"]);
   expect(listed).toMatchObject({ result: { state: "listed" } });
   const { version } = listed.result as { version: string | null };
-  await writeFile(queue, JSON.stringify({ schemaVersion: 1, members: [{ inbox: "project", id: "12345678" }], expectedVersion: version }));
+  const project = await listInbox({ list: "project" }, h.h.context), seen = project.state === "refused" ? undefined : project.entries[0];
+  await writeFile(queue, JSON.stringify({ schemaVersion: 1, members: [{ inbox: "project", id: "12345678", expectedVersion: seen?.version }], expectedVersion: version }));
   expect(await invokeRegistered(h, ["errand", "queue", "set", queue])).toMatchObject({ result: { state: "set" } });
   const opened = await invokeRegistered(h, ["errand", "open", "cli-full", "--from-inbox", "project:12345678", "--json"]);
   expect(opened).toMatchObject({ result: { outcome: "applied", identity: { originEntry: "project:12345678", originEntrySourceDigest: null } } });

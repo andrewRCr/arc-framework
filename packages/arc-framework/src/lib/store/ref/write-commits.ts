@@ -57,8 +57,9 @@ export async function commitRefTree(context: RefBackendContext, entries: Iterabl
 /** Commit an existing immutable tree without decoding or rebuilding any of its entries. */
 export async function commitRefTreeOid(context: RefBackendContext, tree: string, parent: string | undefined,
   provenance: BatchInput["provenance"], reference: RecordReference, batchId: string, actor: string | undefined, receipt?: BatchCreationReceipt): Promise<string> {
-  const { stdout } = await context.exec("git", ["commit-tree", tree, ...(parent ? ["-p", parent] : []),
-    "-m", appendStoreCreationReceipt(renderStoreCommitMessage(provenance, reference, batchId, actor), receipt)], { cwd: context.checkoutRoot });
+  // standard input has no length limit; an argument does, and a large set of removals passes it
+  const input = appendStoreCreationReceipt(renderStoreCommitMessage(provenance, reference, batchId, actor), receipt);
+  const { stdout } = await context.exec("git", ["commit-tree", tree, ...(parent ? ["-p", parent] : [])], { cwd: context.checkoutRoot, input });
   return stdout.trim();
 }
 

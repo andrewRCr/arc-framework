@@ -79,7 +79,7 @@ its write defers to Finalize.
 
 ### Inbound entry check
 
-Run `arc inbox personal --target {name} --json` for the captures that still name this design unit, held or not, and
+Run `arc inbox personal --target {name} --json` for the captures that still name this design unit, and
 `arc inbox <list> --json` for its inbound list, where `<list>` is `{name}`, or the design unit's UID when `{name}` is
 `personal` or `project`; `--target` always takes `{name}`. A `refused` listing stops here until its remedy is applied.
 If the inbound list's pending count is nonzero or the personal listing is `named`, run
@@ -93,21 +93,27 @@ route-discovered-work:
 ```
 
 Show each outcome and its `_Shapes:_`, any Owner-decided pair, and the coupled target's horizon advisory at the Owner's
-pass. On confirmation, execute through the binding and leave the dispositions table in the draft, or, when the design
-unit has no draft, record each rejection or dismissal and its reason in the `notes-{name}.md` companion, creating it on
-first need; no entry stays held at this pass. Run `arc check increment` and `arc save` before removing any source whose
-disposition edited a record here. If `arc save` refuses, apply its reported remedy and continue once the disposition and
-its edits are saved. After a successful save, inspect `arc status --json`. Require a ready projection with no `files` or
-`copies` entries for the records those dispositions edited and no unresolved ARC conflict blocks in them. Report
-outstanding conditions, finish pending edits, and apply any reported remedies. Recover the intended edits from each
-aside copy before removing it. Resolve conflict blocks in place and remove their markers and any resolve-by-hand line.
-Then repeat the check, save, and status check. Only then remove each routed source: remove a personal capture with
-`arc user inbox-remove`, taking its `--id` and `--expected-version` from its listed row, or rewrite it in place at its
-listed version when its outcome is itself a capture, refreshing the listing and settling the current entry if that
-version changed. For an inbound entry the pass settled in place, whether folded, rejected, or dismissed, verify that its
-listed ID and version still match, delete that row from the inbound list, and save with `arc save`; a moved entry has
-already left the list. Re-run both listings, and continue only once the personal listing reports `clear` and the inbound
-list's pending count is zero.
+pass. On confirmation, first move each listed capture that folds here into the inbound list with `arc route`, at its
+listed version, so that nobody starts it as an Errand meanwhile. If a move is refused, copy nothing from that entry and
+list it again, or take the binding's step for queued entries when the code is `entry-queued`. Then list each moved entry
+again, since a move gives it a new version, and take back to the pass any that no longer says what was decided. Every
+other entry keeps the version it was decided at. Execute through the binding and leave the dispositions table in the
+draft, or, when the design unit has no draft, record each rejection or dismissal and its reason in the `notes-{name}.md`
+companion, creating it on first need; no entry stays held at this pass. Run `arc check increment` and `arc save` before
+removing any source whose disposition edited a record here. If `arc save` refuses, apply its reported remedy and
+continue once the disposition and its edits are saved. After a successful save, inspect `arc status --json`. Require a
+ready projection with no `files` or `copies` entries for the records those dispositions edited and no unresolved ARC
+conflict blocks in them. Report outstanding conditions, finish pending edits, and apply any reported remedies. Recover
+the intended edits from each aside copy before removing it. Resolve conflict blocks in place and remove their markers
+and any resolve-by-hand line. Then repeat the check, save, and status check. Only then remove each source the pass
+settled here, whether folded, rejected, or dismissed, with `arc entry remove <id> --from <personal | list>`, taking the
+ID and `--expected-version` from its listed row and `--as` and `--reason` from its outcome. An entry that moved
+elsewhere has already left its list. An entry approved as an Errand for later goes where the binding's capture vehicles
+say, and an inbound entry whose home is undecided again moves by its ID to the personal inbox. A capture of that second
+kind stays there and drops this unit's name, with
+`arc entry edit <id> --in personal --expected-version <version> --clear WU_Target`. A refused removal or edit means the
+entry changed or left: refresh the listing and settle what it says now. Re-run both listings, and continue only once the
+personal listing reports `clear` and the inbound list's pending count is zero.
 
 ## Conduct discovery (spec-crystallization, depth-relative)
 

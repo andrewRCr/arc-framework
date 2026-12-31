@@ -328,8 +328,8 @@ export interface SessionInitProbeResult {
    */
   workUnitState?: Probe<WorkUnitStateResult>;
   /**
-   * Pre-computed inbox-state probe — routable and execute-bound entry counts in
-   * `USER-INBOX`, plus a `housekeepNeeded` flag, so the Orient arm offers
+   * Pre-computed inbox-state probe — routable and queued entry counts in
+   * the personal inbox, plus a `housekeepNeeded` flag, so the Orient arm offers
    * housekeep from a machine-resolved signal rather than an agent re-scan. Present
    * when identity resolved on the primary worktree; omitted when identity is
    * absent or the session is a linked worktree.
@@ -502,8 +502,8 @@ export interface SessionHandoffResult {
   /** Resolved release-wrapper routing decisions for workflow fire-site classes. */
   releaseRouting: Probe<ReleaseRoutingValue>;
   /**
-   * Pre-computed inbox-state probe — routable and execute-bound entry counts in
-   * `USER-INBOX`, plus a `housekeepNeeded` flag, so the between-WUs handoff
+   * Pre-computed inbox-state probe — routable and queued entry counts in
+   * the personal inbox, plus a `housekeepNeeded` flag, so the between-WUs handoff
    * branch can offer housekeep from a machine-resolved signal rather than an agent re-scan.
    * Present whenever identity resolved; omitted only when identity is absent.
    */
@@ -693,7 +693,7 @@ export interface SessionInitProbes {
   }) => Promise<WorkUnitStateResult>;
   /**
    * Inbox-state resolver. Receives the resolved identity; the handler reads
-   * `user/{identity}/USER-INBOX.md` and counts its routable and execute-bound entries. Fired only
+   * that identity's personal inbox and counts its routable and queued entries. Fired only
    * on the primary worktree when identity resolved; omitted on linked
    * worktrees. Advisory, read-only.
    */

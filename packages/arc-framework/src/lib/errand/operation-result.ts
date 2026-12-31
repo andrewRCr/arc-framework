@@ -2,6 +2,8 @@
 
 import { z } from "zod";
 
+import type { EntryRefusal } from "../inbox/left-entry.js";
+import { ErrandOfferSchema } from "../inbox/offer-reference.js";
 import { SlugSchema } from "../kernel/index.js";
 import {
   LocusIdentityV1Schema,
@@ -12,7 +14,7 @@ import {
   LocusOpaqueTextSchema,
   LocusTokenSchema,
 } from "../locus/schema/limits.js";
-import { ErrandErrorCodeSchema, ErrandRefusalReasonSchema } from "./result-common.js";
+import { ErrandEntryRefusalSchema, ErrandErrorCodeSchema, ErrandRefusalReasonSchema, errandEntryRefusalFields } from "./result-common.js";
 
 export const ErrandOperationSchema = z.enum(["errand-open", "errand-materialize", "errand-link"]);
 
@@ -36,21 +38,29 @@ const success = {
   identity: LocusIdentityV1Schema.nullable(),
   originEntry: LocusOpaqueTextSchema.nullable(),
   originEntrySourceDigest: LocusDigestSchema.nullable(),
-  nextOffer: z.strictObject({
-    kind: z.literal("errand"),
-    key: LocusOpaqueTextSchema,
-    parentCheckoutPath: LocusAbsolutePathSchema.nullable(),
-  }).nullable(),
+  nextOffer: ErrandOfferSchema.nullable(),
 };
 
-export const ErrandOperationResultSchema = z.discriminatedUnion("outcome", [
+const entryRecovery = z.discriminatedUnion("disposition", [
+  z.strictObject({ entry: z.string(), disposition: z.literal("returned"), leftQueue: z.boolean() }),
+  z.strictObject({ entry: z.string(), disposition: z.literal("retained"), errand: SlugSchema,
+    residue: z.string().optional(), returnRefusal: z.strictObject({ reason: z.string(), condition: z.string(),
+      foundVersion: z.string().optional() }).optional() }),
+]).optional();
+
+const ordinaryResult = z.discriminatedUnion("outcome", [
   z.strictObject({ outcome: z.enum(["applied", "idempotent"]), ...success }),
-  z.strictObject({ outcome: z.literal("refused"), ...common, reason: ErrandRefusalReasonSchema }),
+  z.strictObject({ outcome: z.literal("refused"), ...common, reason: ErrandRefusalReasonSchema, entryRecovery }),
   z.strictObject({
     outcome: z.literal("error"),
     ...common,
+    entryRecovery,
     error: z.strictObject({ code: ErrandErrorCodeSchema, message: LocusOpaqueTextSchema }),
   }),
+]);
+export const ErrandOperationResultSchema = z.union([
+  ordinaryResult,
+  ErrandEntryRefusalSchema.extend({ ...common, outcome: z.literal("refused") }),
 ]).superRefine((value, context) => {
   if (value.outcome !== "applied" && value.outcome !== "idempotent") return;
   if (value.operation === "errand-link") {
@@ -79,4 +89,9 @@ export function createErrandOperationResult(
   value: z.input<typeof ErrandOperationResultSchema>,
 ): ErrandOperationResult {
   return ErrandOperationResultSchema.parse(value);
+}
+
+/** validate a start or link's entry refusal with its exact inbox evidence */
+export function createErrandEntryRefusalResult(operation: "errand-open" | "errand-link", refusal: EntryRefusal): ErrandOperationResult {
+  return createErrandOperationResult({ outcome: "refused", operation, ...errandEntryRefusalFields(refusal) });
 }
