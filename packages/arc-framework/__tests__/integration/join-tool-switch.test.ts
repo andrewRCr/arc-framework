@@ -13,6 +13,7 @@ import { getArcTemplatePath, getInternalTemplatePath, loadRecipe } from "../help
 const templateDir = getArcTemplatePath();
 // the first case runs the install the others copy, which is slow on a cold Windows machine
 const INSTALL_TIMEOUT_MS = 60_000;
+const SOURCES = join(".arc", "system", ".internal", "skills");
 const CLAUDE = join(".claude", "skills"), SHARED = join(".agents", "skills"), CODEX = join(".codex", "skills");
 
 const SESSION = join("arc-session", "SKILL.md");
@@ -177,6 +178,23 @@ describe.each<Command>(["join", "join --reconfigure"])("arc %s", command => {
       await link(join(CLAUDE, "arc-session"), join(SHARED, "arc-session"));
       await switchTo("codex");
       expect(await copies(SHARED)).toEqual(skillNames);
+    });
+
+    it("keeps the project's skill sources when the earlier tool's skills link to them", async () => {
+      for (const name of skillNames) {
+        await rm(join(cwd, CLAUDE, name), { recursive: true });
+        await link(join(CLAUDE, name), join(SOURCES, name));
+      }
+      await switchTo("codex");
+      expect(await copies(SOURCES)).toEqual(skillNames);
+      expect(await copies(SHARED)).toEqual(skillNames);
+    });
+
+    it("keeps the project's skill sources when the earlier tool's folder links to them", async () => {
+      await rm(join(cwd, CLAUDE), { recursive: true });
+      await link(CLAUDE, SOURCES);
+      expect(await switchTo("codex")).toMatchObject({ removedSkills: [], keptSkills: [] });
+      expect(await copies(SOURCES)).toEqual(skillNames);
     });
 
     it("keeps every new copy when the earlier tool's folder links to the new one", async () => {

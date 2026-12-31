@@ -246,6 +246,7 @@ export async function removeArcSkills(
   usedCopies: ReadonlySet<string> = new Set(),
 ): Promise<string[]> {
   const removed: string[] = [];
+  const root = await resolvedPath(cwd);
 
   for (const dir of targetDirs) {
     for (const skillName of skillNames) {
@@ -257,6 +258,8 @@ export async function removeArcSkills(
       } catch {
         continue;
       }
+      // a linked skill or folder leads to the canonical skills or another tool's copies
+      if (await resolvedPath(skillDir) !== join(root, dir, skillName)) continue;
       if (usedCopies.has(await resolvedPath(skillMdPath))) continue;
 
       // remove known files (SKILL.md + optional codex supplement)
