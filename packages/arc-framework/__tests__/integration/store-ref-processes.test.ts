@@ -12,6 +12,9 @@ import { readGitDirectories } from "../../src/lib/git/directories.js";
 
 const provenance = { verb: "test-write", lifecycleAction: "edit" };
 const quarter = ArchiveQuarterSchema.parse("2026-q4");
+// four burst writers sharing one store outlast the helper's default on hosted Windows, and the case outlasts them
+const BURST_CASE_LIMIT = timeLimit("derived147790ms");
+const BURST_WRITER_LIMIT = timeLimit("derived98527ms");
 describe.each(["default", "separate"] as const)("many processes (%s)", (layout) => {
   async function fixture() {
     const f = await createRefReadFixture();
@@ -26,7 +29,7 @@ describe.each(["default", "separate"] as const)("many processes (%s)", (layout) 
   it.each([1, 4])("retains four writers' 25 writes across %s surfaces", async (surfaces) => {
     const f = await fixture();
     const writers = Array.from({ length: 4 }, (_, writer) => startRefWriter(f.root,
-      { mode: "burst", identity: surfaces === 1 ? "andrew" : `writer-${writer}`, writer, iterations: 25 }));
+      { mode: "burst", identity: surfaces === 1 ? "andrew" : `writer-${writer}`, writer, iterations: 25 }, BURST_WRITER_LIMIT));
     await Promise.all(writers.map((writer) => writer.ready));
     writers.forEach((writer) => writer.resume());
     const reports = await Promise.all(writers.map((writer) => writer.result));
@@ -49,7 +52,7 @@ describe.each(["default", "separate"] as const)("many processes (%s)", (layout) 
           reference: expect.objectContaining({ key: `scratch/writer-${writer}-${iteration}.md` }) }));
       }
     }
-  }, timeLimit("derived98527ms"));
+  }, BURST_CASE_LIMIT);
 
   if (layout === "default") {
     it.each(["archive", "abandon", "reopen", "reopen-and-archive"] as const)("never resurrects state left by a racing %s", async (action) => {

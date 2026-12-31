@@ -208,6 +208,25 @@
         "darwin"
       ],
       "revision": "b05ce5c51430ca05bd54f9b49a406a7b6c65453a"
+    },
+    {
+      "kind": "pair",
+      "outer": {
+        "kind": "binding",
+        "file": "__tests__/integration/store-ref-processes.test.ts",
+        "name": "BURST_CASE_LIMIT"
+      },
+      "inner": {
+        "kind": "binding",
+        "file": "__tests__/integration/store-ref-processes.test.ts",
+        "name": "BURST_WRITER_LIMIT"
+      },
+      "platforms": [
+        "linux",
+        "win32",
+        "darwin"
+      ],
+      "revision": "a804538092170dab2eb4388adb378dff22656c65"
     }
   ],
   "derivation": {
