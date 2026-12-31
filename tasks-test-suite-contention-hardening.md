@@ -396,6 +396,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Every case and suite hook the lifted run left unresolved reaches whoever fixes hangs at the routing stage then
   in force, with a known-failures entry that names it.
 
+    - _Amended in:_ 5.R7 (A15)
+
 - _Outcome:_ The run's one suspected hang, `markdown-file-lint.test.ts`'s file-level `beforeAll`, enters
   `portability-known-failures.json` as a Windows `file` entry (`cause` `per-file`, `text` `Hook timed out in`); the
   per-file queue already holds it as `project:a105b969`, its cause confirmed there. No case ended unresolved at the cap,
@@ -694,6 +696,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   is routed.
 
     - _Amended in:_ 5.R6 (A14)
+    - _Amended in:_ 5.R8 (A17)
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29
 
@@ -776,12 +779,53 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Until the known-failures check counts time limits, the list holds an entry for each suspected hang with no
   pass on its platform among the runs read and none for an intermittent one, whose capture alone holds it (A14).
 
+    - _Amended in:_ 5.R8 (A17)
+
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendment A14
 
     - `portability-known-failures.json` keeps the nine suspects with no pass, all on Windows, and the 20 intermittent
       suspects' entries are off it; its difference from `main`'s list is those nine and the hook entry 4.6 added.
     - The ten intermittent captures' `_Known failures:_` and `_Approach:_` lines say the capture alone holds the case
       until the check counts time limits, whose change takes their entries.
+
+### `[ ]` **5.R7 Keep a fixture's linked dependencies out of what it stages — § Non-Goals (A15)**
+
+- _Goal:_ The fixtures in `local-vitest-related.test.ts`, `local-vitest-entry.test.ts` and `markdown-file-lint.test.ts`
+  keep their `node_modules` junction out of what they stage, so on Windows their cases time their own work, and the
+  known-failures list holds no entry for what the staging caused (A15).
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendments A15 to A17
+
+    - `[ ]` **5.R7.a Exclude `node_modules` before each fixture stages**
+        - Each fixture writes `node_modules` to its temporary repository's `.git/info/exclude` right after `git init`,
+          the line #1628 adds to `markdown-file-lint.test.ts`, and `markdown-file-lint`'s Windows hook entry, which 4.6
+          added, leaves `portability-known-failures.json`.
+
+    - `[ ]` **5.R7.b Run the three files on hosted Windows and macOS**
+        - A `ci.yml` dispatch with `portability_files` naming the three files at 5.R7.a's pushed head: all 44 cases pass
+          on both platforms, and the `local-vitest` cases finish on Windows well under their limits; otherwise the
+          result returns to the amendment gate.
+
+### `[ ]` **5.R8 Read 5.6's dispatches and move the writers' limit — § 1.8, § 6, § 10 (A17)**
+
+- _Goal:_ The derivation reads 5.6's two dispatches and writes the raises their passing samples need, the
+  `store-ref-processes` writers take an evidenced move, and the known-failures list holds neither an entry for a no-pass
+  suspect that has since passed nor an entry whose text misses its case's error (A17).
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendments A15 to A17
+
+    - `[ ]` **5.R8.a Edit the list and move the writers' limit**
+        - The eight no-pass entries whose cases passed in both 5.6 dispatches leave `portability-known-failures.json`,
+          and the two `store-ref-processes` one-surface entries' `text` shortens to `expected [ { status: 'refused',
+          …(1) }`, which both runs' errors contain.
+        - The many-processes case in `store-ref-processes.test.ts` passes `timeLimit("derived98527ms")` to its
+          `startRefWriter` call and takes `derived147790ms` itself, and the table's reviewed inputs record that pair;
+          the helper's default stays.
+
+    - `[ ]` **5.R8.b Derive over 5.6's dispatches**
+        - The derivation writes at 5.R8.a's clean head over the runs 5.5.b read and both 5.6 dispatches, `52811966120`
+          locating. The files 5.R7.a and 5.R8.a changed are listed for the session, not edited (§ 8.5); its suspects
+          take their dispositions in the notes, and the captures of cases it no longer flags say so.
 
 ### `[ ]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
@@ -892,6 +936,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
       without setting the conclusion, and no unlisted time limit on Windows or macOS.
     - The script run over it prints each of its lists and leaves the working tree unchanged; a raise it writes goes into
       a revision parent of this phase, and the dispatch runs again.
+        - Amended 2026-12-30 — when the script's only writes are raises from passing samples, they are committed and the
+          task closes on this dispatch; any other write, an unlisted time limit or a failure the list does not hold runs
+          it again — a raise only lengthens a limit, and the landing dispatch runs at the verified head (A16).
     - The script names this dispatch as its locating run, since `main`'s nightlies carry locations only once the change
       lands (§ 8.5, A8).
     - Request `arc check segment`.
@@ -1042,6 +1089,10 @@ behavior under test and their Git process starts counted, and each fix found is 
 
 - `[ ]` Until the known-failures check counts time limits, the list holds an entry for each suspected hang with no pass
   on its platform among the runs read, and none for one that passed there, which its capture alone holds (A14).
+
+- `[ ]` `local-vitest-related.test.ts`, `local-vitest-entry.test.ts` and `markdown-file-lint.test.ts` write
+  `node_modules` to the temporary repository's `.git/info/exclude` before they stage, and their cases pass on hosted
+  Windows with no known-failures entry for what the staging caused (A15).
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
