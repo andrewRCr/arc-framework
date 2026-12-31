@@ -2536,6 +2536,64 @@ known-failures entry cites it." § 13's list bullet follows.
   success criterion. Those criteria, Phase 5's exit criterion and Tasks 5.6 and 6.6 stay as written: an intermittent
   suspect that stops in one of their dispatches fails it and returns through the amendment gate with its data.
 
+## Amendments A15 to A17: a fixture's linked dependencies, raises without another dispatch, and 5.6's remedies, 2026-12-30
+
+From 5.6's two dispatches, `52811966120` and `52834541244`, both at `e562439cf2`: each at depth `low` (one line per
+fixture, one relaxed bullet, and the design's own remedies), so `Class` stays `Heavy`.
+
+**A15.** Superseded, § Non-Goals ¶2: "This change alters no product code, Git process use or fixture; the store-suite
+profile (§ 11) captures each fix as a separate Errand".
+
+- **The cause.** `makeNativeBuildFixture`, which `makeFocusedVitestFixture` builds on, and
+  `markdown-file-lint.test.ts`'s `beforeAll` link the checkout's `node_modules` into a temporary repository as a
+  junction and stage the whole tree. Git for Windows takes the junction for a directory and stages every file behind it,
+  where Linux and macOS stage one link. A probe on a Windows desktop: `git add -A` took 99.6 s and staged 19,114 files
+  from behind the junction, no link among them, and took 0.27 s and staged one file with `node_modules` in
+  `.git/info/exclude`.
+- **What it cost.** Where they passed in 5.6's dispatches, the `local-vitest-related` cases took 201 to 293 s on hosted
+  Windows, against at most 5 s on Linux and 8 s on macOS, and 12 of them ended at their limits across the two runs;
+  `local-vitest-entry`'s one staging case took 242 and 162 s, its other cases 11 to 15 s. `markdown-file-lint`'s ten
+  Windows failures read a file under `node_modules`. A dry derivation over both dispatches raised ten declarations in
+  the two `local-vitest` files to `derived332526ms` (442,260 ms on Windows) and flagged two of their cases as
+  intermittent suspects, cut at 196,561 ms in both runs.
+- **With the exclude**, on the Windows desktop and so direction only: `local-vitest-entry`'s staging case went from
+  131.9 s to 28.4 s beside its other cases' 19 to 20 s, the `local-vitest-related` cases ran in 23 to 40 s, and
+  `markdown-file-lint` went from ten failures to 26 passes. On Linux all 44 cases pass, the `local-vitest-related` ones
+  in 2 to 3 s.
+- **Set aside:** the Non-Goal's own route, an Errand extending the open `markdown-file-lint` fix (#1628) to the two
+  `local-vitest` files, landed on `main` before this change. With the exclude alone that file's setup still stops at
+  `main`'s 10 s hook limit on Windows, so the fix could not be shown there first, and this change would meanwhile raise
+  limits from the staging or wait.
+- **Not in scope:** `ci-check-plumbing.test.ts` links the whole package the same way and took 79 and 98 s on Windows
+  against 5 s on Linux, within its limit and with no raise. It goes to an Errand capture.
+- **The staging's samples.** The derivation runs after the fixtures change, so the rows in those files are listed for
+  the session rather than edited (§ 8.5) and their declarations keep their classes; 6.6's script run reads its own
+  dispatch. The two cases the derivation still flags, from cuts among the runs it reads, take no capture, since their
+  cause is the staging this change removes. A later run that flags one over samples from after the fix routes it as § 10
+  says.
+
+**A16.** Superseded, 6.6 ¶2: "a raise it writes goes into a revision parent of this phase, and the dispatch runs again".
+A raise from a passing sample only lengthens a limit, so it cannot fail a case that passed, and the first success
+criterion's landing dispatch runs at the verified head. When the script's only writes over 6.6's dispatch are raises,
+they are committed and 6.6 closes on that dispatch; any other write, an unlisted time limit or a failure the list does
+not hold runs it again. Set aside: up to two further dispatches for raises alone, each about two and a half hours.
+
+**A17.** The derivation reads 5.6's two dispatches (§ 6, a branch dispatch read when its run ID is named), and their
+passing samples raise where they need it (§ 1.8, § 8.2).
+
+- **The other raises.** Among them is `review-status-base-movement`'s verification-scope case, which ended at 294,840 ms
+  in the first run and passed at 274.2 s in the second.
+- **The writers' move.** The `store-ref-processes` four-surface cases stopped in the first run at the writer's 87,362
+  ms, `startRefWriter`'s default, which is a helper's limit and takes an evidenced move (§ 6, § 1.8). Their five Windows
+  passes ran 51.1 to 84.7 s, 127 s with the margin, against at most 29.5 s on macOS and 15.7 s on Linux:
+  `derived98527ms` (131,041 ms on Windows) for that call's writers, and `derived147790ms` for the case, so it outlasts
+  them.
+- **The list.** The eight no-pass entries leave since their cases passed in both dispatches within their derived limits:
+  `withdraw-entry-encoding` in 21 to 34 s at 58,241 ms, `review-protocol` in 22 to 55 s, `follow-copy-layout` in 42 to
+  46 s and `singleton-owed-read` in 146 to 180 s at 442,260 ms; a dry run without them flags none (§ 10, A14). The
+  `store-ref-processes` one-surface entries' text shortens because the second run refused two writes where `main`'s
+  entry names one.
+
 ## Store-suite profile
 
 **The ranking** (7.1). Summed from the Windows shard reports of the seven scheduled nightlies `50606616566` to
