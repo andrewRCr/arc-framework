@@ -33,6 +33,7 @@ import {
   deliveryStackPlanWithMemberTitlesFixture,
 } from "../fixtures/delivery-plan.js";
 import { deliveryStateFixture } from "../fixtures/delivery-state.js";
+import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
@@ -775,8 +776,16 @@ describe("GitHub provider refresh preparation", () => {
         throw new Error(`unexpected provider invocation: ${args.join(" ")}`);
       },
     };
+    // makes Git refuse one worktree command on the resolution workspace, as a path limit or an open file does
+    let failing: "add" | "remove" | null = null;
+    const repositoryGit = makeGitExec(repository);
     const port = new GhDeliveryProviderRefreshPort({
-      git: makeGitExec(repository),
+      git: async (command, args, options) => {
+        if (args[0] === "worktree" && args[1] === failing && args.some((arg) => arg.includes("delivery-resolutions"))) {
+          throw makeGitProcessError({ command, args, exitCode: 128, stderr: `cannot ${failing} the workspace folder` });
+        }
+        return repositoryGit(command, args, options);
+      },
       gh,
       nativeStack: { observe: async () => ({ status: "registered", stackNumber: 558 }) },
       checkoutPath: repository,
@@ -789,6 +798,13 @@ describe("GitHub provider refresh preparation", () => {
       before,
     };
 
+    failing = "add";
+    await expect(port.prepare(request)).resolves.toMatchObject({
+      status: "refused",
+      reason: "resolution-workspace-unavailable",
+      detail: expect.stringContaining("cannot add the workspace folder"),
+    });
+    failing = null;
     const conflict = await port.prepare(request);
     expect(conflict).toMatchObject({
       status: "refused",
@@ -830,6 +846,20 @@ describe("GitHub provider refresh preparation", () => {
     expect(await git(resolutionWorkspace, ["rev-list", "--parents", "-n", "1", resolution]))
       .toBe(`${resolution} ${firstDependent} ${selected}`);
 
+    failing = "remove";
+    await expect(port.prepare(request)).resolves.toMatchObject({
+      status: "refused",
+      reason: "conflict-resolution-mismatch",
+      detail: expect.stringContaining("cannot remove the workspace folder"),
+    });
+    // the same failure once the branch holds the resolution and the workspace is back at the old commit
+    await git(resolutionWorkspace, ["switch", "--detach", firstDependent]);
+    await expect(port.prepare(request)).resolves.toMatchObject({
+      status: "refused",
+      reason: "workspace-unavailable",
+      detail: expect.stringContaining("cannot remove the workspace folder"),
+    });
+    failing = null;
     const resumed = await port.prepare(request);
     if (resumed.status === "refused") {
       throw new Error(`${resumed.reason}: ${resumed.detail ?? "no detail"}`);

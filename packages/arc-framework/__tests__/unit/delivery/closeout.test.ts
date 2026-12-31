@@ -254,6 +254,19 @@ describe("delivery closeout", () => {
     });
   });
 
+  it("says why a leftover checkout could not be removed", async () => {
+    const fixture = closeoutFixture();
+    const observed = async () => ({ status: "observed" as const, head: "7".repeat(40) });
+
+    await expect(closeoutCompletedDelivery(
+      { workUnitId: fixture.plan.workUnitId, repository: "owner/repo", remote: "origin" },
+      { ...fixture.dependencies, residue: { ...fixture.dependencies.residue,
+        observeCandidate: observed, observeGate: observed, deleteCandidate: async () => ({ status: "deleted" as const }),
+        removeGate: async () => ({ status: "refused" as const, reason: "remove-failed", detail: "folder is in use" }) } },
+    )).resolves.toMatchObject({ status: "blocked", reason: "reap-gate-remove-refused", detail: "folder is in use",
+      recommendedActionText: expect.stringContaining("reap-gate-remove-refused (folder is in use). Resolve") });
+  });
+
   it("names the act that clears a terminal condition instead of directing a blind rerun", async () => {
     const moved = closeoutFixture();
     const retargeted = closeoutFixture();

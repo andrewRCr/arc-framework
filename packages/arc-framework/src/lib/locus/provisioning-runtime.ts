@@ -164,13 +164,16 @@ async function synchronizeBaseBeforeCreation(
   const synchronized = await synchronizeBase();
   if (synchronized.status === "cleanup-required") {
     throw new Error(
-      `${allocation} base synchronization requires cleanup at '${synchronized.worktreePath}'; `
+      `${allocation} base synchronization requires cleanup at '${synchronized.worktreePath}' `
+        + `(${synchronized.detail}); `
         + "reconcile the temporary base checkout, then retry Errand open.",
     );
   }
   if (synchronized.status === "refused" && synchronized.reason !== "local-ahead") {
+    const reason = synchronized.detail === undefined ? synchronized.reason
+      : `${synchronized.reason}: ${synchronized.detail}`;
     throw new Error(
-      `${allocation} base synchronization refused (${synchronized.reason}); `
+      `${allocation} base synchronization refused (${reason}); `
         + "repair base synchronization, then retry Errand open.",
     );
   }

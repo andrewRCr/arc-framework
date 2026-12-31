@@ -21,6 +21,7 @@ interface RepoState {
   moveOnManagedAddFailure?: string;
   moveAfterManagedClaim?: string;
   managedCleanupFails?: boolean;
+  mergeFails?: boolean;
 }
 
 const tempDirectories = {
@@ -86,6 +87,7 @@ function fakeRepo(initial: RepoState): {
     if (args[0] === "symbolic-ref") return ok(`refs/heads/${base}`);
     if (args[0] === "status") return ok(state.dirty ? "?? local.txt\0" : "");
     if (args[0] === "merge") {
+      if (state.mergeFails) throw makeGitProcessError({ command, args, exitCode: 128, stderr: "index is locked" });
       state.local = state.remote;
       return ok();
     }
@@ -223,9 +225,36 @@ describe("syncLocalBase", () => {
       baseUpdated: true,
       to: "remote",
       worktreePath: "/tmp/arc-base-sync-test",
+      detail: expect.stringContaining("cleanup failed"),
     });
     expect(repo.currentBase()).toBe("remote");
     expect(repo.managedWorktreePresent()).toBe(true);
+  });
+
+  it.each([
+    { failure: "its worktree cannot be updated", state: { baseWorktree: "/repo", mergeFails: true },
+      expected: { worktreePath: "/repo", detail: expect.stringContaining("index is locked") } },
+    { failure: "the temporary worktree cannot be created", state: { managedAddFails: true },
+      expected: { detail: expect.stringContaining("base became busy") } },
+    { failure: "the temporary worktree cannot be updated", state: { mergeFails: true },
+      expected: { detail: expect.stringContaining("index is locked") } },
+  ])("reports what Git said when $failure", async ({ state, expected }) => {
+    const repo = fakeRepo({ local: "local", remote: "remote", ...state });
+
+    const result = await syncLocalBase({ exec: repo.exec, baseBranch: "main", tempDirectories });
+
+    expect(result).toEqual({ status: "refused", reason: "update-failed", base: "main", ...expected });
+    expect(repo.currentBase()).toBe("local");
+    expect(repo.managedWorktreePresent()).toBe(false);
+  });
+
+  it("reports why the temporary folder could not be created", async () => {
+    const repo = fakeRepo({ local: "local", remote: "remote" });
+
+    const result = await syncLocalBase({ exec: repo.exec, baseBranch: "main",
+      tempDirectories: { ...tempDirectories, create: () => Promise.reject(new Error("no space left on device")) } });
+
+    expect(result).toEqual({ status: "refused", reason: "update-failed", base: "main", detail: "no space left on device" });
   });
 
   it("refuses when the checked-out base moves after its cleanliness check", async () => {

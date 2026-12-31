@@ -47,7 +47,7 @@ export type DeliveryGateCheckoutObservation =
 
 type ExactDeleteResult =
   | { readonly status: "deleted" | "removed" | "adopted" }
-  | { readonly status: "refused"; readonly reason?: string };
+  | { readonly status: "refused"; readonly reason?: string; readonly detail?: string };
 
 type StateWriter = Pick<DeliveryStateStore<DeliveryStateV1>, "publish">;
 
@@ -184,6 +184,8 @@ export async function removeDeliveryGateCheckout(input: {
         | "dirty"
         | "head-mismatch"
         | "remove-failed";
+      /** why Git could not remove the checkout, as it reported it */
+      readonly detail?: string;
     }
 > {
   // the listing comes again last, since a commit, a branch or another checkout can arrive while the contents are read
@@ -195,11 +197,11 @@ export async function removeDeliveryGateCheckout(input: {
   }
   try {
     await input.exec("git", ["worktree", "remove", "--", resolve(input.path)], { untrackedFiles: "shown" });
-  } catch {
+  } catch (error) {
     const afterFailure = await observeDeliveryGateCheckout(input);
     return afterFailure.status === "absent"
       ? { status: "adopted" }
-      : { status: "refused", reason: "remove-failed" };
+      : { status: "refused", reason: "remove-failed", detail: error instanceof Error ? error.message : String(error) };
   }
   const after = await observeDeliveryGateCheckout(input);
   return after.status === "absent"
@@ -240,6 +242,7 @@ export type DeliveryResidueReapingResult =
       readonly status: "blocked";
       readonly reason: string;
       readonly deliverableId?: string;
+      readonly detail?: string;
       readonly reservation?: DeliveryRevisionedRecord<DeliveryStateV1>;
     };
 
@@ -384,7 +387,8 @@ export async function reapCompletedDeliveryResidue(input: {
     }
     const gate = await dependencies.removeGate({ path: locator.gatePath, expectedHead });
     if (gate.status === "refused") {
-      return { status: "blocked", reason: "gate-remove-refused", deliverableId: locator.deliverableId, reservation };
+      return { status: "blocked", reason: "gate-remove-refused", deliverableId: locator.deliverableId,
+        ...(gate.detail === undefined ? {} : { detail: gate.detail }), reservation };
     }
   }
 

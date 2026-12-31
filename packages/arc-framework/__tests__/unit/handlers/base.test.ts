@@ -3,11 +3,28 @@
 import { describe, expect, it, vi } from "vitest";
 import { assertSchemaAccepts } from "../../helpers/schema-assertion.js";
 
-import { handleBaseMerge } from "../../../src/handlers/base.js";
+import { baseSyncFailureText, handleBaseMerge } from "../../../src/handlers/base.js";
 import { BaseMergeResultSchema } from "../../../src/scripts/base/merge.js";
 
 const oid = "a".repeat(40);
 const headOid = "b".repeat(40);
+
+describe("base sync failure text", () => {
+  // the reason carries ARC's hint where it has one, so the setting to change comes before the command to run
+  const detail = "core.longpaths is false for this repository; set it to true";
+
+  it("gives the reason a temporary worktree stayed before the command that removes it", () => {
+    expect(baseSyncFailureText({ status: "cleanup-required", base: "main", baseUpdated: true, to: oid,
+      worktreePath: "/tmp/base", detail })).toBe(
+      "Local base `main` was updated, but the temporary worktree at `/tmp/base` could not be removed.\n"
+      + `${detail}\nResolve that, then remove it with \`git worktree remove --force --force /tmp/base\`.`);
+  });
+
+  it("gives the reason an update failed", () => {
+    expect(baseSyncFailureText({ status: "refused", reason: "update-failed", base: "main", detail })).toBe(
+      `Git refused the fast-forward of \`main\`; inspect the base worktree and retry.\n${detail}`);
+  });
+});
 
 describe("base merge handler", () => {
   it("carries the checkpoint Candidate head through the typed command contract", async () => {

@@ -385,7 +385,8 @@ it.each(["another checkout", "an edit a mark hides", "an untracked file the sett
   }
   if (held === "an untracked file the settings hide") {
     await h.exec("git", ["config", "status.showUntrackedFiles", "no"]);
-    expect(await remove(() => writeFile(join(gate, "draft.txt"), "unsaved\n"))).toEqual({ status: "refused", reason: "remove-failed" });
+    expect(await remove(() => writeFile(join(gate, "draft.txt"), "unsaved\n"))).toEqual({ status: "refused", reason: "remove-failed",
+      detail: expect.stringContaining("contains modified or untracked files") });
     await rm(join(gate, "draft.txt"));
   } else {
     expect(await remove()).toEqual({ status: "refused", reason: "dirty" });

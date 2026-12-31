@@ -45,6 +45,8 @@ export type BaseSyncResult =
       baseUpdated: boolean;
       to: string;
       worktreePath: string;
+      /** why the temporary worktree could not be removed, as Git or the file system reported it */
+      detail: string;
     }
   | {
       status: "refused";
@@ -62,6 +64,8 @@ export type BaseSyncResult =
         | "update-failed";
       base: string;
       worktreePath?: string;
+      /** why the update failed, as Git or the file system reported it */
+      detail?: string;
     };
 
 /** Temporary-directory boundary used by the managed-worktree update path. */
@@ -87,6 +91,14 @@ const DEFAULT_TEMP_DIRECTORIES: TemporaryDirectoryOps = {
   create: async () => mkdtemp(join(tmpdir(), "arc-base-sync-")),
   remove: async (path) => rm(path, { recursive: true, force: true }),
 };
+
+function updateFailed(base: string, error: unknown): Extract<BaseSyncResult, { status: "refused" }> {
+  return { status: "refused", reason: "update-failed", base, detail: failureDetail(error) };
+}
+
+function failureDetail(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 async function resolveRef(exec: GitExec, ref: string): Promise<string | null> {
   try {
@@ -189,25 +201,20 @@ export async function syncLocalBase(options: SyncLocalBaseOptions): Promise<Base
         to: remoteOid,
         worktreePath: baseWorktree,
       };
-    } catch {
-      return {
-        status: "refused",
-        reason: "update-failed",
-        base: baseBranch,
-        worktreePath: baseWorktree,
-      };
+    } catch (error) {
+      return { ...updateFailed(baseBranch, error), worktreePath: baseWorktree };
     }
   }
 
   let managedPath: string;
   try {
     managedPath = await tempDirectories.create();
-  } catch {
-    return { status: "refused", reason: "update-failed", base: baseBranch };
+  } catch (error) {
+    return updateFailed(baseBranch, error);
   }
 
   let registered = false;
-  let cleanupFailed = false;
+  let cleanupFailure: string | undefined;
   let outcome: BaseSyncResult = { status: "refused", reason: "update-failed", base: baseBranch };
   try {
     try {
@@ -216,10 +223,10 @@ export async function syncLocalBase(options: SyncLocalBaseOptions): Promise<Base
         : ["worktree", "add", "--", managedPath, baseBranch];
       await exec("git", addArgs);
       registered = true;
-    } catch {
+    } catch (error) {
       outcome = await resolveRef(exec, localRef) !== localOid
         ? { status: "refused", reason: "base-moved", base: baseBranch }
-        : { status: "refused", reason: "update-failed", base: baseBranch };
+        : updateFailed(baseBranch, error);
     }
 
     if (registered) {
@@ -250,12 +257,8 @@ export async function syncLocalBase(options: SyncLocalBaseOptions): Promise<Base
             to: remoteOid,
             worktreePath: null,
           };
-        } catch {
-          outcome = {
-            status: "refused",
-            reason: "update-failed",
-            base: baseBranch,
-          };
+        } catch (error) {
+          outcome = updateFailed(baseBranch, error);
         }
       }
     }
@@ -266,18 +269,19 @@ export async function syncLocalBase(options: SyncLocalBaseOptions): Promise<Base
       } else {
         await tempDirectories.remove(managedPath);
       }
-    } catch {
-      cleanupFailed = true;
+    } catch (error) {
+      cleanupFailure = failureDetail(error);
     }
   }
 
-  if (cleanupFailed) {
+  if (cleanupFailure !== undefined) {
     return {
       status: "cleanup-required",
       base: baseBranch,
       baseUpdated: outcome.status === "updated",
       to: remoteOid,
       worktreePath: managedPath,
+      detail: cleanupFailure,
     };
   }
 

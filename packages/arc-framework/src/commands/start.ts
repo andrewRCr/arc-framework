@@ -911,6 +911,7 @@ async function rejectCreateNewScaffold(ctx: SpawnWorktreeContext, spawn: {
   spawnCoordinate?: SpawnedCheckoutCoordinate;
 }, error: unknown): Promise<Extract<CreateNewOutcome, { ok: false }>> {
   let failure = error;
+  let kept = "";
   if (spawn.offBranch) {
     try {
       await removeDisposableSpawn({ exec: ctx.io.exec, path: spawn.worktreePath,
@@ -918,28 +919,34 @@ async function rejectCreateNewScaffold(ctx: SpawnWorktreeContext, spawn: {
     } catch (cleanupError) {
       failure = new IncompleteWorktreePreparationError([spawn.worktreePath], [cleanupError], error);
     }
-  } else await rollbackSpawnedWorktree(ctx.io.exec, spawn.worktreePath, spawn.branch);
+  } else {
+    const rollbackFailure = await rollbackSpawnedWorktree(ctx.io.exec, spawn.worktreePath, spawn.branch);
+    if (rollbackFailure !== undefined) {
+      kept = `; the new checkout at ${spawn.worktreePath} could not be cleaned up: ${rollbackFailure}`;
+    }
+  }
   const message = spawn.offBranch ? describeWorktreePreparationFailure(failure, ["arc", "start", spawn.wuName, "--new"])
     : failure instanceof Error ? failure.message : String(failure);
-  return { ok: false, reason: `could not scaffold the design unit: ${message}` };
+  return { ok: false, reason: `could not scaffold the design unit: ${message}${kept}` };
 }
 
 /**
- * Best-effort teardown of a spawned-but-unscaffolded worktree — force-remove the
- * worktree and delete its branch. Errors are swallowed so the original scaffold
- * failure is the one surfaced (the user-facing teardown leg refuses a dirty
- * worktree; `--force` stays rollback-only, as here).
+ * best-effort teardown of a spawned-but-unscaffolded worktree: force-remove the
+ * worktree and delete its branch. a failure is returned rather than thrown, so it
+ * is reported after the scaffold failure that led here. the user-facing teardown
+ * refuses a dirty worktree; `--force` stays rollback-only, as here.
  */
 async function rollbackSpawnedWorktree(
   exec: SpawnWorktreeContext["io"]["exec"],
   worktreePath: string,
   branch: string | null,
-): Promise<void> {
+): Promise<string | undefined> {
   try {
     await exec("git", ["worktree", "remove", "--force", worktreePath]);
     if (branch !== null) await exec("git", ["branch", "-D", branch]);
-  } catch {
-    // Best-effort — the original scaffold failure is the one worth surfacing.
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
   }
 }
 
