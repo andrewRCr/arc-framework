@@ -396,7 +396,8 @@ describe("trusted review-gate workflows", () => {
     expect(steps[setup.length]).toMatchObject({
       run: expect.stringContaining('destination="$RUNNER_TEMP/full-portability-reports/$archive"'),
     });
-    expect((steps[setup.length] as { run: string }).run).toContain('-$GITHUB_RUN_ATTEMPT$');
+    expect((steps[setup.length] as { run: string }).run).toContain("-([0-9]+|timing)-([1-9][0-9]*)$\"");
+    expect((steps[setup.length] as { run: string }).run).toContain("(( BASH_REMATCH[3] <= GITHUB_RUN_ATTEMPT )) || continue");
     const { jobs } = load(file) as { jobs: Record<string, { steps: unknown[] }> };
     expect(Object.keys(jobs).filter(name => JSON.stringify(jobs[name]?.steps).includes("portability:check")))
       .toEqual(["check-full-portability"]);

@@ -65,21 +65,30 @@ interface PlatformReport {
   readonly unreadReports: { archive: string; status: "missing" | "unreadable" }[];
 }
 
+function jobKey({ platform, shard }: DerivationArtifact): string {
+  return `${platform}-${shard}`;
+}
+
+// a rerun attempt reruns only some jobs, so each job's newest report up to the attempt stands for it, and a job with
+// none is read under this attempt's name to record it missing
 function reportArchives(directory: string, attempt: number): DerivationArtifact[] {
   const expected = platforms.flatMap(platform => {
     const shards = Array.from({ length: NIGHTLY_SHARD_COUNTS[platform] }, (_, index) => index + 1);
-    return [...shards, "timing"].map(shard => `full-portability-report-${platform}-${shard}-${attempt}`);
+    return [...shards, "timing"].flatMap(shard => derivationArtifact(`full-portability-report-${platform}-${shard}-${attempt}`) ?? []);
   });
-  const names = new Set(expected);
+  const newest = new Map<string, DerivationArtifact>();
   try {
-    for (const name of readdirSync(directory).sort()) names.add(name);
+    for (const name of readdirSync(directory).sort()) {
+      const archive = derivationArtifact(name);
+      if (archive === undefined || archive.attempt > attempt) continue;
+      if ((newest.get(jobKey(archive))?.attempt ?? 0) < archive.attempt) newest.set(jobKey(archive), archive);
+    }
   } catch {
     // opening the expected paths still records missing or unreadable reports individually
   }
-  return [...names].flatMap(name => {
-    const archive = derivationArtifact(name);
-    return archive?.attempt === attempt ? [archive] : [];
-  });
+  const inventory = new Set(expected.map(jobKey));
+  const extra = [...newest].flatMap(([job, archive]) => inventory.has(job) ? [] : [archive]);
+  return [...expected.map(archive => newest.get(jobKey(archive)) ?? archive), ...extra];
 }
 
 function readPlatform(reportsDirectory: string, platform: DerivationPlatform, nearLimitShare: number | null,

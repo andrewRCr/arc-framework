@@ -94,6 +94,31 @@ it("collects shards and timing reports from the attempt and records absent repor
   expect(run.summary()).toContain("full-portability-report-Windows-3-2");
 });
 
+it("reads each job's newest report up to the attempt, so a rerun keeps the jobs it did not rerun", () => {
+  const run = fixture(0.7);
+  run.report("full-portability-report-Windows-1-1", vitestReport([{ ...passingRow, fullName: "not rerun" }]));
+  run.report("full-portability-report-Windows-2-1", vitestReport([{ ...passingRow, fullName: "replaced" }]));
+  run.report("full-portability-report-Windows-2-2", vitestReport([{ ...passingRow, fullName: "rerun" }]));
+  run.report("full-portability-report-Windows-3-3", vitestReport([{ ...passingRow, fullName: "later attempt" }]));
+  run.report("full-portability-report-macOS-timing-1", vitestReport([{ ...passingRow, fullName: "timing" }]),
+    "full-portability-timing-report.json");
+  run.report("full-portability-report-Linux-7-1", vitestReport([{ ...passingRow, fullName: "extra job" }]));
+  run.run();
+
+  expect(run.result("Windows")).toMatchObject({
+    reportsRead: ["full-portability-report-Windows-1-1", "full-portability-report-Windows-2-2"],
+    cases: [{ fullName: "not rerun" }, { fullName: "rerun" }],
+    unreadReports: expect.arrayContaining([{ archive: "full-portability-report-Windows-3-2", status: "missing" }]),
+  });
+  expect(run.result("macOS")).toMatchObject({
+    reportsRead: ["full-portability-report-macOS-timing-1"], cases: [{ fullName: "timing" }],
+  });
+  expect(run.result("Linux")).toMatchObject({
+    reportsRead: ["full-portability-report-Linux-7-1"], cases: [{ fullName: "extra job" }],
+  });
+  expect(run.summary()).not.toContain("full-portability-report-Windows-1-2");
+});
+
 it("records an unset share and unreadable reports while still reading other archives", () => {
   const run = fixture();
   run.report(windowsShard, vitestReport([passingRow]));

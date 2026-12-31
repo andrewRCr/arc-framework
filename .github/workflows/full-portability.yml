@@ -236,14 +236,16 @@ jobs:
       run: npm ci
     - name: Initialize approved dependency tools
       run: npm run setup
-    - name: Download this attempt's reports
+    - name: Download the reports up to this attempt
       continue-on-error: true
       run: |
         archives=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
           --jq '.artifacts[] | select(.expired == false) | .name')
-        report_pattern="^full-portability-report-(Windows|macOS|Linux)-([0-9]+|timing)-$GITHUB_RUN_ATTEMPT$"
+        report_pattern="^full-portability-report-(Windows|macOS|Linux)-([0-9]+|timing)-([1-9][0-9]*)$"
+        # a rerun reruns only some jobs, so the list reads each job's newest report from the earlier attempts too
         while IFS= read -r archive; do
           [[ "$archive" =~ $report_pattern ]] || continue
+          (( BASH_REMATCH[3] <= GITHUB_RUN_ATTEMPT )) || continue
           destination="$RUNNER_TEMP/full-portability-reports/$archive"
           if ! gh run download "$GITHUB_RUN_ID" --name "$archive" --dir "$destination"; then
             rm -rf -- "$destination"
