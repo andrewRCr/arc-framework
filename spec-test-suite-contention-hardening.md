@@ -90,6 +90,10 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   `store-cross-call-sharing` makes store calls cheaper. Loss: store cases keep their cost until those land.
   Amended 2026-12-22 — test helpers and fixtures change to keep a cut case's state in the case (§ 15), never to make
   them faster — the same deferral (A3).
+
+  Amended 2026-12-30 — a fixture whose staged `node_modules` junction takes its cases or a hook to a limit on Windows
+  writes `node_modules` to its repository's `.git/info/exclude` before it stages, since Git there stages every file
+  behind a junction and the derived limits would otherwise fit that staging — 5.6's dispatches (A15).
 - **Admitting or scheduling local checks.** A local runner takes its platform's factor; a local machine slowed by
   concurrent plans or runs keeps timing out at its platform's hosted values until `local-gate-admission` lands.
 - **Changing shard composition, selecting tests by what a change reaches, or budgeting test stages.** The derived
@@ -930,6 +934,10 @@ This change lands when:
 20. **Only a suspect that never passes is listed before time limits count** (A14): until the known-failures check counts
     time limits, the list holds an entry citing its capture for each suspected hang with no passing sample on its
     platform among the runs read, and none for a suspect that passed there, which its capture alone holds.
+21. **The fixtures that staged a linked `node_modules` exclude it** (A15): `local-vitest-related.test.ts`,
+     `local-vitest-entry.test.ts` and `markdown-file-lint.test.ts` write `node_modules` to the temporary repository's
+     `.git/info/exclude` before they stage, and their cases pass on hosted Windows with no known-failures entry for what
+     the staging caused.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
@@ -984,3 +992,9 @@ the Linux leg's shard count.
   § 8.6 ¶1, § 12 ¶8, § 13 ¶3, § Stated limits ¶4. _Trigger:_ 6.3 door. _Work:_ 6.3.R. _Revalidated:_ pending → 6.6.
 - **A14** — 2026-12-30 — design: until the check counts time limits, only a suspected hang with no pass takes an
   entry. _Supersedes:_ § 10 ¶2. _Trigger:_ 5.5.c door. _Work:_ 5.R6. _Revalidated:_ pending → 5.6.
+- **A15** — 2026-12-30 — design: a fixture whose staged node_modules junction takes cases or a hook to a limit on
+  Windows excludes it. _Supersedes:_ § Non-Goals ¶2. _Trigger:_ 5.6 segment. _Work:_ 5.R7. _Revalidated:_ pending → 5.6.
+- **A16** — 2026-12-30 — design: raises the script writes from passing samples need no further dispatch. _Supersedes:_
+  6.6 ¶2. _Trigger:_ 5.6 segment. _Work:_ none. _Revalidated:_ pending → 6.6.
+- **A17** — 2026-12-30 — task: the derivation reads 5.6's two dispatches, and one writer limit takes an evidenced move.
+  _Supersedes:_ none. _Trigger:_ 5.6 segment. _Work:_ 5.R8. _Revalidated:_ pending → 5.6.
