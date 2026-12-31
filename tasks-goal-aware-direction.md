@@ -452,14 +452,12 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
 
 - _Goal:_ Whoever tries the wrong command on this list, or reads a message about it, is given a next step that works.
 
-    - `arc inbox`, `arc entry split` and a move into or out of the document are refused, each naming what to use.
-    - An option that belongs to other lists is refused here, and these options there (`keepsEntryOptions`).
-    - A message about this list or an entry of it names `arc direction` where the shared ones name `arc inbox`, the
-      warning that a list is filling up among them.
-    - A request that gives up after three attempts names the document, says that nothing was written and says to run it
-      again. `recordsKeptChanging` says only "the records" today. A test forces three collisions and finds nothing
-      written. It then runs the same request again and finds the change made once.
-    - A test takes every command that a flag, a refusal or a printed line can name, and finds that the CLI accepts it.
+    - `direction-refusals.ts` holds what the commands answer that don't take this list. For a move in or out it says to
+      add a new item there and then to remove the old one as `folded`.
+    - `direction-named-commands.test.ts` takes every command that this list's code can name and has the CLI's own parser
+      accept it.
+    - `inboundSelector` in `store/list-names.ts` holds the names that select a list, so a design unit called
+      `project-direction` is named by its UID in the two places that wrote its slug.
 
 ### `[ ]` **4.7 A landing removes the entry it completes — D6.1, D6.2, D6.5**
 
