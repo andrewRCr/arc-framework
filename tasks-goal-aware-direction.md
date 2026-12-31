@@ -350,7 +350,7 @@ shows every entry with its state, label and flags, and a session started on a na
     - A dependency renamed since it was written down counts as missing here, because following the name takes more reads.
       The project view may show that unit as ready.
 
-### `[ ]` **3.8 Hold the reads steady as work finishes**
+### `[x]` **3.8 Hold the reads steady as work finishes**
 
 - _Goal:_ Keeping and showing the order costs the same with a thousand finished units as with ten.
 
