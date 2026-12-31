@@ -520,16 +520,16 @@ this branch holds the question that ARC asks before it publishes a person's reco
 _Mode:_ `slice` through Phase 6 — closes on both documents kept, shown, housekept and explained, with this repository's
 own order in one of them.
 
-### `[ ]` **5.1 Store a person's document — D1.1, D3.1, D3.4**
+### `[x]` **5.1 Store a person's document — D1.1, D3.1, D3.4**
 
 - _Goal:_ A person can keep an order of their own in their own file, that nobody else can edit from a checkout of
   theirs.
 
-    - `[ ]` **5.1.a Take in the publishing change first**
+    - `[x]` **5.1.a Take in the publishing change first**
         - The merge of `shared-inbox-model` (`40c3889e3b`) brought #1684 in. § D3.4 matches it, but for what it says of
           a clone that follows a move.
 
-    - `[ ]` **5.1.b The second kind**
+    - `[x]` **5.1.b The second kind**
         - `user-vector/direction` shares `DIRECTION_CONFIG` with the project's document. `personalDocumentPath` is one table
           of the files that a person has one of, which three modules had each spelled.
         - The read of the version names every person's document with its owner, and each checkout takes its own. Asking
