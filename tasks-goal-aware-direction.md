@@ -459,23 +459,23 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
     - `inboundSelector` in `store/list-names.ts` holds the names that select a list, so a design unit called
       `project-direction` is named by its UID in the two places that wrote its slug.
 
-### `[ ]` **4.7 A landing removes the entry it completes — D6.1, D6.2, D6.5**
+### `[x]` **4.7 A landing removes the entry it completes — D6.1, D6.2, D6.5**
 
 - _Goal:_ Delivered work leaves the order when it lands, with nobody acting, and no landing waits for it or fails
   because of it.
 
-    - `[ ]` **4.7.a In the archive's closeout**
+    - `[x]` **4.7.a In the archive's closeout**
         - `followLanding` makes the decision that `arc direction tidy` makes, on the listing that the closeout reads.
           `settleDirection` in `archive-store.ts` then publishes once more when an entry left.
         - `followAct` in `direction/after-act.ts` is what all three acts go through, and the one place that names the
           project's document.
 
-    - `[ ]` **4.7.b With the document in every state**
+    - `[x]` **4.7.b With the document in every state**
         - `direction-states.ts` holds the five states as one table of tests that each act runs, and a store that throws
           at a chosen step.
         - An archive that isn't told who acts takes no entry out and says so, since a removal records the person.
 
-    - `[ ]` **4.7.c What it costs, and what it leaves**
+    - `[x]` **4.7.c What it costs, and what it leaves**
         - A landing adds one read of the document and no listing at either size. An entry that stays because a name on
           it is in doubt gets no line in the result, since its own flag says why.
 
