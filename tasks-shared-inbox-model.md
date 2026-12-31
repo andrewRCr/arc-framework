@@ -631,7 +631,7 @@ area and any wait.
 
 ## **Phase 7:** Verification
 
-### `[ ]` **7.1 Complete verification** — load and follow `verify-design-unit.md`
+### `[x]` **7.1 Complete verification** — load and follow `verify-design-unit.md`
 
 - _Quality gates:_ `arc check gate merge` passed at `0b449d92ab`, the merge with `main`. On the same tree, 72 store
   suites and the inbox and read-count end-to-end files passed. The Windows and macOS run of the build phases,
