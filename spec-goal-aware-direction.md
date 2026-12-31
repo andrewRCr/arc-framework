@@ -257,6 +257,8 @@ through `mergeEntryText`. For these two lists the merge treats an item's text an
   entry ends up under it once each entry's outcome is decided (§ D2.2). It comes back whole, with its ID, reason, date
   and test, where the other lists restore a section's heading alone (`retainEntrySections`). Entries the removal moved
   elsewhere stay there, unless the other copy moved them too. The order becomes `unconfirmed`.
+- **The last list's own text** merges by lines, and a clash over it is a conflict like any other. Its heading stays while
+  that text, an entry or a clash needs it, and otherwise goes or comes as the copy that changed it has it (A3).
 
 #### D2.2 — Place
 
@@ -266,16 +268,20 @@ it works out what each copy moved instead:
 
 1. **Where the copies agree.** When the items both copies hold stand in the same order in each, that order is kept, all
    of those items are fixed, and the second step is skipped.
-2. **What moved, where they do not.** This step looks only at base items that both copies still hold. In each copy, the
+2. **What moved, where they do not.** This step looks first at base items that both copies still hold. In each copy, the
    ones that did not move are the longest run of them still in their base order, and the rest moved. Items that neither
-   copy moved are fixed, in their base order.
+   copy moved are fixed, in their base order. Then each item that one copy removed and the other's edit kept is looked
+   at, in base order. It is fixed too when the copy that holds it has it on the same side of every item fixed so far as
+   the base does (A1).
 3. **Where the others go.** Every other item was moved, was added, or is one the other copy lacks. It goes after the
    nearest fixed item that stands before it in the copy that moved, added or kept it. Items from one copy that share
    such a gap keep that copy's order. An item that both copies moved or added in different gaps takes the earlier gap.
+   Where that copy lacks a fixed item, a moved item that lands beside its place goes on the side of it that it stood on
+   in the base, and an added one goes before it (A1).
 4. **When both copies put items in one gap,** the two groups stand one after the other, the one holding the smallest ID
    first. An item that both copies put there divides the gap: what each copy has before it stays before it. The gap is
    filled from the front. When the copies differ on which of these shared items comes next, the one with the smaller ID
-   is taken, and the rest are compared again.
+   is taken, and the rest are compared again. The smallest ID decides for each part of a divided gap by itself (A3).
 
 **Equally long runs** are settled in two steps, so that every build picks the same one. The run that leaves out the
 fewest of the items the other copy moved is taken. That is what keeps a swap of two neighbors in one copy beside a move
@@ -321,7 +327,9 @@ order or under another outcome. Removing one is no change. The first of these th
 
 These rules are safe with the right base. Over 1.5 million random merges, with the right base, an older one or none at
 all, no order that differed from both copies went unmarked, no item was lost, and no date stood over an order or an item
-that its own copy did not hold. Every item added in those runs had a new ID. **With any base but the right one, an entry
+that its own copy did not hold. An order differs from a copy when it holds an item that the copy lacks, or has the items
+they share in another order or under another outcome. A removal alone is no difference, as in the rules above (A2).
+Every item added in those runs had a new ID. **With any base but the right one, an entry
 the other copy added or put back can read as removed.** It takes a file that lost its base stamp and a search that
 settles on another version (`recoverBase`). Every entry list has that risk today, and the entry stays in the history. A
 wrong base can also mark an order that needed no question, which costs one look at the next housekeeping.
@@ -423,8 +431,9 @@ a refresh by another checkout must leave the direction files out, and the checko
 - **The person is asked before a personal document is published,** as for their other records. ARC asks once for each
   clone and state address, and an answer already given covers this document too:
     - `publish` sends it to that address with the others, and `keep` holds it in the clone. With no answer it is held and
-      everything else still publishes. A copy of the state to another remote asks before it starts
-      (`confirmPersonalMove`).
+      everything else still publishes. A move of the state to another remote asks the person who runs it before the copy
+      starts (`confirmPersonalMove`). A clone that follows the move doesn't ask again: it copies what the old address
+      already holds, whatever its own answer, and an edit it holds unpublished stays held (A5).
     - The question covers the refs that one list of families names (`personalFamilyRefs`, `personalRefFamily`). This
       document's family joins that list, since a ref that `publishableRef` admits and the list lacks would be sent with
       no question.
@@ -441,32 +450,35 @@ build needs nothing stored to be removed, since such a build reads neither ref. 
 projection index and its direction files, as the first limit below says, and that is the way back ADR-047 asks for.
 
 Probes of older builds on disposable copies of this repository showed what follows, except for the third row, which is
-traced in the code (`visitTarget`). Tests keep every row (§ Testing):
+traced in the code (`visitTarget`). Tests keep every row (§ Testing). What a build does in the third and fifth rows
+depends on whether it checks for an index entry of a kind it doesn't have, as every build does from `1447410618` on (A4):
 
 | What the older build meets                                    | What happens                                                                                          |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Both refs, each with a document, a conflict and a removal     | Status, session start, inbox, save and two syncs run unchanged, and neither ref moves                 |
 | Another checkout whose index holds a direction entry          | Its save refreshes that checkout's other files and leaves the entry and its file alone, edited or not |
-| The same, with that entry marked as waiting                   | Its save goes through, refreshes nothing in that checkout, and reports the failure                    |
+| The same, with that entry marked as waiting                   | Its save goes through. With the check it refreshes the other files there and names the entry. Without |
+|                                                               | it, it refreshes nothing in that checkout and reports the failure                                     |
 | A direction entry in its own checkout's index, file unchanged | Every command runs                                                                                    |
-| The same, once the file has changed                           | `arc status`, `arc save`, `arc sync` and `arc inbox` each fail                                        |
+| The same, once the file has changed                           | With the check every command runs, names the file and saves everything else. Without it `arc status`, |
+|                                                               | `arc save`, `arc sync` and `arc inbox` each fail                                                      |
 
 **Three limits follow, and all are accepted:**
 
-- **A checkout that goes back to an older build** meets the last row. The error names nothing, and putting the file back
-  does not clear it. Deleting the checkout's projection index and its direction files does, once any edit not yet stored
-  is copied out: the next command rebuilds the index without them. If a direction file was left, the older build lists
-  it as one it cannot place. Back on the newer build, ARC reports it and asks for it to be deleted
-  (`withheldProjectionMark`), and then lays the document again. Returning to the newer build is the other way back. A
-  later fix to have a build refuse such an entry, and not fail, is captured and is not needed first.
+- **A checkout that goes back to an older build** meets the last row. In a build without the check, the error names
+  nothing, and putting the file back does not clear it. Deleting the checkout's projection index and its direction files
+  does, once any edit not yet stored is copied out: the next command rebuilds the index without them. If a direction
+  file was left, the older build lists it as one it cannot place. Back on the newer build, ARC reports it and asks for
+  it to be deleted (`withheldProjectionMark`), and then lays the document again. Returning to the newer build is the
+  other way back (A4).
 - **A checkout with a direction entry marked as waiting.** An index entry is marked so while the checkout holds an edit
   ARC could not store, or after a refresh that could not read the record or write the file (`prepareIndexedFile`). Until
-  that clears, a save by an older build leaves the checkout's other files as they were. The checkout's own next command
-  brings them up to date.
+  that clears, a save by a build without the check leaves the checkout's other files as they were. The checkout's own
+  next command brings them up to date (A4).
 - **A state remote moved by a clone on an older build.** The move copies the refs its build knows and leaves both
-  documents on the old remote (`readGatheringRefs`). A clone on a current build that holds a document publishes it to
-  the new remote at its next sync, as a sync does for any state ref the remote lacks. For a personal document that is
-  its owner's clone.
+  documents on the old remote (`readGatheringRefs`). A clone on a current build that follows the move brings along a
+  document that the old address holds. One that this clone never published goes to the new remote at its next sync, as a
+  sync does for any state ref the remote lacks, and a personal one only as its owner's answer allows (A5).
 
 ### Part 4 — What ARC shows
 
@@ -1106,10 +1118,26 @@ never names a direction entry (§ D5.3). A checkout's projection index keeps its
     reports none.
 17. **The reads this design makes do not grow with finished work** in any command of the cost table's first six rows.
     What the store reads for every record, refresh, write, sync or publish is not counted (§ Cost).
+18. **No random merge** loses an item, lets which copy is current decide the items, their order or the confirmation,
+    leaves unmarked an order that differs from both copies, or leaves a date over an order or an item its own copy did
+    not hold. An order differs from a copy as § D2.3 says: a removal alone is no difference (A2).
 
 ## Open Questions
 
 None that would change the design. The build settles whether the added read moves a row of the count test (§ Cost), and
 brings that to the maintainer if it does.
+
+## Amendments
+
+- **A1** — 2026-12-31 — design: an entry one copy removed and the other's edit kept can hold still when moves are worked
+  out. _Supersedes:_ § D2.2 steps 2-3. _Trigger:_ 1.4 door. _Work:_ 1.R. _Revalidated:_ pending → 1.R.
+- **A2** — 2026-12-31 — design: a removal alone does not make an order differ from a copy.
+  _Supersedes:_ Success Criteria > 6. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → verify-design-unit.
+- **A3** — 2026-12-31 — spec-depth: the last list's own text gets a merge rule, and a divided gap is ordered by parts.
+  _Supersedes:_ none. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → verify-design-unit.
+- **A4** — 2026-12-31 — design: what an older build does with an entry it doesn't know depends on its own check for one.
+  _Supersedes:_ § D3.5 table, limits. _Trigger:_ 2.6 door. _Work:_ none. _Revalidated:_ pending → verify-design-unit.
+- **A5** — 2026-12-31 — design: only the clone that moves the state asks before the copy, not one that follows.
+  _Supersedes:_ § D3.4 ¶3. _Trigger:_ 5.2 door. _Work:_ none. _Revalidated:_ pending → verify-design-unit.
 
 ---
