@@ -671,15 +671,10 @@ own order in one of them.
 
 - _Goal:_ A reader of a record's history can say which versions each one was made from, and where two copies parted.
 
-    - A read can also ask for each version's own commit and those it was made from, and for one made from two copies the
-      version they parted from, or that there is none. That read leaves out nothing that another version names. Every
-      other reader gets what it gets now (`historyDetails`).
-    - Build `test-first` (one behavior at a time):
-        - a version made from one other names it, and one a sync made from two copies names both and where they parted
-        - two copies that each began the document parted from none, and a failed read is not taken for that
-          (`syncRefMergeBase`)
-        - a merge that changed nothing is there when a later version was made from it
-        - the search for a stale file's base still stops as early as it did
+    - A history read that asks for `ancestry` gets each version's commit, the commits it was made from, with the clone's
+      own copy first, and `partedFrom` on one that a sync made. A null there means that each copy was begun on its own.
+    - That read walks the record's whole ref and is never cut short, because Git leaves out the commit where two copies
+      parted when it is asked for the record's own paths alone. Every other read does what it did.
 
 ### `[ ]` **5.6 Print an item's history — D7.2**
 
