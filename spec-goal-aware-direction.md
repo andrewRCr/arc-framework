@@ -395,9 +395,10 @@ follow:
 
 #### D3.3 — Each checkout lays the documents with its own build
 
-A checkout's projection index names each record with its kind, and an older build fails on a kind it does not know once
-that file changes (§ D3.5). A save refreshes the clone's other checkouts, whatever build each runs (`refreshTarget`). So
-a refresh by another checkout must leave the direction files out, and the checkout must still know that it owes them.
+A checkout's projection index names each record with its kind, and an older build that doesn't check for one fails on a
+kind it does not know once that file changes (§ D3.5, A4). A save refreshes the clone's other checkouts, whatever build
+each runs (`refreshTarget`). So a refresh by another checkout must leave the direction files out, and the checkout must
+still know that it owes them.
 
 - **Each checkout keeps a small file of its own,** `direction` in its `arc-projection` folder, holding the tip of each
   document's ref that its files reflect.
