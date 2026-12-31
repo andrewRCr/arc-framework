@@ -15,7 +15,7 @@ import { stateGit } from "./store-locus-inbox-fixture.js";
 import { readStoreRecord } from "./store/seed-store.js";
 import { timeLimit } from "./time-limit.js";
 
-export const LIFECYCLE_TIMEOUT_MS = timeLimit("derived147790ms");
+export const LIFECYCLE_TIMEOUT_MS = timeLimit("derived221684ms");
 export const LIFECYCLE_IDENTITY = SlugSchema.parse("test-user");
 export const PERSONAL_BYTES = Buffer.from("Keep this personal edit\r\n");
 

@@ -151,5 +151,5 @@ describe.each(["default", "separate"] as const)("atomic native admission in %s l
     success(await f.store.write(update(f, current, f.content(current.reference))));
     success(await store.write(update(f, target, "changed\n")));
     expect(success(await f.store.read({ reference: target.reference })).content).toBe("changed\n");
-  }, timeLimit("derived19462ms"));
+  }, timeLimit("derived29193ms"));
 });

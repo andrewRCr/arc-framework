@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { metadataRef, refObjectReadFixture } from "../../../helpers/store/ref-object-read.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const history = metadataRef.replace("refs/arc/", "refs/arc/history/");
 
@@ -12,7 +13,7 @@ describe("saved object-loss history routes", () => {
         stateVersion: version, historyRefs: live ? [] : [history], remedy: { text: expect.stringMatching(/restore|fetch/iu) },
       } });
     }
-  });
+  }, timeLimit("derived8650ms"));
 
   it.each([true, false])("names history for a missing saved metadata blob only when live is %s", async live => {
     const { store, reference, version } = refObjectReadFixture({ missingMetadata: true, live });

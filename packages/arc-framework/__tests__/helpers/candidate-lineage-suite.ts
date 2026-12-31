@@ -1116,7 +1116,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     await expect(checkpointOver(root)).resolves.not.toMatchObject({
       reason: "candidate-convergence-pending",
     });
-  });
+  }, timeLimit("derived65685ms"));
 
   it("does not advance a completed Candidate while another work unit owns the checkout", async () => {
     const { root, responseStdin } = await completedCandidateFix();
@@ -1668,7 +1668,7 @@ function registerReviewBearingIntegration(it: typeof vitestIt): void {
         mergePinned: () => Promise.reject(new Error("unexpected merge")),
       },
     ))).resolves.toMatchObject({ state: "invalidated", reason: "checkpoint-missing" });
-  }, timeLimit("derived65685ms"));
+  }, timeLimit("derived98527ms"));
   });
 }
 

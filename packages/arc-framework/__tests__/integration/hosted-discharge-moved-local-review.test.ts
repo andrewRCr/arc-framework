@@ -222,7 +222,7 @@ it("keeps the plan discharged by a checked follow-up commit after the review cop
   await commit("example.ts", "export const value = 3;\n");
   expect(await discharge()).toMatchObject({ discharged: false, nextSource: "delegated-agent",
     requestCoverage: "incremental" });
-}, timeLimit("derived43790ms"));
+}, timeLimit("derived65685ms"));
 
 it("keeps following a hosted request in flight after the review copy is removed", async () => {
   const { candidate, cleanLocalPass, commit, discharge, removeReviewCopy, requestHostedPass } = await hostedFirstUnit("sensitive");

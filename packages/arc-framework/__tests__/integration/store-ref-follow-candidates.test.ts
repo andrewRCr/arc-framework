@@ -61,7 +61,7 @@ it("uses the fresh record across a move back and onward, independent of candidat
     expect(await invokeStoreMigrate([], fresh.ports)).toMatchObject({ status: "designation-needed", remote: newestFirst ? "a" : "z" });
     expect((await fresh.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/follow/"])).stdout).toBe("");
   }
-}, timeLimit("derived65685ms"));
+}, timeLimit("derived98527ms"));
 
 it("drops a stale forwarding tracking ref when the departed remote no longer carries a record", async () => {
   const h = await followFixture(), follower = h.follower;

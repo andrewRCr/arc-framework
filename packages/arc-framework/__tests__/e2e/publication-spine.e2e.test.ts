@@ -442,7 +442,7 @@ it("takes an accepted singleton code fix from the performed response", async () 
   });
   expect(resolved).toMatchObject({ state: "owner-accepted", closure: { blockers: [],
     skippedCodeFixReads: [{ dispositionSetId, headSha: fixedHead, reason: "owner-accepted" }] } });
-}, timeLimit("derived98527ms"));
+}, timeLimit("derived147790ms"));
 
 async function reachAtCapConvergence(root: string, store: boolean): Promise<{
   candidateId: string;

@@ -1017,7 +1017,7 @@ describe("a shipped singleton whose publication an overlapping base merge left s
     expect(refreshed, JSON.stringify(refreshed)).toMatchObject({ schemaVersion: 3, locus: "publication-claimed" });
     expect(await git(fixture.repository, ["status", "--porcelain"])).toBe("");
     expect(await runMerge(fixture, await mintHandle(fixture))).toMatchObject({ state: "merged" });
-  }, timeLimit("derived65685ms"));
+  }, timeLimit("derived98527ms"));
 
   it("recomposes readiness after unrelated staged work becomes a new committed head", async () => {
     const { fixture, stale } = await shippedAfterOverlappingMerge();

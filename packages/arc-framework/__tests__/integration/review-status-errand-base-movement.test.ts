@@ -43,6 +43,7 @@ import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js
 import { seedHostedReviewLaunch, seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { completeHostedReview } from "../../src/lib/git/hosted-review-starting-point.js";
 import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 const repository = "owner/repo";
@@ -470,7 +471,7 @@ describe("Errand review currency across base movement", () => {
 
   it.each(["hosted", "local"] as const)("keeps %s review settled after disjoint movement", async (carrier) => {
     await keepsReviewSettled(carrier, "disjoint");
-  });
+  }, timeLimit("derived65685ms"));
 
   it.each(["hosted", "local"] as const)("keeps overlapping %s review on the review path", async (carrier) => {
     const fixture = await reviewedErrand(carrier, "overlapping-substantive");

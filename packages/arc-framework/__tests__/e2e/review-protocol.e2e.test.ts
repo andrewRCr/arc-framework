@@ -326,7 +326,7 @@ describe("built review protocol", () => {
       schemaVersion: 1,
       ...continuation(prepared),
     })).resolves.toMatchObject({ state: "settled", nextAction: "none" });
-  }, timeLimit("derived65685ms"));
+  }, timeLimit("derived98527ms"));
 
   it("serializes concurrent expiry sweeps and physically releases the source", async () => {
     const root = await fixture();
@@ -400,7 +400,7 @@ describe("built review protocol", () => {
     ])).resolves.toContain(renewed.operationId);
     await expect(invoke(root, ["review", "local", "resume", "-", "--json"], request))
       .resolves.toMatchObject({ state: "suspended", nextAction: "wait" });
-  });
+  }, timeLimit("derived65685ms"));
 
   it("accepts only one of two conflicting terminal results for one local operation", async () => {
     const root = await fixture();
@@ -421,6 +421,6 @@ describe("built review protocol", () => {
     expect(JSON.parse(rejected?.stdout.trim() ?? "{}")).toMatchObject({
       error: { code: "corrupt-state" },
     });
-  });
+  }, timeLimit("derived65685ms"));
 
 });

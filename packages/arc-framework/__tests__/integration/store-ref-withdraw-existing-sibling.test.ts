@@ -52,7 +52,7 @@ it.each(["default", "separate"] as const)("restores an earlier unpublished retir
   }
   success(await h.a.store.pull()); success(await h.a.store.push());
   expect(success(await h.a.store.read({ reference: b.reference })).content).toBe(b.content);
-}, timeLimit("derived29193ms"));
+}, timeLimit("derived43790ms"));
 
 it.each((["default", "separate"] as const).flatMap(layout => (["archive", "retirement"] as const).map(end => ({ layout, end }))))(
   "preserves an independently published sibling $end during withdrawal in $layout", async ({ layout, end }) => {
@@ -104,7 +104,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["archive", "retir
     await verify();
     success(await h.a.store.push()); success(await h.b.store.pull()); success(await h.a.store.pull());
     await verify();
-  }, timeLimit("derived29193ms"),
+  }, timeLimit("derived43790ms"),
 );
 
 it.each((["default", "separate"] as const).flatMap(layout => (["edit", "end"] as const).map(sibling => ({ layout, sibling }))))(

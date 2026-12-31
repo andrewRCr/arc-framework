@@ -30,7 +30,7 @@ it("names copied and last-read refs before clearing a follow another move ended"
   await writeFile(follower.config, `storage.backing_repository: '${onward}'\n`);
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, timeLimit("derived65685ms"));
+}, timeLimit("derived98527ms"));
 
 it("reports known source and destination refs when a withdrawn source control ends cleanup", async () => {
   const h = await lateFollowFixture(), follower = h.follower;

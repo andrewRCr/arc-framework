@@ -985,7 +985,7 @@ describe("arc errand open", () => {
     } finally {
       await cleanupTempDir(remoteDir);
     }
-  });
+  }, timeLimit("derived65685ms"));
 
   it<ErrandContext>("rejects unsupported branch types before mutation", async ({ tmpDir }) => {
     await setFullProtection(tmpDir);

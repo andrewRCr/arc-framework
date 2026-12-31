@@ -5,6 +5,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { RecordReferenceSchema, HistoryRefSchema, type PullNotice } from "../../src/lib/store/index.js";
 import { LineageRecordSchema } from "../../src/lib/store/kinds/lineage/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), laterQuarter = ArchiveQuarterSchema.parse("2027-q1");
 
@@ -62,7 +63,7 @@ describe("published double ends", () => {
       expect(success(await side.store.pull()).pulls.flatMap(({ notices }) => notices)).toEqual([]);
       expect(success(await side.store.read({ reference: h.reference })).placement).toMatchObject({ kind: "completed", quarter: laterQuarter });
     }
-  });
+  }, timeLimit("derived65685ms"));
 
   it.each(["default", "separate"] as const)("recovers from full mirror erasure through the named registry divergence repair in %s", async layout => {
     const h = await doubleFixture(layout), registry = "refs/arc/project/registry";

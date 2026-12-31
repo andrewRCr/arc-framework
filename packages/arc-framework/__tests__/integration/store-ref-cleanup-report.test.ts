@@ -95,7 +95,7 @@ it.each((["remote", "follow"] as const).flatMap(kind => (["after-report", "befor
   if (resumed.status !== "ok") throw new Error("Cleanup did not resume");
   const report: MigrateReport = resumed.result;
   expect(report.notices).toContainEqual(expect.objectContaining({ condition: expect.stringContaining(advisory.condition), remedy: advisory.remedy }));
-}, timeLimit("derived43790ms"));
+}, timeLimit("derived65685ms"));
 
 it.each((["remote", "follow", "leave-source"] as const).flatMap(kind =>
   (["report-storage", "after-report", "journal-storage", "transport-before", "transport-after", "receiver-refusal"] as const).map(failure => ({ kind, failure }))))(

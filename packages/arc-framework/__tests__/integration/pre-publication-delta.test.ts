@@ -50,6 +50,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { LocalPrepareCommandEnvelopeSchema } from "../../src/scripts/review-gate/core/review-local-continuations.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
@@ -469,7 +470,7 @@ describe("pre-publication delta coverage", () => {
     expect(repair.exitCode, repair.stderr || repair.stdout).toBe(0);
     expect(JSON.parse(repair.stdout)).toMatchObject({ state: "exact-replay" });
     expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary).toEqual(after.boundary);
-  });
+  }, timeLimit("derived65685ms"));
 
   it("accepts a fresh published selection after a Candidate write is interrupted and HEAD moves", async () => {
     const { fixture, boundary, candidate, selector, retry } = await interruptPublishedSelection("review/candidate");
@@ -489,7 +490,7 @@ describe("pre-publication delta coverage", () => {
       .toMatchObject({ transitionKind: "applicability-selection", choice: "covered", currentTarget: fresh.currentTarget });
     expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary)
       .toEqual({ ...boundary, candidateSubjectDigest: fresh.currentTarget.subject.subjectDigest });
-  });
+  }, timeLimit("derived65685ms"));
 
   it.each([{ laterReview: false, suffix: "on retry" }, { laterReview: true, suffix: "after a review applicability append" }])(
     "finishes an interrupted published boundary write $suffix", async ({ laterReview }) => {
@@ -541,7 +542,7 @@ describe("pre-publication delta coverage", () => {
     expect((await git("diff", "--cached", "--name-only")).split("\n").sort()).toEqual([candidatePath, boundaryPath].sort());
     expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary)
       .toEqual({ ...boundary, candidateSubjectDigest: fresh.currentTarget.subject.subjectDigest });
-  });
+  }, timeLimit("derived65685ms"));
 
   it("resolves applicability while keeping a published boundary on an unrelated subject", async () => {
     const fixture = await prepareMovedCandidate(true, true);
