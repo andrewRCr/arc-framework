@@ -579,21 +579,23 @@ own order in one of them.
   read.
 
     - `[ ]` **5.4.a The commands**
-        - `personal-direction` works in each entry command, and `confirm` takes `--personal`. Each message about this
-          document names a command that acts on it, and the test of 4.6 covers them.
-        - `tidy` does both documents, each with its own result. Run again after one could not be written, it finishes
-          the other.
-        - A removal from the project's document can't name an entry of a person's document or inbox as the one that
-          stays (`kept-private`), and gives the remedy of 4.3.b.
+        - `direction-name.ts` holds what each document is called, its kind and the command that shows it, and every message
+          takes its words from there. A request that edits items of both documents plans each from its own text.
+        - `tidy` always reports both documents, so a person who keeps no order reads that nothing was removed from theirs.
+        - `arc direction check` takes `--personal` too, since housekeeping makes the repairs that it returns for each
+          order. The flags of an own order name it that way.
+        - An entry of a person's own order may give way to one in their inbox. The project's may give way to neither.
 
     - `[ ]` **5.4.b A landing, a rename and a split**
-        - Each also changes the document of the person who acted, and no other person's.
-        - A test runs each with a personal entry that names the unit. It searches every shared ref and every commit
-          message on one, and finds nothing of the entry. What was not updated is said on screen alone.
-        - One document in conflict does not hold up the other.
+        - `followAct` in `after-act.ts` changes the project's document first and then that of the person who acted, each
+          in a write of its own. Without an identity it changes the project's alone.
+        - A landing pushes once more for both. An own order that waits for its owner's answer, or that they keep in the
+          clone, is not reported as unpublished.
+        - `expectNoTrace` searches every ref but the owner's, their commit messages and the files that a commit could take.
 
     - `[ ]` **5.4.c What two documents cost**
-        - The counts of 3.8 and of 4.7 to 4.9 hold with a personal document beside the project's.
+        - `direction-read-counts.test.ts` also counts what an own order adds beside the project's. It is the same with
+          10 and with 1,000 shipped units in all seven commands, and each act reads the second document once.
 
 ### `[x]` **5.5 Read what each version was made from — D7.2**
 
@@ -620,9 +622,8 @@ own order in one of them.
           rules. A later change to those rules would show in older syncs as a change of their own.
 
     - `[ ]` **5.6.c The command**
-        - `arc direction history` covers the document, or one item by ID, newest first, with `--personal` and `--json`.
-          It finds an item that has left. It is registered in every place `arc direction` is, with every result and
-          refusal in `--json`.
+        - `arc direction history` covers the document or one item by ID, newest first, with `--personal` and `--json`.
+          It finds an item that has left, and says with it who took it out and why.
 
 ## **Phase 6:** Housekeeping, shipped text and this repository's order
 
