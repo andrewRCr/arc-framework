@@ -2731,26 +2731,35 @@ check to cover the whole segment.
 - _Captured during:_ `review-orchestration-right-sizing` Task 2.1.b, the fix check of Task 3.6's segment range (the
   Owner approved the capture, 2026-12-17, 11:14 am CT).
 
-### `[ ]` **Read the process listing in the sync-deadline test without Node's output cap**
+### `[ ]` **Read a long process list in the cancellation and deadline tests, and leave no process running**
 
 - _Created:_ `2026-12-21`
 - _Id:_ `f04dbc1d`
 - _Kind:_ `Fix`
 - _Area:_ `Tests and CI`
+- _Waits on:_ `test-suite-contention-hardening`
 
-People running the sync deadline tests can see them fail when a busy host's process listing exceeds the test's output
-buffer.
+On a busy machine two integration tests fail because the process list is longer than they can read, and one of them then
+leaves processes running for days.
 
 - _Observation:_ `store-ref-sync-deadline.test.ts` lists processes with `ps -A -o pid=,args=` through `execFile`, whose
-  default `maxBuffer` is 1 MiB. In a forced merge gate at `907047c3c7` its five process-listing cases failed with
-  `RangeError: stdout maxBuffer length exceeded` on a host whose listing measured 737,088 bytes, long sandboxed command
-  lines making most of it. Run alone, the file passed 7 of 7 on two runners, so the failure depends on what else the
-  host runs, not on the change under test.
-- _Second test:_ `git-executor-cancellation-stdin.test.ts` lists processes the same way, at three places, and
-  `git-executor-cancellation.test.ts` at one. On 2026-12-30 the first failed with the same error in an integration run on
-  a busy runner, and passed alone on another.
-- _Approach:_ Raise the listing's `maxBuffer`, or stream it and keep only the lines the test matches, in all three files.
-- _Captured during:_ `store-cross-call-sharing` verification (7.1), approved for capture 2026-12-17.
+  default `maxBuffer` is 1 MiB, and `git-executor-cancellation-stdin.test.ts` does the same in three places. In a forced
+  merge gate at `907047c3c7` the first file's five listing cases failed with `RangeError: stdout maxBuffer length
+  exceeded`; the second failed the same way on 2026-12-28 and 2026-12-30. Both pass when run alone, so it depends on
+  what else the machine runs: several test runs at once, each with a long command line, are enough.
+- _What it leaves behind:_ after the 2026-12-28 failure a blocked `git` and its `node` child ran on for more than two
+  days. The test's cleanup reads the same list, met the same limit, and by design kills nothing when it can't read it
+  (`killOwnedProcesses` in `helpers/owned-processes.ts`).
+- _Likely cause of the leftovers, read in the code and not run:_ the first driver in the stdin file ends with
+  `finally { controller.abort(); }` and doesn't wait for the cancellation, so when the listing throws, the driver exits
+  before its Git process has been ended. The second driver in that file waits for it. The cleanup knows only the PID in
+  the `ready` file, the `node` child, and not the `git` above it.
+- _Approach:_ give the full listings a larger `maxBuffer`, on Windows too. Have the first driver wait, with a bound, for
+  the canceled call before it exits. In the cleanup, ask `ps` only for the recorded PIDs, so the list can't outgrow a
+  limit, record the `git` PID too, and keep the check that a PID still runs what the test started. Prove it by making
+  the listing fail and showing that neither process is left.
+- _Overlap:_ `test-suite-contention-hardening` changes time limits in both files, so this starts after it lands.
+- _Captured during:_ `store-cross-call-sharing` verification (7.1); the leftovers were found on 2026-12-31.
 
 ### `[ ]` **Match failure texts that differ only in a random temp-directory name in `portability:verdict`**
 
