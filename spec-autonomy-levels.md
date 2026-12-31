@@ -57,21 +57,20 @@ stop.
 
 ### Prerequisites
 
-Each item is a contract another change ships. This design builds against the contract, and the last sentence says what
-holds until it ships.
+Each item is a contract another change ships. This design builds against the contract. An item that has landed says so
+(A21), and any other says last what holds until it ships.
 
-- **Review on the head-bound model, with the Errand's landing path in its order** (`review-orchestration-right-sizing`).
-  An Errand's review reads its local head before its push, and the change gate releases a clean publication. Review
-  answers for an exact head from the looks it credits with coverage. The person's accepted stop is stored and survives a
-  moved head, and so is their choice of a complete pass past the ceiling (A15). Each review result names the next
-  command. One command opens the Errand's change request, and run again it finds that one and never opens a second.
-  Until it lands this design is not built, and this spec and its tasks are checked against that code before the build
-  starts (A15).
-- **A chosen complete pass stored inside the ceiling too,** a fix of its own to review (A15). Where a findings ask
-  offers another complete pass inside the ceiling, review keeps no record that the person chose it (`offeredCeiling`),
-  and the next local read covers only the fixes unless its request asks for complete coverage (`coverageAdmission`).
-  Review then stores the choice as it does past the ceiling, and decides itself when the choice is used up. Until it
-  lands, no command launches a review under a grant (D3.7; A16).
+- **Review on the head-bound model, with the Errand's landing path in its order**
+  (`review-orchestration-right-sizing`). An Errand's review reads its local head before its push, and the change gate
+  releases a clean publication. Review answers for an exact head from the looks it credits with coverage. The person's
+  accepted stop is stored and survives a moved head, and so is their choice of a complete pass past the ceiling (A15).
+  Each review result names the next command. One command opens the Errand's change request, and run again it finds that
+  one and never opens a second. It has landed, and this spec and its tasks are checked against that code (A15).
+- **A chosen complete pass stored inside the ceiling too** (A15). Where a findings ask offers another complete pass
+  inside the ceiling, the approval of its fixes can carry the person's choice (`offeredPass`). Where nothing is fixed,
+  the ask names the command that stores the choice (`withCompletePassAuthorization`). Review stores it as it does past
+  the ceiling, the next look is that pass, and review decides itself when the choice is used up. It has landed, so a
+  review can be launched under a grant (D3.7; A16).
 - **The merge given ahead, first step** (`errand-merge-release`; A20). A person gives one Errand's merge ahead at one
   of its own asks: its change gate, a findings ask or the author check's ask. That is a merge word. It covers the one
   head that ask's answer leaves, counts only in the clone that wrote it, and ends once the log holds an ending it does
@@ -111,15 +110,14 @@ holds until it ships.
   neither stops nor asks over that work, which meets the change when it next takes in the base. If no change has
   settled how the read reports that it is complete when this design is built, this design does, since D3.9 and D3.10
   depend on it.
-- **Archive reads bounded to one subject.** No command that the project's cost rule names reads archived records it does
-  not need. Six reads break that today: a sync that moves a history ref (`readSyncHistoryQuarters`), a divergent merge
-  of an archive quarter (`mergeArchiveTree`), a projection refresh after a close (`scanEndRefs`), a listing by kind
-  (`listCapturedRecords`), and two that load the whole saved state (`captureRefViewState`): a full rebuild of the
-  projection, and a refresh where the checkout's view is `cohort` or its owner listing came back incomplete. Each is
-  narrowed to folder metadata and the records it needs, and D2.10's measurement finds any other. The first four are
-  narrowed before this design is built. The two saved-state reads wait for `shared-inbox-model`, which changes the same
-  code, and this design is built without waiting for them. Until all six are narrowed, no grant or log is written
-  outside a test store and this design does not merge.
+- **Archive reads bounded to one subject.** No command that the project's cost rule names reads archived records it
+  does not need. Four reads that did now take folder metadata and the records they need: a sync that moves a history
+  ref (`readSyncHistoryQuarters`), a divergent merge of an archive quarter (`mergeArchiveTree`), a projection refresh
+  after a close (`scanEndRefs`), and a listing by kind (`listCapturedRecords`). Two still load the whole saved state
+  (`captureRefViewState`): a full rebuild of the projection, and a refresh where the checkout's view is `cohort` or its
+  owner listing came back incomplete. D2.10's measurement finds any other. The two wait for `shared-inbox-model`, which
+  changes the same code, and this design is built without waiting for them. Until both are narrowed, no grant or log is
+  written outside a test store and this design does not merge.
 - **An always-on commit command** (`interlock-release-refinement`). `arc release commit` and `arc release push` become
   always on, their opt-in goes, and the commit command refuses a commit that waits on a person until the call carries
   their answer. The commit command also reads the grant and logs the commit (D2.4). Until each of the two commands is
@@ -823,9 +821,11 @@ is in a stored grant or log, which `arc autonomy show` prints, or in the record 
 - **One approved entry started twice, or one left Errand resumed twice.** A start pulls before it reads the entry
   (`prepareHandlerErrandAdoption`), and its locks are this machine's (`withRefLocks`), as a resume's are. So two clones
   can both go ahead before either publishes. That takes one person starting or resuming the same work in two clones
-  between syncs. Both runs build and spend review, and either could merge on a merge given ahead. A start or resume
-  admitted only once the shared store had taken it would close this. **Sign:** two grants whose `source` names one
-  entry, or two moves in one log from the same leave.
+  between syncs. An entry from that person's own inbox can be started twice after a sync too, where the first clone has
+  stopped publishing their personal records (`arc store personal`): the queue, the grant and the receipt of the start
+  are all among them (`openErrandHolding`; A21). Both runs build and spend review, and either could merge on a merge
+  given ahead. A start or resume admitted only once the shared store had taken it would close this. **Sign:** two
+  grants whose `source` names one entry, or two moves in one log from the same leave.
 - **An end that arrives during an act.** Ending a grant stops the next act and never one a command has admitted. The
   window runs from the command's last read to the act: seconds for a merge, and for a review the time until the session
   launches the evaluator. The loss is that one act. Nothing closes it, since a host act cannot be recalled, and the
@@ -891,7 +891,9 @@ confirmation that lists each entry by ID, title and concern, and one answer gran
 - **An entry whose text differs from what was approved has no grant,** a new label included. The version is a digest of
   that text, so an edit put back exactly leaves the grant as it was. A list name or a label anyone can edit carries no
   authority.
-- **The list runs across sessions.** The grants are in the store, so no message has to carry the approval.
+- **The list runs across sessions.** The grants are in the store, so no message has to carry the approval. In another
+  of the giver's clones they hold only where this one publishes their personal records, which ARC asks about once for
+  each clone and address (`publicationDecision`). The queue travels the same way (A21).
 
 #### D3.5 — The start
 
@@ -1141,9 +1143,9 @@ a merge word is `errand-merge-release`'s, passes that step's conditions, and lea
 
 - **Merged.** The merge approval covers the cleanup that follows it, as today. The command that closes the Errand
   writes the close entry and ends the grant before it retires the claim (A4): `arc errand merge` once the host confirms
-  the landing, or `arc errand close` for a merge made outside the run. The entry names what landed: the change request,
-  the head and the merge commit the host reports (A20). An Errand with no grant gets one too where its log holds a
-  merge word.
+  the landing, or `arc errand close` for a merge made outside the run or one whose own close did not finish
+  (`closeApart`; A21). The entry names what landed: the change request, the head and the merge commit the host reports
+  (A20). An Errand with no grant gets one too where its log holds a merge word.
 - **Nothing changed.** An Errand with no tracked change closes on proof of an unchanged, clean base, with no change
   request and no merge (`closeOrdinaryErrand`). Its report says that nothing was changed or published, and a merge given
   ahead lapses.
@@ -1645,5 +1647,8 @@ None blocks the build. Each is implementation detail this design leaves open.
 - **A20** — 2026-12-30 — design: CUT, a queue offers its merges only where an Errand's own ask could. _Supersedes:_ §
   Prerequisites; D2.2-D2.5; D2.7; D2.8; D2.11; D3.9; D3.11; D3.12; D4.5. _Trigger:_ door. _Work:_ generate-tasks.
   _Revalidated:_ pending → verify-design-unit.
+- **A21** — 2026-12-31 — spec-depth: what has landed, and where personal records and a late close now differ.
+  _Supersedes:_ § Prerequisites; D2.11; D3.4; D3.12. _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending →
+  verify-design-unit.
 
 ---
