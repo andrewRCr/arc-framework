@@ -4,6 +4,8 @@ import { readNameCheck, refuseNameCheck, renderNameCheck, NameCheckResultSchema 
 import { confirmDirection, ConfirmResultSchema } from "../lib/direction/confirm.js";
 import { renderWholeDirection } from "../lib/direction/render.js";
 import { DirectionResultSchema, readDirectionResult, refuseDirection } from "../lib/direction/result.js";
+import { describeNotUpdated } from "../lib/direction/own-change.js";
+import { needsRepair, renderTidied, tidyDirections, TidyResultSchema } from "../lib/direction/tidy.js";
 import { finishInboxRead, inboxOutput, openInboxRuntime, type InboxHandlerPorts } from "./inbox-runtime.js";
 import { warningText } from "./inbox-text.js";
 
@@ -64,4 +66,26 @@ export async function handleDirectionConfirm({ expectedVersion, json }: { expect
     output.stdout(`The project's order is confirmed as of ${result.date}. The document is now at version ${result.version}.\n`);
     output.stderr(warningText(result.warnings));
   }
+}
+
+/**
+ * take each entry whose work has all shipped out of the project's order, and say why each other entry that names work stays
+ *
+ * a document that was not updated goes to standard error, and makes the exit code 1 as an entry that could not go does.
+ * @param options - the output mode
+ * @param interaction - interaction policy
+ * @param ports - optional store and output binding
+ */
+export async function handleDirectionTidy({ json }: { json?: boolean }, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
+  const context = await openInboxRuntime({ name: "direction tidy" }, json === true, interaction, ports);
+  if (context === null) return;
+  const result = TidyResultSchema.parse(await tidyDirections(context)), output = inboxOutput(ports);
+  output.exit(result.state === "refused" || needsRepair(result) ? 1 : 0);
+  if (json) { output.stdout(`${JSON.stringify(result)}\n`); return; }
+  if (result.state === "refused") { output.stderr(`Error [${result.code}]: ${result.reason} ${result.remedy.text}\n`); return; }
+  for (const document of result.documents) {
+    if (document.state === "tidied") output.stdout(`${renderTidied(document)}\n`);
+    else output.stderr(`Error [${document.code}]: ${describeNotUpdated(document)}\n`);
+  }
+  output.stderr(warningText(result.warnings));
 }

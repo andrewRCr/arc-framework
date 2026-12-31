@@ -1687,6 +1687,15 @@ direction
     await (await import("./handlers/direction.js")).handleDirectionConfirm({ ...direction.opts<{ json?: boolean }>(), expectedVersion }, context);
   }));
 
+direction
+  .command("tidy")
+  .description("Remove each entry whose every named design unit has shipped, and say why each other entry that names work stays")
+  .option("--json", "Emit the typed result")
+  // the command above has a --json of its own, which takes this one's wherever it stands
+  .action(withInteractionContext({ machineReadable: () => direction.opts<{ json?: boolean }>().json === true }, async (context) => {
+    await (await import("./handlers/direction.js")).handleDirectionTidy(direction.opts<{ json?: boolean }>(), context);
+  }));
+
 const routeCommand = program
   .command("route [entry-id]")
   .description("Move a versioned entry, or insert an entry from standard input")

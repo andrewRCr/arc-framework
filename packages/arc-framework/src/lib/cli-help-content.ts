@@ -250,6 +250,20 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "read the order again with arc direction, then confirm it at the version shown there."],
     ],
   },
+  "direction tidy": {
+    summary: COMMAND_SUMMARIES["direction tidy"],
+    examples: [
+      ["arc direction tidy", "Remove what has shipped, and see why the rest stays"],
+      ["arc direction tidy --json", "Read the result as JSON"],
+    ],
+    notes: [
+      ["What goes:", "An entry goes when every design unit it names has shipped. Its removal is recorded as done with those names, and arc entry removals finds it later. "
+        + "An outcome never leaves this way, nor does an entry that names no unit."],
+      ["What stays:", "Every other entry that names work, each with the reason: a unit that has not shipped, or a name that is in doubt because it fits no unit, fits more than one, or belongs to a record that cannot be read. "
+        + "A document with an unsettled conflict is left as it is."],
+      ["Exit code:", "1 when a document could not be updated or an entry could not be taken out, with the repair. Running it again finishes the rest."],
+    ],
+  },
   "route": {
     summary: COMMAND_SUMMARIES["route"],
     examples: [

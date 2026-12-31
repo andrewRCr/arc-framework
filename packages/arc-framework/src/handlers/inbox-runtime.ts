@@ -21,11 +21,12 @@ import { NameCheckResultSchema } from "../lib/direction/name-check.js";
 import { ConfirmResultSchema } from "../lib/direction/confirm.js";
 import { DirectionResultSchema } from "../lib/direction/result.js";
 import { DirectionHistoryResultSchema } from "../lib/direction/history-schema.js";
+import { TidyResultSchema } from "../lib/direction/tidy.js";
 import { requireArcProjectRoot } from "./shared.js";
 
 type InboxRuntimeCommand = { name: "inbox"; list: string; target?: string; read?: "triage" | "review" } | { name: "route" | "errand queue" | "errand queue set" | "entry edit" | "entry split" | "entry remove" | "entry removals" | "direction" | "direction check" }
   | { name: "direction history" }
-  | { name: "direction confirm" };
+  | { name: "direction confirm" | "direction tidy" };
 
 /** Output is injectable without changing the command's runtime result. */
 export interface InboxOutput { stdout(text: string): void; stderr(text: string): void; exit(code: number): void }
@@ -109,6 +110,7 @@ function dormantResult(command: InboxRuntimeCommand, fields: Record<string, unkn
     case "direction check": return NameCheckResultSchema.parse({ ...fields, mode: "direction-check" });
     case "direction history": return DirectionHistoryResultSchema.parse({ ...fields, mode: "direction-history" });
     case "direction confirm": return ConfirmResultSchema.parse({ ...fields, mode: "direction-confirm" });
+    case "direction tidy": return TidyResultSchema.parse({ ...fields, mode: "direction-tidy" });
     case "errand queue":
     case "errand queue set": return ErrandQueueResultSchema.parse({ ...fields, mode: "errand-queue" });
   }

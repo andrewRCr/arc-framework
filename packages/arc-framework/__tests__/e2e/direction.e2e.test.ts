@@ -3,7 +3,8 @@ import { expect, it } from "vitest";
 import { NameCheckResultSchema } from "../../src/lib/direction/name-check.js";
 import { ConfirmResultSchema } from "../../src/lib/direction/confirm.js";
 import { DirectionResultSchema } from "../../src/lib/direction/result.js";
-import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { TidyResultSchema } from "../../src/lib/direction/tidy.js";
+import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { CONFLICT_VERB, directionConflict, directionReference, entryText, outcomeText, plantDirectionFile } from "../helpers/direction-document.js";
 import { errandRepository, ERRAND_TIMEOUT_MS, resultJson, type ErrandRepository } from "../helpers/store-errand-fixture.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
@@ -96,4 +97,22 @@ it("confirms the order that arc direction showed, once, and needs its version", 
   expect(ConfirmResultSchema.parse(resultJson(await runArcNoTty(["direction", "confirm", "--expected-version", version, "--json"], repo.root)))).toMatchObject({ state: "confirmed", date: today });
   expect((await runArcNoTty(["direction"], repo.root)).stdout).toContain(`confirmed on ${today}.`);
   expect(await runArcNoTty(["direction", "confirm", "--expected-version", version], repo.root)).toMatchObject({ exitCode: 1, stdout: "", stderr: expect.stringContaining("Read the order again with `arc direction`") as string });
+}, ERRAND_TIMEOUT_MS);
+
+it("takes out what has shipped with arc direction tidy, records why, and leaves a document in doubt as it is", async () => {
+  const repo = await repository(), done = recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: "first-part" })), user = SlugSchema.parse("test-user");
+  await seedStore(repo.root, user, [{ reference: done, content: makeMetaFixture("first-part", { state: "Shipped", currentWorkflow: null, owner: "test-user" }), placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }]);
+  const gone = entryText("a0000003", "The first part", ["first-part"]), stays = entryText("a0000004", "Both parts", ["first-part", "shared-inbox"]), arc = (...args: string[]) => runArcNoTty(args, repo.root);
+  await repo.put(directionReference, CONTENT + gone + stays);
+  expect((await arc("direction")).stdout).toContain("Flag: All of its work has shipped. Remove every entry whose work has all shipped: arc direction tidy.");
+  expect(await arc("direction", "tidy")).toMatchObject({ exitCode: 0, stderr: "", stdout: ["Removed 1 entry from project-direction, whose work has all shipped:", "- a0000003 The first part: `first-part`", "Left 2 entries in place:",
+    "- a0000001 A shared inbox: `shared-inbox` has not shipped.", "- a0000004 Both parts: `shared-inbox` has not shipped.", ""].join("\n") });
+  expect((await repo.read(directionReference)).content).toBe(CONTENT + stays);
+  expect(resultJson(await arc("entry", "removals", "a0000003", "--json"))).toMatchObject({ removals: [{ title: "The first part", kind: "done", reason: "Shipped: first-part", removedBy: "test-user", from: { list: "project-direction" } }] });
+  expect(TidyResultSchema.parse(resultJson(await arc("direction", "tidy", "--json")))).toMatchObject({ documents: [{ state: "tidied", removed: [], left: { length: 2 } }] });
+  await repo.put(directionReference, CONTENT + gone, (await repo.read(directionReference)).version);
+  await seedStore(repo.root, user, [directionConflict("one", "a0000001")], CONFLICT_VERB);
+  const disputed = await arc("direction", "tidy");
+  expect(disputed).toMatchObject({ exitCode: 1, stdout: "", stderr: expect.stringMatching(/^Error \[record-conflicted\]: [^\n]*arc status --conflicts project-vector\/project\/project\/one[^\n]*Then run `arc direction tidy`\.\n$/u) as string });
+  expect((await repo.read(directionReference)).content).toBe(CONTENT + gone);
 }, ERRAND_TIMEOUT_MS);

@@ -31,6 +31,7 @@ export const PRODUCTION_SCHEMA_IDS = [
   "direction-confirm-result",
   "direction-history-result",
   "direction-result",
+  "direction-tidy-result",
   "dirty-state",
   "disposition-approval",
   "disposition-report-item",

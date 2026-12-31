@@ -51,8 +51,13 @@ const RUNNING: ReadonlySet<UnitState["kind"]> = new Set(["in-design", "building"
 /** say whether a unit in a state is running: started, not shipped, and neither paused nor parked */
 export function isRunning({ kind }: UnitState): boolean { return RUNNING.has(kind); }
 
-/** match a name by the rule that already chose the standing units: the open unit of that name, or else the latest shipped one */
-function matchNames({ entries, clashes, failClosedNames }: StandingLifecycleSelection): (name: string) => LifecycleEntry | UnsettledName {
+/** say whether a unit has shipped, whatever else its record still says about it */
+export function hasShipped({ phase, location }: LifecycleEntry): boolean { return deriveState({ phase, location }) === "shipped"; }
+
+/** match a name by the rule that already chose the standing units: the open unit of that name, or else the latest shipped one
+ * @returns a matcher that gives the unit, or why the name settles on none
+ */
+export function matchNames({ entries, clashes, failClosedNames }: StandingLifecycleSelection): (name: string) => LifecycleEntry | UnsettledName {
   const units = new Map<string, LifecycleEntry>(entries.map(unit => [unit.reference.owner.name, unit]));
   // two units that both gave a name up leave no unit with it
   const ambiguous = new Set<string>(clashes.filter(({ kind }) => kind === "current-name").map(({ slug }) => slug));

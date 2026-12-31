@@ -38,11 +38,6 @@ const DORMANT_EMITTED_COMMANDS = [
   "lib/work-unit/verbs/archive.ts:255: arc user close",
 ];
 
-// A flag on the project's order names this before it is registered. Remove it with its command's registration.
-const AWAITED_EMITTED_COMMANDS = [
-  "lib/direction/flags.ts:34: arc direction tidy",
-];
-
 const BOUNDARY_ACTION_SOURCE = "scripts/review-gate/policy/integration-boundary-locus-shared.ts";
 const SAVED_ACTION_COMPARISONS: Readonly<Record<string, string>> = {
   // This comparison reads the resolver command as stored in a publication boundary.
@@ -290,7 +285,7 @@ describe("documented command surface", () => {
     const unregistered = scanned.flatMap(({ file, sourceText, invocations }) =>
       unregisteredEmittedCommands(file, invocations, sourceText, registered, operandCommands));
 
-    expect(unregistered.sort()).toEqual([...DORMANT_EMITTED_COMMANDS, ...AWAITED_EMITTED_COMMANDS].sort());
+    expect(unregistered.sort()).toEqual([...DORMANT_EMITTED_COMMANDS].sort());
   });
 
   it.each(ReviewCommandModeSchema.options)("retries %s through a registered command taking its request", (mode) => {

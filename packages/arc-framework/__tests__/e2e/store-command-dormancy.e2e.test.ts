@@ -14,6 +14,7 @@ import { NameCheckResultSchema } from "../../src/lib/direction/name-check.js";
 import { ConfirmResultSchema } from "../../src/lib/direction/confirm.js";
 import { DirectionResultSchema } from "../../src/lib/direction/result.js";
 import { DirectionHistoryResultSchema } from "../../src/lib/direction/history-schema.js";
+import { TidyResultSchema } from "../../src/lib/direction/tidy.js";
 import { HandoffWriteResultSchema } from "../../src/lib/handoff/write-schema.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { storeImported } from "../../src/lib/store/store-imported.js";
@@ -45,6 +46,7 @@ describe("dormant store command registrations", () => {
     { args: ["direction", "check", "old-name", "--json"], serving: directionStep(), schema: NameCheckResultSchema },
     { args: ["direction", "history", "--json"], serving: directionStep(), schema: DirectionHistoryResultSchema },
     { args: ["direction", "confirm", "--expected-version", "v1:1234567890abcdef", "--json"], serving: directionStep(), schema: ConfirmResultSchema },
+    { args: ["direction", "tidy", "--json"], serving: directionStep(), schema: TidyResultSchema },
     { args: ["locus", "release"], serving: "arc park", schema: undefined },
     { args: ["locus", "release", "example"], serving: "arc teardown", schema: undefined },
     { args: ["errand", "queue", "--json"], serving: errandQueueStep("read"), schema: ErrandQueueResultSchema },

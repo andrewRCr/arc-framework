@@ -3,6 +3,8 @@
 /** the name that selects the document. a design unit of that name is reached by its UID, as one named `personal` or
  * `project` is. */
 export const PROJECT_DIRECTION = "project-direction";
+/** the name of a direction document */
+export type DirectionName = typeof PROJECT_DIRECTION;
 
 /** whether a list's name selects a direction document
  * @param selector - the name as a command or a result gives it
