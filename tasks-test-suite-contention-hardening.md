@@ -796,7 +796,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendments A15 to A17
 
-    - `[ ]` **5.R7.a Exclude `node_modules` before each fixture stages**
+    - `[x]` **5.R7.a Exclude `node_modules` before each fixture stages**
         - Each fixture writes `node_modules` to its temporary repository's `.git/info/exclude` right after `git init`,
           the line #1628 adds to `markdown-file-lint.test.ts`, and `markdown-file-lint`'s Windows hook entry, which 4.6
           added, leaves `portability-known-failures.json`.
