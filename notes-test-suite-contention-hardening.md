@@ -2594,6 +2594,10 @@ passing samples raise where they need it (§ 1.8, § 8.2).
   `store-ref-processes` one-surface entries' text shortens because the second run refused two writes where `main`'s
   entry names one.
 
+**Swept:** 4.6, 5.5 and 5.R6 take `_Amended in:_` lines and 6.6 its A16 line; 5.6, Phase 5's and Phase 6's exit
+criteria, the first success criterion and § 11's Errand route for profile fixes are unaffected. No ADR disposition: the
+limit-model ADR's decisions stand, and neither change is architectural.
+
 ## Store-suite profile
 
 **The ranking** (7.1). Summed from the Windows shard reports of the seven scheduled nightlies `50606616566` to
