@@ -39,7 +39,7 @@ async function fixture(paths: readonly string[] = []) {
 
 it("unions present Git and full projected paths with canonical exclusions and literal deduplication", async () => {
   const projected = ".arc/active/current/[literal] # notes.md";
-  const excluded = [".arc/user/alice/nested/USER-INBOX.md", ".arc/user/alice/nested/INBOX.USER.md"];
+  const excluded = [".arc/user/alice/nested/USER-INBOX.md", ".arc/user/alice/nested/INBOX.USER.md", ".arc/user/alice/nested/DIRECTION.USER.md"];
   const overlap = ".arc/active/current/notes-overlap.md";
   const { root, io } = await fixture([projected, projected, ...excluded, overlap]);
   await rm(join(root, "missing.md"));

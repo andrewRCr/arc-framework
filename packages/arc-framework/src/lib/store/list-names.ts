@@ -2,7 +2,7 @@
  * taken by */
 
 /** each such name, which selects its list and never a design unit */
-const LIST_NAMES: readonly string[] = ["personal", "project", "project-direction"];
+const LIST_NAMES: readonly string[] = ["personal", "project", "project-direction", "personal-direction"];
 
 /** give what a command takes for the inbound list of a design unit: its name, or its UID when a list has that name
  * @param unit - the unit's owner identity, which has a UID once it is stored

@@ -38,11 +38,11 @@ describe("production entry reference writes", () => {
     expect(parsed.data.entries[0]?.fields).toMatchObject(fields);
     expect(writeEntryList(parsed.data)).toBe(content);
   });
-  it("round-trips the project's direction document, whose headings are its items, with its production parser", async () => {
+  it.each(["project-vector/direction", "user-vector/direction"] as const)("round-trips %s, whose headings are its items, with its production parser", async kind => {
     const fixture = createFixture();
     const content = "## Ready by spring\n\n- _Id:_ `11111111`\n\n### A shared inbox\n\n- _Work:_ `shared-inbox`\n- _Id:_ `22222222`\n\n## No outcome\n";
-    const saved = await seed(fixture, fixture.reference("project-vector/direction"), content);
-    const parsed = parseEntryList(saved.content, "project-vector/direction");
+    const saved = await seed(fixture, fixture.reference(kind), content);
+    const parsed = parseEntryList(saved.content, kind);
     if (!parsed.success) throw new Error(parsed.error);
     expect(parsed.data.entries).toMatchObject([{ title: "Ready by spring", id: "11111111" }, { title: "A shared inbox", id: "22222222", work: ["shared-inbox"] }]);
     expect(writeEntryList(parsed.data)).toBe(content);

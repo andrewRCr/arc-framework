@@ -101,7 +101,7 @@ describe("the project's direction document", () => {
 
     it("has its tip read with the token, from one listing, through every store that passes the token on", async () => {
       const f = await fixture(), version = await f.settle(), [tip] = await f.lines("rev-parse", REF);
-      const expected = { status: "ok", result: { version, documents: { "project-vector/direction": tip } } };
+      const expected = { status: "ok", result: { version, documents: [{ kind: "project-vector/direction", owner: "project", tip }] } };
       const ports = createDefaultStorePorts({ checkoutRoot: f.root, exec: makeGitExec(f.root) }), plain = createStore(ports), handle = createStoreHandle(ports);
       try {
         const stores: ProjectionSource[] = [f.store, plain, handle.store, retryEndedItemHistory(plain, () => undefined), createProjectionReadMemo(f.store),
@@ -123,7 +123,7 @@ describe("the project's direction document", () => {
 
     it("has no tip where no document is stored", async () => {
       const f = await createRefFixture(createKindRegistry(PRODUCTION_REGISTRATIONS));
-      expect(await f.store.versionWithDocuments?.()).toEqual({ status: "ok", result: { version: await f.settle(), documents: {} } });
+      expect(await f.store.versionWithDocuments?.()).toEqual({ status: "ok", result: { version: await f.settle(), documents: [] } });
     });
 
     it("is never named by what changed between two of them", async () => {

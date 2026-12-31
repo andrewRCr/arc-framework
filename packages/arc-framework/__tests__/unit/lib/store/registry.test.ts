@@ -63,7 +63,14 @@ describe("role-based storage registry", () => {
     expect(KIND_REGISTRY["project-vector/direction"]).toMatchObject({ owner: "project", key: null, merge: "entry", writerRule: "cas",
       projection: { kind: "direction", scope: "project" }, entry: { shape: "outcomes", lastList: "No outcome" } });
     expect(KIND_REGISTRY["project-vector/conflict-record"]).toMatchObject({ owner: "project", key: "id", writerRule: "write-once", projection: "never" });
-    expect(FAMILY_REGISTRY["user-vector"]).toMatchObject({ ref: null, reserved: true });
+  });
+  it("keeps a person's own direction document and its conflicts on a ref of their own, in the form of the project's", () => {
+    expect(FAMILY_REGISTRY["user-vector"]).toMatchObject({ scope: "identity", sync: "identity", ref: { pattern: "refs/arc/user/<id>/direction" },
+      retention: "permanent", reserved: false, outsideToken: true });
+    expect(KIND_REGISTRY["user-vector/direction"]).toMatchObject({ owner: "person", key: null, merge: "entry", writerRule: "cas",
+      projection: { kind: "direction", scope: "identity" } });
+    expect(KIND_REGISTRY["user-vector/direction"].entry).toBe(KIND_REGISTRY["project-vector/direction"].entry);
+    expect(KIND_REGISTRY["user-vector/conflict-record"]).toMatchObject({ owner: "person", key: "id", writerRule: "write-once", projection: "never" });
   });
   it("isolates parser registration without changing storage properties", () => {
     const parser = (content: string) => ({ success: true as const, data: { text: content } });
@@ -111,7 +118,7 @@ describe("role-based storage registry", () => {
         else if (candidate.kind === "candidate-record" || candidate.kind === "integration-boundary-record") address = { kind: candidate.kind, slug: "example" };
         else if (candidate.kind === "transition-record") address = { kind: candidate.kind, origin: "example" };
         else if (candidate.kind === "inbox") address = { kind: candidate.kind, scope: candidate.scope === "project" ? { kind: "project" } : { kind: "identity", identity: "andrew" } };
-        else if (candidate.kind === "direction") address = { kind: candidate.kind, scope: { kind: candidate.scope } };
+        else if (candidate.kind === "direction") address = { kind: candidate.kind, scope: candidate.scope === "project" ? { kind: "project" } : { kind: "identity", identity: "andrew" } };
         else address = { kind: "user-document", identity: "andrew", document: { kind: candidate.document, ...(candidate.document === "session-notes" ? { workUnit: "example" } : {}) } };
         expect(resolveArcPath(ArcLayoutAddressSchema.parse(address))).toMatch(/^\.arc\//u);
       }
@@ -150,6 +157,7 @@ describe("role-based storage registry", () => {
       "cohort/document": "cohort-<slug>.md",
       "project-inbox/inbox": "ATOMIC-INBOX.md",
       "project-vector/direction": "DIRECTION.PROJECT.md",
+      "user-vector/direction": "DIRECTION.USER.md.<person>",
       "review/candidate": "review/candidate-<uid>.json",
       "review/integration-boundary": "review/integration-boundary-<uid>.json",
       "review/evidence": "review/evidence-<key>-<uid>.json",
@@ -173,6 +181,7 @@ describe("role-based storage registry", () => {
       "cohort/conflict-record": "conflicts/<key>.json",
       "project-inbox/conflict-record": "conflicts/<key>.json",
       "project-vector/conflict-record": "conflicts/<key>.json",
+      "user-vector/conflict-record": "conflicts/<key>.json",
       "review/conflict-record": "review/conflicts/<key>.json",
       "project-registry/conflict-record": "conflicts/<key>.json",
       "lineage/conflict-record": "lineage/conflicts/<key>.json",
@@ -217,10 +226,10 @@ describe("role-based storage registry", () => {
   it("keeps presentation filenames in the declared storage homes", () => {
     const root = resolve(import.meta.dirname, "../../../../src/lib/store");
     const sources = sourceFiles(root).filter((source) => source !== join(root, "registry.ts"));
-    for (const source of sources) expect(readFileSync(source, "utf8")).not.toMatch(/(?:INBOX\.USER|WORKING-MEMORY|SESSION-NOTES|INBOX\.PROJECT|ROADMAP|STATUS\.USER)\.(?:md|json)/u);
+    for (const source of sources) expect(readFileSync(source, "utf8")).not.toMatch(/(?:INBOX\.USER|WORKING-MEMORY|SESSION-NOTES|INBOX\.PROJECT|DIRECTION\.USER|DIRECTION\.PROJECT|ROADMAP|STATUS\.USER)\.(?:md|json)/u);
   });
   it("records every interim family substrate explicitly", () => {
-    const unhomed: KindId[] = ["work-item/description", "work-item/inbound", "work-item/cut-map", "work-item/autonomy-grant", "work-item/autonomy-log", "project-vector/direction", "personal/errand-queue", "personal/autonomy-grant", "review/evidence", "review/evidence-root-selection", "review/outcome", "review/decision", "review/launch", "review/adversarial-pass", "project-registry/identity", "project-registry/counter", "project-machinery/prose", "constitution/prose"];
+    const unhomed: KindId[] = ["work-item/description", "work-item/inbound", "work-item/cut-map", "work-item/autonomy-grant", "work-item/autonomy-log", "project-vector/direction", "user-vector/direction", "personal/errand-queue", "personal/autonomy-grant", "review/evidence", "review/evidence-root-selection", "review/outcome", "review/decision", "review/launch", "review/adversarial-pass", "project-registry/identity", "project-registry/counter", "project-machinery/prose", "constitution/prose"];
     for (const id of unhomed) expect(KIND_REGISTRY[id].inRepo.substrate).toBe("none");
     expect(KIND_REGISTRY["work-item/record"].inRepo.substrate).toBe("transient-identity");
     expect(KIND_REGISTRY["claims/groom"].inRepo.substrate).toBe("transient-identity");

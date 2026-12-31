@@ -66,7 +66,7 @@ it.each([
   }
 });
 
-it.each(["USER-INBOX.md", "INBOX.USER.md"])("excludes %s at the identity root", filename => {
+it.each(["USER-INBOX.md", "INBOX.USER.md", "DIRECTION.USER.md"])("excludes %s at the identity root", filename => {
   expect(isMarkdownPathExcluded(validateMarkdownPath(`.arc/user/alice/${filename}`))).toBe(true);
   expect(isMarkdownPathExcluded(validateMarkdownPath(`.arc/user/alice/design/${filename}`))).toBe(false);
 });

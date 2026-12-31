@@ -5,7 +5,7 @@ import { isProjectedPath, resolveArcPath } from "../../layout/index.js";
 import type { RecordReference } from "../identity.js";
 import type { BrokenRule, WriteCheckInput } from "../write-check.js";
 import { familyOf } from "../catalog.js";
-import { projectDocumentPath } from "../target-classification.js";
+import { personalDocumentPath, projectDocumentPath } from "../target-classification.js";
 import { readMarkdownLinks, type MarkdownLinkOccurrence } from "./markdown-links.js";
 
 /** Stable shape rules for links carried by a stored record. */
@@ -27,7 +27,8 @@ function isMarkdownRecord(reference: RecordReference): boolean {
 function fixedRecordPath(reference: RecordReference): string | undefined {
   if (reference.owner.type !== "person") return projectDocumentPath(reference.kind) ?? undefined;
   const identity = reference.owner.name;
-  if (reference.kind === "personal/inbox") return resolveArcPath({ kind: "inbox", scope: { kind: "identity", identity } });
+  const document = personalDocumentPath(reference.kind, identity);
+  if (document !== null) return document;
   if (reference.kind === "personal/session-context") {
     return resolveArcPath({ kind: "user-document", identity, document: { kind: "session-notes", workUnit: SlugSchema.parse(reference.key) } });
   }

@@ -17,6 +17,7 @@ const excludedPaths = [
   ".arc/user/andrew/WORKING-MEMORY.md",
   ".arc/user/andrew/nested/USER-INBOX.md",
   ".arc/user/andrew/nested/INBOX.USER.md",
+  ".arc/user/andrew/nested/DIRECTION.USER.md",
   ".arc/temp-probe.md",
 ];
 

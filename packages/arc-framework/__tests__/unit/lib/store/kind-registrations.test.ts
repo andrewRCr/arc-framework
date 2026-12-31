@@ -34,6 +34,7 @@ describe("production kind registrations", () => {
     expect([...RECORD_LINK_KINDS].sort()).toEqual([
       "work-item/meta", "work-item/task-list", "work-item/draft", "work-item/spec", "work-item/notes",
       "work-item/companion", "work-item/description", "work-item/inbound", "cohort/document", "project-inbox/inbox", "project-vector/direction",
+      "user-vector/direction",
       "personal/inbox", "personal/working-memory", "personal/document", "personal/session-context",
     ].sort());
     expect(new Set(PRODUCTION_REGISTRATIONS.map(item => item.kind)).size).toBe(PRODUCTION_REGISTRATIONS.length);
@@ -101,7 +102,7 @@ const ADDRESS_SAMPLES: Readonly<Record<ArcLayoutAddress["kind"], readonly unknow
   "editor-document-root": [{ kind: "editor-document-root" }],
   "editor-document": [{ kind: "editor-document", schema: "tasks" }],
   inbox: [{ kind: "inbox", scope: { kind: "project" } }, { kind: "inbox", scope: { kind: "identity", identity: "alice" } }],
-  direction: [{ kind: "direction", scope: { kind: "project" } }],
+  direction: [{ kind: "direction", scope: { kind: "project" } }, { kind: "direction", scope: { kind: "identity", identity: "alice" } }],
   "placement-root": [{ kind: "placement-root", tier: "active" }],
   "work-unit-container": [{ kind: "work-unit-container", placement: active, slug: "demo" }],
   "work-unit-artifact": WorkUnitArtifactKindSchema.options.map(artifact =>

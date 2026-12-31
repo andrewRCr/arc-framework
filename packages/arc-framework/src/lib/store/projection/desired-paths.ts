@@ -7,7 +7,7 @@ import { SlugSchema, type Slug } from "../../kernel/index.js";
 import { ParsedMetaRecordSchema } from "../../active/meta-schema.js";
 import { identifyArcFileAddress, resolveArcPath, type ActiveLayoutContext, type WorkUnitPlacement, type WorkUnitArtifactKind } from "../../layout/index.js";
 import type { KindId } from "../catalog.js";
-import { projectDocumentPath } from "../target-classification.js";
+import { personalDocumentPath, projectDocumentPath } from "../target-classification.js";
 import { KIND_REGISTRY, UNLAID_LIST_KINDS } from "../registry.js";
 import { isExcludedProjectionPath } from "./discovery-exclusions.js";
 import { recordReferences, OwnerIdentitySchema, sameOwner, type RecordReference, type OwnerIdentity } from "../identity.js";
@@ -145,27 +145,26 @@ function visibleActiveOwner(primary: StoreRecord, own: OwnerIdentity | null, sel
     || selection.references.some(reference => sameOwner(reference.owner, primary.reference.owner));
 }
 
-const personalPaths: Partial<Record<KindId, (identity: Slug, key: RecordReference["key"]) => string | null>> = {
-  "personal/inbox": identity => resolveArcPath({ kind: "inbox", scope: { kind: "identity", identity } }),
-  "personal/working-memory": identity => resolveArcPath({ kind: "user-document", identity, document: { kind: "working-memory" } }),
-  "personal/session-context": (identity, key) => typeof key === "string" ? resolveArcPath({ kind: "user-document", identity,
-    document: { kind: "session-notes", workUnit: SlugSchema.parse(key) } }) : null,
-  "personal/document": (identity, key) => typeof key === "string" && key.startsWith("scratch/")
-    ? resolveArcPath({ kind: "scratch-document", identity, key }) : null,
-};
+/** The file that shows a person's record in their own checkouts, by its key where they have several of its kind. */
+function personalPath(identity: Slug, { kind, key }: RecordReference): string | null {
+  if (kind === "personal/session-context") return typeof key === "string" ? resolveArcPath({ kind: "user-document", identity,
+    document: { kind: "session-notes", workUnit: SlugSchema.parse(key) } }) : null;
+  if (kind === "personal/document") return typeof key === "string" && key.startsWith("scratch/")
+    ? resolveArcPath({ kind: "scratch-document", identity, key }) : null;
+  return personalDocumentPath(kind, identity);
+}
 
 /** Whether any view could lay a record in a checkout under this identity, before its owner's placement is read. */
 export function projectableRecord(identity: Slug | null, reference: RecordReference): boolean {
   if (KIND_REGISTRY[reference.kind].projection === "never" || UNLAID_LIST_KINDS.includes(reference.kind)) return false;
   if (reference.owner.type !== "person") return true;
-  const path = reference.owner.name === identity ? personalPaths[reference.kind]?.(identity, reference.key) ?? null : null;
+  const path = reference.owner.name === identity ? personalPath(identity, reference) : null;
   return path !== null && !isExcludedProjectionPath(path);
 }
 
 function personalProjectionPath(root: ProjectionRootState, record: StoreRecord): string | null {
   const { reference } = record;
-  return reference.owner.type === "person" && reference.owner.name === root.identity
-    ? personalPaths[reference.kind]?.(root.identity, reference.key) ?? null : null;
+  return reference.owner.type === "person" && reference.owner.name === root.identity ? personalPath(root.identity, reference) : null;
 }
 
 

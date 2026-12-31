@@ -1,11 +1,9 @@
 /** each checkout lays the project's direction document by its own commands, whatever changed it, and by no other's */
-import { mkdir, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createStore } from "../../../../src/lib/store/create.js";
-import { createDefaultStorePorts } from "../../../../src/lib/store/default-ports.js";
 import type { Store } from "../../../../src/lib/store/contract.js";
-import { endProjection, startProjection, type ProjectionCommandInput } from "../../../../src/lib/store/projection/engine.js";
+import type { ProjectionCommandInput } from "../../../../src/lib/store/projection/engine.js";
 import { commitProjectionIndex, readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { withProjectionEntry } from "../../../../src/lib/store/projection/index-memory.js";
 import { withProjectionLock } from "../../../../src/lib/store/projection/lock.js";
@@ -13,7 +11,7 @@ import { beginProjectionCommand } from "../../../../src/lib/store/projection/pro
 import { materializeSpawnedProjection } from "../../../../src/lib/store/projection/spawn-materialization.js";
 import { restoreSyncProjection } from "../../../../src/lib/store/projection/sync-materialization.js";
 import { makeGitExec } from "../../../helpers/integration.js";
-import { command, concern, direction, directionClones, edit, entry, FILE, inbox, INBOX, laid, listing, locate, put, recordPath, REF, text, tip, worktree,
+import { command, concern, direction, directionClones, edit, entry, FILE, held, inbox, INBOX, laid, listing, locate, put, recordPath, REF, startProcesses, text, tip, worktree,
   type Clones } from "../../../helpers/store/projection/direction-clones.js";
 import { success } from "../../../helpers/store/suite-tools.js";
 
@@ -22,33 +20,11 @@ const refusedEdit = (text: string) => text.replace("`shared-inbox`", "shared-inb
 
 afterEach(() => { vi.unstubAllEnvs(); beginProjectionCommand(); });
 
-/** the Git processes of a command's start, as the arguments of each */
-async function startProcesses(checkout: string): Promise<string[]> {
-  const trace = join(checkout, "..", "start-trace.jsonl");
-  await writeFile(trace, "");
-  const store = createStore(createDefaultStorePorts({ checkoutRoot: checkout, exec: makeGitExec(checkout) }));
-  vi.stubEnv("GIT_TRACE2_EVENT", trace);
-  try { expect(await startProjection({ store, checkout })).toMatchObject({ kind: "ready", applied: "none" }); }
-  finally { vi.unstubAllEnvs(); }
-  await endProjection({ store, checkout });
-  const events = (await readFile(trace, "utf8")).trim().split("\n").map(line => JSON.parse(line) as { event: string; argv?: string[] });
-  return events.filter(({ event }) => event === "start").map(({ argv }) => argv?.join(" ") ?? "").sort();
-}
-
 /** the file reads as the store does, and the checkout knows that it does */
 async function expectRight(checkout: string, word: string): Promise<void> {
   expect(await text(checkout)).toContain(`### ${word}\n`);
   expect(await laid(checkout)).toEqual({ format: 1, tips: { "project-vector/direction": await tip(checkout) } });
   expect(await entry(checkout)).toMatchObject({ kind: "record", pending: false, refused: null, copies: [] });
-}
-
-/**
- * everything about the document that a checkout holds, to compare before and after a command. it leaves out the index's
- * own look at the file, which any write of the index takes again where the file is as new as the index.
- */
-async function held(checkout: string) {
-  const { mtimeNs, ino } = await stat(join(checkout, FILE), { bigint: true });
-  return { text: await text(checkout), record: await laid(checkout), entry: { ...await entry(checkout), stat: null }, mtimeNs, ino };
 }
 
 describe("a checkout's own command", () => {

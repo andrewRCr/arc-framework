@@ -85,5 +85,5 @@ describe.each(withRef)("a record of the %s family", family => {
 });
 
 it("walks the files that a checkout lays outside any work item", () => {
-  expect(withRef.flatMap(laidKinds)).toEqual(expect.arrayContaining(["project-inbox/inbox", "project-vector/direction", "personal/inbox"]));
+  expect(withRef.flatMap(laidKinds)).toEqual(expect.arrayContaining(["project-inbox/inbox", "project-vector/direction", "personal/inbox", "user-vector/direction"]));
 });

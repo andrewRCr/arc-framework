@@ -89,15 +89,15 @@ const changed = DOCUMENT.replace("A must-have.", "Everyone asks for it.");
 
 describe("an older build", () => {
   it("has none of the kinds that this build marks as standing outside the state token, and every other one", async () => {
-    expect(ADDED_KINDS).toEqual(["project-vector/direction", "project-vector/conflict-record"]);
+    expect([...ADDED_KINDS].sort()).toEqual(["project-vector/conflict-record", "project-vector/direction", "user-vector/conflict-record", "user-vector/direction"]);
     const kinds = await loadOlder(async () => {
       const { KIND_REGISTRY, FAMILY_REGISTRY } = await import("../../../../src/lib/store/registry.js"), { RemovalRecordSchema } = await import("../../../../src/lib/store/removal-record.js");
       const { DOCUMENT_KINDS } = await import("../../../../src/lib/store/documents.js");
       const accepts = (list: RecordReference) => RemovalRecordSchema.safeParse(removalRecord(list, "bbbbbbbb")).success;
-      return { registered: Object.keys(KIND_REGISTRY), documents: DOCUMENT_KINDS, family: FAMILY_REGISTRY["project-vector"], accepts: [accepts(inbox), accepts(direction)] };
+      return { registered: Object.keys(KIND_REGISTRY), documents: DOCUMENT_KINDS, families: [FAMILY_REGISTRY["project-vector"], FAMILY_REGISTRY["user-vector"]], accepts: [accepts(inbox), accepts(direction)] };
     });
-    expect(kinds).toMatchObject({ documents: [], family: { ref: null, reserved: true }, accepts: [true, false] });
-    expect(kinds.family).not.toHaveProperty("outsideToken");
+    expect(kinds).toMatchObject({ documents: [], families: [{ ref: null, reserved: true }, { ref: null, reserved: true }], accepts: [true, false] });
+    for (const family of kinds.families) expect(family).not.toHaveProperty("outsideToken");
     expect(kinds.registered).toEqual(Object.keys(KIND_REGISTRY).filter(kind => !(ADDED_KINDS as readonly string[]).includes(kind)));
   });
 

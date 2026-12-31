@@ -1,14 +1,14 @@
 /** resolve a conflict address without hiding same-name generations or incomplete evidence */
 import type { Store } from "../store/contract.js";
-import { readStoreConflictFamily, type ConflictKind, type StoreConflictsView } from "./store-conflicts.js";
+import { isPersonsConflict, readStoreConflictFamily, type ConflictKind, type StoreConflictsView } from "./store-conflicts.js";
 import { parseConflictToken } from "./conflict-token.js";
 import type { StatusViewResult } from "./store-view-result.js";
 /** read every in-scope holder matching the address's human coordinates */
 export async function readStoreConflictToken(options: { store: Store; identity: string | null; token: string }): Promise<StatusViewResult<StoreConflictsView>> {
   const reference = parseConflictToken(options.token);
   if (reference === null) return unknownToken(options.token);
-  if (options.identity === null && (reference.kind === "personal/conflict-record" || reference.kind === "claims/conflict-record")) {
-    return { status: "refused", refusal: { code: "unsupported", condition: "Personal and claims conflict tokens require a resolved identity.",
+  if (options.identity === null && isPersonsConflict(reference.kind)) {
+    return { status: "refused", refusal: { code: "unsupported", condition: "A conflict in a person's own records can't be opened without a resolved identity.",
       remedy: { text: "Run git config arc.identity <name>, then retry the conflict token." } } };
   }
   const family = await readStoreConflictFamily({ store: options.store, identity: options.identity, kind: reference.kind as ConflictKind });

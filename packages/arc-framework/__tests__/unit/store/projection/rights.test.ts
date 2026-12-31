@@ -54,9 +54,10 @@ it("lets an Errand's durable owner edit its description from another checkout", 
     checkout: "another-checkout" })).toMatchObject({ status: "ok", result: { kind: "editable" } });
 });
 
-it.each(["test-user", "another-person"])("grants personal working-memory edits only to that identity (%s)", async identity => {
+it.each((["personal/working-memory", "user-vector/direction"] as const).flatMap(kind => ["test-user", "another-person"].map(identity => ({ kind, identity }))))(
+  "grants edits of $kind to its owner alone ($identity)", async ({ kind, identity }) => {
   const h = createReferenceFixture();
-  const reference = h.reference("personal/working-memory");
+  const reference = h.reference(kind);
   expect(await readProjectionEditRights({ store: h.store, reference, identity: SlugSchema.parse(identity), checkout: "any-checkout" }))
     .toMatchObject({ status: "ok", result: identity === "test-user" ? { kind: "editable" }
       : { kind: "protected", reason: "identity", owner: "test-user", reference } });

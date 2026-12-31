@@ -82,7 +82,7 @@ function projectAddress(address: ArcLayoutAddress): string {
     case "inbox":
       return projectInbox(address);
     case "direction":
-      return ".arc/backlog/DIRECTION.PROJECT.md";
+      return address.scope.kind === "project" ? ".arc/backlog/DIRECTION.PROJECT.md" : `.arc/user/${address.scope.identity}/DIRECTION.USER.md`;
     case "arc-root":
       return ".arc";
     case "work-unit-export":

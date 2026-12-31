@@ -15,13 +15,13 @@ describe.each(["default", "separate"] as const)("ref maintenance (%s)", (layout)
   }
   it("measures only the person's and project's permanent refs", async () => {
     const f = await fixture();
-    for (const kind of ["personal/document", "claims/groom", "project-inbox/inbox", "project-registry/identity", "project-vector/direction", "work-item/meta"] as const) {
+    for (const kind of ["personal/document", "claims/groom", "project-inbox/inbox", "project-registry/identity", "project-vector/direction", "user-vector/direction", "work-item/meta"] as const) {
       await seed(f, f.reference(kind));
     }
     f.identity("other");
     await seed(f, RecordReferenceSchema.parse({ ...f.reference("personal/document"), owner: { type: "person", name: "other" } }));
     f.identity("test-user");
-    const refs = ["refs/arc/user/test-user/personal", "refs/arc/user/test-user/claims", "refs/arc/project/inbox", "refs/arc/project/registry", "refs/arc/project/direction"];
+    const refs = ["refs/arc/user/test-user/personal", "refs/arc/user/test-user/claims", "refs/arc/user/test-user/direction", "refs/arc/project/inbox", "refs/arc/project/registry", "refs/arc/project/direction"];
     const result = success(await f.store.maintain());
     expect(result.measurements?.map(({ ref }) => ref).sort()).toEqual([...refs].sort());
     for (const ref of refs) {

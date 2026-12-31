@@ -31,14 +31,14 @@ it.each(["absent", "complete", "invalid"] as const)("refuses an unknown token af
     remedy: { text: expect.stringContaining("arc status --conflicts") } } });
 });
 
-it.each(["personal", "claims"])("refuses a %s token without identity before listing any records", async family => {
+it.each(["personal", "claims", "user-vector"])("refuses a %s token without identity before listing any records", async family => {
   const f = createReferenceFixture(); f.identity(undefined);
   f.store.list = async () => { throw new Error("Identityless personal token attempted a listing"); };
   const result = await readStoreConflictToken({ store: f.store, identity: null, token: `${family}/person/alice/key` });
   expect(result).toMatchObject({ status: "refused", refusal: { remedy: { text: expect.stringContaining("git config arc.identity <name>") } } });
 });
 
-it.each(["personal", "claims"])("keeps the resolved person as the %s token scope", async family => {
+it.each(["personal", "claims", "user-vector"])("keeps the resolved person as the %s token scope", async family => {
   const f = createReferenceFixture(); f.identity("alice");
   for (const name of ["alice", "bob"]) await seedStatusConflict(f, RecordReferenceSchema.parse({ kind: `${family}/conflict-record`, owner: { type: "person", name }, key: "shared" }));
   const mine = await readStoreConflictToken({ store: f.store, identity: "alice", token: `${family}/person/alice/shared` });

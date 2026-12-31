@@ -35,7 +35,7 @@ describe("a list that is filling up", () => {
   it("goes by the name a command takes for it, which is the UID where a design unit shares the name of a list", () => {
     const inbound = recordReferences["work-item/inbound"];
     expect(filling(landed(personal, full), landed(project, full), landed(inbound(unit("target")), full)).map(({ list }) => list)).toEqual(["personal", "project", "target"]);
-    expect(["personal", "project", "project-direction"].flatMap(name => filling(landed(inbound(unit(name)), full))).map(({ list }) => list)).toEqual([uid, uid, uid]);
+    expect(["personal", "project", "project-direction", "personal-direction"].flatMap(name => filling(landed(inbound(unit(name)), full))).map(({ list }) => list)).toEqual([uid, uid, uid, uid]);
   });
 
   it("is judged by the last of several writes to it", () => {

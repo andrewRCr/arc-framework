@@ -8,7 +8,7 @@ import type { Slug } from "../../kernel/index.js";
 import { KIND_SHAPES, familyOf, type FamilyId, type KindId } from "../catalog.js";
 import { DOCUMENT_KINDS, type DocumentTips } from "../documents.js";
 import { RecordReferenceSchema, type RecordReference } from "../identity.js";
-import { projectDocumentPath } from "../target-classification.js";
+import { personalDocumentPath, projectDocumentPath } from "../target-classification.js";
 import type { ProjectionIndex, RecordEntry } from "./index-schema.js";
 import type { ProjectionLocation } from "./location.js";
 import type { ProjectionSource } from "./record-source.js";
@@ -19,16 +19,20 @@ import { holdsCurrentRecord } from "./refresh-rebuild.js";
 export const LAID_DOCUMENTS_FILE = "direction";
 /** the tip that each document's file reflects. a kind this build does not know is one a newer build laid, and is kept. */
 const LaidDocumentsSchema = z.strictObject({ format: z.literal(1), tips: z.record(z.string(), z.string().min(1)) });
-type LaidTips = z.infer<typeof LaidDocumentsSchema>["tips"];
+type LaidTips = Readonly<z.infer<typeof LaidDocumentsSchema>["tips"]>;
 
 /** whether a record belongs to a document that only its checkout's own command lays */
 export function isStandingDocument(reference: RecordReference): boolean {
   return DOCUMENT_KINDS.includes(reference.kind);
 }
 
-/** whether a path is where such a document's file stands */
-export function isStandingDocumentPath(path: string): boolean {
-  return DOCUMENT_KINDS.some(kind => projectDocumentPath(kind) === path);
+/** whether a path is where such a document's file stands in a checkout of the person's */
+export function isStandingDocumentPath(path: string, identity: Slug): boolean {
+  return DOCUMENT_KINDS.some(kind => standingDocumentPath(kind, identity) === path);
+}
+
+function standingDocumentPath(kind: KindId, identity: Slug): string | null {
+  return projectDocumentPath(kind) ?? personalDocumentPath(kind, identity);
 }
 
 /**
@@ -39,13 +43,15 @@ export class StandingDocuments {
   private laid: LaidTips;
 
   private constructor(private readonly location: ProjectionLocation, private readonly identity: Slug,
-    private readonly tips: DocumentTips, private readonly recorded: LaidTips) {
+    /** the tip of each document that this checkout lays: the project's, and those of the person who uses it */
+    private readonly tips: LaidTips, private readonly recorded: LaidTips) {
     this.laid = recorded;
   }
 
   /** read what the checkout's files reflect. a missing or unreadable file means that every document is laid again. */
   static async read(location: ProjectionLocation, identity: Slug, tips: DocumentTips): Promise<StandingDocuments> {
-    return new StandingDocuments(location, identity, tips, await readLaidTips(location));
+    const own = tips.filter(({ kind, owner }) => KIND_SHAPES[kind].owner !== "person" || owner === identity);
+    return new StandingDocuments(location, identity, Object.fromEntries(own.map(({ kind, tip }) => [kind, tip])), await readLaidTips(location));
   }
 
   /** the documents whose file is not known to be right: one that moved, one that is gone, and one the index has no entry for */
@@ -81,7 +87,7 @@ export class StandingDocuments {
   }
 
   private entry(index: ProjectionIndex, kind: KindId): RecordEntry | undefined {
-    const path = projectDocumentPath(kind), entry = path === null ? undefined : index.entries[path];
+    const path = standingDocumentPath(kind, this.identity), entry = path === null ? undefined : index.entries[path];
     return entry?.kind === "record" ? entry : undefined;
   }
 

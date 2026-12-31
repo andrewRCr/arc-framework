@@ -25,7 +25,7 @@ export async function readProjectionInventory(source: ProjectionSource, identity
   const results = await Promise.allSettled([...tokenFamilies, ...options.documents ?? []].map(async family => ({ family,
     listing: await source.list({ family, ...(FAMILY_REGISTRY[family].outsideToken ? {} : { asOf: version }),
       ...(family === "work-item" && options.includeCompleted === false ? { filter: { locations: ["active", "planned", "provisional"] as const } } : {}),
-      ...(family === "personal" ? { owner: OwnerIdentitySchema.parse({ type: "person", name: identity }) } : {}) }) })));
+      ...(FAMILY_REGISTRY[family].scope === "identity" ? { owner: OwnerIdentitySchema.parse({ type: "person", name: identity }) } : {}) }) })));
   const listings = new Map<FamilyId, StoreResult<ListingOutcome>>();
   const records: StoreRecord[] = [], diagnostics: RefusedMark[] = [];
   for (const result of results) {

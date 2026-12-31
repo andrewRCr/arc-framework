@@ -1,9 +1,9 @@
-/** real clones that hold a project's direction document, each run by its own commands, and a look at what each one's file,
- * index and record of what it laid say */
+/** real clones that hold a project's direction document and a person's own, each run by its own commands, and a look at what
+ * each one's files, index and record of what it laid say */
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import type { Store } from "../../../../src/lib/store/contract.js";
 import { createStore } from "../../../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../../../src/lib/store/default-ports.js";
@@ -24,6 +24,10 @@ export const REF = "refs/arc/project/direction", FILE = ".arc/backlog/DIRECTION.
 const project = OwnerIdentitySchema.parse({ type: "project", name: "project" });
 /** the two lists that the project owns */
 export const direction = recordReferences["project-vector/direction"](project), inbox = recordReferences["project-inbox/inbox"](project);
+/** a person's own document, by the name of its owner */
+export const directionOf = (name: string): RecordReference => recordReferences["user-vector/direction"](OwnerIdentitySchema.parse({ type: "person", name }));
+/** the own document of the person in both clones, with its ref and its file */
+export const own = directionOf("andrew"), OWN_REF = "refs/arc/user/andrew/direction", OWN_FILE = ".arc/user/andrew/DIRECTION.USER.md";
 
 /** a document with one outcome and one entry, whose title is the word */
 export const listing = (word: string): string => `## Ready by spring\n\n- _Id:_ \`aaaaaaaa\`\n\n### ${word}\n\n- _Work:_ \`shared-inbox\`\n- _Id:_ \`bbbbbbbb\`\n`;
@@ -75,8 +79,8 @@ export async function worktree(clone: string): Promise<string> {
   return checkout;
 }
 
-/** the commit that the document's ref names */
-export const tip = async (checkout: string): Promise<string> => (await makeGitExec(checkout)("git", ["for-each-ref", "--format=%(objectname)", REF])).stdout.trim();
+/** the commit that a document's ref names */
+export const tip = async (checkout: string, ref = REF): Promise<string> => (await makeGitExec(checkout)("git", ["for-each-ref", "--format=%(objectname)", ref])).stdout.trim();
 /** where a checkout keeps what it knows about its files */
 export const locate = (checkout: string) => locateProjection(checkout, createDefaultStorePorts({ checkoutRoot: checkout, exec: makeGitExec(checkout) }));
 /** the file in which a checkout keeps the documents it laid */
@@ -85,11 +89,35 @@ export const recordPath = async (checkout: string): Promise<string> => join((awa
 export const text = async (checkout: string, path = FILE): Promise<string | null> => readFile(join(checkout, path), "utf8").catch(() => null);
 /** the documents that a checkout says it laid */
 export const laid = async (checkout: string) => JSON.parse(await readFile(await recordPath(checkout), "utf8").catch(() => "null")) as { tips: Record<string, string> } | null;
-/** change the file by hand */
-export const edit = async (checkout: string, change: (text: string) => string): Promise<void> => { await writeFile(join(checkout, FILE), change(await text(checkout) ?? "")); };
-/** the document's entry in a checkout's index */
-export async function entry(checkout: string) {
+/** change a document's file by hand */
+export const edit = async (checkout: string, change: (text: string) => string, path = FILE): Promise<void> => { await writeFile(join(checkout, path), change(await text(checkout, path) ?? "")); };
+/** a document's entry in a checkout's index */
+export async function entry(checkout: string, path = FILE) {
   const disk = await readProjectionIndex(await locate(checkout), true, { groups: "all" });
   if (disk.kind !== "index") throw new Error("Expected a usable index");
-  return disk.index.entries[FILE];
+  return disk.index.entries[path];
+}
+
+/**
+ * everything about a document that a checkout holds, to compare before and after a command. it leaves out the index's
+ * own look at the file, which any write of the index takes again where the file is as new as the index.
+ */
+export async function held(checkout: string, path = FILE) {
+  const { mtimeNs, ino } = await stat(join(checkout, path), { bigint: true });
+  return { text: await text(checkout, path), record: await laid(checkout), entry: { ...await entry(checkout, path), stat: null }, mtimeNs, ino };
+}
+
+/** the Git processes of a command's start, as the arguments of each
+ * @param outcome - what the start is held to
+ */
+export async function startProcesses(checkout: string, outcome: object = { kind: "ready", applied: "none" }): Promise<string[]> {
+  const trace = join(checkout, "..", "start-trace.jsonl");
+  await writeFile(trace, "");
+  const store = createStore(createDefaultStorePorts({ checkoutRoot: checkout, exec: makeGitExec(checkout) }));
+  vi.stubEnv("GIT_TRACE2_EVENT", trace);
+  try { expect(await startProjection({ store, checkout })).toMatchObject(outcome); }
+  finally { vi.unstubAllEnvs(); }
+  await endProjection({ store, checkout });
+  const events = (await readFile(trace, "utf8")).trim().split("\n").map(line => JSON.parse(line) as { event: string; argv?: string[] });
+  return events.filter(({ event }) => event === "start").map(({ argv }) => argv?.join(" ") ?? "").sort();
 }

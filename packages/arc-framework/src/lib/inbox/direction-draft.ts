@@ -8,12 +8,18 @@ import type { EntryVerdict } from "./left-entry.js";
 import { refuseHidden } from "./list-readback.js";
 import type { ResolvedDirection } from "./lists.js";
 
-/** what a document starts with when a command writes its first item */
-const FIRST_TEXT = `# Direction: the project's order
+/** what each document starts with when a command writes its first item */
+const FIRST_TEXTS: Readonly<Record<ResolvedDirection["kind"], string>> = {
+  "project-vector/direction": `# Direction: the project's order
 
 _What this project wants, in order, each with the reason for its place. ARC shows where the work stands, so don't write
 that here._
-`;
+`,
+  "user-vector/direction": `# Direction: my order
+
+_Once ARC publishes this, anyone who can read the place it publishes to can read it, earlier versions included._
+`,
+};
 
 /** a document as a request is changing it. each change gives a new draft, so one that would not read back is dropped whole. */
 export interface DirectionDraft {
@@ -31,7 +37,7 @@ export interface DirectionDraft {
  * @param list - the document, whose items were found to have an ID each
  */
 export function openDraft(list: ResolvedDirection): DirectionDraft {
-  const content = list.saved?.content ?? "", source = readOutcomeDocument(content.trim() === "" ? FIRST_TEXT : content, ENTRY_CONFIGS[list.kind]);
+  const content = list.saved?.content ?? "", source = readOutcomeDocument(content.trim() === "" ? FIRST_TEXTS[list.kind] : content, ENTRY_CONFIGS[list.kind]);
   const items = [...source.items.values()].map(({ entry }) => ({ id: entry.id ?? "", bytes: entry.bytes, group: groupOfItem(entry) }));
   const order = new Map([TOP, OUTCOMES, LAST, ...items.map(({ group }) => group)].map(group => [group, items.filter(item => item.group === group).map(({ id }) => id)]));
   return { list, source, order, texts: new Map(items.map(({ id, bytes }) => [id, bytes])), moved: new Set() };

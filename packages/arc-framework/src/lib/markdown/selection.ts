@@ -11,10 +11,9 @@ import { SlugSchema } from "../kernel/index.js";
 import { resolveArcPath } from "../layout/index.js";
 import { isMarkdownPathExcluded, validateMarkdownPath } from "./authority.js";
 
-/** the personal inbox's laid file name, which the selection excludes */
-const PERSONAL_INBOX_FILE = basename(resolveArcPath({
-  kind: "inbox", scope: { kind: "identity", identity: SlugSchema.parse("person") },
-}));
+const PERSON = { kind: "identity", identity: SlugSchema.parse("person") } as const;
+/** the names of a person's laid inbox and direction document, which the selection excludes */
+const PERSONAL_INBOX_FILE = basename(resolveArcPath({ kind: "inbox", scope: PERSON })), PERSONAL_DIRECTION_FILE = basename(resolveArcPath({ kind: "direction", scope: PERSON }));
 
 /** canonical Markdown patterns, which lint entry points pass explicitly */
 export const MARKDOWN_PATH_GLOBS = ["**/*.md"] as const;
@@ -30,6 +29,7 @@ export const MARKDOWN_SELECTION = {
     ".arc/user/**/WORKING-MEMORY.md",
     ".arc/user/**/USER-INBOX.md",
     `.arc/user/**/${PERSONAL_INBOX_FILE}`,
+    `.arc/user/**/${PERSONAL_DIRECTION_FILE}`,
     ".arc/**/temp-*.md",
     "arc/**",
   ],

@@ -1,5 +1,6 @@
 /** Acquire open conflict records while retaining family-listing completeness. */
 import { KIND_SHAPES, familyOf, type KindId } from "../store/catalog.js";
+import { FAMILY_REGISTRY } from "../store/registry.js";
 import { OwnerIdentitySchema } from "../store/identity.js";
 import { ConflictRecordSchema } from "../store/conflict.js";
 import { formatConflictToken } from "./conflict-token.js";
@@ -13,13 +14,16 @@ export interface StoreConflictsView { conflicts: StatusConflictRecord[]; warning
 /** Registered conflict-bearing roles; reserved families contribute no invented kinds. */
 export type ConflictKind = Extract<KindId, `${string}/conflict-record`>;
 const conflictKinds = (Object.keys(KIND_SHAPES) as KindId[]).filter((kind): kind is ConflictKind => kind.endsWith("/conflict-record"));
+/** Whether a conflict stands among one person's own records, which are read for a resolved identity alone. */
+export function isPersonsConflict(kind: KindId): boolean { return FAMILY_REGISTRY[familyOf(kind)].scope === "identity"; }
+const personsFamilies = conflictKinds.filter(isPersonsConflict).map(familyOf).join(", ").replace(/, (?=[^,]*$)/u, " and ");
 
 /** List each conflict kind using the invocation's personal identity scope. */
 export async function readStoreConflicts(options: { store: Store; identity: string | null }): Promise<StatusViewResult<StoreConflictsView>> {
   const view: StoreConflictsView = { conflicts: [], warnings: [], incomplete: false };
-  if (options.identity === null) view.warnings.push("The personal and claims conflict families were not read without an identity. Run git config arc.identity <name> and retry arc status --conflicts.");
+  if (options.identity === null) view.warnings.push(`The ${personsFamilies} conflict families were not read without an identity. Run git config arc.identity <name> and retry arc status --conflicts.`);
   for (const kind of conflictKinds) {
-    if (options.identity === null && (kind === "personal/conflict-record" || kind === "claims/conflict-record")) continue;
+    if (options.identity === null && isPersonsConflict(kind)) continue;
     const family = await readStoreConflictFamily({ ...options, kind });
     if (family.status === "refused") return family;
     view.conflicts.push(...family.result.conflicts);
@@ -31,8 +35,8 @@ export async function readStoreConflicts(options: { store: Store; identity: stri
 
 /** Read one family's conflict kind without binding name-only work-item owners. */
 export async function readStoreConflictFamily(options: { store: Store; identity: string | null; kind: ConflictKind }): Promise<StatusViewResult<StoreConflictsView>> {
-  const { kind } = options, family = familyOf(kind), scoped = family === "personal" || family === "claims";
-  const listing = await options.store.list({ family, kind, ...(scoped && options.identity !== null
+  const { kind } = options, family = familyOf(kind);
+  const listing = await options.store.list({ family, kind, ...(isPersonsConflict(kind) && options.identity !== null
     ? { owner: OwnerIdentitySchema.parse({ type: "person", name: options.identity }) } : {}) });
   if (listing.status === "refused") return listing;
   if (listing.result.status === "unreadable") return { status: "refused", refusal: { code: "listing-unreadable",

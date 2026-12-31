@@ -53,14 +53,15 @@ describe("worktree Markdown lint", () => {
       ".arc/user/andrew/nested/working-memory.md", ".arc/active/current/NODE_MODULES/page.md"];
     const excluded = [".arc/.hidden/temp-probe.md", ".arc/user/andrew/.hidden/WORKING-MEMORY.md",
       ".arc/active/.venv-test/page.md", ".arc/user/andrew/USER-INBOX.md", ".arc/user/andrew/INBOX.USER.md",
-      ".arc/user/andrew/nested/USER-INBOX.md", ".arc/user/andrew/nested/INBOX.USER.md"];
+      ".arc/user/andrew/nested/USER-INBOX.md", ".arc/user/andrew/nested/INBOX.USER.md",
+      ".arc/user/andrew/DIRECTION.USER.md", ".arc/user/andrew/nested/DIRECTION.USER.md"];
     const paths = await selectMarkdownlintPaths(root, [...included, ...excluded], createRawGitExec(root));
     expect([...paths].sort()).toEqual(included.sort());
   });
 
-  it("uses the root markdownlint configuration to ignore both personal inbox spellings", async () => {
+  it("uses the root markdownlint configuration to ignore a person's inbox under both names, and their direction document", async () => {
     await write(".markdownlint-cli2.jsonc", await readFile(join(repository, ".markdownlint-cli2.jsonc"), "utf8"));
-    const inboxes = [".arc/user/alice/USER-INBOX.md", ".arc/user/alice/INBOX.USER.md"];
+    const inboxes = [".arc/user/alice/USER-INBOX.md", ".arc/user/alice/INBOX.USER.md", ".arc/user/alice/DIRECTION.USER.md"];
     const notes = ".arc/user/alice/design/SESSION-NOTES.md";
     for (const path of [...inboxes, notes]) await write(path, "# Probe\n\nTrailing whitespace. \n");
     const result = await execa(process.execPath, [join(repository, "node_modules/markdownlint-cli2/markdownlint-cli2-bin.mjs"), "**/*.md"], {

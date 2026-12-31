@@ -123,7 +123,7 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
   const selected = selection.files;
   // A link is reported, never recorded: only walked files can be unknown files.
   if (input.index === null) index = await recordUnknownFiles(root, index, walked.files.filter(path => input.documents !== undefined
-    || !isStandingDocumentPath(path)), desired.files, whole);
+    || !isStandingDocumentPath(path, root.identity)), desired.files, whole);
   const files: SwapFile[] = [];
   const reference = await readReference(root.checkout);
   if (input.onlyDeleted) await reportUnknownArchivedFiles(root, index, walked.files, desired.files, reference);

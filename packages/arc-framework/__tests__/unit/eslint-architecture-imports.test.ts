@@ -158,6 +158,8 @@ describe("surface name ratchet", () => {
     ['const kind = "ATOMIC-INBOX";', "ATOMIC-INBOX"],
     ['const inbox = "INBOX.USER.md";', "INBOX.USER"],
     ['const kind = "INBOX.PROJECT";', "INBOX.PROJECT"],
+    ['const order = "DIRECTION.USER.md";', "DIRECTION.USER"],
+    ['const order = "DIRECTION.PROJECT.md";', "DIRECTION.PROJECT"],
     ['throw new Error("ROADMAP drifted");', "ROADMAP"],
     ['type Surface = "STATUS.USER";', "STATUS.USER"],
     ["const path = `${root}/.arc/active/${name}`;", ".arc/active/"],

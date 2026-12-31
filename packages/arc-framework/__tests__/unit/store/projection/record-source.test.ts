@@ -18,7 +18,7 @@ it("keeps an observed record for one round and accepts writable and read-only st
 
 it("answers the version from the read of it with the documents, so a round asks the store once and has one state", async () => {
   const h = createReferenceFixture(), first = success(await h.store.version()), asked: string[] = [];
-  const documents = { "project-vector/direction": "0123456789abcdef0123456789abcdef01234567" };
+  const documents = [{ kind: "project-vector/direction" as const, owner: "project", tip: "0123456789abcdef0123456789abcdef01234567" }];
   const source: ProjectionSource = { read: input => h.store.read(input), list: input => h.store.list(input), changes: input => h.store.changes(input),
     version: () => { asked.push("version"); return h.store.version(); },
     versionWithDocuments: async () => { asked.push("with documents"); return { status: "ok", result: { version: first, documents } }; } };

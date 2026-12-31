@@ -21,6 +21,7 @@ export const ENTRY_CONFIGS = {
   "personal/errand-queue": { shape: "heading", sections: ["Queue"], managedFields: ["Inbox", "Rank"] },
   "work-item/autonomy-log": { shape: "heading", sections: ["Log"], managedFields: [] },
   "project-vector/direction": DIRECTION_CONFIG,
+  "user-vector/direction": DIRECTION_CONFIG,
 } as const satisfies Record<string, EntryListConfig>;
 /** a kind with a declared entry grammar */
 export type EntryListKind = keyof typeof ENTRY_CONFIGS;

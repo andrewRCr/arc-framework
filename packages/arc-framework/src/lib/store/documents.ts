@@ -9,8 +9,11 @@ import { FAMILY_REGISTRY } from "./registry.js";
 export const DOCUMENT_KINDS: readonly KindId[] = (Object.keys(KIND_SHAPES) as KindId[])
   .filter(kind => FAMILY_REGISTRY[familyOf(kind)].outsideToken === true && KIND_SHAPES[kind].key === null);
 
-/** the tip of the ref that holds each document, by the document's kind. one that was never stored has none */
-export type DocumentTips = Readonly<Partial<Record<KindId, string>>>;
+/** the tip of a ref that holds a document, with the name of its owner, who is the project or one person */
+export interface DocumentTip { readonly kind: KindId; readonly owner: string; readonly tip: string }
+/** every document that the store holds, each person's among them, so that a listing asks for no identity. one that was never
+ * stored has no tip */
+export type DocumentTips = readonly DocumentTip[];
 
 /** the state token with the documents it leaves out, all from one listing of the store's refs */
 export interface VersionWithDocuments { readonly version: StateVersion; readonly documents: DocumentTips }

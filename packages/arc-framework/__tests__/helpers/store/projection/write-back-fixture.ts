@@ -35,7 +35,7 @@ import type { Store } from "../../../../src/lib/store/contract.js";
 import { META_REGISTRATION } from "../../../../src/lib/store/kinds/meta/registration.js";
 import { type RecordReference, RecordReferenceSchema } from "../../../../src/lib/store/identity.js";
 import { companionStoredName } from "../../../../src/lib/store/companion-name.js";
-import { projectDocumentPath } from "../../../../src/lib/store/target-classification.js";
+import { personalDocumentPath, projectDocumentPath } from "../../../../src/lib/store/target-classification.js";
 
 /** Seed a store record and its projected copy; callers dispose of the checkout when finished. */
 export async function createWriteBackFixture(input: { kind?: KindId; path?: string; content?: string; fixture?: ConformanceFixture; identity?: string } = {}) {
@@ -154,10 +154,8 @@ export function writeBackFixturePath(reference: RecordReference): string {
   }
   if (kind === "work-item/description") return `.arc/active/in-flight/errands/${name}/errand-${name}.md`;
   if (kind === "personal/document") return `.arc/user/${name}/${String(reference.key)}`;
-  if (kind === "personal/inbox") return `.arc/user/${name}/INBOX.USER.md`;
-  if (kind === "personal/working-memory") return `.arc/user/${name}/WORKING-MEMORY.md`;
   if (kind === "cohort/document") return `.arc/backlog/planned/${name}/cohort-${name}.md`;
-  const document = projectDocumentPath(kind);
+  const document = projectDocumentPath(kind) ?? personalDocumentPath(kind, SlugSchema.parse(name));
   if (document !== null) return document;
   throw new Error(`No projected fixture path for ${kind}`);
 }

@@ -447,16 +447,18 @@ the plan reached is left unresolved and every arrival, each record it lays at a 
 that record, is installed and confirmed or withheld on that record's own basis. `held-refresh.ts` refreshes a root under
 a lease another checkout's command holds, leaving publication to that command.
 
-`standing-documents.ts` holds the rule for a document that no state token covers, the project's direction document. A
-change to one leaves the token as it was, so each checkout keeps a file of its own, `direction` beside the index, that
-says which tip of the document's ref its file reflects. The read of the version returns the current tips from the same
-listing (`versionWithDocuments`), and a command that brings its own checkout up to date compares the two: at its start,
-after a write or a sync of its own, and before a refresh ends early because the version has not moved. A document that
-moved, that the index has no entry for, or whose ref is gone is owed: the refresh reads it as it stands and lays or
-removes its file, keeping an edit that is not stored. The `direction` file is written after the index, and a document the
-pass left behind keeps its old tip there, so a stop between the two or a missing file only lays the same again. A refresh
-that another checkout's command runs, the first lay of a worktree among them, is given no tips. It leaves the document's
-file, its index entry and the `direction` file alone, and the checkout's own next command brings them up to date.
+`standing-documents.ts` holds the rule for a document that no state token covers: the project's direction document and
+each person's own. A change to one leaves the token as it was, so each checkout keeps a file of its own, `direction`
+beside the index, that says which tip of each document's ref its file reflects. The read of the version returns the
+current tips from the same listing (`versionWithDocuments`), with the name of each document's owner, so it asks for no
+identity. The checkout lays the project's document and that of the person who uses it, each by itself. A command that
+brings its own checkout up to date compares the two: at its start, after a write or a sync of its own, and before a
+refresh ends early because the version has not moved. A document that moved, that the index has no entry for, or whose
+ref is gone is owed: the refresh reads it as it stands and lays or removes its file, keeping an edit that is not stored.
+The `direction` file is written after the index, and a document the pass left behind keeps its old tip there, so a stop
+between the two or a missing file only lays the same again. A refresh that another checkout's command runs, the first lay
+of a worktree among them, is given no tips. It leaves the document's file, its index entry and the `direction` file
+alone, and the checkout's own next command brings them up to date.
 
 `desired-paths.ts` places each visible record at the path the layout addresses commands use, binding lifecycle
 placement to the checkout's own and in-flight folders under its claim, view, and `layout.active`. A checkout's own item

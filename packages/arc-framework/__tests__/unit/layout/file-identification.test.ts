@@ -11,7 +11,7 @@ it.each([
   { kind: "work-unit-artifact", placement: { kind: "completed", quarter: "2026-q4", sequence: "03" }, slug: "demo", artifact: "tasks" },
   { kind: "candidate-record", slug: "demo" }, { kind: "integration-boundary-record", slug: "demo" }, { kind: "transition-record", origin: "former" },
   { kind: "editor-document", schema: "tasks" }, { kind: "inbox", scope: { kind: "project" } }, { kind: "inbox", scope: { kind: "identity", identity: "alice" } },
-  { kind: "direction", scope: { kind: "project" } },
+  { kind: "direction", scope: { kind: "project" } }, { kind: "direction", scope: { kind: "identity", identity: "alice" } },
   { kind: "user-document", identity: "alice", document: { kind: "working-memory" } }, { kind: "user-document", identity: "alice", document: { kind: "session-notes", workUnit: "demo" } },
   { kind: "project-document", document: "roadmap" }, { kind: "cohort-document", cohort: ["core"], placement: { kind: "planned" } },
   { kind: "cohort-document", cohort: ["core"], placement: { kind: "completed", quarter: "2026-q4", sequence: "03", closeout: "leaf" } },
@@ -27,6 +27,9 @@ it("classifies a work-unit meta and entry lists, and excludes directories and co
   expect(classifyStoreAddress(inbox)).toEqual({ kind: "personal/inbox", identity: "alice", entryList: true });
   const direction = identifyArcFileAddress(".arc/backlog/DIRECTION.PROJECT.md"); if (direction === null) throw new Error("Expected direction");
   expect(classifyStoreAddress(direction)).toEqual({ kind: "project-vector/direction", entryList: true });
+  const own = identifyArcFileAddress(".arc/user/alice/DIRECTION.USER.md"); if (own === null) throw new Error("Expected a person's direction");
+  expect(classifyStoreAddress(own)).toEqual({ kind: "user-vector/direction", identity: "alice", entryList: true });
+  expect(identifyArcFileAddress(".arc/user/alice/nested/DIRECTION.USER.md")).toBeNull();
   expect(identifyArcFileAddress(".arc/active")).toBeNull(); expect(identifyArcFileAddress("src/app.ts")).toBeNull();
 });
 

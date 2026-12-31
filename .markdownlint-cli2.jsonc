@@ -39,6 +39,7 @@
         ".arc/user/**/WORKING-MEMORY.md",
         ".arc/user/**/USER-INBOX.md",
         ".arc/user/**/INBOX.USER.md",
+        ".arc/user/**/DIRECTION.USER.md",
         ".arc/**/temp-*.md",
         "arc/**"
     ],

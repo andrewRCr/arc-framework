@@ -15,7 +15,8 @@ const paths: Partial<Record<KindId, string>> = {
   "work-item/companion": "extra-alpha.md", "work-item/description": "errand-alpha.md",
   "work-item/inbound": "inbound-alpha.md", "cohort/document": "cohort-alpha.md",
   "project-inbox/inbox": "ATOMIC-INBOX.md", "project-vector/direction": "DIRECTION.PROJECT.md",
-  "project-vector/conflict-record": "conflicts/event.json", "review/candidate": `review/candidate-${uid}.json`,
+  "project-vector/conflict-record": "conflicts/event.json", "user-vector/direction": "DIRECTION.USER.md.andrew",
+  "user-vector/conflict-record": "conflicts/event.json", "review/candidate": `review/candidate-${uid}.json`,
   "review/integration-boundary": `review/integration-boundary-${uid}.json`,
   "review/evidence": `review/evidence-event-${uid}.json`, "review/outcome": `review/outcome-event-${uid}.json`,
   "review/evidence-root-selection": `review/root-selection-event-${uid}.json`,
@@ -50,7 +51,8 @@ function expectedRef(kind: KindId): string {
     : family === "cohort" ? `refs/arc/cohort/${uid}`
       : family === "personal" || family === "claims" ? `refs/arc/user/andrew/${family}`
         : family === "project-inbox" ? "refs/arc/project/inbox"
-          : family === "project-vector" ? "refs/arc/project/direction" : "refs/arc/project/registry";
+          : family === "project-vector" ? "refs/arc/project/direction"
+            : family === "user-vector" ? "refs/arc/user/andrew/direction" : "refs/arc/project/registry";
 }
 
 describe("stored record homes", () => {
@@ -70,6 +72,8 @@ describe("stored record homes", () => {
     ["project-registry/identity", "", "metadata-registry.json", "state-registry/"],
     ["project-vector/direction", "", "metadata-direction.json", "state-direction/"],
     ["project-vector/conflict-record", "", "metadata-direction.json", "state-direction/"],
+    ["user-vector/direction", "", "metadata-direction-andrew.json", "state-direction-andrew/"],
+    ["user-vector/conflict-record", "", "metadata-direction-andrew.json", "state-direction-andrew/"],
     ["lineage/transition", "lineage/", "metadata-registry.json", "state-registry/"],
     ["personal/inbox", "andrew/", "andrew/metadata-andrew.json", "andrew/state-andrew/"],
     ["claims/groom", "", "metadata-claims-andrew.json", "state-claims-andrew/"],
