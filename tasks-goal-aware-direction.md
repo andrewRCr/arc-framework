@@ -745,12 +745,11 @@ the third. A run over this repository's own order then leaves nothing in it that
 - **Additional Context:** `strategy-adr-methodology.md`
 
     - `[ ]` **6.3.a "Keep direction as an authored order"**
-        - It records the decisions that the spec's § Decision records lists, together, with their alternatives, and
-          reads without the spec. Its number is taken when the file is written, after a fetch.
+        - ADR-059. It reads `Proposed` until the change is ready to merge, and `Accepted` with the day from then on.
 
     - `[ ]` **6.3.b The principle it departs from**
-        - Principle 7 of `strategy-storage-evolution.md` gains the case of a list whose order is its positions, and
-          points to the record.
+        - Principle 7 says that a list which people reorder by moving text in its file stores no rank, and points to
+          ADR-059.
 
     - `[ ]` **6.3.c The storage-coupling register**
         - `cohort-state-storage.md` gains the five rows that the spec names. The older row about these two documents
