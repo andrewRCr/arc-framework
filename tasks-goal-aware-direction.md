@@ -123,14 +123,12 @@ random-merge test passes, and every other entry list merges byte for byte as it 
 - _Goal:_ Two moves, one in each copy, both hold when the only unmoved item between them is one that one copy removed
   and the other's edit kept. This carries A1 into the merge that 1.4 built.
 
-    - `itemsNeitherMoved` fixes such an item by the second step's new rule, and `gapsOfPlaced` places what lands beside
-      a fixed item its copy lacks by the third step's.
-    - Build `test-first` (one behavior at a time):
-        - The named case: one copy removes an entry and moves the one before it, the other edits the removed entry and
-          moves the one after it. Both moves hold, either way round.
-        - An added item beside the place of a fixed item that its copy lacks goes before it.
-        - The plain version of the rules in the unit test gains both, and agrees on every small merge.
-        - The random merges hold the promise in this case too, and enough of them meet it to fail without the rules.
+    - In `item-order.ts`, `withThoseOneCopyHolds` fixes such an item where the copy that holds it left it in its place,
+      and `pastLacked` puts what lands beside a removed one on the side that it stood on before.
+    - The third step says one thing more than A1 first did: nothing goes ahead of an item that stands before it in its
+      own copy. Without that, a copy that alone moved anything could lose its own order beside an entry that it removed.
+    - The random merges now make copies around such an item, which changes drawn one by one almost never did. Their check
+      that one copy's items stand together counts an item that holds still this way as the end of a gap.
 
 ## **Phase 2:** The project document in the store
 
