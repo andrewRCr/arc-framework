@@ -835,7 +835,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - The causes were read twice. The first readers had been told to trust the record's own account before the saved
           versions of the plan, which is the wrong way round, and it blamed repairs for faults that were there before.
 
-### `[ ]` **5.6 Compute published figures, starting with the first trials' tables — D3.13, D6.1**
+### `[x]` **5.6 Compute published figures, starting with the first trials' tables — D3.13, D6.1**
 
 - _Goal:_ A reader can recompute every figure in a published account from the tables beside it.
 
@@ -848,14 +848,14 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - A void attempt's tokens stand in a column of their own. Added to the trial, a slip by the simulated person would
           be charged to the version under test.
 
-    - `[ ]` **5.6.b Make the first trials' tables**
+    - `[x]` **5.6.b Make the first trials' tables**
         - 130 trials in ten runs have their rows, each marked as a first trial, with what it did not record in
           `not_recorded`. Their jobs carry today's names. What the stop between two tasks caught was read again from the
           kept conversations and has a value for each trial.
         - The figures match the notes but one: the runs after the first batch took 34.7 million tokens and not 40.3, which
           had taken in rehearsals. The account says so.
 
-    - `[ ]` **5.6.c Make the tables of where the cost sits**
+    - `[x]` **5.6.c Make the tables of where the cost sits**
         - `short-session-calls.csv` has a row for each model call of the two-task, design and resuming trials, and
           `long-sessions.csv` one for each of eight stretches of long sessions. Each call's tokens add up to its trial's
           and its cost to the price table's.
