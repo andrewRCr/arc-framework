@@ -396,23 +396,14 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
 - _Goal:_ A session can change what an item says and where it stands, without undoing what someone else did meanwhile.
 
     - `[ ]` **4.2.a Fields and text**
-        - `--work`, `--why`, `--by`, `--done-when`, `--clear` and `--text` work on these items, by option and in a
-          request file. A request may still name entries of several lists.
-        - An edit reads back whole before it lands, as in the other lists (`readBackLists`).
+        - `direction-fields.ts` holds the fields that a command sets. One that the item's sort has no use for is refused
+          by option. A hand edit may still write it, and it can always be cleared.
+        - An item's edit lands whole or not at all: a field changed together with a move beside a missing neighbor
+          changes nothing.
 
     - `[ ]` **4.2.b Places**
-        - A write that moves items is read back against the order those moves give when they are applied one after
-          another. `readBackLists` holds every other entry to its old order, so a move here and an outcome's removal in
-          4.3 have a check of their own.
-        - Build `test-first` (one behavior at a time):
-            - an entry moves beside another, under an outcome and to the last list, empty or not, and keeps its ID and
-              version
-            - an outcome moves with its entries
-            - the item is held to the version given, and the neighbor is looked up again on each attempt
-            - a neighbor that is gone leaves the item where it was, as `place-gone`, and the rest of the request lands.
-              The item then moves beside one that is there
-            - moves in one request apply in the order given, also when two go beside the same neighbor
-            - two sessions move different entries at once and both moves hold
+        - `planItemEdits` applies a request's edits in the order given, each in the order that those before it leave, and
+          makes one write of them. The write is read back against that order.
 
 ### `[ ]` **4.3 Remove an item, and find it later — D5.3**
 
