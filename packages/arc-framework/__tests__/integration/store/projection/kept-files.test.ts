@@ -2,7 +2,7 @@
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { boundWorkUnitSubject } from "../../../helpers/store/bound-checkout.js";
 import { configureEngineCheckout, createEngineFixture } from "../../../helpers/store/projection/engine-fixture.js";
 import { fixtureRenameProvenance, seed, success, update } from "../../../helpers/store/suite-tools.js";
@@ -14,6 +14,7 @@ import { recordPut } from "../../../../src/lib/store/lifecycle-write.js";
 import { createProjectionEnginePorts } from "../../../../src/lib/store/projection/engine-ports.js";
 import { endProjection, startProjection } from "../../../../src/lib/store/projection/engine.js";
 import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
+import { leavesOutKeptFile } from "../../../../src/lib/store/projection/kept-files.js";
 import { locateProjection } from "../../../../src/lib/store/projection/location.js";
 import { beginProjectionCommand, projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
 import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js";
@@ -107,6 +108,17 @@ describe("a checkout opened for the first time", () => {
     for (const key of [OWN, OTHER]) await r.keep(key);
     await command(r, r.h.checkout, { rebuildProjection: true });
     expect(await scratch(r.h.checkout)).toEqual([OTHER, OWN]);
+  });
+
+  it("looks up what is already shown only for a file it would leave out", () => {
+    const shown = vi.fn(() => true);
+    const root = (primary: boolean) => ({ location: { primary }, claim: "work-item-one", claimKind: "work-unit" }) as Parameters<typeof leavesOutKeptFile>[0];
+    for (const [primary, key] of [[true, OTHER], [false, OWN], [false, LOOSE]] as const) {
+      expect(leavesOutKeptFile(root(primary), keptReference(key), shown)).toBe(false);
+    }
+    expect(shown).not.toHaveBeenCalled();
+    expect(leavesOutKeptFile(root(false), keptReference(OTHER), shown)).toBe(false);
+    expect(shown).toHaveBeenCalledOnce();
   });
 
   it("lays the same number of files however many units have finished", async () => {

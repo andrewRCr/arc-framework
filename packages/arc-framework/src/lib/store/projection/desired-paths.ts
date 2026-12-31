@@ -212,7 +212,7 @@ function errandPath(root: ProjectionRootState, record: StoreRecord, primary: Sto
 export function projectionRecordPath(root: ProjectionRootState, record: StoreRecord, primaries: readonly StoreRecord[],
   own: OwnerIdentity | null, selection: ProjectionViewSelection, shows: (path: string) => boolean): string | null {
   const personal = personalProjectionPath(root, record);
-  if (personal !== null) return leavesOutKeptFile(root, record.reference, shows(personal)) ? null : personal;
+  if (personal !== null) return leavesOutKeptFile(root, record.reference, () => shows(personal)) ? null : personal;
   if (record.reference.kind === "cohort/document") return cohortDocumentPath(record);
   if (record.reference.kind === "project-inbox/inbox") {
     return resolveArcPath({ kind: "inbox", scope: { kind: "project" } });
