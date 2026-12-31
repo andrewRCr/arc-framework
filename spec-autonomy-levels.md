@@ -115,16 +115,16 @@ Each item is a contract another change ships. This design builds against the con
   ref (`readSyncHistoryQuarters`), a divergent merge of an archive quarter (`mergeArchiveTree`), a projection refresh
   after a close (`scanEndRefs`), and a listing by kind (`listCapturedRecords`). Two still load the whole saved state
   (`captureRefViewState`): a full rebuild of the projection, and a refresh where the checkout's view is `cohort` or its
-  owner listing came back incomplete. D2.10's measurement finds any other. The two wait for `shared-inbox-model`, which
-  changes the same code, and this design is built without waiting for them. Until both are narrowed, no grant or log is
-  written outside a test store and this design does not merge.
+  owner listing came back incomplete. D2.10's measurement finds any other. This design is built without waiting for
+  those two (A22). Until both are narrowed, no grant or log is written outside a test store and this design does not
+  merge.
 - **An always-on commit command** (`interlock-release-refinement`). `arc release commit` and `arc release push` become
   always on, their opt-in goes, and the commit command refuses a commit that waits on a person until the call carries
   their answer. The commit command also reads the grant and logs the commit (D2.4). Until each of the two commands is
   always on, D3.6's interim rule applies to it (A7).
 
-How an Errand starts from a shared inbox changes nothing here. A grant carries the approved entry's version and the
-start compares it (D3.5), so it works the same before and after that change.
+How an Errand starts from an inbox needs nothing more (A22). A start holds its entry to one version, and refuses one
+that has changed, moved or is in use (`judgeErrandStartEntry`). D3.5 adds the grant to that start.
 
 ## Goals
 
@@ -508,8 +508,8 @@ replaced grant back.
 
 **A sync that finds two versions of a grant** keeps the published one and stores the other beside it
 (`reconcileSyncRecords`). A move of the second kind can cause that, and so can two clones that both resumed one left
-Errand (D2.11). A new approval or `task` clears the conflict in its own write, as the queue command does for its record
-(`setErrandQueue`). An entry grant in conflict is not used until its entry is approved again.
+Errand (D2.11). A new approval or `task` clears the conflict in its own write, as the queue command does for each
+conflict its request names (`planSet`; A22). An entry grant in conflict is not used until its entry is approved again.
 
 Nothing else suspends or ends one by itself. A moved head or base is review's and the reconcile's to judge, and one they
 cannot settle breaks out (D3.9; A3). A break-out leaves the grant in force and holds the run until it is answered
@@ -775,11 +775,11 @@ the session's. So the grant records `relayed` and claims no more. A better witne
 **The rule is the project's own:** no change adds work that grows with a project's history to session start, status,
 `agenda`, `locus`, `inbox`, `save`, `sync` or a projection refresh.
 
-| Record      | Read by                                                                                    | Bounded by                            |
-| ----------- | ------------------------------------------------------------------------------------------ | ------------------------------------- |
-| Grant       | its Errand's boundaries, acts, session start, recovery and status                          | one for each live Errand that has one |
-| Log         | the same, whole, and any sync that merges that Errand's records (`mergeGroupTree`)         | one Errand's life                     |
-| Entry grant | a start from that entry, a change to the queue, and a sync of the giver's personal records | entries approved and not yet opened   |
+| Record      | Read by                                                                                                    | Bounded by                            |
+| ----------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Grant       | its Errand's boundaries, acts, session start, recovery and status                                          | one for each live Errand that has one |
+| Log         | the same, whole, and any sync that merges that Errand's records (`mergeGroupTree`)                         | one Errand's life                     |
+| Entry grant | a start from that entry, an offer of it, a change to the queue, and a sync of the giver's personal records | entries approved and not yet opened   |
 
 A finished Errand's grant and log archive with it, and no command's own work reads them at session start or in status.
 The archive reads that would still meet them are the prerequisites' to narrow.
@@ -897,16 +897,18 @@ confirmation that lists each entry by ID, title and concern, and one answer gran
 
 #### D3.5 — The start
 
-`arc errand open --from-inbox` reads the entry's grant with the entry (`prepareErrandAdoption`).
+`arc errand open --from-inbox` reads the entry's grant with the entry and the queue (`readErrandStartRecords`; A22).
 
 - **When the entry and every term whose change suspends still match,** the open's own batch writes the Errand's grant
   under its new claim and this clone, and removes the entry grant. It moves once, with its other terms as they were
   approved (D2.2). The pass ceiling and the merge's conditions are not compared here. A change to either leaves the
   grant whole and has the effect D2.2 gives it.
-- **An approval withdrawn or replaced during the start refuses the whole open,** since its batch removes the entry grant
-  at the exact version it read (`prepareCapturedWrites`) and only while no conflict stands beside it
-  (`checkRecordObservations`). An entry reordered or edited in that moment counts as changed just after the start, as
-  today.
+- **An approval withdrawn, replaced or put in conflict during the start refuses the whole open.** Where a record around
+  the entry changed before the write, a start plans the entry's part again, and holds the entry to the version it first
+  read (`planErrandCapture`). It holds the grant to its first read in the same way (A22). Its batch removes the entry
+  grant at that version (`prepareCapturedWrites`), and only while no conflict stands beside it
+  (`checkRecordObservations`). An entry edited in that moment refuses the open too, as today. One that was only
+  reordered still starts where the person named it.
 - **The concern is the entry's text as approved.** The intent a session passes to the open labels the claim, and nothing
   of the grant is read from it. The entry's own version changes as it becomes the Errand's description
   (`entryForDestination`), so the start records the version it writes there, and later reads compare with that one.
@@ -928,9 +930,15 @@ gives the first entry in the queue that is ready to start, and reports each one 
 continuation is the open. If not, it is offered as today, and an entry that changed since its approval is offered with
 the change and a new confirmation in the same question.
 
-That open reads the queue again. It starts the entry only if it is still the one the queue offers and its grant still
-matches, since the person was not asked again. An entry edited and approved again in between starts on the newer
-approval. Otherwise it changes nothing and returns the new offer. An Errand the person names starts as today.
+That open is today's start from an offer, which goes ahead only while the queue still offers that entry at the version
+shown (`readErrandStartRecords`, `judgeErrandStartEntry`). It also needs the matching grant, since the person was not
+asked again (A22). Otherwise it changes nothing, and the session reads the offer again. So an entry edited and approved
+again in between starts on the newer approval, with no ask. Run again after it started its entry, that open resumes the
+Errand it started and never goes on to the next entry in its place. An Errand the person names starts as today.
+
+**Before any start the session checks the entry against the code,** as `run-errand` has it do today (A22). One that is
+already resolved opens no Errand. The session shows what resolved it and asks to remove it, and no grant answers that.
+No Errand is open then, so the ask is in no log. After the answer the queue goes on with its next offer.
 
 #### D3.6 — Commits and pushes, and the interim
 
@@ -1205,8 +1213,9 @@ rewrite, and an inbox capture for that rewrite records the change.
 - **`code-review`:** its rule that publication keeps its ask whatever a result prints gains a grant as its exception,
   and an Errand's findings asks lead with what is owed (A3) and are logged with their answers (A11). It is within a few
   bytes of the same limit, on the same terms.
-- **`drain-inbox`:** when it sets the queue, it offers the approval of the queued entries as a decision of its own, and
-  names each one it leaves out because its approach needs settling (D3.4).
+- **`drain-inbox` and `choose-errands`,** the two workflows that set the queue (A22): once one has set it, it offers
+  the approval of the queued entries as a decision of its own, and names each one it leaves out because its approach
+  needs settling (D3.4).
 - **`session-recover`:** a recovery stop holds under every grant and is logged by the session that stopped, and a
   granted Errand's plan and open span are read before it resumes (D2.9).
 - **`session-handoff`:** its finalize pass closes an Errand that was merged outside the workflow, and shows the closing
@@ -1650,5 +1659,7 @@ None blocks the build. Each is implementation detail this design leaves open.
 - **A21** — 2026-12-31 — spec-depth: what has landed, and where personal records and a late close now differ.
   _Supersedes:_ § Prerequisites; D2.11; D3.4; D3.12. _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending →
   verify-design-unit.
+- **A22** — 2026-12-31 — spec-depth: how an entry is now queued, checked and started. _Supersedes:_ § Prerequisites;
+  D2.3; D2.10; D3.5; D4.2. _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
 
 ---
