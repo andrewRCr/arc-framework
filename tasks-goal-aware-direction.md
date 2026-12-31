@@ -495,25 +495,16 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
   approves the split sees that change first.
 
     - `[ ]` **4.9.a The names**
-        - Build `test-first` (one behavior at a time):
-            - a split that retires its origin puts the new units in the origin's place, and one that keeps it puts them
-              after
-            - an existing unit that took work is added, also when the work went into its draft, and one that the map
-              names and sends nothing is not
-            - a name already on the line is not repeated, and a cohort's document is not added
-            - the origin's name fitting no unit afterwards is no doubt, and another open holder of it is. The second is
-              tested on the document's update alone, because a split still refuses two open holders before it starts
-              (`acquireDecomposeOrigin`)
+        - `readSplitWork` in `decompose/split-work.ts` says from the acquired cut which units hold the work, with the name
+          each has now, since a map can hold one that its unit gave up.
 
     - `[ ]` **4.9.b The preview**
-        - Both previews show each entry's title, its `Work` before and after, and any destination not added.
-        - It is no part of `applyAuthority`. A document changed between the preview and the split blocks nothing, and
-          the write uses the entries that name the origin then.
+        - `previewSplit` and `followSplit` go by one decision. Each preview carries it as `direction`, left out when no
+          entry names the origin.
 
     - `[ ]` **4.9.c The result**
-        - `notices` of both kinds of split says what was not updated, in the five states of 4.7.b.
-        - A split made by an older build that retired its origin leaves the name flagged.
-        - A split makes the same number of this design's own reads with 10 and with 1,000 shipped units.
+        - A finished split can't run again, so what it missed is told with `arc direction check` and the names to put in
+          by hand.
 
 ### `[ ]` **4.10 Two sessions and a landing on one document** — validate exit criterion at segment scope
 
