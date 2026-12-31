@@ -637,13 +637,13 @@ own order in one of them.
 - _Goal:_ Anyone can see how an item came to be where it is, and what an entry said before it left, each change once and
   under the person who made it.
 
-    - `[ ]` **5.6.a What one version changed**
+    - `[x]` **5.6.a What one version changed**
         - `compareDirections` in `changes.ts` works from two texts alone. A change in form only, such as a comment on a
           field's line, shows the item's whole text before and after.
         - A version that can't be read as a direction document is listed as one, and the next is compared with the last
           that can.
 
-    - `[ ]` **5.6.b What a sync settled**
+    - `[x]` **5.6.b What a sync settled**
         - `traceDirection` in `history.ts` works out what the merge gives for a sync's two copies, by today's merge
           rules. A later change to those rules would show in older syncs as a change of their own.
 
