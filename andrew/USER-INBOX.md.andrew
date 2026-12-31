@@ -1202,6 +1202,21 @@
   changing any limit.
 - _Captured during:_ `landing-review-windows-tar` (#1666) and `landing-review-tests-by-reach` (#1675)
 
+### `[ ]` **Keep `ci-check-plumbing.test.ts`'s forecast fixture from staging the whole package on Windows**
+
+- _Created:_ `2026-12-30`
+- _Id:_ `f656899e`
+
+- _Observation:_ the case "publishes a forecast whose checked tree exists in another clean checkout" links the
+  checkout's `packages/arc-framework` into its temporary repository as a Windows junction and stages everything with
+  `git add -A`. Git for Windows takes a junction for a directory, so the fixture commits the whole package, where Linux
+  and macOS commit one link; its `.gitignore` keeps out only `node_modules/`. The case took 79 s and 98 s on hosted
+  Windows in runs `52811966120` and `52834541244`, against 5 s on Linux and macOS, within its 196,561 ms limit.
+- _Approach:_ decide what the forecast's checked tree needs from the package, then link or exclude so that Git stages
+  the same tree on every platform; `test-suite-contention-hardening` fixed the same staging in three other fixtures by
+  writing `node_modules` to `.git/info/exclude` after `git init`.
+- _Captured during:_ `test-suite-contention-hardening`, reading the derived limits' whole-suite runs (Task 5.6), 2026-12-30.
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
