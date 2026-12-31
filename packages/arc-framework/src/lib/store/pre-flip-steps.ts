@@ -62,6 +62,14 @@ export function inboxListStep(list: string, target?: string): string {
     + "in its draft's Inbound Buffer — Pending Integration section.";
 }
 
+/** Name the view that lists the project's work where nothing holds its order.
+ * @returns The pre-flip step.
+ */
+export function directionStep(): string {
+  return "State kept in the checkout has no document for the project's order. Run arc status --project to see the project's work and"
+    + " each design unit's priority.";
+}
+
 /** Name where each routed entry is written by hand.
  * @returns The pre-flip step.
  */

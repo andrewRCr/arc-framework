@@ -38,6 +38,7 @@ const expectedImplementationModules = [
   "./handlers/status.js",
   "./handlers/save.js",
   "./handlers/selection.js",
+  "./handlers/direction.js",
   "./handlers/edit.js",
   "./handlers/editor.js",
   "./handlers/locus.js",

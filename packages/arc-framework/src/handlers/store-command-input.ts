@@ -25,6 +25,8 @@ export const EntryRemoveInputSchema = z.strictObject({ id: EntryIdSchema.optiona
   as: z.string().optional(), reason: z.string().optional(), kept: z.string().optional(), keptVersion: z.string().optional(), file: file.optional(), json: z.boolean().optional() });
 /** Entry IDs or a start date; the search refuses neither and both. */
 export const EntryRemovalsInputSchema = z.strictObject({ ids: z.array(EntryIdSchema), since: z.iso.date().optional(), json: z.boolean().optional() });
+/** The project's order has no input but its output mode. */
+export const DirectionInputSchema = z.strictObject({ json: z.boolean().optional() });
 /** Optional occupant name for the entering checkout's release. */
 export const LocusReleaseInputSchema = z.strictObject({ slug: SlugSchema.optional() });
 /** Queue listing output mode. */
@@ -48,6 +50,7 @@ export const storeCommandInputRegistrations = [
   { commandPath: "entry split", schema: EntrySplitInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry remove", schema: EntryRemoveInputSchema, schemaFields: { "operand.id": "id", "option.from": "from", "option.expected-version": "expectedVersion", "option.as": "as", "option.reason": "reason", "option.kept": "kept", "option.kept-version": "keptVersion", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry removals", schema: EntryRemovalsInputSchema, schemaFields: { "operand.ids": "ids", "option.since": "since", "option.json": "json" } },
+  { commandPath: "direction", schema: DirectionInputSchema, schemaFields: { "option.json": "json" } },
   { commandPath: "locus release", schema: LocusReleaseInputSchema, schemaFields: { "operand.slug": "slug" } },
   { commandPath: "errand queue", schema: ErrandQueueInputSchema, schemaFields: { "option.json": "json" } },
   { commandPath: "errand queue set", schema: ErrandQueueSetInputSchema, schemaFields: { "operand.file": "file" } },
@@ -69,7 +72,7 @@ const handoffStdinSite = declareInteractionSite(
 
 /** Explicit stdin belongs to insertion and versioned request forms; output selection is deterministic. */
 export const storeCommandInputPolicyDeclarations: readonly CommandInputDeclaration[] = [
-  ...["inbox", "entry removals", "errand queue", "cohort close", "cohort remove"].map((commandPath) => ({
+  ...["inbox", "entry removals", "direction", "errand queue", "cohort close", "cohort remove"].map((commandPath) => ({
     commandPath, aliases: [], sites: [declareCliOptionSite("json", {
       acquisition: "machine-mode", schemaOwnership: "owned", schemaField: "json", cancellation: "not-applicable",
       automation: { noInput: "same", flags: ["--json", "--no-input"], acceptedSyntax: [] }, mutationBoundary: "output selection", subprocess: "none",

@@ -1,5 +1,6 @@
 /** the built commands show the project's order for each way that its document can be stored, and stop for none of them */
 import { expect, it } from "vitest";
+import { DirectionResultSchema } from "../../src/lib/direction/result.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { CONFLICT_VERB, directionConflict, directionReference, entryText, outcomeText, plantDirectionFile } from "../helpers/direction-document.js";
 import { errandRepository, ERRAND_TIMEOUT_MS, resultJson, type ErrandRepository } from "../helpers/store-errand-fixture.js";
@@ -47,5 +48,26 @@ it("opens arc status --project with the order, or with one line that says why th
     expect.soft(result, state).toMatchObject({ direction: expected[state].direction, facts: [{ slug: "shared-inbox" }], warnings: [], markdown: text.stdout.trimEnd() });
     rest ??= above + below;
     expect.soft(above + below, state).toBe(rest);
+  }
+}, ERRAND_TIMEOUT_MS);
+
+it("prints the whole order with arc direction, and exits 1 only when it cannot be read", async () => {
+  const repo = await repository(), none = { state: "read", direction: { kind: "absent" }, confirmation: { due: false } };
+  const undated = { due: true, reason: "undated" }, head = "Direction at version \\S+, never confirmed\\.\\n\\n\\*\\*1\\. Ready by spring\\*\\* · ";
+  const expected: Record<State, { exitCode?: number; text: RegExp; result: object }> = {
+    absent: { text: new RegExp(`^${NOT_WRITTEN}\n$`, "u"), result: none },
+    empty: { text: new RegExp(`^${NOT_WRITTEN}\n$`, "u"), result: none },
+    readable: { text: new RegExp(`^${head}1 Now, 1 Next, 0 Later · aaaaaaaa \\S+\n\n1\\. A shared inbox · Now · a0000001 \\S+\n {3}\`shared-inbox\` in design · P3\n {3}A must-have\\.\n2\\. Tidy the help · Next · a0000002 \\S+\n$`, "u"),
+      result: { state: "read", direction: { kind: "readable", groups: [{ entries: [{ label: "now" }, { label: "next" }] }] }, confirmation: undated } },
+    "in conflict": { text: new RegExp(`^${head}[^]*\n1\\. A shared inbox · In conflict · a0000001 \\S+\n {3}\`shared-inbox\`\n {3}A must-have\\.\n {3}Flag: .*arc status --conflicts project-vector/project/project/one\\..*arc save`, "u"),
+      result: { state: "read", direction: { kind: "readable", groups: [{ entries: [{ label: null }, { label: "later" }] }] }, confirmation: undated } },
+    unreadable: { exitCode: 1, text: /^Error \[direction-unreadable\]: .*a0000001.*arc save.*\n$/u, result: { state: "refused", code: "direction-unreadable" } },
+  };
+  for (const [state, store] of Object.entries(STATES) as [State, (repo: ErrandRepository) => Promise<void>][]) {
+    await store(repo);
+    const { exitCode = 0, text, result } = expected[state], printed = await runArcNoTty(["direction"], repo.root);
+    expect.soft(printed.exitCode, state).toBe(exitCode);
+    expect.soft(exitCode === 0 ? printed.stdout : printed.stderr, state).toMatch(text);
+    expect.soft(DirectionResultSchema.parse(resultJson(await runArcNoTty(["direction", "--json"], repo.root), exitCode)), state).toMatchObject(result);
   }
 }, ERRAND_TIMEOUT_MS);

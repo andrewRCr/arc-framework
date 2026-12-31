@@ -1,7 +1,7 @@
 /** Each in-repo refusal names the concrete step that does its verb's job while state stays in the checkout. */
 import { describe, expect, it } from "vitest";
 import {
-  adversarialRecordStep, cohortCloseStep, cohortRemoveStep, entryEditStep, entryRemovalsStep, entryRemoveStep, errandQueueStep,
+  adversarialRecordStep, cohortCloseStep, cohortRemoveStep, directionStep, entryEditStep, entryRemovalsStep, entryRemoveStep, errandQueueStep,
   handoffWriteStep, handoverStep, inboxListStep, projectionSaveStep, releaseCloseStep,
   resumeParkedStep, routeStep, taskMarkStep,
 } from "../../../../src/lib/store/pre-flip-steps.js";
@@ -40,6 +40,10 @@ describe("pre-flip steps", () => {
       step: /^Read the personal inbox, INBOX\.USER\.md in your personal workspace, for the captures whose WU_Target names example; .*Inbound Buffer — Pending Integration/u },
   ])("inbox $list (target $target) names the file that lists it", ({ list, target, step }) => {
     expect(inboxListStep(list, target)).toMatch(step);
+  });
+
+  it("direction names the view that still lists the work", () => {
+    expect(directionStep()).toMatch(/no document for the project's order.*arc status --project/u);
   });
 
   it("route names each hand-written destination", () => {

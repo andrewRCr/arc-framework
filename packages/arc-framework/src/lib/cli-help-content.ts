@@ -14,7 +14,7 @@ export interface HelpPage {
 /** Task groups keyed by namespace path, with help-only member ordering. */
 export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, readonly string[]])[]>> = {
   "": [
-    ["Inspect work and context:", ["status", "agenda", "view", "active", "locus", "inbox", "log", "recover"]],
+    ["Inspect work and context:", ["status", "direction", "agenda", "view", "active", "locus", "inbox", "log", "recover"]],
     ["Plan and organize work:", ["start", "stub", "promote", "demote", "rename", "cohort", "decompose", "set-class", "set-priority", "set-stage", "finalize", "repoint-design"]],
     ["Run and resume work:", ["activate", "deactivate", "pause", "handover", "resume", "materialize", "reopen", "abandon", "task", "design-unit", "attest", "candidate"]],
     ["Review and land work:", ["review", "publish", "integrate", "merge", "base", "delivery", "release", "archive", "teardown"]],
@@ -190,6 +190,20 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "It leaves out the entries set apart, and one in your Errand queue that arc errand next would not pass over. --review goes with --json alone."],
       ["Its reports:", "How many entries arrived and left in the last 30 days, or since a younger list was first saved. The entries you captured that someone else declined in that time. "
         + "How many entries wait on design units that nobody has started, with the age of the oldest. The entries set apart, each with why."],
+    ],
+  },
+  "direction": {
+    summary: COMMAND_SUMMARIES["direction"],
+    examples: [
+      ["arc direction", "Read the whole order, with each item's ID and version"],
+      ["arc direction --json", "Read it as JSON, with whether it is due to be confirmed"],
+    ],
+    notes: [
+      ["What it shows:", "Each outcome in order with the entries that serve it, each marked Now, Next or Later from where the design units it names stand. "
+        + "A Flag: line says what is wrong with an item and how to repair it. Units that run in no entry come last. "
+        + "arc status --project opens with the same order, cut after ten entries of each outcome."],
+      ["When to confirm it:", "--json says whether a person should confirm the order again: its date is 30 days old or more, a merge changed the order since, or it has no date."],
+      ["Exit code:", "1 when the order cannot be read, with the repair. An order that nobody has written is no error."],
     ],
   },
   "route": {

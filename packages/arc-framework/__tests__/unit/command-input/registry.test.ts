@@ -86,6 +86,7 @@ describe("command-input schema adapter and registry", () => {
       "delivery compose",
       "delivery plan abandon",
       "delivery plan inventory schema",
+      "direction",
       "errand next",
       "errand queue",
       "selection",

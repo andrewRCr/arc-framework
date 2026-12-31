@@ -1650,6 +1650,14 @@ program
     await (await import("./handlers/inbox.js")).handleInbox(list, opts, context);
   }));
 
+program
+  .command("direction")
+  .description("Show the project's order, and where the work that each of its items names stands")
+  .option("--json", "Emit the typed order")
+  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, opts: { json?: boolean }) => {
+    await (await import("./handlers/direction.js")).handleDirection(opts, context);
+  }));
+
 const routeCommand = program
   .command("route [entry-id]")
   .description("Move a versioned entry, or insert an entry from standard input")

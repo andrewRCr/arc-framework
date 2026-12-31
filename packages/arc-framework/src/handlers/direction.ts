@@ -1,0 +1,24 @@
+/** CLI boundary for the project's order */
+import type { InteractionContext } from "../lib/command-input/interaction-context.js";
+import { renderWholeDirection } from "../lib/direction/render.js";
+import { DirectionResultSchema, readDirectionResult, refuseDirection } from "../lib/direction/result.js";
+import { finishInboxRead, inboxOutput, openInboxRuntime, type InboxHandlerPorts } from "./inbox-runtime.js";
+
+/**
+ * print the whole order, with the IDs and versions that its changes take
+ *
+ * an order that nobody has written is said to be so and leaves the exit code at 0. one that cannot be read makes it 1.
+ * @param options - the output mode
+ * @param interaction - interaction policy
+ * @param ports - optional store, clock and output binding
+ */
+export async function handleDirection({ json }: { json?: boolean }, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
+  const context = await openInboxRuntime({ name: "direction" }, json === true, interaction, ports);
+  if (context === null) return;
+  const { store, now, checkout } = context;
+  const result = DirectionResultSchema.parse(await finishInboxRead(context, () => readDirectionResult({ store, cwd: checkout.root, now: now() }), refuseDirection)), output = inboxOutput(ports);
+  output.exit(result.state === "refused" ? 1 : 0);
+  if (json) output.stdout(`${JSON.stringify(result)}\n`);
+  else if (result.state === "refused") output.stderr(`Error [${result.code}]: ${result.reason} ${result.remedy.text}\n`);
+  else output.stdout(`${renderWholeDirection(result.direction)}\n`);
+}

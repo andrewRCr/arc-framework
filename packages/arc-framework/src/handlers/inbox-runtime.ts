@@ -1,4 +1,4 @@
-/** Production and injected I/O binding shared by store-backed inbox and queue adapters. */
+/** Production and injected I/O binding shared by store-backed inbox, queue and direction adapters. */
 import { readFile } from "node:fs/promises";
 import { createStore, createStoreHandle, createDefaultStorePorts, type Store, type StoreHandle } from "../lib/store/index.js";
 import { resolveIdentity } from "../lib/git/index.js";
@@ -17,9 +17,10 @@ import { EntryEditResultSchema } from "../lib/inbox/edit.js";
 import { EntrySplitResultSchema } from "../lib/inbox/split.js";
 import { EntryRemoveResultSchema } from "../lib/inbox/remove.js";
 import { EntryRemovalsResultSchema } from "../lib/inbox/past-removals.js";
+import { DirectionResultSchema } from "../lib/direction/result.js";
 import { requireArcProjectRoot } from "./shared.js";
 
-type InboxRuntimeCommand = { name: "inbox"; list: string; target?: string; read?: "triage" | "review" } | { name: "route" | "errand queue" | "errand queue set" | "entry edit" | "entry split" | "entry remove" | "entry removals" };
+type InboxRuntimeCommand = { name: "inbox"; list: string; target?: string; read?: "triage" | "review" } | { name: "route" | "errand queue" | "errand queue set" | "entry edit" | "entry split" | "entry remove" | "entry removals" | "direction" };
 
 /** Output is injectable without changing the command's runtime result. */
 export interface InboxOutput { stdout(text: string): void; stderr(text: string): void; exit(code: number): void }
@@ -30,6 +31,7 @@ export interface InboxHandlerPorts {
 }
 
 interface OpenInboxContext extends InboxContext {
+  checkout: NonNullable<InboxContext["checkout"]>;
   close?: StoreHandle["close"];
 }
 /** Default output preserves the CLI's machine/human streams and exit status.
@@ -53,8 +55,8 @@ export async function openInboxRuntime(command: InboxRuntimeCommand, json: boole
   const exec: typeof baseExec = (program, args, options) => baseExec(program, args, { cwd, ...options });
   const storePorts = createDefaultStorePorts({ checkoutRoot: cwd, exec });
   let identity: Slug | null = null;
-  // only the inbox's read session takes the identity resolved here; other commands resolve it at each operation
-  const handle = ports.store === undefined && command.name === "inbox"
+  // only a read session takes the identity resolved here; other commands resolve it at each operation
+  const handle = ports.store === undefined && (command.name === "inbox" || command.name === "direction")
     ? createStoreHandle({ ...storePorts, identity: () => Promise.resolve(identity) }) : undefined;
   const store = ports.store ?? handle?.store ?? createStore(storePorts);
   if (!store.capabilities.stateOffBranch) {
@@ -98,6 +100,7 @@ function dormantResult(command: InboxRuntimeCommand, fields: Record<string, unkn
     case "entry split": return EntrySplitResultSchema.parse({ ...fields, mode: "entry-split" });
     case "entry remove": return EntryRemoveResultSchema.parse({ ...fields, mode: "entry-remove" });
     case "entry removals": return EntryRemovalsResultSchema.parse({ ...fields, mode: "entry-removals" });
+    case "direction": return DirectionResultSchema.parse({ ...fields, mode: "direction" });
     case "errand queue":
     case "errand queue set": return ErrandQueueResultSchema.parse({ ...fields, mode: "errand-queue" });
   }

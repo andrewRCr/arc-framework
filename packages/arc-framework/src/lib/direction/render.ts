@@ -24,6 +24,18 @@ export function renderDirectionBlock(direction: Direction): string {
   return `## Direction\n\n${renderOrder(direction, { entries: BLOCK_ENTRIES })}`;
 }
 
+/** lay out the whole order for a person who means to change it: the document's version and when a person last confirmed the
+ * order, then every item with its ID and its version */
+export function renderWholeDirection(direction: Direction): string {
+  const order = renderOrder(direction, { versions: true });
+  return direction.kind === "readable" ? `Direction at version ${direction.version}, ${confirmedWhen(direction)}.\n\n${order}` : order;
+}
+
+function confirmedWhen({ orderConfirmed: date }: Readable): string {
+  if (date === null) return "never confirmed";
+  return date === "unconfirmed" ? "not confirmed since a merge changed it" : `confirmed on ${date}`;
+}
+
 /** lay out the order, or say in one line why there is none to show */
 export function renderOrder(direction: Direction, layout: OrderLayout = {}): string {
   if (direction.kind === "absent") return "No direction is written yet. arc route --to project-direction adds a first entry, and its --template prints the shape.";

@@ -2,10 +2,10 @@
 import type { Store } from "../store/contract.js";
 import type { StandingLifecycleSelection } from "../store/lifecycle-standing.js";
 import { readLifecycleView } from "../store/lifecycle-view.js";
-import { PROJECT_READINESS_TITLE, type ComposeProjectReadinessViewOptions } from "./project-view.js";
+import { classifyProjectReadinessRecords, PROJECT_READINESS_TITLE, type ComposeProjectReadinessViewOptions, type ProjectReadinessFact } from "./project-view.js";
 import type { StatusViewResult } from "./store-view-result.js";
 import { renderLifecycleClashWarnings } from "./store-project-standing.js";
-import { readStoreProjectRecords } from "./store-project-records.js";
+import { readStoreProjectRecords, toReadinessRecord } from "./store-project-records.js";
 import { resolveStoreProjectDependencies } from "./store-project-dependencies.js";
 import { readStoreProjectPauseMarks } from "./store-project-pauses.js";
 import { listingDiagnosticWarnings } from "./store-project-diagnostics.js";
@@ -37,6 +37,18 @@ export async function readStoreProjectViewInput(options: ReadStoreProjectViewOpt
   return { status: "ok", result: { title: PROJECT_READINESS_TITLE, standing: selected, records: records.records, dependencyResolutions,
     pausedMarks: pauses.marks, sourceWarnings: [...listingDiagnosticWarnings(diagnostics),
       ...renderLifecycleClashWarnings(selected.clashes, view.result.entries), ...records.warnings, ...pauses.warnings] } };
+}
+
+/** read the project's standing units and their readiness facts from the lifecycle inventory alone, for a display that shows no
+ * unit's purpose and no pause mark. each fact's purpose is null. */
+export async function readStoreProjectUnits(options: Pick<ReadStoreProjectViewOptions, "cwd" | "store">): Promise<StatusViewResult<{ standing: StandingLifecycleSelection; facts: ProjectReadinessFact[] }>> {
+  const view = await readReadableLifecycle(options);
+  if (view.status === "refused") return view;
+  const { entries, standing } = view.result;
+  const dependencyResolutions = await resolveStoreProjectDependencies({ store: options.store, entries,
+    standingEntries: standing.entries, failClosedNames: standing.failClosedNames });
+  const { facts } = classifyProjectReadinessRecords({ records: standing.entries.map(entry => toReadinessRecord(entry, null)), dependencyResolutions });
+  return { status: "ok", result: { standing, facts } };
 }
 
 /** read the lifecycle inventory, or say why it does not show the project's units */

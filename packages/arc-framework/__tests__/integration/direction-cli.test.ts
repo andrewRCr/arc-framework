@@ -1,14 +1,27 @@
 /** the registered commands that show the project's order, over a store in Git, for each way that its document can be stored */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { DirectionResultSchema } from "../../src/lib/direction/result.js";
 import { DirectionSchema } from "../../src/lib/direction/schema.js";
+import type { StoreHandle } from "../../src/lib/store/create.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { directionConflict, directionReference, entryText, fileConflicts, outcomeText, plantDirectionFile } from "../helpers/direction-document.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
+import { moveReadStore } from "../helpers/store/move-read-store.js";
 import { readSessionCli, readSessionFixture } from "../helpers/store/read-session-cli.js";
 import { seed } from "../helpers/store/suite-tools.js";
+
+/** what to do to the store just before a command's read session ends */
+const session = vi.hoisted(() => ({ beforeClose: undefined as (() => Promise<unknown>) | undefined }));
+vi.mock("../../src/lib/store/create.js", async importOriginal => {
+  const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
+  return { ...original, createStoreHandle: (...args: Parameters<typeof original.createStoreHandle>): StoreHandle => {
+    const handle = original.createStoreHandle(...args);
+    return { ...handle, close: async () => { await session.beforeClose?.(); return handle.close(); } };
+  } };
+});
 
 const FILE = "DIRECTION.PROJECT.md";
 /** the view's result: what it held before the order, and the order */
@@ -32,6 +45,12 @@ async function view({ root }: Project) {
   expect(text.stdout).toBe(`${result.markdown}\n`);
   const [, above = "", block = "", below = ""] = /^(.*?)## Direction\n\n(.*?)\n\n(## In Flight\n.*)$/su.exec(result.markdown) ?? [];
   return { ...result, block, rest: { above, below, warnings: result.warnings, facts: result.facts } };
+}
+
+async function whole({ root }: Project) {
+  const text = await readSessionCli(root, ["direction"]), json = await readSessionCli(root, ["direction", "--json"]);
+  expect(json.exitCode, json.stderr).toBe(text.exitCode);
+  return { text, result: assertSchemaAccepts(DirectionResultSchema, JSON.parse(json.stdout)) };
 }
 
 /** each way that a stored document cannot be read, with what makes it so */
@@ -95,5 +114,40 @@ describe("arc status --project", () => {
     await f.exec("git", ["update-ref", "refs/arc/user/test-user", stdout.trim()]);
     await f.exec("git", ["update-ref", "-d", "refs/arc/project/direction"]);
     expect((await view(f)).direction).toEqual({ kind: "absent" });
+  });
+});
+
+describe("arc direction", () => {
+  it("returns the order that the project view returns, and prints every entry of it", async () => {
+    const f = await project(MANY);
+    await seed(f, f.reference("work-item/meta", "waiting"), makeMetaFixture("work-item-waiting", { state: "Planning", currentWorkflow: "draft-design", dependsOn: ["work-item-two"] }), { kind: "backlog", commitment: "planned" });
+    await fileConflicts(f.store, directionConflict("item", "b0000012"), directionConflict("whole"));
+    const { direction } = await view(f), { text, result } = await whole(f);
+    expect(result).toMatchObject({ state: "read", confirmation: { due: true, reason: "undated" } });
+    if (result.state === "refused" || direction.kind !== "readable") throw new Error("Expected an order");
+    expect(result.direction).toEqual(direction);
+    for (const { place, title, id, version } of direction.groups[0]?.entries ?? []) {
+      expect(text.stdout).toMatch(new RegExp(`^${place}\\. ${title} · [^·]+ · ${id} ${version}$`, "mu"));
+    }
+    expect(text.stdout).toMatch(/^Flag: The document has a conflict[^\n]*arc save --resolve project-vector\/project\/project\/whole/mu);
+    expect(text.stdout).toMatch(/^4\. Later 4 · In conflict [^\n]*\n {3}Flag: [^\n]*arc status --conflicts project-vector\/project\/project\/item/mu);
+    expect(text.stdout).not.toContain("prints them all");
+  });
+
+  it.each(faults)("exits 1 with the reason and the repair when the document has %s", async (_, damage) => {
+    const f = await project(MANY);
+    await damage(f);
+    const { direction } = await view(f), { text, result } = await whole(f);
+    if (direction.kind !== "unreadable") throw new Error("Expected an unreadable order");
+    expect({ exitCode: text.exitCode, stdout: text.stdout, stderr: text.stderr }).toEqual({ exitCode: 1, stdout: "", stderr: `Error [direction-unreadable]: ${direction.condition} ${direction.remedy.text}\n` });
+    expect(result).toMatchObject({ state: "refused", code: "direction-unreadable", reason: direction.condition, remedy: direction.remedy });
+  });
+
+  it("refuses in its own result when the store moves while it reads", async () => {
+    const f = await project(MANY);
+    session.beforeClose = () => moveReadStore(f.root, f.exec, "default");
+    const { stdout, exitCode } = await readSessionCli(f.root, ["direction", "--json"]).finally(() => { session.beforeClose = undefined; });
+    expect(exitCode).toBe(1);
+    expect(assertSchemaAccepts(DirectionResultSchema, JSON.parse(stdout))).toMatchObject({ mode: "direction", state: "refused", code: "store-moved", remedy: { text: expect.any(String) } });
   });
 });
