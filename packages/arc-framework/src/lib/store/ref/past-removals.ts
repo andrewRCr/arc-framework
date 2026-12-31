@@ -31,7 +31,7 @@ export async function readRefPastRemovals(context: RefBackendContext, input: Pas
       recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: identity })), { registry: bound.registry }).ref;
     const covered = [...tips].filter(([ref]) => ref === personal && input.lists !== "live" || matchesFamilyRef(ref, "project-inbox")
       || input.lists === "live" && matchesFamilyRef(ref, "work-item")
-      || input.lists === "all" && matchesFamilyRef(ref.replace("refs/arc/history/", "refs/arc/"), "work-item"));
+      || input.lists === "all" && (matchesFamilyRef(ref, "project-vector") || matchesFamilyRef(ref.replace("refs/arc/history/", "refs/arc/"), "work-item")));
     const walked = await walkRemovalCommits(bound, covered, input.lists === "all" ? undefined : input.since);
     const recorded = readRecordedRemovals(walked.commits, "since" in input ? input.since : undefined);
     const ended = input.lists === "all" ? await readUnitsWithoutHistory(bound, tips) : { units: [], unread: [] };

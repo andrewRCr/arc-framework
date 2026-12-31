@@ -106,10 +106,27 @@ export function keptGone(kept: EntryName, gone: EntryRefusal | null): LeftVerdic
 
 /** leave an entry of a list that others read, when the entry that would stay is one only its owner sees
  * @param kept - the personal entry that was to stay, at the version compared
+ * @param item - the item to remove, when it is one of a direction document: nothing moves the personal entry beside it there
  */
-export function keptPrivate(kept: EntryName & { expectedVersion: string }): LeftVerdict {
+export function keptPrivate(kept: EntryName & { expectedVersion: string }, item?: EntryName & { expectedVersion: string }): LeftVerdict {
+  if (item !== undefined) return left("kept-private", `${sortOf(item)} ${named(item)} cannot be removed in favor of an entry in your personal inbox, where the others who read the document cannot see it.`, asFolded(item));
   return left("kept-private", `Entry ${named(kept)} is in your personal inbox, where the others who read this list cannot see that it covers this entry.`,
     `Move it with \`arc route ${kept.id} --from personal --expected-version ${kept.expectedVersion} --to project\` and name it there as the one that stays, or remove the personal entry instead.`);
+}
+
+/** leave an entry of any other list when the one that would stay is an item of a direction document. an older version of ARC
+ * could then read none of the removals that the list's commit records.
+ * @param entry - the entry to remove
+ * @param kept - the item that was to stay
+ */
+export function keptDirection(entry: EntryName & { expectedVersion: string }, kept: EntryName): LeftVerdict {
+  return left("kept-direction", `A removal from ${entry.list} cannot name ${named(kept)} as the one that stays.`, asFolded(entry));
+}
+
+/** the way out when the entry that stays may not be named, which asks for no name */
+function asFolded({ id, list, expectedVersion }: EntryName & { expectedVersion: string }): string {
+  return `Remove it with \`arc entry remove ${id} --from ${list} --expected-version ${expectedVersion} --as folded --reason <text>\`, saying in your own words what covers it. `
+    + "A removal as duplicate must name the entry that stays, so it cannot go that way.";
 }
 
 function left(code: string, condition: string, remedy: string, found: Pick<EntryRefusal, "foundVersion" | "home" | "errand"> = {}): LeftVerdict {

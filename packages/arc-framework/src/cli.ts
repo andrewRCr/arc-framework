@@ -1717,7 +1717,7 @@ entryCmd
 entryCmd
   .command("remove [id]")
   .description("Remove an entry with a kind and a reason, or several of one list from a request file, each only at the version you read")
-  .option("--from <list>", "List that holds the entry: personal, project, or a work item")
+  .option("--from <list>", "List that holds the entry: personal, project, project-direction, or a work item")
   .option("--expected-version <version>", "Entry version observed in the listing")
   .option("--as <kind>", "Why it goes: declined, folded, duplicate or done")
   .option("--reason <text>", "The reason, in one line of at most 300 characters")
@@ -1730,7 +1730,7 @@ entryCmd
   }));
 entryCmd
   .command("removals [ids...]")
-  .description("Find why entries were removed, by ID or since a date, in the project inbox, design-unit lists, and your personal inbox")
+  .description("Find why entries were removed, by ID or since a date, in the project inbox, the project's direction, design-unit lists, and your personal inbox")
   .option("--since <date>", "Find every removal from this date on (YYYY-MM-DD), in place of IDs")
   .option("--json", "Emit the typed search result")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, ids: string[], opts: { since?: string; json?: boolean }) => {

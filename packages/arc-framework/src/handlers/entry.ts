@@ -113,7 +113,8 @@ export async function handleEntryRemove(id: string | undefined, options: EntryRe
   const result = EntryRemoveResultSchema.parse(await runRemove(id, options, context, ports)), output = inboxOutput(ports);
   output.exit(result.state === "refused" || result.entries.some(({ outcome }) => outcome === "left") ? 1 : 0);
   if (options.json) output.stdout(`${JSON.stringify(result)}\n`);
-  else printSet(result, output, ({ list, id: removed }) => `Removed ${list}:${removed}.`);
+  else printSet(result, output, ({ list, id: removed, entriesMoved: moved = 0 }) => `Removed ${list}:${removed}.`
+    + (moved === 0 ? "" : ` ${moved === 1 ? "Its entry is" : `Its ${moved} entries are`} now at the end of the last list.`));
 }
 
 async function runRemove(id: string | undefined, options: EntryRemoveOptions, context: InboxContext, ports: InboxHandlerPorts): Promise<EntryRemoveResult> {

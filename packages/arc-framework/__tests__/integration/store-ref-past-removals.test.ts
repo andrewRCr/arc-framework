@@ -5,7 +5,7 @@ import { createRefStore, createStoreHandle, withRefReadSession } from "../../src
 import { writeLineageRecord } from "../../src/lib/store/kinds/lineage/index.js";
 import type { RefStorePorts } from "../../src/lib/store/ports.js";
 import {
-  RecordReferenceSchema, recordReferences, type PastRemovals, type PastRemovalsInput, type RecordReference, type Store, type StoreRecord,
+  RecordReferenceSchema, recordReferences, type PastRemovals, type PastRemovalsInput, type RecordReference, type RemovalRecord, type Store, type StoreRecord,
 } from "../../src/lib/store/index.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { makeGitExec } from "../helpers/integration.js";
@@ -48,6 +48,14 @@ async function abandon(f: ConformanceFixture, { reference, version }: StoreRecor
   success(await f.store.batch({ provenance: testProvenance, writes: [
     { action: "put", reference: recordReferences["lineage/transition"](reference.owner), expected: null, content },
     { action: "remove", reference, expected: version }] }));
+}
+
+/** record the removal of item A on a write to the project's direction document */
+async function removeFromDirection(f: ConformanceFixture): Promise<RemovalRecord> {
+  const { reference, version, content } = await seed(f, f.reference("project-vector/direction")), removal = removalRecord(reference, A);
+  success(await f.store.batch({ writes: [{ action: "put", reference, expected: version, content: `${content}\nAn item left.\n` }],
+    provenance: { verb: "entry-remove", lifecycleAction: "remove", removals: [removal] } }));
+  return removal;
 }
 
 describe.each(backends)("past removals in the %s store", (_name, create) => {
@@ -147,6 +155,15 @@ describe.each(backends)("past removals in the %s store", (_name, create) => {
     expect(found(result).map(({ id }) => id).sort()).toEqual([B, C]);
     expect(result).toMatchObject({ unitsWithoutHistory: [], unread: [], personalSearched: false });
     expect(found(await search(f.store, { lists: "live", since: new Date(Date.now() + 86_400_000) }))).toEqual([]);
+  });
+
+  it("are found in the project's direction document by a search of every list alone", async () => {
+    const f = await create(), project = await seedList(f, "project-inbox/inbox", [B]);
+    await removeEntries(f, project, [removalRecord(project.reference, B)]);
+    const removal = await removeFromDirection(f), since = new Date(0);
+    expect(found(await byId(f.store, A))).toEqual([removal]);
+    expect(found(await search(f.store, { lists: "all", since })).map(({ id }) => id).sort()).toEqual([A, B]);
+    for (const lists of ["inboxes", "live"] as const) expect(found(await search(f.store, { lists, since })).map(({ id }) => id)).toEqual([B]);
   });
 
   it("count a write that left a conflict once", async () => {
@@ -315,6 +332,17 @@ describe("past removals from the history of refs", () => {
     }
     expect(sent.join("\n")).toContain((await makeGitExec(f.root)("git", ["rev-parse", "refs/arc/project/inbox"])).stdout);
     expect(sent.join("\n")).not.toMatch(new RegExp(`${theirs.tip}|user/alice`, "u"));
+  });
+
+  it("ask Git for the direction document's ref only in a search of every list", async () => {
+    const f = await createRefFixture(), project = await seedList(f, "project-inbox/inbox", [B]), since = new Date(0);
+    await removeEntries(f, project, [removalRecord(project.reference, B)]);
+    await removeFromDirection(f);
+    const { store, sent } = observed(f), tip = (await makeGitExec(f.root)("git", ["rev-parse", "refs/arc/project/direction"])).stdout;
+    for (const lists of ["inboxes", "live"] as const) await search(store, { lists, since });
+    expect(sent.join("\n")).not.toContain(tip);
+    await search(store, { lists: "all", since });
+    expect(sent.join("\n")).toContain(tip);
   });
 
   it("list the history refs of ended items only for a search of every list", async () => {

@@ -5,6 +5,7 @@ import { EntryIdSchema, StoredUidSchema, type RecordReference } from "../store/i
 import type { PastRemoval, PastRemovals, PastRemovalsInput } from "../store/past-removals.js";
 import { RemedySchema } from "../store/refusal.js";
 import { RemovalKindSchema } from "../store/removal-record.js";
+import { PROJECT_DIRECTION } from "./direction-name.js";
 import { failure, withProvenance } from "./refusals.js";
 import type { InboxContext, InboxOutcome, InboxRefusal, InboxWarning } from "./types.js";
 
@@ -65,7 +66,7 @@ export async function searchRecentRemovals({ reviewAfterDays }: { reviewAfterDay
 }
 
 /**
- * search the project inbox, every design unit's list and the reader's own personal inbox
+ * search the project inbox, the project's direction document, every design unit's list and the reader's own personal inbox
  * @param request - entry IDs, or a calendar date to search from the start of
  * @param context - the store to search
  * @returns the removals newest first, or a refusal for a request that asks for neither or both
@@ -108,6 +109,7 @@ export function describeRemoval({ removal: { list, kept, ...removal }, removedAt
 
 function namedList({ kind, owner }: RecordReference): z.infer<typeof ListSchema> {
   if (owner.type === "person") return { list: "personal", identity: owner.name };
+  if (kind === "project-vector/direction") return { list: PROJECT_DIRECTION };
   return kind === "project-inbox/inbox" ? { list: "project" } : { list: owner.name, ...owner.uid !== undefined && { uid: owner.uid } };
 }
 

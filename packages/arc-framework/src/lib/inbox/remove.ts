@@ -7,6 +7,7 @@ import { entryRemoveStep } from "../store/pre-flip-steps.js";
 import { RemovalKindSchema, RemovalReasonSchema, type RemovalRecord } from "../store/removal-record.js";
 import type { Mutation } from "../store/write.js";
 import { mayRemoveEntry } from "./admission.js";
+import { planItemRemovals, refuseKept } from "./direction-remove.js";
 import { listRecords, runDecision, type DecisionPlan, type InboxDecision, type LeftEntry } from "./decision.js";
 import { checkEntryRequest, readEntryRequest } from "./entry-request.js";
 import { LeftEntryResultSchema, leftEntryResult, NamedEntrySchema, refusedRequest, RefusedRequestSchema } from "./entry-set-result.js";
@@ -14,9 +15,9 @@ import { withoutEntry } from "./entry-text.js";
 import { shareEntryReadings, type EntryReadings } from "./entry-readings.js";
 import { leaveInFlight, unreadInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
-import { changedEntry, entryQueued, keptGone, keptPrivate, type EntryName, type EntryVerdict } from "./left-entry.js";
+import { changedEntry, entryQueued, keptGone, type EntryName, type EntryVerdict } from "./left-entry.js";
 import { readBackLists } from "./list-readback.js";
-import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
+import { isDirection, resolveAnyList, type NamedList, type ResolvedDirection, type ResolvedEntryList } from "./lists.js";
 import { findNamedEntry } from "./named-entry.js";
 import { listsRead, readNamedLists, refuseRepeatedEntry, type NamedLists } from "./named-lists.js";
 import { readQueueState, type QueueState } from "./queue-storage.js";
@@ -40,10 +41,12 @@ export const EntryRemoveRequestSchema = z.strictObject({ schemaVersion: z.litera
 /** one entry's removal: where the entry is, the version its decider saw, why it goes, and the entry that stays if there is one */
 export type EntryRemovalRequest = z.infer<typeof EntryRemovalSchema>;
 
+/** an entry that is gone from its list. an outcome also says how many entries it left at the end of the last list. */
+const RemovedEntrySchema = NamedEntrySchema.extend({ outcome: z.literal("removed"), entriesMoved: z.number().int().nonnegative().optional() });
 /** each entry's outcome in the order the request names them, or the refusal of the whole request */
 export const EntryRemoveResultSchema = z.discriminatedUnion("state", [
   z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("entry-remove"), state: z.literal("settled"),
-    entries: z.array(z.discriminatedUnion("outcome", [NamedEntrySchema.extend({ outcome: z.literal("removed") }), LeftEntryResultSchema])),
+    entries: z.array(z.discriminatedUnion("outcome", [RemovedEntrySchema, LeftEntryResultSchema])),
     warnings: z.array(InboxWarningSchema).optional() }),
   RefusedRequestSchema.extend({ mode: z.literal("entry-remove") }),
 ]);
@@ -52,11 +55,13 @@ export type EntryRemoveResult = z.infer<typeof EntryRemoveResultSchema>;
 
 interface NamedRemoval extends EntryName { expectedVersion: string; why: Pick<RemovalRecord, "kind" | "reason">; kept: (EntryName & { expectedVersion: string }) | null }
 interface PlannedRemoval { entry: NamedRemoval; row: InboxRow; kept: RemovalRecord["kept"] }
-interface RemovedEntries { records: ReadonlyMap<NamedRemoval, RemovalRecord>; warnings: InboxWarning[] }
+interface RemovedEntries { records: ReadonlyMap<NamedRemoval, RemovalRecord>; warnings: InboxWarning[];
+  /** the entries that each removed outcome left behind, null for an entry */
+  behind?: ReadonlyMap<NamedRemoval, number | null> }
 
 /** every record a removal is decided from, with the lists of the entries that stay among `lists`. the queue is read only for
  * a personal inbox, whose entries it alone can hold back. */
-interface RemovalRecords extends Pick<EntryReadings, "receipts" | "home"> { list: ResolvedEntryList; lists: NamedLists; queue: QueueState | null; partial: PartialErrandRead }
+interface RemovalRecords extends Pick<EntryReadings, "receipts" | "home"> { list: NamedList; lists: NamedLists<NamedList>; queue: QueueState | null; partial: PartialErrandRead }
 
 const KINDS = RemovalKindSchema.options.join(", ");
 
@@ -66,7 +71,7 @@ const KINDS = RemovalKindSchema.options.join(", ");
  */
 export function readEntryRemovals(content: string): InboxOutcome<EntryRemovalRequest[]> {
   const request = readEntryRequest(content, EntryRemoveRequestSchema,
-    `schemaVersion: 1 and an entries array, each entry with id, from and expectedVersion as \`arc inbox <list> --json\` lists them, as (${KINDS}), a reason of one line and at most 300 characters, and kept and keptVersion where another entry stays in its place`);
+    `schemaVersion: 1 and an entries array, each entry with id, from and expectedVersion as \`arc inbox <list> --json\` (or \`arc direction --json\` for project-direction) lists them, as (${KINDS}), a reason of one line and at most 300 characters, and kept and keptVersion where another entry stays in its place`);
   return request.status === "refused" ? request : { status: "ok", result: request.result.entries };
 }
 
@@ -94,7 +99,8 @@ export async function removeEntries(removals: readonly EntryRemovalRequest[], co
     const stayed = left.find(({ entry: named }) => named === entry);
     if (stayed !== undefined) return leftEntryResult(entry, stayed.refusal);
     if (!written?.result.records.has(entry)) throw new Error(`${entry.list}:${entry.id} was neither removed nor left`);
-    return { id: entry.id, list: entry.list, outcome: "removed" as const };
+    const behind = written.result.behind?.get(entry) ?? null;
+    return { id: entry.id, list: entry.list, outcome: "removed" as const, ...(behind === null ? {} : { entriesMoved: behind }) };
   });
   const warnings = [...written?.result.warnings ?? [], ...fillingListWarnings(written?.batch)];
   return { schemaVersion: 1, mode: "entry-remove", state: "settled", entries, ...(warnings.length === 0 ? {} : { warnings }) };
@@ -113,7 +119,8 @@ function removalDecision(entries: readonly NamedRemoval[], context: InboxContext
     entries, whenLeft: "write-the-rest",
     read: () => readRemovalRecords(entries, context),
     judge: (entry, records) => judgeRemoval(entry, entries, records, context),
-    plan: (passed, { list, partial }) => ({ status: "ok", result: planRemovals(passed, list, context.identity, unreadInFlight(partial)) }),
+    plan: (passed, { list, partial }) => ({ status: "ok", result: isDirection(list) ? removeItems(passed, list, context.identity)
+      : planRemovals(passed, list, context.identity, unreadInFlight(partial)) }),
   };
 }
 
@@ -123,8 +130,8 @@ function removalDecision(entries: readonly NamedRemoval[], context: InboxContext
 async function readRemovalRecords(entries: readonly NamedRemoval[], context: InboxContext): ReturnType<InboxDecision<NamedRemoval, RemovalRecords, PlannedRemoval, RemovedEntries>["read"]> {
   if (!SlugSchema.safeParse(context.identity).success) return failure("identity-missing", "Removing an entry requires a valid ARC identity.", "Configure your ARC identity, then retry.");
   const named = new Set(entries.map(({ list }) => list));
-  const lists = await readNamedLists([...named, ...entries.flatMap(({ list, kept }) => kept === null || isKeptPrivate(kept, list) ? [] : [kept.list])], context, resolveEntryList);
-  const sources: NamedLists = new Map([...lists].filter(([selector]) => named.has(selector)));
+  const lists = await readNamedLists([...named, ...entries.flatMap(entry => entry.kept === null || refuseKept(entry, entry.kept) !== null ? [] : [entry.kept.list])], context, resolveAnyList);
+  const sources: NamedLists<NamedList> = new Map([...lists].filter(([selector]) => named.has(selector)));
   for (const source of sources.values()) if (source.status === "refused") return source;
   const [list, ...others] = listsRead(sources);
   if (list === undefined) throw new Error("a removal names at least one entry");
@@ -139,10 +146,6 @@ async function readRemovalRecords(entries: readonly NamedRemoval[], context: Inb
     records: { list, lists, queue: queue?.result ?? null, partial: await partial(), receipts, home } } };
 }
 
-/** whether the entry that stays is one that those who read the other entry's list cannot see. only one selector names a
- * personal inbox, so this is known before either list is read. */
-function isKeptPrivate(kept: EntryName, list: string): boolean { return kept.list === "personal" && list !== "personal"; }
-
 async function judgeRemoval(entry: NamedRemoval, request: readonly NamedRemoval[], records: RemovalRecords, context: InboxContext): Promise<EntryVerdict<PlannedRemoval>> {
   const { list, queue, partial, receipts, home } = records;
   const found = await findNamedEntry(entry, list, context, receipts, home);
@@ -156,17 +159,16 @@ async function judgeRemoval(entry: NamedRemoval, request: readonly NamedRemoval[
   const hiding = leaveHiding(list, row);
   if (hiding !== null) return hiding;
   if (entry.kept === null) return { status: "ok", result: { entry, row, kept: undefined } };
-  const stays = await judgeKept(entry.kept, request, records, context);
+  const stays = refuseKept(entry, entry.kept) ?? await judgeKept(entry.kept, request, records, context);
   return stays.status === "refused" ? stays : { status: "ok", result: { entry, row, kept: { list: stays.result.reference, id: entry.kept.id } } };
 }
 
 /** judge the entry that is to stay: in its list at the version compared, and not named for removal by the same request.
- * whoever holds it may, since only its text has to outlast this removal, but those who read the list must be able to see it.
+ * whoever holds it may, since only its text has to outlast this removal.
  * @returns the list it stays in, or why the other entry is left
  */
 async function judgeKept(kept: EntryName & { expectedVersion: string }, request: readonly NamedRemoval[],
-  { list, lists, receipts, home: openHome }: RemovalRecords, context: InboxContext): Promise<EntryVerdict<ResolvedEntryList>> {
-  if (isKeptPrivate(kept, list.selector)) return keptPrivate(kept);
+  { list, lists, receipts, home: openHome }: RemovalRecords, context: InboxContext): Promise<EntryVerdict<NamedList>> {
   const home = lists.get(kept.list);
   if (home === undefined) throw new Error(`${kept.list} was not read with the request that names it`);
   // a list that never was, or that went with its design unit, holds the entry no more than an emptied one does
@@ -193,4 +195,11 @@ function planRemovals(passed: readonly PlannedRemoval[], list: ResolvedEntryList
     writes = [write];
   }
   return { writes, left, result: { records, warnings: warning === null ? [] : [warning] } };
+}
+
+/** take items out of a direction document, where an outcome's own entries stay */
+function removeItems(passed: readonly PlannedRemoval[], list: ResolvedDirection, identity: string): DecisionPlan<NamedRemoval, RemovedEntries> {
+  const { writes, removed, left } = planItemRemovals(passed.map(({ entry }) => entry), list), gone = passed.filter(({ entry }) => removed.has(entry));
+  const records = new Map(gone.map(({ entry, row, kept }) => [entry, removalRecord(list, row, { ...entry.why, ...(kept === undefined ? {} : { kept }) }, identity)]));
+  return { writes, left, result: { records, behind: removed, warnings: [] } };
 }

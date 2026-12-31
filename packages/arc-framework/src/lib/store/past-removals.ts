@@ -6,9 +6,9 @@ import type { Remedy } from "./refusal.js";
 /**
  * what a search covers, and which removals it returns
  *
- * `all` covers the project inbox, every design unit's list and the reader's own personal inbox. `inboxes` covers the
- * project inbox and the reader's own, and `live` the project inbox and the list of every design unit that is not archived.
- * both are over a period only, so that their cost stays with what was written in that period.
+ * `all` covers the project inbox, the project's direction document, every design unit's list and the reader's own personal
+ * inbox. `inboxes` covers the project inbox and the reader's own, and `live` the project inbox and the list of every design
+ * unit that is not archived. both are over a period only, so that their cost stays with what was written in that period.
  */
 export type PastRemovalsInput =
   | { readonly lists: "all"; readonly ids: readonly string[] }
@@ -50,8 +50,10 @@ export interface RemovalBatch {
  * @returns each removal once, newest first
  */
 export function selectPastRemovals(batches: readonly RemovalBatch[], input: PastRemovalsInput, identity: string | null): PastRemoval[] {
-  const covered = ({ list }: RemovalRecord): boolean => list.kind === "personal/inbox" ? input.lists !== "live" && list.owner.name === identity
-    : input.lists !== "inboxes" || list.kind === "project-inbox/inbox";
+  const covered = ({ list: { kind, owner } }: RemovalRecord): boolean => {
+    if (kind === "personal/inbox") return input.lists !== "live" && owner.name === identity;
+    return kind === "project-inbox/inbox" || input.lists === "all" || (input.lists === "live" && kind !== "project-vector/direction");
+  };
   const asked = ({ removal, removedAt }: PastRemoval): boolean => "ids" in input ? input.ids.includes(removal.id) : removedAt >= input.since;
   const once = new Map(batches.map(batch => [batch.batchId, batch]));
   return [...once.values()].flatMap(({ writtenAt, removals }) => removals.filter(covered).map(removal => ({ removal, removedAt: writtenAt })))

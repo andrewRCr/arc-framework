@@ -1,6 +1,6 @@
 /** a direction document is written only when it reads back as its draft has it, whatever made the two differ */
 import { expect, it } from "vitest";
-import { finishDraft, openDraft, putAt, rewriteItem, type DirectionDraft } from "../../../../src/lib/inbox/direction-draft.js";
+import { finishDraft, openDraft, putAt, rewriteItem, takeOut, type DirectionDraft } from "../../../../src/lib/inbox/direction-draft.js";
 import { resolveDirection } from "../../../../src/lib/inbox/lists.js";
 import { directionText, idOf, itemText, orderIn, seedDirection } from "../../../helpers/direction-commands.js";
 import { createInboxHarness } from "../../../helpers/inbox-harness.js";
@@ -24,6 +24,7 @@ it.each<{ name: string; change: (draft: DirectionDraft) => DirectionDraft }>([
   { name: "an entry that reads as an outcome", change: draft => rewriteItem(draft, idOf("2"), itemText("2").replace("### ", "## ")) },
   { name: "an item that holds another", change: draft => rewriteItem(draft, idOf("1"), `${itemText("1")}\n\n${itemText("3")}`) },
   { name: "an item that ends in a blank line of its own", change: draft => rewriteItem(draft, idOf("1"), `${itemText("1")}\n\n`) },
+  { name: "an outcome taken out from above entries that were given no other place", change: draft => takeOut(draft, idOf("a")) },
 ])("refuses $name", async ({ change }) => {
   expect(finishDraft(change(await draftOf("a 1 2 | last 4")), idOf("1"))).toMatchObject({ status: "refused", refusal: { code: "invalid-text" } });
 });

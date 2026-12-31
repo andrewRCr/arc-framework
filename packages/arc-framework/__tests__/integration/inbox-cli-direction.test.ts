@@ -1,6 +1,8 @@
 /** the registered entry commands pass every option for a direction document on, and say in words what they did to it */
 import { expect, it } from "vitest";
 import { EntryEditResultSchema } from "../../src/lib/inbox/edit.js";
+import { EntryRemovalsResultSchema } from "../../src/lib/inbox/past-removals.js";
+import { EntryRemoveResultSchema } from "../../src/lib/inbox/remove.js";
 import { RouteResultSchema } from "../../src/lib/inbox/route.js";
 import { DIRECTION, directionItem, directionNow, directionText, idOf, orderIn, seedDirection } from "../helpers/direction-commands.js";
 import { CALL_LIMIT } from "../helpers/call-limit.js";
@@ -45,3 +47,20 @@ it("changes and moves an item by options and by a request file, and names what i
   expect(await order()).toBe("b | a 2 1");
   expect(await arc(["entry", "edit", idOf("1"), "--in", DIRECTION, "--why", "Now.", "--json"])).toMatchObject({ exitCode: 1, result: { code: "invalid-input", remedy: { text: expect.stringContaining("`arc direction --json`") } } });
 }, 8 * CALL_LIMIT);
+
+it("removes an item by options, says what an outcome left behind, and finds the removal under the document's name", async () => {
+  const { f, order, arc } = await direction("a 1 2 | b 3 | last 4"), versionOf = async (name: string) => (await directionItem(f.h.context, name)).version;
+  const remove = async (name: string, ...rest: string[]) => arc(["entry", "remove", idOf(name), "--from", DIRECTION, "--expected-version", await versionOf(name), "--reason", "It is reached", ...rest]);
+  const removed = await remove("a", "--as", "done", "--json");
+  expect(removed).toMatchObject({ exitCode: 0, result: { state: "settled", entries: [{ id: idOf("a"), list: DIRECTION, outcome: "removed", entriesMoved: 2 }] } });
+  assertSchemaAccepts(EntryRemoveResultSchema, removed.result);
+  expect((await remove("b", "--as", "done")).stdout).toBe(`Removed ${DIRECTION}:${idOf("b")}. Its entry is now at the end of the last list.\n`);
+  expect(await order()).toBe("last 4 1 2 3");
+  expect((await remove("1", "--as", "duplicate", "--kept", `${DIRECTION}:${idOf("2")}`, "--kept-version", await versionOf("2"))).stdout).toBe(`Removed ${DIRECTION}:${idOf("1")}.\n`);
+  const found = await arc(["entry", "removals", idOf("1"), "--json"]);
+  expect(found).toMatchObject({ exitCode: 0, result: { removals: [{ from: { list: DIRECTION }, kept: { list: DIRECTION, id: idOf("2") } }] } });
+  assertSchemaAccepts(EntryRemovalsResultSchema, found.result);
+  const { stdout } = await arc(["entry", "removals", idOf("1")]);
+  expect(stdout).toContain(`from ${DIRECTION}\n`);
+  expect(stdout).toContain(`  Kept: ${DIRECTION}:${idOf("2")}\n`);
+}, 6 * CALL_LIMIT);

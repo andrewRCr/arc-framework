@@ -208,6 +208,14 @@ it("reaches a design unit named project-direction by its UID, and the document b
   expect(await listed(h.context, uid)).toMatchObject([{ title: "For the unit" }]);
 });
 
+it("keeps a field that only the other sort of item has a use for, as somebody wrote it", async () => {
+  const h = createInboxHarness();
+  await seedDirection(h, directionText("a 1"));
+  const added = await routeEntry({ to: DIRECTION, content: "## New\n\n- _Work:_ `one-unit`\n" }, h.context);
+  expect(added).toMatchObject({ state: "routed" });
+  expect(await directionNow(h)).toMatch(/## New\n\n- _Work:_ `one-unit`\n/u);
+});
+
 describe("the template", () => {
   async function template(h: Harness) {
     const result = await routeEntry({ to: DIRECTION, template: true }, h.context);

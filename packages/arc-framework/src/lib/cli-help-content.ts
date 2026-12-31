@@ -285,6 +285,9 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "Anyone removes from the project inbox or a backlog design unit's list, and only the owner from any other design unit's list or an Errand's description."],
       ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"from\", \"expectedVersion\", \"as\", \"reason\"}]}, with kept and keptVersion where they apply, and - reads standard input. "
         + "All entries come from one list. Those that cannot be removed are named and left, the rest go, and the exit code is then 1."],
+      ["The project's direction:", "--from project-direction removes an entry or an outcome. An outcome's entries move to the end of the last list, and the result says how many. "
+        + "--kept names another item there or an entry of any list but your personal inbox, and no other list's removal names an item there. "
+        + "Use --as folded without --kept in those cases, with a reason in your own words."],
     ],
   },
   "entry removals": {
@@ -294,7 +297,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc entry removals --since 2026-01-01", "List every removal from a date on"],
     ],
     notes: [
-      ["What it covers:", "The project inbox, every design unit's list, and your own personal inbox. "
+      ["What it covers:", "The project inbox, the project's direction, every design unit's list, and your own personal inbox. "
         + "An ID is unique only within one list, so one ID can return several entries.\n"
         + "An entry deleted by hand in its file has no recorded reason. "
         + "Ended design units whose history is not in this clone are named beside the results."],

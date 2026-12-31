@@ -52,7 +52,7 @@ export function refuseDirectionFields(list: string, given: DirectionFields): Lef
  */
 export function readFieldChanges({ list, id }: EntryName, given: DirectionFields & { readonly clear?: readonly string[] }): InboxOutcome<ItemChanges["fields"]> {
   const labels: readonly string[] = FIELDS.map(({ field }) => field), clear = given.clear ?? [], unknown = clear.filter(label => !labels.includes(label));
-  if (unknown.length > 0) return failure("invalid-input", `${list} has no field ${unknown.join(" or ")} to clear.`, `Clear only ${labels.join(", ")}, then retry.`);
+  if (unknown.length > 0) return failure("invalid-input", `An edit cannot clear ${unknown.join(" or ")} on an item of ${list}.`, `Clear only ${labels.join(", ")}, then retry.`);
   const fields: Record<string, string | undefined> = Object.fromEntries(clear.map(label => [label, undefined]));
   for (const { key, field, flag } of FIELDS) {
     const value = given[key]?.trim();

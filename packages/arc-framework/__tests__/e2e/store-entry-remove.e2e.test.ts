@@ -4,7 +4,20 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { parseStampedFile } from "../../src/lib/store/projection/stamp.js";
 import { capture, ERRAND_TIMEOUT_MS, errandRepository, listCapture, personalInbox, projectInbox, resultJson } from "../helpers/store-errand-fixture.js";
-import { runArc } from "./helpers.js";
+import { runArc, runArcWithStdin } from "./helpers.js";
+
+it("removes an outcome of the project's order only at its own version, keeps its entries at the end, and finds the reason", async () => {
+  const { root } = await errandRepository(), arc = (args: string[]) => runArc(args, root), list = "project-direction";
+  const outcome = resultJson(await runArcWithStdin(["route", "--to", list], root, "## Ready by spring\n")) as { entryId: string };
+  const entry = resultJson(await runArcWithStdin(["route", "--to", list, "--under", outcome.entryId], root, "### A shared inbox\n\nWhat it is.\n")) as { entryId: string };
+  const remove = (version: string) => arc(["entry", "remove", outcome.entryId, "--from", list, "--expected-version", version, "--as", "done", "--reason", "It is reached", "--json"]);
+  const stale = resultJson(await remove("v1:0000000000000000"), 1) as { entries: [{ foundVersion: string }] };
+  expect(stale).toMatchObject({ entries: [{ id: outcome.entryId, outcome: "left", code: "changed-entry" }] });
+  expect(resultJson(await remove(stale.entries[0].foundVersion))).toEqual({ schemaVersion: 1, mode: "entry-remove", state: "settled", entries: [{ id: outcome.entryId, list, outcome: "removed", entriesMoved: 1 }] });
+  expect(resultJson(await arc(["entry", "removals", outcome.entryId, "--json"]))).toMatchObject({ removals: [{ title: "Ready by spring", from: { list }, kind: "done", reason: "It is reached" }], notFound: [] });
+  expect(resultJson(await remove(stale.entries[0].foundVersion), 1)).toMatchObject({ entries: [{ outcome: "left", code: "entry-gone" }] });
+  expect(resultJson(await arc(["entry", "edit", entry.entryId, "--in", list, "--expected-version", "v1:0000000000000000", "--under", outcome.entryId, "--json"]), 1)).toMatchObject({ entries: [{ code: "changed-entry" }] });
+}, ERRAND_TIMEOUT_MS);
 
 it("leaves a stale entry, removes only its refreshed version, records why, and finds nothing to remove again", async () => {
   const repo = await errandRepository(), projected = join(repo.root, ".arc/user/test-user/INBOX.USER.md");

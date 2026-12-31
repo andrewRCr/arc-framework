@@ -3,7 +3,7 @@ import { BLANK_END, splitEntryList } from "../store/concurrency/entries.js";
 import { itemKey, LAST, OUTCOMES, readOutcomeDocument, TOP, type OutcomeDocument } from "../store/concurrency/outcome-document.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import type { Mutation } from "../store/write.js";
-import { groupOfItem, itemsInOrder, placeItem, standsAt, type DirectionOrder, type ItemPlace } from "./direction-order.js";
+import { groupOfItem, itemsInOrder, placeItem, standsAt, takeItem, type DirectionOrder, type ItemPlace } from "./direction-order.js";
 import type { EntryVerdict } from "./left-entry.js";
 import { refuseHidden } from "./list-readback.js";
 import type { ResolvedDirection } from "./lists.js";
@@ -59,6 +59,14 @@ export function putAt(draft: DirectionDraft, id: string, place: ItemPlace, raw?:
   return { ...draft, order: placeItem(draft.order, id, place), moved: new Set([...draft.moved, id]), ...raw === undefined ? {} : { texts: new Map([...draft.texts, [id, raw]]) } };
 }
 
+/** take an item out. an outcome's entries have no place then, so each needs one before the document is written.
+ * @param draft - the document
+ * @param id - the item
+ */
+export function takeOut(draft: DirectionDraft, id: string): DirectionDraft {
+  return { ...draft, order: takeItem(draft.order, id), texts: new Map([...draft.texts].filter(([other]) => other !== id)) };
+}
+
 /** write the document out and read it back whole before it is sent: every item at the place that the changes made one after
  * another give it, each with its own bytes, and the texts around them as they were
  * @param draft - the document with every change
@@ -99,7 +107,8 @@ function lastListText({ source, order, list }: Pick<DirectionDraft, "source" | "
 
 function readsBack(content: string, draft: DirectionDraft): boolean {
   const { parts } = splitEntryList(content, ENTRY_CONFIGS[draft.list.kind]), items = parts.filter(part => part.kind === "entry"), expected = itemsInOrder(draft.order);
-  const inPlace = items.length === expected.length && expected.every(({ id, group }, index) => {
+  // an item that was given no place would otherwise be lost without a sign
+  const inPlace = items.length === expected.length && expected.length === draft.texts.size && expected.every(({ id, group }, index) => {
     const item = items[index];
     return item !== undefined && item.id === id && groupOfItem(item) === group && item.bytes === draft.texts.get(id);
   });
