@@ -489,20 +489,20 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
       ask again.
     - Two shipped units with one name count as doubt, whichever of them is renamed.
 
-### `[ ]` **4.9 A split adds the units its work went to — D6.1, D6.4, D6.5**
+### `[x]` **4.9 A split adds the units its work went to — D6.1, D6.4, D6.5**
 
 - _Goal:_ Work that a split sends elsewhere stays in the order under the units that now hold it, and the person who
   approves the split sees that change first.
 
-    - `[ ]` **4.9.a The names**
+    - `[x]` **4.9.a The names**
         - `readSplitWork` in `decompose/split-work.ts` says from the acquired cut which units hold the work, with the name
           each has now, since a map can hold one that its unit gave up.
 
-    - `[ ]` **4.9.b The preview**
+    - `[x]` **4.9.b The preview**
         - `previewSplit` and `followSplit` go by one decision. Each preview carries it as `direction`, left out when no
           entry names the origin.
 
-    - `[ ]` **4.9.c The result**
+    - `[x]` **4.9.c The result**
         - A finished split can't run again, so what it missed is told with `arc direction check` and the names to put in
           by hand.
 
