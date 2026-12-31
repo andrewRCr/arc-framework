@@ -1010,3 +1010,5 @@ the Linux leg's shard count.
   _Supersedes:_ none. _Trigger:_ 8.1 terminal. _Work:_ 6.R. _Revalidated:_ pending → verify-design-unit.
 - **A19** — 2026-12-31 — spec-depth: known-failures entries that passed in 5.6's three dispatches come off the list.
   _Supersedes:_ none. _Trigger:_ 8.1 terminal. _Work:_ 5.R9. _Revalidated:_ pending → verify-design-unit.
+- **A20** — 2026-12-31 — task: a rerun's near-limit list reads each shard's newest report up to its own attempt.
+  _Supersedes:_ none. _Trigger:_ 8.1 terminal. _Work:_ 6.R2. _Revalidated:_ pending → verify-design-unit.
