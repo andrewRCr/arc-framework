@@ -658,16 +658,16 @@ the third. A run over this repository's own order then leaves nothing in it that
   document.
 
     - `[ ]` **6.2.a The texts that teach it**
-        - `strategy-planning-module.md` gets its table row and a section on what the document holds.
-          `strategy-state-storage.md` and `strategy-file-classification.md` get its place, its ref and its name.
-          `strategy-team-coordination.md` gets who may change it, and `session-init.md` its two surfaces.
-        - `QUICK-REFERENCE.template.md` gets the commands.
-        - `discover-next-work.md` says to read the block that opens `arc status --project` for the order, and to propose
-          from it. ARC still ranks nothing.
+        - `strategy-planning-module.md` § Direction says what a direction document holds, who changes it and what ARC changes
+          by itself. The other texts name the document and point there.
+        - `discover-next-work.md` proposes from the order's first entry that can be taken up. With no order, it shows the
+          Ready tier and leaves the choice to the person.
+        - `decompose-design-unit.md` shows the preview's direction beside what is approved, and keeps a person's own entries
+          out of anything shared.
 
     - `[ ]` **6.2.b Nothing left that contradicts it**
-        - A search of the shipped files for text that sends a reader to a hand-kept order, or says ARC has none, comes
-          back empty. Edits go to the package's copy and reach `.arc/` by the package sync.
+        - The search found 14 such places in the shipped files, and none is left. Three were outside the planned texts:
+          `draft-design.md`, `02_define-project.template.md` and `strategy-concurrent-work.md`.
 
 ### `[ ]` **6.3 The decision record and the storage records**
 
