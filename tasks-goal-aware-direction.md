@@ -221,18 +221,19 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
   save costs it nothing.
 
     - `[ ]` **2.6.a A stand-in for an older build**
-        - A test helper runs the same code with what this design adds taken out: the families, their kinds in the list
-          that removals accept, and their fetch patterns.
+        - `older-build.ts` takes out of this code every family marked `outsideToken` and all that follows from it. Its
+          tables match those of `57474641fd`, the commit this branch started from, line for line.
+        - It has a second form without the check that `1447410618` added. A build from before that check fails on a record
+          kind it doesn't have, and a later one names the record and goes on.
 
     - `[ ]` **2.6.b The five rows of § D3.5, and what the probes left out**
-        - Each row has a test for the project document, the two that end in a failure among them. The index that a probe
-          edits is renamed to its new hash, or the build takes it for a damaged one and the test proves nothing.
-        - Two more: a newer build saves beside an older checkout, which then does not rebuild its files, and a checkout
-          goes back to an older build and returns.
+        - The third and fifth rows are tested in both forms, since only a build from before that check fails there. Every
+          index entry comes from a real command, so none had to be edited by hand.
 
     - `[ ]` **2.6.c Once against a real build**
-        - Each case runs once against a build of the commit this branch started from, in a disposable copy of a
-          repository. The outcome names the commit and any difference from the stand-in.
+        - A build of `57474641fd` ran each case in new repositories with two clones and a remote. It differed from the
+          first form in the third and fifth rows alone. It also goes on failing once the changed file is put back, which
+          the second form does not, since it has later repairs.
 
 ## **Phase 3:** What ARC shows
 
