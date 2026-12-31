@@ -73,15 +73,15 @@ describe("the entry that a session's design unit serves", () => {
 });
 
 describe("the units that the order puts first", () => {
-  const first = [{ unit: "docs-site-refresh", place: 4, title: "The docs read well", reason: "New people start there." },
-    { unit: "command-help", place: 7, title: "Tidy the command help", reason: null }];
+  const first = [{ unit: "docs-site-refresh", document: "personal" as const, place: 4, title: "The docs read well", reason: "New people start there." },
+    { unit: "command-help", document: "project" as const, place: 7, title: "Tidy the command help", reason: null }];
 
   it("are a list under one heading, each with the entry it serves, in a session with nothing in hand", async () => {
     const compiled = await compileSessionInitAgenda(createAgendaFixtureInput(await sessionInitFixture({ direction: async () => ({ lines: [], first }) }), {
       read: { exists: async () => true, size: async () => 1000, read: async () => "", git: async () => "" } }));
     if (!compiled.ok) throw new Error(compiled.refusal.remedy);
     expect(compiled.agenda.steps).toContainEqual({ type: "render", surface: "direction-first", text: "**First in the order, not started:**\n"
-      + "- `docs-site-refresh` · #4 · The docs read well · New people start there.\n- `command-help` · #7 · Tidy the command help" });
+      + "- `docs-site-refresh` · #4 in your direction · The docs read well · New people start there.\n- `command-help` · #7 · Tidy the command help" });
     expect(rendered(compiled.agenda)).toEqual([]);
   });
 

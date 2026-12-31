@@ -1,4 +1,4 @@
-/** what a session's start shows of the project's order */
+/** what a session's start shows of the project's order and of a person's own */
 import { describe, expect, it } from "vitest";
 import type { DirectionRead } from "../../../../src/lib/direction/read-direction.js";
 import { describeUnitPlace, findFirstReady, readSessionDirection, SessionDirectionSchema, type DirectionLine } from "../../../../src/lib/direction/session.js";
@@ -24,8 +24,8 @@ function readable(content: string, inConflict: readonly string[] = []): Extract<
     conflicts: new Map(inConflict.map(id => [id, [conflict(id)]])) };
 }
 
-function lineFor(read: DirectionRead, unit: string): DirectionLine | null {
-  const line = describeUnitPlace(read, unit);
+function lineFor(read: DirectionRead, unit: string, document: "personal" | "project" = "project"): DirectionLine | null {
+  const line = describeUnitPlace(document, read, unit);
   if (line !== null) assertSchemaAccepts(SessionDirectionSchema, { lines: [line], first: [] });
   return line;
 }
@@ -71,6 +71,25 @@ describe("where a session's design unit stands in the order", () => {
   });
 });
 
+describe("where it stands in a person's own order", () => {
+  it("is the first entry that names it, as in the project's", () => {
+    const content = entry("a0000001", ["other"]) + entry("a0000002", ["one"], "It comes first.") + entry("a0000003", ["one"]);
+    expect(lineFor(readable(content), "one", "personal")).toEqual({ kind: "entry", document: "personal", place: 2, entries: 3, title: "Work a0000002", reason: "It comes first.", others: 1 });
+  });
+
+  it("is nothing when no entry names it, since the person's order need not hold every unit", () => {
+    expect(lineFor(readable(entry("a0000001", ["other"])), "one", "personal")).toBeNull();
+    expect(lineFor({ kind: "absent" }, "one", "personal")).toBeNull();
+  });
+
+  it("is what to settle when only an entry in conflict names it, and the failure when the document cannot be read", () => {
+    expect(lineFor(readable(entry("a0000001", ["one"]), ["a0000001"]), "one", "personal")).toMatchObject({ kind: "failed", document: "personal",
+      condition: "Your own order names `one` only in an entry with an unsettled conflict." });
+    const remedy = { text: "Repair the document." };
+    expect(lineFor({ kind: "unreadable", reason: "The document is broken.", remedy }, "one", "personal")).toEqual({ kind: "failed", document: "personal", condition: "The document is broken.", remedy });
+  });
+});
+
 /** the project's units as the sweep's listing holds them */
 async function unitsOf({ store }: Pick<ReturnType<typeof createProject>, "store">): Promise<readonly LifecycleEntry[]> {
   const listed = lifecycleSuccess(await listLifecycleIndex(store));
@@ -84,10 +103,10 @@ describe("the units that the order puts first and nothing holds back", () => {
     for (const name of ["one", "two", "three", "four"]) await project.add(name, "planned");
     const content = "## No outcome\n\n" + entry("d0000001", ["four"]) + "## Goal\n\n- _Id:_ `aaaaaaaa`\n\n" + entry("a0000001", ["two", "one"], "It comes first.")
       + entry("a0000002", ["one"]) + entry("a0000003", []) + entry("a0000004", ["two", "three"]);
-    expect(await findFirstReady(readable(content), await unitsOf(project))).toEqual([
-      { unit: "two", place: 1, title: "Work a0000001", reason: "It comes first." },
-      { unit: "one", place: 1, title: "Work a0000001", reason: "It comes first." },
-      { unit: "three", place: 4, title: "Work a0000004", reason: null }]);
+    expect(await findFirstReady([{ document: "project", read: readable(content) }], await unitsOf(project))).toEqual([
+      { unit: "two", document: "project", place: 1, title: "Work a0000001", reason: "It comes first." },
+      { unit: "one", document: "project", place: 1, title: "Work a0000001", reason: "It comes first." },
+      { unit: "three", document: "project", place: 4, title: "Work a0000004", reason: null }]);
   });
 
   it("leave out a unit that is started, parked, paused, provisional or shipped, and a name that fits no unit", async () => {
@@ -95,7 +114,7 @@ describe("the units that the order puts first and nothing holds back", () => {
     for (const standing of ["designing", "building", "landing", "parked", "provisional", "shipped", "planned"] as const) await project.add(standing, standing);
     await project.pause(await project.add("paused", "planned"));
     const names = ["designing", "building", "landing", "parked", "provisional", "shipped", "paused", "missing", "planned"];
-    const found = await findFirstReady(readable(names.map((name, index) => entry(`a000000${index}`, [name])).join("")), await unitsOf(project));
+    const found = await findFirstReady([{ document: "project", read: readable(names.map((name, index) => entry(`a000000${index}`, [name])).join("")) }], await unitsOf(project));
     expect(found.map(({ unit }) => unit)).toEqual(["planned"]);
     expect(project.reads).toEqual([]);
   });
@@ -109,7 +128,7 @@ describe("the units that the order puts first and nothing holds back", () => {
     await project.add("lacks", "planned", { dependsOn: ["gone"] });
     await project.add("free", "planned", { dependsOn: ["done"] });
     const units = await unitsOf(project), read = readable(entry("a0000001", ["waits", "lacks", "free"]));
-    const first = async (listed: readonly LifecycleEntry[]) => (await findFirstReady(read, listed)).map(({ unit }) => unit);
+    const first = async (listed: readonly LifecycleEntry[]) => (await findFirstReady([{ document: "project", read }], listed)).map(({ unit }) => unit);
     expect(await first(units)).toEqual(["lacks", "free"]);
     expect(await first(units.filter(unit => unit.reference.owner.name !== "gone"))).toEqual(["free"]);
   });
@@ -118,7 +137,67 @@ describe("the units that the order puts first and nothing holds back", () => {
     const project = createProject();
     for (const name of ["one", "two"]) await project.add(name, "planned");
     const content = entry("a0000001", ["one", "two"]) + entry("a0000002", ["two"]);
-    expect(await findFirstReady(readable(content, ["a0000001"]), await unitsOf(project))).toEqual([{ unit: "two", place: 2, title: "Work a0000002", reason: null }]);
+    expect(await findFirstReady([{ document: "project", read: readable(content, ["a0000001"]) }], await unitsOf(project))).toEqual([{ unit: "two", document: "project", place: 2, title: "Work a0000002", reason: null }]);
+  });
+});
+
+describe("the units that two orders put first", () => {
+  it("are the person's own and then the project's, three in all, each once under the first entry that names it", async () => {
+    const project = createProject();
+    for (const name of ["one", "two", "three", "four"]) await project.add(name, "planned");
+    const units = await unitsOf(project), shared = { document: "project" as const, read: readable(["one", "two", "three", "four"].map((name, index) => entry(`a000000${index}`, [name])).join("")) };
+    const own = (...names: readonly string[]) => ({ document: "personal" as const, read: readable(names.map((name, index) => entry(`b000000${index}`, [name])).join("")) });
+    const first = async (...documents: Parameters<typeof findFirstReady>[0]) => (await findFirstReady(documents, units)).map(({ unit, document, place }) => `${document} ${place} ${unit}`);
+    expect(await first(own("three"), shared)).toEqual(["personal 1 three", "project 1 one", "project 2 two"]);
+    expect(await first(own("missing", "four", "three", "two", "one"), shared)).toEqual(["personal 2 four", "personal 3 three", "personal 4 two"]);
+    expect(await first(own("missing"), shared)).toEqual(["project 1 one", "project 2 two", "project 3 three"]);
+    expect(await first(own("two"))).toEqual(["personal 1 two"]);
+  });
+});
+
+describe("a session of a person who keeps an order of their own", () => {
+  const shared = recordReferences["project-vector/direction"](OwnerIdentitySchema.parse({ type: "project", name: "project" }));
+  const own = recordReferences["user-vector/direction"](OwnerIdentitySchema.parse({ type: "person", name: "ada" }));
+  const BROKEN = "### Work\n\n- _Work:_ one\n";
+  /** the lines of a start on the unit `one`, or the list of a start with nothing in hand, over these documents */
+  async function start(documents: { shared?: string; own?: string }, { unit = null, identity = "ada" }: { unit?: string | null; identity?: string | null } = {}) {
+    const made = createProject();
+    for (const name of ["one", "two"]) await made.add(name, "planned");
+    for (const [reference, content] of [[shared, documents.shared], [own, documents.own]] as const) {
+      if (content === undefined) continue;
+      await made.seed(reference, entry("c0000001", ["two"]));
+      const stored = [...made.store.state.records.values()].find(record => record.reference.kind === reference.kind);
+      if (stored === undefined) throw new Error("Expected a stored document");
+      stored.content = content;
+    }
+    const units = await unitsOf(made), counted = createCountingStore(made.store), read = await readSessionDirection(counted.store, unit, { identity, units });
+    if (read !== null) assertSchemaAccepts(SessionDirectionSchema, read);
+    return { lines: read?.lines.map(({ kind, document }) => `${document} ${kind}`) ?? [], first: read?.first.map(({ unit, document }) => `${document} ${unit}`) ?? [],
+      reads: counted.observations().map(({ input }) => (input as { reference: RecordReference }).reference) };
+  }
+
+  it("has its line before the project's, and each stands without the other's document", async () => {
+    const both = await start({ shared: entry("a0000001", ["one"]), own: entry("b0000001", ["one"]) }, { unit: "one" });
+    expect(both).toEqual({ lines: ["personal entry", "project entry"], first: [], reads: [own, shared] });
+    expect((await start({ own: entry("b0000001", ["one"]) }, { unit: "one" })).lines).toEqual(["personal entry"]);
+    expect((await start({ shared: entry("a0000001", ["two"]) }, { unit: "one" })).lines).toEqual(["project unnamed"]);
+    expect((await start({ shared: entry("a0000001", ["two"]), own: entry("b0000001", ["two"]) }, { unit: "one" })).lines).toEqual(["project unnamed"]);
+  });
+
+  it("keeps the other document's line, or its list, when one cannot be read", async () => {
+    const good = entry("a0000001", ["one"]);
+    expect((await start({ shared: good, own: BROKEN }, { unit: "one" })).lines).toEqual(["personal failed", "project entry"]);
+    expect((await start({ shared: BROKEN, own: good }, { unit: "one" })).lines).toEqual(["personal entry", "project failed"]);
+    expect(await start({ shared: good, own: BROKEN })).toMatchObject({ lines: ["personal failed"], first: ["project one"] });
+    expect(await start({ shared: BROKEN, own: good })).toMatchObject({ lines: ["project failed"], first: ["personal one"] });
+  });
+
+  it("puts that person's units first with nothing in hand", async () => {
+    expect(await start({ shared: entry("a0000001", ["one"]), own: entry("b0000001", ["two"]) })).toEqual({ lines: [], first: ["personal two", "project one"], reads: [own, shared] });
+  });
+
+  it("reads the project's order alone in a clone that knows nobody's name", async () => {
+    expect(await start({ shared: entry("a0000001", ["one"]), own: entry("b0000001", ["one"]) }, { unit: "one", identity: null })).toEqual({ lines: ["project entry"], first: [], reads: [shared] });
   });
 });
 
@@ -134,20 +213,20 @@ describe("a session with nothing in hand", () => {
 
   it("shows the list and no line, from one read of the document", async () => {
     const { units, counted } = await project(entry("a0000001", ["one"]));
-    expect(assertSchemaAccepts(SessionDirectionSchema, await readSessionDirection(counted.store, null, units)))
-      .toEqual({ lines: [], first: [{ unit: "one", place: 1, title: "Work a0000001", reason: null }] });
+    expect(assertSchemaAccepts(SessionDirectionSchema, await readSessionDirection(counted.store, null, { identity: null, units })))
+      .toEqual({ lines: [], first: [{ unit: "one", document: "project", place: 1, title: "Work a0000001", reason: null }] });
     expect(counted.observations()).toEqual([{ operation: "read", input: { reference: document } }]);
   });
 
   it.each([["without a document", undefined], ["when the order names no unit that is ready", entry("a0000001", ["other"])]] as const)("shows nothing %s", async (_name, content) => {
     const { units, counted } = await project(content);
-    expect(await readSessionDirection(counted.store, null, units)).toBeNull();
+    expect(await readSessionDirection(counted.store, null, { identity: null, units })).toBeNull();
     expect(counted.observations()).toHaveLength(1);
   });
 
   it("shows no list without a complete listing of the units", async () => {
     const { counted } = await project(entry("a0000001", ["one"]));
-    expect(await readSessionDirection(counted.store, null)).toBeNull();
+    expect(await readSessionDirection(counted.store, null, { identity: null })).toBeNull();
   });
 
   it("shows why the document cannot be read, with or without a listing", async () => {
@@ -156,7 +235,7 @@ describe("a session with nothing in hand", () => {
     if (stored === undefined) throw new Error("Expected a stored document");
     stored.content = "### Work\n\n- _Work:_ one\n";
     const expected = { lines: [expect.objectContaining({ kind: "failed", document: "project" })], first: [] };
-    expect(await readSessionDirection(store, null, units)).toEqual(expected);
-    expect(await readSessionDirection(store, null)).toEqual(expected);
+    expect(await readSessionDirection(store, null, { identity: null, units })).toEqual(expected);
+    expect(await readSessionDirection(store, null, { identity: null })).toEqual(expected);
   });
 });

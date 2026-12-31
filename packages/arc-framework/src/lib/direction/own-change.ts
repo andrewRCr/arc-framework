@@ -47,7 +47,7 @@ export type OwnChangeOutcome<Result> =
     readonly notUpdated: string | null; readonly warnings: readonly FillingListWarning[] }
   | { readonly status: "not-updated"; readonly code: string; readonly reason: string; readonly remedy: Remedy; readonly notUpdated: string };
 
-const DOCUMENTS: Readonly<Record<DirectionName, string>> = { "project-direction": "The project's direction document" };
+const DOCUMENTS: Readonly<Record<DirectionName, string>> = { "project-direction": "The project's direction document", "personal-direction": "Your own direction document" };
 
 /** change a direction document as ARC, after the act that calls for it. the document is read here, and the decision goes again
  * with its new text when another session writes meanwhile, three times in all. it never throws, so the act stands whatever

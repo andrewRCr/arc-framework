@@ -1,8 +1,9 @@
-/** CLI boundary for the project's order */
+/** CLI boundary for the project's order and a person's own */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { readNameCheck, refuseNameCheck, renderNameCheck, NameCheckResultSchema } from "../lib/direction/name-check.js";
 import { confirmDirection, ConfirmResultSchema } from "../lib/direction/confirm.js";
 import { renderWholeDirection } from "../lib/direction/render.js";
+import { chooseDirection } from "../lib/direction/read-direction.js";
 import { DirectionResultSchema, readDirectionResult, refuseDirection } from "../lib/direction/result.js";
 import { describeNotUpdated } from "../lib/direction/own-change.js";
 import { needsRepair, renderTidied, tidyDirections, TidyResultSchema } from "../lib/direction/tidy.js";
@@ -13,19 +14,20 @@ import { warningText } from "./inbox-text.js";
  * print the whole order, with the IDs and versions that its changes take
  *
  * an order that nobody has written is said to be so and leaves the exit code at 0. one that cannot be read makes it 1.
- * @param options - the output mode
+ * @param options - whether to print the person's own order in place of the project's, and the output mode
  * @param interaction - interaction policy
  * @param ports - optional store, clock and output binding
  */
-export async function handleDirection({ json }: { json?: boolean }, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
+export async function handleDirection({ personal = false, json }: { personal?: boolean; json?: boolean }, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
   const context = await openInboxRuntime({ name: "direction" }, json === true, interaction, ports);
   if (context === null) return;
-  const { store, now, checkout } = context;
-  const result = DirectionResultSchema.parse(await finishInboxRead(context, () => readDirectionResult({ store, cwd: checkout.root, now: now() }), refuseDirection)), output = inboxOutput(ports);
+  const { store, now, checkout, identity } = context, choice = chooseDirection(personal, identity);
+  const read = () => choice.status === "refused" ? Promise.resolve(refuseDirection(choice.refusal)) : readDirectionResult(choice.result, { store, cwd: checkout.root, now: now() });
+  const result = DirectionResultSchema.parse(await finishInboxRead(context, read, refuseDirection)), output = inboxOutput(ports);
   output.exit(result.state === "refused" ? 1 : 0);
   if (json) output.stdout(`${JSON.stringify(result)}\n`);
   else if (result.state === "refused") output.stderr(`Error [${result.code}]: ${result.reason} ${result.remedy.text}\n`);
-  else output.stdout(`${renderWholeDirection(result.direction)}\n`);
+  else output.stdout(`${renderWholeDirection(result.direction, personal ? "personal" : "project")}\n`);
 }
 
 /**

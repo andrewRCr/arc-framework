@@ -1,24 +1,23 @@
-/** what ARC can detect as wrong in a project's order, each with the command or the edit that puts it right */
+/** what ARC can detect as wrong in an order, each with the command or the edit that puts it right */
+import { DIRECTION_NAMES, directionCommand, PROJECT_DIRECTION, type DirectionDocument } from "../inbox/direction-name.js";
 import { formatConflictToken } from "../status/conflict-token.js";
 import type { RecordReference } from "../store/identity.js";
 import type { ParsedListEntry } from "../store/kinds/entry-list.js";
 import type { UnsettledName } from "./names.js";
 import type { Flag } from "./schema.js";
 
-/** the project document's name in commands */
-const LIST = "project-direction";
-
 /** flag what is wrong with an outcome
  * @param item - the outcome, not in conflict
- * @param setting - how many entries stand beneath it, and the date on the local calendar as YYYY-MM-DD
+ * @param setting - how many entries stand beneath it, the date on the local calendar as YYYY-MM-DD, and which document
+ *   holds it, the project's when that is left out
  */
-export function flagOutcome(item: ParsedListEntry, { entries, today }: { readonly entries: number; readonly today: string }): Flag[] {
-  const { fields: { By: by }, misplaced = [], version } = item, id = item.id ?? "<id>", found: Flag[] = [];
+export function flagOutcome(item: ParsedListEntry, { entries, today, document = "project" }: { readonly entries: number; readonly today: string; readonly document?: DirectionDocument }): Flag[] {
+  const list = DIRECTION_NAMES[document], { fields: { By: by }, misplaced = [], version } = item, id = item.id ?? "<id>", found: Flag[] = [];
   if (misplaced.length > 0) found.push(flagItem("work-on-outcome", item, "Put the work in an entry beneath the outcome."));
   if (by !== undefined && by < today) found.push(flagItem("by-passed", item,
-    `Give the outcome a new date: arc entry edit ${id} --in ${LIST} --expected-version ${version} --by <date>.`));
+    `Give the outcome a new date: arc entry edit ${id} --in ${list} --expected-version ${version} --by <date>.`));
   if (entries === 0) found.push(flagItem("outcome-empty", item,
-    `Decide whether the outcome is done. If it is, remove it: arc entry remove ${id} --from ${LIST} --expected-version ${version} --as done --reason <why>.`));
+    `Decide whether the outcome is done. If it is, remove it: arc entry remove ${id} --from ${list} --expected-version ${version} --as done --reason <why>.`));
   return found;
 }
 
@@ -58,15 +57,17 @@ function flagClash(about: Flag["about"], conflicts: readonly RecordReference[], 
     argv: ["arc", "status", "--conflicts", ...tokens.slice(0, 1)] } };
 }
 
-/** flag a unit that is running in no entry */
+/** flag a unit that is running in no entry of the project's order */
 export function flagUnnamedUnit(name: string): Flag {
-  return { code: "unit-in-no-entry", about: { kind: "unit", name }, remedy: { text: `Add an entry that names the unit: arc route --to ${LIST}.` } };
+  return { code: "unit-in-no-entry", about: { kind: "unit", name }, remedy: { text: `Add an entry that names the unit: arc route --to ${PROJECT_DIRECTION}.` } };
 }
 
-/** flag an order that a merge left for a person to confirm */
-export function flagUnconfirmed(): Flag {
+/** flag an order that a merge left for a person to confirm
+ * @param document - which document it is, the project's when that is left out
+ */
+export function flagUnconfirmed(document: DirectionDocument = "project"): Flag {
   return { code: "order-unconfirmed", about: { kind: "order" },
-    remedy: { text: "Read the order with arc direction, then confirm it: arc direction confirm --expected-version <version>." } };
+    remedy: { text: `Read the order with ${directionCommand(document)}, then confirm it: ${directionCommand(document, "arc direction confirm")} --expected-version <version>.` } };
 }
 
 function flagItem(code: Flag["code"], { id }: ParsedListEntry, text: string, argv?: string[]): Flag {

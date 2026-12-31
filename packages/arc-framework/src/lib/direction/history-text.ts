@@ -1,4 +1,5 @@
 /** the history of a direction document in text: under each version, what it changed, with the text before and after */
+import type { DirectionDocument } from "../inbox/direction-name.js";
 import { localCalendarDate } from "../local-calendar-date.js";
 import { isMachineId } from "../store/machine-id.js";
 import type { ChangedItem, DirectionChange, DirectionHistoryResult, DirectionVersion, ItemPlace } from "./history-schema.js";
@@ -9,9 +10,12 @@ type Of<Kind extends DirectionChange["kind"]> = Extract<DirectionChange, { kind:
 const COMMIT_DIGITS = 10;
 
 /** lay out a history that was read, its versions in the order given. one without any version says what the order's other
- * displays say when nobody has written an order. */
-export function renderDirectionHistory({ versions }: Extract<DirectionHistoryResult, { state: "read" }>): string {
-  return versions.length === 0 ? renderOrder({ kind: "absent" }) : versions.map(version => versionLines(version).join("\n")).join("\n\n");
+ * displays say when nobody has written an order.
+ * @param history - the history
+ * @param document - whose order it is
+ */
+export function renderDirectionHistory({ versions }: Extract<DirectionHistoryResult, { state: "read" }>, document: DirectionDocument): string {
+  return versions.length === 0 ? renderOrder({ kind: "absent" }, { document }) : versions.map(version => versionLines(version).join("\n")).join("\n\n");
 }
 
 function versionLines(version: DirectionVersion): string[] {

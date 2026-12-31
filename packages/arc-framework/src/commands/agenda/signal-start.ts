@@ -26,7 +26,7 @@ export async function compileStartSignal(input: AgendaCompileInput): Promise<Sta
   if (freshness !== null) surfaces.push({ id: freshness.surface, steps: [freshness] });
   const workload = compileConcurrentWorkload(input);
   if (workload !== null) surfaces.push({ id: workload.surface, steps: [workload] });
-  if (target.storeEvidence !== undefined && input.entry.store !== undefined) surfaces.push(...await compileStartDirection(input.entry.store, target.slug));
+  if (target.storeEvidence !== undefined && input.entry.store !== undefined) surfaces.push(...await compileStartDirection(input.entry.store, target.slug, input.entry.identity));
   const steps: AgendaStep[] = [...await compileUniversalReads(input, paths.map(path => ({ path, readMode: { kind: "full" } }))),
     ...orderOrientationSurfaces(surfaces),
     { type: "fragment", target: { kind: "method", name: "assess-start-readiness" }, args: {

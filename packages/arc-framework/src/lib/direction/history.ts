@@ -1,4 +1,5 @@
 /** how a direction document came to read as it does: each version that changed something, under the person who made it */
+import { directionCommand, type DirectionDocument } from "../inbox/direction-name.js";
 import { withProvenance } from "../inbox/refusals.js";
 import type { InboxRefusal } from "../inbox/types.js";
 import { entryIdProblem } from "../store/concurrency/entry-ids.js";
@@ -9,7 +10,7 @@ import { EntryIdSchema } from "../store/identity.js";
 import { DIRECTION_CONFIG } from "../store/kinds/entry-configs.js";
 import { compareDirections, describeUnreadable } from "./changes.js";
 import type { DirectionChange, DirectionHistoryResult, DirectionVersion } from "./history-schema.js";
-import { DIRECTION_DOCUMENTS, type DirectionDocument } from "./read-direction.js";
+import { locateDirection, type DirectionChoice } from "./read-direction.js";
 
 /** read what changed in a direction document, newest first
  * @param store - the store that holds it
@@ -18,20 +19,23 @@ import { DIRECTION_DOCUMENTS, type DirectionDocument } from "./read-direction.js
  * @returns the versions that changed it, none for a document that nobody has written. an ID that no version ever held is
  *   refused.
  */
-export async function readDirectionHistory(store: Pick<Store, "history">, { document, id }: { readonly document: DirectionDocument; readonly id?: string }): Promise<DirectionHistoryResult> {
-  if (id !== undefined && !EntryIdSchema.safeParse(id).success) return refuseHistory({ code: "invalid-input", condition: `${JSON.stringify(id)} is not an item's ID, which is eight hex digits.`, remedy: SEE_IDS });
-  const read = await store.history({ reference: DIRECTION_DOCUMENTS[document], attribution: true, ancestry: true });
+export async function readDirectionHistory(store: Pick<Store, "history">, { id, ...choice }: DirectionChoice & { readonly id?: string }): Promise<DirectionHistoryResult> {
+  const { document } = choice;
+  if (id !== undefined && !EntryIdSchema.safeParse(id).success) return refuseHistory({ code: "invalid-input", condition: `${JSON.stringify(id)} is not an item's ID, which is eight hex digits.`, remedy: seeIds(document) });
+  const read = await store.history({ reference: locateDirection(choice), attribution: true, ancestry: true });
   if (read.status === "refused") return refuseHistory(withProvenance(read.refusal));
   const all = traceDirection(read.result), versions = id === undefined ? all : all.flatMap(version => ofItem(version, id));
-  if (id !== undefined && versions.every(({ kind }) => kind === "unreadable")) return refuseHistory(neverHeld(id, versions.length));
+  if (id !== undefined && versions.every(({ kind }) => kind === "unreadable")) return refuseHistory(neverHeld(id, versions.length, document));
   return { schemaVersion: 1, mode: "direction-history", state: "read", id: id ?? null, versions };
 }
 
-const SEE_IDS = { text: "Run arc direction for the IDs of the items that it holds now, or arc direction history for those of every item it ever held." };
+function seeIds(document: DirectionDocument): InboxRefusal["remedy"] {
+  return { text: `Run ${directionCommand(document)} for the IDs of the items that it holds now, or ${directionCommand(document, "arc direction history")} for those of every item it ever held.` };
+}
 
-function neverHeld(id: string, unread: number): InboxRefusal {
+function neverHeld(id: string, unread: number, document: DirectionDocument): InboxRefusal {
   const maybe = unread === 0 ? "" : ` ${unread === 1 ? "One version" : `${String(unread)} versions`} of it cannot be read and may have.`;
-  return { code: "item-unknown", condition: `No version of the document that can be read held an item with the ID ${id}.${maybe}`, remedy: SEE_IDS };
+  return { code: "item-unknown", condition: `No version of the document that can be read held an item with the ID ${id}.${maybe}`, remedy: seeIds(document) };
 }
 
 /** put a refusal in the command's own result */

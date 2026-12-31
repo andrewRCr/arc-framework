@@ -1,6 +1,6 @@
 /** `arc direction tidy`: take each delivered entry out of the direction documents, each document by itself */
 import { z } from "zod";
-import { PROJECT_DIRECTION, type DirectionName } from "../inbox/direction-name.js";
+import { DIRECTION_NAMES, PROJECT_DIRECTION, type DirectionName } from "../inbox/direction-name.js";
 import { refusedRequest, RefusedRequestSchema } from "../inbox/entry-set-result.js";
 import { failure, withProvenance } from "../inbox/refusals.js";
 import { InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxWarning } from "../inbox/types.js";
@@ -18,7 +18,7 @@ const COMMAND = "arc direction tidy";
 /** the documents that it tidies, in this order */
 const DOCUMENTS: readonly DirectionName[] = [PROJECT_DIRECTION];
 
-const entry = { id: EntryIdSchema, title: z.string() }, document = z.literal(PROJECT_DIRECTION);
+const entry = { id: EntryIdSchema, title: z.string() }, document = z.enum(DIRECTION_NAMES);
 /** an entry that names work and stays. `not-removed` is one whose work has all shipped and that could not be taken out. */
 const LeftSchema = z.strictObject({ ...entry, code: z.enum(["not-shipped", "name-unsettled", "units-unread", "not-removed"]), reason: z.string(), remedy: RemedySchema.optional() });
 /** one document's own result, which says nothing about another's */

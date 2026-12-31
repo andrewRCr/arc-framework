@@ -1,11 +1,11 @@
-/** `arc direction`'s result: the project's whole order, and whether a person should confirm it again */
+/** `arc direction`'s result: a whole order, the project's or the person's own, and whether a person should confirm it again */
 import { z } from "zod";
 import { localCalendarDate } from "../local-calendar-date.js";
 import { readStoreProjectUnits } from "../status/store-project-input.js";
 import type { Store } from "../store/contract.js";
 import { RemedySchema, type Remedy } from "../store/refusal.js";
 import { workOutRead } from "./project-direction.js";
-import { readDirection } from "./read-direction.js";
+import { readDirection, type DirectionChoice } from "./read-direction.js";
 import { DirectionSchema, type Direction } from "./schema.js";
 
 /** how many days a confirmation of the order holds */
@@ -43,16 +43,17 @@ export function judgeConfirmation(direction: Direction, today: string): Confirma
   return (Date.parse(today) - Date.parse(date)) / DAY_MS >= CONFIRMED_DAYS ? { due: true, reason: "age" } : { due: false };
 }
 
-/** read the project's whole order. the units are listed only when a document was read.
+/** read a whole order. the units are listed only when a document was read.
+ * @param choice - which document
  * @param input - the store, the checkout that asks, and the time
  */
-export async function readDirectionResult({ store, cwd, now }: { readonly store: Store; readonly cwd: string; readonly now: Date }): Promise<DirectionResult> {
-  const read = await readDirection(store, { document: "project" });
+export async function readDirectionResult(choice: DirectionChoice, { store, cwd, now }: { readonly store: Store; readonly cwd: string; readonly now: Date }): Promise<DirectionResult> {
+  const read = await readDirection(store, choice);
   if (read.kind === "unreadable") return refuseDirection({ code: "direction-unreadable", condition: read.reason, remedy: read.remedy });
   if (read.kind === "absent") return { schemaVersion: 1, mode: "direction", state: "read", direction: read, confirmation: { due: false } };
   const units = await readStoreProjectUnits({ cwd, store });
   if (units.status === "refused") return refuseDirection(units.refusal);
-  const direction = await workOutRead(read, { store, units: units.result, now });
+  const direction = await workOutRead(choice.document, read, { store, units: units.result, now });
   return DirectionResultSchema.parse({ schemaVersion: 1, mode: "direction", state: "read", direction, confirmation: judgeConfirmation(direction, localCalendarDate(now)) });
 }
 

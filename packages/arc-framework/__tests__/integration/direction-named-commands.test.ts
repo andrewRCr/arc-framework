@@ -51,7 +51,8 @@ it("is so for each flag as it is shown", async () => {
   const parsed = parseEntryList(text, "project-vector/direction"), [outcome, entry] = parsed.success ? parsed.data.entries : [], conflicts = [directionConflict("one").reference, directionConflict("two").reference];
   if (outcome === undefined || entry === undefined) throw new Error("The items were not read");
   const flags = [...flagOutcome(outcome, { entries: 0, today: "2026-02-01" }), ...flagEntry(entry, { unsettled: new Map([["one", "unmatched"], ["two", "ambiguous"], ["three", "unreadable"]]), shipped: true }),
-    flagConflict(entry, conflicts), flagDocumentConflict(conflicts), flagUnnamedUnit("one"), flagUnconfirmed()];
+    flagConflict(entry, conflicts), flagDocumentConflict(conflicts), flagUnnamedUnit("one"), flagUnconfirmed(),
+    ...flagOutcome(outcome, { entries: 0, today: "2026-02-01", document: "personal" }), flagUnconfirmed("personal")];
   expect(new Set(flags.map(({ code }) => code))).toEqual(new Set(FlagSchema.shape.code.options));
   for (const flag of flags) {
     const commands = [...cli.namedIn(`${describeFlag(flag)} ${flag.remedy.text}`), ...flag.remedy.argv === undefined ? [] : [{ argv: flag.remedy.argv.slice(1) }]];

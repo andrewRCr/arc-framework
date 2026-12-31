@@ -42,7 +42,7 @@ describe("the order's slot in a session's envelope", () => {
   });
 
   it("holds what the order puts first in a primary checkout with nothing in hand, asked once the sweep is done", async () => {
-    const order: string[] = [], first: SessionDirection = { lines: [], first: [{ unit: "next", place: 1, title: "Work", reason: null }] };
+    const order: string[] = [], first: SessionDirection = { lines: [], first: [{ unit: "next", document: "project", place: 1, title: "Work", reason: null }] };
     const { sweep } = sessionInitProbes();
     const { envelope, asked } = await start({ direction: async () => { order.push("direction"); return first; },
       sweep: async (...input) => { const swept = await sweep(...input); order.push("sweep"); return swept; } });

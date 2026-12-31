@@ -40,7 +40,7 @@ describe("the whole order", () => {
     const project = createProject(), document = await project.seed(directionReference, `# Direction\n\n- _Order confirmed:_ \`2026-12-01\`\n\n${entryText("a0000001", "Work", ["one", "two"])}`);
     await project.add("one", "designing");
     await project.add("two", "planned", { dependsOn: ["one"] });
-    const read = (now: Date) => readDirectionResult({ store: project.store, cwd: "/project", now });
+    const read = (now: Date) => readDirectionResult({ document: "project" }, { store: project.store, cwd: "/project", now });
     expect(await read(new Date(2026, 11, 30, 23, 59))).toMatchObject({ schemaVersion: 1, mode: "direction", state: "read", confirmation: { due: false },
       direction: { kind: "readable", version: document.version, groups: [{ entries: [{ label: "now", names: [{ state: { kind: "in-design" } }, { state: { kind: "waiting", unmet: ["one"] } }] }] }] } });
     expect(await read(new Date(2026, 11, 31, 0, 1))).toMatchObject({ confirmation: { due: true, reason: "age" } });
@@ -48,10 +48,10 @@ describe("the whole order", () => {
 
   it("is absent when nobody has written it, without listing a unit, and when it holds no item", async () => {
     const project = createProject(), { store, listed } = counted(project), absent = { schemaVersion: 1, mode: "direction", state: "read", direction: { kind: "absent" }, confirmation: { due: false } };
-    expect(await readDirectionResult({ store, cwd: "/project", now: NOON })).toEqual(absent);
+    expect(await readDirectionResult({ document: "project" }, { store, cwd: "/project", now: NOON })).toEqual(absent);
     expect(listed).toEqual([]);
     await project.seed(directionReference, "# Direction\n\n- _Order confirmed:_ `unconfirmed`\n\n## No outcome\n");
-    expect(await readDirectionResult({ store, cwd: "/project", now: NOON })).toEqual(absent);
+    expect(await readDirectionResult({ document: "project" }, { store, cwd: "/project", now: NOON })).toEqual(absent);
   });
 
   it("lists the units' metas and no design, whose text it does not show", async () => {
@@ -59,14 +59,14 @@ describe("the whole order", () => {
     await project.seed(directionReference, entryText("a0000001", "Work", ["one"]));
     await project.add("one", "planned");
     const { store } = counted(project, { list: input => { kinds.push(input.kind); return project.store.list(input); } });
-    expect(await readDirectionResult({ store, cwd: "/project", now: NOON })).toMatchObject({ state: "read" });
+    expect(await readDirectionResult({ document: "project" }, { store, cwd: "/project", now: NOON })).toMatchObject({ state: "read" });
     expect(kinds).toEqual(["work-item/meta"]);
   });
 
   it("refuses with the reason and the repair when the document or the units cannot be read", async () => {
     const project = createProject(), refused = { schemaVersion: 1, mode: "direction", state: "refused", reason: refusal.condition, remedy: refusal.remedy };
     await project.seed(directionReference, entryText("a0000001", "Work"));
-    expect(await readDirectionResult({ store: counted(project, { read: async () => ({ status: "refused", refusal }) }).store, cwd: "/project", now: NOON })).toEqual({ ...refused, code: "direction-unreadable" });
-    expect(await readDirectionResult({ store: counted(project, { list: async () => ({ status: "refused", refusal }) }).store, cwd: "/project", now: NOON })).toEqual({ ...refused, code: "namespace-corrupt" });
+    expect(await readDirectionResult({ document: "project" }, { store: counted(project, { read: async () => ({ status: "refused", refusal }) }).store, cwd: "/project", now: NOON })).toEqual({ ...refused, code: "direction-unreadable" });
+    expect(await readDirectionResult({ document: "project" }, { store: counted(project, { list: async () => ({ status: "refused", refusal }) }).store, cwd: "/project", now: NOON })).toEqual({ ...refused, code: "namespace-corrupt" });
   });
 });

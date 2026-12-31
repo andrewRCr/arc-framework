@@ -1654,11 +1654,18 @@ program
 
 const direction = program
   .command("direction")
-  .description("Show the project's order, and where the work that each of its items names stands")
+  .description("Show the project's order, or with --personal your own, and where the work that each of its items names stands")
+  .option("--personal", "Show your own order in place of the project's")
   .option("--json", "Emit the typed order")
-  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, opts: { json?: boolean }) => {
+  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, opts: { personal?: boolean; json?: boolean }) => {
     await (await import("./handlers/direction.js")).handleDirection(opts, context);
   }));
+
+/** refuse --personal for a subcommand that does not take it. the command above takes that option wherever it stands, so the
+ * subcommand would act on the project's order for a person who asked for their own. */
+function refusePersonal(): void {
+  if (direction.opts<{ personal?: boolean }>().personal === true) program.error("error: unknown option '--personal'", { code: "commander.unknownOption" });
+}
 
 direction
   .command("check <name>")
@@ -1666,15 +1673,18 @@ direction
   .option("--json", "Emit the typed answer")
   // the command above has a --json of its own, which takes this one's wherever it stands
   .action(withInteractionContext({ machineReadable: () => direction.opts<{ json?: boolean }>().json === true }, async (context, name: string) => {
+    refusePersonal();
     await (await import("./handlers/direction.js")).handleDirectionCheck(name, direction.opts<{ json?: boolean }>(), context);
   }));
 
 direction
   .command("history [id]")
-  .description("Show what changed in the project's order, when and by whom, or in the one item that an ID names")
+  .description("Show what changed in the project's order or your own, when and by whom, or in the one item that an ID names")
+  .option("--personal", "Follow your own order in place of the project's")
   .option("--json", "Emit the typed history")
+  // the command above has both options of its own, which take this one's wherever they stand
   .action(withInteractionContext({ machineReadable: () => direction.opts<{ json?: boolean }>().json === true }, async (context, id: string | undefined) => {
-    await (await import("./handlers/direction-history.js")).handleDirectionHistory(id, direction.opts<{ json?: boolean }>(), context);
+    await (await import("./handlers/direction-history.js")).handleDirectionHistory(id, direction.opts<{ personal?: boolean; json?: boolean }>(), context);
   }));
 
 direction
@@ -1684,6 +1694,7 @@ direction
   .option("--json", "Emit the typed result")
   // the command above has a --json of its own, which takes this one's wherever it stands
   .action(withInteractionContext({ machineReadable: () => direction.opts<{ json?: boolean }>().json === true }, async (context, { expectedVersion }: { expectedVersion: string }) => {
+    refusePersonal();
     await (await import("./handlers/direction.js")).handleDirectionConfirm({ ...direction.opts<{ json?: boolean }>(), expectedVersion }, context);
   }));
 
@@ -1693,6 +1704,7 @@ direction
   .option("--json", "Emit the typed result")
   // the command above has a --json of its own, which takes this one's wherever it stands
   .action(withInteractionContext({ machineReadable: () => direction.opts<{ json?: boolean }>().json === true }, async (context) => {
+    refusePersonal();
     await (await import("./handlers/direction.js")).handleDirectionTidy(direction.opts<{ json?: boolean }>(), context);
   }));
 

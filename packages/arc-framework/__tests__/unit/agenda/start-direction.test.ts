@@ -11,14 +11,16 @@ import { createCountingStore } from "../../helpers/store/counting-store.js";
 import { createLifecycleHarness } from "../../helpers/store/lifecycle-harness.js";
 
 const DOCUMENT = recordReferences["project-vector/direction"](OwnerIdentitySchema.parse({ type: "project", name: "project" }));
+const OWN = recordReferences["user-vector/direction"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
 const entry = (id: string, name: string) => `### Work ${id}\n\n- _Id:_ \`${id}\`\n- _Work:_ \`${name}\`\n\n`;
 const direction = (text: string) => ({ type: "render", surface: "direction", text });
 
 /** start the planned unit `target` from a session whose own unit is `current`, over a store with the document given */
-async function start(content?: string, wrap: (store: Store) => Store = store => store) {
+async function start(content?: string, wrap: (store: Store) => Store = store => store, own?: string) {
   const h = createLifecycleHarness();
   await h.seedMeta("target", { state: "Planning", currentWorkflow: null }, { kind: "backlog", commitment: "planned" });
   if (content !== undefined) await h.seed(DOCUMENT, content);
+  if (own !== undefined) await h.seed(OWN, own);
   const counted = createCountingStore(wrap(h.store)), { input } = await createSignalAgendaFixture(undefined, {
     direction: async () => ({ lines: [{ kind: "unnamed", document: "project", unit: "current" }], first: [] }) });
   input.entry = await createTestStatusContext({ store: counted.store, identity: "test-user", cwd: "/repo" });
@@ -58,6 +60,19 @@ it("gives the failure and its repair in place of an offer when the document cann
   const { steps, said } = await compile();
   expect(said).toEqual([direction(`Direction · ${read.reason} ${read.remedy.text}`)]);
   expect(steps.at(-1)).toEqual({ type: "gate", kind: "launch", autoProceed: false });
+});
+
+it("says nothing of a person's own order, which need not hold the unit, unless that cannot be read", async () => {
+  const offer = direction("Direction · `target` is in no entry of the project's order, and `arc route --to project-direction` adds one.");
+  for (const name of ["target", "current"]) {
+    const { compile } = await start(entry("a0000001", "current"), undefined, entry("b0000001", name));
+    expect((await compile()).said).toEqual([offer]);
+  }
+  const { h, compile } = await start(entry("a0000001", "current"), undefined, entry("b0000001", "target"));
+  const stored = [...h.store.state.records.values()].find(({ reference }) => reference.kind === OWN.kind);
+  if (stored === undefined) throw new Error("Expected a stored document");
+  stored.content = "### Work\n\n- _Work:_ no name in backticks\n";
+  expect((await compile()).said).toEqual([{ ...direction(""), text: expect.stringMatching(/^Your direction · \S/u) }, offer]);
 });
 
 it("starts when reading the document fails outright, and says so", async () => {

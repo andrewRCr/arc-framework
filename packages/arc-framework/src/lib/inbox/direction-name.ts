@@ -1,10 +1,22 @@
-/** the project's direction document as commands name it, and how a reader of any list sees that list again */
+/** the direction documents as commands name them, and how a reader of any list sees that list again */
 
-/** the name that selects the document. a design unit of that name is reached by its UID, as one named `personal` or
- * `project` is. */
-export const PROJECT_DIRECTION = "project-direction";
-/** the name of a direction document */
-export type DirectionName = typeof PROJECT_DIRECTION;
+/** the name that selects each document in a command. a design unit of such a name is reached by its UID, as one named
+ * `personal` or `project` is. */
+export const DIRECTION_NAMES = { personal: "personal-direction", project: "project-direction" } as const;
+/** which document: the person's own, or the project's */
+export type DirectionDocument = keyof typeof DIRECTION_NAMES;
+/** the name of a direction document in a command */
+export type DirectionName = (typeof DIRECTION_NAMES)[DirectionDocument];
+/** the name that selects the project's document */
+export const PROJECT_DIRECTION = DIRECTION_NAMES.project;
+
+/** the `arc direction` command that acts on a document
+ * @param document - which one
+ * @param command - the command as it stands for the project's
+ */
+export function directionCommand(document: DirectionDocument, command = "arc direction"): string {
+  return document === "personal" ? `${command} --personal` : command;
+}
 
 /** whether a list's name selects a direction document
  * @param selector - the name as a command or a result gives it

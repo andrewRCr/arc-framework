@@ -1,5 +1,6 @@
-/** the project's order as its displays show it: the document that the store holds, beside the units already listed */
+/** an order as its displays show it: the document that the store holds, beside the units already listed */
 import { localCalendarDate } from "../local-calendar-date.js";
+import type { DirectionDocument } from "../inbox/direction-name.js";
 import type { Store } from "../store/contract.js";
 import { recordReferences } from "../store/identity.js";
 import type { LifecycleEntry } from "../store/lifecycle-index.js";
@@ -21,14 +22,16 @@ export interface DirectionSetting {
 /** read the project's order for a view that has its units at hand. it never throws for how the document is stored. */
 export async function readProjectDirection(setting: DirectionSetting): Promise<Direction> {
   const read = await readDirection(setting.store, { document: "project" });
-  if (read.kind === "readable") return workOutRead(read, setting);
+  if (read.kind === "readable") return workOutRead("project", read, setting);
   return read.kind === "absent" ? read : { kind: "unreadable", condition: read.reason, remedy: read.remedy };
 }
 
 /** work out what the displays show of a document that was read. beyond it, this reads the task list of each unit that is
- * building and named. */
-export async function workOutRead({ list, version, conflicts, documentConflicts }: ReadableDirection, { store, units, now }: DirectionSetting): Promise<Direction> {
-  return workOutDirection({ document: list, version, conflicts, documentConflicts, today: localCalendarDate(now),
+ * building and named.
+ * @param name - which document it is
+ */
+export async function workOutRead(name: DirectionDocument, { list, version, conflicts, documentConflicts }: ReadableDirection, { store, units, now }: DirectionSetting): Promise<Direction> {
+  return workOutDirection({ name, document: list, version, conflicts, documentConflicts, today: localCalendarDate(now),
     standing: units.standing, facts: units.facts, readTaskCursor: unit => readTaskCursor(store, unit) });
 }
 

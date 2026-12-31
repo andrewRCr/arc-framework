@@ -27,12 +27,12 @@ export const EntryRemoveInputSchema = z.strictObject({ id: EntryIdSchema.optiona
   as: z.string().optional(), reason: z.string().optional(), kept: z.string().optional(), keptVersion: z.string().optional(), file: file.optional(), json: z.boolean().optional() });
 /** Entry IDs or a start date; the search refuses neither and both. */
 export const EntryRemovalsInputSchema = z.strictObject({ ids: z.array(EntryIdSchema), since: z.iso.date().optional(), json: z.boolean().optional() });
-/** The project's order has no input but its output mode. */
-export const DirectionInputSchema = z.strictObject({ json: z.boolean().optional() });
+/** Whether to show the person's own order in place of the project's, and the output mode. */
+export const DirectionInputSchema = z.strictObject({ personal: z.boolean().optional(), json: z.boolean().optional() });
 /** A name as a Work line gives it. The check itself refuses one that no design unit could have. */
 export const DirectionCheckInputSchema = z.strictObject({ name: z.string(), json: z.boolean().optional() });
 /** The one item to follow, when the history is not of the whole order. */
-export const DirectionHistoryInputSchema = z.strictObject({ id: EntryIdSchema.optional(), json: z.boolean().optional() });
+export const DirectionHistoryInputSchema = z.strictObject({ id: EntryIdSchema.optional(), personal: z.boolean().optional(), json: z.boolean().optional() });
 /** The document's version that the person who confirms was shown. */
 export const DirectionConfirmInputSchema = z.strictObject({ expectedVersion: z.string().min(1), json: z.boolean().optional() });
 /** Tidying has no input but its output mode. */
@@ -62,9 +62,9 @@ export const storeCommandInputRegistrations = [
   { commandPath: "entry split", schema: EntrySplitInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry remove", schema: EntryRemoveInputSchema, schemaFields: { "operand.id": "id", "option.from": "from", "option.expected-version": "expectedVersion", "option.as": "as", "option.reason": "reason", "option.kept": "kept", "option.kept-version": "keptVersion", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry removals", schema: EntryRemovalsInputSchema, schemaFields: { "operand.ids": "ids", "option.since": "since", "option.json": "json" } },
-  { commandPath: "direction", schema: DirectionInputSchema, schemaFields: { "option.json": "json" } },
+  { commandPath: "direction", schema: DirectionInputSchema, schemaFields: { "option.personal": "personal", "option.json": "json" } },
   { commandPath: "direction check", schema: DirectionCheckInputSchema, schemaFields: { "operand.name": "name", "option.json": "json" } },
-  { commandPath: "direction history", schema: DirectionHistoryInputSchema, schemaFields: { "operand.id": "id", "option.json": "json" } },
+  { commandPath: "direction history", schema: DirectionHistoryInputSchema, schemaFields: { "operand.id": "id", "option.personal": "personal", "option.json": "json" } },
   { commandPath: "direction confirm", schema: DirectionConfirmInputSchema, schemaFields: { "option.expected-version": "expectedVersion", "option.json": "json" } },
   { commandPath: "direction tidy", schema: DirectionTidyInputSchema, schemaFields: { "option.json": "json" } },
   { commandPath: "locus release", schema: LocusReleaseInputSchema, schemaFields: { "operand.slug": "slug" } },

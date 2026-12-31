@@ -1,4 +1,5 @@
-/** everything that a display of a project's order prints beside the document: labels, counts, states and flags */
+/** everything that a display of an order prints beside the document: labels, counts, states and flags */
+import type { DirectionDocument } from "../inbox/direction-name.js";
 import type { RecordReference } from "../store/identity.js";
 import { DIRECTION_CONFIG } from "../store/kinds/entry-configs.js";
 import { writeEntryList, type ParsedEntryList, type ParsedListEntry } from "../store/kinds/entry-list.js";
@@ -8,8 +9,10 @@ import { findUnnamed, isRunning, readNames, type NameReading, type UnitRecords, 
 import { readOrder, type OrderGroup, type PlacedItem } from "./order.js";
 import type { Direction, DirectionEntry, DirectionOutcome, Flag } from "./schema.js";
 
-/** a project's direction document, and what its flags and states come from */
+/** a direction document, and what its flags and states come from */
 export interface DirectionInput extends UnitRecords {
+  /** which document it is, for the commands that its flags name */
+  readonly name: DirectionDocument;
   /** the document, parsed by the grammar of direction documents */
   readonly document: ParsedEntryList;
   /** the document's version in the store */
@@ -33,9 +36,10 @@ export async function workOutDirection(input: DirectionInput): Promise<Direction
   // an entry in conflict still names its units, so none of them runs unseen
   const unnamed = findUnnamed(new Set(entries.flatMap(namesOf)), input);
   const orderConfirmed = readOrderConfirmed(writeEntryList(input.document), DIRECTION_CONFIG) ?? null;
-  return { kind: "readable", version: input.version, orderConfirmed, flags: [...orderConfirmed === "unconfirmed" ? [flagUnconfirmed()] : [], ...flagOrder(input)],
+  return { kind: "readable", version: input.version, orderConfirmed, flags: [...orderConfirmed === "unconfirmed" ? [flagUnconfirmed(input.name)] : [], ...flagOrder(input)],
     groups: order.map(group => workOutGroup(group, readings, input)),
-    unnamed: { running: unnamed.running.map(name => ({ name, flags: [flagUnnamedUnit(name)] })), ready: unnamed.ready } };
+    // a person's own order need not hold every unit that runs, so only the project's has a gap there
+    unnamed: { running: unnamed.running.map(name => ({ name, flags: input.name === "project" ? [flagUnnamedUnit(name)] : [] })), ready: unnamed.ready } };
 }
 
 type Readings = ReadonlyMap<string, NameReading>;
@@ -78,7 +82,7 @@ function workOutEntry({ item, place }: PlacedItem, readings: Readings, input: Di
 function workOutOutcome({ item, place }: PlacedItem, entries: readonly DirectionEntry[], input: DirectionInput): DirectionOutcome {
   const conflicts = conflictsOf(item, input), count = (label: DirectionEntry["label"]): number => entries.filter(entry => entry.label === label).length;
   return { ...describeItem(item, place), counts: { now: count("now"), next: count("next"), later: count("later") },
-    flags: conflicts.length > 0 ? [flagConflict(item, conflicts)] : flagOutcome(item, { entries: entries.length, today: input.today }) };
+    flags: conflicts.length > 0 ? [flagConflict(item, conflicts)] : flagOutcome(item, { entries: entries.length, today: input.today, document: input.name }) };
 }
 
 function describeItem({ id, version, title, fields }: ParsedListEntry, place: number): Pick<DirectionEntry, "id" | "version" | "place" | "title" | "fields"> {

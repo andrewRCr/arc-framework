@@ -196,12 +196,14 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     summary: COMMAND_SUMMARIES["direction"],
     examples: [
       ["arc direction", "Read the whole order, with each item's ID and version"],
+      ["arc direction --personal", "Read your own order in place of the project's"],
       ["arc direction --json", "Read it as JSON, with whether it is due to be confirmed"],
     ],
     notes: [
       ["What it shows:", "Each outcome in order with the entries that serve it, each marked Now, Next or Later from where the design units it names stand. "
         + "A Flag: line says what is wrong with an item and how to repair it. Units that run in no entry come last. "
         + "arc status --project opens with the same order, cut after ten entries of each outcome."],
+      ["Your own order:", "--personal shows the order that you keep for yourself. It never appears in arc status --project, and a session's start shows it to you alone."],
       ["When to confirm it:", "--json says whether a person should confirm the order again: its date is 30 days old or more, a merge changed the order since, or it has no date."],
       ["Exit code:", "1 when the order cannot be read, with the repair. An order that nobody has written is no error."],
     ],
@@ -227,6 +229,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     examples: [
       ["arc direction history", "Read every change to the order, newest first"],
       ["arc direction history 1a2b3c4d", "Read how one item came to be where it is, or what it said before it left"],
+      ["arc direction history --personal", "Read the changes to your own order"],
       ["arc direction history --json", "Read the changes as JSON"],
     ],
     notes: [

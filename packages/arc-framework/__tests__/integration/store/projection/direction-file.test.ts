@@ -65,10 +65,10 @@ describe("a file that nobody has stored", () => {
     await write(h.cloneA, "# Direction: the project's order\n");
     expect((await save(h.cloneA)).diagnostics).toEqual([]);
     expect((await stored(h)).content).toBe("# Direction: the project's order\n");
-    expect(await readSessionDirection(h.a.store, "shared-inbox")).toBeNull();
+    expect(await readSessionDirection(h.a.store, "shared-inbox", { identity: null })).toBeNull();
     await edit(h.cloneA, content => `${content}\n### A shared inbox\n`);
     expect((await save(h.cloneA)).diagnostics).toEqual([]);
-    expect(await readSessionDirection(h.a.store, "shared-inbox")).toMatchObject({ lines: [{ kind: "unnamed" }] });
+    expect(await readSessionDirection(h.a.store, "shared-inbox", { identity: null })).toMatchObject({ lines: [{ kind: "unnamed" }] });
   });
 
   it("is kept and refused in a project with no identity, as a new project inbox is", async () => {
@@ -103,7 +103,7 @@ describe("an edited file", () => {
     await edit(h.cloneA, content => content.replace(above, ""));
     expect((await save(h.cloneA)).diagnostics).toEqual([]);
     expect((await stored(h)).content).toBe(TOP);
-    expect(await readSessionDirection(h.a.store, "shared-inbox")).toBeNull();
+    expect(await readSessionDirection(h.a.store, "shared-inbox", { identity: null })).toBeNull();
     expect(await shown(h.cloneA)).toBe(TOP);
   });
 

@@ -1,4 +1,4 @@
-/** sessions started through the registered CLI, each in a checkout of its own kind, beside the project's order */
+/** sessions started through the registered CLI, each in a checkout of its own kind, beside the project's order and a person's own */
 import { appendFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
@@ -33,7 +33,8 @@ vi.mock("../../src/commands/status/run.js", async importOriginal => {
 });
 
 const DIRECTION = recordReferences["project-vector/direction"](OwnerIdentitySchema.parse({ type: "project", name: "project" }));
-const REF = "refs/arc/project/direction";
+const OWN = recordReferences["user-vector/direction"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
+const REF = "refs/arc/project/direction", OWN_REF = "refs/arc/user/test-user/direction";
 const DOCUMENT = `# Direction: the project's order
 
 ### A shared inbox
@@ -52,6 +53,18 @@ const DOCUMENT = `# Direction: the project's order
 ### Tidy the help
 
 - _Work:_ \`named\`, \`first\`
+`;
+/** what one person means to do, in an order of their own */
+const MINE = `# Direction: my order
+
+### Learn the store
+
+- _Work:_ \`elsewhere\`
+
+### Finish what I began
+
+- _Work:_ \`named\`, \`first\`
+- _Why here:_ It is half done.
 `;
 type Fixture = Awaited<ReturnType<typeof readSessionFixture>>;
 
@@ -73,7 +86,7 @@ async function fixture() {
     await writeWorktreeMarker(path, { spawnedByArc: false, createdFor: boundWorkUnitSubject(unit), spawningIdentity: SlugSchema.parse("test-user"), createdAt: "2026-09-01T00:00:00Z" });
     return path;
   };
-  return { ...f, enter, order: (content = DOCUMENT) => seed(f, DIRECTION, content) };
+  return { ...f, enter, order: (content = DOCUMENT) => seed(f, DIRECTION, content), own: (content = MINE) => seed(f, OWN, content) };
 }
 
 /** change one stored file under the checks that a write meets, as damage or another build may */
@@ -105,12 +118,14 @@ async function queries(cwd: string, orderless = false): Promise<readonly string[
   await run(cwd, ["status", "--session-init"]).finally(() => { binding.wrap = undefined; binding.orderless = false; });
   return made.flatMap(counted => counted.observations()).map(query => JSON.stringify(query)).sort();
 }
-/** hold a start to one read for the order, of the document, whether or not anyone has written it */
-async function expectOneRead(f: Awaited<ReturnType<typeof fixture>>, cwd: string): Promise<void> {
-  const others = await queries(cwd, true), expected = [...others, JSON.stringify({ operation: "read", input: { reference: DIRECTION } })].sort();
+/** hold a start to one read of each document, the project's and the person's own, whether or not anyone has written it */
+async function expectOneReadEach(f: Awaited<ReturnType<typeof fixture>>, cwd: string): Promise<void> {
+  const others = await queries(cwd, true), expected = [...others, ...[DIRECTION, OWN].map(reference => JSON.stringify({ operation: "read", input: { reference } }))].sort();
   expect(others.length).toBeGreaterThan(0);
   expect(await queries(cwd)).toEqual(expected);
   await f.order();
+  expect(await queries(cwd)).toEqual(expected);
+  await f.own();
   expect(await queries(cwd)).toEqual(expected);
 }
 const planned = (f: Fixture, name: string, dependsOn: readonly string[] = []) =>
@@ -138,9 +153,24 @@ it("gives the repair of a document that cannot be read, and starts all the same"
   expect(damaged.gate).toEqual(gate);
 });
 
-it("reads the document once at a start on a unit, and nothing more whether or not there is one", async () => {
+it("gives the entry of a person's own order a line before the project's, with or without a project document", async () => {
+  const f = await fixture(), named = await f.enter("named"), unnamed = await f.enter("another"), { gate } = await agenda(named, "--next");
+  await f.own();
+  const mine = "Your direction · #2 of 2 · Finish what I began · It is half done.";
+  expect(await agenda(named, "--next")).toEqual({ said: [mine], gate });
+  expect((await agenda(unnamed, "--next")).said).toEqual([]);
+  await f.order();
+  expect(await agenda(named, "--next")).toEqual({ gate,
+    said: [`${mine}\nDirection · #1 of 3 · A shared inbox · Everyone can see what is worth doing. · 1 other entry names it.`] });
+  expect((await agenda(unnamed, "--next")).said).toEqual(["Direction · `another` is in no entry of the project's order."]);
+  // what one of them cannot say leaves the other's line as it was
+  await damage(f, OWN_REF, "DIRECTION.USER.md.test-user", content => content.replace("`named`, `first`", "named"));
+  expect((await agenda(named, "--next")).said).toEqual([expect.stringMatching(/^Your direction · [^\n]+\nDirection · #1 of 3 · A shared inbox · /u)]);
+});
+
+it("reads each document once at a start on a unit, and nothing more whether or not there is one", async () => {
   const f = await fixture();
-  await expectOneRead(f, await f.enter("named"));
+  await expectOneReadEach(f, await f.enter("named"));
 });
 
 it("lists what the order puts first in the primary checkout, with no unit active anywhere, and nowhere else", async () => {
@@ -150,6 +180,10 @@ it("lists what the order puts first in the primary checkout, with no unit active
   const between = await agenda(f.root);
   expect(between.said).toEqual(["**First in the order, not started:**\n- `second` · #2 · Settled commands\n- `first` · #3 · Tidy the help"]);
   expect(between.gate).toEqual(before.gate);
+  await f.own();
+  const both = await agenda(f.root);
+  expect(both.said).toEqual(["**First in the order, not started:**\n- `first` · #2 in your direction · Finish what I began · It is half done.\n- `second` · #2 · Settled commands"]);
+  expect(both.gate).toEqual(before.gate);
   const linked = join(f.root, ".arc-checkouts", "free");
   await f.exec("git", ["worktree", "add", "--detach", linked, "main"]);
   expect((await agenda(linked)).said).toEqual([]);
@@ -171,8 +205,8 @@ it("leaves the list out, and still says what is wrong with the document, when a 
   expect((await agenda(f.root)).said).toEqual([expect.stringMatching(/^Direction · /u)]);
 });
 
-it("reads the document once at a start with nothing in hand, and lists the units no second time", async () => {
+it("reads each document once at a start with nothing in hand, and lists the units no second time", async () => {
   const f = await fixture();
   await planned(f, "first");
-  await expectOneRead(f, f.root);
+  await expectOneReadEach(f, f.root);
 });

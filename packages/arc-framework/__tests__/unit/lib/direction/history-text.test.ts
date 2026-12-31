@@ -6,7 +6,7 @@ import { renderDirectionHistory } from "../../../../src/lib/direction/history-te
 const saved = { commit: `0123456789${"a".repeat(30)}`, author: "ann@example.test", date: "2026-12-01T12:00:00.000Z" };
 const first = { role: "entry" as const, id: "a0000001", title: "First" }, goal = { role: "outcome" as const, id: "aaaaaaaa", title: "Goal" };
 const at = (number: number, place: Partial<ItemPlace> = {}): ItemPlace => ({ number, group: "under-outcome", outcome: { id: "aaaaaaaa", title: "Goal" }, follows: null, ...place });
-const print = (...versions: DirectionVersion[]): string[] => renderDirectionHistory({ schemaVersion: 1, mode: "direction-history", state: "read", id: null, versions }).split("\n");
+const print = (...versions: DirectionVersion[]): string[] => renderDirectionHistory({ schemaVersion: 1, mode: "direction-history", state: "read", id: null, versions }, "project").split("\n");
 /** the lines of one version's changes, below the line that names it */
 const lines = (...changes: DirectionChange[]): string[] => print({ kind: "changed", ...saved, changes }).slice(1);
 

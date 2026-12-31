@@ -1,8 +1,9 @@
-/** the registered command that prints the history of the project's order, over a store in Git */
+/** the registered command that prints the history of the project's order or of a person's own, over a store in Git */
 import { describe, expect, it, vi } from "vitest";
 import { DirectionHistoryResultSchema } from "../../src/lib/direction/history-schema.js";
 import { DirectionResultSchema } from "../../src/lib/direction/result.js";
 import type { StoreHandle } from "../../src/lib/store/create.js";
+import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { directionReference, entryText, outcomeText } from "../helpers/direction-document.js";
 import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
 import { moveReadStore } from "../helpers/store/move-read-store.js";
@@ -118,6 +119,24 @@ describe("arc direction history", () => {
     const lost = await history(f);
     expect(lost.text).toMatchObject({ exitCode: 1, stdout: "", stderr: expect.stringMatching(/^Error \[state-unresolvable\]: /u) });
     expect(lost.result).toMatchObject({ state: "refused", code: "state-unresolvable", remedy: { text: expect.any(String) }, provenance: { code: "state-unresolvable" } });
+  }, 60_000);
+
+  it("follows the person's own order with --personal, and neither order shows the other's changes", async () => {
+    const f = await begun(), own = recordReferences["user-vector/direction"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" })), shared = await history(f);
+    const none = await history(f, "--personal");
+    expect(none.result).toMatchObject({ state: "read", versions: [] });
+    expect(none.text.stdout).toMatch(/^You have written no direction of your own yet\. [^\n]*\n$/u);
+    const first = await seed(f, own, entryText("e0000005", "Learn the store"));
+    success(await f.store.write({ action: "put", reference: own, expected: first.version, content: first.content.replace("Learn the store", "Know the store"), provenance: testProvenance }));
+    const mine = await history(f, "--personal");
+    expect(mine.result).toMatchObject({ versions: [{ changes: [{ kind: "title", before: "Learn the store", after: "Know the store" }] }, { changes: [{ kind: "added", item: { id: "e0000005" } }] }] });
+    expect((await history(f, "e0000005", "--personal")).result).toEqual({ ...mine.result, id: "e0000005" });
+    expect(await history(f)).toEqual(shared);
+    const unknown = await history(f, "a0000001", "--personal");
+    expect(unknown.text).toMatchObject({ exitCode: 1, stderr: expect.stringMatching(/Run arc direction --personal for [^\n]*arc direction history --personal for/u) });
+    await f.exec("git", ["config", "--unset", "arc.identity"]);
+    await f.exec("git", ["config", "user.name", ""]);
+    expect((await history(f, "--personal")).result).toMatchObject({ state: "refused", code: "identity-missing" });
   }, 60_000);
 
   it("refuses in its own result when the store moves while it reads", async () => {

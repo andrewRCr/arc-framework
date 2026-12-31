@@ -76,6 +76,19 @@ it("prints the whole order with arc direction, and exits 1 only when it cannot b
   }
 }, ERRAND_TIMEOUT_MS);
 
+it("prints a person's own order with --personal, which the commands that act on the project's refuse", async () => {
+  const repo = await repository(), own = recordReferences["user-vector/direction"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
+  await repo.put(directionReference, CONTENT);
+  await repo.put(own, entryText("b0000001", "Learn the store", ["shared-inbox"]));
+  const { exitCode, stdout } = await runArcNoTty(["direction", "--personal"], repo.root);
+  expect([exitCode, stdout]).toEqual([0, expect.stringMatching(/^Your direction at version \S+, never confirmed\.\n\n\*\*No outcome yet\*\*\n\n1\. Learn the store · Now · b0000001 \S+\n {3}`shared-inbox` in design · P3\n$/u)]);
+  expect(DirectionResultSchema.parse(resultJson(await runArcNoTty(["direction", "--json", "--personal"], repo.root)))).toMatchObject({ direction: { groups: [{ entries: [{ id: "b0000001" }] }] } });
+  expect((await runArcNoTty(["status", "--project"], repo.root)).stdout).not.toContain("Learn the store");
+  const { version } = await repo.read(own), refused = await runArcNoTty(["direction", "confirm", "--expected-version", version, "--personal"], repo.root);
+  expect(refused).toMatchObject({ exitCode: 1, stdout: "", stderr: expect.stringContaining("error: unknown option '--personal'") });
+  expect((await repo.read(own)).version).toBe(version);
+}, ERRAND_TIMEOUT_MS);
+
 it("checks one name with arc direction check, which takes its --json before or after the name", async () => {
   const repo = await repository();
   await repo.put(directionReference, `${outcomeText("aaaaaaaa", "Ready by spring")}${entryText("a0000001", "A shared inbox", ["gone"])}`);

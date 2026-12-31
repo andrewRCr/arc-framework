@@ -1,6 +1,7 @@
 /** what every display of a project's order prints beside the document: labels, counts, states and flags */
 import { describe, expect, it } from "vitest";
 import { workOutDirection } from "../../../../src/lib/direction/direction.js";
+import type { DirectionDocument } from "../../../../src/lib/inbox/direction-name.js";
 import { DirectionSchema, type DirectionEntry, type Flag } from "../../../../src/lib/direction/schema.js";
 import { keyedReference, OwnerIdentitySchema, type RecordReference } from "../../../../src/lib/store/identity.js";
 import { DIRECTION_CONFIG } from "../../../../src/lib/store/kinds/entry-configs.js";
@@ -13,16 +14,16 @@ const TODAY = "2026-12-30";
 const conflict = (key: string): RecordReference => keyedReference(OwnerIdentitySchema.parse({ type: "project", name: "project" }), "project-inbox/conflict-record", key);
 
 const VERSION = "v1:document";
-interface Setting { units?: Record<string, Standing>; paused?: readonly string[]; conflicts?: ReadonlyMap<string, readonly RecordReference[]>; documentConflicts?: readonly RecordReference[] }
+interface Setting { units?: Record<string, Standing>; paused?: readonly string[]; conflicts?: ReadonlyMap<string, readonly RecordReference[]>; documentConflicts?: readonly RecordReference[]; name?: DirectionDocument }
 
-async function workOut(content: string, { units = {}, paused = [], conflicts = new Map(), documentConflicts }: Setting = {}) {
+async function workOut(content: string, { units = {}, paused = [], conflicts = new Map(), documentConflicts, name = "project" }: Setting = {}) {
   const parsed = parseListText(content, DIRECTION_CONFIG), project = createProject();
   if (!parsed.success) throw new Error(parsed.error);
   for (const [name, standing] of Object.entries(units)) {
     const unit = await project.add(name, standing);
     if (paused.includes(name)) await project.pause(unit);
   }
-  const worked = assertSchemaAccepts(DirectionSchema, await workOutDirection({ document: parsed.data, version: VERSION, conflicts, documentConflicts, today: TODAY, ...await project.read() }));
+  const worked = assertSchemaAccepts(DirectionSchema, await workOutDirection({ name, document: parsed.data, version: VERSION, conflicts, documentConflicts, today: TODAY, ...await project.read() }));
   return { worked, reads: project.reads };
 }
 
@@ -113,7 +114,7 @@ describe("a flag on an entry", () => {
     const broken = project.stored(await project.add("broken", "planned"));
     broken.content = broken.content.replace("`Planning`", "`Dreaming`");
     const records = await project.read(createClashDouble(project.store, { slug: "shared", holders }));
-    const worked = assertSchemaAccepts(DirectionSchema, await workOutDirection({ document: parsed.data, version: VERSION, conflicts: new Map(), today: TODAY, ...records }));
+    const worked = assertSchemaAccepts(DirectionSchema, await workOutDirection({ name: "project", document: parsed.data, version: VERSION, conflicts: new Map(), today: TODAY, ...records }));
     if (worked.kind !== "readable") throw new Error("Expected a readable order");
     expect(flags(worked.groups.flatMap(({ entries }) => entries))).toEqual([[{ code: "name-ambiguous", about: { kind: "name", name: "shared" } }, { code: "name-unreadable", about: { kind: "name", name: "broken" } }]]);
     expect(worked.groups[0]?.entries[0]).toMatchObject({ label: "later", names: [{ name: "shared", state: null }, { name: "broken", state: null }] });
@@ -162,6 +163,20 @@ describe("what no entry names", () => {
   it("has no task list read for it", async () => {
     const { reads } = await workOut(entry("a0000001", ["named"]) + entry("a0000002", ["named"]), { units: { named: "building", other: "building" } });
     expect(reads).toEqual(["named"]);
+  });
+});
+
+describe("a person's own order", () => {
+  it("has each flag name the command that acts on it, and none for a unit that it does not hold", async () => {
+    const content = `# Direction: my order\n\n- _Order confirmed:_ \`unconfirmed\`\n\n${outcome("aaaaaaaa", "- _By:_ `2026-01-01`\n")}${entry("a0000001", ["gone"])}`;
+    const own = await readable(content, { units: { running: "building", ready: "planned" }, name: "personal" });
+    expect(own.flags.map(({ code, remedy }) => [code, remedy.text])).toEqual([["order-unconfirmed",
+      "Read the order with arc direction --personal, then confirm it: arc direction confirm --personal --expected-version <version>."]]);
+    expect(own.outcomes[0]?.flags.map(({ remedy }) => remedy.text)).toEqual([expect.stringMatching(/ arc entry edit aaaaaaaa --in personal-direction --expected-version /u)]);
+    expect(own.entries[0]?.flags.map(({ remedy }) => remedy.argv)).toEqual([["arc", "direction", "check", "gone"]]);
+    // the project's order is where a unit that runs in no entry is a gap
+    expect(own.unnamed).toEqual({ running: [{ name: "running", flags: [] }], ready: 1 });
+    expect((await readable(outcome("aaaaaaaa"), { name: "personal" })).outcomes[0]?.flags[0]?.remedy.text).toContain("arc entry remove aaaaaaaa --from personal-direction ");
   });
 });
 

@@ -99,7 +99,7 @@ export function createStoreSessionProbes(context: StoreSessionContext) {
         countThreshold: positive(settings["inbound.retriage_after_entries"], 10),
         ageThresholdDays: positive(settings["inbound.retriage_after_days"], 30) });
     },
-    direction: (unit: string | null, units?: readonly LifecycleEntry[]) => readSessionDirection(context.store, unit, units),
+    direction: (unit: string | null, units?: readonly LifecycleEntry[]) => readSessionDirection(context.store, unit, { identity: context.identity, units }),
     user: async () => probeStoreUserPull({ store: context.store, sync: context.sync,
       remoteSyncEnabled: (await context.readSettings())["session.remote_sync"] === "enabled" }),
   };

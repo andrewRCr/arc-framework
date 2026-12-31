@@ -1,25 +1,26 @@
-/** the registered commands that show the project's order, over a store in Git, for each way that its document can be stored */
+/** the registered commands that show the project's order or a person's own, over a store in Git, for each way that its document can be stored */
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { DirectionResultSchema } from "../../src/lib/direction/result.js";
 import { DirectionSchema } from "../../src/lib/direction/schema.js";
 import type { StoreHandle } from "../../src/lib/store/create.js";
-import { recordReferences } from "../../src/lib/store/identity.js";
+import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { directionConflict, directionReference, entryText, fileConflicts, outcomeText, plantDirectionFile } from "../helpers/direction-document.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
+import { createCountingStore } from "../helpers/store/counting-store.js";
 import { moveReadStore } from "../helpers/store/move-read-store.js";
 import { readSessionCli, readSessionFixture } from "../helpers/store/read-session-cli.js";
 import { seed } from "../helpers/store/suite-tools.js";
 
-/** what to do to the store just before a command's read session ends */
-const session = vi.hoisted(() => ({ beforeClose: undefined as (() => Promise<unknown>) | undefined }));
+/** what to do to the store just before a command's read session ends, and what stands between a command and its store */
+const session = vi.hoisted(() => ({ beforeClose: undefined as (() => Promise<unknown>) | undefined, wrap: undefined as ((store: StoreHandle["store"]) => StoreHandle["store"]) | undefined }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
   return { ...original, createStoreHandle: (...args: Parameters<typeof original.createStoreHandle>): StoreHandle => {
     const handle = original.createStoreHandle(...args);
-    return { ...handle, close: async () => { await session.beforeClose?.(); return handle.close(); } };
+    return { ...handle, store: session.wrap?.(handle.store) ?? handle.store, close: async () => { await session.beforeClose?.(); return handle.close(); } };
   } };
 });
 
@@ -37,6 +38,9 @@ async function project(content?: string) {
   return f;
 }
 type Project = Awaited<ReturnType<typeof project>>;
+/** the own document of the person in these clones */
+const own = recordReferences["user-vector/direction"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
+const MINE = outcomeText("cccccccc", "Get better at it", "- _By:_ `2020-02-28`\n") + entryText("c0000001", "Learn the store", ["work-item-two"], "- _Why here:_ Everything stands on it.\n");
 
 async function view({ root }: Project) {
   const [text, json] = [await readSessionCli(root, ["status", "--project"]), await readSessionCli(root, ["status", "--project", "--json"])];
@@ -47,8 +51,8 @@ async function view({ root }: Project) {
   return { ...result, block, rest: { above, below, warnings: result.warnings, facts: result.facts } };
 }
 
-async function whole({ root }: Project) {
-  const text = await readSessionCli(root, ["direction"]), json = await readSessionCli(root, ["direction", "--json"]);
+async function whole({ root }: Project, ...options: readonly string[]) {
+  const text = await readSessionCli(root, ["direction", ...options]), json = await readSessionCli(root, ["direction", ...options, "--json"]);
   expect(json.exitCode, json.stderr).toBe(text.exitCode);
   return { text, result: assertSchemaAccepts(DirectionResultSchema, JSON.parse(json.stdout)) };
 }
@@ -109,11 +113,14 @@ describe("arc status --project", () => {
     expect(block).toMatch(/^The project's direction cannot be read\. [^\n]+$/u);
   });
 
-  it("reads the project's own document, and no person's", async () => {
-    const f = await project(MANY), { stdout } = await f.exec("git", ["rev-parse", "refs/arc/project/direction"]);
-    await f.exec("git", ["update-ref", "refs/arc/user/test-user", stdout.trim()]);
-    await f.exec("git", ["update-ref", "-d", "refs/arc/project/direction"]);
-    expect((await view(f)).direction).toEqual({ kind: "absent" });
+  it.each([["with a project document", MANY], ["with none", undefined]])("shows nothing of a person's own document and never reads it, %s", async (_, content) => {
+    const f = await project(content), before = await view(f), counted: ReturnType<typeof createCountingStore>[] = [];
+    await seed(f, own, MINE);
+    session.wrap = store => { const each = createCountingStore(store); counted.push(each); return each.store; };
+    expect(await view(f).finally(() => { session.wrap = undefined; })).toEqual(before);
+    const asked = counted.flatMap(({ observations }) => observations()).map(query => JSON.stringify(query));
+    expect(asked.filter(query => query.includes("project-vector/direction"))).toHaveLength(2);
+    expect(asked.filter(query => query.includes("user-vector"))).toEqual([]);
   });
 });
 
@@ -149,5 +156,57 @@ describe("arc direction", () => {
     const { stdout, exitCode } = await readSessionCli(f.root, ["direction", "--json"]).finally(() => { session.beforeClose = undefined; });
     expect(exitCode).toBe(1);
     expect(assertSchemaAccepts(DirectionResultSchema, JSON.parse(stdout))).toMatchObject({ mode: "direction", state: "refused", code: "store-moved", remedy: { text: expect.any(String) } });
+  });
+});
+
+describe("arc direction --personal", () => {
+  it("prints the person's own order in place of the project's, and names the commands that act on it", async () => {
+    const f = await project(MANY), shared = await whole(f);
+    await seed(f, own, MINE);
+    const { text, result } = await whole(f, "--personal");
+    if (result.state === "refused" || result.direction.kind !== "readable") throw new Error("Expected an order");
+    expect(result.direction.groups.map(({ outcome, entries }) => [outcome?.title, entries.map(({ title, label }) => [title, label])])).toEqual([["Get better at it", [["Learn the store", "now"]]]]);
+    expect(result.confirmation).toEqual({ due: true, reason: "undated" });
+    expect(text.stdout).toMatch(new RegExp(`^Your direction at version ${result.direction.version}, never confirmed\\.\n\n\\*\\*1\\. Get better at it\\*\\* · `, "u"));
+    expect(text.stdout).toMatch(/^1\. Learn the store · Now · c0000001 \S+\n {3}`work-item-two` building[^\n]*\n {3}Everything stands on it\.$/mu);
+    expect(text.stdout).toMatch(/^Flag: Its date has passed\. [^\n]*arc entry edit cccccccc --in personal-direction --expected-version/mu);
+    // a unit that runs in no entry is a gap in the project's order alone
+    expect(text.stdout).not.toMatch(/project-direction|is running and no entry names it/u);
+    expect(await whole(f)).toEqual(shared);
+  });
+
+  it("says that there is none when only the project has one, and how to begin", async () => {
+    const { text, result } = await whole(await project(MANY), "--personal");
+    expect(result).toEqual({ schemaVersion: 1, mode: "direction", state: "read", direction: { kind: "absent" }, confirmation: { due: false } });
+    expect(text).toMatchObject({ exitCode: 0, stdout: "You have written no direction of your own yet. arc route --to personal-direction adds a first entry, and its --template prints the shape.\n" });
+  });
+
+  it("exits 1 when it cannot be read, and the project's order still prints", async () => {
+    const f = await project(MANY), shared = await whole(f);
+    await seed(f, own, MINE);
+    await f.plant(own, "oversized");
+    const { text, result } = await whole(f, "--personal");
+    expect(result).toMatchObject({ state: "refused", code: "direction-unreadable" });
+    expect(text).toMatchObject({ exitCode: 1, stdout: "", stderr: expect.stringMatching(/^Error \[direction-unreadable\]: /u) });
+    expect(await whole(f)).toEqual(shared);
+  });
+
+  it("asks for an identity where the clone has none, and the project's order needs none", async () => {
+    const f = await project(MANY);
+    await seed(f, own, MINE);
+    await f.exec("git", ["config", "--unset", "arc.identity"]);
+    await f.exec("git", ["config", "user.name", ""]);
+    const { text, result } = await whole(f, "--personal");
+    expect(result).toMatchObject({ state: "refused", code: "identity-missing", remedy: { text: "Configure your ARC identity, then retry." } });
+    expect(text).toMatchObject({ exitCode: 1, stdout: "" });
+    expect((await whole(f)).result).toMatchObject({ state: "read" });
+  });
+
+  it.each([["check", "work-item-one"], ["confirm", "--expected-version", "v1:0"], ["tidy"]])("is refused by arc direction %s, which would act on the project's order", async (...command) => {
+    const f = await project(MANY), { stdout: before } = await f.exec("git", ["for-each-ref"]);
+    for (const argv of [["direction", ...command, "--personal"], ["direction", "--personal", ...command]]) {
+      await expect(readSessionCli(f.root, argv), argv.join(" ")).rejects.toMatchObject({ exitCode: 1, code: "commander.unknownOption", message: "error: unknown option '--personal'" });
+    }
+    expect((await f.exec("git", ["for-each-ref"])).stdout).toBe(before);
   });
 });

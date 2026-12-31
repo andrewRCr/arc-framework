@@ -1,4 +1,5 @@
-/** the project's order in text, as the project view opens with it and as `arc direction` prints it whole */
+/** an order in text, as the project view opens with the project's and as `arc direction` prints either one whole */
+import { DIRECTION_NAMES, type DirectionDocument } from "../inbox/direction-name.js";
 import { describeFlag } from "./flags.js";
 import { describeUnitState } from "./names.js";
 import type { Direction, DirectionEntry, DirectionOutcome, Flag } from "./schema.js";
@@ -9,6 +10,8 @@ export interface OrderLayout {
   readonly entries?: number;
   /** whether each item shows its ID and its version */
   readonly versions?: boolean;
+  /** whose order it is, the project's when this is left out */
+  readonly document?: DirectionDocument;
 }
 
 type Readable = Extract<Direction, { kind: "readable" }>;
@@ -25,10 +28,13 @@ export function renderDirectionBlock(direction: Direction): string {
 }
 
 /** lay out the whole order for a person who means to change it: the document's version and when a person last confirmed the
- * order, then every item with its ID and its version */
-export function renderWholeDirection(direction: Direction): string {
-  const order = renderOrder(direction, { versions: true });
-  return direction.kind === "readable" ? `Direction at version ${direction.version}, ${confirmedWhen(direction)}.\n\n${order}` : order;
+ * order, then every item with its ID and its version
+ * @param direction - the order
+ * @param document - whose it is
+ */
+export function renderWholeDirection(direction: Direction, document: DirectionDocument): string {
+  const order = renderOrder(direction, { versions: true, document });
+  return direction.kind === "readable" ? `${document === "personal" ? "Your direction" : "Direction"} at version ${direction.version}, ${confirmedWhen(direction)}.\n\n${order}` : order;
 }
 
 function confirmedWhen({ orderConfirmed: date }: Readable): string {
@@ -38,8 +44,9 @@ function confirmedWhen({ orderConfirmed: date }: Readable): string {
 
 /** lay out the order, or say in one line why there is none to show */
 export function renderOrder(direction: Direction, layout: OrderLayout = {}): string {
-  if (direction.kind === "absent") return "No direction is written yet. arc route --to project-direction adds a first entry, and its --template prints the shape.";
-  if (direction.kind === "unreadable") return oneLine(`The project's direction cannot be read. ${ended(direction.condition)} ${direction.remedy.text}`);
+  const { document = "project" } = layout, isOwn = document === "personal";
+  if (direction.kind === "absent") return `${isOwn ? "You have written no direction of your own yet." : "No direction is written yet."} arc route --to ${DIRECTION_NAMES[document]} adds a first entry, and its --template prints the shape.`;
+  if (direction.kind === "unreadable") return oneLine(`${isOwn ? "Your direction" : "The project's direction"} cannot be read. ${ended(direction.condition)} ${direction.remedy.text}`);
   const { flags, groups, unnamed } = direction;
   return [flags.map(flagLine), ...groups.flatMap(group => groupBlocks(group, layout)), ...unnamedBlocks(unnamed)]
     .filter(lines => lines.length > 0).map(lines => lines.join("\n")).join("\n\n");
