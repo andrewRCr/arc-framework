@@ -16,6 +16,10 @@ import { success } from "../../../helpers/store/suite-tools.js";
 
 afterEach(() => { vi.unstubAllEnvs(); });
 
+/** each case runs whole commands in two clones, which takes over half a minute on Windows. a case that is cut off leaves the
+ * older build in place for the ones after it. */
+const CASES = { timeout: 120_000 };
+
 const DOCUMENT = "## Ready by spring\n\n- _Id:_ `aaaaaaaa`\n\n### A shared inbox\n\n- _Id:_ `bbbbbbbb`\n- _Why here:_ A must-have.\n\n### Tidy the help\n\n- _Id:_ `cccccccc`\n";
 /** the commands that a person runs from day to day */
 const COMMANDS = [["status", "--json"], ["status", "--session-init", "--json"], ["inbox", "project", "--json"], ["save", "--json"], ["sync", "--json"], ["sync", "--json"]] as const;
@@ -92,7 +96,7 @@ const UNGUARDED = "Cannot read properties of undefined";
 /** the document as both copies of its reason read once a person changed it */
 const changed = DOCUMENT.replace("A must-have.", "Everyone asks for it.");
 
-describe("an older build", () => {
+describe("an older build", CASES, () => {
   it("has none of the kinds that this build marks as standing outside the state token, and every other one", async () => {
     expect([...ADDED_KINDS].sort()).toEqual(["project-vector/conflict-record", "project-vector/direction", "user-vector/conflict-record", "user-vector/direction"]);
     const kinds = await loadOlder(async () => {
@@ -121,7 +125,7 @@ describe("an older build", () => {
   });
 });
 
-describe.each(DOCUMENTS)("an older build beside $whose document", row => {
+describe.each(DOCUMENTS)("an older build beside $whose document", CASES, row => {
   const { document, ref, file, stored, copies } = row;
   /** what it says of a record whose kind it does not have */
   const unknown = `This build has no ${document.kind} record kind.`;
@@ -302,7 +306,7 @@ describe.each(DOCUMENTS)("an older build beside $whose document", row => {
   });
 });
 
-describe("an older build that lands or splits work", () => {
+describe("an older build that lands or splits work", CASES, () => {
   it("lands a unit and leaves its entry flagged, until a landing by this build takes that out with its own", async () => {
     const p = await project(), { h, put } = p, entries = [entryText("a0000001", "First", ["one"]), entryText("a0000002", "Second", ["two"]), entryText("a0000003", "Third", ["later"])];
     for (const name of ["one", "two"]) await start(p, name);
