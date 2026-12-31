@@ -2536,7 +2536,7 @@ known-failures entry cites it." § 13's list bullet follows.
   success criterion. Those criteria, Phase 5's exit criterion and Tasks 5.6 and 6.6 stay as written: an intermittent
   suspect that stops in one of their dispatches fails it and returns through the amendment gate with its data.
 
-## Amendments A15 to A17: a fixture's linked dependencies, raises without another dispatch, and 5.6's remedies, 2026-12-30
+## Amendments A15 to A17: linked dependencies, raises without a dispatch, and 5.6's remedies, 2026-12-30
 
 From 5.6's two dispatches, `52811966120` and `52834541244`, both at `e562439cf2`: each at depth `low` (one line per
 fixture, one relaxed bullet, and the design's own remedies), so `Class` stays `Heavy`.
