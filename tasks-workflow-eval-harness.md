@@ -880,26 +880,29 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
           from release to release, or shows whether a planning stage is needed or worth its cost on real work (A1).
 
     - `[ ]` **5.7.b Take a decision for each part**
-        - For each, what its rule or count says and a recommendation: keep, where a count gives a reason to; fix; change
-          nothing; or not decidable here, with what would decide it (A1). The person decides, and sees the whole account
-          before it is published.
+        - Nine parts are kept or left as they are. The reviewer's brief for code, the design conversation, the spec, the
+          task list and a review in place of a stop are not decidable here, each with the case it waits for.
+        - Two leads go to other work: how repairs to plans are made, and the stops for review findings, which seldom
+          change what happens.
 
     - `[ ]` **5.7.c Bring the coverage map up to date**
-        - A row changes state only where a run here tested its passage.
+        - No row changed state. This change's runs all used the full text, and only a run without a passage can move one.
+          The map still matches the shipped files.
+
+    - `[ ]` **5.7.d Check whether the plan reviews' findings outside the key are true**
+        - The two reviewer requests differ most in how much they report. The rules are in
+          `evals/measures/review-extra-findings.md`, and the result goes into the account.
+        - The findings come to 65 items. The items, their order and the ones read twice were fixed before any verdict.
+          Two of the six readings are done. Each cost more than twice what the first plan's check did, so the rest waits
+          for a higher cap.
 
 ### `[ ]` **5.8 Make the change a published result calls for — D6.2**
 
 - _Goal:_ At least one part of ARC is better, shorter or gone because of a result, and the change says which.
 
-    - Take the wording change to one part that the person chose in 5.7: a fix for a fault that a trial showed, or an
-      improvement to the plan reviewer's brief (A1). It goes through the package source and syncs to `.arc/`, and its
-      commit names the published result. Nothing changes because of the design result.
-    - The goal above falls with the first success criterion (A1). It asks for the same change, which this evidence may
-      not call for.
-    - A cut or move of a loaded passage goes to the work that owns the load set, and a change to ARC's stops to the work
-      on autonomy levels. Neither is made here.
-    - If no result calls for a change here, because each says keep, is undecided or sends its change to other work,
-      nothing is changed to meet this goal, and the task closes by saying so.
+- _Outcome:_ Nothing was changed, because no published result calls for a change to ARC's text. No trial showed a fault
+  in a part of ARC, and the scores don't tell the plan reviewer's brief from a one-line request. The goal fell with the
+  first success criterion (A1), which asks for the same change.
 
 ### `[ ]` **5.9 Record the two decisions and update the documents that name the harness — D6.3, D6.4, D6.5**
 
@@ -909,9 +912,9 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
 - **Additional Context:** `strategy-adr-methodology.md`
 
     - `[ ]` **5.9.a Write ADR-056 and ADR-057**
-        - The harness, and the audit of loaded text, with the content the spec's D6.4 gives each. Read each other runner
-          ADR-056 names again first, and cite its edition.
-        - Each states what was built, so anything the build settled another way is in it.
+        - Both read `Proposed` until this change's work is complete. ADR-056 names the edition read of each runner that
+          was passed over. Inspect AI's source now takes a bearer token, so it is no longer turned down for lacking a
+          subscription sign-in outright, only because nothing says that one works.
 
     - `[x]` **5.9.b Change the three passages of `strategy-procedure-evolution.md`**
         - Evals are now called the only instrument that tests judgment prose, and no type system. Principle 5 says that
