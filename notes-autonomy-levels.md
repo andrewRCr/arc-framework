@@ -6,7 +6,8 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 ## Conditions still in force
 
 - **The spec and the task list were checked against `review-orchestration-right-sizing`'s code,** which has landed
-  (`c8cdf18f03`). The build starts once the prerequisites listed at the end of these notes allow it.
+  (`c8cdf18f03`), and on 2026-12-31 against everything `main` took after it, up to `a0045fc2d2` (A21). The build starts
+  once the overlap read's repairs (`eaf24b5e`) have landed and the last full review is done.
 - **Before the first build task, the Owner is asked once how the build runs,** in the session that will do it: whether
   everything up to verification goes under deferred review, with a commit for each task, and `main` merged in when a
   task needs it and it merges cleanly. The project manager's brief for this unit, § When you start building, holds the
@@ -20,7 +21,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A20
+## The amendments, A1 to A21
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -89,8 +90,7 @@ at the cost of a second ask after a base merge.
 
 - **Two units edit one rule.** `host-policy-evidence` extends the terms for a clean base merge in `DEV-RULES.ARC` §
   Review-Increment Invariant to an Errand, and D1.6 renames that section. Whichever lands second keeps the other's text.
-- **Not landed yet:** the overlap read's repairs (`eaf24b5e`), whose three faults are all still in the code, and the
-  archive reads, of which `baaa3168` is being worked as an Errand.
+- **Not landed yet:** the overlap read's repairs (`eaf24b5e`).
 
 ### A6 to A14. What the review of the amended spec changed
 
@@ -250,6 +250,23 @@ needs no other document for them. What was decided, and why:
   repository's own workflow starts no check at that moment (`ci.yml`).
 - **Two clones that publish to different remotes never see each other's log,** which D2.11's second limit had not said.
 
+### A21. What landed by 2026-12-31
+
+It corrects facts and changes no decision. Every code name the spec and the task list cite was looked up at
+`a0045fc2d2`, and each change on `main` that touches one was read. One name had gone, `offeredCeiling`, with the fault
+it stood for.
+
+- **Two prerequisites are met.** #1687 stores a complete pass chosen inside the ceiling. #1661 and #1690 narrowed four
+  of the six archive reads.
+- **Personal records publish only on the person's answer (#1684),** for one clone and one address. An entry's grant is
+  one of them. The queue and the receipt of a start are too, so the three stay together. D3.4 and D2.11's third limit
+  say what follows.
+- **A merge can land and leave its close to `arc errand close` (#1681).** The merge command now reports such a merge as
+  merged and prints that close. D3.12 counted that command only for a merge made outside the run. Both go through one
+  function (`closeFullProtectionErrand`), so the entry and the grant's end need no second place.
+- **A ready change request under a draft lock now stops for the person (#1678),** when the command that opens one finds
+  it. D2.7 already makes that a break-out, so nothing changed for it.
+
 ## What was cut from the first aim
 
 The aim is one durable autonomy level for each work item. These 35 things were in it, or followed from it, and are not
@@ -377,31 +394,29 @@ Repairs to sibling drafts that no independent reader has read. Each unit's own r
 
 Faults this unit's review found in other work, each fixed where it is held:
 
-- a retried publication can leave the pull request without its draft lock: project inbox `5b2f45db`, to be fixed before
-  this unit is built;
+- a retried publication could leave the pull request without its draft lock: `5b2f45db`, fixed by #1678;
 - the change gate's words promise a fresh read of every fix: project inbox `a2459ef6`;
 - the archive readers scan a quarter again for each folder: project inbox `3f4ee1e2`;
 - a moved base strands a pending hosted review: `review-request-contracts`' entry `ba66a68d`.
 
 Work the spec's prerequisites wait for, held outside this unit:
 
-- today's overlap read: project inbox `eaf24b5e`;
-- the archive reads: project inbox `baaa3168`, `14bc02d5`, `6b9c5287`, `725e88ea` (a listing by kind) and `f9354e0e` (a
-  saved-state listing and a full rebuild). The last waits for `shared-inbox-model`, which changes the same file;
-- a chosen complete pass stored inside the ceiling: capture `05e567de`, built by #1687, which Task 3.2 waits for (A16);
-- a sync that pushes a reopened unit's branch ahead of its read: capture `f25f79ad`, for after
-  `review-orchestration-right-sizing` lands.
+- today's overlap read: `eaf24b5e`, being repaired as the Errand `errand-overlap-coverage`. The last full review and
+  the build wait for it;
+- the two saved-state reads: project inbox `f9354e0e`, which waits for `shared-inbox-model`, since that changes the
+  same file. They hold this unit's merge, and any grant outside a test store, and not the review or the build.
+
+One more was listed here and is no prerequisite: a sync that pushes a reopened unit's branch ahead of its read (capture
+`f25f79ad`). It loses the order of a read and never the read, so it can land at any time.
 
 ## What this unit and `errand-merge-release` still owe each other
 
-A19 and A20 hold what that unit's approved draft asks of this one. Three things stay open between them.
+A19 and A20 hold what that unit's approved draft asks of this one. Two things stay open between them.
 
 - **A change to D2.5's wording goes to that unit's session.** Its spec builds on how a log entry states its type and on
   what the `act` and `close` entries hold. If this unit's last full review changes either, its session is told then.
 - **Its spec settles** the fields of `merge-word`, the names of the switch and of the path and size settings, and the
   reader of the base branch's copy. Task 5.5 uses that reader.
-- **Its switch-on waits, as Task 3.2 does, for review to store a chosen complete pass** inside the ceiling. #1687
-  builds it, and was still open on 2026-12-30.
 
 ## Names set aside
 
@@ -496,8 +511,8 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   setting changed in the middle of a run: F2, a findings report that names a commit and push the new setting then holds,
   and F3, a push printed before that change.
 - **Paused here.** The fix checks are done. Pass 3, a complete one and the last under the limit, is agreed and runs
-  before activation, once the spec's prerequisites have landed and `errand-merge-release`'s design has settled D3.11 and
-  Task 5.5. It then reads the text that will be built. Until it is done the unit stays in `generate-tasks` and `arc
+  before activation, once the overlap read's repairs have landed. It waits for neither the two saved-state reads nor
+  `f25f79ad`. It then reads the text that will be built. Until it is done the unit stays in `generate-tasks` and `arc
   finalize generate-tasks` waits, since that marks the unit ready to activate. Changes that arrive before then go
   straight into the spec and the list, and the list is approved once more after the pass.
 - **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
