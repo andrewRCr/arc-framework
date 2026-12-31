@@ -283,4 +283,21 @@ correction.
   does more.
 - F8, fixed (D8): the Overlap row is back in the conditions table, which renders nine rows.
 
-**Fix check, round 2,** approved with those fixes: running.
+**Fix check, round 2,** read those fixes and found that several did not hold. It returned 4 findings: graded 2 major and
+2 minor by its reviewer, and 4 minor once each was checked against source. Prompt `c50decc974b3…`, report
+`50eb0a11fdcd…`, in the same folder. Approved: 4 fixed, each a local correction that cuts text back to its rule. Three
+causes had each drawn a finding in three looks running: what a stop does to the word, the count of repeated approvals,
+and the archive's cost. No third round was run.
+
+- F1, fixed (D7, § Cross-cutting Considerations): only an ending ends the word, and the session writes one before it
+  shows a result that stops. The promise about a rerun is cut.
+- F2, fixed (criterion 4): a result that waits, retries or completes writes no ending.
+- F3, fixed (D7): a refused merge method is counted by what no longer matches the word, not as a changed policy.
+- F4, fixed (Cost, Rollout, criterion 10): a measurement decides which reads a log may add to, in place of a list of
+  them.
+
+Changed with them: the overlap repairs are cited as the Errand `errand-overlap-coverage`; and #1687 and `725e88ea` have
+merged, so neither is still named as something the step waits for. D4 now names the member that carries review's command
+for a pass chosen where every finding was declined.
+
+**Pass 2 of 2,** approved with those fixes: running.
