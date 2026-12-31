@@ -277,7 +277,7 @@ it works out what each copy moved instead:
    nearest fixed item that stands before it in the copy that moved, added or kept it. Items from one copy that share
    such a gap keep that copy's order. An item that both copies moved or added in different gaps takes the earlier gap.
    Where that copy lacks a fixed item, a moved item that lands beside its place goes on the side of it that it stood on
-   in the base, and an added one goes before it (A1).
+   in the base, and an added one goes before it. None goes ahead of an item that stands before it in that copy (A1).
 4. **When both copies put items in one gap,** the two groups stand one after the other, the one holding the smallest ID
    first. An item that both copies put there divides the gap: what each copy has before it stays before it. The gap is
    filled from the front. When the copies differ on which of these shared items comes next, the one with the smaller ID
