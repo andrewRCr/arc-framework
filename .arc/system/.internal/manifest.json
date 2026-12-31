@@ -446,11 +446,11 @@
     },
     "system/methods/review-response.md": {
       "classification": "Configurable",
-      "pristine_hash": "f94fc39b3fb10306d57250b3d2a2a22bc024dff0130bbfd1ff4cc32dcbde7f1c"
+      "pristine_hash": "9e9f533743f9307162c76646ff84f6930eeaf3cf5f7e103732ff302d7f4ce2ab"
     },
     "system/methods/review-triage.md": {
       "classification": "Configurable",
-      "pristine_hash": "d9e1d5d9dd3247ef3a5892c18d61fc7b4eaebe13c38b8d0ea67242a44536bb1b"
+      "pristine_hash": "0e19d5abf2d50e21e0c8b151224b6a43bacb2f976117def6a94ed92f6ee9640a"
     },
     "system/methods/route-discovered-work.md": {
       "classification": "Configurable",

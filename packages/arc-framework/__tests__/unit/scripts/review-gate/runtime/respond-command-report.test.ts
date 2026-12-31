@@ -133,6 +133,32 @@ it.each([
   expect(response.payload.dispositionReportText).toContain("Run another complete review past the limit.");
 });
 
+it.each([
+  { label: "names the command that stores a review within the limit", facts: { published: false }, command: "arc review resolve with additionalPassAuthorization in the request" },
+  { label: "names none where an earlier answer already took the review", facts: { published: false, passHeld: true as const }, command: undefined },
+  { label: "names none where it cannot tell whether the change is published", facts: {}, command: undefined },
+])("$label, when every finding is declined", async ({ facts, command }) => {
+  const records = fixture(errandVehicle, undefined, {
+    kind: "head-bound", vehicleKind: "errand", vehicleIdentity: errandVehicle.claimId, headSha: objectId("c"),
+  });
+  const deps = dependencies(records);
+  deps.usesLaunchedAuthority = async () => true;
+  deps.resolveActiveErrand = async () => activeErrandBinding();
+  deps.readConfiguredLanePolicy = async () => ({ maxPasses: 2, sources: ["delegated-agent"] });
+  const readFacts = deps.readProvisionalPassFacts;
+  deps.readProvisionalPassFacts = async input => ({ ...await readFacts(input), completePassSources: ["delegated-agent"], ...facts });
+  const request = launchedProposalRequest(records);
+  const response = await respondToReviewCommand({ ...request,
+    proposal: { ...request.proposal, findings: request.proposal.findings.map(finding => ({ ...finding, disposition: "reject" })) },
+    report: { ...request.report, tags: [] },
+  }, deps);
+  if (response.state !== "awaiting-approval") throw new Error("expected one proposed report");
+  const { laneOffer } = response.payload.provisionalPassAssessment;
+  expect(laneOffer).toMatchObject({ completePass: { ceilingOverrideRequired: false } });
+  expect(laneOffer?.completePass?.authorizationCommand).toBe(command);
+  expect(response.payload.dispositionReportText).toContain("Run another complete review.");
+});
+
 it("names the local resolver when the Errand has no pull request", async () => {
   const records = fixture(errandVehicle, undefined, {
     kind: "head-bound", vehicleKind: "errand", vehicleIdentity: errandVehicle.claimId, headSha: objectId("c"),
