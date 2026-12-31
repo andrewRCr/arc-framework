@@ -541,19 +541,11 @@ own order in one of them.
 - _Goal:_ A person's order goes where and when their other records go, never sooner or elsewhere, and an older build
   neither fetches it nor moves it.
 
-    - Build `test-first` (one behavior at a time):
-        - `publishableRef` admits it for its owner and for nobody else, and both fetch lists ask for it
-        - with no answer yet, an ordinary sync and the sync after a first pull each ask and leave it unpublished until
-          the person answers `publish`, also when it is their only change. The list of families that the question covers
-          gains it (`personalFamilyRefs`, `personalRefFamily`)
-        - `keep` holds it, where no one can be asked it is held too, and project state still publishes in both. What ARC
-          asks about and says it held back names it (`personalRecords`, `PersonalHeldSchema`, `formatPersonalHeld`)
-        - a move that copies the state to another remote sends nothing of it until the person confirms
-          (`confirmPersonalMove`)
-        - once the owner's answer is `publish`, it goes with their other records: the first time, at a later sync, and
-          when the state remote moves
-        - the rows of 2.6 hold for it, with the stand-in and with the real build, and with a remote that an older build
-          moved among them
+    - `PERSONAL_FAMILIES` in `personal-answer.ts` is the one list behind what a push sends, what a fetch asks for, what
+      the question covers and what each message names. A test holds it to every family that belongs to one person.
+    - A clone that follows a move asks nothing. It copies what the old remote holds by then, and an edit that its owner
+      keeps back stays in the clone. The question before a move now says so.
+    - Every row of 2.6 runs for both documents, and one more has an older build move the state remote.
 
 ### `[ ]` **5.3 Show it to its owner — D4.4, D5.4**
 
