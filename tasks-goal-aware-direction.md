@@ -479,7 +479,7 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
         - A landing adds one read of the document and no listing at either size. An entry that stays because a name on
           it is in doubt gets no line in the result, since its own flag says why.
 
-### `[ ]` **4.8 A rename rewrites the name — D6.1, D6.3**
+### `[x]` **4.8 A rename rewrites the name — D6.1, D6.3**
 
 - _Goal:_ An entry goes on naming the same unit after the unit is renamed.
 
