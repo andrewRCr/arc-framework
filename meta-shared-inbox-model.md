@@ -19,7 +19,8 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Check the reviews against the base again, then push the published head and open or resume its change request.
+- **Next Action:** Check the reviews against the base again, then push the published head and open or resume its
+  change request.
 
 - **State at Handoff:** `13f1a2a46886edadc9578ecabd6406548aad871c`
 - **Commit at Handoff:** `bebb3f489fdc0f19810b038e5cda876351a58f13`
