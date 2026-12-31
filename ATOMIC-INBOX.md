@@ -5166,48 +5166,55 @@ When ARC can't check an Errand for overlap because no identity is set, the launc
 
 - _Created:_ `2026-12-31`
 - _Id:_ `5960f267`
+- _Kind:_ `Improve`
+- _Area:_ `Session start and status`
 
-Session start on a store with 150 live units now takes about two seconds on hosted Linux, which is ADR-049's limit for it.
+Session start on a store with 150 live units now takes about two seconds on hosted Linux, which is ADR-049's limit for
+it.
 
 - _Observation:_ scaled by each runner's Node speed, the median of `arc agenda session-init --json` on the small store
-  went from about 1,815 ms (2026-12-23 to 12-26) to about 2,000 ms (12-29 to 12-31), over 31 hosted runs. All nine timed
-  commands rose, by about 0.6% to 1.5% a day, while the counted work in `latency-bounds.ts` stayed the same.
+  went from about 1,815 ms (2026-12-23 to 12-26) to about 2,000 ms (12-29 to 12-31), over 31 hosted runs. All nine
+  timed commands rose, by about 0.6% to 1.5% a day, while the counted work in `latency-bounds.ts` stayed the same.
 - _Part of the cause, measured:_ starting ARC costs more. Two builds timed in alternation in one small project,
-  `244501b4e6` (2026-12-22) and `a0045fc2d2` (2026-12-31), took 162 and 176 ms for `arc --version`, and 476 and 500 ms for
-  session start. Every command loads the whole of `dist/cli.js`, which grew from 11.0 to 12.4 MB. It also loads 72 files
-  of the `yaml` package, which came in on 2026-12-29 and is used only to edit a hook manager's file.
+  `244501b4e6` (2026-12-22) and `a0045fc2d2` (2026-12-31), took 162 and 176 ms for `arc --version`, and 476 and 500 ms
+  for session start. Every command loads the whole of `dist/cli.js`, which grew from 11.0 to 12.4 MB. It also loads 72
+  files of the `yaml` package, which came in on 2026-12-29 and is used only to edit a hook manager's file.
 - _What that leaves open:_ the hosted rise is larger than start-up explains. Time the two builds in alternation on one
   hosted runner, with the timing suite's fixture, before choosing a fix for the rest.
-- _Approach:_ load `yaml` only where a hook file is edited. Weigh `splitting: true` in `tsup.config.ts`, so a command loads
-  only its own part: in a trial it took `arc --version` from 147 to 120 ms and session start from 438 to 413 ms, with the
-  same output from the four commands tried. Read why it is off first, and check that the published package and the
-  stale-build check still work with many files. Add a check that start-up loads no more than it does now, so it can't
-  grow unnoticed.
+- _Approach:_ load `yaml` only where a hook file is edited. Weigh `splitting: true` in `tsup.config.ts`, so a command
+  loads only its own part: in a trial it took `arc --version` from 147 to 120 ms and session start from 438 to 413 ms,
+  with the same output from the four commands tried. Read why it is off first, and check that the published package
+  and the stale-build check still work with many files. Add a check that start-up loads no more than it does now, so
+  it can't grow unnoticed.
 - _Captured during:_ `test-suite-contention-hardening`'s verification, from a Linux timing miss.
 
 ### `[ ]` **Stop the timing check failing on nights when nothing got slower**
 
 - _Created:_ `2026-12-31`
 - _Id:_ `0977cb72`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
+- _Waits on:_ `test-suite-contention-hardening`
 
 The nightly's timing jobs fail about three nights in ten without a slowdown, and each one turns the whole run red.
 
-- _Observation:_ of ten scheduled nights from 2026-12-22 to 2026-12-31, three failed a timing job: macOS on the ten-file
-  fan-out (51553991889 at 2,889 ms and 51761829993 at 2,859 ms, against 2,850 ms) and Linux on
-  `arc agenda session-init --json` with the small store (52086982440). A dispatched run, 52987034517, failed both, and
-  its rerun at the same commit, 52990643758, passed both.
-- _Cause on Linux:_ `runner-speed.ts` adds a Git time and a Node time and divides each command's median by the sum. In 31
-  hosted runs from 2026-12-23 to 2026-12-31, the commands followed the Node time and not the Git time. Dividing by the
-  sum leaves 12% variation in session start, and by the Node time alone 6.6%; the other eight commands show the same. A
-  runner whose Git work is quick reads as fast although the commands are no faster there: all eight runs with a factor
-  below 0.96 put session start over its 2,000 ms bar once adjusted, against one of the other 23.
-- _Cause on macOS:_ the fan-out's bound is a third over one run. The commands' medians stopped failing there for the same
-  reason (ADR-049), and `test-cost-budgets` holds the search for a macOS yardstick (`417e84c3`).
-- _Approach:_ on Linux, and on Windows if its runs agree, take the factor from the Node time alone, then set the baselines
-  and the calibrated bounds again from several runs. On macOS, report the fan-out beside its bound without failing, as
-  the commands do, until that yardstick exists. That part changes ADR-049's text, so the plan asks for it by name.
+- _Observation:_ of ten scheduled nights from 2026-12-22 to 2026-12-31, three failed a timing job: macOS on the
+  ten-file fan-out (51553991889 at 2,889 ms and 51761829993 at 2,859 ms, against 2,850 ms) and Linux on `arc agenda
+  session-init --json` with the small store (52086982440). A dispatched run, 52987034517, failed both, and its rerun
+  at the same commit, 52990643758, passed both.
+- _Cause on Linux:_ `runner-speed.ts` adds a Git time and a Node time and divides each command's median by the sum. In
+  31 hosted runs from 2026-12-23 to 2026-12-31, the commands followed the Node time and not the Git time. Dividing by
+  the sum leaves 12% variation in session start, and by the Node time alone 6.6%; the other eight commands show the
+  same. A runner whose Git work is quick reads as fast although the commands are no faster there: all eight runs with
+  a factor below 0.96 put session start over its 2,000 ms bar once adjusted, against one of the other 23.
+- _Cause on macOS:_ the fan-out's bound is a third over one run. The commands' medians stopped failing there for the
+  same reason (ADR-049), and `test-cost-budgets` holds the search for a macOS yardstick (`417e84c3`).
+- _Approach:_ on Linux, and on Windows if its runs agree, take the factor from the Node time alone, then set the
+  baselines and the calibrated bounds again from several runs. On macOS, report the fan-out beside its bound without
+  failing, as the commands do, until that yardstick exists. That part changes ADR-049's text, so the plan asks for it
+  by name.
 - _Order:_ land "Bring session start back under its two-second bar on hosted Linux" first. By the Node time alone,
   session start was over the bar in both raw and adjusted terms in seven of the 31 runs, against three today.
-- _Overlap:_ `test-suite-contention-hardening` changes `runner-speed.ts` and `store-ref-projection-timing.test.ts`, so this
-  starts after that unit lands.
+- _Overlap:_ `test-suite-contention-hardening` changes `runner-speed.ts` and `store-ref-projection-timing.test.ts`, so
+  this starts after that unit lands.
 - _Captured during:_ `test-suite-contention-hardening`'s verification.
