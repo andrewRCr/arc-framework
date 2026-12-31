@@ -5155,11 +5155,11 @@ A save can be refused as `lock-held` while other sessions are saving, although n
 ### `[ ]` **Keep `markdown-file-lint.test.ts`'s setup out of the linked `node_modules` on Windows**
 
 - _Created:_ `2026-12-22`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
 - _Id:_ `a105b969`
 
-- _Kind:_ Fix
-- _Area:_ Tests and CI
-- _In the personal inbox since:_ `2026-12-21`
+On Windows, none of the tests in `markdown-file-lint.test.ts` run, because their setup times out every night.
 
 - _Observation:_ `__tests__/integration/markdown-file-lint.test.ts` times out in its `beforeAll`, at the 10 s hook limit,
   on every Windows night, so none of its cases run there and the known-failures check excuses the file as a time limit.
@@ -5178,6 +5178,9 @@ A save can be refused as `lock-held` while other sessions are saving, although n
 
 - _Kind:_ `Fix`
 - _Area:_ `Errands and inbox`
+
+When ARC can't check an Errand for overlap because no identity is set, the launch guidance can make that look like no overlap.
+
 - _Observation:_ Without a personal identity, `arc errand check` reports `state: "unavailable"`, `reason: "identity-unavailable"`, and a recovery detail. The launch guidance can make that result look like an empty overlap check.
 - _Approach:_ After `shared-inbox-model` lands and the manifest is available, update the shipped and self-hosted Errand launch guidance. Keep overlap advisory and direct the caller to set an ARC identity and retry when the check is unavailable.
 - _Captured during:_ Review of `errand-overlap-coverage` at `c445388cb2`, finding F4.
