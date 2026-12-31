@@ -406,7 +406,7 @@ async function attestErrandLocal(errand: LocalErrandFixture, prepared: PreparedL
   await handleReviewLocalAttest("-", { resolveRoot: () => errand.root,
     readText: async () => JSON.stringify({ schemaVersion: 1, operationId: prepared.payload.operationId,
       result: { status: "complete", disclosure: evaluatorDisclosure(), result: findings ? "findings" : "clean", evaluatorIdentity: "independent-reviewer",
-        reviewRunId: `local-pass-${prepared.payload.request.logicalPass}`, applicabilityId: null,
+        reviewRunId: `run-${prepared.payload.operationId}`, targetId: prepared.payload.target.targetId, applicabilityId: null,
         findings: findings ? [{ findingId: "finding-1", severity: "major", locus: "change.txt:1", evidenceUrlOrId: "test://finding-1" }] : [] } }),
     attest: input => attestLocalReviewCommand(input, createLocalAttestDependencies({ cwd: errand.root, exec: errand.exec })),
     write: text => output.push(text), setExitCode: code => exitCodes.push(code),
