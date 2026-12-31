@@ -59,6 +59,18 @@ function newItem(random: Random, newId: () => string): Item {
   return { id: newId(), words: words(random), blanks: weighted(random, [1, 14, 1]) };
 }
 
+/** the items of one long list, and the outcome they stand under when they are entries */
+interface LongList { readonly items: readonly Item[]; readonly over: Item | undefined }
+
+function longList(random: Random, newId: () => string): LongList {
+  return { items: Array.from({ length: 5 + below(random, 4) }, () => newItem(random, newId)), over: random() < 0.6 ? newItem(random, newId) : undefined };
+}
+
+function oneList({ items, over }: LongList, line: string | undefined): Draft {
+  const list: Group[] = over === undefined ? items.map(item => ({ head: item, note: 0, entries: [] })) : [{ head: over, note: 0, entries: [...items] }];
+  return { newline: "\n", bareEnd: false, heading: 1, note: 0, remark: undefined, line, lineLast: true, groups: [{ head: "none", note: 0, entries: [] }, ...list] };
+}
+
 /** draw a document that is one list, of an outcome's entries or of outcomes, long enough for a move in each copy with an item
  * between them
  * @param random - where it is drawn from
@@ -66,9 +78,7 @@ function newItem(random: Random, newId: () => string): Item {
  * @param line - what its `Order confirmed` line reads
  */
 export function longDraft(random: Random, newId: () => string, line: string | undefined): Draft {
-  const items = Array.from({ length: 5 + below(random, 4) }, () => newItem(random, newId)), head = random() < 0.6 ? newItem(random, newId) : undefined;
-  const list: Group[] = head === undefined ? items.map(item => ({ head: item, note: 0, entries: [] })) : [{ head, note: 0, entries: items }];
-  return { newline: "\n", bareEnd: false, heading: 1, note: 0, remark: undefined, line, lineLast: true, groups: [{ head: "none", note: 0, entries: [] }, ...list] };
+  return oneList(longList(random, newId), line);
 }
 
 /** draw a document, most often a small one
@@ -99,6 +109,45 @@ function itemText({ id, words: { title, why, own, note, wrapped, idFirst, tight,
   const heading = role === "outcome" ? `## ${OUTCOMES[title] ?? ""}` : `### ${ENTRIES[title] ?? ""}`;
   const listed = (idFirst ? [idLine, ...fields] : [...fields, idLine]).join("\n");
   return [`${heading}\n${tight ? "" : "\n"}${listed}`, NOTES[note] ?? "", remarkText(remark)].filter(text => text !== "").join("\n\n");
+}
+
+/** a long document, a copy of it that removed one item, and a copy that reworded that item */
+export interface RemovedAndReworded { readonly base: Draft; readonly removed: Draft; readonly reworded: Draft }
+
+/** a long list taken apart at an item with two others or more on each side, and the way to write its parts as a document again */
+function takenApart(random: Random, newId: () => string, line: string | undefined) {
+  const { items, over } = longList(random, newId), at = 2 + below(random, items.length - 4), item = items.slice(at, at + 1);
+  return { above: items.slice(0, at), item, again: item.map(each => reworded(random, each)), below: items.slice(at + 1), draft: (...parts: Item[][]) => oneList({ items: parts.flat(), over }, line) };
+}
+
+function withOneMoved(random: Random, items: readonly Item[]): Item[] {
+  const others = [...items], from = below(random, items.length), moved = others.splice(from, 1);
+  others.splice(anotherPlace(random, from, others.length), 0, ...moved);
+  return others;
+}
+
+/** draw two copies that each moved an item on their own side of one that the first removed and the second reworded
+ * @param random - where they are drawn from
+ * @param newId - gives each item its ID
+ * @param line - what every `Order confirmed` line reads
+ * @returns the documents, and `merged`, which has both moves and the reworded item between them
+ */
+export function movedBesideRemoved(random: Random, newId: () => string, line: string | undefined): RemovedAndReworded & { readonly merged: Draft } {
+  const { above, item, again, below: under, draft } = takenApart(random, newId, line), movedAbove = withOneMoved(random, above), movedUnder = withOneMoved(random, under);
+  const copies = random() < 0.5 ? { removed: draft(movedAbove, under), reworded: draft(above, again, movedUnder) } : { removed: draft(above, movedUnder), reworded: draft(movedAbove, again, under) };
+  return { base: draft(above, item, under), ...copies, merged: draft(movedAbove, again, movedUnder) };
+}
+
+/** draw a copy that put others in the place of an item it removed, one from above it, one from below and a new one, and a copy
+ * that only reworded that item
+ * @param random - where they are drawn from
+ * @param newId - gives each item its ID
+ * @param line - what every `Order confirmed` line reads
+ */
+export function filledWhereRemoved(random: Random, newId: () => string, line: string | undefined): RemovedAndReworded {
+  const { above, item, again, below: under, draft } = takenApart(random, newId, line), upper = [...above], lower = [...under], there: Item[] = [];
+  for (const one of [...upper.splice(below(random, upper.length), 1), ...lower.splice(below(random, lower.length), 1), newItem(random, newId)]) there.splice(below(random, there.length + 1), 0, one);
+  return { base: draft(above, item, under), removed: draft(upper, there, lower), reworded: draft(above, again, under) };
 }
 
 /** write a draft out as a document's text */
@@ -287,8 +336,11 @@ const EDITS: Readonly<Record<string, { readonly weight: number; readonly items: 
 const WITHIN_ITEMS = ["an entry moved within its list", "an entry moved to another list", "an outcome moved with its entries", "an item reworded", "an entry removed",
   "an outcome removed with its entries", "an outcome's heading removed", "an outcome turned into an entry", "an entry turned into an outcome"];
 
+/** what the two copies made around an item that one of them removed did with it */
+export const BESIDE = { removed: "an item removed beside moves", reworded: "an item reworded that the other copy removed" };
+
 /** the name of every change that a copy can hold, and of a copy with none */
-export const EDIT_NAMES: readonly string[] = [...Object.keys(EDITS), "nothing at all"];
+export const EDIT_NAMES: readonly string[] = [...Object.keys(EDITS), ...Object.values(BESIDE), "nothing at all"];
 
 /** who changes a document: the date they confirm with, their own IDs, and how many changes they make at most */
 export interface Editor {

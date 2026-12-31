@@ -23,6 +23,9 @@ alone. For a long run, from the repository root:
 node --import tsx packages/arc-framework/__tests__/helpers/store/outcome-merge/run-many.ts 1000000 8
 ```
 
+Some seeds draw copies made around one item: one copy removed it, the other reworded it, and items moved beside its place.
+`BESIDE` in `documents.ts` names them in the figures. Changes drawn one by one almost never meet there.
+
 A check says undefined when a merge did not put its promise to the test, so the figures tell a promise that held from
 one that never came up. `outcome-merge-checks.test.ts` shows that each check passes right results and catches wrong
 ones. A new check needs a wrong result there. A new change in `documents.ts` gives every item it adds a new ID.

@@ -210,6 +210,29 @@ function bothCopiesMoves(list: ListMerge): Finding {
   });
 }
 
+/** the items of the base that one copy removed and that nobody moved or moved anything past: in each copy, the base's items above
+ * its place are those that stand above it in the base */
+function removedInPlace({ base, current, incoming }: ListMerge): string[] {
+  return base.filter((id, at) => current.includes(id) !== incoming.includes(id) && [current, incoming].every(copy => {
+    const own = only(copy, base), above = only(base.slice(0, at), own), there = own.slice(0, above.length);
+    return above.every(other => there.includes(other)) && (!own.includes(id) || own[above.length] === id);
+  }));
+}
+
+function movesBesideRemoved(list: ListMerge): Finding {
+  const { base, sharedCurrent, sharedIncoming, result } = list, shared = only(base, sharedCurrent);
+  if (shared.length !== sharedCurrent.length) return undefined;
+  const findings = removedInPlace(list).flatMap(id => {
+    const at = only(base.slice(0, base.indexOf(id)), shared).length;
+    const moved = [sharedCurrent, sharedIncoming].map(copy => ({ copy, above: !sameOrder(copy.slice(0, at), shared.slice(0, at)), below: !sameOrder(copy.slice(at), shared.slice(at)) }));
+    const above = moved.filter(copy => copy.above), below = moved.filter(copy => copy.below), [first] = above, [second] = below;
+    if (first === undefined || second === undefined || first === second || above.length + below.length > 2) return [];
+    const expected = [...first.copy.slice(0, at), id, ...second.copy.slice(at)], now = only(result, expected);
+    return [sameOrder(now, expected) ? [] : [`each copy moved items on its own side of ${id}, which one removed and the other edited, to ${shown(expected)}, and the result has ${shown(now)}`]];
+  });
+  return found(findings.length > 0, findings.flat());
+}
+
 function unmovedItem(list: ListMerge): Finding {
   const { sharedCurrent, sharedIncoming, current, incoming, result } = list, unmoved = unmovedItems(list);
   if (sameOrder(sharedCurrent, sharedIncoming) || unmoved.length === 0) return undefined;
@@ -219,11 +242,23 @@ function unmovedItem(list: ListMerge): Finding {
   }));
 }
 
-function oneCopysItems({ sharedCurrent: shared, current, incoming, result }: ListMerge): Finding {
+/** the items of the base that one copy removed and the other has on the base's side of every item that neither moved. where the
+ * copies differ on the order these hold still too, so what each copy puts beside one stands on its own side of it. */
+function removedAndHeld(list: ListMerge): string[] {
+  const { base, current, incoming } = list, unmoved = unmovedItems(list);
+  if (sameOrder(list.sharedCurrent, list.sharedIncoming)) return [];
+  return base.filter((id, at) => {
+    const holder = current.includes(id) ? current : incoming;
+    return current.includes(id) !== incoming.includes(id) && sameOrder(only(holder.slice(0, holder.indexOf(id)), unmoved), only(base.slice(0, at), unmoved));
+  });
+}
+
+function oneCopysItems(list: ListMerge): Finding {
+  const { sharedCurrent: shared, current, incoming, result } = list;
   const own = [without(current, shared), without(incoming, shared)] as const, faults: string[] = [];
   for (const items of own) if (!sameOrder(only(result, items), items)) faults.push(`one copy alone has ${shown(items)}, and the result has them as ${shown(only(result, items))}`);
   let beside = false;
-  for (const gap of stretches(result, shared)) {
+  for (const gap of stretches(result, [...shared, ...removedAndHeld(list)])) {
     const turns = gap.filter((id, index) => index > 0 && own[0].includes(id) !== own[0].includes(gap[index - 1] ?? "")).length;
     beside ||= turns > 0;
     if (turns > 1) faults.push(`the items of the two copies stand mixed in ${shown(gap)}`);
@@ -291,6 +326,7 @@ export const CHECKS: Readonly<Record<string, Check>> = {
   "an order the copies agree on is kept": merge => eachList(merge, agreedOrder),
   "one copy's order is kept when only it moved anything": merge => merge.rightBase ? eachList(merge, oneCopysMoves) : undefined,
   "both copies' moves hold with an unmoved item between": merge => merge.rightBase ? eachList(merge, bothCopiesMoves) : undefined,
+  "both copies' moves hold beside an item that one removed and the other edited": merge => merge.rightBase ? eachList(merge, movesBesideRemoved) : undefined,
   "an unmoved item keeps what stood on each side of it": merge => eachList(merge, unmovedItem),
   "items of one copy keep their order and stand together": merge => eachList(merge, oneCopysItems),
   "an item put in two places takes the earlier one": merge => eachList(merge, earlierPlace),

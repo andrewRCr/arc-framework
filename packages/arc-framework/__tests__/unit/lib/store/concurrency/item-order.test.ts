@@ -91,6 +91,25 @@ const plain = {
     return orders[0]!;
   },
 
+  /** what holds still where the copies do not agree: what neither moved, and then in the base's order each item that one copy
+   * removed, if the copy that holds it has it on the side of all that holds still so far where the base has it */
+  holdingStill(base: readonly string[], neitherMoved: readonly string[], copies: readonly (readonly string[])[]): string[] {
+    const still = base.reduce((soFar, id) => {
+      const holders = copies.filter(copy => copy.includes(id)), [holder = []] = holders;
+      const isWhereItWas = both(soFar, holder).every(other => isBefore(holder, other, id) === isBefore(base, other, id));
+      return holders.length === 1 && isWhereItWas ? [...soFar, id] : soFar;
+    }, neitherMoved);
+    return both(base, still);
+  },
+
+  /** the gap an item takes by itself, as the number of fixed items before it: after the nearest one before it in its copy, and of
+   * those next to that place which the copy lacks, after each that it stood after in the base. an added item stood after none. */
+  gapIn(base: readonly string[], copy: readonly string[], fixed: readonly string[], id: string): number {
+    const nearest = copy.slice(0, copy.indexOf(id)).reverse().find(item => fixed.includes(item)), next = fixed.slice(fixed.indexOf(nearest ?? "") + 1);
+    const end = next.findIndex(item => copy.includes(item)), lacked = end < 0 ? next : next.slice(0, end);
+    return fixed.length - next.length + lacked.filter(item => base.includes(id) && isBefore(base, item, id)).length;
+  },
+
   /** the whole order */
   merge(base: readonly string[], current: readonly string[], incoming: readonly string[]): string[] {
     const shared = both(current, incoming), held = both(base, shared), agree = shared.join() === both(incoming, shared).join();
@@ -100,9 +119,12 @@ const plain = {
       { copy: current, unmoved: agree ? shared : plain.chosenRun(held, runs.current, moved.incoming) },
       { copy: incoming, unmoved: agree ? shared : plain.chosenRun(held, runs.incoming, moved.current) },
     ] as const;
-    const fixed = both(sides[0].unmoved, sides[1].unmoved);
-    const gapIn = (copy: readonly string[], id: string): number => fixed.indexOf(copy.slice(0, copy.indexOf(id)).reverse().find(item => fixed.includes(item)) ?? "") + 1;
-    const put = sides.map(({ copy, unmoved }) => without(copy, [...fixed, ...unmoved]).map(id => ({ id, gap: gapIn(copy, id) })));
+    const neitherMoved = both(sides[0].unmoved, sides[1].unmoved), fixed = agree ? shared : plain.holdingStill(base, neitherMoved, [current, incoming]);
+    const put = sides.map(({ copy, unmoved }) => {
+      const gaps = without(copy, [...fixed, ...unmoved]).map(id => ({ id, gap: plain.gapIn(base, copy, fixed, id) }));
+      // none goes ahead of an item that stands before it in that copy
+      return gaps.map(({ id }, at) => ({ id, gap: Math.max(...gaps.slice(0, at + 1).map(({ gap }) => gap)) }));
+    });
     const gapOf = (id: string): number => Math.min(...put.flat().filter(item => item.id === id).map(({ gap }) => gap));
     return ["", ...fixed].flatMap((item, at) => {
       const [ours, theirs] = put.map(items => items.filter(({ id, gap }) => gap === at && gapOf(id) === at).map(({ id }) => id));
@@ -153,6 +175,35 @@ describe("what each copy moved", () => {
   it("counts nothing as moved when both copies agree on the order of all they share", () => {
     expect(merged("a b c d", "d x a b c", "d a b y c")).toBe("d x a b y c");
     expect(merged("a b", "b x a", "b a")).toBe("b x a");
+  });
+});
+
+describe("beside an item that one copy removed and the other's edit kept", () => {
+  it.each([
+    ["the copy without it moved the one before it", "a b x c d", "b a c d", "a b x d c", "b a x d c"],
+    ["the copy without it moved the one after it", "a b x c d", "a b d c", "b a x c d", "b a x d c"],
+    ["the one before it comes last by its ID", "z b e x c d", "b e z c d", "z b e x d c", "b e z x d c"],
+    ["the one after it comes first by its ID", "z b e x c a", "z b e a c", "b e z x c a", "b e z x a c"],
+  ])("keeps both of two moves, one in each copy: %s", (_, base, current, incoming, result) => {
+    expect(merged(base, current, incoming)).toBe(result);
+  });
+
+  it("lets such an item go where its copy moved it", () => {
+    expect(merged("a b x c", "b a c", "x a b c")).toBe("b x a c");
+  });
+
+  it("keeps the other copy's order of two such items, and lets the first of them in the base hold still", () => {
+    expect(merged("a b x y c d", "b a c d", "a b y x d c")).toBe("b a y x d c");
+    expect(merged("z b x y c d", "z b d c", "b z y x c d")).toBe("b z y x d c");
+  });
+
+  it("puts an item that the copy without it added at its place before it", () => {
+    expect(merged("a b x c d", "b a z c d", "a b x d c")).toBe("b a z x d c");
+  });
+
+  it("puts none ahead of an item that stands before it in its copy", () => {
+    expect(merged("a b c d", "c B b d", "a b c d")).toBe("a c B b d");
+    expect(merged("a b c d e f", "b c f a e", "a b c d e f")).toBe("b c d f a e");
   });
 });
 
@@ -237,6 +288,13 @@ describe("what the rules promise", () => {
     }
   });
 
+  it("keeps one copy's order also where it removed, moved and added items at once, when the other one moved nothing", () => {
+    const base = ids("h c a f d b g e"), changed = fc.shuffledSubarray([...base, "B", "x"]), left = fc.subarray(base);
+    fc.assert(fc.property(changed, left, (current, incoming) => {
+      expect(both(merge(base, current, incoming), current)).toEqual(current);
+    }), { numRuns: 1000 });
+  });
+
   it("holds two moves, one in each copy, whenever an item that neither moved stands between the stretches they crossed", () => {
     const move = (list: readonly string[], from: number, to: number): string[] => withOneAt(list.filter((_, at) => at !== from), to, list[from]!);
     const moves = [0, 1, 2, 3, 4, 5, 6].flatMap((from, _, places) => places.filter(to => to !== from).map(to => ({ from, to })));
@@ -264,6 +322,8 @@ describe("what the rules promise", () => {
     expect(surelyUnmovedItems(base, swapped(0))).toEqual(new Set());
     expect(sorted(merge(base, swapped(0), swapped(1)))).toEqual(base);
     expect(sorted(merge([], swapped(0), [...base].reverse()))).toEqual(base);
+    const [some, others] = [3, 5].map((each, from) => swapped(from).filter((_, at) => at % each !== 0)) as [string[], string[]];
+    expect(sorted(merge(base, some, others))).toEqual(base.filter(id => some.includes(id) || others.includes(id)));
   });
 });
 
@@ -297,6 +357,14 @@ describe("the rules in plain words give the same", () => {
     const lists = listsOf(ids("a b c d")), cases = [];
     for (const base of lists) for (const current of lists) for (const incoming of lists) {
       if (current.join() > incoming.join()) continue;
+      cases.push({ of: [base, current, incoming], result: merge(base, current, incoming), plainly: plain.merge(base, current, incoming) });
+    }
+    expect(differing(cases)).toEqual([]);
+  }, SWEEP_TIMEOUT_MS);
+
+  it("order for every order of five items beside every order of four of them", () => {
+    const cases = [];
+    for (const base of ["a b c d e", "d b e a c"].map(ids)) for (const current of ordersOf(base)) for (const gone of base) for (const incoming of ordersOf(without(base, [gone]))) {
       cases.push({ of: [base, current, incoming], result: merge(base, current, incoming), plainly: plain.merge(base, current, incoming) });
     }
     expect(differing(cases)).toEqual([]);

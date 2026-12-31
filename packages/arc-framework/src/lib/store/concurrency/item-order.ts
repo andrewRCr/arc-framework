@@ -37,7 +37,7 @@ export function orderItems({ base, current, incoming, kept }: ItemOrderInput): s
   const held = new Set([...ours, ...theirs]), missing = [...kept].find(id => !held.has(id));
   if (missing !== undefined) throw new Error(`Cannot order item ${missing}: neither copy of the list holds it.`);
   const { fixed, unmovedByCurrent, unmovedByIncoming } = agreedItems(ours, theirs) ?? itemsNeitherMoved(original, ours, theirs);
-  const ourGaps = gapsOfPlaced(ours, fixed, unmovedByCurrent), theirGaps = gapsOfPlaced(theirs, fixed, unmovedByIncoming);
+  const ourGaps = gapsOfPlaced(original, ours, fixed, unmovedByCurrent), theirGaps = gapsOfPlaced(original, theirs, fixed, unmovedByIncoming);
   const ourGroups = groupsByGap(ourGaps, theirGaps), theirGroups = groupsByGap(theirGaps, ourGaps);
   const gap = (number: number): string[] => fillGap(ourGroups.get(number) ?? [], theirGroups.get(number) ?? []);
   return [...gap(0), ...fixed.flatMap((id, at) => [id, ...gap(at + 1)])];
@@ -51,13 +51,38 @@ function agreedItems(current: readonly string[], incoming: readonly string[]): H
   return agree ? { fixed, unmovedByCurrent: unmoved, unmovedByIncoming: unmoved } : undefined;
 }
 
-/** what moved, where the copies do not agree: of the base items both still hold, the ones that neither moved hold still */
+/** what moved, where the copies do not agree: of the base items both still hold, the ones that neither moved hold still, and
+ * so do those that one copy alone holds and did not move */
 function itemsNeitherMoved(base: readonly string[], current: readonly string[], incoming: readonly string[]): HeldStill {
   const inCurrent = new Set(current), inIncoming = new Set(incoming);
   const shared = base.filter(id => inCurrent.has(id) && inIncoming.has(id));
   const unmovedByCurrent = new Set(unmovedItems(shared, current, movedAtFirstSight(shared, incoming)));
   const unmovedByIncoming = new Set(unmovedItems(shared, incoming, movedAtFirstSight(shared, current)));
-  return { fixed: shared.filter(id => unmovedByCurrent.has(id) && unmovedByIncoming.has(id)), unmovedByCurrent, unmovedByIncoming };
+  const neitherMoved = shared.filter(id => unmovedByCurrent.has(id) && unmovedByIncoming.has(id));
+  return { fixed: withThoseOneCopyHolds(base, neitherMoved, [current, incoming]), unmovedByCurrent, unmovedByIncoming };
+}
+
+/** add to the fixed items each one of the base that one copy removed and the other's edit kept, when the copy that holds it
+ * has it on the same side of every item fixed so far as the base does. they are taken in the base's order, and one that is
+ * fixed here counts for those after it. */
+function withThoseOneCopyHolds(base: readonly string[], neitherMoved: readonly string[], copies: readonly (readonly string[])[]): string[] {
+  const before = placesIn(base), held = copies.map(placesIn), fixed = new Set(neitherMoved);
+  for (const id of base) {
+    const [holder, other] = held.filter(places => places.has(id));
+    if (holder !== undefined && other === undefined && standsAsBefore(id, fixed, before, holder)) fixed.add(id);
+  }
+  return base.filter(id => fixed.has(id));
+}
+
+/** tell whether an item has each fixed one on the same side in a copy as in the base. one that the copy lacks is on neither */
+function standsAsBefore(id: string, fixed: ReadonlySet<string>, before: ReadonlyMap<string, number>, holder: ReadonlyMap<string, number>): boolean {
+  const isAbove = (other: string, places: ReadonlyMap<string, number>): boolean => (places.get(other) ?? 0) < (places.get(id) ?? 0);
+  return [...fixed].every(other => !holder.has(other) || isAbove(other, holder) === isAbove(other, before));
+}
+
+/** where each item of a list stands in it */
+function placesIn(list: readonly string[]): Map<string, number> {
+  return new Map(list.map((id, place) => [id, place]));
 }
 
 /** what a copy moved, before anything is known of the other one: equal runs are told apart by their place in the base */
@@ -109,7 +134,7 @@ export function surelyUnmovedItems(base: readonly string[], copy: readonly strin
 
 /** the items both lists hold, in the base's order */
 function sharedItems(base: readonly string[], copy: readonly string[]): SharedItem[] {
-  const places = new Map(copy.map((id, place) => [id, place]));
+  const places = placesIn(copy);
   return base.flatMap(id => {
     const place = places.get(id);
     return place === undefined ? [] : [{ id, place }];
@@ -131,15 +156,28 @@ function greatest(numbers: readonly number[]): number {
   return numbers.reduce((most, number) => Math.max(most, number), 0);
 }
 
-/** where the others go: the gap of each item this copy moved, added or kept, as the number of fixed items before it here */
-function gapsOfPlaced(copy: readonly string[], fixed: readonly string[], unmoved: ReadonlySet<string>): Map<string, number> {
-  const holding = new Set(fixed), gaps = new Map<string, number>();
+/** where the others go: the gap of each item this copy moved, added or kept, as the number of fixed items before it */
+function gapsOfPlaced(base: readonly string[], copy: readonly string[], fixed: readonly string[], unmoved: ReadonlySet<string>): Map<string, number> {
+  const held = new Set(copy), before = placesIn(base), lacked = new Map(fixed.flatMap(id => held.has(id) ? [] : [[id, before.get(id) ?? 0]]));
+  const fixedAt = placesIn(fixed), gaps = new Map<string, number>();
   let gap = 0;
   for (const id of copy) {
-    if (holding.has(id)) gap += 1;
-    else if (!unmoved.has(id)) gaps.set(id, gap);
+    const at = fixedAt.get(id);
+    if (at !== undefined) gap = at + 1;
+    else if (!unmoved.has(id)) {
+      // the next ones start from here, so that none goes ahead of an item that stands before it in this copy
+      gap = pastLacked(gap, before.get(id) ?? -1, fixed, lacked);
+      gaps.set(id, gap);
+    }
   }
   return gaps;
+}
+
+/** the gap of an item that lands beside the place of fixed items its copy lacks: past each one that it stood after in the base.
+ * an item that the copy added stood after none, so it goes before them. */
+function pastLacked(gap: number, before: number, fixed: readonly string[], lacked: ReadonlyMap<string, number>): number {
+  const end = fixed.findIndex((next, at) => at >= gap && before < (lacked.get(next) ?? Infinity));
+  return end < 0 ? fixed.length : end;
 }
 
 /** what one copy puts in each gap, in that copy's order. an item that the other copy puts in an earlier gap is left to it */

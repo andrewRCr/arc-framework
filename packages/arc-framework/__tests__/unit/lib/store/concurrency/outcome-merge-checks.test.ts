@@ -92,9 +92,13 @@ const WRONG: readonly WrongResults[] = [
     wrong: { "the greater ID comes first": { text: doc("unconfirmed / 1: a d c b") }, "an added item stands elsewhere": { text: doc("unconfirmed / 1: a c b d") }, "the order itself is another": { text: doc("unconfirmed / 1: b a c d") } } },
   { promise: "one copy's order is kept when only it moved anything", base: doc("1: a b c"), current: doc("1: c a b"), incoming: doc("1: a b c d"), right: { text: doc("unconfirmed / 1: c a b d") }, wrong: { "the move is lost": { text: doc("unconfirmed / 1: a b c d") } } },
   { promise: "one copy's order is kept when only it moved anything", base: doc("1: | 2: a | 3:"), current: doc("2: a | 3: | 1:"), incoming: doc("1: | 2: a~new | 3:"), right: { text: doc("2: a~new | 3: | 1:") }, wrong: { "an outcome's move is half kept": { text: doc("2: a~new | 1: | 3:") } } },
+  { promise: "one copy's order is kept when only it moved anything", base: doc("1: a b c d"), current: doc("1: c e b d"), incoming: doc("1: a~new b c d"), right: { text: doc("unconfirmed / 1: a~new c e b d") }, wrong: { "an item it added went ahead of one it moved, beside one it removed": { text: doc("unconfirmed / 1: e a~new c b d") } } },
   { promise: "both copies' moves hold with an unmoved item between", base: doc("1: a b c d e"), current: doc("1: b a c d e"), incoming: doc("1: a b c e d"), right: { text: doc("unconfirmed / 1: b a c e d") },
     wrong: { "both moves are lost": { text: doc("unconfirmed / 1: a b c d e") }, "one move is lost": { text: doc("unconfirmed / 1: a b c e d") } } },
   { promise: "both copies' moves hold with an unmoved item between", base: doc("1: | 2: | 3: a | 4: | 5:"), current: doc("2: | 1: | 3: a | 4: | 5:"), incoming: doc("1: | 2: | 3: a | 5: | 4:"), right: { text: doc("unconfirmed / 2: | 1: | 3: a | 5: | 4:") }, wrong: { "one outcome's move is lost": { text: doc("unconfirmed / 2: | 1: | 3: a | 4: | 5:") } } },
+  { promise: "both copies' moves hold beside an item that one removed and the other edited", base: doc("1: a b c d e"), current: doc("1: b a d e"), incoming: doc("1: a b c~new e d"), right: { text: doc("unconfirmed / 1: b a c~new e d") },
+    wrong: { "the move of the copy that removed it is lost": { text: doc("unconfirmed / 1: a b c~new e d") }, "the other copy's move is lost": { text: doc("unconfirmed / 1: b a c~new d e") }, "a moved item crossed it": { text: doc("unconfirmed / 1: b c~new a e d") } } },
+  { promise: "both copies' moves hold beside an item that one removed and the other edited", base: doc("1: | 2: | 3: | 4: | 5:"), current: doc("1: | 2: | 5: | 4:"), incoming: doc("2: | 1: | 3~new: | 4: | 5:"), right: { text: doc("unconfirmed / 2: | 1: | 3~new: | 5: | 4:") }, wrong: { "one outcome's move is lost": { text: doc("unconfirmed / 2: | 1: | 3~new: | 4: | 5:") } } },
   { promise: "an unmoved item keeps what stood on each side of it", rightBase: false, base: doc("1: a b c"), current: doc("1: b a c f"), incoming: doc("1: a b c"), right: { text: doc("1: b a c f") }, wrong: { "an added item crossed it": { text: doc("1: b a f c") } } },
   { promise: "items of one copy keep their order and stand together", rightBase: false, base: "", current: doc("1: c a"), incoming: doc("1: b d"), right: { text: doc("unconfirmed / 1: c a b d") },
     wrong: { "the copies' items are mixed": { text: doc("unconfirmed / 1: c b a d") }, "one copy's order is turned": { text: doc("unconfirmed / 1: a c b d") } } },
@@ -130,15 +134,16 @@ describe("each check", () => {
 });
 
 describe("two moves, one in each copy", () => {
-  const promise = "both copies' moves hold with an unmoved item between";
-  const between = { base: doc("1: a b c d e"), current: doc("1: b a c d e"), incoming: doc("1: a b c~new e d") };
-  const removed = { ...between, current: doc("1: b a d e") }, right = doc("unconfirmed / 1: b a c~new e d"), oneLost = doc("unconfirmed / 1: a b c~new e d");
+  const promise = "both copies' moves hold beside an item that one removed and the other edited";
+  const removed = { base: doc("1: a b c d e"), current: doc("1: b a d e"), incoming: doc("1: a b c~new e d") };
 
-  it("are held to nothing by an item between them that one copy removed and the other's edit kept", () => {
-    expect(broken(removed, { text: right })).toEqual([]);
-    expect(CHECKS[promise]?.(checked(removed, { text: right }))).toBeUndefined();
-    expect(broken(removed, { text: oneLost })).not.toContain(promise);
-    expect(broken(between, { text: oneLost })).toContain(promise);
+  it.each([
+    { what: "its own copy moved it as well", incoming: doc("1: c~new a b e d"), text: doc("unconfirmed / 1: c~new b a e d") },
+    { what: "the copy without it moved an item past its place", current: doc("1: b d a e"), text: doc("unconfirmed / 1: b d a c~new e") },
+    { what: "both moved items on one side of it", incoming: doc("1: b a c~new e d"), text: doc("unconfirmed / 1: b a c~new e d") },
+    { what: "only one copy moved anything", incoming: doc("1: a b c~new d e"), text: doc("unconfirmed / 1: b a c~new d e") },
+  ])("are held to nothing by an item that one copy removed and the other edited where $what", ({ text, ...documents }) => {
+    expect(CHECKS[promise]?.(checked({ ...removed, ...documents }, { text }))).toBeUndefined();
   });
 
   it("still mark the order there", () => {
@@ -182,6 +187,7 @@ const MEETING: readonly (Documents & { readonly why: string; readonly text: stri
   { why: "four items that both copies put in one gap in different orders", rightBase: false, base: "", current: doc("1: b d a c"), incoming: doc("1: c a b d"), text: doc("unconfirmed / 1: b c a d") },
   { why: "an added item keeps its place beside a move that meets another", base: doc("1: a b c d"), current: doc("1: b e c a d"), incoming: doc("1: c a b d"), text: doc("unconfirmed / 1: c b e a d") },
   { why: "an entry removed in one copy and edited in the other while both reorder", base: doc("1: a b c"), current: doc("1: c a"), incoming: doc("1: c a b~new"), text: doc("unconfirmed / 1: c a b~new") },
+  { why: "both copies added an entry beside one that one removed and the other edited", base: doc("1: a b c d"), current: doc("1: a b e c~new d"), incoming: doc("1: b a f d"), text: doc("unconfirmed / 1: b a e f c~new d") },
   { why: "an entry moved to two outcomes", base: doc("1: a | 2: b | 3: c"), current: doc("1: | 2: a b | 3: c"), incoming: doc("1: | 2: b | 3: c a"), text: doc("unconfirmed / 1: | 2: a b | 3: c") },
   { why: "an outcome removed while each copy moves one of its entries elsewhere", base: doc("1: a b | 2: c"), current: doc("2: c a b"), incoming: doc("1: b | 2: c | none: a"), text: doc("unconfirmed / 2: c a b | none:") },
   { why: "an outcome removed while the other copy adds an entry under it", base: doc("1: a | 2: b"), current: doc("1: a b"), incoming: doc("1: a | 2: b c"), text: doc("unconfirmed / 1: a b | 2: c") },

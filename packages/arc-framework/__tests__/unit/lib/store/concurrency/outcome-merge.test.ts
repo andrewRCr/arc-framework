@@ -347,6 +347,17 @@ describe("where an item stands", () => {
   ])("keeps the moves of both copies as one order: $what", ({ base, current, incoming, result }) => {
     expect(merged(doc(base), doc(current), doc(incoming))).toBe(doc(result));
   });
+
+  it.each([
+    { what: "each moved an entry on its own side of it", base: "a 1 2 3 4 5", removed: "a 2 1 4 5", edited: "a 1 2 3 5 4", result: "a 2 1 3 5 4" },
+    { what: "the same with the sides exchanged", base: "a 1 2 3 4 5", removed: "a 1 2 5 4", edited: "a 2 1 3 4 5", result: "a 2 1 3 5 4" },
+    { what: "the entry before it has the greatest ID", base: "a 9 1 2 3 4 5", removed: "a 1 2 9 4 5", edited: "a 9 1 2 3 5 4", result: "a 1 2 9 3 5 4" },
+    { what: "each moved an outcome", base: "9 | 1 | 2 | 3 | 4 | 5", removed: "1 | 2 | 9 | 4 | 5", edited: "9 | 1 | 2 | 3 | 5 | 4", result: "1 | 2 | 9 | 3 | 5 | 4" },
+    { what: "the copy that removed it alone moved one there and added one below", base: "a 1 2 3 4", removed: "a 3 5 2 4", edited: "a 1 2 3 4", result: "a 1 3 5 2 4", item: "1" },
+  ])("keeps the moves beside an item that one copy removed and the other edited, and asks a person to look: $what", ({ base, removed, edited, result, item = "3" }) => {
+    const texts = { [item]: "Edited." }, asked = "# Direction\n\nA note.\n\n- _Order confirmed:_ `unconfirmed`";
+    expect(wholeMerged(doc(base), doc(removed), doc(edited, texts))).toBe(doc(result, { ...texts, top: asked }));
+  });
 });
 
 describe("the blank lines beside an item that moved", () => {

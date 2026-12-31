@@ -27,8 +27,9 @@ Which copy is called current decides only the version of a clash that the merged
   outcome that one copy removed comes back whole when an entry ends up under it. Two different texts of one item are one
   conflict over the whole item, never a merge of its lines. The texts around the items merge by lines. Where that would
   cut a comment open, the whole text is one conflict, since every item below an open comment is hidden.
-- `item-order.ts` orders the outcomes, and the entries of each place. Items that neither copy moved hold still, and each
-  other one follows the item it followed in the copy that placed it. Ties go by ID.
+- `item-order.ts` orders the outcomes, and the entries of each place. Items that neither copy moved hold still, and so does
+  one that a copy removed and the other edited, where that copy left it in its place. Each other one follows the item it
+  followed in the copy that placed it. Beside one that this copy removed, it keeps the side it had before. Ties go by ID.
 - `last-list.ts` puts the last list at the end, wherever its heading was typed.
 - `order-confirmation.ts` chooses what the line says that dates a person's last look at the whole order. It reads
   `unconfirmed` when both copies changed the order apart, when a removed item came back, or when one copy already turned

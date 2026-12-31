@@ -1,7 +1,7 @@
 /** what a merge is given: a base and two changed copies, drawn at random, and some whose right result is plain without a merge */
 import { withLastListLast } from "../../../../src/lib/store/concurrency/last-list.js";
 import { DIRECTION_CONFIG } from "../../../../src/lib/store/kinds/entry-configs.js";
-import { edited, freshIds, itemIds, longDraft, randomDraft, rewordItems, written, type Draft, type Editor, type Group, type Item } from "./documents.js";
+import { BESIDE, edited, filledWhereRemoved, freshIds, itemIds, longDraft, movedBesideRemoved, randomDraft, rewordItems, written, type Draft, type Editor, type Group, type Item } from "./documents.js";
 import { newRemark } from "./remarks.js";
 import { below, seededRandom, type Random } from "./seeded.js";
 
@@ -49,6 +49,17 @@ function withRemark(draft: Draft, random: Random): Draft {
   return inLast ? { ...draft, groups: draft.groups.map(group => group.head === "last" ? { ...group, remark } : group) } : { ...draft, remark };
 }
 
+/** two copies around an item that one removed and the other reworded, each with at most one more change */
+function besideRemoved(source: Source, line: string | undefined): MergeCase {
+  const { random, newId } = source, drafts = (random() < 0.6 ? movedBesideRemoved : filledWhereRemoved)(random, newId, line);
+  const made = (which: keyof typeof BESIDE, copy: "current" | "incoming"): { draft: Draft; edits: readonly string[] } => {
+    const { draft, edits } = copyOf(drafts[which], source, copy, { count: below(random, 2) });
+    return { draft, edits: [BESIDE[which], ...edits] };
+  };
+  const removes = random() < 0.5, current = made(removes ? "removed" : "reworded", "current"), incoming = made(removes ? "reworded" : "removed", "incoming");
+  return { baseKind: "right", base: written(drafts.base), current: written(current.draft), incoming: written(incoming.draft), edits: { current: current.edits, incoming: incoming.edits } };
+}
+
 /** draw the documents of one merge
  * @param seed - the same seed gives the same documents
  */
@@ -56,6 +67,7 @@ export function randomCase(seed: number): MergeCase {
   const random = seededRandom(seed), newId = freshIds(random), kind = random();
   const baseKind = kind < 0.6 ? "right" : kind < 0.85 ? "older" : "none";
   const line = anyLine(random, baseKind === "older" ? DAYS.older : DAYS.base), sort = random(), begins = sort < 0.18 ? "move" : sort < 0.34 ? "comment" : undefined;
+  if (baseKind === "right" && sort >= 0.34 && sort < 0.46) return besideRemoved({ random, newId }, line);
   const start = begins === "move" ? longDraft(random, newId, line) : begins === "comment" ? withRemark(randomDraft(random, newId, line), random) : randomDraft(random, newId, line);
   const parting = baseKind === "older" ? edited(start, random, { date: DAYS.base, newId, count: 1 + below(random, 4) }).draft : start;
   const how: Start = begins !== undefined ? { begins, count: below(random, 2) } : random() < 0.2 ? { opening: below(random, 0x7fffffff) } : {};
@@ -107,6 +119,12 @@ function removedBesideEdit({ random, newId }: Source): Known {
   return { made: "one copy removed what the other edited", base: written(base), current: written(copy), incoming: written(without), result: result(copy, "unconfirmed") };
 }
 
+function movedBeside({ random, newId }: Source): Known {
+  const { base, removed, reworded, merged } = movedBesideRemoved(random, newId, anyLine(random, DAYS.base));
+  const dated = (draft: Draft, copy: "current" | "incoming"): string => written(random() < 0.5 ? { ...draft, line: dateOf(random, copy) } : draft);
+  return { made: "each copy moved an item on its side of one that one removed and the other edited", base: written(base), current: dated(removed, "current"), incoming: dated(reworded, "incoming"), result: result(merged, "unconfirmed") };
+}
+
 /** two documents written apart, which share no item, so each list has one copy's items and then the other's */
 function writtenApart({ random, newId }: Source): Known {
   const [first, second] = [start({ random, newId }), start({ random, newId })];
@@ -129,7 +147,7 @@ function writtenApart({ random, newId }: Source): Known {
  * @param seed - the same seed gives the same merge
  */
 export function knownCase(seed: number): KnownCase {
-  const random = seededRandom(seed), newId = freshIds(random), makers = [oneChanged, bothTheSame, twoParts, confirmedBeside, removedBesideEdit, writtenApart];
+  const random = seededRandom(seed), newId = freshIds(random), makers = [oneChanged, bothTheSame, twoParts, confirmedBeside, removedBesideEdit, writtenApart, movedBeside];
   const { made, base, current, incoming, result: right } = (makers[seed % makers.length] ?? oneChanged)({ random, newId }), exchanged = random() < 0.5;
   return { made, base, result: right, current: exchanged ? incoming : current, incoming: exchanged ? current : incoming, baseKind: "right", edits: { current: [], incoming: [] } };
 }
