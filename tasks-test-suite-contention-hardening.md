@@ -825,10 +825,15 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           `time-limit-source-index.test.ts` resolves; the helper's default stays.
 
     - `[ ]` **5.R8.b Derive over 5.6's dispatches**
-        - The derivation writes at 5.R8.a's clean head over the nightly window, the runs 5.5.b named and both 5.6
-          dispatches, `52811966120` locating. The files 5.R7.a and 5.R8.a changed are listed for the session, not edited
-          (§ 8.5); its suspects take their dispositions in the notes, and the captures of cases it no longer flags say
-          so.
+        - The derivation wrote at `6eaace1530` over the nights `52719776381` to `51927156129`, the runs 5.5.b named and
+          both 5.6 dispatches, `52811966120` locating: 21 declarations in 20 test files and the table, the factors
+          unchanged. It listed the rows of the four files 5.R7.a and 5.R8.a changed instead of editing them (§ 8.5).
+        - Of those, the session edits one: `time-limit-source-index.test.ts`'s source-tree case takes the
+          `derived98527ms` the script held back, for its 44.8 s Linux pass. The `local-vitest` cases keep their classes,
+          since 5.R7 removed what slowed them.
+        - Its suspects match 5.5.c's but for the two `local-vitest-related` cuts, which take no capture (notes §
+          Amendments A15 to A17). The six captures of cases it no longer flags, the four whose entries came off and
+          `init.e2e`'s and `store-errand-inbox.e2e`'s, each say why.
 
 ### `[ ]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
