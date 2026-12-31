@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { expect, it } from "vitest";
-import { stopped, type WriteOptions } from "../../../../src/lib/time-limit-derivation/derive.js";
+import { stopped, type UnchangedDerivation, type WriteOptions } from "../../../../src/lib/time-limit-derivation/derive.js";
 import { expectedListingLines, readListingLines } from "../../../helpers/time-limit-listings.js";
 import type { DerivationLists } from "../../../../src/lib/time-limit-derivation/output-lists.js";
 import { describeReading, type DerivationReading } from "../../../../src/lib/time-limit-derivation/reading.js";
@@ -49,6 +49,7 @@ function run(args: readonly string[], overrides: Partial<DerivationCommand> = {}
   const exit = runTimeLimitDerivation(args, {
     read: () => reading,
     write: () => { throw new Error("Unexpected write"); },
+    lists: () => { throw new Error("Unexpected lists"); },
     replay: () => { throw new Error("Unexpected replay"); },
     stdout: text => { stdout += text; },
     stderr: text => { stderr += text; },
@@ -104,6 +105,42 @@ it.each([{ flags: ["--write"] }, { flags: ["--write", "--first"] }])(
     } }));
   });
 
+function listing(expected: WriteOptions, status: "listed" | "unchanged", lists: DerivationLists): DerivationCommand["lists"] {
+  return options => {
+    if (!isDeepStrictEqual(options, expected)) throw new Error(`Unexpected lists options: ${JSON.stringify(options)}`);
+    const runsRead: UnchangedDerivation["runsRead"] = [{ id: "200", attempt: 1 }];
+    return status === "listed" ? { status, written: [], wouldWrite: ["changed.ts", "time-limits.json"], runsRead, lists }
+      : { status, record, written: [], lists, runsRead };
+  };
+}
+
+it.each(["listed", "unchanged"] as const)("prints every category and the runs read for --lists when %s", status => {
+  const expected = { namedRuns: [{ id: "200", kind: "dispatch" }, { id: "300", kind: "lifted" }], locatingRunId: "200",
+    liftCapMs: 6000 } as const;
+  const actual = run(["--run", "200", "--lists", "--lifted", "300", "--lift-cap", "6000", "--locating-run", "200"], {
+    lists: listing(expected, status, listed([runError])),
+  });
+
+  expect(actual).toMatchObject({ exit: 0,
+    stderr: status === "listed" ? "Listed only; --write would change 2 files.\n" : "" });
+  expect(readListingLines(actual.stdout)).toEqual([
+    ...expectedListingLines({ defaultStatus: "listed", categories: {
+      "time limits that ended no test": { items: [runError] },
+    } }),
+    { category: "runs and attempts read", runs: [{ id: "200", attempt: 1 }] },
+  ]);
+});
+
+it("prints a lists stop's categories and remedy", () => {
+  const reason = "Fix the references or restore their declarations and retry.";
+  const actual = run(["--lists"], { lists: () => stopped(reason, listed()) });
+
+  expect(actual).toMatchObject({ exit: 1, stderr: `${reason}\n` });
+  expect(readListingLines(actual.stdout)).toEqual(expectedListingLines({ defaultStatus: "listed", categories: {
+    "what could come down": { status: "unavailable" },
+  } }));
+});
+
 it("passes a conflicting nights argument to the write refusal", () => {
   const actual = run(["--write", "--nights", "2"], { write: ({ nights }) => ({
     status: "stopped", reason: `Remove --nights ${String(nights)} and use the table's nights setting.`, lists: {},
@@ -118,8 +155,13 @@ it.each([
   ["--run", "--write", "200"],
   ["--write", "--run"],
   ["--write", "--locating-run", "0"],
+  ["--lists", "--write"],
+  ["--write", "--lists"],
+  ["--lists", "--lists"],
+  ["--lists", "--first"],
+  ["--lists", "--run"],
 ].map(args => ({ args })))("exits 1 with usage on malformed write arguments $args", ({ args }) => {
-  expect(run(args)).toMatchObject({ exit: 1, stdout: "", stderr: expect.stringMatching(/^Usage: .*--write/u) });
+  expect(run(args)).toMatchObject({ exit: 1, stdout: "", stderr: expect.stringMatching(/^Usage: .*--write.*--lists/u) });
 });
 
 it("keeps the reading and its exit code when no write is requested", () => {

@@ -100,6 +100,15 @@ export interface WrittenDerivation {
   readonly lists: Readonly<DerivationLists>;
 }
 
+/** a computed write's lists, with the files it would change, from a run that writes nothing */
+export interface ListedDerivation {
+  readonly status: "listed";
+  readonly written: readonly [];
+  readonly wouldWrite: readonly string[];
+  readonly runsRead: UnchangedDerivation["runsRead"];
+  readonly lists: Readonly<DerivationLists>;
+}
+
 /** the complete output and source edits ready to write or compare in memory */
 export interface PreparedDerivation {
   readonly status: "ready";
@@ -420,9 +429,12 @@ function applyPrepared({ output: { table, lists }, edits }: PreparedDerivation, 
   return { status: "written", written: [...result.written, TABLE_FILE], record: table.derivation, lists };
 }
 
-function writeModeError(table: DerivationTableFile, options: WriteOptions): string | undefined {
+type RunMode = "write" | "lists";
+
+function writeModeError(table: DerivationTableFile, options: WriteOptions, mode: RunMode): string | undefined {
   const first = table.derivation.sourceRevision === null;
-  if ((options.first === true) !== first) {
+  // a run that writes nothing needs no confirmation that it is the first write
+  if (mode === "write" && (options.first === true) !== first) {
     return first ? "This table has never been derived. Use --write --first and retry."
       : "This table has already been derived. Use --write without --first and retry.";
   }
@@ -437,29 +449,53 @@ function writeModeError(table: DerivationTableFile, options: WriteOptions): stri
   return undefined;
 }
 
+interface ComputedRun {
+  readonly computed: PreparedDerivation | UnchangedDerivation | DerivationStop;
+  readonly reading?: DerivationReading;
+}
+
+function readAndCompute(options: WriteOptions, ports: DerivationPorts, mode: RunMode): ComputedRun {
+  if (options.nights !== undefined) {
+    return { computed: stopped(`Cannot use --nights with --${mode}. Set nights in the table, omit --nights and retry.`) };
+  }
+  const { files, tree, runs } = ports;
+  const text = files.read(TABLE_FILE);
+  if (text === undefined) return { computed: stopped(`Cannot read ${TABLE_FILE}. Restore the table and retry.`) };
+  const table = readTableFile(text, TABLE_FILE);
+  const refusal = writeModeError(table, options, mode);
+  if (refusal !== undefined) return { computed: stopped(refusal) };
+  const readAt = tree.head();
+  if (files.read(TABLE_FILE) !== text) {
+    return { computed: stopped(`The checkout's ${TABLE_FILE} changed during the read. Restore a clean checkout and retry.`) };
+  }
+  const settings = requireTableSettings(table.settings);
+  checkFitSettings(toTimeLimitFitSettings(settings));
+  const knownFailures = readCheckoutKnownFailures(files);
+  const reading = readDerivation({ ...options, nights: settings.nights }, knownFailures, runs);
+  const cap = options.liftCapMs;
+  const liftCaps = new Map((options.namedRuns ?? []).flatMap(({ id, kind }) =>
+    kind === "lifted" && cap !== undefined ? [[id, cap] as const] : []));
+  return { computed: computeDerivation({ ...options, table, reading, readAt, liftCaps, knownFailures }, ports), reading };
+}
+
 /** read and apply a derivation from the requested run window */
 export function deriveAndWrite(options: WriteOptions, ports: DerivationPorts): WrittenDerivation | UnchangedDerivation | DerivationStop {
-  if (options.nights !== undefined) {
-    return stopped("Cannot use --nights with --write. Set nights in the table, omit --nights and retry.");
-  }
   try {
-    const { files, tree, runs } = ports;
-    const text = files.read(TABLE_FILE);
-    if (text === undefined) return stopped(`Cannot read ${TABLE_FILE}. Restore the table and retry.`);
-    const table = readTableFile(text, TABLE_FILE);
-    const refusal = writeModeError(table, options);
-    if (refusal !== undefined) return stopped(refusal);
-    const readAt = tree.head();
-    if (files.read(TABLE_FILE) !== text) return stopped(`The checkout's ${TABLE_FILE} changed during the read. Restore a clean checkout and retry.`);
-    const settings = requireTableSettings(table.settings);
-    checkFitSettings(toTimeLimitFitSettings(settings));
-    const knownFailures = readCheckoutKnownFailures(files);
-    const reading = readDerivation({ ...options, nights: settings.nights }, knownFailures, runs);
-    const cap = options.liftCapMs;
-    const liftCaps = new Map((options.namedRuns ?? []).flatMap(({ id, kind }) =>
-      kind === "lifted" && cap !== undefined ? [[id, cap] as const] : []));
-    const computed = computeDerivation({ ...options, table, reading, readAt, liftCaps, knownFailures }, ports);
+    const { computed } = readAndCompute(options, ports, "write");
     return computed.status === "ready" ? applyPrepared(computed, ports) : computed;
+  } catch (error) {
+    return stopped(error instanceof Error ? error.message : String(error));
+  }
+}
+
+/** read and compute a derivation from the requested run window and return its lists, writing no file */
+export function deriveLists(options: WriteOptions, ports: DerivationPorts): ListedDerivation | UnchangedDerivation | DerivationStop {
+  try {
+    const { computed, reading } = readAndCompute(options, ports, "lists");
+    if (computed.status !== "ready") return computed;
+    const sources = [...new Set(computed.edits.edits.map(({ file }) => file))].sort();
+    return { status: "listed", written: [], wouldWrite: [...sources, TABLE_FILE],
+      runsRead: (reading?.runs ?? []).map(({ id, attempt }) => ({ id, attempt })), lists: computed.output.lists };
   } catch (error) {
     return stopped(error instanceof Error ? error.message : String(error));
   }

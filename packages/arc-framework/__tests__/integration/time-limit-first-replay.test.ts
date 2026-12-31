@@ -84,6 +84,7 @@ it("replays the committed first write from its table and refuses a changed archi
       const exit = runTimeLimitDerivation(args, {
         read: () => { throw new Error("Unexpected window read"); },
         write: () => { throw new Error("Unexpected write"); },
+        lists: () => { throw new Error("Unexpected lists"); },
         replay: () => { throw new Error("Unexpected replay"); },
         stdout: text => { stdout += text; },
         stderr: text => { stderr += text; },

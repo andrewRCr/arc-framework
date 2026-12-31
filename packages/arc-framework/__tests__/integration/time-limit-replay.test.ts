@@ -128,6 +128,7 @@ function run(args: readonly string[], runs: DerivationPort): { exit: number; std
   const exit = runTimeLimitDerivation(args, {
     read: () => { throw new Error("Unexpected window read"); },
     write: options => deriveAndWrite(options, ports),
+    lists: () => { throw new Error("Unexpected lists"); },
     replay: file => replayDerivation(readTableFile(readFileSync(file, "utf8"), file), ports),
     stdout: text => { stdout += text; },
     stderr: text => { stderr += text; },

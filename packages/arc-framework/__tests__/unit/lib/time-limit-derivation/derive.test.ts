@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { computeDerivation, deriveAndWrite, type DerivationPorts } from "../../../../src/lib/time-limit-derivation/derive.js";
+import { computeDerivation, deriveAndWrite, deriveLists, type DerivationPorts } from "../../../../src/lib/time-limit-derivation/derive.js";
 import type { DerivationPort } from "../../../../src/lib/time-limit-derivation/github.js";
 import { readDerivation } from "../../../../src/lib/time-limit-derivation/reading.js";
 import { outputDigest } from "../../../../src/lib/time-limit-derivation/record.js";
@@ -117,6 +117,7 @@ function runCommand(args: readonly string[], ports: DerivationPorts, recordText?
   const exit = runTimeLimitDerivation(args, {
     read: () => { throw new Error("Unexpected read-only command"); },
     write: options => deriveAndWrite(options, ports),
+    lists: options => deriveLists(options, ports),
     replay: () => replayDerivation(readTableFile(recordText ?? ""), ports),
     stdout: text => { stdout += text; },
     stderr: text => { stderr += text; },
@@ -260,6 +261,7 @@ it.each([
       source: { list: premature, read: premature }, tree: { ...ports.tree, head: premature },
       files: { ...ports.files, read: path => path === tablePath ? files.get(path) : premature() },
     }),
+    lists: premature,
     replay: premature,
     stdout: () => {},
     stderr: text => { stderr += text; },
@@ -388,6 +390,46 @@ it("lists an unlocated row and leaves the exact table bytes and previous record 
   });
   expect(writes).toEqual([]);
   expect(files.get(tablePath)).toBe(original);
+});
+
+function categoryLines(stdout: string): unknown[] {
+  return readListingLines(stdout).filter(line => (line as { readonly category?: unknown }).category !== "runs and attempts read");
+}
+
+it.each([
+  { status: "listed", make: () => fixture(prior, testSource, 3000) },
+  { status: "unchanged", make: () => fixture() },
+  { status: "stopped", make: () => fixture({ ...prior, classes: { small: 1000, medium: 2000, large: 4000 },
+    settings: { ...prior.settings, ceilingShare: 0.0004 } }, testSource.replace('timeLimit("large")', 'timeLimit("small")'), 1200) },
+])("prints the lists of a $status run without writing or checking the checkout", ({ make }) => {
+  const { ports, files, writes } = make();
+  const before = new Map(files);
+  const listOnly = { ...ports, tree: { ...ports.tree,
+    differences: () => { throw new Error("A list-only run does not need a clean checkout"); } } };
+  const lists = runCommand(["--lists", "--run", "120"], listOnly);
+  const written = runCommand(["--write", "--run", "120"], make().ports);
+
+  expect(writes).toEqual([]);
+  expect(files).toEqual(before);
+  expect(lists.exit).toBe(written.exit);
+  expect(categoryLines(lists.stdout)).toEqual(categoryLines(written.stdout));
+});
+
+it("names every file a write would change and the runs it read", () => {
+  const { ports, writes } = fixture(prior, testSource, 3000);
+
+  expect(deriveLists({ namedRuns: [{ id: "120", kind: "dispatch" }] }, ports)).toMatchObject({ status: "listed",
+    written: [], wouldWrite: [testPath, tablePath],
+    runsRead: [{ id: "90", attempt: 1 }, { id: "80", attempt: 1 }, { id: "120", attempt: 1 }] });
+  expect(writes).toEqual([]);
+});
+
+it("refuses a nights argument to a list-only run", () => {
+  const { ports, writes } = fixture();
+
+  expect(deriveLists({ nights: 2 }, ports)).toMatchObject({ status: "stopped",
+    reason: "Cannot use --nights with --lists. Set nights in the table, omit --nights and retry." });
+  expect(writes).toEqual([]);
 });
 
 it("prints the runs and attempts read by an unchanged write beside its categories", () => {
