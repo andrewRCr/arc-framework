@@ -893,6 +893,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Each nightly publishes, per platform, the cases whose passing time used more than the near-limit share of
   their limit, as a machine-readable file uploaded with the run and in its summary, and Linux still sets no result.
 
+    - _Amended in:_ 6.R2 (A20)
+
 - _Outcome:_ `full-portability.yml`'s `report-near-limits` job runs after the shard and timing jobs unless the run is
   cancelled, downloads each of its attempt's report archives into a directory of its own, and runs
   `portability:near-limits` (`src/scripts/portability-near-limits.ts`). The script lists each passing row above the
@@ -960,6 +962,19 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
       without `applyPrepared`'s writes or its clean-checkout check; stderr gives the count of files a write would
       change. The tests hold a run that would write, an unchanged one and a stopped one to `--write`'s lists, each
       leaving every file as it was.
+
+### `[ ]` **6.R2 Read each shard's newest report in a rerun's near-limit list — § 9 (A20)**
+
+- _Goal:_ A rerun attempt's near-limit list reads every report the run's shard and timing jobs wrote, each at its newest
+  attempt up to that one, so a rerun night's list is not left to the jobs it reran (A20).
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendment A20
+
+    - `full-portability.yml`'s `report-near-limits` job downloads every report archive up to its attempt, and
+      `portability:near-limits` (`reportArchives`) reads each shard's and timing job's newest, recording one with no
+      report at any of them as missing at the current attempt. The unit test holds a rerun attempt reading an earlier
+      attempt's report for a job it did not rerun and a newer report over an older one, and the workflow contract test
+      pins the download's attempt bound.
 
 ### `[x]` **6.6 Read a dispatch's near-limit list and the script's lists** — validate exit criterion at segment scope
 
