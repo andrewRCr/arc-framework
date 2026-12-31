@@ -174,6 +174,9 @@ read `unconfirmed`, so a person would have been asked.
   new ones in none. 600,000 random merges of whole documents broke no promise under the new ones.
 - **Rejected: choosing the fixed items in two steps,** first those that both copies hold and then the kept ones from
   each copy by themselves. It broke "an unmoved item keeps what stood on each side of it" in 2 of 60,000 merges.
+- **Rejected: the third step's new rule without its last sentence.** Where one copy alone moved anything and removed an
+  entry that the other edited, that copy's own order was lost in 6,672 of 210,298 lists made to meet the case, and in
+  none with it.
 - **Rejected: narrowing criterion 5** to items that both copies still hold. It would have cut a promise that about 20
   lines keep.
 
