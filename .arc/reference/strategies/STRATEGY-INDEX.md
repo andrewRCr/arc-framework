@@ -7,8 +7,9 @@
       test of which decisions warrant one.
 - `arc/strategy-configurability-architecture.md`
     - Consult when: working on config or methods infrastructure
-- `arc/strategy-planning-module.md` - Capture, backlog routing and promotion, and scaling boundaries
-    - Consult when: working under `pm.mode: arc-in-git`, or deciding whether to adopt it
+- `arc/strategy-planning-module.md` - The two inboxes, backlog routing and promotion, and scaling boundaries
+    - Consult when: writing the project inbox in any mode but `external`, working under `pm.mode: arc-in-git`, or
+      deciding whether to adopt it
 - `arc/strategy-file-classification.md`
     - Consult when: classifying new files, naming new artifacts, determining merge strategies
 - `arc/strategy-integration.md`

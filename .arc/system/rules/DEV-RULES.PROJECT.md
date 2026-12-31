@@ -211,9 +211,10 @@ start, `arc status`, `agenda`, `locus`, `inbox`, `save`, `sync` or any projectio
 nothing once it has run. Growth already there ([ADR-049][adr-049]) is no license to add more. A design or completion
 report that adds work there names what makes it grow (finished units, live units, checkouts, inbox entries) and what
 bounds it. Test that a one-time step does nothing on a later run, including after more work finishes.
-`store-cli-counts.e2e.test.ts` covers only finished units, on nine read commands; raising one of its rows needs the
-Owner's approval, given both counts and the reason. A review finding about cost names the command, what grows and the
-code path.
+`store-cli-counts.e2e.test.ts` measures how work grows with the number of finished units, in two projects. In one it holds
+nine read commands to recorded counts; raising one of those rows needs the Owner's approval, given both counts and the
+reason. In the other, which has a queue, waits and old receipts, the project inbox, the queue's offer, a move and the
+triage read must cost the same at both sizes. A review finding about cost names the command, what grows and the code path.
 
 **Execution relaxation** (project-wide): the implementation work of a work unit's or Errand's
 task list — code, tests, and the documentation that lands with them — may be built by a delegated agent of another

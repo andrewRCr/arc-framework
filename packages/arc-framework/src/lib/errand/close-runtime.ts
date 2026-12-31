@@ -1,6 +1,7 @@
 /** production ports for exact ordinary-v3 Errand completion */
 import { writeDebugErrorStack } from "../errors.js";
 import { describeErrandBranchOccupant, findErrandBranchOccupant } from "./branch-occupancy.js";
+import type { StoreRecord } from "../store/read.js";
 import type { OwnerIdentity } from "../store/identity.js";
 import { cleanTerminalErrandReview, type ErrandTerminalReviewOptions } from "./terminal-review.js";
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
@@ -61,8 +62,8 @@ export interface CloseOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageO
   /** what the close left for a person, apart from the prompt that also carries it */
   readonly onNotice?: (notice: string) => void;
   /** read-only inbox readiness after authority, before checkout or ref cleanup */
-  readonly prepareInbox?: (parentCheckoutPath: string | null) => Promise<
-    { kind: "ready" } | Extract<CloseInboxResult, { kind: "refused" | "error" }>
+  readonly prepareInbox?: (parentCheckoutPath: string | null, primary: StoreRecord | null, primaryCheckoutPath: string) => Promise<
+    { kind: "ready" } | Extract<CloseOccupancyResult, { entryRefusal: unknown }> | Extract<CloseInboxResult, { kind: "error" }>
   >;
   readonly removeInbox: (
     record: OrdinaryErrandRecord,
@@ -298,9 +299,8 @@ async function readCloseOccupancy(
   if (primaryCheckoutPath === null) {
     return { kind: "refused", reason: "checkout-missing", message: "Primary checkout is unavailable." };
   }
-  const inbox = await options.prepareInbox?.(authority.parentCheckoutPath);
-  if (inbox?.kind === "refused") return { kind: "refused", reason: "identity-conflict", message: inbox.reason };
-  if (inbox?.kind === "error") return inbox;
+  const inbox = await options.prepareInbox?.(authority.parentCheckoutPath, authority.storePrimary ?? null, primaryCheckoutPath);
+  if (inbox?.kind === "refused" || inbox?.kind === "error") return inbox;
   return {
     kind: "clear",
     settle: async (): Promise<CloseLocusSettlementResult> => {

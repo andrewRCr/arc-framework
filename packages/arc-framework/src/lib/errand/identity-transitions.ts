@@ -139,7 +139,7 @@ export function rollbackOrdinaryErrandResumeTransform(
       return { kind: "idempotent", value: previous };
     }
     if (actual === undefined || !recordsEqual(actual, resumed)) {
-      return { kind: "refused", reason: `Identity '${previous.slug}' changed before resume rollback` };
+      return { kind: "refused", reason: `Identity '${previous.slug}' changed before resume rollback`, recordChanged: true };
     }
     const records = new Map(basis);
     records.set(previous.slug, previous);

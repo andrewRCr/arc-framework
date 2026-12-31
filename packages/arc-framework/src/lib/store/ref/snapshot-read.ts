@@ -53,7 +53,7 @@ export async function listSnapshotRecords(context: RefBackendContext, input: Lis
 async function snapshotView(context: RefBackendContext, version: StateVersion, input: ListInput): Promise<StoreResult<StoreView>> {
   const tips = await snapshotTips(context, version, input);
   if (tips.status === "refused") return tips;
-  const state = await captureRefViewState(context, tips.result);
+  const state = await captureRefViewState(context, tips.result, { identityOnly: rootFamily(input.family) === "project-inbox" });
   const unavailable = [...state.refs].filter(([, group]) => group.entries === undefined).map(([ref]) => ref);
   return unavailable.length ? unavailableSnapshot(context, version, unavailable) : { status: "ok", result: savedView(context, state) };
 }

@@ -149,6 +149,16 @@ describe("Errand merge handler", () => {
     expect(exitCodes).toEqual([1]);
   });
 
+  it("names each queued entry that the merge's close finished, as the close does", () => {
+    const close = { state: "closed" as const, outcome: "applied" as const, notice: "The folder remains.",
+      finished: [{ inbox: "project" as const, id: "12345678" }, { inbox: "personal" as const, id: "87654321" }] };
+    const reading = formatErrandMergeResult({ ...merged, close }, false);
+    expect(reading).toMatchObject({ stream: "stdout", exitCode: 0 });
+    expect(reading.text.split("\n")).toEqual(expect.arrayContaining(["The folder remains.",
+      "Queued entry project:12345678 finished with this Errand.", "Queued entry personal:87654321 finished with this Errand."]));
+    expect(JSON.parse(formatErrandMergeResult({ ...merged, close }, true).text)).toMatchObject({ close });
+  });
+
   it("renders operation-authored detail, next action, and exact remedy argv", () => {
     const result = {
       ...merged,

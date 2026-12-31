@@ -23,7 +23,8 @@ describe.each(["default", "separate"] as const)("native record observations in %
     success(await f.store.batch({ ...request, observations: [{ reference: changed.reference,
       expected: { version: changed.version!, conflicts: [] } }] }));
     expect(success(await f.store.read({ reference: target.reference })).content).toBe("accepted\n");
-    expect(success(await f.store.read({ reference: evidence.reference }))).toMatchObject(changed);
+    const { reference, version, conflicts } = changed;
+    expect(success(await f.store.read({ reference }))).toMatchObject({ reference, version, conflicts });
   });
 
   it("admits a history-dependent rule using the validated action and read-only observations", async () => {

@@ -25,16 +25,16 @@ how the store, the checkout, and synchronization fit together.
 
 ## What It Installs
 
-ARC seeds `INBOX.USER.md` and `WORKING-MEMORY.md` for a resolved identity during setup in every PM mode. The planning
-module uses the personal inbox for live capture, the project inbox for deferred atomics, and backlog stubs for work
-with a durable home. Paths below are relative to `.arc/`.
+ARC seeds `INBOX.USER.md` and `WORKING-MEMORY.md` for a resolved identity during setup in every PM mode. The project
+inbox holds decided Errand-shaped work in every mode except `external`. The planning module adds backlog stubs, and the
+conventions for their tiers, for work with a durable home. Paths below are relative to `.arc/`.
 
-| Surface          | Path or command                         | Scope    | Use                                 |
-| ---------------- | --------------------------------------- | -------- | ----------------------------------- |
-| Personal inbox   | `user/<identity>/INBOX.USER.md`         | Personal | Live capture in Errand or Work Unit |
-| Project inbox    | `backlog/INBOX.PROJECT.md`              | Project  | Deferred atomics without a home     |
-| Design-unit stub | `backlog/{planned,provisional}/<slug>/` | Project  | Meta and any planning companions    |
-| ROADMAP          | `arc status --project`                  | Project  | Readiness and sequencing            |
+| Surface          | Path or command                         | Scope    | Use                              |
+| ---------------- | --------------------------------------- | -------- | -------------------------------- |
+| Personal inbox   | `user/<identity>/INBOX.USER.md`         | Personal | Live capture, not decided yet    |
+| Project inbox    | `backlog/INBOX.PROJECT.md`              | Project  | Decided Errand-shaped work       |
+| Design-unit stub | `backlog/{planned,provisional}/<slug>/` | Project  | Meta and any planning companions |
+| ROADMAP          | `arc status --project`                  | Project  | Readiness and sequencing         |
 
 ARC projects each stored stub with its meta and any other records it holds. ROADMAP renders from stored design-unit
 metas, lifecycle placement, and dependency evidence on request. See [Work Organization][work-org] § ROADMAP
@@ -50,28 +50,29 @@ The capture surfaces split by **ownership** (personal vs. project-shared) and **
 - **Personal** — ARC projects the current identity's `user/<identity>/INBOX.USER.md` in each eligible checkout.
   The identity can capture whenever a concern surfaces. See [Session Operations][session-operations] § INBOX.USER
   for the lifecycle and entry grammar.
-- **Project-shared atomic** — ARC projects the shared inbox record at `backlog/INBOX.PROJECT.md`. Multi-step work
+- **Project-shared atomic** — the project inbox, which ARC projects at `backlog/INBOX.PROJECT.md`. Multi-step work
   routes to a design-unit home.
 
 § How Work Flows Through covers the routing choices.
 
 ### `backlog/INBOX.PROJECT.md` — project-shared atomic capture
 
-This queue holds deferred Errand-class concerns without a design-unit home. Read it with `arc inbox project`. Housekeep
-routes a deferred atomic entry here after confirmation. An atomic concern can also be queued for Errand execution or
-retained in the personal inbox by explicit choice. The anti-rider concern-identity test limits incorporation to work the
-receiving change already covers. When planning incorporates an entry into the design unit's spec or task list,
-activation's cleanup step removes it after the transition; entries not incorporated stay. Independent concerns can run
-as Errands. The Errand workflow moves the source entry at start under full protection, unless it is edited after the
-start reads it, and removes it at completion under partial protection if its version still matches. The store records
-deletions, and routing receipts record moves into and out of the inboxes. Spec-worthy work routes to a design unit.
+It holds Errand-shaped work that is worth doing, ready or waiting on something it names, in every `pm.mode` except
+`external`. Read it with `arc inbox project`, which shows what is ready, what waits and for what, and what needs a
+decision or a review. Housekeeping moves an entry here from a personal inbox and reviews the ones nobody has answered
+about for a while; a session that has already decided with its person may add one directly. Choose from it with
+[choose-errands][choose-errands]. Starting an Errand takes the entry out under full protection; under partial protection
+its close does, and leaves an entry that was edited meanwhile. The anti-rider concern-identity test limits what a design
+unit takes in to work its change already covers, and such an entry moves to the unit's list first. The store's history
+records each move, and each removal by command with its reason. Spec-worthy work routes to a design unit.
 
-**Entry shape:** H3 with a `[ ]` checkbox and bold title, followed by italic-descriptor bullets — `_Observation:_`,
-`_Proposed action:_`, `_Scope:_`, `_Branch:_`, `_Captured during:_` (and others as the entry warrants). Entries sit
-under a `## Inbox` H2 wrapper (the H2 layer below the file H1). `INBOX.USER` shares the shape but splits into
-`## Errand` / `## Work Unit` in lieu of `## Inbox`, and its multi-step entries carry the `WU_Target` grammar — see
-`strategy-session-operations.md` § INBOX.USER. Multi-line bullets within an entry separate with blank lines
-(loose-list per `strategy-task-list-formatting.md` § Blank-Line Discipline).
+**Entry shape:** H3 with a `[ ]` checkbox and bold title, the labels (`_Kind:_` and `_Area:_` with their values in
+backticks, and `_Waits on:_` while it waits, with only the names ARC can check in backticks), one opening sentence that
+says what goes wrong and for whom, then italic-descriptor bullets — `_Observation:_`, `_Proposed action:_`, `_Scope:_`
+(and others as the entry warrants). Entries sit under a `## Inbox` H2 wrapper (the H2 layer below the file H1).
+`INBOX.USER` shares the shape but splits into `## Errand` / `## Work Unit` in lieu of `## Inbox`, and its multi-step
+entries carry the `WU_Target` grammar — see `strategy-session-operations.md` § INBOX.USER. Multi-line bullets within an
+entry separate with blank lines (loose-list per `strategy-task-list-formatting.md` § Blank-Line Discipline).
 
 Work outside the design unit is committed with the `standalone (...)` footer; browse that history with
 `arc log standalone`.
@@ -79,9 +80,10 @@ Work outside the design unit is committed with the `standalone (...)` footer; br
 ### Write-discipline summary
 
 Capture into the personal record with `arc route --to personal`, selecting its `Errand` or `Work Unit` section.
-Housekeep moves confirmed deferred atomics with `arc route --to project` using the source entry's ID and version.
-Both forms write to the local store. Permitted edits to either projected inbox go through `arc save`. See
-[DEV-RULES.ARC][dev-rules] § Discovered Work Routing for the routing discipline.
+Housekeeping moves, edits, splits and removes entries by command (`arc route` and `arc entry`), each at the version it
+was read at, so that a change another session made is never overwritten. Saving either inbox's file with `arc save`
+still works, and checks and records none of that. See [DEV-RULES.ARC][dev-rules] § Discovered Work Routing for the
+routing discipline.
 
 ---
 
@@ -92,27 +94,27 @@ goes into the task list, and a same-concern micro-cleanup can fold into the chan
 different live design unit to its inbound list when admitted, then notify its owner. An urgent, independent atomic
 concern takes the Errand workflow. Capture deferred concerns in the personal inbox.
 
-Housekeep normally drains between design units and can run on demand during one. The drain checks each capture's home
-and confirms placement before routing. Errand-shaped items take the execution, project-inbox deferral, or explicit
-retention outcome. Concerns that need a design unit route to an existing design unit or a new backlog stub. `WU_Target`
-names a candidate for the routing gate to verify. A stub can hold a draft that develops into a spec when ready. See
-[Discovered Work Routing][route-discovered-work] and [Work Planning][work-planning] for the routing and design rules.
+Housekeep normally drains between design units and can run on demand during one. The drain checks each capture against
+the code, places what is clear, and asks once about the rest. Errand-shaped items worth doing go to the project inbox or
+are queued to run now. Concerns that need a design unit route to an existing design unit or a new backlog stub.
+`WU_Target` names a candidate for the routing gate to verify. A stub can hold a draft that develops into a spec when
+ready. See [Discovered Work Routing][route-discovered-work] and [Work Planning][work-planning] for the routing and
+design rules.
 
 ---
 
 ## Shared-Inbox Write Discipline
 
-The [drain workflow][drain-inbox] uses `arc route` to move a confirmed deferred Errand to the project inbox.
-The version check binds the move to the listed source entry. The verb can also insert an entry from standard input,
-and the store accepts authorized edits to the inbox projection. The [routing method][route-discovered-work] governs
-when to use each path.
+The [drain workflow][drain-inbox] uses `arc route` to move an Errand-shaped entry to the project inbox. The version
+check binds the move to the entry as it was listed. The verb can also insert an entry from standard input. The [routing
+method][route-discovered-work] governs when to use each path.
 
 Planning can incorporate a concern that the design unit's own change covers. Captures that name the design unit and
 entries in its inbound list are settled by their outcomes as planning proceeds, and [activation][activate-design-unit]
-refuses while one remains. A concern taken from the project inbox or from an untargeted personal capture is folded into
-the spec or task list during planning, and activation's cleanup step removes its entry after the transition. The saved
-work and the store's history carry the evidence of incorporation and removal. The source inbox continues to hold
-independent concerns for their own disposition.
+refuses while one remains. A concern taken from either inbox moves to the design unit's list before planning takes in
+its text, and the same pass removes it from there once that text is saved. So nobody can start it as an Errand in
+between. The saved work and the store's history carry the evidence of incorporation and removal. The source inbox
+continues to hold independent concerns for their own disposition.
 
 Saved entries are available to other eligible worktrees sharing the local store as their projections refresh. Teammates
 in other clones see the shared changes after successful publication and pull of state. Concurrent changes are subject
@@ -187,9 +189,9 @@ spawned start plans detached at base, an in-place start on the checkout's curren
 branch from a detached or base checkout and adopts any other branch an in-place start kept. The design unit projects
 into the active layout for its checkout.
 
-With `pm.mode: arc-in-git`, the planning module adds conventions for using the project inbox for deferred atomics
-and the backlog tiers for spec-worthy work. In `none` or `external` mode, deferred routing follows the project's
-convention or tracker workflow. ARC's underlying store and verbs can still represent backlog and project inbox records.
+The project inbox serves every mode except `external`, where the tracker takes its role. With `pm.mode: arc-in-git`, the
+planning module adds conventions for the backlog tiers and the roadmap. In `none` or `external` mode, spec-worthy work
+follows the project's convention or tracker workflow. ARC's underlying store and verbs can still represent its records.
 
 ---
 
@@ -210,5 +212,6 @@ convention or tracker workflow. ARC's underlying store and verbs can still repre
 [session-operations]: strategy-session-operations.md
 [concurrent-work]: strategy-concurrent-work.md
 [route-discovered-work]: ../../../system/methods/route-discovered-work.md
+[choose-errands]: ../../../system/workflows/arc/supplemental/choose-errands.md
 [drain-inbox]: ../../../system/workflows/arc/supplemental/drain-inbox.md
 [activate-design-unit]: ../../../system/workflows/arc/design-unit-lifecycle/activate-design-unit.md
