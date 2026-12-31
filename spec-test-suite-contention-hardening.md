@@ -448,7 +448,8 @@ Its purpose is a real duration for each case that never passes at its current li
 **8.1 Form.** A script beside `src/scripts/portability-verdict.ts`, run through its own npm script by a session, never
 in CI and never at test time. It reads the table, the window's nights and any named run IDs (their report artifacts
 fetched through `gh`), and the source; it writes raises into the table and at declarations in the working tree, for an
-ordinary reviewed diff, and prints its lists (8.4).
+ordinary reviewed diff, and prints its lists (8.4). Given `--lists` in place of `--write`, it reads and computes the
+same way and prints the lists, writing no file (A18).
 
 **8.2 Raising.** For each declaration, it takes the slowest passing sample per platform across every row mapped to it
 (8.5) and the class those samples need (1.1); it raises the declaration's class when that is above the current one.
@@ -563,7 +564,8 @@ or changed report stops it before it writes. The result differs from that output
 reviewed diff names (A9).
 
 **8.7 When it runs.** When the near-limit list (§ 9) asks for it, at the re-derivation cadence, and at each inbox drain
-(§ 10). A scheduled workflow opening pull requests is set aside: the table changes rarely and is a reviewed record.
+(§ 10), whose run takes `--lists` and writes nothing (A18). A scheduled workflow opening pull requests is set aside: the
+table changes rarely and is a reviewed record.
 
 ### 9. The near-limit list
 
@@ -584,13 +586,15 @@ reviewed diff names (A9).
   the nightly green unlisted, and an entry whose case passes at a single attempt in three scheduled nightlies running
   turns the nightly red as cleanup until the entry leaves. So until then a known-failures entry cites the capture only
   for a suspect with no passing sample on its platform among the runs read, which stops every night; an intermittent
-  suspect's capture alone keeps it visible, and its entry goes on with the change that makes the check count time
-  limits (A14).
+  suspect's capture alone keeps it visible, and its entry goes on with the change that makes the check count time limits
+  (A14). An entry whose case passed in each of the derived limits' three whole-suite dispatches leaves the list with
+  this change, so no nightly after landing turns red to clear it (A19).
 - **The reader** of the nightly suspects, once that verification Errand has closed, is the session running the inbox
-  drain (`primary.ARC` by default). At each drain it runs the derivation script and reads the nightly check for new
-  suspects, then writes their captures and list entries; naming the drain rather than a session keeps the duty through
-  a rename or retirement. `project-manager.ARC` writes the binding line into the project's `IN-FORCE.md` when the
-  known-failures change closes. The duty ends when `test-cost-budgets` lands its carry of flagged suspects to sessions.
+  drain (`primary.ARC` by default). At each drain it runs the derivation script with `--lists`, which writes nothing
+  (A18), and reads the nightly check for new suspects, then writes their captures and list entries; naming the drain
+  rather than a session keeps the duty through a rename or retirement. `project-manager.ARC` writes the binding line
+  into the project's `IN-FORCE.md` when the known-failures change closes. The duty ends when `test-cost-budgets` lands
+  its carry of flagged suspects to sessions.
 
 ### 11. The store-suite profile
 
@@ -938,6 +942,10 @@ This change lands when:
      `local-vitest-entry.test.ts` and `markdown-file-lint.test.ts` write `node_modules` to the temporary repository's
      `.git/info/exclude` before they stage, and their cases pass on hosted Windows with no known-failures entry for what
      the staging caused.
+22. **A run prints the lists and writes nothing** (A18): `time-limits:derive` has a run that prints every list § 8.4
+    names and writes no file, and § 10's drain reads its suspects from it.
+23. **The entries the derived limits leave passing are off the list** (A19): the known-failures list holds no entry for
+    a Windows or macOS case that passed in each of 5.6's three dispatches.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
@@ -998,3 +1006,7 @@ the Linux leg's shard count.
   6.6 ¶2. _Trigger:_ 5.6 segment. _Work:_ none. _Revalidated:_ 6.6.
 - **A17** — 2026-12-30 — task: the derivation reads 5.6's two dispatches, and one writer limit takes an evidenced move.
   _Supersedes:_ none. _Trigger:_ 5.6 segment. _Work:_ 5.R8. _Revalidated:_ 5.6.
+- **A18** — 2026-12-31 — spec-depth: a run that prints the script's lists and writes nothing, which the drain uses.
+  _Supersedes:_ none. _Trigger:_ 8.1 terminal. _Work:_ 6.R. _Revalidated:_ pending → verify-design-unit.
+- **A19** — 2026-12-31 — spec-depth: the change takes off the known-failures entries that passed in all three of 5.6's dispatches.
+  _Supersedes:_ none. _Trigger:_ 8.1 terminal. _Work:_ 5.R9. _Revalidated:_ pending → verify-design-unit.
