@@ -11,37 +11,18 @@ import { writeLineageRecord } from "../../src/lib/store/kinds/lineage/index.js";
 import { runStoreRemote } from "../../src/lib/store/index.js";
 import { directionReference, entryText } from "../helpers/direction-document.js";
 import { savedDirection, saveDirection } from "../helpers/direction-states.js";
-import { directionClones, land, unitId, unitNamed, type Clone } from "../helpers/store/direction-acts.js";
+import { actBefore, clonesWithUnits, land, unitId, unitNamed, type Clone } from "../helpers/store/direction-acts.js";
 import { success } from "../helpers/store/suite-tools.js";
 
 const ONE = entryText("a0000001", "One", ["one"]), BOTH = entryText("a0000002", "Both", ["one", "two"]), OTHER = entryText("a0000003", "Other", ["later"]);
 const HEAD = "# Direction\n\n- _Order confirmed:_ `2026-01-15`\n\n", TIMEOUT_MS = 60_000;
 
-const clones = (content: string) => directionClones(content, ["one", "two"]);
+const clones = (content: string) => clonesWithUnits(content, ["one", "two"]);
 const quietly = async (side: Clone, name: string, store?: Store): Promise<void> => { expect(await land(side, name, store)).toMatchObject({ status: "archived", warnings: [] }); };
 const retryOf = async (store: Store, name: string): Promise<string> => `arc archive ${unitId(await unitNamed(store, name))}`;
 /** the entries that each version of the document lost to a landing, oldest first */
 const removals = async (store: Store) => success(await store.history({ reference: directionReference })).reverse()
   .flatMap(({ provenance }) => "removals" in provenance && provenance.removals !== undefined ? [provenance.removals.map(({ id, reason }) => `${id} ${reason}`)] : []);
-
-/** run another act once, right before a given call of the store
- * @param isMoment - whether this is the call, given how many batches have landed and how often the units were listed since
- */
-function before(store: Store, isMoment: (operation: string, seen: { landed: number; listed: number; kinds: readonly string[] }) => boolean, act: () => Promise<unknown>): { store: Store; ran: () => boolean } {
-  let landed = 0, listed = 0, ran = false;
-  return { ran: () => ran, store: new Proxy(store, { get(target, key) {
-    const value: unknown = Reflect.get(target, key, target);
-    if (typeof value !== "function") return value;
-    return async (input: { kind?: string; writes?: { reference: { kind: string } }[] } | undefined): Promise<unknown> => {
-      const kinds = input?.writes?.map(({ reference }) => reference.kind) ?? (input?.kind === undefined ? [] : [input.kind]);
-      if (!ran && isMoment(String(key), { landed, listed, kinds })) { ran = true; await act(); }
-      const result: unknown = await value.call(target, input);
-      if (key === "batch") landed += 1;
-      if (key === "list" && landed > 0 && kinds.includes("work-item/meta")) listed += 1;
-      return result;
-    };
-  } }) };
-}
 
 describe("two units on one entry that land from two sessions", () => {
   it("leave the entry to the second", async () => {
@@ -58,7 +39,7 @@ describe("two units on one entry that land from two sessions", () => {
     ["between the first one's list and its look at the document", (_: string, { listed, kinds }: { listed: number; kinds: readonly string[] }) => listed > 0 && kinds.includes("project-vector/direction")],
     ["between the first one's look at the document and its write", (operation: string, { kinds }: { kinds: readonly string[] }) => operation === "batch" && kinds.includes("project-vector/direction")],
   ] as const)("take it out once when the second lands %s", async (_, isMoment) => {
-    const h = await clones(HEAD + ONE + BOTH + OTHER), raced = before(h.a.store, isMoment, () => quietly(h.a, "two", createRefStore(h.a.ports)));
+    const h = await clones(HEAD + ONE + BOTH + OTHER), raced = actBefore(h.a.store, isMoment, () => quietly(h.a, "two", createRefStore(h.a.ports)));
     await quietly(h.a, "one", raced.store);
     expect(raced.ran()).toBe(true);
     expect(await savedDirection(h.a.store)).toBe(HEAD + OTHER);
@@ -67,7 +48,7 @@ describe("two units on one entry that land from two sessions", () => {
 });
 
 it("lets the later to publish take the entry out when two units on it land from two clones", async () => {
-  const h = await clones(HEAD + BOTH + OTHER), raced = before(h.b.store, operation => operation === "push", () => quietly(h.a, "one"));
+  const h = await clones(HEAD + BOTH + OTHER), raced = actBefore(h.b.store, operation => operation === "push", () => quietly(h.a, "one"));
   await quietly(h.b, "two", raced.store);
   expect(raced.ran()).toBe(true);
   expect(await savedDirection(h.a.store)).toBe(HEAD + BOTH + OTHER);

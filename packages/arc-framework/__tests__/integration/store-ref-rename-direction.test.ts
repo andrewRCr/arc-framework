@@ -7,7 +7,7 @@ import { runStoreRename } from "../../src/lib/work-unit/verbs/rename-store.js";
 import { entryText } from "../helpers/direction-document.js";
 import { breakAfterAct, savedDirection, saveDirection } from "../helpers/direction-states.js";
 import { raceWrites } from "../helpers/inbox-race.js";
-import { directionClones, makeUnit, unitId, type Clone } from "../helpers/store/direction-acts.js";
+import { clonesWithUnits, makeUnit, unitId, type Clone } from "../helpers/store/direction-acts.js";
 import { success } from "../helpers/store/suite-tools.js";
 
 const OLD = entryText("a0000001", "Named", ["first", "source"]), NEW = OLD.replace("`source`", "`target`"), OTHER = entryText("a0000002", "Other", ["source-two"]), TIMEOUT_MS = 60_000;
@@ -21,7 +21,7 @@ async function rename({ root, ports, store: own }: Clone, operand: string, store
 }
 
 it("puts the new name in, which the other clone then gets", async () => {
-  const h = await directionClones(OLD + OTHER, ["source"]);
+  const h = await clonesWithUnits(OLD + OTHER, ["source"]);
   expect(await rename(h.a, "source")).toEqual([]);
   success(await h.a.store.push());
   success(await h.b.store.pull());
@@ -29,7 +29,7 @@ it("puts the new name in, which the other clone then gets", async () => {
 }, TIMEOUT_MS);
 
 it("keeps what another session wrote between the rename's look at the document and its write", async () => {
-  const h = await directionClones(OLD + OTHER, ["source"]);
+  const h = await clonesWithUnits(OLD + OTHER, ["source"]);
   // the first write is the rename's own
   const raced = raceWrites(h.a.store, { on: "every", rival: async attempt => { if (attempt === 2) await saveDirection(createRefStore(h.a.ports), text => text.replace("### Other", "### Another")); } });
   expect(await rename(h.a, "source", raced.store)).toEqual([]);
@@ -39,7 +39,7 @@ it("keeps what another session wrote between the rename's look at the document a
 
 describe("an old name that another unit has too", () => {
   it("is left where it stands when that one is open, made in another clone at the same time", async () => {
-    const h = await directionClones(OTHER, []), mine = await makeUnit(h.a.store, "source", { kind: "backlog", commitment: "planned" });
+    const h = await clonesWithUnits(OTHER, []), mine = await makeUnit(h.a.store, "source", { kind: "backlog", commitment: "planned" });
     await makeUnit(h.b.store, "source", { kind: "backlog", commitment: "planned" });
     await saveDirection(h.a.store, () => OLD);
     success(await h.b.store.push());
@@ -49,7 +49,7 @@ describe("an old name that another unit has too", () => {
   }, TIMEOUT_MS);
 
   it("is left where it stands when that one arrives before the rename is resumed", async () => {
-    const h = await directionClones(OTHER, []), mine = await makeUnit(h.a.store, "source", { kind: "backlog", commitment: "planned" });
+    const h = await clonesWithUnits(OTHER, []), mine = await makeUnit(h.a.store, "source", { kind: "backlog", commitment: "planned" });
     await makeUnit(h.b.store, "source", { kind: "backlog", commitment: "planned" });
     await saveDirection(h.a.store, () => OLD);
     expect(await rename(h.a, "source", breakAfterAct(h.a.store, "batch"))).toEqual([expect.stringContaining("bad object")]);
@@ -60,14 +60,14 @@ describe("an old name that another unit has too", () => {
   }, TIMEOUT_MS);
 
   it("is left where it stands when both have shipped and that one did so later", async () => {
-    const h = await directionClones(OLD, []), earlier = await makeUnit(h.a.store, "source", completed("2026-q1"));
+    const h = await clonesWithUnits(OLD, []), earlier = await makeUnit(h.a.store, "source", completed("2026-q1"));
     await makeUnit(h.a.store, "source", completed("2026-q3"));
     expect(await rename(h.a, unitId(earlier))).toContainEqual(expect.stringMatching(DOUBT));
     expect(await savedDirection(h.a.store)).toBe(OLD);
   }, TIMEOUT_MS);
 
   it("is replaced when that one gave the name up before, in another clone", async () => {
-    const h = await directionClones(OLD, []), mine = await makeUnit(h.a.store, "source", { kind: "backlog", commitment: "planned" });
+    const h = await clonesWithUnits(OLD, []), mine = await makeUnit(h.a.store, "source", { kind: "backlog", commitment: "planned" });
     await makeUnit(h.b.store, "source", { kind: "backlog", commitment: "planned" });
     await rename(h.b, "source", undefined, "renamed-before");
     // the name the other clone's rename put in would leave nothing here to change
@@ -79,7 +79,7 @@ describe("an old name that another unit has too", () => {
   }, TIMEOUT_MS);
 
   it.each(["at once", "when it is resumed"])("is replaced %s when that one has shipped and the renamed one is open", async when => {
-    const h = await directionClones(OLD, []);
+    const h = await clonesWithUnits(OLD, []);
     await makeUnit(h.a.store, "source", completed("2026-q1"));
     const open = await makeUnit(h.a.store, "source");
     if (when === "when it is resumed") {

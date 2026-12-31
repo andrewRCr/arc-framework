@@ -11,14 +11,19 @@ import { decomposeApplyAuthority } from "./apply-authority.js";
 import type { DecomposeRetirementPlan } from "./retirement-plan.js";
 import type { DecomposeExtractionPlan } from "./extraction.js";
 import type { CutMap } from "./cut-map-schema.js";
+import { SplitDirectionPreviewSchema, type SplitDirectionPreview } from "../direction/after-split.js";
 
 /** a source unit the cut drops, located and with the reason its stored map records, shown beside what the cut transfers */
 const DecomposeDropSchema = z.strictObject({ sourceId: CanonicalDigestSchema, sourceLocator: CutLocatorSchema, reason: z.string().min(1) });
 
+/** what the split changes in the project's order once it is stored, shown with a preview for information alone. the authority does
+ * not cover it, and it is left out when there is nothing to show. */
+const direction = SplitDirectionPreviewSchema.optional();
+
 /** a complete retirement write preview and the authority required to apply it */
 export const DecomposeRetirementPreviewSchema = z.strictObject({ kind: z.literal("preview"), mode: z.literal("retirement-finish"),
   origin: CutMapMachineSchema.shape.origin, applyAuthority: CanonicalDigestSchema, lineage: LineageRecordSchema,
-  removals: z.array(RecordReferenceSchema), drops: z.array(DecomposeDropSchema), writes: z.array(MutationSchema),
+  removals: z.array(RecordReferenceSchema), drops: z.array(DecomposeDropSchema), writes: z.array(MutationSchema), direction,
 });
 /** distribution approval packet for a prepared retirement */
 export type DecomposeRetirementPreview = z.infer<typeof DecomposeRetirementPreviewSchema>;
@@ -27,7 +32,7 @@ export type DecomposeRetirementPreview = z.infer<typeof DecomposeRetirementPrevi
 export const DecomposeExtractionPreviewSchema = z.strictObject({ kind: z.literal("preview"), mode: z.literal("extraction-finish"),
   origin: CutMapMachineSchema.shape.origin, applyAuthority: CanonicalDigestSchema,
   artifacts: z.array(z.strictObject({ basename: CutBasenameSchema, reference: RecordReferenceSchema, retainedContent: z.string().nullable() })),
-  drops: z.array(DecomposeDropSchema), writes: z.array(MutationSchema),
+  drops: z.array(DecomposeDropSchema), writes: z.array(MutationSchema), direction,
 });
 /** distribution approval packet for a prepared extraction */
 export type DecomposeExtractionPreview = z.infer<typeof DecomposeExtractionPreviewSchema>;
@@ -51,6 +56,11 @@ export function reportDecomposeRetirementPreview(plan: DecomposeRetirementPlan):
     removals: sortByCanonicalBytes(plan.writes.flatMap(write => write.action === "remove" ? [write.reference] : [])),
     drops: droppedSources(plan.input.map),
   });
+}
+
+/** show a preview with what the split changes in the project's order, which its authority is worked out without */
+export function withDirection<Preview extends DecomposeRetirementPreview | DecomposeExtractionPreview>(preview: Preview, shown: SplitDirectionPreview | null): Preview {
+  return shown === null ? preview : { ...preview, direction: shown };
 }
 
 /** read drops from the stored map the preview's authority observes, so approval shows what that authority applies */

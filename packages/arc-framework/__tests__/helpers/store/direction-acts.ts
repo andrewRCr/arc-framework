@@ -29,12 +29,18 @@ export function unitId({ reference: { owner } }: StoreRecord): string {
   return owner.uid;
 }
 
+/** give a project its identity, which a change to its documents observes */
+export async function identifyProject(store: Store): Promise<void> {
+  const { reference, content } = projectIdentityRecord(randomUUID());
+  success(await store.write({ action: "put", reference, expected: null, content, provenance: testProvenance }));
+}
+
 /** make two clones, each with the units and the order given
  * @param names - the units, all being built
  */
-export async function directionClones(content: string, names: readonly string[]) {
-  const h = await refSyncFixture(), identity = projectIdentityRecord(randomUUID());
-  success(await h.a.store.write({ action: "put", reference: identity.reference, expected: null, content: identity.content, provenance: testProvenance }));
+export async function clonesWithUnits(content: string, names: readonly string[]) {
+  const h = await refSyncFixture();
+  await identifyProject(h.a.store);
   for (const name of names) await makeUnit(h.a.store, name);
   await saveDirection(h.a.store, () => content);
   success(await h.a.store.push());
@@ -42,11 +48,30 @@ export async function directionClones(content: string, names: readonly string[])
   return h;
 }
 /** one of the two clones */
-export type Clone = Awaited<ReturnType<typeof directionClones>>["a"];
+export type Clone = Awaited<ReturnType<typeof clonesWithUnits>>["a"];
 
 /** archive a unit in a clone
  * @param operand - its name or its UID
  */
 export function land(clone: Clone, operand: string, store: Store = clone.store): ReturnType<typeof runArchive> {
   return runArchive({ executor: storeOnlyTransition(store, clone.root), identity: "andrew", fs: { readdir: async () => [] }, clock: () => new Date("2026-10-14T12:00:00Z") }, { name: operand, prUrl: "https://github.com/o/r/pull/1" });
+}
+
+/** run another act once, right before a given call of the store
+ * @param isMoment - whether this is the call, given how many batches have landed and how often the units were listed since
+ */
+export function actBefore(store: Store, isMoment: (operation: string, seen: { landed: number; listed: number; kinds: readonly string[] }) => boolean, act: () => Promise<unknown>): { store: Store; ran: () => boolean } {
+  let landed = 0, listed = 0, ran = false;
+  return { ran: () => ran, store: new Proxy(store, { get(target, key) {
+    const value: unknown = Reflect.get(target, key, target);
+    if (typeof value !== "function") return value;
+    return async (input: { kind?: string; writes?: { reference: { kind: string } }[] } | undefined): Promise<unknown> => {
+      const kinds = input?.writes?.map(({ reference }) => reference.kind) ?? (input?.kind === undefined ? [] : [input.kind]);
+      if (!ran && isMoment(String(key), { landed, listed, kinds })) { ran = true; await act(); }
+      const result: unknown = await value.call(target, input);
+      if (key === "batch") landed += 1;
+      if (key === "list" && landed > 0 && kinds.includes("work-item/meta")) listed += 1;
+      return result;
+    };
+  } }) };
 }

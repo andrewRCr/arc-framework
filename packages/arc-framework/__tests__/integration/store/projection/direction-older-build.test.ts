@@ -6,6 +6,7 @@ import type { RecordReference } from "../../../../src/lib/store/identity.js";
 import { KIND_REGISTRY } from "../../../../src/lib/store/registry.js";
 import { makeGitExec } from "../../../helpers/integration.js";
 import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
+import { completeCutMapFixture } from "../../../fixtures/decompose-v4.js";
 import { entryText } from "../../../helpers/direction-document.js";
 import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { ADDED_KINDS, arc, cloneHelpers, loadOlder, type Build } from "../../../helpers/store/older-build.js";
@@ -190,6 +191,27 @@ describe("an older build", () => {
     expect(success(await h.a.store.read({ reference: direction })).content).toBe(entries[2]);
     expect(await text(h.cloneA)).toMatch(/### Third/u);
     expect(await text(h.cloneA)).not.toMatch(/### (?:First|Second)/u);
+  });
+
+  it.each(["older", "this"] as const)("splits a unit and leaves the name that it retires flagged, where this build puts in the units that hold its work: %s", async build => {
+    const { h, put } = await project(), owner = (name: string) => OwnerIdentitySchema.parse({ type: "work-item", name }), draft = (name: string) => recordReferences["work-item/draft"](owner(name));
+    const decompose = async (as: Build, ...args: string[]) => { const { exitCode, stdout, stderr } = await arc(as, h.cloneA, "decompose", "origin", ...args); expect(exitCode, stdout + stderr).toBe(0); return JSON.parse(stdout) as Record<string, unknown>; };
+    success(await h.a.store.write({ action: "put", reference: recordReferences["work-item/meta"](owner("origin")), expected: null, placement: { kind: "backlog", commitment: "planned" },
+      content: makeMetaFixture("origin", { state: "Planning", currentWorkflow: null, owner: "andrew", design: ["draft-origin.md"] }), provenance: { verb: "start", lifecycleAction: "create" } }));
+    await put(h.a.store, draft("origin"), "# Origin\n\n## Scope\n\nOwned work.\n");
+    await put(h.a.store, direction, entryText("a0000001", "First", ["origin"]));
+    const { machine } = await decompose("this", "--preflight");
+    await writeFile(join(h.cloneA, "cut.json"), JSON.stringify(completeCutMapFixture(machine as Parameters<typeof completeCutMapFixture>[0])));
+    await decompose("this", "--execute", "cut.json");
+    const scaffold = success(await h.a.store.read({ reference: draft("member-a") }));
+    await put(h.a.store, scaffold.reference, `${scaffold.content}\nOwned work, with detail of its own.\n`);
+    const shown = await decompose(build, "--finish");
+    if (build === "this") expect(shown).toMatchObject({ direction: { entries: [{ id: "a0000001", title: "First", before: ["origin"], after: ["member-a", "member-b"] }], notAdded: [], problems: [] } });
+    await decompose(build, "--finish", "--apply", String(shown.applyAuthority));
+    expect(success(await h.a.store.read({ reference: direction })).content).toContain(build === "older" ? "- _Work:_ `origin`\n" : "- _Work:_ `member-a`, `member-b`\n");
+    const { stdout } = await arc("this", h.cloneA, "direction");
+    if (build === "older") expect(stdout).toContain("Flag: `origin` fits no design unit.");
+    else expect(stdout).not.toContain("fits no design unit");
   });
 
   describe("from before a build could report a record kind that it does not have", () => {

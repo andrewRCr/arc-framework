@@ -9,13 +9,15 @@ import { decomposeStoreRefusal } from "./refusal.js";
 import { readDecomposeLandedRetirement } from "./landed.js";
 import { prepareDecomposeRetirement, type DecomposeRetirementPlan } from "./retirement-plan.js";
 import { applyDecomposeRetirement } from "./retirement.js";
-import { reportDecomposeRetirementPreview, DecomposeFinishAppliedSchema, type DecomposeFinishReport } from "./finish-report.js";
+import { reportDecomposeRetirementPreview, withDirection, DecomposeFinishAppliedSchema, type DecomposeFinishReport } from "./finish-report.js";
 import { decomposeFinishArgv } from "./command-argv.js";
 import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.js";
 import { acquireDecomposeTerminal } from "./acquire-terminal.js";
 import { prepareDecomposeExtraction } from "./extraction.js";
 import { finishDecomposeExtraction } from "./extraction-finish.js";
 import { readDecomposeLandedExtraction } from "./landed-extraction.js";
+import { readSplitWork } from "./split-work.js";
+import { followSplit, previewSplit } from "../direction/after-split.js";
 
 /** preview a stored cut, or apply a freshly matched terminal preparation */
 export async function runStoreDecomposeFinish(ctx: DecomposeContext, origin: string,
@@ -50,8 +52,8 @@ async function finishAcquisitionRefusal(store: Store, primary: StoreRecord,
 
 async function finishDecomposeRetirement(ctx: DecomposeContext, plan: DecomposeRetirementPlan,
   authority?: string): Promise<DecomposeResult<DecomposeFinishReport>> {
-  const preview = reportDecomposeRetirementPreview(plan);
-  if (authority === undefined) return { status: "ok", result: preview };
+  const preview = reportDecomposeRetirementPreview(plan), split = readSplitWork(plan.input, true), acting = { store: ctx.executor.store, identity: ctx.identity };
+  if (authority === undefined) return { status: "ok", result: withDirection(preview, await previewSplit(split, acting)) };
   if (authority !== preview.applyAuthority) {
     const argv = decomposeFinishArgv(preview.origin.slug);
     return { status: "refused", reason: "stale-apply-authority", class: "recoverable", locus: "applyAuthority",
@@ -59,8 +61,9 @@ async function finishDecomposeRetirement(ctx: DecomposeContext, plan: DecomposeR
   }
   const applied = await applyDecomposeRetirement(ctx, plan);
   if (applied.status === "refused") return applied;
+  const { notices } = await followSplit(split, acting);
   return { status: "ok", result: DecomposeFinishAppliedSchema.parse({ kind: "applied", origin: preview.origin,
-    members: plan.lineage.lineage.successors, notices: applied.result.notices,
+    members: plan.lineage.lineage.successors, notices: [...applied.result.notices, ...notices],
     ...(applied.result.outcome.continuation === undefined ? {} : { continuation: applied.result.outcome.continuation }),
   }) };
 }

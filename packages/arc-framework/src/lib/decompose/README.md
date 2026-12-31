@@ -181,6 +181,11 @@ accepted grooming requires a fresh preview and approval, and a matching authorit
 `extraction-finish.ts` presents retained artifact content and applies an approved surviving-origin plan. Dispatch passes
 its acquired cut into the selected preparation, so choosing the shape does not repeat record acquisition.
 
+`split-work.ts` reads from the acquired cut which design units hold the origin's work: each new member, and each existing
+home with an allocation, also one in a part of its draft. Both finishes put those units into the project's order through
+`direction/after-split.ts`, in a write of its own once the cut has landed. What that write misses is a line in `notices`.
+A preview shows the same change as `direction`, for information alone: `apply-authority.ts` never sees it.
+
 `landed.ts` resolves a retired origin's decomposition lineage into a landed report with its recorded successors.
 Finish selects a live primary first, so an item reusing a retired name keeps its own cut state. Abandonment is not a
 landed cut; native resolution failures retain their recovery information, and repeated finish never writes again.

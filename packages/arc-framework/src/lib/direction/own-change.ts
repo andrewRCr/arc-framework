@@ -1,6 +1,6 @@
 /** how ARC changes a direction document by itself, once the act that calls for it is stored: in a write of its own, decided from
  * the document as it stands then, and never when that leaves a doubt */
-import { DECISION_ATTEMPTS, listRecords, runDecision, type InboxDecision } from "../inbox/decision.js";
+import { attemptDecision, DECISION_ATTEMPTS, listRecords, runDecision, type InboxDecision } from "../inbox/decision.js";
 import { planItemEdits, type ReadyItemEdit } from "../inbox/direction-edit.js";
 import { changeItem } from "../inbox/direction-fields.js";
 import type { DirectionName } from "../inbox/direction-name.js";
@@ -64,10 +64,23 @@ export async function changeDirection<Result>(own: OwnChange<Result>, context: I
     if (written === null) throw new Error("A decision that names no entry was settled without a plan");
     const { result, changed, left } = written.result;
     return { status: "settled", result, changed, left, notUpdated: left.length === 0 ? null : sayLeft(own, left), warnings: fillingListWarnings(written.batch) };
-  } catch (error) {
-    return notUpdated(own, { code: "store-failed", condition: error instanceof Error ? error.message : String(error),
-      remedy: { text: `Run \`${own.repair}\`. If it fails the same way, run git fsck in the repository that holds ARC's state.` } });
-  }
+  } catch (error) { return failed(own, error); }
+}
+
+/** work out what `changeDirection` would do to the document as it stands now, and write nothing. it never throws either. */
+export async function previewDirection<Result>(own: OwnChange<Result>, context: InboxContext): Promise<OwnChangeOutcome<Result>> {
+  try {
+    const attempted = await attemptDecision(ownDecision(own, context));
+    if (attempted.status === "refused") return notUpdated(own, attempted.refusal);
+    if (attempted.result.planned === null) throw new Error("A decision that names no entry was settled without a plan");
+    const { result, changed, left } = attempted.result.planned.result;
+    return { status: "settled", result, changed, left, notUpdated: left.length === 0 ? null : sayLeft(own, left), warnings: [] };
+  } catch (error) { return failed(own, error); }
+}
+
+function failed<Result>(own: OwnChange<Result>, error: unknown): OwnChangeOutcome<Result> {
+  return notUpdated(own, { code: "store-failed", condition: error instanceof Error ? error.message : String(error),
+    remedy: { text: `Run \`${own.repair}\`. If it fails the same way, run git fsck in the repository that holds ARC's state.` } });
 }
 
 /** a document as one attempt read it */

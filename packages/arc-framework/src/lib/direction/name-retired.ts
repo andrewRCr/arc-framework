@@ -7,6 +7,7 @@ import { decodeCutMapContent, type StoredCutMap } from "../store/kinds/cut-map/i
 import { parseLineageRecord, type LineageRecord, type WorkItemRef } from "../store/kinds/lineage/index.js";
 import type { StoreRecord } from "../store/read.js";
 import type { StoreRefusal } from "../store/refusal.js";
+import { destinationsSentWork } from "../decompose/split-work.js";
 import type { NameHolder, RecordGap, SplitDestination } from "./name-schema.js";
 import { carriesName, identityOf, type UnitDirectory } from "./name-units.js";
 
@@ -73,9 +74,9 @@ async function readSplitMap(store: Pick<Store, "history">, owner: OwnerIdentity)
     remedy: { text: `Compare the design units listed with the work that ${owner.name} held, and edit the line by hand.` } } };
 }
 
-function existingUnitsSentWork({ authoring }: CutMap): Slug[] {
-  const sent = new Set(authoring.sourceAllocations.flatMap(({ disposition }) => disposition.kind === "target" ? [disposition.destinationId] : []));
-  return [...new Set(authoring.destinations.flatMap(destination => destination.kind === "existing-home" && destination.target.kind !== "document"
+function existingUnitsSentWork(map: CutMap): Slug[] {
+  const sent = destinationsSentWork(map);
+  return [...new Set(map.authoring.destinations.flatMap(destination => destination.kind === "existing-home" && destination.target.kind !== "document"
     && sent.has(destination.destinationId) ? [SlugSchema.parse(destination.target.slug)] : []))];
 }
 
