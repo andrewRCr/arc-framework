@@ -63,10 +63,10 @@ it("reports code overlap from the exact branchless grooming checkout", async () 
     { match: ["rev-parse", "--verify", "origin/main"], responses: [{ stdout: "b".repeat(40) }] },
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: "b".repeat(40) }] },
     { match: ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], responses: [{ failure: { exitCode: 1 } }] },
-    { match: ["status", "--porcelain", "--", "src/shared.ts"], responses: [{ stdout: " M src/shared.ts\n" }] },
+    { match: ["status", "--porcelain", "-z", "--no-renames", "--", "src/shared.ts"], responses: [{ stdout: " M src/shared.ts\0" }] },
   ]);
   const result = await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice",
-    teamMode: false, baseBranch: "main", projectId: async () => "project", readFrame: async () => h.frame, targetPaths: ["src/shared.ts"] });
+    baseBranch: "main", projectId: async () => "project", readFrame: async () => h.frame, targetPaths: ["src/shared.ts"] });
   expect(result.result.overlaps).toEqual([{ workItem: h.slug, worktreePath: "/holder", matchedPaths: ["src/shared.ts"] }]);
   expect(result.warnings).toEqual([]);
 });
@@ -82,9 +82,9 @@ it("retains unknown marker authority in branchless overlap and probes the checko
     { match: ["rev-parse", "--verify", "origin/main"], responses: [{ stdout: "b".repeat(40) }] },
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: "b".repeat(40) }] },
     { match: ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], responses: [{ failure: { exitCode: 1 } }] },
-    { match: ["status", "--porcelain", "--", "src/shared.ts"], responses: [{ stdout: " M src/shared.ts\n" }] },
+    { match: ["status", "--porcelain", "-z", "--no-renames", "--", "src/shared.ts"], responses: [{ stdout: " M src/shared.ts\0" }] },
   ]);
-  const input = { store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", teamMode: false, baseBranch: "main", projectId: async () => "project", targetPaths: ["src/shared.ts"] };
+  const input = { store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", baseBranch: "main", projectId: async () => "project", targetPaths: ["src/shared.ts"] };
   const failed = await runStoreErrandOverlap({ ...input, readFrame: async () => unknown });
   expect(failed.result).toMatchObject({ overlaps: [], skipped: [{ workItem: h.slug, marks: ["degraded", "indeterminate"] }] });
   expect(failed.warnings).toEqual(expect.arrayContaining([expect.objectContaining({ code: "worktree-list-failed", rendered: expect.stringContaining("/holder") })]));

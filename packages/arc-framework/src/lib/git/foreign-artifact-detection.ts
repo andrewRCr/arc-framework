@@ -72,14 +72,16 @@ export interface OverlapRoster {
 export interface ForeignArtifactDetectionOptions {
   /** Injectable git executor. */
   exec: GitExec;
-  /** Identity-filtered in-flight set — the caller applies the identity filter. */
+  /** In-flight set supplied by the caller. */
   roster: OverlapRoster;
   /** Repo-relative target path(s); matched by path-prefix (a dir matches files beneath it). */
   targetPaths: string[];
   /** Base branch to diff against — resolved from `branch.base`, never hardcoded. */
   baseBranch: string;
-  /** The originating WU's worktree path — never reported (self-excluded). */
-  originatingWorktreePath: string;
+  /** The originating worktree, when the caller needs path-based self-exclusion. */
+  originatingWorktreePath?: string;
+  /** Apply path-based self-exclusion only to the originating Errand. */
+  originatingErrandOnly?: true;
   /** The originating WU's content-derived name — never reported when known. */
   originatingWorkUnitName?: string;
   /** The originating WU's meta path — never reported when present (remote-only self-exclusion). */
@@ -215,10 +217,14 @@ export async function detectForeignArtifactOverlap(
     originatingMetaPath,
     snapshot,
   } = options;
-  const originatingPathIdentity = await canonicalLocalPath(originatingWorktreePath);
+  const originatingPathIdentity = originatingWorktreePath === undefined
+    ? undefined
+    : await canonicalLocalPath(originatingWorktreePath);
   const entries = await Promise.all(roster.entries.map(async (entry) => ({
     entry,
-    isOriginatingWorktree: entry.worktreePath !== undefined
+    isOriginatingWorktree: originatingPathIdentity !== undefined
+      && (!options.originatingErrandOnly || entry.errand !== undefined)
+      && entry.worktreePath !== undefined
       && await canonicalLocalPath(entry.worktreePath) === originatingPathIdentity,
   })));
   const selfName =
@@ -315,10 +321,12 @@ async function committedMatches(
       "diff",
       `${baseSha}...${candidateSha}`,
       "--name-only",
+      "-z",
+      "--no-renames",
       "--",
       ...targetPaths,
-    ]);
-    const changed = stdout.split("\n").map((l) => l.trim()).filter((l) => l !== "");
+    ], { preserveOutput: true });
+    const changed = stdout.split("\0").filter((file) => file !== "");
     return {
       matchedPaths: targetPaths.filter((target) => changed.some((file) => underPath(file, target))),
     };
@@ -391,21 +399,11 @@ async function readUncommittedPaths(
 ): Promise<string[]> {
   const { stdout } = await exec(
     "git",
-    ["status", "--porcelain", "--", ...targetPaths],
-    { cwd: worktreePath },
+    ["status", "--porcelain", "-z", "--no-renames", "--", ...targetPaths],
+    { cwd: worktreePath, preserveOutput: true },
   );
-  // Porcelain v1 lines are `XY <path>` — the path begins at column 3. A rename
-  // or copy reads `XY <old> -> <new>`; the destination after the arrow is the
-  // live path, so match on that (else a renamed target slips past detection).
-  return [...new Set(stdout
-    .split("\n")
-    .map((l) => l.slice(3).trim())
-    .filter((l) => l !== "")
-    .map((entry) => {
-      const arrow = entry.lastIndexOf(" -> ");
-      return arrow === -1 ? entry : entry.slice(arrow + 4);
-    }))]
-    .sort();
+  // reporting a rename as a deletion and an addition keeps both paths visible
+  return [...new Set(stdout.split("\0").filter((entry) => entry !== "").map((entry) => entry.slice(3)))].sort();
 }
 
 function sameStrings(left: readonly string[], right: readonly string[]): boolean {

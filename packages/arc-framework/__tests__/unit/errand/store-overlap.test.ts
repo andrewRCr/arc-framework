@@ -5,6 +5,7 @@ import { workUnitHoldersFixture } from "../../helpers/store/work-unit-holders.js
 import { claimFrame } from "../../helpers/store/claim-frame.js";
 import { expect, it, onTestFinished } from "vitest";
 import { runStoreErrandOverlap } from "../../../src/lib/errand/store-overlap.js";
+import { deriveStoreInFlight } from "../../../src/lib/git/in-flight-store.js";
 import { createLifecycleHarness } from "../../helpers/store/lifecycle-harness.js";
 import { DerivedLocusFrameSchema } from "../../../src/lib/locus/derived-schema.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
@@ -35,18 +36,34 @@ function frame(subject: { kind: "work-unit"; key: string; uid: string } | { kind
   return DerivedLocusFrameSchema.parse({ roster: [row], entering: { kind: "selected", row }, primaryAvailability: { kind: "occupied", checkoutPath: cwd, subject: row.subject },
     identityDiscovery: { kind: "complete", identities: [], diagnostics: [] }, active: null });
 }
-it("reports another active work item's state target without code probes and suppresses entry-list targets", async () => {
-  const h = createLifecycleHarness(); const caller = await h.seedMeta("caller"); await h.seedMeta("other", { state: "Planning", currentWorkflow: "draft-design" });
+it("reports another owner's planning work in team mode and suppresses entry-list targets", async () => {
+  const h = createLifecycleHarness(); const caller = await h.seedMeta("caller", { owner: "alice" });
+  await h.seedMeta("other", { state: "Planning", owner: "bob", currentWorkflow: "draft-design" });
   const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] }]);
-  const result = await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", teamMode: false, baseBranch: "main",
-    projectId: async () => "project", readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }), targetPaths: [".arc/active/meta-other.md", ".arc/user/alice/INBOX.USER.md", ".arc/backlog/INBOX.PROJECT.md", ".arc/user/alice/WORKING-MEMORY.md"] });
+  const callerFrame = frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid });
+  const options = { store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", projectId: async () => "project" };
+  const mine = await deriveStoreInFlight({ ...options, teamMode: true, roster: callerFrame.roster });
+  expect(mine.entries).toMatchObject([{ kind: "work-unit", name: "caller" }]);
+  const result = await runStoreErrandOverlap({ ...options, baseBranch: "main", readFrame: async () => callerFrame,
+    targetPaths: [".arc/active/meta-other.md", ".arc/user/alice/INBOX.USER.md", ".arc/backlog/INBOX.PROJECT.md", ".arc/user/alice/WORKING-MEMORY.md"] });
   expect(result.result).toEqual({ overlaps: [{ workItem: "other", remoteOnly: false, matchedPaths: [".arc/active/meta-other.md"] }] });
 });
-it("excludes the calling marker's work-item identity, even with no branch", async () => {
+it("reports the initiating design unit's state and code when checking a new Errand", async () => {
   const h = createLifecycleHarness(); const caller = await h.seedMeta("caller");
-  const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] }]);
-  expect((await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", teamMode: false, baseBranch: "main", projectId: async () => "project",
-    readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }), targetPaths: [".arc/active/meta-caller.md"] })).result).toEqual({ overlaps: [] });
+  const statePath = ".arc/active/meta-caller.md";
+  const codePath = "src/caller.ts";
+  const fake = scriptGitExec([
+    { match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] },
+    { match: ["rev-parse", "--verify", "origin/main"], responses: [{ stdout: "a".repeat(40) }] },
+    { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: "b".repeat(40) }] },
+    { match: ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], responses: [{ failure: { exitCode: 1 } }] },
+    { match: ["status", "--porcelain", "-z", "--no-renames", "--", codePath],
+      responses: [{ stdout: ` M ${codePath}\0` }] },
+  ]);
+  expect((await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", baseBranch: "main", projectId: async () => "project",
+    readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }), targetPaths: [statePath, codePath] })).result).toEqual({
+    overlaps: [{ workItem: "caller", worktreePath: "/caller", remoteOnly: false, matchedPaths: [codePath, statePath] }],
+  });
 });
 
 it.each(["file", "primary"])("retains ownership established by the indexed %s despite another work item's name in its physical path", async evidence => {
@@ -61,7 +78,7 @@ it.each(["file", "primary"])("retains ownership established by the indexed %s de
   await writeProjectionIndex({ gitDir, commonDir: gitDir, stateDir, primary: true }, evidence === "file" ? indexedRecord(path, companion)
     : indexedRecord(".arc/backlog/planned/alpha/meta-alpha.md", alpha));
   const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] }]);
-  const result = await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd, identity: "alice", teamMode: false,
+  const result = await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd, identity: "alice",
     baseBranch: "main", projectId: async () => "project",
     readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }, cwd), targetPaths: [path] });
   expect(result.result).toEqual({ overlaps: [{ workItem: "alpha", remoteOnly: false, matchedPaths: [path] }] });
@@ -73,7 +90,7 @@ it("reports an unusable index instead of guessing an indexed path's owner, then 
   const companion = await h.seed(recordReferences["work-item/companion"](alpha.reference.owner, "beta/meta-beta.md"), "literal companion bytes\n");
   const path = ".arc/backlog/planned/alpha/beta/meta-beta.md";
   const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }, { stdout: "" }] }]);
-  const options = { store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", teamMode: false,
+  const options = { store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice",
     baseBranch: "main", projectId: async () => "project",
     readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }), targetPaths: [path] };
   const refused = await runStoreErrandOverlap({ ...options, readIndex: async () => ({ kind: "unusable", cause: "unreadable" }) });
@@ -98,7 +115,7 @@ it("reports a target partition whose bytes no longer match as an unreadable inde
   // The name stays, so only loading the target path's partition finds the mismatch.
   await writeFile(partition, "{}");
   const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }, { stdout: "" }] }]);
-  const run = () => runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd, identity: "alice", teamMode: false,
+  const run = () => runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd, identity: "alice",
     baseBranch: "main", projectId: async () => "project",
     readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }, cwd), targetPaths: [path] });
   const refused = await run();
@@ -112,7 +129,7 @@ it("reports missing backlog ownership with a stub remedy instead of probing it a
   const h = createLifecycleHarness(), caller = await h.seedMeta("caller");
   const path = ".arc/backlog/planned/missing/scratch/file.txt";
   const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] }]);
-  const result = await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", teamMode: false,
+  const result = await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice",
     baseBranch: "main", projectId: async () => "project",
     readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }),
     readIndex: async () => ({ kind: "no-projection" }), targetPaths: [path] });
@@ -129,14 +146,14 @@ it("excludes an Errand caller by its exact marker claim instead of the checkout'
     origin: "description", originEntry: null, state: "open", savedHead: null, changeRequest: null }), { kind: "active" });
   const own = frame({ kind: "errand", key: "fix-it", claimId });
   const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] }]);
-  expect((await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", teamMode: false, baseBranch: "main", projectId: async () => "project",
+  expect((await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", baseBranch: "main", projectId: async () => "project",
     readFrame: async () => own, targetPaths: [".arc/active/meta-fix-it.md"] })).result).toEqual({ overlaps: [] });
 });
 
 it("keeps live in-flight work when the caller holds its completed namesake", async () => {
   const h = await workUnitHoldersFixture(), current = await claimFrame(h.store, h.oldPath);
   const result = await runStoreErrandOverlap({ store: h.store, exec: h.exec, cwd: h.oldPath,
-    identity: "test-user", teamMode: false, baseBranch: "main", projectId: async () => "project",
+    identity: "test-user", baseBranch: "main", projectId: async () => "project",
     readFrame: async () => current, targetPaths: [".arc/active/meta-demo.md"] });
   expect(result.result.overlaps).toEqual([{ workItem: "demo", remoteOnly: false, matchedPaths: [".arc/active/meta-demo.md"] }]);
 });
@@ -162,8 +179,11 @@ it("classifies the checkout's own companion using its flat layout before checkin
   const own = ".arc/active/notes-x-caller.md";
   const other = ".arc/active/in-flight/design-units/x-caller/meta-x-caller.md";
   const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] }]);
-  const result = await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd, identity: "alice", teamMode: false,
+  const result = await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd, identity: "alice",
     baseBranch: "main", projectId: async () => "project", readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: subject.uid }, cwd),
     targetPaths: [own, other] });
-  expect(result.result).toEqual({ overlaps: [{ workItem: "x-caller", remoteOnly: false, matchedPaths: [other] }] });
+  expect(result.result).toEqual({ overlaps: [
+    { workItem: "caller", worktreePath: cwd, remoteOnly: false, matchedPaths: [own] },
+    { workItem: "x-caller", remoteOnly: false, matchedPaths: [other] },
+  ] });
 });

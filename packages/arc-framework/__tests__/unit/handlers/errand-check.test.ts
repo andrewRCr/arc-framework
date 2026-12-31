@@ -8,9 +8,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
-import { useInRepoStore } from "../../helpers/in-repo-store-override.js";
+import { useInRepoStore, withoutInRepoStore } from "../../helpers/in-repo-store-override.js";
 
 const mockRunActiveInFlight = vi.fn();
+const mockRunStoreErrandOverlap = vi.fn();
 const mockGitExec = vi.fn();
 const mockWithLockedUserInbox = vi.fn();
 const mockStdoutWrite = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
@@ -26,6 +27,10 @@ vi.mock("../../../src/commands/active.js", () => ({
   runActiveInFlight: (...args: unknown[]) => mockRunActiveInFlight(...args),
 }));
 
+vi.mock("../../../src/lib/errand/store-overlap.js", () => ({
+  runStoreErrandOverlap: (...args: unknown[]) => mockRunStoreErrandOverlap(...args),
+}));
+
 vi.mock("../../../src/commands/user.js", () => ({
   withLockedUserInbox: (...args: unknown[]) => mockWithLockedUserInbox(...args),
 }));
@@ -38,10 +43,6 @@ vi.mock("../../../src/lib/io-context.js", () => ({
   gitExec: (...args: unknown[]) => mockGitExec(...args),
   createGitExec: () => mockGitExec,
   createUserIOContext: () => ({ exec: mockGitExec }),
-}));
-
-vi.mock("../../../src/lib/release/wu-resolution.js", () => ({
-  resolveOriginatingMetaPath: async () => undefined,
 }));
 
 vi.mock("../../../src/lib/work-unit/lifecycle-index.js", () => ({
@@ -95,7 +96,7 @@ describe("handleErrandCheck", () => {
       { match: { prefix: ["diff", `${"a".repeat(40)}...${"b".repeat(40)}`] },
         responses: [{ stdout: "", stderr: "" }] },
       { match: { prefix: ["diff", `${"c".repeat(40)}...${"b".repeat(40)}`] },
-        responses: [{ stdout: ".arc/active/meta-other.md\n", stderr: "" }] },
+        responses: [{ stdout: ".arc/active/meta-other.md\0", stderr: "" }] },
     ]);
     mockGitExec.mockImplementation(exec);
   });
@@ -114,6 +115,37 @@ describe("handleErrandCheck", () => {
     expect(mockRunActiveInFlight).toHaveBeenCalledWith(expect.objectContaining({
       localOnly: false,
     }));
+  });
+
+  it("reports an unavailable advisory until identity is restored, then checks for overlap", async () => {
+    const { exec } = scriptGitExec([
+      { match: ["config", "--null", "--get", "arc.identity"],
+        responses: [{ failure: { exitCode: 1 } }, { stdout: "andrew\0" }] },
+      { match: ["config", "--get", "user.name"], responses: [{ failure: { exitCode: 1 } }] },
+    ]);
+    mockGitExec.mockImplementation(exec);
+    const target = "docs/shared.md";
+    const overlap = { workItem: "other", matchedPaths: [target] };
+    mockRunStoreErrandOverlap.mockResolvedValueOnce({ result: { overlaps: [overlap] }, warnings: [], reachable: true });
+    const options = { target: [target], json: true };
+
+    await withoutInRepoStore(async () => {
+      await handleErrandCheck(options);
+      const unavailable = JSON.parse(mockStdoutWrite.mock.calls.map(([chunk]) => String(chunk)).join(""));
+      expect(unavailable).toMatchObject({ state: "unavailable", reason: "identity-unavailable",
+        detail: expect.stringContaining("git config arc.identity") });
+      expect(unavailable).not.toHaveProperty("overlaps");
+      expect(mockRunStoreErrandOverlap).not.toHaveBeenCalled();
+
+      mockStdoutWrite.mockClear();
+      await handleErrandCheck(options);
+      expect(mockRunStoreErrandOverlap).toHaveBeenCalledWith(expect.objectContaining({
+        identity: "andrew", targetPaths: [target],
+      }));
+      expect(JSON.parse(mockStdoutWrite.mock.calls.map(([chunk]) => String(chunk)).join("")))
+        .toMatchObject({ reachable: true, overlaps: [overlap] });
+    });
+    expect(process.exitCode).toBeUndefined();
   });
 
   it("resolves the first execute-bound capture without opening it", async () => {

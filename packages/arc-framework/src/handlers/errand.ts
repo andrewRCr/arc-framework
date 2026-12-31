@@ -114,7 +114,6 @@ import {
   type ErrandErrorCode,
   type ErrandErrorStage,
 } from "../lib/errand/result-common.js";
-import { resolveOriginatingMetaPath } from "../lib/release/wu-resolution.js";
 import { resolveArcRoot } from "../lib/paths.js";
 import { PrioritySchema, SlugSchema, WorkClassSchema } from "../lib/kernel/index.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
@@ -373,10 +372,15 @@ export async function handleErrandCheck(
   const store = openDefaultStore(cwd, exec);
   if (store.capabilities.stateOffBranch) {
     if (identity === null) {
-      emitErrandCheckResult({ overlaps: [], notes: ["No identity resolved; configure arc.identity, then rerun the overlap check."] }, [], true, opts.json === true);
+      const detail = "No ARC identity resolved. Set it with git config arc.identity <slug>, then rerun the overlap check.";
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify({ state: "unavailable", reason: "identity-unavailable", detail })}\n`);
+      } else {
+        p.log.warn(detail);
+      }
       return;
     }
-    const checked = await runStoreErrandOverlap({ store, cwd, exec, identity, teamMode: settings["team.mode"] === "true", baseBranch, targetPaths });
+    const checked = await runStoreErrandOverlap({ store, cwd, exec, identity, baseBranch, targetPaths });
     emitErrandCheckResult(checked.result, checked.warnings, checked.reachable, opts.json === true);
     return;
   }
@@ -394,7 +398,7 @@ export async function handleErrandCheck(
     exec,
     cwd,
     identity,
-    teamMode: settings["team.mode"] === "true",
+    teamMode: false,
     localOnly: false,
     expandLiveOnly: true,
     baseBranch,
@@ -408,7 +412,7 @@ export async function handleErrandCheck(
     targetPaths,
     baseBranch: baseRef,
     originatingWorktreePath: await currentWorktreePath(cwd, exec),
-    originatingMetaPath: await resolveOriginatingMetaPath(cwd),
+    originatingErrandOnly: true,
     snapshot,
   });
 
