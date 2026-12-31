@@ -23,9 +23,8 @@ answers for each state D2.3 names.
   suite shows it.
 
 - _Context:_ The three record kinds are registered on `main`, and four of the archive reads in the spec's §
-  Prerequisites are narrowed there. The two saved-state reads (`captureRefViewState`) are narrowed after
-  `shared-inbox-model` lands and do not hold this task. Nothing outside a test store writes a grant or a log before
-  Task 6.6.
+  Prerequisites are narrowed there. The two saved-state reads (`captureRefViewState`) are narrowed apart from this unit
+  and do not hold this task. Nothing outside a test store writes a grant or a log before Task 6.6.
 
     - `[ ]` **1.1.a Seed finished Errands and measure every command the rule names**
         - The fixture sits beside `createProjectionTimingTemplates` and archives one set of Errands and twice as many,
@@ -44,9 +43,9 @@ answers for each state D2.3 names.
           Each of them first runs a command of its own, since a refresh passes over a checkout that has no saved state
           yet (`leftToOwnCommand`), and the test checks that each was refreshed.
         - Count the Git processes ARC starts, which `measureStoreCli` reports without the ones Git starts itself, and
-          the objects and bytes read, which no channel in `lib/store/diagnostics.ts` reports today. The new channel
-          names each object, so the test also shows that none is a finished Errand's grant or log, apart from what the
-          two saved-state reads load.
+          the objects and bytes read. `objectReadChannel` (`lib/store/diagnostics.ts`) reports today only how many
+          objects a batch read. It gains each object's name and size, so the test also shows that none is a finished
+          Errand's grant or log, apart from what the two saved-state reads load.
 
     - `[ ]` **1.1.b Remove whatever grows with finished Errands**
         - Each growth past two names and two format entries for one Errand is removed in this task, except in the two
@@ -252,7 +251,8 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
     - `set task` ends the grant under any protection, ceiling or setting. From a clone the grant does not name it writes
       the end to the log alone.
     - Resuming a left Errand writes the new clone into the grant in the resume's own batch. `transitionStoreErrand`
-      passes `companionWrites: []` on a resume today, and gains two writes, the grant and its log entry.
+      gives a resume no other write today, neither one passed to it nor one planned inside it (`transitionStorage`). It
+      gains two, the grant and its log entry.
     - Moving a run that was not left is a raise asked for as a move, in the clone that takes it over. Its confirmation
       names both clones.
     - `arc errand open` re-enters the Errand there first. It looks only for a local branch, and otherwise starts a new
@@ -553,7 +553,9 @@ stops and goes on again after a review with findings, a suspension and a compact
     - The end and the close entry join the batch that retires the claim (`transitionStoreErrand`), for a merge
       (`closeMergedGeneration`), a close and an abandon. A start that rolls back retires its claim through
       `transformStoreErrand`, which Task 5.2.c covers. A full close passes no other record to that batch today
-      (`closeFullProtectionErrand`), and an abandon already does.
+      (`closeFullProtectionErrand`). An abandon plans the entry's return inside the transition
+      (`planHandlerErrandReturn`), and writes planned there replace any passed beside them (`writeTransformAttempt`),
+      so these two join that plan.
     - The close entry names what landed, or the proof that nothing changed (`closeOrdinaryErrand`). What landed is the
       change request, the head and the merge commit the host reports. An Errand with no grant gets a close entry too
       where its log holds a merge word.
@@ -641,9 +643,12 @@ edited after its approval starts with no grant and one question.
   changed.
 
     - `[ ]` **5.2.a Move the grant in the start's own batch**
-        - `prepareErrandAdoption` reads the entry grant with the entry. The claim ID is drawn later, inside the open
-          (`mintClaimId` in `lib/errand/open.ts`), so the grant's write is completed there and joins the same batch. It
-          names no starting commit, since the branch does not exist yet and the base may still be updated.
+        - `readErrandStartRecords` reads the entry grant with the entry and the queue. `planErrandCapture` plans its
+          removal and the Errand's grant inside the claim's own write. It runs up to three times (`DECISION_ATTEMPTS`),
+          each time against the grant's version from the first read, as it does for the entry.
+        - The claim ID is drawn inside the open (`mintClaimId` in `lib/errand/open.ts`), and the plan is not given it
+          today (`planCompanions`), so the open hands it over there. The grant names no starting commit, since the
+          branch does not exist yet and the base may still be updated.
         - The grant also records the version of the description the start writes. `entryForDestination` changes the
           entry's text and section, and so its `entryVersion`, on the way there. Later reads compare with the recorded
           version, and the approved text is kept apart.
@@ -651,8 +656,9 @@ edited after its approval starts with no grant and one question.
             - a matching start writes the Errand's grant with the new claim and this clone, and removes the entry grant
             - the concern is the entry's approved text, whatever intent the session passed
             - a changed pass ceiling does not stop the match
-            - an approval withdrawn, replaced or put in conflict between the read and the claim refuses the whole open
-            - the same start run again resumes the Errand with its grant
+            - an approval withdrawn, replaced or put in conflict between the read and the claim refuses the whole open,
+              and another entry added to the inbox in that moment does not
+            - a start that named the entry with no version, run again, resumes the Errand with its grant
             - the first read after a start finds nothing changed, and one after a later edit or a linked entry finds the
               concern changed
 
@@ -665,8 +671,9 @@ edited after its approval starts with no grant and one question.
             - an Errand opened with no entry takes its grant once it is open
 
     - `[ ]` **5.2.c End the grant when a start rolls back**
-        - `rollbackCompanionWrites` returns the entry with no grant, and the log closes as an abandon's does. An open
-          that keeps its claim keeps its grant.
+        - `rollbackOpenClaim` retires the claim and returns the entry in one write. The entry goes back with no grant,
+          and the log closes as an abandon's does. An open that keeps its claim keeps its grant, as where the entry
+          could not go back (`return-refused`).
 
     - `[ ]` **5.2.d Raise an overlap found at the launch before anything is built**
         - For every start, `arc errand check` runs before the open, on the paths the session means to touch. Where the
@@ -680,18 +687,23 @@ edited after its approval starts with no grant and one question.
 
     - `selectQueueExecutionOffer` says whether a matching grant holds for the entry it offers. `arc errand close` and
       `arc errand next` both carry it, since the merge command closes the Errand and offers nothing.
-    - Where it holds, the continuation is the open, which reads the queue again and starts the entry only if it is still
-      the one offered.
-    - The continuation marks that open as the answer to the offer, so the open can tell it from a start the person
-      named, which goes ahead as today. The session supplies the Errand's slug and asks nothing for it.
-    - An open that already started its entry resumes that Errand before the offer is checked (`readAdoptedCapture`),
-      since the start took the entry off the queue.
+    - Where it holds, the continuation is the open that an accepted offer makes today (`--expected-version`,
+      `--from-offer`), which already refuses once the queue offers another entry or the entry has changed.
+    - The continuation also marks that open as one nobody was asked about, so it needs the matching grant. An offer the
+      person accepted opens without one and says why (Task 5.2.b). The session supplies the Errand's slug and asks
+      nothing for it.
+    - That open, run again, first looks for the open Errand of its slug whose grant came from this entry, and resumes
+      it. Today the offer is checked first (`readErrandStartRecords`), and a start that names a version never resumes
+      (`prepareFullErrandStart`). So it would be refused with the next entry as the offer, and the Errand it opened
+      would be left idle.
     - Build `test-first` (one behavior at a time):
         - an approved next entry after a close and after a merge
-        - the same automatic start run again resumes the Errand it started
-        - a queue reordered, or the entry edited and not approved again, between the offer and the start changes nothing
-          and returns the new offer, while an entry the person names then starts as today
-        - an entry edited and approved again between the offer and the start starts on the newer approval
+        - the same automatic start run again resumes the Errand it started, also where the next entry in the queue is
+          approved too
+        - a queue reordered, or the entry edited and not approved again, between the offer and the start changes
+          nothing, and the offer read next shows what changed, while an entry the person names then starts as today
+        - an entry edited and approved again between the offer and the start is offered again and starts on the newer
+          approval, with no ask
         - a slug that is already taken is refused, and the start goes ahead under another with no ask
         - an entry that changed since its approval is offered with the change and a new confirmation in one question
         - an entry with no grant is offered as today, and one passed over is reported with its reason
@@ -798,8 +810,8 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
 
     - `DEV-RULES.ARC` takes D1.6's text and D4.2's changes by section, and every link to the old section follows.
       `AGENT-BRIEF.ARC` takes its three new terms and the corrected "Interlock" entry.
-    - `DEV-RULES.ARC` was 38,029 bytes at right-sizing's branch against a limit of 39,000 (`read-budget.json`), so text
-      it gains is mostly paid for by text it loses.
+    - `DEV-RULES.ARC` is 38,285 bytes on `main` against a limit of 39,000 (`read-budget.json`), so text it gains is
+      mostly paid for by text it loses.
     - The sentence on a merge given ahead joins only where that step has shipped.
 
 ### `[ ]` **6.2 Bring the Errand and review workflows under the boundary — D3.2, D3.3, D3.8, D3.9, D4.2**
@@ -807,8 +819,8 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
 - _Goal:_ A session carries a granted Errand from start to close by following typed results, with no condition about
   levels in the text it reads.
 
-- _Note:_ `run-errand` was 38,811 bytes and `code-review` 38,999 at right-sizing's branch, against 39,000. Each gains
-  text only as it loses as much. The limit is not raised.
+- _Note:_ `run-errand` is 38,971 bytes and `code-review` 38,999 on `main`, against 39,000. Each gains text only as it
+  loses as much. The limit is not raised.
 
     - `[ ]` **6.2.a `run-errand`**
         - The offer of a run with its plan, the three boundaries, the start with a grant, the record read before a
@@ -818,8 +830,10 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
           request included. A push that a setting holds is an ask, logged with `note` and then its answer.
         - On a granted run a concern found along the way is logged with its proposed route, and the run goes on. One
           that cannot wait breaks out, and so does a finding that the Errand itself needs a written design.
-        - `arc errand check` before the open is stated once, for every start the text names: the launch, the next Errand
-          at a close, and a blocking Errand after a leave.
+        - `arc errand check` before the open is stated once, for every start the text names: the launch, the next
+          Errand at a close, and a blocking Errand after a leave. So is the check of the entry against the code, which
+          comes before a start nobody was asked about too. An entry already resolved opens no Errand and asks to be
+          removed.
         - The report at a close names the level in its header and shows the text that the closing command gives for the
           person.
 
@@ -828,9 +842,10 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
           is owed and are logged with their answers.
         - The commit and the push of approved fixes follow Task 2.1's rule too, whatever their report named.
 
-    - `[ ]` **6.2.c `drain-inbox`, `init-design-unit`, `session-recover` and `session-handoff`**
-        - The offer to approve queued entries, which leaves out and names each whose approach still needs settling, one
-          queued earlier included; what a promotion's ask carries; and that a recovery stop holds under every grant.
+    - `[ ]` **6.2.c `drain-inbox`, `choose-errands`, `init-design-unit`, `session-recover` and `session-handoff`**
+        - The offer to approve queued entries, in both workflows that set the queue, which leaves out and names each
+          whose approach still needs settling, one queued earlier included; what a promotion's ask carries; and that a
+          recovery stop holds under every grant.
         - The session that stopped logs a recovery stop as it logs any other ask: the stop before the person sees it,
           and the answer before anything goes on, there or in a fresh session. Where it cannot write the stop, it tells
           the person so, and that a merge given ahead still stands.
