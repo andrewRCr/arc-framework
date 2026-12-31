@@ -222,12 +222,15 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
   puts several entries in its place. Anyone may do so in the project inbox, each person in their own inbox, and only the
   owner in a design unit's list.
 - **Folding:** the entry moves first, so that nobody can start it as an Errand while its text is worked in. Move it to
-  the design unit's list, where the unit's owner folds it, or the drain folds its trivially additive note. Work its text
-  into the draft, spec or task list, save, and only then remove it from that list as `folded`. Copy nothing from an
-  entry whose move is refused: someone changed or started it, or it is queued. If the removal finds the entry gone, its
-  text may now be in two places: name both, or say that the second is not known, and ask which one keeps it. Where the
-  save refuses because the draft is another person's, leave the entry on their unit's list for them to fold, and say so.
-  A concern in the session's own design unit that was never captured has no entry to move.
+  the design unit's list, where the unit's owner folds it, or the drain folds its trivially additive note. List it again
+  there, since a move gives an entry a new version. Work its text into the draft, spec or task list and save. A save can
+  succeed and still leave an edit unstored, so confirm that `arc status --json` shows a ready projection with no `files`
+  or `copies` entries for that record, and that the record holds the text with no unresolved ARC conflict block. Only
+  then remove the entry from that list as `folded`. Copy nothing from an entry whose move is refused: someone changed or
+  started it, or it is queued. If the removal finds the entry gone, its text may now be in two places: name both, or say
+  that the second is not known, and ask which one keeps it. Where the save refuses because the draft is another
+  person's, leave the entry on their unit's list for them to fold, and say so. A concern in the session's own design
+  unit that was never captured has no entry to move.
 - **Queued entries:** `entry-queued` refuses to move or remove a personal entry that waits in its person's Errand queue,
   and listing the entry again changes nothing. Ask that person: leave it queued and pause this pass, or take it off with
   `arc errand queue set`, as [drain-inbox § 6][drain-queue] shows, and then read the entry again.
@@ -279,8 +282,11 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
   `arc route <id> --from <list> --expected-version <version> --to personal --section <"Work Unit" | Errand>`. The same
   move, to `Work Unit`, takes back an inbound entry whose home is undecided again. A personal entry that names a design
   unit it no longer belongs to also drops the name, with `arc entry edit` and `--clear WU_Target`. `fold` into the
-  session's own design unit and an `errand` run now execute directly. Every new capture gets the full gate at the drain;
-  pre-routed values are first candidates, and disagreements enter its routing plan.
+  session's own design unit and an `errand` run now execute directly. An Errand starts from an entry only while an inbox
+  holds it, so one to run now from a design unit's list moves first: to the project inbox, as one approved for later
+  does, or to the personal inbox's `Errand` section under `pm.mode: external`. List it there, and start it through
+  [run-errand][run-errand] at the ID and version listed. Every new capture gets the full gate at the drain; pre-routed
+  values are first candidates, and disagreements enter its routing plan.
 - **Cascade vehicles:** `hold <other>` and `new-stub` are pre-routed captures.
 - **Minted design:** carry slug, commitment, priority, Class, and origin through
   `arc stub <name> --commitment ... --priority ... --class ... --origin ...`; dependencies have no CLI option and

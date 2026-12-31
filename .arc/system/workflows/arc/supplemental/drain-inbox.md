@@ -155,10 +155,10 @@ person answered about back to them.
   own ID and version.
 - **A new design unit** is created first with `arc stub`, as the method's binding says, and takes its entries by moves
   marked `decided`. It stays even when none arrives.
-- **A fold** moves the entry to the unit's list first. Then work its text into the draft, run `arc check increment`,
-  save with `arc save`, and confirm that `arc status --json` shows a ready projection with no `files` or `copies` for
-  that record, and that the draft holds the text with no unresolved ARC conflict block. Only then remove the entry from
-  the unit's list as `folded`.
+- **A fold** moves the entry to the unit's list first. List it again there, since a move gives an entry a new version.
+  Then work its text into the draft, run `arc check increment`, save with `arc save`, and confirm that
+  `arc status --json` shows a ready projection with no `files` or `copies` for that record, and that the draft holds the
+  text with no unresolved ARC conflict block. Only then remove the entry from the unit's list as `folded`.
 - **A merge** edits the entry that stays first, with the text of both (`text`). Then remove the other as `folded`, with
   `kept` as the one that stays and `keptVersion` as the version the edit returned. If the edit is refused, remove
   nothing. An entry of the project inbox or a unit's list cannot go in favor of a personal one: move that one first.

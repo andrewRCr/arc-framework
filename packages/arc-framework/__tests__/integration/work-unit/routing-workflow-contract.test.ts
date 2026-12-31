@@ -213,9 +213,29 @@ describe("routing workflow contract", () => {
 
   it("keeps a refused fold from copying text and reports a missing source after a saved fold", async () => {
     const fold = section(await shipped(method), "- **Folding:**", "- **Removal:**");
-    expect(fold).toMatch(softWrappedProse("Work its text into the draft, spec or task list, save, and only then remove it from that list as `folded`."));
+    const steps = ["List it again there", "Work its text into the draft, spec or task list and save.", "`arc status --json`",
+      "Only then remove the entry from that list as `folded`."].map(step => fold.replace(/\s+/gu, " ").indexOf(step));
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(fold).toMatch(softWrappedProse("ready projection with no `files` or `copies` entries for that record, and that the record holds the text with no unresolved ARC conflict block"));
     expect(fold).toMatch(softWrappedProse("Copy nothing from an entry whose move is refused: someone changed or started it, or it is queued."));
     expect(fold).toMatch(softWrappedProse("name both, or say that the second is not known, and ask which one keeps it."));
+  });
+
+  it("lists an entry again after each move into a unit's list, before the pass uses its version", async () => {
+    for (const path of ["create-spec.md", "design-unit-lifecycle/activate-design-unit.md",
+      "design-unit-lifecycle/verify-design-unit.md", "supplemental/drain-inbox.md"]) {
+      const workflow = await shipped(`system/workflows/arc/${path}`);
+      const again = indexOfSoftWrappedProse(workflow, "since a move gives an entry a new version");
+      expect(again, path).toBeGreaterThan(-1);
+      expect(workflow.indexOf("remove", again), path).toBeGreaterThan(again);
+    }
+  });
+
+  it("starts an Errand from a unit's entry only after the entry moves to an inbox", async () => {
+    const vehicles = section(await shipped(method), "- **Capture vehicles:**", "- **Cascade vehicles:**");
+    expect(vehicles).toMatch(softWrappedProse("one to run now from a design unit's list moves first: to the project inbox, as one approved for later does, or to the personal inbox's `Errand` section under `pm.mode: external`."));
+    expect(vehicles).toMatch(softWrappedProse("start it through [run-errand][run-errand] at the ID and version listed"));
   });
 
   it("treats a removal that was refused as pending and checks it against the work already saved", async () => {
