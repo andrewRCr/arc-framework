@@ -640,17 +640,15 @@ the third. A run over this repository's own order then leaves nothing in it that
   everything else.
 
     - `[ ]` **6.1.a The step**
-        - `drain-inbox.md` gains it after the review of the project inbox, for the project's document and the person's
-          own, and skips one that does not exist or holds no item. It makes each edit that `arc direction check`
-          returns, then runs `arc direction tidy`, then puts the flags that are left in one ask with a recommendation
-          for each.
-        - It asks whether the order still holds when `arc direction --json` says it is due, and confirms with the
-          version it showed. When that refuses, it shows the order again.
-        - The workflow's own opening, the skill's and the close's report say what the step adds.
+        - `drain-inbox.md` § 6 repairs names in both documents, runs `arc direction tidy` once for both, and puts every
+          flag that is left in one ask with the orders that are due. Its closing sections are § 7 and § 8 now.
+        - An order that still holds is confirmed before any other answer is carried out, since each other change gives the
+          document a new version.
+        - Edits go in one request for each document, so nothing of a person's own order stands in one about the project's.
 
     - `[ ]` **6.1.b The step, run**
-        - The test that runs the workflow's requests against the CLI (`inbox-workflow-requests.e2e.test.ts`) covers each
-          command and request the step shows, a refused confirmation and the one that follows it among them.
+        - `inbox-workflow-requests.e2e.test.ts` runs every command and request of the step for both documents, with a refused
+          confirmation and the one that follows it.
 
 ### `[x]` **6.2 The shipped text that says where an order lives — D7.3**
 
