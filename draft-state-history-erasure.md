@@ -1,8 +1,8 @@
 # Draft: State-History Erasure
 
 - **Origin:** [internal]. Split from capture `500576ea` when `saved-file-removal` was created (2026-12-31).
-- **Purpose:** Let a project erase text from the history of ARC's store, where replacing an exposed secret does not solve
-  the problem.
+- **Purpose:** Let a project erase text from the history of ARC's store, where replacing an exposed secret does not
+  solve the problem.
 - **Provisional:** a direction only. Promote it when someone needs content gone for such a reason.
 
 ---
