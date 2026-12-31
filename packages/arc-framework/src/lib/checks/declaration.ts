@@ -15,7 +15,7 @@ const SharedFields = {
   environment_inputs: EnvironmentInputsSchema.default({}),
 };
 /** whether a check, as one side declares it, can judge a combined result that only a private index holds */
-export function canSettleOverlap(check: { reads_index: boolean; gate?: string; mode: string; fixes: boolean; ci_only: boolean;
+function canSettleOverlap(check: { reads_index: boolean; gate?: string; mode: string; fixes: boolean; ci_only: boolean;
   environment_inputs: object }): boolean {
   return check.reads_index && check.gate !== undefined && check.mode === "project" && !check.fixes && !check.ci_only
     && Object.keys(check.environment_inputs).length === 0;

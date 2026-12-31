@@ -111,15 +111,31 @@ describe("a file both sides changed, with a check that vouches for it", () => {
   });
 
   it.each([
-    ["only the branch's declaration names it", { base: declaration(false),
-      branch: { ...branchChange, [DECLARATION]: declaration(true) }, main: mainChange }, [SHARED]],
     ["the two sides run the check with different commands", {
-      branch: { ...branchChange, [DECLARATION]: declaration(true, "[node, other.mjs]") }, main: mainChange }, [SHARED]],
+      branch: { ...branchChange, [DECLARATION]: declaration(true, "[node, other.mjs]") } }],
     ["the branch's check reads its checkout", {
-      branch: { ...branchChange, [DECLARATION]: declaration(false).replace("reads_index: true", "reads_index: false") }, main: mainChange }, [SHARED]],
-    ["the branch's check fixes files", {
-      branch: { ...branchChange, [DECLARATION]: `${declaration(false)}    fixes: true\n` }, main: mainChange }, [SHARED]],
+      branch: { ...branchChange, [DECLARATION]: declaration(false).replace("reads_index: true", "reads_index: false") } }],
+    ["the branch's check fixes files", { branch: { ...branchChange, [DECLARATION]: `${declaration(false)}    fixes: true\n` } }],
+    ["the branch's check does not vouch for it yet", { base: declaration(false), branch: branchChange,
+      main: { ...mainChange, [DECLARATION]: declaration(true) } }],
     ["the branch lacks one of two checks that vouch for it", { base: besidePassing("last"),
+      branch: { ...branchChange, [DECLARATION]: declaration(true) } }],
+  ])("still counts, without running the check, when %s", async (_case, sides) => {
+    const { branch, compare } = await diverge({ main: mainChange, ...sides });
+    expect(await compare()).toMatchObject({ movement: "overlapping", overlap: { substantivePaths: [SHARED],
+      unsettledDetail: expect.stringMatching(/^This branch does not declare (sums|passes) as its base does\./u) } });
+    await expect(readFile(join(branch, ".git", "check-runs"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("still counts while an uncommitted change could alter what the check runs", async () => {
+    const { branch, compare } = await diverge({ branch: { [SHARED]: sums("one", "gamma") }, main: mainChange });
+    await writeFile(join(branch, "check-sums.mjs"), "process.exit(0);\n");
+    expect(await compare()).toMatchObject({ movement: "overlapping",
+      overlap: { unsettledDetail: expect.stringContaining("The checkout has uncommitted changes") } });
+  });
+
+  it.each([
+    ["only the branch's declaration names it", { base: declaration(false),
       branch: { ...branchChange, [DECLARATION]: declaration(true) }, main: mainChange }, [SHARED]],
     ["both sides also changed a file no check vouches for", { branch: { ...branchChange, "docs/b": "beta\nbranch\n" },
       main: { ...mainChange, "docs/b": "main\nbeta\n" } }, ["docs/b", SHARED]],

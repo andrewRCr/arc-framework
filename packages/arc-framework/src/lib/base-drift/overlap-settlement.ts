@@ -2,7 +2,7 @@
 
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { canSettleOverlap, CheckDeclarationSchema, type CheckDeclaration } from "../checks/declaration.js";
+import { CheckDeclarationSchema, type CheckDeclaration } from "../checks/declaration.js";
 import { displayLine, RUNNER_TEXT_LIMIT } from "../checks/display-text.js";
 import { createCheckIndexView } from "../checks/index-view.js";
 import { runCheckProcess } from "../checks/process.js";
@@ -37,17 +37,18 @@ function unsettled(detail: string): OverlapSettlement {
 }
 
 async function settle(exec: GitExec, { baseOid, headOid, paths }: Parameters<OverlapSettler>[0]): Promise<OverlapSettlement> {
-  // the base decides which files count, so a branch cannot widen what its own merge accepts. the branch must already
-  // declare the same command, so that a fetch alone never brings a new one to run, and on terms that let it judge an
-  // index, since its code comes from the branch
+  // the base decides which files count, so a branch cannot widen what its own merge accepts
   const [base, head] = await Promise.all([baseOid, headOid].map((revision) => readDeclaredChecks(exec, revision)));
   const vouching = Object.entries(base ?? {}).filter(([, check]) => check.settles_overlap?.some((path) => paths.includes(path)));
-  const runnable = vouching.every(([id, check]) => {
-    const own = head?.[id];
-    return own !== undefined && canSettleOverlap(own) && isDeepStrictEqual(invocation(check), invocation(own));
-  });
   const settled = paths.flatMap((path) => vouching.filter(([, check]) => check.settles_overlap?.includes(path)).map(([check]) => ({ path, check })));
-  if (!runnable || !paths.every((path) => settled.some((entry) => entry.path === path))) return { status: "not-covered" };
+  if (!paths.every((path) => settled.some((entry) => entry.path === path))) return { status: "not-covered" };
+  // the check's code comes from the checkout, so it can speak for the base's only where the branch declares it alike,
+  // files included, and nothing uncommitted changes what runs
+  const differing = vouching.filter(([id, check]) => !isDeepStrictEqual(check, head?.[id])).map(([id]) => id);
+  if (differing.length > 0) return unsettled(`This branch does not declare ${differing.join(", ")} as its base does. Taking in the base makes them alike`);
+  if ((await exec("git", ["status", "--porcelain", "--untracked-files=no"])).stdout !== "") {
+    return unsettled("The checkout has uncommitted changes, so its checks may not be the committed ones. Commit or stash them, then retry");
+  }
 
   const root = (await exec("git", ["rev-parse", "--show-toplevel"])).stdout.trim();
   const combined = await readMergeTreeComposition({ exec: createExecaRawGitExec(root), left: baseOid, right: headOid });
@@ -77,8 +78,4 @@ async function readDeclaredChecks(exec: GitExec, revision: string): Promise<Decl
   if (content === undefined) return undefined;
   const parsed = parseTypedProjectFile(content, "check-declaration", CheckDeclarationSchema);
   return parsed.status === "valid" ? parsed.value.checks : undefined;
-}
-
-function invocation({ command, root, shell }: DeclaredChecks[string]) {
-  return { command, root, shell };
 }
