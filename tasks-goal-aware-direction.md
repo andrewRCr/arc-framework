@@ -291,13 +291,12 @@ shows every entry with its state, label and flags, and a session started on a na
 - _Goal:_ A person or a session reads the full order in one command, with the IDs and versions that every later change
   takes.
 
-    - `arc direction` prints every item as the block does and cuts nothing. It adds the document's version and each
-      item's ID and version. An unsettled conflict shows the order as it reads, with a line that names the command that
-      settles it.
-    - `--json` returns the block's `direction`, and whether the order is due to be confirmed and why: 30 days or more
-      since the date, `unconfirmed`, or no date.
-    - The command, its help, its schema and its place in the command inventory are registered as `arc entry` is, with
-      every result and refusal in `--json`.
+    - `arc direction` is built from `readDirectionResult` in `lib/direction/result.ts`. A document that can't be read is
+      a refusal with exit code 1, and one that nobody has written is no error.
+    - `judgeConfirmation` says whether the order is due to be confirmed. An absent order never is, nor one dated in the
+      future. The text says when the order was confirmed, and `--json` alone says whether it is due.
+    - Flags name `arc direction check` and `arc direction tidy`, which later tasks register. Until then
+      `command-surface-documentation.test.ts` lists both as awaited.
 
 ### `[ ]` **3.5 Say what the records show about a name — D5.6, D7.2**
 
