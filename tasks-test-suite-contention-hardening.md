@@ -933,7 +933,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   success run's reading rules, the table's success-run setting, which the first derivation sets, and the point at which
   the known-failures check starts counting time limits.
 
-### `[ ]` **6.6 Read a dispatch's near-limit list and the script's lists** — validate exit criterion at segment scope
+### `[x]` **6.6 Read a dispatch's near-limit list and the script's lists** — validate exit criterion at segment scope
 
 - _Goal:_ A nightly-shaped run at the head publishes its near-limit cases, and the script run over it prints every list.
 
