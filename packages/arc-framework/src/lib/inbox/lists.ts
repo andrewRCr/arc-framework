@@ -46,8 +46,16 @@ export async function resolveEntryList(selector: string, context: InboxContext):
  */
 export async function resolveWorkItemList(selector: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
   const primary = await findPrimary(selector, context);
-  if (primary.status === "refused") return primary;
-  const value = primary.result;
+  return primary.status === "refused" ? primary : readPrimaryList(selector, primary.result, context);
+}
+
+/** read the list that a work item's primary record owns, for a caller that has found the record
+ * @param selector - the name or UID it was found by
+ * @param value - the record
+ * @param context - store and current identity
+ * @returns its inbound list or Errand description, with the record as lifecycle evidence
+ */
+export async function readPrimaryList(selector: string, value: StoreRecord, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
   if (value.reference.kind === "cohort/document") return failure("record-malformed",
     `\`${selector}\` resolves to a cohort rather than a work item.`,
     "Use the cohort's own commands, or name a work item.");
@@ -123,7 +131,11 @@ async function primaryByUid(uid: string, context: InboxContext): Promise<InboxOu
   return retiredDestination(normalized, absent.refusal, context);
 }
 
-function decodeErrand(record: StoreRecord): { owner?: string; state: string } | null {
+/** read an Errand's identity record
+ * @param record - the Errand's primary record
+ * @returns its fields, or null when they cannot be read or belong to another kind of work
+ */
+export function decodeErrand(record: StoreRecord): { owner?: string; state: string } | null {
   try {
     const parsed = TransientIdentityRecordSchema.safeParse(JSON.parse(record.content));
     return parsed.success && parsed.data.kind === "errand" && parsed.data.purpose === "errand" ? parsed.data : null;

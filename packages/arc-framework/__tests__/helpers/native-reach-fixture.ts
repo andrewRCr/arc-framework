@@ -25,7 +25,7 @@ export default observeNativeShards({ test: { watch: false, maxWorkers: 1, projec
 import { runReachSuites } from "./src/lib/reach-check.ts";
 try {
   await runReachSuites({ checkoutRoot: ${JSON.stringify(fixture.root)}, packageRoot: process.cwd(),
-    declaration: { name: "fixture suites" }, arguments: process.argv.slice(2), env: process.env },
+    declaration: { name: "fixture suites", tier: "store" }, arguments: process.argv.slice(2), env: process.env },
     ${JSON.stringify(selectedNames)}.map(name => "packages/arc-framework/tests/" + name + ".test.mjs"));
 } catch (error) { console.error(error); process.exitCode = 1; }
 `);

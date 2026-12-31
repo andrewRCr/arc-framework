@@ -237,7 +237,7 @@ async function recordLocalReview(root: string, status: "complete" | "failed" = "
     readText: async () => JSON.stringify({
       schemaVersion: 1, operationId: prepared.payload.operationId,
       result: { status, result: status === "complete" ? "clean" : null, evaluatorIdentity: "fresh-subagent/independent-reviewer",
-        reviewRunId: "integration-run", applicabilityId: null, findings: [],
+        reviewRunId: `run-${prepared.payload.operationId}`, targetId: prepared.payload.target.targetId, applicabilityId: null, findings: [],
         ...(status === "complete" ? { disclosure: evaluatorDisclosure() } : {}) },
     }),
   });

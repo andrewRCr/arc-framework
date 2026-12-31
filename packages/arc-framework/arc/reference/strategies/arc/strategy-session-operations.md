@@ -761,11 +761,43 @@ accumulating into noise — the trigger is the commitment that keeps the file ac
 Capture Errand-class items in `## Errand` and spec-worthy concerns in `## Work Unit`. Accept captures at any time
 and drain them in the housekeep flow between design units.
 
+**The places.** Where an entry is says what has been decided about it:
+
+| Place                | Meaning                                              | Leaves by                                            |
+| -------------------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| Personal inbox       | Not decided yet                                      | Triage, or starting an Errand from it                |
+| Project inbox        | Worth doing; ready, or waiting on something it names | Starting an Errand, joining a design unit, declining |
+| Errand queue         | Chosen to run next, by one person                    | Starting the Errand, or taking it off                |
+| Errand               | Started; the only claim on the entry                 | Closing or abandoning                                |
+| A design unit's list | Part of that unit's design or work                   | Its owner folding, routing or declining it           |
+
+- **Triage** gives each entry of a personal inbox its place. One that its person cannot decide yet stays, with no flag,
+  and comes up at the next triage. **Review** asks about a project inbox entry that nobody has answered about for
+  `inbox.review_after_days`. Housekeeping does both.
+- **The project inbox takes only work that can run as an Errand.** An entry that needs a written design goes to the
+  design unit it shapes, or becomes a new one.
+- **An entry is ready** when it waits for nothing, or when everything its `_Waits on:_` line names in backticks is over.
+  One whose kind is `Decide` needs a decision first and is never ready.
+- **The queue claims nothing.** Another person can start an entry that is in your queue.
+- **An entry keeps its ID in every place,** so cite it by its ID and not by the inbox it is in.
+- **Before someone leaves a project,** they run housekeeping. Only they can triage their personal inbox.
+
+**Labels.** An entry on its way to the project inbox gets a `_Kind:_` (`Fix`, `Improve`, `Find out` or `Decide`), an
+`_Area:_` from the project's `inbox.areas`, a `_Waits on:_` line only while it waits, and an opening sentence: one that
+says what goes wrong and for whom, as the first paragraph after the fields. Commands write `_Captured by:_`, and
+`_Reviewed:_` when a person has answered about the entry. `arc route --to project --template` prints the form.
+
+- **In a wait, put backticks only around what ARC can check:** a date, an entry's ID, or the name of a design unit, a
+  cohort or an Errand. A name in backticks that matches nothing open counts as over, so `` `approval` `` would make the
+  entry ready. In plain words it makes the entry one to look at.
+- **An area that is not on the project's list** is accepted with a warning. With no list, nothing warns.
+- **A kind that is not one of the four** is accepted without a warning. Only `Decide`, spelled exactly so, keeps an
+  entry from being ready.
+
 **Section structure.**
 
-- **`## Errand`** — errand-class entries (H3 + checkbox + bold title + italic-descriptor sub-bullets).
-  No `WU_Target`. May carry an optional `_Remind:_` descriptor (see **Reminder flag** below), or — when
-  retained at a drain — a `_Hold:_` descriptor (see **Retain flag** below).
+- **`## Errand`** — errand-class entries (H3 + checkbox + bold title + italic-descriptor sub-bullets). No `WU_Target`.
+  May carry an optional `_Remind:_` descriptor (see **Reminder flag** below).
 - **`## Work Unit`** — spec-worthy entries that need draft-doc / PRD treatment before scheduling. Each
   carries a top-level ``- _WU_Target:_ `<value>` `` bullet (`<slug>`, `<slug> (planned|provisional)`, or `TBD`)
   naming a candidate for the drain's routing gate to check; an unindented target line that is not a list item names
@@ -787,36 +819,23 @@ personal-`INBOX.USER`-only — the shared `INBOX.PROJECT` permits the same field
 singular owner). How `arc-inbox` constructs the field and stamps the date lives with that skill; this surface documents
 the grammar and the behavior.
 
-**Retain flag.** The drain between design units normally clears every entry, but a developer may, per entry, **retain**
-a `## Errand` capture in place rather than route or flush it — to keep it in their own inbox, out of the shared queue,
-until vetted, or because they intend to execute it themselves soon. A retained entry is as visible as the rest of the
-personal inbox: once `arc sync` publishes it, anyone who can read the state remote can read it. Retention is **never the
-default and never agent-suggested** · `[invariant]`: it is an explicit per-entry choice at the drain's confirmation
-gate, set by a managed `_Hold:_` field (boolean, default `false`, value backtick-delimited and rendered only when
-`true`, the same render rule `_Remind:_` follows). It is set by the drain, not by `arc-inbox` at capture. A `_Hold:_`
-entry is **triaged, not un-triaged**: it is excluded from the `inboxState.housekeepNeeded` count — so session-init does
-not re-offer housekeep for a deliberately-kept capture — while the reminder sweep still surfaces it (the sweep reads
-`_Remind:_` _or_ `_Hold:_`), so a retained capture cannot rot. `_Remind:_` alone cannot serve this role: it means
-_nudge-until-drained_, the opposite of exempt-from-drain. Retaining re-stamps `_Created:_` to the retain date, so the
-never-same-day reminder floor applies from the retention. The drain therefore closes on **no un-triaged entries**, not
-necessarily an empty file.
+**Lifecycle.** Writes accepted any time (the live-capture role). The drain fires at the housekeep flow between design
+units, _not_ at the integration ceremony, and is complete when every entry has been asked about or placed, not when the
+file is empty. Where decided work goes depends on the PM mode:
 
-**Lifecycle.** Writes accepted any time (the live-capture role). The drain fires at the
-housekeep flow between design units — _not_ at the integration ceremony; destinations vary by PM mode:
-
-- **`pm.mode: arc-in-git`** — housekeep routes every capture through the drain's routing gate. Every
-  Errand-shaped item takes the homeless-atomic route — execution, shared `backlog/INBOX.PROJECT.md` deferral, or
-  explicit Owner retention — since none has a design-unit home. Concerns that need a design unit take the gate's
-  existing or new stub outcome; `WU_Target` remains a candidate, and there is no shared design-unit inbox. See
-  `strategy-planning-module.md` § Inbox Family and § Shared-Inbox Write Discipline for operational
-  details.
-- **`pm.mode: external`** — entries route to the external tracker per the project's integration
-  model. See `03_configure-external-integration.md` § Step 2: Set Up Capture Routing.
-- **`pm.mode: none`** — drain destination follows project convention (DEV-RULES.PROJECT may
-  codify a target, otherwise developer routes by judgment).
+- **`pm.mode: arc-in-git` or `none`** — an Errand-shaped entry worth doing goes to the project inbox. A concern that
+  needs a design unit goes to an existing one's list or a new stub; `WU_Target` is a candidate, and there is no shared
+  design-unit inbox. A session that has already decided with its person may add an entry to the project inbox directly.
+  See `strategy-planning-module.md` § Inbox Family for the entry's shape and the write rules.
+- **`pm.mode: external`** — decided work goes to the external tracker, by the project's integration model. See
+  `03_configure-external-integration.md` § Step 2: Set Up Capture Routing. After a change to this mode, entries already
+  in the project inbox stay usable until they are started, moved or declined, and nothing new joins them, except that an
+  abandoned Errand returns its entry to where it came from. Project entries already queued stay queued, and only
+  personal ones join.
 
 **Scope across work items.** The personal inbox persists across work items and branches until drained. `arc save`
-persists projection edits, and `arc sync` exchanges saved state for the current identity. See § Session State Portability.
+persists projection edits, and `arc sync` exchanges saved state for the current identity once this clone has an answer
+about publishing it. See § Session State Portability.
 
 ---
 
@@ -927,7 +946,9 @@ merge rules, write checks, and conflict remedies.
 Store exchange includes project records and the current identity's personal records and claims. Design-unit records
 include the meta, task list, specs, notes, and inbound list. `arc status --project` renders project status from the
 store. Personal records include the inbox, working memory, and saved scratch documents. Each checkout projects
-the records it is eligible to see.
+the records it is eligible to see. The identity's own records and claims publish once this clone has an answer for the
+state remote's address, as [State Storage][state-storage] describes. A handoff's sync can't ask, so its summary names
+the records it left out and the command that answers.
 
 The release-wrapper setup marker and audit log under `.arc/user/<identity>/.internal/` are machine-local.
 Follow the per-machine setup in the [Interlock Release Wrappers Strategy][interlock-release-wrappers].

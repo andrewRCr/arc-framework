@@ -41,11 +41,12 @@ async function openFixtureStore(root: string, identity: Slug, action: "seed" | "
  * @param root - The temporary repository's checkout.
  * @param identity - The ARC identity the writes run as.
  * @param records - The records to write, each absent unless it names the version it replaces.
+ * @param verb - The verb the write runs under, for a kind that only some verbs may write.
  * @returns Each record's reference and version, in the order given.
  */
-export async function seedStore(root: string, identity: Slug, records: readonly SeedRecord[]): Promise<SeededRecord[]> {
+export async function seedStore(root: string, identity: Slug, records: readonly SeedRecord[], verb: string = provenance.verb): Promise<SeededRecord[]> {
   const store = await openFixtureStore(root, identity, "seed");
-  const result = await store.batch({ provenance, writes: records.map((record) => ({ ...record, action: "put", expected: record.expected ?? null })) });
+  const result = await store.batch({ provenance: { ...provenance, verb }, writes: records.map((record) => ({ ...record, action: "put", expected: record.expected ?? null })) });
   if (result.status !== "ok") throw refused(result.refusal);
   return result.result.writes.map(({ reference, version }) => {
     if (version === undefined) throw new Error("A seeded record landed with no version.");

@@ -119,7 +119,8 @@ it("inspects stored work through each entry signal while preserving inspected st
     const output: unknown = JSON.parse(result.stdout);
     assertSessionInitAgenda(output);
     if (signals.includes("--errand")) expect(output.steps).toContainEqual(expect.objectContaining({
-      type: "fragment", args: { mode: "launch", fromInbox: "personal:5a5a5a5a", isolate: false },
+      type: "fragment", args: { mode: "launch", fromInbox: "personal:5a5a5a5a", isolate: false,
+        expectedVersion: expect.stringMatching(/^v1:[0-9a-f]{16}$/u), fromOffer: true },
     }));
     if (signals.includes("--plan")) expect(output.steps).toContainEqual(expect.objectContaining({
       type: "fragment", args: { stub: "passive-target", onGroomingBranch: false },

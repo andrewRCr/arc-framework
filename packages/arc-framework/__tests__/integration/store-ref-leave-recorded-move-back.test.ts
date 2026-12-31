@@ -1,4 +1,5 @@
 /** Ending a move back retains any forwarding root its earlier copy removed, and withdraws a record it landed. */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { chmod, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -63,6 +64,7 @@ it("withdraws a move back's landed forwarding record once its destination went, 
   expect((await source(["for-each-ref", "--format=%(refname)", "refs/arc/project/moved"])).stdout).toBe("");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
   expect(await readFile(h.config, "utf8")).toBe(pointer);
+  expect(await runStorePersonal(h.follower.ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
   for (const store of [h.store, h.follower.store]) {
     expect(success(await store.pull()).states).toEqual([]);
     expect(success(await store.push()).states).toEqual([]);

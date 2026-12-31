@@ -26,7 +26,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { launchSizing, localPrepareRequest } from "../helpers/review-protocol.js";
 import { additionalRead, approveScenarioFinding, approveScenarioFindings, approveScenarioFix, attestRead, installReviewScenarioHost, landOnBase,
-  moveReviewBase, prepareRead, readResult, revertAdoptedReview, stopReason, stopWithFix, watchCandidate, type OrderedInput } from "../helpers/review-closure-e2e.js";
+  moveReviewBase, prepareRead, readResult, revertAdoptedReview, saveDuringHostMerge, stopReason, stopWithFix, watchCandidate, type OrderedInput } from "../helpers/review-closure-e2e.js";
 import { seedCriteriaWalk, seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -291,6 +291,17 @@ it.each([
   const merged = readResult(await merge(f, handle), 0);
   expect(merged, JSON.stringify(merged)).toMatchObject({ state: "merged" });
   expect(await f.host.merges()).toHaveLength(1);
+}, testTimeout);
+
+it("reports the landing when another session saves during the merge", async () => {
+  const f = await singleton();
+  await startPublication(f, true);
+  const handle = await checkpointHandle(f);
+  const save = await saveDuringHostMerge(f.cwd, "test-user");
+  const merged = readResult(await f.cli(["integrate", "merge", slug, "--checkpoint", handle, "--json"], save.env), 0);
+  expect(merged, JSON.stringify(merged)).toMatchObject({ state: "merged", nextAction: "complete" });
+  expect(await f.host.merges()).toHaveLength(1);
+  expect(await save.landed()).toBe(true);
 }, testTimeout);
 
 it("states the tree the pull request's own run exercised, from the base its entry names", async () => {

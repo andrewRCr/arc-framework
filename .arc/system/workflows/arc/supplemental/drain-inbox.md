@@ -1,5 +1,5 @@
 ---
-purpose: Drain the personal capture inbox to authoritative homes via a gated, phased pass — classify with no writes, confirm the routing plan, route to homes, and hand committed atomic execution to run-errand, leaving no un-triaged entries.
+purpose: Triage the personal inbox by command, asking a person once and only for decisions, then review the project inbox's due entries ten at a time, and hand chosen work to run-errand.
 audience: agent
 arc:
   methods:
@@ -9,248 +9,280 @@ arc:
 
 # Workflow: Drain Inbox
 
-Routing body for the `arc-housekeep` skill. It reads the personal inbox and, in a **gated, phased** pass, classifies
-each entry, **confirms the routing plan before any write**, routes every entry to its authoritative home, and hands any
-committed atomic execution to `run-errand` — leaving the personal inbox with **no un-triaged entries**.
+The body of the `arc-housekeep` skill. It has two steps: a **triage** that gives each entry of the personal inbox its
+place, and a **review** that asks a person about project inbox entries nobody has answered about for a while. What each
+place means is in [Session Operations Strategy][places] § INBOX.USER.
 
-The drain **routes**; routing is not execution. Moving a multi-step note into its stub's inbound list _is_ routing —
-one `arc route` moves it inbox → stub. Atomic _execution_ is never run inside the drain: a committed atomic is handed
-to the [`run-errand`][run-errand] lifecycle as an explicit, opt-in transition _after_ routing (`arc-session` is the
-sole top-level execution entrypoint). See [DEV-RULES.ARC § Discovered Work Routing][dev-rules-arc] for the
-capture-vs-execution boundary this mechanism enforces.
+Housekeeping places work and never runs it. Work the person wants now goes to [`run-errand`][run-errand] once
+housekeeping has finished. Every write is one store write from the checkout in hand; no branch, pull request, or merge
+carries it.
 
-Every routing write is a store write from the checkout the drain runs in, carried out through the
-[route-discovered-work][route-discovered-work] binding; no branch, pull request, or merge carries it.
+Run it between design units, or during one when captures have built up. Commands refuse an entry that another session
+changed, moved or started after it was read, and a personal entry that is in its person's queue, so other sessions can
+keep capturing and starting work meanwhile.
 
-## When This Workflow Applies
-
-- **Between design units** (the primary sweep) — the natural moment to clear captures.
-- **During a design unit, on demand** — invoked deliberately, from the checkout in hand, to clear accumulated captures
-  without waiting for the next gap between design units. Let captures stack before sweeping during the design unit
-  rather than thrashing the drain per item.
-
-## Drain steps
-
-The drain is **gated and phased**: classify with no writes, **stop at the confirmation interlock**, then route,
-then optionally transition to execution. The interlock is unconditional — the drain never routes straight from
-classification.
+## Triage
 
 ### 1. Read the inbox
 
-Read the personal inbox in full with `arc inbox personal --json` — both its `Errand` section (errand-class captures) and
-its `Work Unit` section (spec-worthy captures). Each row carries its entry's `id` and `version`, which every later write
-takes. Read `arc errand queue --json` and match queue members to captures by inbox and entry ID when the listings
-provide them. If a read is refused, surface the condition and apply the reported remedy. Use the evidence and selectors
-the remedy supplies when it completes the read, or retry after repair before classifying. Run a remedy that only reads,
-such as another listing, at once. A remedy that would write before § 3, such as replacing a malformed queue with
-`arc errand queue set`, gives the drain no authority of its own: put it in the routing plan as a separate decision and
-run it only once the Owner confirms it. Just before running a confirmed repair, read again: if the listing now succeeds,
-or refuses with a `foundVersion` other than the one the confirmed repair was read at, another session changed the
-queue, so bring it back to the Owner instead of writing. Otherwise pass that unchanged `foundVersion` as the repair's
-`expectedVersion`.
+Read `arc inbox personal --triage --json` once. It returns:
 
-A row carrying `survivor` goes to the carry step even if it is queued. Treat other matching queued captures as
-already triaged and preserve their execution disposition unless the Owner explicitly asks to revisit it.
+- `undecided`: the entries to place, each with its `version`, which every write takes, and its `pastRemovals`. An entry
+  that was removed before and has come back needs the reason it went.
+- `setApart`: entries that no triage places yet, each with its reasons.
+- `queue`: the person's Errand queue, with its `version` and `conflicts`. A member with `gone` has left its inbox, and
+  `gone` says where it went, when that is known. When its `state` is `refused`, ARC cannot tell which entries are
+  queued: put the repair in the ask, carry it out before any move, then read this again and leave what is queued.
+- `units`: each design unit the entries name, under `items`, with its owner, its state and its `scopeWindow`.
+- `warnings`: what could not be read. Draw no conclusion about it.
 
-Read `arc inbox project --json` to resolve project-qualified members. If a queue member is missing from its
-named inbox, inspect both inboxes and the available evidence of its prior disposition. Include interrupted moves
-and removals in the confirmation plan. For a verified move, keep treating the entry as triaged and propose the new
-qualified reference if it is still meant to run. For a verified removal or a move that ends execution, propose
-dropping the stale reference. Ask the Owner to resolve missing or ambiguous evidence before changing or handing
-off that member.
+If the read is refused, surface the condition, apply its remedy, and read again. Run a remedy that only reads at once.
+One that writes belongs in the ask (§ 3).
 
-### 2. First-pass classification — no writes
+Settle what is set apart by its reason:
 
-Classify each entry except queued captures and survivors handled in § 1, and except an entry a running partial Errand
-holds: read `arc locus --json` and leave out each entry whose qualified ID, such as `personal:<id>`, a roster row's
-`origin.entry` names, since it stays with that Errand until its close. A row whose `origin` carries a `sourceDigest`
-instead of a `version` comes from an Errand opened before entries had IDs, and its `entry` is the capture's title: leave
-out the entry with that title, and ask the Owner when more than one shares it. Reclassify a queued capture here if the
-Owner explicitly reopens it and it has no survivor home. Use the **logical model** — _entry · character · home_. This
-pass **makes no writes**. It produces the routing plan the interlock (§ 3) confirms. Resolve, per entry:
+| Reason      | What to do                                                                                                                                                      |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `queued`    | Leave it, whatever other reason it has: the person has chosen it. Place it again only when they ask, and take it off the queue first                            |
+| `in-flight` | Leave it with the Errand named, whatever other reason it has: that Errand works from it, and takes it out when it closes                                        |
+| `survivor`  | It was edited after it moved. Compare it with the copy at `home`, and put it in the ask with what a carry would add or drop, or that you can read no copy there |
+| `conflict`  | Give the reason in the report, with `arc status --conflicts`, which lists each open conflict                                                                    |
+| `malformed` | Repair the line the reason names in the inbox's file when the meaning is plain, save with `arc save`, and read the list again; otherwise ask                    |
 
-**Method fire-point** · [route-discovered-work][route-discovered-work], for each capture:
+### 2. Plan a place for each entry
+
+This pass writes nothing.
+
+**Method fire-point** · [route-discovered-work][route-discovered-work], for each undecided entry:
 
 ```yaml
 route-discovered-work:
-  entry: each capture, with its WU_Target and _Shapes_ when present
+  entry: each undecided entry, with its WU_Target and _Shapes_ when present
   door: drain, routing a capture
 ```
 
-For held entries in a backlog stub picked at § 3, run the same method at this re-triage fire-point:
-
-```yaml
-route-discovered-work:
-  entry: each held entry in the picked backlog stub
-  door: drain, re-triaging a backlog stub
-  host: the picked backlog stub
-```
-
-- **Disposition and home.** Use the method's ordered gate and homing: verify against the current tree, re-assess
-  the record floor regardless of capture-time character, and validate coupling and scope boundaries. `WU_Target`
-  is the first candidate to check, never a destination decided by existence. Retain any unclear Errand pair with
-  all four record answers for the Owner at § 3.
-- **Started targets.** A gate-confirmed `hold` into a started design unit moves into its inbound list like any other
-  `hold`, and its owner takes it up there. For a live target, draft the message that points its session at the
-  routed entry for the plan. A failed or ambiguous status lookup stops with its diagnostic, never with a
-  checkout-local path guess.
-- **Decision-only holds.** For each held entry waiting only on a decision, put that decision to the Owner at § 3
-  in this drain. Route the entry according to the answer in § 4 of the same drain.
-- **Group by concern.** Consolidate `new-stub` outcomes sharing one logical concern into one stub, and propose the
-  grouping with its rationale. Entry count alone never establishes concern identity.
-- **Commitment (new stubs).** Propose `provisional` unless the Owner commits to sequencing the design unit at § 3,
-  which warrants `planned`. Commitment is distinct from maturity; the Owner decides.
-- **Execute-now bias.** For an `errand` outcome, prefer execute-now when it is a quick win cheaper than routing
-  plus a later session. If this session cannot carry it, defer or propose fresh-session execution through § 5.
-- **Atomic disposition.** An `errand` outcome takes execute-now or defer; retain remains the Owner's escape hatch.
-  Carry the disposition to § 4 or § 5.
-- **Overlap (advisory).** After destinations resolve and **before** the § 3 confirmation interlock, collect the
-  paths each execute-now Errand will touch. Run the existing overlap read over those paths:
+- **Check each entry against the code first.** These lookups only read, so run them side by side. Count the answers
+  against the entries, since a lookup can come back short, and repeat any that is missing.
+- **Answer the method's four record questions for every entry,** one filed as an Errand included.
+- **Under `pm.mode: external`,** decided work goes where the project's convention says, which takes the project inbox's
+  part in this plan. Nothing new joins the project inbox.
+- **For the project inbox,** compare the entry with those in its area that `arc inbox project --json` lists, and with
+  the open Errands whose descriptions are under `.arc/active/in-flight/errands/`. That folder holds everyone's only when
+  `git config arc.inflightView` prints `all`. Otherwise it leaves out other people's and paused ones, so say in the ask
+  and in the report that those were not compared. Two that describe one thing are a duplicate to merge. Then choose its
+  `Kind`, its `Area` and any `Waits on`, and write the one sentence that says what goes wrong and for whom.
+- **For a design unit nobody has started,** ask what waiting costs and what the unit is waiting for. When the entry
+  cannot wait, and the part that hurts now passes the method's test for an Errand by itself, plan a split: that part
+  becomes an Errand, and the design question goes to the unit. When no part does, ask whether to plan the unit sooner.
+- **For a new design unit,** group the entries that share one concern. Settle its commitment level, priority and cohort,
+  and its `Class` when it is planned, which `arc stub` requires.
+- **For work worth running now,** collect the paths it would touch and apply
+  [`assess-parallel-fit`][assess-parallel-fit] (the overlap read only). An overlap is advice for the ask, never a reason
+  to stop:
 
   ```bash
   arc errand check --target <path>... --json
   ```
 
-  Apply [`assess-parallel-fit`][assess-parallel-fit] (overlap read only — no design-load). Include any shared-
-  surface advisory in the routing plan presented at § 3 so sequencing and coordination are visible **before**
-  edits land. **Non-gating:** never block the drain on overlap; surface and let the operator reorder, retain, or
-  proceed. Do not build a second overlap oracle.
+### 3. Ask once
 
-### 3. Confirmation interlock
+First set aside what never goes ahead by itself, whatever its answers. A queued entry stays where it is until the person
+asks. An entry that still carries `Hold`, and every late edit, go on the second list. Never remove a late edit before
+the person answers: it may be the only copy of its text.
+
+Then sort the rest into two lists.
+
+**Goes ahead without asking:**
+
+- a move to the project inbox, when all four record questions are clearly No and the entry was filed as an Errand;
+- a move to a started design unit that clearly owns the entry, when at least one of the four is clearly Yes, the entry
+  was filed as spec-worthy, and the unit's `scopeWindow.window` is `open`. When it is `null`, run the command its `ask`
+  gives, which reads the window from the unit's checkout. With no `ask`, give its `reason` and put the move on the
+  second list, until the unit's session or owner confirms its position;
+- a move to a design unit nobody has started, by the same test, when you can say why nothing is lost by waiting.
+
+**Stops for the person: everything else.** The usual ones are:
+
+- a decision, an unclear home, a new design unit, a split, or a fold;
+- what becomes of the entries that still carry `Hold`, asked once about them as a group;
+- a decline, a removal for any other reason, or a merge of duplicates;
+- an entry for an unstarted unit where waiting costs something, or you cannot tell. The person may waive this one for a
+  named unit during this triage;
+- a queue conflict, a damaged queue to replace, or a queue member to drop because its entry has gone;
+- a late edit, with what its carry would add to the copy at its home or drop from it, or that you can read no copy
+  there;
+- a message to a live design unit's session;
+- entries worth running now.
+
+Carry out the first list (§ 4), then put the second to the person. When they asked to see every move first, put both.
+Then nothing on the first goes ahead before they answer.
 
 > [!IMPORTANT]
-> `workflow-interlock`: Stop before any write. Present the full routing plan — each concern's outcome or unclear
-> Errand pair with its four record answers, `_Shapes:_` for each fold or hold, and the coupled target's CLI horizon
-> advisory verbatim. Include groupings, new-stub commitment levels, any message to a live target, atomic
-> dispositions, existing queued captures, queue repairs, survivor carries, and overlap advisories. Await explicit
-> confirmation before routing (§ 4).
+> `workflow-interlock`: Stop before carrying out anything on the second list. Put all of it in one ask, grouped by
+> design unit or by cause, each with your recommendation, its evidence, the four answers where the line between an
+> Errand and a design unit is unclear, and any horizon advisory verbatim; await the person's answers before writing.
 
-For each routed-into backlog stub, show the `retriage` offer `arc inbox <list> --json` reports when the stub already
-holds entries. Use the stub's UID if its slug is `personal` or `project`. When the Owner picks targets, return their
-held entries to § 2's re-triage fire-point, with the picked stub as `host`, and present the revised routing plan at
-this same stop before any write.
+In the same ask, for each backlog unit that receives an entry and already held some, show the `retriage` offer that
+`arc inbox <list> --json` reports, with the unit's UID as the list when its slug is `personal` or `project`.
 
-The Owner may adjust proposals within the method's door bounds: regroup, change a commitment level, choose an
-unclear pair, flip an Errand between execute-now and defer, or retain an entry.
+### 4. Carry it out
 
-### 4. Route — write to homes
+Write by command, in sets where the command takes one. Mark with `decided` each move and edit the person answered about,
+and no other: it is what restarts an entry's review.
 
-Carry out each confirmed concern's outcome through the method's binding, with each entry's ID and version from its
-listing. A move settles its source through `arc route`. For dismissals, folds, and mints, verify the binding's removal
-result after the outcome's writes land. A `retained` removal result leaves a capture pending for another decision. Just
-before each concern's first write, read `arc locus --json` again: a capture a partial Errand now holds stays with that
-Errand, so skip its write and report it as in flight.
-
-Before removing the capture of a fold or a mint, run `arc check increment` over the prose this drain authored, then
-`arc save`. Moves and removals the verbs write need no increment check. After a successful save, inspect
-`arc status --json` and require a ready projection with no `files` or `copies` entries for the records the fold or mint
-edited and no unresolved ARC conflict blocks in them. Finish pending edits, apply any reported remedy, and repeat the
-check, save, and status check until it holds; only then remove the capture. On a retry, recognize a fold or mint that
-already landed and finish only its outstanding work.
-
-Split a capture by replacing it in its source list with all confirmed parts in one `arc save` before dispatching any
-part. Before the edit, re-list the source and match the row's ID, section, and version to the approved source; if the
-row changed after the Owner reviewed it, leave it in place and bring the current row back for a new decision. Keep the
-original ID on the retained or queued residual, if any, or on one part of a split with no residual. Let the save stamp
-distinct IDs on the other parts. Re-list the source and verify the parts against the approved split. If the unsplit
-entry remains, a part differs, or a part carries `survivor`, stop before dispatching or carrying any part. Read any
-marked part's `survivor.home` to check whether the whole capture already landed. Bring the current evidence back to the
-Owner. Preserve already routed work and agree which parts are redundant and which still need routing. Use the persisted
-IDs and versions for confirmed moves and removals. If a destination refuses, leave its part in the source, surface the
-condition and apply the reported remedy when it keeps the approved effect. A remedy that changes it, such as
-`arc reopen` for a destination now integrating or a different destination, goes back to the Owner as its own decision.
-Resume from the remaining listed parts after the remedy completes the move or makes retry safe.
-
-- **Survivor** — follow the binding's survivor check and carry to `survivor.home` through the move form. If the
-  carry would narrow the work already routed, take the source and home back to the confirmation interlock.
-  Once the carry settles the source, reconcile any queue reference in § 5.
-- **Existing-stub home** — a gate-confirmed `fold` or `hold` into a backlog stub. The drain folds only a trivially
-  additive, on-topic note into the stub's draft, saved with `arc save`; otherwise it moves the entry into the stub's
-  inbound list with its `_Shapes:_`. The owner folds or dispositions every inbound entry before the draft is ready,
-  at drafting's readiness exit and spec entry; the drain never performs that owner's pass.
-- **Started-target home** — a gate-confirmed `hold` into a started design unit moves into its inbound list the same
-  way. Once the writes are done, send each confirmed message to a live target, or hand it to the Owner to relay as
-  the turn's last act.
-- **New stub** — carry out a `new-stub` outcome, or one grouped set sharing a concern, through `arc stub` at the
-  confirmed commitment level, with the minted design the binding names. A provisional stub carries no design
-  authority.
-- **Homeless atomic — defer** — every deferred `errand` outcome takes this route; an Errand-shaped concern has no
-  design-unit home. Move it to the project inbox (`--to project`) under `pm.mode: arc-in-git`, which is atomic-only;
-  follow the project's convention otherwise.
-- **Retain (escape-hatch)** — the user can explicitly keep an atomic in the personal inbox to defer routing or
-  execute it soon. **Never the default, never agent-suggested.** ARC accepts personal inbox writes only from the
-  inbox's identity. Anyone with read access to the state remote can read retained entries published by `arc sync`.
-  Set the managed field _Hold:_ to `true` and **re-stamp** _Created:_ to the retain date (both values backtick-delimited
-  per the managed-field grammar) in the inbox's file, then save with `arc save`, so the reminder floor (never same-day)
-  applies from now. A retained entry is _triaged_ and the reminder sweep stays active. It does not count toward
-  `inboxState.housekeepNeeded`.
-- **Execute-now atomic** — queued in § 5, not written here.
-
-**Picked-stub re-triage.** Carry out the confirmed outcomes over the stub's inbound list:
-
-- `dismiss` removes the held entry.
-- `hold <other>` moves it to another design unit's inbound list with its `_Shapes:_`.
-- `new-stub` takes the new-stub route above and removes the old entry.
-- `errand` takes the homeless-atomic route, moving the old entry.
-- `hold <host>` keeps the entry or leaves the saved split residual in place. For a split in another person's stub,
-  ask its owner to replace the original with the confirmed parts and save them before routing from that list.
-
-### 5. Execution transition — committed atomics → `run-errand`
-
-Before dispatch, re-read `arc errand queue --json` and verify the affected entries when the confirmed plan changes the
-queue. Remove or update a queue reference once its confirmed change of disposition lands, including an interrupted
-change that landed before this drain and was confirmed in § 3. Drop an unverified missing reference only if the Owner
-explicitly confirms dropping it and it is still missing. Use the resulting inbox and ID if the entry remains queued.
-Write the changed queue with `arc errand queue set <file | ->`, keeping its members in order and appending each newly
-approved Errand's entry once. Build the members from a queue read taken just before the set and pass that listing's
-`version` as `expectedVersion`, which every set carries (`null` when the listing found no queue). A `queue-changed`
-refusal means another session changed the queue after that read: read it again, rebuild the members from the new
-listing, keeping that session's changes, and set again:
+**Moves** go in one request, `arc route --file <file | ->`:
 
 ```json
-{"schemaVersion":1,"expectedVersion":"<listed-version>",
- "members":[{"inbox":"personal","id":"<queued-id>"},{"inbox":"personal","id":"<new-id>"}]}
+{"schemaVersion":1,"entries":[
+ {"id":"<id>","from":"personal","expectedVersion":"<version>","to":"project","kind":"Fix","area":"<area>",
+  "opening":"<one sentence>"},
+ {"id":"<id>","from":"personal","expectedVersion":"<version>","to":"<unit>","shapes":"<decision or section>",
+  "decided":true}]}
 ```
 
-For a refused read, follow § 1. For a refused write, surface the condition and apply the reported remedy.
-Continue to dispatch when `set` or the remedy completes the queue update. When the remedy only clears the refusal,
-retry the refused step. The setter replaces the whole queue in one write.
+Just before a move to a design unit, started or not, read `arc status <slug> --json` again, and put the entry in the ask
+when the unit's window is no longer `open`.
 
-For each **execute-now** atomic, hand off to the [`run-errand`][run-errand] lifecycle — the drain never executes
-atomic work itself. The atomic's entry is the Errand's **origin**: pass the confirmed member's qualified selector
-unchanged, `personal:<id>` or, for one repaired into the project inbox, `project:<id>`, to `run-errand` as its
-`--from-inbox` selector when the read supplied an ID. If a remedy supplied the queue, match its resulting offer to
-the confirmed atomic and use the offer's origin selector. Two explicit paths, the user's choice by context budget:
+**Edits** use `arc entry edit --file <file | -> --json`, with `in` for the source list. For **removals** use
+`arc entry remove --file <file | -> --json` with `from`, one list to a request, each with `as` and `reason`. A set that
+exits 1 with `state` `refused` wrote nothing: apply its remedy and send it again. Otherwise it landed except for the
+entries marked `left`, each with a reason and a remedy. When only the entry's version changed, compare it as it is now
+with what you judged: go again at the version found if the plan still holds, and otherwise plan it again. Take one the
+person answered about back to them.
 
-- **Same session** — transition into `run-errand`, then **return here for the next**. Run the committed atomics
-  **one at a time, sequentially** (batch only when they are genuinely one concern). Launch from the
-  `allocation.checkoutPath` returned by `arc errand open`. Under partial protection, use the free primary checkout
-  and run directly on base. Under full protection, use the branch in the returned `identity`. Follow `run-errand` for
-  checkout restoration after each Errand.
-- **Fresh session** — leave the execute-now atomics queued and resume each via `arc-session --errand --next` later,
-  which opens the queue's head; the drain still closes (§ 6) with those entries triaged-but-pending.
+- **A split** replaces the entry where it is, with
+  `arc entry split <id> --in <list> --expected-version <version> --file <file | -> --json`. Then each part moves by its
+  own ID and version.
+- **A new design unit** is created first with `arc stub`, as the method's binding says, and takes its entries by moves
+  marked `decided`. It stays even when none arrives.
+- **A fold** moves the entry to the unit's list first. List it again there, since a move gives it a new version, and
+  plan it again if it no longer says what was decided. Then work its text into the draft, run `arc check increment`,
+  save with `arc save`, and confirm that `arc status --json` shows a ready projection with no `files` or `copies` for
+  that record, and that the draft holds the text with no unresolved ARC conflict block. Only then remove the entry from
+  the unit's list as `folded`.
+- **A merge** edits the entry that stays first, with the text of both (`text`). Then remove the other as `folded`, with
+  `kept` as the one that stays and `keptVersion` as the version the edit returned. If the edit is refused, remove
+  nothing. An entry of the project inbox or a unit's list cannot go in favor of a personal one: move that one first.
+- **A late edit** the person wants carried moves to its `home`, with `homeVersion`, the version its copy is listed at
+  there. When they release a queued one, take it off the queue first, with a queue set of its own, written as § 6
+  shows. An open Errand, or a started unit that someone else owns, takes the edit under a new ID: report the one the
+  result gives. With no copy there, carry out the person's answer as the method's binding says for survivors.
+- **An entry placed outside ARC,** as decided work is under `pm.mode: external`, stays until its new home holds it. Then
+  remove it as `folded`, with that home's name or link in the reason.
+- **An entry the person leaves** stays as it is, undecided, and comes up at the next triage.
+- **A message** to a live unit's session goes out once its entry has arrived, by the method's § Live target.
 
-**The drain does not wait on an Errand.** Under full protection an Errand's start moves its entry out of the personal
-inbox into the Errand's description and off the queue. Abandon returns the entry to an inbox unless another open
-Errand holds it. Under partial protection the entry stays in the inbox until the Errand's close removes it.
+**A backlog unit's own list**, when the person took up its offer or asks for it, goes through the same plan, lists and
+ask:
 
-### 6. Confirm the drain is complete
+```yaml
+route-discovered-work:
+  entry: each entry in the backlog unit's list
+  door: drain, re-triaging a backlog stub
+  host: the backlog unit
+```
 
-The drain **closes on dispositions, not on an empty inbox.** Verify every entry has a terminal disposition — **routed**
-(moved by `arc route`, a deferred atomic to the project inbox included), **dismissed** (removed), **retained**
-(`_Hold:_`, entry stays), **queued** (on the Errand queue until its Errand starts), or **in flight** (a running partial
-Errand's origin in `arc locus --json`, staying until its close). No entry is left **un-triaged**. The entries that
-remain are only the retained, queued, and in-flight ones; the queued and in-flight ones' tail is owned by `run-errand`,
-not the drain. Report what routed where, which messages went to which sessions, which entries were retained, and which
-Errands are queued or in flight. Surface the project inbox's aging as an advisory while it holds entries — reminder
-nudges for personal captures and in-flight-errand staleness belong to session-init orientation, not the drain.
+An entry there counts as filed spec-worthy, so one whose four answers are all No goes in the ask. Anyone moves or
+removes an entry of a backlog unit's list. Only its owner edits or splits one there, so ask them.
 
-Then read `arc user reconcile-references --json` and list each `plan.scratch.advisories` row whose `reason` is `ended`,
-as information. These are ended design units' scratch folders, which session start leaves out.
+## Review
+
+### 5. Review the project inbox
+
+Read `arc inbox project --review --json`. When its `state` is `refused`, it says nothing about the list: surface the
+condition and apply its remedy as § 1 says, then read again. `malformed` names each entry that ARC could not read.
+Repair it as § 1 says and read again, and name in the report any you could not. `entries` holds what to ask about, in
+the order to take it. When there is nothing, go on to the list's size, below.
+
+Take ten at a time. Check each against the code, and recommend by the first row that fits:
+
+| The entry                                                          | Recommend                                         |
+| ------------------------------------------------------------------ | ------------------------------------------------- |
+| Is no longer true                                                  | Remove, as `done` or `declined`                   |
+| Waits on something still open                                      | Keep: nobody could have chosen it                 |
+| Waited on something now over                                       | Keep and clear the wait: this is its first chance |
+| Waits on something unknown                                         | Ask what it waits for now, then as above          |
+| Is a decision with one answer you can defend                       | That answer                                       |
+| Protects something you can name, such as a defect that still bites | Keep, and say what                                |
+| Is none of these                                                   | Decline                                           |
+
+> [!IMPORTANT]
+> `workflow-interlock`: Stop before keeping, changing or removing any of the ten. Present each with its opening sentence,
+> its age, any past removal, your recommendation and its evidence, and say how many remain; await the person's answers
+> before writing.
+
+- **Keep** with `arc entry edit --file <file | -> --json`, `decided` set. Add an `opening` when the entry has none, and
+  clear a wait that is over with `"clear":["Waits on"]`.
+- **Remove** with `arc entry remove --file <file | -> --json`, with the kind and the person's reason.
+- **A decision they make** goes into the entry: edit it with the answer in its text and the kind it has now, `decided`
+  set. Remove it as `done` when the answer leaves nothing to do, or move it when the answer sends it elsewhere.
+- **One they do not answer** stays due. Nothing leaves without an answer.
+
+Go on to the next ten while entries remain that this run has not asked about, or until the person stops. Ask about each
+at most once in a run.
+
+`entries` with the `group` `not-due` are there because the list is past half of the most it can hold (`size`). Once the
+due ones are done, go on with them the same way until the list is back under half, the person stops, or all have been
+asked about; read `--review` again to see its size. When it is still over half then, or was with nothing to ask about,
+say so and name the largest entries of the whole list, which `arc inbox project --json` gives.
+
+## Close
+
+### 6. Queue what runs next
+
+Write the queue only when it changes: work the person chose to run, a conflict they settled, or a member to drop. Read
+`arc errand queue --json` just before the write, keep its members in order, and add each chosen entry once at the end.
+To drop a member because its entry had gone, first read the triage again, and keep the member unless it still has
+`gone`. Under `pm.mode: external` only a personal entry joins:
+
+```json
+{"schemaVersion":1,"expectedVersion":"<queue-version>",
+ "members":[{"inbox":"personal","id":"<queued-id>"},
+  {"inbox":"personal","id":"<new-id>","expectedVersion":"<entry-version>"}]}
+```
+
+Set it with `arc errand queue set <file | ->`. `expectedVersion` is `null` when there is no queue. An entry that joins
+carries the version it was listed at, and a member already there needs none.
+
+- `queue-changed`: another session changed the queue. Read it again, make the same change to what it lists now, and set
+  again.
+- `entries-refused`: nothing was written, and `left` names each entry that could not join. Take one whose text changed
+  back to the person.
+- `queue-conflicted`: two clones changed the queue differently. Set the members as the person settled them. `settles`
+  names the `id` of each conflict they decided and no other: take one they have not seen, or whose versions changed,
+  back to them. One that gives a `reason` in place of two versions is repaired first, by its own remedy.
+- **A damaged queue** is replaced only on the person's answer. Read it again first: if it now lists, or is refused at
+  another `foundVersion` or with other `conflicts` than they decided, take it back to them. Otherwise pass that
+  `foundVersion` as `expectedVersion`, and give every member its entry's version. `settles` follows the rule above.
+
+### 7. Report and hand on
+
+Report in one place:
+
+- each move made without asking, with its four answers and whose list it joined, and for an unstarted unit why nothing
+  is lost by waiting;
+- what the person decided, and what was done about it, with each message sent;
+- what was left, and why: entries still undecided, queued, in flight or malformed, and every refused write;
+- for a fold or a merge whose last removal was refused, the two places that now hold the text, or that the second is not
+  known. Ask which one keeps it. When the entry that was to stay has changed or gone, say that the other keeps its
+  place;
+- for a new design unit, any entry that did not arrive, and for one left empty the `arc abandon <slug>` command;
+- the review's four reports, from `reports` and `setApart`: how many entries arrived and left, and since when, if the
+  list is too young for the full period; the person's entries that someone else declined, with the reason; how many wait
+  on unstarted units, with the oldest one's age; and those set apart. When one is `null`, give the warning that says
+  why;
+- each `plan.scratch.advisories` row of `arc user reconcile-references --json` whose `reason` is `ended`: these are
+  ended design units' scratch folders, which session start leaves out.
+
+Then offer [`choose-errands`][choose-errands], and hand on the work the person chose to run now. Each goes to
+[`run-errand`][run-errand] in launch mode, with its qualified ID as `fromInbox` and its version, one at a time, and the
+session returns here for the next. Or they stay queued, and `arc-session --errand --next` opens the first that is ready.
+Housekeeping does not wait for an Errand.
 
 ---
 
+[places]: ../../../../reference/strategies/arc/strategy-session-operations.md
 [run-errand]: run-errand.md
+[choose-errands]: choose-errands.md
 [route-discovered-work]: ../../../methods/route-discovered-work.md
 [assess-parallel-fit]: ../../../methods/assess-parallel-fit.md
-[dev-rules-arc]: ../../../../system/rules/DEV-RULES.ARC.md

@@ -1,5 +1,6 @@
 /** Explicit remote role settings through the ref-store command entry. */
 
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -124,7 +125,7 @@ it("keeps another check's advanced temporary tip while refusing the project its 
 it("repoints backing push without altering code configuration or local records", async () => {
   const h = await refSyncFixture("separate"), destination = await refSyncFixture();
   const config = (await h.a.exec("git", ["config", "--null", "--list", "--local"])).stdout;
-  const moved = (await invokeStoreRemote(["backing", "push", "--json"], { cwd: h.a.root,
+  const moved = (await invokeStoreRemote(["backing", "push", "--personal", "publish", "--json"], { cwd: h.a.root,
     ports: { ...h.a.ports, backingRepository: async () => destination.origin } })).result;
   expect(moved).toMatchObject({ status: "ok", result: { remotes: expect.arrayContaining([
     { name: "backing", role: "push", url: destination.origin, repository: "backing" },
@@ -216,6 +217,7 @@ it.each(["fetch-and-push", "pushurl", "backing-off"] as const)("designates a for
   expect(set).toMatchObject({ status: "ok", result: { layout: "separate" } });
   expect(success(await h.a.store.pull()).pulls).toContainEqual(expect.objectContaining({ remote: "upstream", role: "state", status: "pulled" }));
   expect(success(await h.a.store.read({ reference: made.reference })).content).toBe("# Project Inbox\n");
+  expect(await runStorePersonal(h.a.ports, { choice: "publish", to: target })).toMatchObject({ status: "ok" });
   const pushed = success(await h.a.store.push({ carry: { ref: carriedBranch } }));
   expect(pushed.carry).toMatchObject({ status: "pushed" });
   expect(pushed.publishes).toContainEqual(expect.objectContaining({ status: "pushed", families: ["personal"] }));
@@ -313,7 +315,7 @@ it.each(["off", "read", "undesignated", "absent"] as const)("asks before publish
   const before = (await h.a.git(["config", "--null", "--list", "--local"])).stdout;
   const requested = await runStoreRemote(ports, { remote: "origin", role: "push" });
   expect(requested).toMatchObject({ status: "confirmation-needed", repository: h.origin,
-    condition: expect.stringContaining("everything"), remedy: { text: expect.stringContaining("--own-state"),
+    condition: expect.stringContaining("project state pulled from that repository"), remedy: { text: expect.stringContaining("--own-state"),
       argv: ["arc", "store", "remote", "origin", "push", "--own-state"] } });
   if (requested.status !== "confirmation-needed") throw new Error("Publication confirmation missing");
   expect(requested.remedy.text).toContain("arc store remote backing push");

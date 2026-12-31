@@ -19,6 +19,9 @@ import { writeRefRecord, batchRefRecords } from "./write.js";
 import { historyRefRecord } from "./history.js";
 import { changesRefRecords } from "./changes.js";
 import { lookupRefRecord, lookupRefSlugs } from "./lookup.js";
+import { readRefOpenWork } from "./open-work.js";
+import { readRefPastRemovals } from "./past-removals.js";
+import { readRefPastVersion } from "./past-version.js";
 import { pushRefStore } from "./push.js";
 import { pullRefStore } from "./pull.js";
 import { readSourceContext } from "./read-source-namespace.js";
@@ -32,6 +35,7 @@ import { readBatchObjects, readRefTips } from "./batch-read.js";
 import { readRefRepository } from "./repository.js";
 import { checkReadSessionLocation, checkPulledState, checkSameStoreLocation, readSessionMove } from "./session-movement.js";
 import { RefReadSessionMemo } from "./read-session-memo.js";
+import type { PersonalMoveQuestion } from "../personal-move.js";
 
 /** Construct the backend with no commands, file reads, or resolved policy ports. */
 export function createRefBackend(ports: RefStorePorts): Store {
@@ -150,6 +154,9 @@ function refReadOperations(context: RefBackendContext,
     history: (input) => read((reader) => historyRefRecord(reader, input)),
     changes: (input) => read((reader) => changesRefRecords(reader, input)),
     lookup: (input) => read((reader) => lookupRefRecord(reader, input)),
+    openWork: () => read(readRefOpenWork),
+    pastRemovals: (input) => read((reader) => readRefPastRemovals(reader, input)),
+    pastVersion: (input) => read((reader) => readRefPastVersion(reader, input)),
   };
 }
 
@@ -161,13 +168,13 @@ function refBatchedReadOperations(operations: ReturnType<typeof createRefReadCoo
 }
 
 /** Enter the ref backend's explicit migration command. */
-export async function runRefBackendMigrate(ports: RefStorePorts, input: StoreMigrateInput): Promise<StoreMigrateResult> {
-  return withRefOperation(scoped(createRefBackendContext(ports)), (context) => runRefMigrate(context, wrapRefCommandStore(context, createRefBackend(ports)), input));
+export async function runRefBackendMigrate(ports: RefStorePorts, input: StoreMigrateInput, askPersonal?: PersonalMoveQuestion): Promise<StoreMigrateResult> {
+  return withRefOperation(scoped(createRefBackendContext(ports)), (context) => runRefMigrate(context, wrapRefCommandStore(context, createRefBackend(ports)), input, askPersonal));
 }
 
 /** Enter the ref backend's explicit designation command. */
-export async function runRefBackendRemote(ports: RefStorePorts, input: StoreRemoteInput): Promise<StoreRemoteResult> {
-  return withRefOperation(scoped(createRefBackendContext(ports)), (context) => runRefRemote(context, wrapRefCommandStore(context, createRefBackend(ports)), input));
+export async function runRefBackendRemote(ports: RefStorePorts, input: StoreRemoteInput, askPersonal?: PersonalMoveQuestion): Promise<StoreRemoteResult> {
+  return withRefOperation(scoped(createRefBackendContext(ports)), (context) => runRefRemote(context, wrapRefCommandStore(context, createRefBackend(ports)), input, askPersonal));
 }
 
 /** Designate a new project's state remote, or report that a remote already carries a role. */

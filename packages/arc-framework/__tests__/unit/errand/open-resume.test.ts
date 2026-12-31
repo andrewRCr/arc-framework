@@ -340,8 +340,8 @@ describe.each([["paused", paused], ["awaiting-merge", awaiting]] as const)("%s r
 });
 
 
-function newOpenFixture({ ownerUid, provision }: { ownerUid?: string;
-  provision?: OpenOrdinaryErrandOptions["dependencies"]["provision"]; } = {}) {
+function newOpenFixture({ ownerUid, provision, rollbackClaim }: { ownerUid?: string;
+  provision?: OpenOrdinaryErrandOptions["dependencies"]["provision"]; rollbackClaim?: OpenOrdinaryErrandOptions["dependencies"]["rollbackClaim"]; } = {}) {
   let record: OrdinaryErrandRecord | null = null;
   let provisioned = false;
   let authority: unknown;
@@ -362,7 +362,7 @@ function newOpenFixture({ ownerUid, provision }: { ownerUid?: string;
         identityDiscovery: { kind: "complete", identities: [], diagnostics: [] }, active: null }),
       readIdentity: async () => ({ kind: "ready", record }),
       claim: async (value) => { record = value; return { kind: "applied", record: value }; },
-      rollbackClaim: async () => { record = null; return { kind: "rolled-back" }; },
+      rollbackClaim: rollbackClaim ?? (async () => { record = null; return { kind: "rolled-back" }; }),
       provision: async (input) => {
         provisioned = true;
         authority = input.authority;
@@ -398,6 +398,26 @@ describe("a refused provisioning that leaves a checkout", () => {
     expect(refusal.recommendedPromptText).toBe(
       `Errand open refused: topology-unknown. The identity claim is retained because provisioning left ${residue}.`);
     expect(fixture.read().record).toMatchObject({ slug: "fix-output", branch: "chore/fix-output" });
+  });
+});
+
+describe("a start whose undo fails", () => {
+  it.each([["throws", () => Promise.reject(new Error("The store went away"))],
+    ["is refused", () => Promise.resolve({ kind: "undo-failed" as const, condition: "The store went away" })]] as const)(
+    "keeps the first failure and adds the second when the undo %s", async (_label, rollbackClaim) => {
+      const refused = newOpenFixture({ rollbackClaim, provision: () => Promise.resolve({ kind: "refused", reason: "path-collision", evidence: { kind: "identity-only" } }) });
+      const failed = newOpenFixture({ rollbackClaim, provision: () => Promise.resolve({ kind: "error", error: new Error("The branch is locked."), evidence: { kind: "identity-only" } }) });
+      for (const [fixture, first] of [[refused, "Errand open refused: topology-unknown."], [failed, "The branch is locked."]] as const) {
+        expect(await fixture.run()).toMatchObject({ outcome: "error", error: { code: "locus.errand-open.rollback",
+          message: expect.stringMatching(new RegExp(`^${first} The start could not be undone\\. The store went away\\. `, "u")) } });
+        expect(fixture.read().record).toMatchObject({ slug: "fix-output", state: "open" });
+      }
+    });
+
+  it("reports only a changed record as one", async () => {
+    const fixture = newOpenFixture({ rollbackClaim: () => Promise.resolve({ kind: "generation-mismatch" }),
+      provision: () => Promise.resolve({ kind: "error", error: new Error("The branch is locked."), evidence: { kind: "identity-only" } }) });
+    expect(await fixture.run()).toMatchObject({ outcome: "error", error: { message: "The identity claim changed before rollback." } });
   });
 });
 

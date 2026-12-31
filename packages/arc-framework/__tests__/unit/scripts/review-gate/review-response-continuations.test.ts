@@ -60,11 +60,18 @@ describe("the lane request an approval submits", () => {
 
   it("asks for the pass past the ceiling only where the ask offers it, spelling out the grant", () => {
     const ceiling = { exhaustedPassCount: 1, nextPass: 2 };
-    const reply = responseApproval({ schemaVersion: 1, source }, ask, false, [], { policyRequest, ceiling });
+    const reply = responseApproval({ schemaVersion: 1, source }, ask, false, [], { policyRequest, pass: { ...ceiling, pastCeiling: true } });
     expect(paths(reply)).toEqual(["reply.groupIds", "reply.approval", "reply.policyRequest.ceilingOverride",
       "reply.conditionalNextPassAuthorization"]);
     expect(reply.supply?.at(2)?.detail).toContain(JSON.stringify({ target: policyRequest.target, lane: "standard", ...ceiling }));
     expect(reply.stdin).not.toHaveProperty("reply.policyRequest.ceilingOverride");
+  });
+
+  it("asks for a pass within the ceiling by its choice alone, with no grant for the lane request", () => {
+    const counts = { exhaustedPassCount: 1, nextPass: 2 };
+    const reply = responseApproval({ schemaVersion: 1, source }, ask, false, [], { policyRequest, pass: { ...counts, pastCeiling: false } });
+    expect(paths(reply)).toEqual(["reply.groupIds", "reply.approval", "reply.conditionalNextPassAuthorization"]);
+    expect(reply.supply?.at(2)?.detail).toContain(JSON.stringify(counts));
   });
 
   it("stays the session's to compose where none is offered, and is absent from a criteria read's own response", () => {

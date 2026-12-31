@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 
+import { Command } from "commander";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -14,6 +15,7 @@ import {
   commandInputPolicyDeclarations,
   commandInputRegistrations,
 } from "../../../src/command-input-registrations.js";
+import { addEntryOptions } from "../../../src/lib/command-input/entry-options.js";
 import type { CommandInputDeclaration } from "../../../src/lib/command-input/declaration.js";
 import { timeLimit } from "../../helpers/time-limit.js";
 
@@ -142,6 +144,20 @@ describe("repository command-input inventory", () => {
     expect(inventory.entries.map((entry) => entry.identity)).toEqual(
       [...inventory.entries.map((entry) => entry.identity)].sort(),
     );
+  });
+
+  it.each(["inbox", "route", "entry edit", "entry split", "entry remove", "entry removals"])("gives every input of %s a field in its schema", path => {
+    const command = snapshot.source.commands.find(candidate => candidate.path === path);
+    const registration = commandInputRegistrations.find(({ commandPath }) => commandPath === path);
+    if (command === undefined || !(registration?.schema instanceof z.ZodObject)) throw new Error(`${path} has no registered inputs`);
+    const names = command.options.map(({ flags }) => /--([a-z-]+)/u.exec(flags)?.[1] ?? flags);
+    const fields: Record<string, string> = registration.schemaFields ?? {};
+    expect(Object.keys(fields).sort()).toEqual([...command.operands.map(({ name }) => `operand.${name}`), ...names.map(name => `option.${name}`)].sort());
+    expect(Object.values(fields).sort()).toEqual(Object.keys(registration.schema.shape).sort());
+    if (path !== "route" && path !== "entry edit") return;
+    for (const option of addEntryOptions(new Command()).options) {
+      expect(fields[`option.${option.name()}`]).toBe(option.attributeName());
+    }
   });
 
   it("excludes rejection-only review JSON flags from accepted inputs", () => {

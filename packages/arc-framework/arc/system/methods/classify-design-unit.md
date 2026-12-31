@@ -34,8 +34,9 @@ Apply in order. The first test sorts work below the wrapper out of the `Class` m
 each independently promote a design unit to `Heavy`; the last promotes `Heavy → Novel` on the derivation axis alone.
 
 1. **Errand vs. design unit (the wrapper floor):** Apply the record test on the two intrinsic axes at their
-   **sub-floor**. The Owner decides; the agent proposes with all four answers shown at the stop where placement
-   already reaches the Owner. This test adds no stop and settles nothing alone.
+   **sub-floor**. The agent settles it when all four answers are clear and match how the entry was filed. Anything
+   else is the Owner's call, with all four answers shown at the stop where placement already reaches them. This test
+   adds no stop.
     1. **Steps not knowable yet (scale).** A step cannot be named without first mapping the code to find it, or the
        Owner says one sitting will not hold the work. Ask no duration estimate: a sweep with known steps stays an
        Errand however many files it touches. Waiting on review, a merge, or another work item does not count.

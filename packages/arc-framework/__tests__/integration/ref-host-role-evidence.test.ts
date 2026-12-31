@@ -7,12 +7,14 @@ import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
 import { GitProcessError, isGitProcessError } from "../../src/lib/git/process-error.js";
 import { createDefaultRefStorePorts, createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { createRefTestRepository } from "../helpers/store/ref-plant.js";
+import { seedPersonalAnswer } from "../helpers/store/personal-answer.js";
 import { alterHostFailure, hostProofFaults } from "../helpers/host-proof-faults.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["permission", "permission-before-advertisement", "local-setup", ...hostProofFaults] as const)("credits only completed permission denial (%s), retaining pending content and repair", async fault => {
   const fixture = await createRefTestRepository(); onTestFinished(fixture.cleanup);
   await fixture.exec("git", ["config", "arc.identity", "andrew"]);
+  await seedPersonalAnswer(fixture.root, join(fixture.root, ".git"), "andrew", fixture.remote);
   const evidence = join(fixture.root, "evidence"); await mkdir(evidence);
   const hook = join(fixture.remote, "hooks", "pre-receive"), controller = join(fixture.root, "role-control.mjs");
   await writeFile(controller, `import {writeFileSync} from "node:fs";\nconst reader = process.argv.at(-1) === "reader";\nwriteFileSync(${JSON.stringify(hook)}, reader ? '#!/bin/sh\\necho "User permission denied for writing" >&2\\nexit 1\\n' : '#!/bin/sh\\nexit 0\\n', {mode:0o755});\nprocess.stdout.write(JSON.stringify({role:reader ? "reader" : "writer"}));\n`);

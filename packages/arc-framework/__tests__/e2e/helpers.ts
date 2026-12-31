@@ -509,7 +509,8 @@ function normalizeAnchoredOutput(value: string): string {
     .replaceAll("\r", "")
     .replaceAll("^D\b\b", "")
     .replaceAll("\u0004\b\b", "")
-    .split("\n");
+    .split("\n")
+    .filter((line) => !/^bash: child setpgid \(\d+ to \d+\): Operation not permitted$/u.test(line));
   const lastContent = lines.at(-1) === "" ? lines.length - 2 : lines.length - 1;
   if (lines[lastContent] === "exit") lines.splice(lastContent, 1);
   return lines.join("\n");

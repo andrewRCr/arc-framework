@@ -4,11 +4,15 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
+import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
+import { criteriaFinding } from "../fixtures/review-report-input.js";
+import { hostedCheckout, requestResult } from "../helpers/hosted-admission-e2e.js";
 import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { follow } from "../helpers/landing-reads.js";
 import { changedPath, marks, mergeAtCheckpoint, openThrough, passReviewed, publicationAsk, publicationOf, publish, publishApproved, reads, readsAt, recordFreshMarks,
   singleton, type Fixture }
   from "../helpers/landing-singleton.js";
+import { readResult } from "../helpers/review-closure-e2e.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
 // each case took 5 to 7 s on a macOS runner; hosted Windows runs landings like these about six times slower than Linux
@@ -162,4 +166,21 @@ it("runs a held pass on the pull request where the launch at the head found that
   expect(await d.next(requested)).toMatchObject({ state: "clean", nextAction: "complete" });
   await recordFreshMarks(d);
   expect(await mergeAtCheckpoint(f, d, await d.next(opened) ?? {})).toBe(await f.head());
+}, testTimeout);
+
+it("asks for no second grant at the limit where the criteria read alone has findings and the pass is already held", async () => {
+  const f = await hostedCheckout(undefined, 1, "singleton");
+  const requested = requestResult(await f.request({ launch: await f.launchInput() }));
+  await f.deliverReceipt({});
+  const finished = readResult(await f.awaitReview(requested.action), 0);
+  expect(finished).toMatchObject({ state: "clean" });
+  const launch = (await f.launches()).at(-1)?.value;
+  const { rubric, pass, report } = adversarialPassFixture("criteria");
+  const request = { schemaVersion: 1, source: { kind: "criteria", launchId: launch?.id,
+    findings: [criteriaFinding("coverage:F1", "Exercise the missing condition.")], record: { rubric, pass, report, stopReason: null } } };
+  const offer = async () => readResult(await f.respond(request), 0).payload.laneOffer.completePass;
+  expect(await offer()).toMatchObject({ ceilingOverrideRequired: true, authorizationCommand: expect.any(String) });
+  readResult(await f.status("--additional-pass", JSON.stringify({ target: f.action.target, lane: "standard", completedPasses: 1, nextPass: 2,
+    basis: { kind: "producer", producerId: finished.attempt.reviewOperationId } })), 0);
+  expect(await offer()).toEqual({ sources: ["codex-pr"], ceilingOverrideRequired: false });
 }, testTimeout);

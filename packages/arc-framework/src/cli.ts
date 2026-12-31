@@ -6,6 +6,7 @@
  * and I/O adapters in `src/lib/io-context.ts`.
  */
 import { rejectUnsupportedReviewJson, rejectUnsupportedReviewOutputJson } from "./lib/command-input/review-json-option.js";
+import { addEntryOptions } from "./lib/command-input/entry-options.js";
 import { formatCommandPath } from "./lib/command-input/command-path.js";
 import { registerProjectionHooks } from "./lib/store/projection/command-hooks.js";
 import { projectionCommandBinding } from "./lib/store/projection/engine.js";
@@ -35,14 +36,14 @@ import type { StartOptions } from "./handlers/start.js";
 import type {
   ErrandCheckOptions,
   ErrandNextOptions,
-  ErrandOpenOptions,
-  ErrandLinkOptions,
   ErrandMaterializeOptions,
   ErrandLeaveOptions,
   ErrandCloseOptions,
   ErrandAbandonOptions,
   ErrandPromoteOptions,
 } from "./handlers/errand.js";
+import type { ErrandLinkOptions } from "./lib/errand/link-input.js";
+import type { ErrandOpenOptions } from "./lib/errand/open-input.js";
 import type { ErrandMergeOptions } from "./handlers/errand-merge.js";
 import type {
   BaseDriftOptions,
@@ -76,7 +77,6 @@ import type {
 import type { DecomposeOptions } from "./handlers/decompose.js";
 import type { AttestOptions } from "./handlers/lifecycle-delivery-review.js";
 import type {
-  UserInboxRemoveOptions,
   UserReconcileReferencesOptions,
 } from "./handlers/user.js";
 import type { ConfigStatusCliOptions, ConfigValidateCliOptions } from "./handlers/config.js";
@@ -85,6 +85,8 @@ import type {
   ActiveRosterCliOptions,
   ActiveInFlightCliOptions,
 } from "./handlers/active.js";
+import type { EntryEditOptions, EntryRemoveOptions, EntrySplitOptions } from "./handlers/entry.js";
+import type { RouteFileOptions } from "./handlers/route.js";
 import type { StatusCliOptions } from "./handlers/status.js";
 import type { AgendaCliOptions } from "./commands/agenda/index.js";
 import type { SchemaListOptions, SchemaInstallOptions } from "./handlers/schema.js";
@@ -275,10 +277,17 @@ storeCmd.command("conflict").description("Inspect a retained work-item conflict 
     async (_context, uid: string, kind: string, id: string, options: import("./commands/store-conflict.js").StoreConflictOptions) => {
       await (await import("./commands/store-conflict.js")).handleStoreConflict(uid, kind, id, options);
     }));
+storeCmd.command("personal").description("Show or answer for personal state publication")
+  .argument("[choice]", "publish or keep")
+  .option("--to <address>", "Require the current state push address to match")
+  .action(async (choice: string | undefined, options: { to?: string }) => {
+    await (await import("./commands/store-personal.js")).handleStorePersonal(choice, options);
+  });
 storeCmd.command("migrate").description("Move stored state or finish a recorded move")
   .option("--to <remote-or-url>", "Move state to a remote or backing URL")
   .option("--trial", "Build and report the move without landing it")
   .option("--leave-source", "Finish leaving the recorded source")
+  .option("--personal <choice>", "Use publish to confirm copying published personal records")
   .option("--json", "Emit the move report or refusal as JSON")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true },
     async (context, options: import("./commands/store-migrate.js").StoreMigrateOptions) => {
@@ -286,7 +295,8 @@ storeCmd.command("migrate").description("Move stored state or finish a recorded 
     }));
 storeCmd.command("remote").description("Show or set this clone's ref store remote roles")
   .argument("[remote]", "Remote name").argument("[role]", "push, read, or off")
-  .option("--own-state", "Publish everything this clone's store holds on the selected remote")
+  .option("--own-state", "Select the remote for this clone's project state")
+  .option("--personal <choice>", "Use publish to confirm copying published personal records")
   .option("--json", "Emit the store result as JSON")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true },
     async (context, remote: string | undefined, role: string | undefined, options: import("./commands/store-remote.js").StoreRemoteOptions) => {
@@ -884,6 +894,8 @@ errand
   .option("--type <type>", "Errand branch nature-type: fix, chore, refactor, or hotfix (default: chore; full protection only)")
   .option("--intent <text>", "Free-text statement of the errand's concern (default: the slug)")
   .option("--from-inbox <list:id>", "Adopt an inbox entry by personal:<id> or project:<id> from arc inbox")
+  .option("--expected-version <version>", "Start only while the entry is at this listed version")
+  .option("--from-offer", "Start only while the entry is still the queue's current offer (use with --from-inbox and --expected-version)")
   .option("--isolate", "Always provision a transient worktree, leaving the primary free (full protection only)")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(
@@ -897,6 +909,7 @@ errand
   .command("link <slug>")
   .description("Move an inbox entry into an in-flight Errand's description")
   .option("--from-inbox <list:id>", "Select the entry by personal:<id> or project:<id> from arc inbox")
+  .option("--expected-version <version>", "Require the entry version shown by arc inbox")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
@@ -1363,18 +1376,6 @@ userCmd
   ));
 
 userCmd
-  .command("inbox-remove")
-  .option("--id <id>", "Entry ID from arc inbox personal")
-  .option("--expected-version <version>", "Exact entry version observed when listing")
-  .description("Remove a personal inbox entry by ID and exact version from arc inbox personal")
-  .action(withInteractionContext(
-    {},
-    async (context, opts: UserInboxRemoveOptions) => {
-      await (await import("./handlers/user.js")).handleUserInboxRemove(opts, context);
-    },
-  ));
-
-userCmd
   .command("reconcile-references")
   .description("Inspect or apply protection-aware managed user-reference repairs")
   .option("--apply", "Apply exact managed INBOX.USER repairs under the notes lock")
@@ -1536,6 +1537,8 @@ program
   .argument("[seed]", "Optional entry seed")
   .option("--plan [stub]", "Enter planning for a backlog stub")
   .option("--errand [concern]", "Enter an isolated errand")
+  .option("--expected-version <version>", "Carry the version shown for a named inbox entry with --errand")
+  .option("--project-inbox", "Select the project inbox with bare --errand")
   .option("--next", "Proceed to the next action when the session permits")
   .option("--isolate", "Give an errand its own checkout")
   .option("--start <slug>", "Assess a named design unit for launch")
@@ -1636,21 +1639,80 @@ program
   .command("inbox <list>")
   .description("List entries in a personal, project, or work-item inbox")
   .option("--target <slug>", "Filter the personal inbox by design-unit target")
+  .option("--area <name>", "Narrow the project inbox to one area")
+  .option("--kind <kind>", "Narrow the project inbox to one kind: Fix, Improve, Find out or Decide")
+  .option("--triage", "Read what a triage of the personal inbox plans from: its undecided entries, those set apart with why, and your queue")
+  .option("--review", "Read what a review of the project inbox asks about: each entry due for a person's answer, in the order to take them, with four reports")
   .option("--json", "Emit the typed inbox listing")
-  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, list: string, opts: { target?: string; json?: boolean }) => {
+  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, list: string, { triage, review, ...opts }: { target?: string; area?: string; kind?: string; triage?: boolean; review?: boolean; json?: boolean }) => {
+    if (review === true) return (await import("./handlers/inbox-review.js")).handleInboxReview(list, { ...opts, triage }, context);
+    if (triage === true) return (await import("./handlers/inbox-triage.js")).handleInboxTriage(list, opts, context);
     await (await import("./handlers/inbox.js")).handleInbox(list, opts, context);
   }));
 
-program
+const routeCommand = program
   .command("route [entry-id]")
   .description("Move a versioned entry, or insert an entry from standard input")
   .option("--from <list>", "Source list for an existing entry")
   .option("--expected-version <version>", "Entry version observed in the source listing")
-  .requiredOption("--to <destination>", "Destination inbox or work item")
+  .option("--to <destination>", "Destination inbox or work item, required without --file")
+  .option("--home-version <version>", "Version of the copy at the destination that a late edit replaces")
   .option("--section <name>", "Destination section when its kind has more than one")
   .option("--template", "Print the destination section's entry template and its fields' grammar; writes nothing")
-  .action(withInteractionContext({ machineReadable: () => true }, async (context, entryId: string | undefined, opts: { from?: string; expectedVersion?: string; to: string; section?: string; template?: boolean }) => {
-    await (await import("./handlers/route.js")).handleRoute(entryId, opts, context);
+  .option("--file <file>", "Read a JSON request that moves several entries from a file or - for stdin")
+  .action(withInteractionContext({ machineReadable: () => true }, async (context, entryId: string | undefined, { file, to, ...opts }: Partial<RouteFileOptions>) => {
+    if (file !== undefined) return (await import("./handlers/route.js")).handleRouteFile({ ...opts, file, to, entryId }, context);
+    if (to === undefined) return program.error("error: required option '--to <destination>' not specified");
+    return (await import("./handlers/route.js")).handleRoute(entryId, { ...opts, to }, context);
+  }));
+addEntryOptions(routeCommand);
+
+const entryCmd = program.command("entry").description("Work with entries in inboxes and design-unit lists");
+const entryEditCommand = entryCmd
+  .command("edit [id]")
+  .description("Change an entry where it is, or several from a request file, each only at the version you read")
+  .option("--in <list>", "List that holds the entry: personal, project, or a work item")
+  .option("--expected-version <version>", "Entry version observed in the listing")
+  .option("--clear <field>", "Drop a field a person sets: Kind, Area, Waits on, Shapes, Remind or WU_Target; or the retired Hold, which a new entry leaves out (repeatable)",
+    (value: string, previous: string[]) => [...previous, value], [])
+  .option("--text <file>", "Replace everything below the entry's fields with the text in a file or - for stdin")
+  .option("--file <file>", "Read a JSON request that names several entries from a file or - for stdin")
+  .option("--json", "Emit the typed result")
+  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, id: string | undefined, opts: EntryEditOptions) => {
+    await (await import("./handlers/entry.js")).handleEntryEdit(id, opts, context);
+  }));
+addEntryOptions(entryEditCommand);
+entryCmd
+  .command("split <id>")
+  .description("Put several entries in one entry's place, only at the version you read")
+  .requiredOption("--in <list>", "List that holds the entry: personal, project, or a work item")
+  .requiredOption("--expected-version <version>", "Entry version observed in the listing")
+  .requiredOption("--file <file>", "Read the parts, as Markdown entries, from a file or - for stdin")
+  .option("--json", "Emit the typed result")
+  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, id: string, opts: EntrySplitOptions) => {
+    await (await import("./handlers/entry.js")).handleEntrySplit(id, opts, context);
+  }));
+entryCmd
+  .command("remove [id]")
+  .description("Remove an entry with a kind and a reason, or several of one list from a request file, each only at the version you read")
+  .option("--from <list>", "List that holds the entry: personal, project, or a work item")
+  .option("--expected-version <version>", "Entry version observed in the listing")
+  .option("--as <kind>", "Why it goes: declined, folded, duplicate or done")
+  .option("--reason <text>", "The reason, in one line of at most 300 characters")
+  .option("--kept <list:id>", "The entry that stays in its place, for a duplicate or for one folded into another entry")
+  .option("--kept-version <version>", "Version of the entry that stays, as you compared it")
+  .option("--file <file>", "Read a JSON request that names several entries of one list from a file or - for stdin")
+  .option("--json", "Emit the typed result")
+  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, id: string | undefined, opts: EntryRemoveOptions) => {
+    await (await import("./handlers/entry.js")).handleEntryRemove(id, opts, context);
+  }));
+entryCmd
+  .command("removals [ids...]")
+  .description("Find why entries were removed, by ID or since a date, in the project inbox, design-unit lists, and your personal inbox")
+  .option("--since <date>", "Find every removal from this date on (YYYY-MM-DD), in place of IDs")
+  .option("--json", "Emit the typed search result")
+  .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, ids: string[], opts: { since?: string; json?: boolean }) => {
+    await (await import("./handlers/entry.js")).handleEntryRemovals(ids, opts, context);
   }));
 
 const handoff = program.command("handoff").description("Write session handoff state");

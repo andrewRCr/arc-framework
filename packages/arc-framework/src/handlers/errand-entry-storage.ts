@@ -1,86 +1,130 @@
 /** Capability-selected entry plans keep lifecycle handlers focused on their runtime operation. */
+import { randomUUID } from "node:crypto";
 import { legacyInboxEntryDigest } from "../lib/store/legacy-inbox-origin.js";
-import { removePartialOrigin } from "../lib/inbox/partial-origin.js";
-import { selectQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inbox/offer.js";
+import { removePartialOrigin, type EntryRemoval } from "../lib/inbox/partial-origin.js";
+import { selectCloseQueueOffer, type CloseQueueOffer } from "../lib/inbox/close-offer.js";
+import { dropPartialErrandQueueMember } from "../lib/inbox/errand-queue-drop.js";
 import { readQueueState } from "../lib/inbox/queue-storage.js";
-import type { EntryRemoval } from "../lib/inbox/removal.js";
 import { resolveInboxEntryOperand } from "../lib/inbox-entry-operand.js";
 import { bindStoreSyncPort } from "../lib/store/operational-sync.js";
 import { consumePull, writePullNotices } from "../lib/store/pull-consumption.js";
+import { parseStartEntry, prepareFullErrandStart, preparePartialErrandStart } from "../lib/inbox/errand-start-entry.js";
+import { prepareErrandLinkEntry, type ErrandLinkAdmission } from "../lib/inbox/errand-link-entry.js";
 import { prepareErrandAdoption } from "../lib/inbox/errand-adoption.js";
 import { prepareErrandReturn, type ErrandReturn } from "../lib/inbox/errand-return.js";
+import type { ErrandStoreOptions } from "../lib/errand/store-runtime.js";
 import type { ErrandInboxOrigin } from "../lib/errand/inbox-origin.js";
-import type { ErrandOperationResult } from "../lib/errand/operation-result.js";
+import { createErrandEntryRefusalResult, createErrandOperationResult, type ErrandOperationResult } from "../lib/errand/operation-result.js";
+import { errandErrorCode } from "../lib/errand/result-common.js";
 import type { PartialErrandInboxSettlement } from "../lib/errand/partial-settle-runtime.js";
+import type { EntryVerdict, LeftVerdict } from "../lib/inbox/left-entry.js";
+import { failure } from "../lib/inbox/refusals.js";
 import type { InboxContext } from "../lib/inbox/types.js";
+import type { StoreRecord } from "../lib/store/read.js";
 import type { Mutation } from "../lib/store/write.js";
 
 /** Invocation's capture basis and atomic companions. */
-export interface HandlerErrandAdoption { origin: ErrandInboxOrigin | null; writes: Mutation[]; closed?: string; resumes?: string }
-/** Select the legacy title adoption or qualified store plan before any lifecycle mutation.
- * @param input - Entry selector or free text concern.
- * @param context - Selected backend and identity.
- * @param legacy - Existing lock-based title reader.
- * @returns Origin and companions.
- */
-export async function prepareHandlerErrandAdoption(input: { slug: string; literal?: string; intent?: string; partial?: boolean }, context: InboxContext, legacy: () => Promise<ErrandInboxOrigin>): Promise<HandlerErrandAdoption> {
+export interface HandlerErrandAdoption { origin: ErrandInboxOrigin | null; writes: Mutation[]; closed?: string; resumes?: string; ownerUid?: string; planCompanions?: ErrandStoreOptions["planCompanions"];
+  refuseRecorded?: ErrandLinkAdmission["refuseRecorded"] }
+/** a handler's selected entry or free-text concern */
+export interface HandlerErrandAdoptionInput { slug: string; literal?: string; intent?: string; protection?: "full" | "partial";
+  expectedVersion?: string; fromOffer?: boolean }
+
+/** pull state and select an exact adoption plan or entry refusal before lifecycle mutation */
+export async function prepareHandlerErrandAdoption(input: HandlerErrandAdoptionInput, context: InboxContext,
+  legacy: () => Promise<ErrandInboxOrigin>, operation: "errand-open" | "errand-link" = "errand-open"): Promise<EntryVerdict<HandlerErrandAdoption>> {
   const selected = input.literal !== undefined;
-  if (!context.store.capabilities.stateOffBranch) return { origin: selected ? await legacy() : null, writes: [] };
+  if (!context.store.capabilities.stateOffBranch) {
+    return refuseUncheckedOptions(input, operation) ?? { status: "ok", result: { origin: selected ? await legacy() : null, writes: [] } };
+  }
   const pulled = consumePull(await (context.sync ?? bindStoreSyncPort(context.store)).pull());
   writePullNotices(pulled.notices, context.writeNotice);
   if (pulled.kind === "stop") throw new Error(pulled.reason);
-  const from = selected ? resolveInboxEntryOperand({ literal: input.literal, stateOffBranch: true }) : undefined;
-  const adoption = await prepareErrandAdoption({ slug: input.slug, from, intent: input.intent, partial: input.partial }, context);
-  if (adoption.status === "refused") throw new Error(`${adoption.refusal.condition} ${adoption.refusal.remedy.text}`);
-  return adoption.result;
+  const { slug, expectedVersion, fromOffer, literal } = input;
+  if (input.protection === "full" && literal !== undefined) {
+    return prepareFullErrandStart({ slug, from: literal, ownerUid: randomUUID(), expectedVersion, fromOffer }, context);
+  }
+  if (input.protection === "partial" && literal !== undefined) {
+    const named = parseStartEntry(literal, expectedVersion, fromOffer);
+    return named.status === "refused" ? named : preparePartialErrandStart(literal, named.result, context);
+  }
+  const from = selected ? resolveInboxEntryOperand({ literal, stateOffBranch: true }) : undefined;
+  if (operation === "errand-link" && from !== undefined) return prepareErrandLinkEntry({ slug, from, expectedVersion }, context);
+  return prepareErrandAdoption({ slug, from, intent: input.intent, partial: input.protection === "partial" }, context);
 }
-/** Drop partial-start queue references only after the identity-free provision succeeds.
- * @param result - Provision result.
- * @param partial - Protection posture.
- * @param writes - Queue mutation, when a captured entry was queued.
- * @param context - Invocation store.
- * @returns Runtime result, refusing a failed queue write without losing occupancy evidence.
- */
-export async function completePartialQueueDrop(result: ErrandOperationResult, partial: boolean, writes: readonly Mutation[], context: InboxContext): Promise<ErrandOperationResult> {
-  if (!context.store.capabilities.stateOffBranch || !partial || !writes.length || (result.outcome !== "applied" && result.outcome !== "idempotent")) return result;
-  const written = await context.store.batch({ writes: [...writes], provenance: { verb: "errand-open", lifecycleAction: "open" } });
-  if (written.status === "refused") return { outcome: "error", operation: "errand-open", error: { code: "locus.errand-open.inbox", message: written.refusal.condition }, recommendedPromptText: written.refusal.remedy.text };
-  return result;
+
+/** refuse the entry options that an inbox kept in the checkout has nothing to check against */
+function refuseUncheckedOptions({ slug, expectedVersion, fromOffer }: HandlerErrandAdoptionInput, operation: "errand-open" | "errand-link"): LeftVerdict | null {
+  const given = [...(expectedVersion === undefined ? [] : ["--expected-version"]), ...(fromOffer ? ["--from-offer"] : [])];
+  return given.length === 0 ? null : failure("invalid-input", `An inbox kept in the checkout has no entry versions, so ${given.join(" and ")} cannot be checked.`,
+    `Run \`arc ${operation === "errand-open" ? "errand open" : "errand link"} ${slug} --from-inbox <title>\` with the capture's title and without ${given.join(" or ")}.`);
 }
-/** Read a full-protection return plan before destructive cleanup.
- * @param slug - Errand to abandon.
- * @param protection - Active protection.
- * @param context - Invocation backend.
- * @returns No plan on the legacy/partial arms, exact companions otherwise.
- */
-export async function prepareHandlerErrandReturn(slug: string, protection: "full" | "partial", context: InboxContext): Promise<ErrandReturn | null> {
-  if (!context.store.capabilities.stateOffBranch || protection === "partial") return null;
-  const prepared = await prepareErrandReturn(slug, context);
-  if (prepared.status === "refused") throw new Error(`${prepared.refusal.condition} ${prepared.refusal.remedy.text}`);
-  return prepared.result;
+
+/** distinguish a completed entry refusal from an unexpected preparation failure at the handler boundary */
+export async function prepareErrandEntryOperation(operation: "errand-open" | "errand-link", input: HandlerErrandAdoptionInput, context: InboxContext,
+  legacy: () => Promise<ErrandInboxOrigin>): Promise<{ kind: "ready"; adoption: HandlerErrandAdoption } | { kind: "finished"; result: ErrandOperationResult }> {
+  try {
+    const prepared = await prepareHandlerErrandAdoption(input, context, legacy, operation);
+    return prepared.status === "ok" ? { kind: "ready", adoption: prepared.result }
+      : { kind: "finished", result: createErrandEntryRefusalResult(operation, prepared.refusal) };
+  } catch (error) {
+    return { kind: "finished", result: createErrandOperationResult({ outcome: "error", operation,
+      error: { code: errandErrorCode(operation, "inbox"), message: error instanceof Error ? error.message : String(error) },
+      recommendedPromptText: "Resolve the reported input or configuration error before retrying." }) };
+  }
+}
+
+/** finish post-open queue cleanup while preserving the successful opening result */
+export async function completePartialQueueDrop(result: ErrandOperationResult, partial: boolean, context: InboxContext): Promise<ErrandOperationResult> {
+  if (!context.store.capabilities.stateOffBranch || !partial || (result.outcome !== "applied" && result.outcome !== "idempotent")) return result;
+  const named = parseStartEntry(result.originEntry ?? "");
+  if (named.status === "refused") return result;
+  let problem: string;
+  try {
+    const written = await dropPartialErrandQueueMember(named.result, context);
+    if (written.status === "ok") return result;
+    const { condition, remedy } = written.refusal;
+    problem = `${condition} ${remedy.text}`;
+  } catch (error) {
+    problem = error instanceof Error ? error.message : String(error);
+  }
+  return { ...result, recommendedPromptText: `${result.recommendedPromptText} The Errand remains open. `
+    + `Queue cleanup failed. ${problem} Remove ${result.originEntry} from the queue with arc errand queue set. `
+    + "If the queue has an open conflict, the set asks you to settle it by name." };
+}
+/** plan a return only once the owning transition has read the current Errand */
+export function planHandlerErrandReturn(slug: string, context: InboxContext,
+  onPlanned?: (plan: ErrandReturn) => void): ((primary: StoreRecord | null) => Promise<EntryVerdict<ErrandReturn>>) | undefined {
+  if (!context.store.capabilities.stateOffBranch) return undefined;
+  return async primary => {
+    const prepared = await prepareErrandReturn(slug, context, primary ?? undefined);
+    if (prepared.status === "ok") onPlanned?.(prepared.result);
+    return prepared;
+  };
 }
 
 /** Settle one partial capture and read its next offer while preserving both reports.
- * @param binding - Raw version arm or legacy digest arm from terminal authority.
+ * @param binding - The closing Errand's name, with the raw version arm or legacy digest arm from terminal authority.
  * @param context - Invocation backend.
  * @param legacyDigest - Compatibility caller's existing exact digest primitive.
  * @returns Exact disposition and queue selection or refusal.
  */
 export async function settleStorePartialCapture(
-  binding: { originEntry: string | null; originEntryVersion?: string; originEntrySourceDigest?: string; parentCheckoutPath: string | null },
+  binding: { errand: string; originEntry: string | null; originEntryVersion?: string; originEntrySourceDigest?: string; parentCheckoutPath: string | null },
   context: InboxContext,
   legacyDigest: (content: string, title: string, expectedDigest?: string) => string = legacyInboxEntryDigest,
 ): Promise<{
   outcome: Exclude<PartialErrandInboxSettlement, { kind: "error" }>;
   disposition: EntryRemoval["disposition"];
-  offer: QueueExecutionOffer | null;
+  offer: CloseQueueOffer | null;
 }> {
   // An unreadable queue refuses before the capture is removed, so the refusal leaves the inbox as it found it.
   const queue = await readQueueState(context);
-  if (queue.status === "refused") return { outcome: { kind: "refused", reason: `${queue.refusal.condition} ${queue.refusal.remedy.text}` }, disposition: "retained", offer: null };
+  if (queue.status === "refused") return { outcome: { kind: "refused", entryRefusal: queue.refusal }, disposition: "retained", offer: null };
   const removed = await removePartialOrigin(binding, context, legacyDigest);
-  if (removed.status === "refused") return { outcome: { kind: "refused", reason: `${removed.refusal.condition} ${removed.refusal.remedy.text}` }, disposition: "retained", offer: null };
-  const offer = await selectQueueExecutionOffer(queue.result, context, binding.parentCheckoutPath);
+  if (removed.status === "refused") return { outcome: { kind: "refused", entryRefusal: removed.refusal }, disposition: "retained", offer: null };
+  const offer = await selectCloseQueueOffer(queue.result, context, binding.parentCheckoutPath, { partial: binding.errand,
+    ...(removed.result.disposition === "removed" ? { removed: removed.result.entry } : {}) });
   return { outcome: { kind: removed.result.disposition === "removed" ? "applied" : "idempotent", nextOffer: offer.nextOffer }, disposition: removed.result.disposition, offer };
 }
 

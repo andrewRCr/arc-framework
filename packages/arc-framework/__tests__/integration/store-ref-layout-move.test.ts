@@ -790,7 +790,7 @@ describe("remote moves beside an unsettled layout", () => {
     await mkdir(join(h.a.root, ".arc", "system"), { recursive: true });
     await writeFile(join(h.a.root, ".arc", "system", "arc-config.yml"), "# The checkout's pointer.\n");
     const { ports } = productionStore(h.a), to = await destination(h);
-    const request = { to, ...trial ? { trial } : {} };
+    const request = { to, ...trial ? { trial } : { personal: "publish" as const } };
     const config = (await h.a.exec("git", ["config", "--list", "--local"])).stdout;
     expect(await runStoreMigrate(ports, request)).toMatchObject({ status: "refused",
       refusal: { code: "move-unfinished", class: "recoverable", remedy: { argv: ["arc", "store", "migrate"] } } });

@@ -1,6 +1,11 @@
 /** shared refusal and error vocabulary for Errand command results */
 
 import { z } from "zod";
+import type { EntryRefusal } from "../inbox/left-entry.js";
+import { ErrandOfferSchema } from "../inbox/offer-reference.js";
+import { RoutingListSchema } from "../store/kinds/routing-receipt.js";
+import { renderExplained } from "../store/pull-consumption.js";
+import { RemedySchema } from "../store/refusal.js";
 
 export const ErrandResultOperationSchema = z.enum([
   "errand-open",
@@ -37,6 +42,31 @@ export const ErrandRefusalReasonSchema = z.enum([
   "generation-mismatch",
   "store-imported",
 ]);
+
+/** the structured evidence of an Errand command's entry refusal */
+export const ErrandEntryRefusalSchema = z.strictObject({
+  reason: z.string().min(1),
+  condition: z.string().min(1),
+  remedy: RemedySchema,
+  foundVersion: z.string().min(1).optional(),
+  home: RoutingListSchema.optional(),
+  errand: z.string().min(1).optional(),
+  currentOffer: ErrandOfferSchema.nullable().optional(),
+});
+
+/** say a refusal's condition and remedy, and between them the version found when neither names it */
+export function explainEntryRefusal({ condition, remedy, foundVersion }: Pick<EntryRefusal, "condition" | "remedy" | "foundVersion">): string {
+  const named = foundVersion === undefined || `${condition} ${remedy.text}`.includes(foundVersion);
+  return renderExplained(named ? [condition] : [condition, `The version found (\`foundVersion\`) is ${foundVersion}.`], remedy);
+}
+
+/** project an inbox decision's refusal to the same fields for any Errand command */
+export function errandEntryRefusalFields({ code, condition, remedy, foundVersion, home, errand, currentOffer }: EntryRefusal):
+  z.infer<typeof ErrandEntryRefusalSchema> & { recommendedPromptText: string } {
+  return { reason: code, condition, remedy, recommendedPromptText: explainEntryRefusal({ condition, remedy, foundVersion }),
+    ...(foundVersion === undefined ? {} : { foundVersion }), ...(home === undefined ? {} : { home }),
+    ...(errand === undefined ? {} : { errand }), ...(currentOffer === undefined ? {} : { currentOffer }) };
+}
 
 export const ErrandErrorStageSchema = z.enum([
   "base",

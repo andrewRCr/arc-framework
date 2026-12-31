@@ -7,7 +7,7 @@ import { runArcNoTty } from "./helpers.js";
 
 it("repoints backing push through the CLI and carries an end published after the move's copy", async () => {
   const h = await deletedFollowSource("backing", "remote.copied"), follower = h.follower;
-  const repointed = await runArcNoTty(["store", "remote", "backing", "push", "--json"], follower.root);
+  const repointed = await runArcNoTty(["store", "remote", "backing", "push", "--personal", "publish", "--json"], follower.root);
   expect(repointed.exitCode, repointed.stdout + repointed.stderr).toBe(0);
   expect(JSON.parse(repointed.stdout)).toMatchObject({ status: "ok", result: { remotes: expect.arrayContaining([
     expect.objectContaining({ name: "backing", role: "push", url: h.destinationDirectory }),

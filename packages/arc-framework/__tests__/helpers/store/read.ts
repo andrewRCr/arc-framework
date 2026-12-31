@@ -8,7 +8,7 @@ import {
 } from "../../../src/lib/store/index.js";
 import type { ReferenceContext } from "./context.js";
 import { canonicalReference, currentStateVersion, ownerNameKey, recordKey, savedReference, type MemoryRecord, type MemoryEvent } from "./model.js";
-import { malformed, missingRecord, namespaceAdmission, ok, recordAdmission, refused } from "./refusals.js";
+import { malformed, missingRecord, namespaceAdmission, ok, pastReadRefusal, recordAdmission, refused } from "./refusals.js";
 import { HistoryEntrySchema } from "../../../src/lib/store/contract.js";
 import { checkCreationReceiptGroups } from "./creation-receipts.js";
 
@@ -68,7 +68,7 @@ export function publicRecord(context: ReferenceContext, record: MemoryRecord, re
  */
 export function readReference(context: ReferenceContext, input: ReadInput): StoreResult<StoreRecord> {
   const admission = input.asOf === undefined ? recordAdmission(context.state, input.reference, context.environment.identity)
-    : namespaceAdmission(context.state) ?? (input.reference.owner.type === "person" && context.environment.identity === undefined ? missingRecord(input.reference, context.environment.identity) : undefined);
+    : namespaceAdmission(context.state) ?? pastReadRefusal(input.reference, context.environment.identity);
   if (admission) return refused(admission);
   const saved = recordsAt(context, input.asOf);
   if (saved.status === "refused") return saved;

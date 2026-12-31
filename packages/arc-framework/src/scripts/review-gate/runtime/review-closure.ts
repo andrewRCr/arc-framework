@@ -77,6 +77,8 @@ type ClosureInput = ClosureOwner & Pick<ReviewInvocationInput, "cwd" | "exec" | 
     readObservedBaseTip?: () => Promise<string>;
     act?: "publish" | "merge"; ownerAccepted?: boolean;
     expectsCodeRead?: boolean; readOnly?: boolean; compareForSelection?: boolean;
+    /** report a read still running at an earlier head as dropped, as an act drops it, and record nothing */
+    dropsEarlierReads?: boolean;
     /** the code reads an Errand's push leaves to the pull request: its first, and each one after it once a request is open */
     readsAfterPublication?: { first: boolean; later: boolean };
     hasPullRequest?: boolean; localCodeReaderUnavailable?: true;
@@ -350,7 +352,9 @@ function responseBlockers(launch: ReviewLaunch, outcome: ReviewOutcome, approval
     remedy: "Dispose the findings for this producer with arc review respond, then retry." }];
   if (approval.performance === undefined && approval.dispositionSet.findings.some(finding => finding.disposition === "fix")) {
     return [{ ...look, kind: "response-unperformed", dispositionSetId: approval.dispositionSet.dispositionSetId,
-      remedy: "Perform the approved fixes and record their performance with arc review respond, then retry." }];
+      remedy: approval.policyProjectionPending === true
+        ? "The approval did not finish recording. Send the same approval again with arc review respond before you make its fixes, then retry."
+        : "Perform the approved fixes and record their performance with arc review respond, then retry." }];
   }
   return [];
 }

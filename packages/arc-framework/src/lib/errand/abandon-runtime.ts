@@ -85,6 +85,12 @@ export async function abandonOrdinaryErrandAtRuntime(
           ?? { repositoryRef: "", hostRef: "", baseRef: "" };
         return lifecyclePort.read(configured, record.changeRequest);
       },
+      // the retirement plans the return again, but by then the checkout is gone. an Errand named by its UID may share
+      // its name with another, so the check reads the record that was selected.
+      refuseReturn: async () => {
+        const plan = await options.planCompanions?.(options.selectedRecord ?? null);
+        return plan?.status === "refused" ? plan.refusal : null;
+      },
       cleanupResidue: async (record) => {
         const preservation = await proveOrdinaryErrandAbandonmentPreservation(exec, options.base, record);
         if (preservation.kind !== "ready") return preservation;
@@ -111,7 +117,7 @@ export async function abandonOrdinaryErrandAtRuntime(
         if (result.kind === "applied" || result.kind === "idempotent") return { kind: result.kind };
         if (result.kind === "error") writeDebugErrorStack(result.error);
         return result.kind === "refused"
-          ? { kind: "refused", reason: result.reason }
+          ? result
           : { kind: "error", message: result.message };
       },
       reapZeroDeltaBranch: (record) => reapZeroDeltaBranch(

@@ -43,6 +43,7 @@ export async function loadIndexedMarkdownSnapshot(
     root: options.root,
     exec: options.exec,
     source: "index",
+    styleCheck: true,
   });
   const entries = await Promise.all(paths.map(async (path): Promise<readonly [ManagedPath, string]> => {
     const bytes = await options.readBlob(options.root, path);

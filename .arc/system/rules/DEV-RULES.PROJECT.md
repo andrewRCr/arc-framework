@@ -163,6 +163,13 @@ integration tier and the Linux pull-request portability job leave the store suit
 run whose change reaches none of them. `ARC_STORE_CHECK=full` asks for a full run, and `ARC_STORE_CHECK=every` for every
 suite in its per-change form.
 
+CI's `test:e2e:landing` check runs the landing review tests, every `landing-review-*` E2E file, on the same terms: a pull
+request runs them all when it changes review or landing code, their own helpers, or build and test settings, and none
+otherwise. A push to `main` or a dispatch by hand always runs them all. The folders and file names that count are listed
+in `__tests__/reach/landing-review-suites.json`, and a source file only they use counts too. Code that other commands
+also use does not, so a break in storage or Git handling can fail first on `main`, after merge. The E2E tier leaves them
+out. `ARC_LANDING_CHECK=full` asks for them all.
+
 ## Testing Requirements
 
 **Coverage expectations:** Business logic and core libraries should have unit test coverage.
@@ -204,9 +211,10 @@ start, `arc status`, `agenda`, `locus`, `inbox`, `save`, `sync` or any projectio
 nothing once it has run. Growth already there ([ADR-049][adr-049]) is no license to add more. A design or completion
 report that adds work there names what makes it grow (finished units, live units, checkouts, inbox entries) and what
 bounds it. Test that a one-time step does nothing on a later run, including after more work finishes.
-`store-cli-counts.e2e.test.ts` covers only finished units, on nine read commands; raising one of its rows needs the
-Owner's approval, given both counts and the reason. A review finding about cost names the command, what grows and the
-code path.
+`store-cli-counts.e2e.test.ts` measures how work grows with the number of finished units, in two projects. In one it holds
+nine read commands to recorded counts; raising one of those rows needs the Owner's approval, given both counts and the
+reason. In the other, which has a queue, waits and old receipts, the project inbox, the queue's offer, a move and the
+triage read must cost the same at both sizes. A review finding about cost names the command, what grows and the code path.
 
 **Execution relaxation** (project-wide): the implementation work of a work unit's or Errand's
 task list — code, tests, and the documentation that lands with them — may be built by a delegated agent of another

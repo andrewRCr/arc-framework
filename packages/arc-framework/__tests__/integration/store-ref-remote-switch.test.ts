@@ -1,4 +1,5 @@
 /** Forwarding precedes clone switches across code remotes and backing repositories. */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -44,6 +45,7 @@ it.each(directions)("forwards before switching from $source to $destination and 
   expect(pointer).toContain('# Keep this comment.\nhistory.policy: "rewrite-with-lease"\n');
   expect(pointer).toContain(`storage.backing_repository: '${destination === "backing" ? h.destinationDirectory : ""}'`);
   expect(success(await h.store.pull()).states).toContainEqual(expect.objectContaining({ status: "move-unfinished" }));
+  expect(await runStorePersonal(h.ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
   expect(success(await h.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   expect((await h.remote("git", ["rev-parse", "refs/arc/user/andrew/personal"])).stdout.trim()).toBe(h.sourcePersonal);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout).toContain("Pending local state.");
@@ -167,6 +169,7 @@ it("restarts a second worktree's already-pulled push against the switched remote
     await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
       if (step === "remote.switched") throw new Error("Paused before remote cleanup");
     } })).rejects.toThrow("Paused before remote cleanup");
+    expect(await runStorePersonal(h.ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
   } finally { resume(); }
   const pushed = success(await syncing);
   expect(pushed.publishes).toContainEqual(expect.objectContaining({ status: "reconciled", families: expect.arrayContaining(["personal"]) }));
@@ -203,6 +206,7 @@ it("keeps newer comparison heads when an already-switched move resumes", async (
   await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
     if (step === "remote.switched") throw new Error("Paused after remote switch");
   } })).rejects.toThrow("Paused after remote switch");
+  expect(await runStorePersonal(h.ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
   expect(success(await h.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   const before = (await h.a.git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc-remotes/backing/", "refs/arc/tmp/seen/backing/"])).stdout;
   expect((await h.a.git(["rev-parse", "refs/arc-remotes/backing/user/andrew/personal"])).stdout.trim()).not.toBe(h.sourcePersonal);

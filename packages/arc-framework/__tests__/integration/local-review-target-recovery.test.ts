@@ -102,7 +102,7 @@ async function prepareAtCommandEntry(root: string) {
   return { exitCodes, result: JSON.parse(output.join("")) as unknown };
 }
 
-async function attest(root: string, operationId: string) {
+async function attest(root: string, { operationId, target }: { operationId: string; target: { targetId: string } }) {
   const output: string[] = [];
   const exitCodes: number[] = [];
   await handleReviewLocalAttest("-", {
@@ -111,7 +111,7 @@ async function attest(root: string, operationId: string) {
       schemaVersion: 1, operationId,
       result: {
         status: "complete", disclosure: evaluatorDisclosure(), result: "clean", evaluatorIdentity: request.evaluatorIdentity,
-        reviewRunId: "integration-run", applicabilityId: null, findings: [],
+        reviewRunId: `run-${operationId}`, targetId: target.targetId, applicabilityId: null, findings: [],
       },
     }),
     attest: (input) => attestLocalReviewCommand(input, createLocalAttestDependencies({ exec, cwd: root })),
@@ -204,7 +204,7 @@ describe("local review recovery through command handlers and repository stores",
       },
     });
     expect(await dependencies.operationStore.readOperation(first.payload.operationId)).toEqual(original);
-    expect(await attest(root, first.payload.operationId)).toMatchObject({
+    expect(await attest(root, first.payload)).toMatchObject({
       state: "attested-current", nextAction: "reduce", payload: { receiptRecorded: true },
     });
     expect(await prepare(root)).toMatchObject({ state: "review-complete", payload: { operationId: first.payload.operationId } });
@@ -216,7 +216,7 @@ describe("local review recovery through command handlers and repository stores",
     if (first.state !== "ready") throw new Error("initial operation was not ready");
     await git(root, "update-ref", "refs/remotes/origin/main", foundation);
 
-    expect(await attest(root, first.payload.operationId)).toMatchObject({
+    expect(await attest(root, first.payload)).toMatchObject({
       state: "attested-current", nextAction: "reduce", payload: { receiptRecorded: true, target: first.payload.target },
     });
   });
@@ -239,7 +239,7 @@ describe("local review recovery through command handlers and repository stores",
     const { root } = await repository();
     const first = await prepare(root);
     if (first.state !== "ready") throw new Error("initial operation was not ready");
-    const attested = await attest(root, first.payload.operationId);
+    const attested = await attest(root, first.payload);
     expect(attested).toMatchObject({ state: "attested-current" });
     await git(root, "update-ref", "-d", "refs/remotes/origin/main");
 
@@ -288,7 +288,7 @@ describe("local review recovery through command handlers and repository stores",
       await writeFile(join(root, "feature.ts"), "export const feature = 3;\n");
       await git(root, "commit", "-am", "advance feature");
     }
-    const stale = await attest(root, firstId);
+    const stale = await attest(root, first.payload);
     expect(stale).toMatchObject({ state: "stale-target", payload: { receiptRecorded: false } });
     const recovered = await prepare(root);
     expect(recovered).toMatchObject({ state: "ready", payload: { request: { logicalPass: 1, generation: 1 } } });
@@ -297,8 +297,8 @@ describe("local review recovery through command handlers and repository stores",
     expect(await store.readOperation(firstId)).toEqual(original);
     expect(await sourceStore.readSource(original.state.sourceRef)).toEqual(originalSource);
     expect(await resume(root, firstId)).toMatchObject({ state: "terminal-operation", nextAction: "rerun-review" });
-    expect(await attest(root, firstId)).toMatchObject({ state: "terminal-operation", nextAction: "rerun-review" });
-    expect(await attest(root, recovered.payload.operationId)).toMatchObject({
+    expect(await attest(root, first.payload)).toMatchObject({ state: "terminal-operation", nextAction: "rerun-review" });
+    expect(await attest(root, recovered.payload)).toMatchObject({
       state: "attested-current", nextAction: "reduce", payload: { receiptRecorded: true },
     });
     expect(await prepare(root)).toMatchObject({

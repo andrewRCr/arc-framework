@@ -8,13 +8,14 @@ import { execFileWithTimeLimit } from "../exec-file-with-time-limit.js";
 import { recordCliInvocationForCurrentTest } from "../test-cost-timeout.js";
 import { TestTimeLimitError } from "../test-time-limit-error.js";
 import type {
-  ContentParseEvent, DecodeEvent, MetadataParseEvent, ProjectionStartEvent, PullEvent,
+  ContentParseEvent, DecodeEvent, MetadataParseEvent, ObjectReadEvent, ProjectionStartEvent, PullEvent,
 } from "../../../src/lib/store/diagnostics.js";
 import type { TimeLimit } from "../time-limit.js";
 
 const preload = new URL("./measure-cli-preload.mjs", import.meta.url).href;
 
 interface StoreEvents {
+  "object-read": ObjectReadEvent;
   "decode": DecodeEvent;
   "metadata-parse": MetadataParseEvent;
   "content-parse": ContentParseEvent;
@@ -40,6 +41,8 @@ export interface MeasureStoreCliOptions {
   env?: NodeJS.ProcessEnv;
   /** defaults to true. set false when measuring the checkout's first invocation. */
   warmUp?: boolean;
+  /** defaults to 0. the exit code of a command that is measured doing only part of what it was asked. */
+  exitCode?: number;
   /** defaults to true. set false for wall-clock timing without Git tracing. */
   traceGit?: boolean;
 }
@@ -64,13 +67,17 @@ async function runFixtureCli(args: readonly string[], options: MeasureStoreCliOp
   recordCliInvocationForCurrentTest(options.timeout);
   const argv = ["--import", preload, CLI_PATH, ...args];
   const execution = { cwd: options.cwd, env, timeout: options.timeout, killSignal: "SIGKILL" as const };
+  const start = performance.now(), expectedExit = options.exitCode ?? 0;
   try {
-    const start = performance.now();
     const output = await execFileWithTimeLimit(process.execPath, argv, execution);
     const wallMs = performance.now() - start;
+    if (expectedExit !== 0) throw new Error(`arc ${JSON.stringify(args)} ${phase} exited 0, not ${expectedExit}`);
     return { trace, diagnostics, wallMs, ...output };
   } catch (error) {
     const failure = error as ExecFileException & { stdout?: string; stderr?: string };
+    if (expectedExit !== 0 && failure.code === expectedExit) {
+      return { trace, diagnostics, wallMs: performance.now() - start, stdout: failure.stdout ?? "", stderr: failure.stderr ?? "" };
+    }
     const limited = error instanceof TestTimeLimitError;
     const status = limited ? `over its ${options.timeout}ms limit`
       : typeof failure.code === "number" ? `exit ${failure.code}` : failure.code ?? failure.signal ?? "spawn error";

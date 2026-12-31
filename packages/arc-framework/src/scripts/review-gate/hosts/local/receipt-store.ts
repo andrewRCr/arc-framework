@@ -67,14 +67,14 @@ export class LocalForwardReviewReceiptStore implements ForwardReviewReceiptStore
     private readonly repositoryId: string,
   ) {}
 
-  async readReceipts(targetId: string): Promise<ForwardReceiptLedger> {
+  async readReceipts(targetId?: string): Promise<ForwardReceiptLedger> {
     const ledger = parseLedger(await this.publisher.read(
       { root: "review-gate", namespace: "evidence" },
       RECEIPT_RECORD,
     ), this.repositoryId);
     return {
       ledgerVersion: ledger.ledgerVersion,
-      receipts: ledger.receipts.filter((receipt) => receipt.targetId === targetId),
+      receipts: ledger.receipts.filter((receipt) => targetId === undefined || receipt.targetId === targetId),
     };
   }
 

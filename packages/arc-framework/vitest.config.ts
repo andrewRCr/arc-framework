@@ -84,6 +84,8 @@ const unitTimeLimits = { testTimeout: UNIT_CASE_TIMEOUT, hookTimeout: UNIT_HOOK_
 export default defineConfig({
   test: {
     sequence: { sequencer: HeavyFirstSequencer },
+    // Vitest adds each run's `--exclude` patterns to this array, by default one that every later run would share
+    exclude: [...configDefaults.exclude],
     ...(maxWorkers === undefined ? {} : { maxWorkers }),
     projects: [
       {

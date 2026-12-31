@@ -1,7 +1,7 @@
 /** inbox and Errand date stamps, and the today they are aged against, follow the local calendar in the evening */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createInboxHarness } from "../../helpers/inbox-harness.js";
+import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
 import { success } from "../../helpers/store/suite-tools.js";
 import { resolveNudgeState } from "../../../src/handlers/status/session-evidence.js";
 import { prepareErrandAdoption } from "../../../src/lib/inbox/errand-adoption.js";
@@ -35,10 +35,10 @@ describe("local calendar date stamps", () => {
     expect(localCalendarDate(evening)).toBe("2026-12-03");
   });
 
-  it("stamps a routed entry with the local day", async () => {
+  it("stamps a routed entry that has no date with the local day", async () => {
     const h = createInboxHarness();
     h.context.now = () => evening;
-    await h.inbox("personal");
+    await h.inbox("personal", entry().replace("- _Created:_ `2026-01-01`\n", ""));
     const target = await h.workUnit();
     const source = await resolveEntryList("personal", h.context);
     const destination = await resolveEntryList(target.reference.owner.name, h.context);

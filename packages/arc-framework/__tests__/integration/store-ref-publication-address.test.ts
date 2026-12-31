@@ -1,4 +1,5 @@
 /** state publication selects one effective address in its invoking checkout */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { expect, it, vi } from "vitest";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -51,6 +52,7 @@ it.each(["origin", "backing", "secondary", "worktree"] as const)("requires one p
 it("publishes to its push address when Git lists it twice", async () => {
   const { publisher, configure, name, mirror, remote } = await refPublicationFixture("origin");
   for (const address of [mirror, mirror]) await configure(["config", "--add", "remote.origin.pushurl", address]);
+  expect(await runStorePersonal(publisher.ports, { choice: "publish", to: mirror })).toMatchObject({ status: "ok" });
   success(await publisher.store.write(record));
   expect(success(await publisher.store.push())).toMatchObject({ destination: { remote: name, address: mirror },
     publishes: expect.arrayContaining([expect.objectContaining({ status: "pushed", families: ["personal"] })]) });

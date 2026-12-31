@@ -1,4 +1,5 @@
 /** Backing repoints preserve lifecycle delete bases and honor the invoking checkout's pointer. */
+import { seedPersonalAnswer } from "../helpers/store/personal-answer.js";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -36,7 +37,7 @@ it("carries a reopen's owed history delete when repointing away from a deleted b
   const production = createStoreCommandPorts(h.b.root), ports = { ...production, ...h.b.ports, backingRepository: production.backingRepository };
   const follower = createRefStore(ports);
   await rm(h.origin, { recursive: true, force: true });
-  expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: h.b.root, ports })).result.status).toBe("ok");
+  expect((await invokeStoreRemote(["backing", "push", "--personal", "publish", "--json"], { cwd: h.b.root, ports })).result.status).toBe("ok");
   expect(success(await follower.push()).states).toEqual([]);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", history])).stdout).toBe("");
   expect(success(await follower.read({ reference: made.reference })).placement).toEqual({ kind: "active" });
@@ -57,6 +58,7 @@ it("sets push after a read follow without a pre-copy and refuses a stale checkou
   } } });
   expect((await follower.git(["remote", "get-url", "backing"])).stdout.trim()).toBe(h.destinationDirectory);
   await writeFile(follower.config, follower.pointer);
+  await seedPersonalAnswer(follower.root, join(follower.root, ".git"), "andrew", h.destinationDirectory);
   expect(success(await follower.store.push()).states).toEqual([]);
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
 }, timeLimit("derived65685ms"));

@@ -28,8 +28,10 @@ import {
   type ErrandMergeResult,
 } from "../scripts/integration/errand-merge.js";
 import { createErrandMergeDependencies } from "../scripts/integration/errand-merge-composition.js";
-import { closeMergedErrandGeneration, readErrandGenerationClosed } from "./errand-merge-close.js";
+import { closeMergedErrandGeneration, keepErrandLanding, readErrandGenerationClosed } from "./errand-merge-close.js";
 import { readCommandResult, type ReadingFacts } from "./command-result-reading.js";
+import { describeFinishedEntries } from "./errand-queue-report.js";
+import { FinishedQueueEntriesSchema } from "../lib/errand/terminal-result.js";
 import { SpineRemedySchema, spineRemedy } from "../scripts/integration/spine-refusal.js";
 
 import {
@@ -171,7 +173,7 @@ function defaultDependencies(
       const root = resolveArcRoot();
       return root === null ? resolveIdentity({ exec }) : command.forCheckout(root).identity();
     },
-    merge: (root, identity, request) => command.run(async () => {
+    merge: (root, identity, request) => keepErrandLanding(command, async () => {
       await requireUnreplacedGitObjects(exec, root, "Errand merge");
       const reads = command.forCheckout(root, { readIdentity: () => Promise.resolve(SlugSchema.parse(identity)) });
       return mergeErrand(request, { ...createErrandMergeDependencies({ cwd: root, exec: reads.exec, store: reads.store, reads, identity,
@@ -199,12 +201,14 @@ function errandMergeExitCode(result: ErrandMergeCommandResult): number {
   return result.state === "operation-failed" ? 1 : 0;
 }
 
-/** the accepted review risk and any close notice the merged Errand carries */
+/** the accepted review risk, and any close notice and finished queue entries the merged Errand carries */
 const errandMergeFacts: ReadingFacts = (result) => {
   const risk = AcceptedReviewRiskSchema.safeParse(result.acceptedRisk);
   const close = result.close;
   const notice = typeof close === "object" && close !== null && "notice" in close ? close.notice : undefined;
-  return [...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []), ...(typeof notice === "string" ? [notice] : [])];
+  const finished = FinishedQueueEntriesSchema.safeParse(typeof close === "object" && close !== null && "finished" in close ? close.finished : []);
+  return [...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []), ...(typeof notice === "string" ? [notice] : []),
+    ...describeFinishedEntries(finished.data ?? [])];
 };
 
 function readErrandReconcile(result: ErrandBaseReconcileResult) {

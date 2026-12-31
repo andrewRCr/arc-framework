@@ -1,4 +1,5 @@
 /** Remote moves resume their layout halves without replacing the enclosing copy or observed heads. */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -117,6 +118,7 @@ it.each(["backing", "code"] as Endpoint[])("finishes a switched backing-to-%s mo
   expect((await h.a.exec("git", ["rev-parse", "refs/arc/tmp/migrate/move"])).stdout).toBe(record);
   expect(await readFile(h.config, "utf8")).toBe(config);
   expect(success(await h.store.pull()).states).toContainEqual(expect.objectContaining({ status: "move-unfinished" }));
+  expect(await runStorePersonal(h.ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
   const published = success(await h.store.push());
   expect(published.states).toContainEqual(expect.objectContaining({ status: "move-unfinished" }));
   expect(published.publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));

@@ -258,7 +258,7 @@ it("lists actual captures, refuses an invalid target filter, and routes a stale 
   if (source.status !== "ok" || !source.result.saved) throw new Error("No source");
   await editRecord(f, source.result.saved, source.result.saved.content.replace("Prose", "Edited capture"));
   const args = ["route", original.id, "--from", "project", "--expected-version", original.version, "--to", "personal", "--section", "Errand"];
-  expect(await repairCli(f, args)).toMatchObject({ exitCode: 1, result: { state: "refused", remedy: { text: expect.stringContaining("arc inbox <list>") } } });
+  expect(await repairCli(f, args)).toMatchObject({ exitCode: 1, result: { state: "refused", remedy: { text: expect.stringContaining("arc inbox project") } } });
   expect(await cliRows(f, "personal")).toEqual([]);
   const fresh = (await cliRows(f, "project"))[0]; if (!fresh) throw new Error("No fresh capture");
   args[5] = fresh.version;
@@ -268,39 +268,41 @@ it("lists actual captures, refuses an invalid target filter, and routes a stale 
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);
 }, timeLimit("derived43790ms"));
 
-it("retains a stale stable-ID removal, removes its fresh version, and replays as absent", async () => {
+it("leaves a stale stable-ID removal, removes its fresh version, and finds nothing on a replay", async () => {
   const f = await repairCliFixture(); const source = await resolveEntryList("personal", f.h.context);
   if(source.status !== "ok" || !source.result.saved) throw new Error("No source");
   await editRecord(f, source.result.saved, `## Work Unit\n\n${entry()}\n`);
   const saved = success(await f.h.context.store.read({ reference: source.result.reference }));
   const original = (await cliRows(f, "personal"))[0]; if (!original) throw new Error("No capture");
   await editRecord(f, saved, saved.content.replace("Prose", "Keep changed capture"));
-  const args = ["user", "inbox-remove", "--id", original.id, "--expected-version", original.version];
-  expect(await repairCli(f, args)).toMatchObject({ result: { status: "ok", result: { disposition: "retained" } } });
+  const args = ["entry", "remove", original.id, "--from", "personal", "--expected-version", original.version, "--as", "declined", "--reason", "Not worth it", "--json"];
+  expect(await repairCli(f, args)).toMatchObject({ exitCode: 1, result: { entries: [{ outcome: "left", code: "changed-entry" }] } });
   const fresh = (await cliRows(f, "personal"))[0]; if (!fresh) throw new Error("Edited capture lost");
-  expect(fresh.raw).toContain("Keep changed capture"); args[5] = fresh.version;
-  expect(await repairCli(f, args)).toMatchObject({ result: { status: "ok", result: { disposition: "removed" } } });
+  expect(fresh.raw).toContain("Keep changed capture"); args[6] = fresh.version;
+  expect(await repairCli(f, args)).toMatchObject({ result: { entries: [{ outcome: "removed" }] } });
   expect(await cliRows(f, "personal")).toEqual([]);
-  expect(await repairCli(f, args)).toMatchObject({ result: { status: "ok", result: { disposition: "absent" } } });
+  expect(await repairCli(f, args)).toMatchObject({ exitCode: 1, result: { entries: [{ outcome: "left", code: "entry-gone" }] } });
 }, timeLimit("derived43790ms"));
 
 it("refuses duplicate queue IDs across inboxes and accepts a repaired single member", async () => {
   const f = await repairCliFixture(); const personal = await resolveEntryList("personal", f.h.context);
   if(personal.status !== "ok" || !personal.result.saved) throw new Error("No inbox");
   await editRecord(f, personal.result.saved, `## Work Unit\n\n${entry()}\n`);
-  const invoke = (members: { inbox: string; id: string }[]) => repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members, expectedVersion: null }) });
+  const invoke = (members: { inbox: string; id: string; expectedVersion?: string }[]) => repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members, expectedVersion: null }) });
   const before = success(await f.h.context.store.version());
   const member = { inbox: "project", id: "12345678" };
   expect(await invoke([member, { ...member, inbox: "personal" }])).toMatchObject({ exitCode: 1, result: { state: "refused", reason: expect.stringContaining("12345678") } });
   expect(success(await f.h.context.store.version())).toBe(before);
-  expect(await invoke([member])).toMatchObject({ result: { state: "set", members: [member] } });
+  const seen = (await cliRows(f, "project"))[0]?.version ?? "";
+  expect(await invoke([{ ...member, expectedVersion: seen }])).toMatchObject({ result: { state: "set", members: [member] } });
   expect(await repairCli(f, ["errand", "queue", "--json"])).toMatchObject({ result: { state: "listed", members: [member] } });
 }, timeLimit("derived43790ms"));
 
 it("repairs an admitted malformed queue rank with the command its listing advertises", async () => {
   const f = await repairCliFixture();
   const member = { inbox: "project", id: "12345678" };
-  const set = (expectedVersion: string | null) => repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [member], expectedVersion }) });
+  const seen = (await cliRows(f, "project"))[0]?.version;
+  const set = (expectedVersion: string | null) => repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [{ ...member, expectedVersion: seen }], expectedVersion }) });
   expect(await set(null)).toMatchObject({ result: { state: "set" } });
   const queue = await readQueueState(f.h.context);
   if (queue.status !== "ok" || !queue.result.saved) throw new Error("No queue");
@@ -322,10 +324,9 @@ it("keeps a survivor through destination rename and failed atomic carry, then re
   const source = await resolveEntryList("project", f.h.context);
   if (source.status !== "ok" || !source.result.saved) throw new Error("No source");
   const saved = source.result.saved, row = (await cliRows(f, "project"))[0]; if (!row) throw new Error("No row");
-  const racing = Object.create(f.h.context.store) as Store;
-  racing.batch = async input => { await editRecord(f, saved, saved.content.replace("Prose", "Surviving prose")); return f.h.context.store.batch(input); };
   const args = ["route", row.id, "--from", "project", "--expected-version", row.version, "--to", target.reference.owner.name];
-  expect(await repairCli(f, args, { store: racing })).toMatchObject({ result: { state: "routed" } });
+  expect(await repairCli(f, args)).toMatchObject({ result: { state: "routed" } });
+  await editRecord(f, saved, saved.content.replace("Prose", "Surviving prose"));
   const survivor = (await cliRows(f, "project"))[0]; if (!survivor) throw new Error("Survivor lost");
   const uid = target.reference.owner.type === "work-item" ? target.reference.owner.uid : undefined;
   expect(survivor).toMatchObject({ survivor: { home: { list: uid } } }); args[5] = survivor.version;
@@ -336,6 +337,8 @@ it("keeps a survivor through destination rename and failed atomic carry, then re
     provenance: { verb: "rename", lifecycleAction: "rename" } }));
   if (uid === undefined) throw new Error("Generation UID required");
   args[7] = uid;
+  const copy = (await cliRows(f, uid))[0]; if (!copy) throw new Error("No held copy");
+  args.push("--home-version", copy.version);
   const failed = Object.create(f.h.context.store) as Store;
   failed.batch = async () => ({ status: "refused", refusal: { code: "namespace-corrupt", class: "terminal", namespace: "project", condition: "Crash before atomic carry commit", remedy: { text: "Repair the Store and retry." } } });
   const before = success(await f.h.context.store.version());
@@ -352,13 +355,10 @@ it("refuses a full abandon collision, carries the survivor by its named repair, 
   const f = await repairCliFixture();
   const source = await resolveEntryList("project", f.h.context);
   if (source.status !== "ok" || !source.result.saved) throw new Error("No source");
-  const saved = source.result.saved, racing = Object.create(f.h.context.store) as Store;
-  let raced = false;
-  racing.batch = async input => {
-    if (!raced && input.provenance.verb === "errand-open") { raced = true; await editRecord(f, saved, saved.content.replace("Concern", "Survivor concern")); }
-    return f.h.context.store.batch(input);
-  };
-  expect(await repairCli(f, ["errand", "open", "collision", "--from-inbox", "project:12345678", "--json"], { store: racing })).toMatchObject({ result: { outcome: "applied" } });
+  const saved = source.result.saved;
+  expect(await repairCli(f, ["errand", "open", "collision", "--from-inbox", "project:12345678", "--json"])).toMatchObject({ result: { outcome: "applied" } });
+  // an edit saved from a copy older than the start brings the entry back
+  await editRecord(f, saved, saved.content.replace("Concern", "Survivor concern"));
   const beforeRefusal = success(await f.h.context.store.version());
   const refused = await repairCli(f, ["errand", "abandon", "collision", "--json"]);
   expect(refused, JSON.stringify(refused)).toMatchObject({ exitCode: 1 });
@@ -384,12 +384,14 @@ it("refuses a full abandon collision, carries the survivor by its named repair, 
 it("abandons a partial Errand without changing its capture or queue", async () => {
   const f = await repairCliFixture("partial");
   await addBareRemote(f.cwd); await f.exec("git", ["push", "-u", "origin", "main"]);
-  await repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [{ inbox: "project", id: "12345678" }], expectedVersion: null }) });
+  const seen = (await cliRows(f, "project"))[0]?.version;
+  expect(await repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [{ inbox: "project", id: "12345678", expectedVersion: seen }], expectedVersion: null }) })).toMatchObject({ result: { state: "set" } });
   expect(await repairCli(f, ["errand", "open", "partial-abandon", "--from-inbox", "project:12345678", "--json"])).toMatchObject({ result: { outcome: "applied" } });
-  const before = await cliRows(f, "project"), queue = await repairCli(f, ["errand", "queue", "--json"]);
+  const kept = async () => (await cliRows(f, "project")).map(({ id, version, raw }) => ({ id, version, raw })), before = await kept(), queue = await repairCli(f, ["errand", "queue", "--json"]);
   const abandoned = await repairCli(f, ["errand", "abandon", "partial-abandon", "--json"]);
   expect(abandoned, JSON.stringify(abandoned)).toMatchObject({ result: { outcome: "applied" } });
-  expect(await cliRows(f, "project")).toEqual(before);
+  expect(await kept()).toEqual(before);
+  expect(await cliRows(f, "project"), "nothing sets it apart any more").toMatchObject([{ status: "ready" }]);
   expect((await repairCli(f, ["errand", "queue", "--json"])).result).toEqual(queue.result);
   expect(await readWorktreeMarker(f.cwd)).toEqual({ kind: "absent" });
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);

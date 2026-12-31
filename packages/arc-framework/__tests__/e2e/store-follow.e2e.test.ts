@@ -44,7 +44,7 @@ it("leaves a deleted source without a terminal and carries its last published en
   expect(JSON.parse(blocked.stdout)).toMatchObject({ status: "refused", refusal: { code: "store", refusal: {
     code: "unreachable", remedy: { text: expect.stringContaining("--leave-source") },
   } } });
-  const left = await runArcNoTty(["store", "migrate", "--leave-source", "--to", h.destinationDirectory, "--json"], follower.root);
+  const left = await runArcNoTty(["store", "migrate", "--leave-source", "--to", h.destinationDirectory, "--personal", "publish", "--json"], follower.root);
   expect(left.exitCode, left.stdout + left.stderr).toBe(0);
   expect(JSON.parse(left.stdout)).toMatchObject({ status: "ok", result: { notices: expect.arrayContaining([
     expect.objectContaining({ condition: expect.stringContaining(h.origin) }),

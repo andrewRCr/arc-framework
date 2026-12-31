@@ -100,6 +100,7 @@ export async function errand(withPriorReview = true, candidateHistory?: "absent"
     decisions: () => createReviewDecisionPort(store, owner).list(),
     dispositions: () => family.ports.dispositions.list(),
     launches: () => listReviewLaunches(store, owner),
+    operations: () => family.ports.inFlight.readOperationSnapshot(),
     candidate: () => store.read({ reference: candidate }),
   };
 }

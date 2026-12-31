@@ -3,7 +3,7 @@ import { storeRepairCases } from "../../../fixtures/store-repair-remedies.js";
 import { appendFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { readStoredStatusErrandSelection } from "../../../../src/scripts/review-gate/status-errand-selection.js";
 import { readErrandRoutedObligation } from "../../../../src/scripts/review-gate/status-errand.js";
 import { createReviewStatusPort } from "../../../../src/scripts/review-gate/status-composition.js";
@@ -135,13 +135,21 @@ it("selects the awaiting-merge claim by repository and branch when the recorded 
 });
 
 async function storeLaunchedLocalResult(h: Awaited<ReturnType<typeof fixture>>, value: ReviewOutcome) {
+  await launchLocalRead(h, value);
+  await storeLocalResult(h, value);
+}
+
+async function launchLocalRead(h: Awaited<ReturnType<typeof fixture>>, value: ReviewOutcome) {
   const requestId = reviewOutcomeLaunchRequestId(value);
   if (requestId === null) throw new Error("Expected a local request");
-  const owner = h.primary.reference.owner;
-  await createReviewLaunch(h.store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId,
+  await createReviewLaunch(h.store, h.primary.reference.owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId,
     recordedAt: value.endedAt, binding: { kind: "errand", headSha: value.target.headSha },
     codeRead: { kind: "local", orderedRead: null, requestId, logicalPass: value.logicalPass, retryGeneration: value.retryGeneration, baseTipSha: base },
   }, []);
+}
+
+async function storeLocalResult(h: Awaited<ReturnType<typeof fixture>>, value: ReviewOutcome) {
+  const owner = h.primary.reference.owner;
   await createReviewOutcomePort(h.store, owner).create(value);
   await recordLocalResultConfirmation(h.store, owner, value, value.endedAt);
 }
@@ -404,4 +412,47 @@ it.each(["unreadable", "diagnostics"] as const)("retains every native Errand inv
   expect(await h.store.version()).toEqual(before);
   h.store.list = list;
   expect(await readStoredStatusErrandSelection(h.store, "test-user", target)).toMatchObject({ kind: "matched", record: h.record });
+});
+
+describe("an Errand's review step that is already open", () => {
+  async function protectedFixture() {
+    const h = await fixture();
+    await appendFile(join(h.cwd, ".arc/system/arc-config.yml"), "branch.protection: full\n");
+    return h;
+  }
+
+  /** launch one local read at a head, and store what it returned unless it is still running */
+  async function look(h: Awaited<ReturnType<typeof fixture>>, headSha: string, result: "running" | "findings" | "approved fix") {
+    const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set", repositoryId: projectId,
+      baseRef: "main", diffBaseSha: base, diffBaseTree: "c".repeat(40), headSha, headTree: headSha === head ? "c".repeat(40) : earlierTree });
+    const outcome = ReviewOutcomeSchema.parse(localOutcome({ target, outcome: "findings", findings: [{ findingId: "finding-1", severity: "minor",
+      locus: "src/main.ts:1", evidenceUrlOrId: "finding:1", sourceOrdinal: 1 }], vehicle: { kind: "errand", identity: h.record.slug, claimId: h.record.claimId },
+    lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: h.record.claimId, headSha } }));
+    await launchLocalRead(h, outcome);
+    if (result === "running") return outcome;
+    await storeLocalResult(h, outcome);
+    if (result === "findings") return outcome;
+    const { performance, ...approved } = performedEvidenceFixture("errand", outcome).value;
+    void performance;
+    const owner = h.primary.reference.owner;
+    await publishNativeReviewApproval({ outcomes: createReviewOutcomePort(h.store, owner), evidence: createReviewEvidencePort(h.store, owner),
+      responses: createReviewResponsePort(h.store, owner), readProjectId: h.projectId,
+      record: composeReviewDispositionRecord(outcome, [{ ...approved, binding: { kind: "errand",
+        errand: { key: h.record.slug, claimId: h.record.claimId, branch: h.record.branch } } }], owner), now: () => "2026-10-20T12:01:00Z" });
+    return outcome;
+  }
+
+  it.each([
+    ["a review still running", "running", head, "code-read-pending", "arc review local prepare"],
+    ["findings with no answer", "findings", head, "findings-undisposed", "arc review respond"],
+    ["findings with no answer from an earlier head", "findings", priorHead, "findings-undisposed", "arc review respond"],
+    ["an approved fix not yet made", "approved fix", head, "response-unperformed", "Perform the approved fixes"],
+    ["an approved fix not yet made from an earlier head", "approved fix", priorHead, "response-unperformed", "Perform the approved fixes"],
+  ] as const)("is named for %s, in place of a new review", async (_, result, headSha, kind, step) => {
+    const h = await protectedFixture();
+    await look(h, headSha, result);
+    expect(await h.run()).toMatchObject({ state: "blocked", scope: "errand", detail: expect.stringContaining(step), openLook: { kind, headSha } });
+    h.moveHead(priorHead);
+    expect(await h.run()).toEqual({ state: "blocked", detail: expect.stringContaining("does not match the exact review head") });
+  });
 });

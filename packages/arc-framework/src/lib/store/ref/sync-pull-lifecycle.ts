@@ -22,7 +22,7 @@ export type LifecyclePullResult = RefMergeResult | { status: "fetch-failed"; fet
 /** Keep by-name histories out of ordinary merging until end detection has read the pre-pull histories. */
 export async function mergePulledRefState(context: RefBackendContext, incoming: Map<string, string>,
   designation: RefDesignation, remote: RefRemoteDesignation, requested: readonly HistoryRef[],
-  options: RefMergeOptions & Pick<CapturedRefMergeOptions, "withheld">, previous: ReadonlyMap<string, string> = new Map()): Promise<LifecyclePullResult> {
+  options: RefMergeOptions & Pick<CapturedRefMergeOptions, "withheld" | "onCompared">, previous: ReadonlyMap<string, string> = new Map()): Promise<LifecyclePullResult> {
   return mergeCapturedRefState(context, incoming, requested, { ...options, previous,
     acquireHistories: async (histories) => {
       const fetched = await fetchRefHistories(context, remote, designation, histories, context.syncDeadline?.signal);
@@ -39,6 +39,8 @@ export async function mergePulledRefState(context: RefBackendContext, incoming: 
 /** A copy already acquired its complete source; a pull can acquire histories as lifecycle records reveal them. */
 export interface CapturedRefMergeOptions extends RefMergeOptions {
   previous?: ReadonlyMap<string, string>;
+  /** observe the local tips after the comparison */
+  onCompared?: (local: ReadonlyMap<string, string>) => void;
   /** Refs a fetch could not apply, held in the source at their tips before it for end detection and never merged. */
   withheld?: ReadonlyMap<string, string>;
   /** A copy captures its isolated destination as logical state refs. */
@@ -99,6 +101,7 @@ export async function mergeCapturedRefState(context: RefBackendContext, incoming
   const doubledUids = new Set(doubled.flatMap((notice) => notice.kind === "ended-twice" && "uid" in notice.item ? [notice.item.uid] : []));
   const unambiguous = [...notices, ...last.notices].filter((notice) => notice.kind !== "end-pending"
     || !("uid" in notice.item) || !doubledUids.has(notice.item.uid));
+  options.onCompared?.(final);
   return { status: "complete", changed: first.changed || withdrawn.changed || last.changed, notices: [...unambiguous, ...doubled] };
 }
 

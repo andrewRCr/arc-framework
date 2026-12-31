@@ -1,4 +1,5 @@
 /** remote move advice and address admission over native receivers */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { expect, it } from "vitest";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -147,6 +148,7 @@ it("moves state with the role-conflict remedy and leaves a forwarding record", a
 it("names the new publisher when a second clone follows and publishes local state", async () => {
   const { follower, destinationDirectory } = await followFixture();
   expect((await invokeStoreRemote(["backing", "push"], { cwd: follower.root, ports: follower.ports })).exitCode).toBe(0);
+  expect(await runStorePersonal(follower.ports, { choice: "publish", to: destinationDirectory })).toMatchObject({ status: "ok" });
   const { output } = makeCapturingSyncOutput(), info: string[] = [];
   output.log.info = line => { info.push(line); };
   expect(await runStateLeg({ store: follower.store, cwd: follower.root, context: makeInteractionContext(), output })).toMatchObject({

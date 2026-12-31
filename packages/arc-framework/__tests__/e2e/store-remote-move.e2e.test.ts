@@ -20,7 +20,7 @@ it("replaces an ancestral forwarding record with a real remote copy", async () =
   await h.a.exec("git", ["remote", "add", "destination", destination]);
   await h.a.exec("git", ["config", "remote.destination.arc-state", "off"]);
   const moved = await plantRef(destination, "refs/arc/project/moved", [{ path: "moved.json", content: JSON.stringify({ projectId, registryCommit }) }], { gitDir: destination });
-  const result = await runArcNoTty(["store", "migrate", "--to", "destination", "--json"], h.a.root);
+  const result = await runArcNoTty(["store", "migrate", "--to", "destination", "--personal", "publish", "--json"], h.a.root);
   const envelope = JSON.parse(result.stdout);
   expect(envelope.status, result.stdout).toBe("ok");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");

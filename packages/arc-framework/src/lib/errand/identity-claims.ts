@@ -428,7 +428,7 @@ export function identityClaimRollbackTransform(expected: TransientIdentityRecord
     const actual = basis.get(expected.slug);
     if (actual === undefined) return { kind: "idempotent", value: null };
     if (!sameRecord(actual, expected)) {
-      return { kind: "refused", reason: `Identity '${expected.slug}' changed after allocation began` };
+      return { kind: "refused", reason: `Identity '${expected.slug}' changed after allocation began`, recordChanged: true };
     }
     const records = new Map(basis);
     records.delete(expected.slug);

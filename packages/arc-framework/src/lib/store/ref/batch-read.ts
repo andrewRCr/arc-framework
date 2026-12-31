@@ -6,6 +6,7 @@ import type { RefBackendContext } from "./context.js";
 import { isCompletedGitFailure, isGitProcessError } from "../../git/process-error.js";
 import { retryTornRefListing } from "../../git/ref-listing.js";
 import { enumerateRefTrees } from "./tree-enumeration.js";
+import { objectReadChannel, type ObjectReadEvent } from "../diagnostics.js";
 import type { RefReadSessionMemo } from "./read-session-memo.js";
 
 /** A present Git object returned by a batch request. */
@@ -95,6 +96,11 @@ async function readStoredObjects(context: RefBackendContext, queries: readonly s
     batchReader: context.batchReader,
   });
   const objects = parseBatch(stdout, physical, context.replayObjects ? undefined : context.readSession);
+  if (objectReadChannel.hasSubscribers) {
+    let count = 0;
+    for (const query of physical) if (objects.get(query) != null) count += 1;
+    objectReadChannel.publish({ count } satisfies ObjectReadEvent);
+  }
   if (await missingFromDepartedStore(context, objects)) {
     return await readBatchObjects({ ...context, batchReader: undefined }, queries);
   }

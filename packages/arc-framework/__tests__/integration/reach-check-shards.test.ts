@@ -1,4 +1,4 @@
-/** The store check divided among shards: every selected suite in exactly one, and a change reaching none runs none. */
+/** A reach check divided among shards: every selected suite in exactly one, and a change reaching none runs none. */
 import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,6 +13,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 const packageRoot = resolve(import.meta.dirname, "../..");
 const checkoutRoot = resolve(packageRoot, "../..");
 const declarationPath = "packages/arc-framework/__tests__/reach/store-suites.json";
+const landingPath = "packages/arc-framework/__tests__/reach/landing-review-suites.json";
 const shards = ["1/4", "2/4", "3/4", "4/4"];
 
 let declaration: ReachDeclaration;
@@ -46,21 +47,21 @@ if (mode !== "run") console.log("SHARDS:" + JSON.stringify(runs));
 });
 afterAll(async () => { await rm(scratch, { recursive: true, force: true }); });
 
-async function shardScript(mode: "partition" | "run", suites: readonly string[], selected: readonly string[]) {
+async function shardScript(mode: "partition" | "run", suites: readonly string[], selected: readonly string[], path = declarationPath) {
   const env = { ...process.env, ARC_TEST_DURATION_FILE: undefined, ARC_STORE_CHECK: undefined, ARC_CHECK_NOTICE: undefined };
-  return await execaWithTimeLimit(process.execPath, ["--import", "tsx", script, mode, checkoutRoot, declarationPath,
+  return await execaWithTimeLimit(process.execPath, ["--import", "tsx", script, mode, checkoutRoot, path,
     JSON.stringify(suites), ...selected], { cwd: packageRoot, env, reject: false, timeout: timeLimit("derived147790ms") });
 }
 
-async function partition(suites: readonly string[]): Promise<Array<{ shard: string; passWithNoTests: boolean; held: string[] }>> {
-  const result = await shardScript("partition", suites, shards);
+async function partition(suites: readonly string[], selected = shards, path = declarationPath): Promise<Array<{ shard: string; passWithNoTests: boolean; held: string[] }>> {
+  const result = await shardScript("partition", suites, selected, path);
   expect(result.exitCode, result.stderr).toBe(0);
   const line = result.stdout.split("\n").find(entry => entry.startsWith("SHARDS:"));
   return JSON.parse(line?.slice("SHARDS:".length) ?? "[]");
 }
 
-function everySuite(): string[] {
-  return [...selectReachSuites(declaration, createReachFiles(checkoutRoot),
+function everySuite(from = declaration): string[] {
+  return [...selectReachSuites(from, createReachFiles(checkoutRoot),
     { form: "every", changed: [], environment: {} }).suites];
 }
 
@@ -70,6 +71,13 @@ it("puts every selected store suite in exactly one of four shards, each holding 
   const held = runs.flatMap(run => run.held);
   expect(held.length).toBe(suites.length);
   expect([...held].sort()).toEqual([...suites].sort());
+  for (const run of runs) expect(run.held.length, run.shard).toBeGreaterThan(0);
+}, timeLimit("derived221684ms"));
+
+it("puts every landing review test in exactly one of three shards, each holding some", async () => {
+  const suites = everySuite(await readReachDeclaration(join(checkoutRoot, landingPath)));
+  const runs = await partition(suites, ["1/3", "2/3", "3/3"], landingPath);
+  expect(runs.flatMap(run => run.held).sort()).toEqual([...suites].sort());
   for (const run of runs) expect(run.held.length, run.shard).toBeGreaterThan(0);
 }, timeLimit("derived221684ms"));
 

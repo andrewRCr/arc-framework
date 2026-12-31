@@ -1,4 +1,5 @@
 /** Copy refusal remedies retain the public operation that can restart the failed attempt. */
+import { seedPersonalAnswer } from "../helpers/store/personal-answer.js";
 import { chmod, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -46,6 +47,7 @@ it.each(["push", "lease-read"] as const)("retries the source departure after a f
   const retried = await invokeStoreMigrate(["--leave-source", "--to", "origin"], follower.ports);
   expect(retried.status, JSON.stringify(retried)).toBe("ok");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
+  await seedPersonalAnswer(follower.root, join(follower.root, ".git"), "andrew", h.destinationDirectory);
   expect(success(await follower.store.push()).states).toEqual([]);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Local departure data.", "refs/arc/user/andrew/personal"])).stdout).toContain("Local departure data.");
 }, timeLimit("derived65685ms"));
@@ -57,14 +59,15 @@ it("retries a backing repoint through its setting after the receiver refuses its
   await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "update-ref", "-d", "refs/arc/user/andrew/personal"]);
   await writeFile(hook, "#!/bin/sh\nexit 1\n"); await chmod(hook, 0o755);
   const config = (await follower.git(["config", "--null", "--list", "--local"])).stdout;
-  const refused = (await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result;
+  const refused = (await invokeStoreRemote(["backing", "push", "--personal", "publish", "--json"], { cwd: follower.root, ports: follower.ports })).result;
   expect.soft(refused).toMatchObject({ status: "refused", refusal: { code: "store", refusal: { code: "refused",
     remedy: { argv: ["arc", "store", "remote", "backing", "push"] } } } });
   expect((await follower.git(["config", "--null", "--list", "--local"])).stdout).toBe(config);
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
   await rm(hook);
-  expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
+  expect((await invokeStoreRemote(["backing", "push", "--personal", "publish", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
   expect((await follower.git(["remote", "get-url", "backing"])).stdout.trim()).toBe(h.destinationDirectory);
+  await seedPersonalAnswer(follower.root, join(follower.root, ".git"), "andrew", h.destinationDirectory);
   expect(success(await follower.store.push()).states).toEqual([]);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Local departure data.", "refs/arc/user/andrew/personal"])).stdout).toContain("Local departure data.");
 }, timeLimit("derived65685ms"));

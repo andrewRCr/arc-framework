@@ -1,3 +1,4 @@
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { expect, it } from "vitest";
 import { rename } from "node:fs/promises";
 import { createKindRegistry, createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
@@ -73,7 +74,7 @@ it("returns the backing setting's retry route when its copy read fails after pro
   let armed = true;
   const base = { ...h.a.ports, backingRepository: async () => destination.origin };
   try {
-    const refused = (await invokeStoreRemote(["backing", "push", "--json"], { cwd: h.a.root, ports: { ...base,
+    const refused = (await invokeStoreRemote(["backing", "push", "--personal", "publish", "--json"], { cwd: h.a.root, ports: { ...base,
       exec: async (command, args, options) => {
         if (armed && args.includes("fetch") && args.includes(destination.origin) && (options?.input?.split(/\r?\n/u) ?? []).some(arg => arg.includes(":refs/arc/tmp/migrate/remote/"))) {
           armed = false; await rename(destination.origin, offline);
@@ -87,7 +88,7 @@ it("returns the backing setting's retry route when its copy read fails after pro
     expect((await h.a.git(["remote", "get-url", "backing"])).stdout).toBe(h.origin);
     expect((await h.a.git(["config", "remote.backing.arc-state"])).stdout).toBe("push");
   } finally { if (!armed) await rename(offline, destination.origin); }
-  expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: h.a.root, ports: base })).result.status).toBe("ok");
+  expect((await invokeStoreRemote(["backing", "push", "--personal", "publish", "--json"], { cwd: h.a.root, ports: base })).result.status).toBe("ok");
   expect((await h.a.git(["remote", "get-url", "backing"])).stdout).toBe(destination.origin);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(source);
   expect(success(await h.a.store.read({ reference: personal })).content).toBe("Held backing source data.\n");
@@ -104,7 +105,9 @@ it("preserves a recorded re-copy's terminal corruption refusal and retries its r
       if (step !== "follow.switched") return;
       await h.landLate();
       const peer = await createRemoteMover(h, h.destinationDirectory, "recopy-destination");
-      const beth = createRefStore({ ...peer.ports, identity: async () => SlugSchema.parse("beth") });
+      const bethPorts = { ...peer.ports, identity: async () => SlugSchema.parse("beth") };
+      const beth = createRefStore(bethPorts);
+      expect(await runStorePersonal(bethPorts, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
       success(await beth.write({ action: "put", reference: own, expected: null, content: "Independent new-home data.\n", provenance }));
       success(await beth.push());
       const tip = (await follower.exec("git", [`--git-dir=${h.destinationDirectory}`, "rev-parse", home.ref])).stdout;

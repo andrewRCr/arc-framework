@@ -18,7 +18,7 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
     ["Plan and organize work:", ["start", "stub", "promote", "demote", "rename", "cohort", "decompose", "set-class", "set-priority", "set-stage", "finalize", "repoint-design"]],
     ["Run and resume work:", ["activate", "deactivate", "pause", "handover", "resume", "materialize", "reopen", "abandon", "task", "design-unit", "attest", "candidate"]],
     ["Review and land work:", ["review", "publish", "integrate", "merge", "base", "delivery", "release", "archive", "teardown"]],
-    ["Run errands and synchronize:", ["errand", "route", "handoff", "edit", "save", "sync", "user"]],
+    ["Run errands and synchronize:", ["errand", "route", "entry", "handoff", "edit", "save", "sync", "user"]],
     ["Set up and maintain ARC:", ["init", "join", "editor", "update", "health", "diff", "selection", "check", "config", "schema", "store"]],
   ],
   review: [
@@ -29,7 +29,7 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
   ],
   user: [
     ["Prepare an identity:", ["add"]],
-    ["Maintain references and inbox:", ["reconcile-references", "inbox-remove"]],
+    ["Maintain references:", ["reconcile-references"]],
   ],
   errand: [
     ["Find and open work:", ["queue", "next", "check", "open", "link", "materialize"]],
@@ -167,10 +167,99 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "These modes are mutually exclusive."],
     ],
   },
-  "user inbox-remove": {
-    summary: COMMAND_SUMMARIES["user inbox-remove"],
+  "inbox": {
+    summary: COMMAND_SUMMARIES["inbox"],
     examples: [
-      ["arc user inbox-remove --id <id> --expected-version <version>", "Remove a ref-store entry using arc inbox personal's ID and version"],
+      ["arc inbox personal", "List your personal inbox"],
+      ["arc inbox project --kind Fix", "See which project fixes are ready, and what the others wait for"],
+      ["arc inbox personal --target my-unit --json", "List your entries that name a design unit"],
+      ["arc inbox personal --triage --json", "Read everything a triage plans from"],
+      ["arc inbox project --review", "See which project entries are due for an answer, in the order to take them"],
+    ],
+    notes: [
+      ["The project inbox:", "Counts by area and kind, with the age of the oldest entry in each. The entries that need a decision, then those due for review, "
+        + "then the ready, the waiting and those whose wait needs a look, grouped by the areas in inbox.areas. Last come the entries set apart, each with why: in flight, edited after it moved, or in conflict. "
+        + "An age counts from the day a person last answered about the entry, or else from its capture, and a review is due after inbox.review_after_days. "
+        + "--area and --kind narrow all of it, in JSON too, and match a label exactly."],
+      ["The triage read:", "The undecided entries, each with its past removals from either inbox. The entries set apart, each with why: queued, in flight, edited after it moved, in conflict, or malformed. "
+        + "Your Errand queue, with where each member went whose entry is gone. Each design unit an entry names, with its owner, state and scope window. "
+        + "The search for past removals covers two periods of inbox.review_after_days."],
+      ["The review read:", "The project entries that nobody has answered about for inbox.review_after_days, each with its past removals from either inbox over two such periods. "
+        + "First those more than 30 days overdue or without a date, then the others you captured, then the rest, each oldest first. "
+        + "Past half of the most the list can hold, those not due yet follow, closest to their review first. "
+        + "It leaves out the entries set apart, and one in your Errand queue that arc errand next would not pass over. --review goes with --json alone."],
+      ["Its reports:", "How many entries arrived and left in the last 30 days, or since a younger list was first saved. The entries you captured that someone else declined in that time. "
+        + "How many entries wait on design units that nobody has started, with the age of the oldest. The entries set apart, each with why."],
+    ],
+  },
+  "route": {
+    summary: COMMAND_SUMMARIES["route"],
+    examples: [
+      ["arc route 1a2b3c4d --from personal --expected-version <v> --to project", "Move an entry"],
+      ["arc route --file moves.json", "Move several entries in one write"],
+      ["arc route --to project < entry.md", "Add a new entry"],
+      ["arc route --to project --template", "Print the entry's shape there"],
+    ],
+    notes: [
+      ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"from\", \"expectedVersion\", \"to\", ...}]}, and - reads standard input. "
+        + "Each entry takes section, homeVersion, kind, area, waitsOn, shapes, opening and decided, as the options of a single move do. "
+        + "They move in the order given, and a request adds no new entry. "
+        + "Entries that cannot move are named and left, the rest land, and the exit code is then 1."],
+    ],
+  },
+  "entry": { summary: COMMAND_SUMMARIES["entry"], notes: [["Related:", "arc entry edit --help, arc entry split --help, arc entry remove --help, arc entry removals --help"]] },
+  "entry edit": {
+    summary: COMMAND_SUMMARIES["entry edit"],
+    examples: [
+      ["arc entry edit 1a2b3c4d --in project --expected-version <v> --kind Fix", "Label an entry"],
+      ["arc entry edit 1a2b3c4d --in personal --expected-version <v> --clear Remind", "Drop a field"],
+      ["arc entry edit 1a2b3c4d --in project --expected-version <v> --text merged.md", "Replace everything below the fields"],
+      ["arc entry edit --file edits.json --json", "Edit several entries in one write"],
+    ],
+    notes: [
+      ["What it changes:", "Only what you name. A new text leaves the heading and the fields as they are. An entry that changed since you listed it is left as it is, with the version found. "
+        + "Anyone edits the project inbox, each person their own inbox, and the owner a design unit's list or an Errand's description."],
+      ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"in\", \"expectedVersion\", ...}]}, and - reads standard input. "
+        + "Each entry takes kind, area, waitsOn, shapes, opening, decided, text and clear, a list of fields. "
+        + "Entries that cannot be edited are named and left, the rest land, and the exit code is then 1."],
+    ],
+  },
+  "entry split": {
+    summary: COMMAND_SUMMARIES["entry split"],
+    examples: [["arc entry split 1a2b3c4d --in project --expected-version <v> --file parts.md", "Put the parts in the entry's place"]],
+    notes: [
+      ["The parts:", "Two or more Markdown entries, each under its own ### heading, and - reads standard input. "
+        + "The entry's ID stays on the part that carries its _Id:_ line, or on the first when none does, and the others get new ones. "
+        + "Every part keeps the entry's Created, Captured by and Reviewed. All of them land, or none does."],
+    ],
+  },
+  "entry remove": {
+    summary: COMMAND_SUMMARIES["entry remove"],
+    examples: [
+      ["arc entry remove 1a2b3c4d --from personal --expected-version <v> \\\n      --as declined --reason \"Not worth it\"", "Remove an entry and say why"],
+      ["arc entry remove 1a2b3c4d --from project --expected-version <v> \\\n      --as duplicate --reason \"Same bug\" \\\n      --kept project:5e6f7a8b --kept-version <v>", "Keep the other entry"],
+      ["arc entry remove --file removals.json --json", "Remove several entries from one list"],
+    ],
+    notes: [
+      ["Why it goes:", "--as is declined, folded (its content is now in a design unit or another entry), duplicate or done. --reason is one line of at most 300 characters. "
+        + "A duplicate names the entry that stays with --kept and --kept-version, and so does a folded entry when its text went into another one. arc entry removals finds the reason later."],
+      ["What is left alone:", "An entry that changed since you listed it or that has left the list for an open Errand, one in your personal inbox that waits in your Errand queue, and one whose --kept entry changed or has gone. "
+        + "Anyone removes from the project inbox or a backlog design unit's list, and only the owner from any other design unit's list or an Errand's description."],
+      ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"from\", \"expectedVersion\", \"as\", \"reason\"}]}, with kept and keptVersion where they apply, and - reads standard input. "
+        + "All entries come from one list. Those that cannot be removed are named and left, the rest go, and the exit code is then 1."],
+    ],
+  },
+  "entry removals": {
+    summary: COMMAND_SUMMARIES["entry removals"],
+    examples: [
+      ["arc entry removals 1a2b3c4d", "Find why an entry was removed"],
+      ["arc entry removals --since 2026-01-01", "List every removal from a date on"],
+    ],
+    notes: [
+      ["What it covers:", "The project inbox, every design unit's list, and your own personal inbox. "
+        + "An ID is unique only within one list, so one ID can return several entries.\n"
+        + "An entry deleted by hand in its file has no recorded reason. "
+        + "Ended design units whose history is not in this clone are named beside the results."],
     ],
   },
   "review resolve": {

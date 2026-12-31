@@ -1,4 +1,5 @@
 /** Explicit follow answers switch a clone only after preserving state at the new home. */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createStoreCommandPorts } from "../../src/commands/store-ports.js";
@@ -22,6 +23,7 @@ it("answers a follow with push, switching the layout and retaining unpublished l
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move", "refs/arc-remotes/origin/project/moved"])).stdout).toBe("");
   expect((await invokeStoreMigrate([], follower.ports)).status).toBe("ok");
+  expect(await runStorePersonal(follower.ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
   const synced = success(await follower.store.push());
   expect(synced.publishes).toContainEqual(expect.objectContaining({ status: "pushed", families: ["personal"] }));
   expect((await follower.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Unpublished follower data.", "refs/arc/user/andrew/personal"])).stdout).toContain("Unpublished follower data.");
@@ -93,6 +95,7 @@ it("takes an explicit code remote when several candidates hold the move", async 
   expect(followed).toMatchObject({ status: "ok", result: { layout: "separate", remotes: expect.arrayContaining([
     expect.objectContaining({ name: "origin", role: "off" }), expect.objectContaining({ name: "first", role: "off" }), expect.objectContaining({ name: "second", role: "push" }),
   ]) } });
+  expect(await runStorePersonal(follower.ports, { choice: "publish", to: duplicate })).toMatchObject({ status: "ok" });
   success(await follower.store.push());
   expect((await h.a.exec("git", [`--git-dir=${duplicate}`, "grep", "-F", "Unpublished follower data.", "refs/arc/user/andrew/personal"])).stdout).toContain("Unpublished follower data.");
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(original);

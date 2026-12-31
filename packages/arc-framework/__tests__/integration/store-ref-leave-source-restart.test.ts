@@ -1,4 +1,5 @@
 /** Last-view departures retain their accepted direction through interrupted physical switches. */
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -37,6 +38,7 @@ describe.each([
     expect((await invokeStoreRemote(["--json"], { cwd: follower.root, ports: follower.ports })).result).toMatchObject({ status: "ok",
       result: { layout: destination === "code" ? "default" : "separate",
         remotes: expect.arrayContaining([expect.objectContaining({ name: destination === "code" ? "origin" : "backing", role: "push" })]) } });
+    expect(await runStorePersonal(follower.ports, { choice: "publish", to: h.destinationDirectory })).toMatchObject({ status: "ok" });
     const pushed = success(await follower.store.push());
     expect(pushed.states).toEqual([]);
     expect(pushed.publishes.every(({ status }) => status !== "failed")).toBe(true);

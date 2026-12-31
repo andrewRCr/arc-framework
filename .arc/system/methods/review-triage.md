@@ -250,10 +250,11 @@ fixes.
 - **A recurring cause** the report lists stops for its own decision. Recommend by [review-model's recurrence
   stop][recurrence]. Use the cause keys from `payload.provisionalPassAssessment.recurrenceStops` to list the Owner's
   choices in `reply.approval.restartCauses`.
-- **An accepted stop or a ceiling choice** in the report is the Owner's to take in the same reply: record the stop by
-  [code-review's stop line][stop-line], and carry another complete pass as [review-response][review-response] says.
-  Where the reply grants no complete pass, the choice's `completePass.authorizationCommand` names the follow-up
-  command under `payload.provisionalPassAssessment.laneOffer` or `payload.laneOffer`.
+- **An accepted stop or another complete pass** in the report is the Owner's to take in the same reply: record the stop
+  by [code-review's stop line][stop-line], and give the pass, within the ceiling or past it, in the members the printed
+  step's `supply` names for it. [Review-response][review-response] says how it is held. Where the reply takes no
+  complete pass, the choice's `completePass.authorizationCommand` names the follow-up command under
+  `payload.provisionalPassAssessment.laneOffer` or `payload.laneOffer`.
 
 After the ask, return to the Owner only for what `code-review` § Findings round names, or where a fix's read finds its
 finding unresolved, loses the reader the ask named, needs a complete pass past the ceiling, or came back a separation

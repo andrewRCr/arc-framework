@@ -131,9 +131,9 @@ export function landingDriver(input: { cwd: string; env: NodeJS.ProcessEnv; file
 
   /**
    * take the coverage the author selects where a prepared read offers one, attest the evaluator's clean result and
-   * reduce it, each from the command the previous result printed
+   * reduce it, each from the command the previous result printed. the run takes an ID of its own unless one is given
    */
-  async function finishRead(first: Printed, coverage: "complete" | "incremental", runId: string) {
+  async function finishRead(first: Printed, coverage: "complete" | "incremental", runId?: string) {
     let prepared = first;
     if (prepared.state === "coverage-required") {
       const { choices } = (prepared.payload as { coverageSelectionAction: { choices: { requestedCoverage: string }[] } })
@@ -142,7 +142,7 @@ export function landingDriver(input: { cwd: string; env: NodeJS.ProcessEnv; file
     }
     expect(prepared, JSON.stringify(prepared)).toMatchObject({ state: "ready", nextAction: "launch-review" });
     const payload = prepared.payload as LocalPreparePayload & { reviewerPayload: { readInput?: { trees: string[] } } };
-    const attested = await next(prepared, { result: cleanResult(payload, runId) });
+    const attested = await next(prepared, { result: cleanResult(payload, runId ?? `read-${payload.operationId}`) });
     expect(attested, JSON.stringify(attested)).toMatchObject({ state: "attested-current" });
     expect(await next(attested ?? {})).toMatchObject({ nextAction: "none" });
     return payload;

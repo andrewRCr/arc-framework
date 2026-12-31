@@ -2,6 +2,8 @@
 import { afterEach, expect, it } from "vitest";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { createStoreCommandPorts } from "../../src/commands/store-ports.js";
+import { runStorePersonal } from "../../src/lib/store/personal-command.js";
 import { runInit } from "../../src/commands/init.js";
 import { handleSync } from "../../src/handlers/sync.js";
 import { createStore } from "../../src/lib/store/create.js";
@@ -46,6 +48,7 @@ async function setup(protection: "full" | "partial"): Promise<{ cwd: string; pub
   const config = join(cwd, ".arc", "system", "arc-config.yml"), text = await readFile(config, "utf8");
   await writeFile(config, text.replace(/^branch\.protection:.*$/mu, `branch.protection: ${protection}`));
   await git(cwd, "add", "."); await git(cwd, "commit", "-m", "install arc"); await git(cwd, "push", "origin", "main");
+  expect(await runStorePersonal(createStoreCommandPorts(cwd), { choice: "publish", to: harness.origin })).toMatchObject({ status: "ok" });
   return { cwd, published: await git(cwd, "rev-parse", "HEAD"),
     remote: async (ref) => (await git(cwd, "ls-remote", "origin", ref)).split("\t")[0] ?? "" };
 }

@@ -1,17 +1,24 @@
 /** expected-version ordinary Errand operations over the selected operational store */
 import { isPromotionReentryEvidence } from "./change-request-lifecycle.js";
+import { canonicalize } from "../kernel/canonical/canonical-json.js";
 import { SlugSchema, ArchiveQuarterSchema } from "../kernel/index.js";
 import type { Store } from "../store/contract.js";
 import { OwnerIdentitySchema, recordReferences, sameReference, type RecordReference } from "../store/identity.js";
+import type { StoreRefusal } from "../store/refusal.js";
 import type { StoreRecord } from "../store/read.js";
 import { isCompletedWorkItemTie, observeGeneration, readSlugHistory } from "../store/slug-history.js";
 import type { Links, PromotionPull } from "../store/links.js";
-import type { Mutation, RecordObservation } from "../store/write.js";
+import type { BatchInput, Mutation, RecordObservation } from "../store/write.js";
 import { createProjectIdentityReader, resolveProjectIdentity } from "../store/project-identity.js";
 import { bindStoreSyncPort, type StoreSyncPort } from "../store/operational-sync.js";
 import { consumePull, writePullNotices } from "../store/pull-consumption.js";
 import { deserializeTransientIdentityRecord, serializeTransientIdentityRecord, type TransientIdentityRecord } from "./identity-record.js";
 import { ordinaryErrandTransform, type OrdinaryErrandRecord, type OrdinaryErrandTransition, type OrdinaryErrandTransform } from "./identity-transitions.js";
+import { DECISION_ATTEMPTS, decisionWentStale, recordsKeptChanging } from "../inbox/decision.js";
+import type { ErrandEntryPlan } from "../inbox/errand-start-entry.js";
+import { withProvenance } from "../inbox/refusals.js";
+import type { EntryRefusal, EntryVerdict } from "../inbox/left-entry.js";
+import { fillingListWarnings } from "../store/filling-lists.js";
 import type { IdentityTransactionOutcome } from "./identity-transaction.js";
 
 /** shared invocation ports; companions join the primary's atomic batch */
@@ -26,6 +33,8 @@ export interface ErrandStoreOptions {
   now?: () => string;
   provenanceVerb?: string;
   companionWrites?: readonly Mutation[];
+  /** replan entry companions inside this transition without repeating identity or provisioning steps */
+  planCompanions?: (primary: StoreRecord | null) => Promise<EntryVerdict<ErrandEntryPlan>>;
   landingCommit?: NonNullable<Links["landingCommit"]>;
   /** whether the read serves `arc errand open`, which may take a slug that only completed work items hold */
   opening?: boolean;
@@ -76,17 +85,21 @@ export async function transitionStoreErrand(options: ErrandStoreOptions, request
   const planned = request.kind === "create" ? null : plannedGenerationRefusal(options, slug, basis.saved);
   if (planned !== null) return planned;
   const owned = request.kind === "create" ? { ...request, record: { ...request.record, owner: SlugSchema.parse(options.identity) } } : request;
-  const transitionOptions = request.kind === "resume" ? { ...options, companionWrites: [],
-    ...(isPromotionReentryEvidence(request.authorization) ? {
-      provenanceVerb: "errand-promote-reenter", promotionPull: request.authorization.pull,
-    } : {}) } : options;
-  const result = await applyTransform(transitionOptions, slug, basis, ordinaryErrandTransform(owned), request.kind === "retire" ? request.previous : undefined,
-    request.kind === "create" ? request.ownerUid : undefined);
+  const result = await applyTransform(transitionStorage(options, request), slug, basis, ordinaryErrandTransform(owned),
+    request.kind === "retire" ? request.previous : undefined, request.kind === "create" ? request.ownerUid : undefined);
   if (request.kind === "retire" && basis.saved !== null && (result.kind === "applied" || result.kind === "idempotent")) {
     options.onRetired?.(basis.saved.reference.owner);
   }
   return result;
 }
+function transitionStorage(options: ErrandStoreOptions, request: OrdinaryErrandTransition): ErrandStoreOptions & { promotionPull?: PromotionPull } {
+  if (request.kind !== "resume") return options;
+  return { ...options, companionWrites: [], planCompanions: undefined,
+    ...(isPromotionReentryEvidence(request.authorization) ? {
+      provenanceVerb: "errand-promote-reenter", promotionPull: request.authorization.pull,
+    } : {}) };
+}
+
 /** restore an exact prior generation after provisioning fails, with the same version-bound admission
  * @param options - selected operational store
  * @param previous - generation to locate
@@ -156,27 +169,71 @@ async function applyTransform(options: ErrandStoreOptions & { promotionPull?: Pr
   if (computed === undefined && retirement === undefined) return { kind: "refused", reason: "Errand removal requires an exact retirement generation." };
   const prepared = await prepareMutation(options, slug, basis.saved, computed, retirement, ownerUid);
   if (prepared.kind === "refused") return prepared;
-  const { mutation, content, links, placement, reference } = prepared;
-  const companions = options.companionWrites ?? [];
+  return writeTransform(options, slug, basis, prepared, decision.value, retirement !== undefined);
+}
+
+type PreparedMutation = Extract<Awaited<ReturnType<typeof prepareMutation>>, { kind: "ready" }>;
+
+type TransformOutcome = IdentityTransactionOutcome<OrdinaryErrandRecord | null>;
+
+async function writeTransform(options: ErrandStoreOptions & { promotionPull?: PromotionPull }, slug: string,
+  basis: Extract<Basis, { kind: "ready" }>, prepared: PreparedMutation, value: OrdinaryErrandRecord | null, retiring: boolean): Promise<TransformOutcome> {
+  for (let attempt = 1; ; attempt += 1) {
+    const written = await writeTransformAttempt(options, basis, prepared, value, retiring);
+    if (written.kind !== "stale") return written;
+    const reread = await rereadExpectedMutation(options.store, slug, prepared, value);
+    if (reread !== null) return reread;
+    if (!written.retryable) return changedIdentity(slug);
+    if (attempt === DECISION_ATTEMPTS) return refuseEntryDecision(recordsKeptChanging(written.refusal).refusal);
+  }
+}
+
+async function writeTransformAttempt(options: ErrandStoreOptions & { promotionPull?: PromotionPull }, basis: Extract<Basis, { kind: "ready" }>,
+  { reference, mutation }: PreparedMutation, value: OrdinaryErrandRecord | null, retiring: boolean): Promise<TransformOutcome
+    | { kind: "stale"; refusal: Extract<StoreRefusal, { code: "version-conflict" }>; retryable: boolean }> {
+  const history = basis.history ?? [];
+  const plan = await options.planCompanions?.(basis.saved);
+  if (plan?.status === "refused") return refuseEntryDecision(plan.refusal);
+  const companions = plan?.result.writes ?? options.companionWrites ?? [];
   const primaryGuard = companions.find(write => sameReference(write.reference, reference));
   if (primaryGuard !== undefined && primaryGuard.expected !== mutation.expected) return { kind: "refused", reason: "The Errand primary changed after entry preparation. Read its entries again, then retry; no writes were applied." };
-  const written = await options.store.batch({ writes: [mutation, ...companions.filter(write => !sameReference(write.reference, reference))],
-    provenance: { verb: options.provenanceVerb ?? "errand", lifecycleAction: retirement === undefined ? "update" : "retire",
+  const observations = [...history, ...plan?.result.observations ?? []];
+  const batch: BatchInput = { writes: [mutation, ...companions.filter(write => !sameReference(write.reference, reference))],
+    provenance: { verb: options.provenanceVerb ?? "errand", lifecycleAction: retiring ? "retire" : "update",
       ...(options.promotionPull === undefined ? {} : { promotionPull: options.promotionPull }) },
-    ...basis.history === undefined || basis.history.length === 0 ? {} : { observations: [...basis.history] } });
-  if (written.status === "ok") return { kind: "applied", value: decision.value, tip: "store" };
-  if (written.refusal.code === "version-conflict") return rereadExpectedMutation(options.store, slug,
-    { reference, content, placement: placement.kind, links }, decision.value);
-  return { kind: "refused", reason: formatRefusal(written.refusal) };
+    ...(observations.length === 0 ? {} : { observations }) };
+  const written = await options.store.batch(batch);
+  if (written.status === "ok") {
+    if (plan !== undefined) writePullNotices(fillingListWarnings(written.result).map(({ reason }) => reason), options.writeNotice);
+    return { kind: "applied", value, tip: "store" };
+  }
+  if (written.refusal.code !== "version-conflict") return plan === undefined
+    ? { kind: "refused", reason: formatRefusal(written.refusal) } : refuseEntryDecision(withProvenance(written.refusal));
+  const identityRecords = [reference, ...history.map(observed => observed.reference)];
+  const changed = written.refusal.records.some(record => identityRecords.some(identity => sameReference(identity, record)));
+  return { kind: "stale", refusal: written.refusal, retryable: plan !== undefined && !changed && decisionWentStale(written.refusal, batch) };
 }
-async function rereadExpectedMutation(store: Store, slug: string,
-  expected: { reference: StoreRecord["reference"]; content: string; placement: string; links: Links | undefined },
-  value: OrdinaryErrandRecord | null): Promise<IdentityTransactionOutcome<OrdinaryErrandRecord | null>> {
-  const reread = await store.read({ reference: expected.reference });
-  const conflict = reread.status === "ok" ? errandConflict(reread.result) : null;
-  if (conflict !== null) return conflict;
-  if (reread.status === "ok" && agrees(reread.result, expected.content, expected.placement, expected.links)) return { kind: "idempotent", value, tip: null };
-  return { kind: "refused", reason: `Identity '${slug}' changed before the requested transition` };
+
+function refuseEntryDecision(entryRefusal: EntryRefusal): Extract<TransformOutcome, { kind: "refused" }> {
+  return { kind: "refused", reason: formatRefusal(entryRefusal), entryRefusal };
+}
+
+function changedIdentity(slug: string): Extract<TransformOutcome, { kind: "refused" }> {
+  return { kind: "refused", reason: `Identity '${slug}' changed before the requested transition`, recordChanged: true };
+}
+
+async function rereadExpectedMutation(store: Store, slug: string, { reference, mutation, content, placement, links }: PreparedMutation,
+  value: OrdinaryErrandRecord | null): Promise<IdentityTransactionOutcome<OrdinaryErrandRecord | null> | null> {
+  const reread = await store.read({ reference });
+  if (reread.status === "ok") {
+    const conflict = errandConflict(reread.result);
+    if (conflict !== null) return conflict;
+    if (agrees(reread.result, content, placement.kind, links)) return { kind: "idempotent", value, tip: null };
+    if (mutation.expected !== null && placement.kind === "active" && reread.result.placement?.kind === "completed") return { kind: "refused",
+      reason: `Errand '${slug}' ended before the requested transition. Choose an open Errand and retry.`, recordChanged: true };
+    if (reread.result.version === mutation.expected) return null;
+  } else if (reread.refusal.code === "not-found" && mutation.expected === null) return null;
+  return changedIdentity(slug);
 }
 function errandConflict(saved: StoreRecord): Extract<Basis, { kind: "refused" }> | null {
   return saved.conflicts.length === 0 ? null : { kind: "refused", reason:
@@ -225,5 +282,8 @@ function retirementLinks(links: Links | undefined, landingCommit: Links["landing
   return { ...remaining, ...(landingCommit === undefined ? {} : { landingCommit }) };
 }
 function agrees(saved: StoreRecord, content: string, placement: string, links: Links | undefined): boolean {
-  return saved.content === content && saved.placement?.kind === placement && JSON.stringify(saved.links ?? {}) === JSON.stringify(links ?? {});
+  // the ref store canonicalizes the JSON of a landed identity
+  const decoded = deserializeTransientIdentityRecord(saved.content, saved.reference.owner.name);
+  return decoded.kind === "valid" && canonicalize(decoded.record) === canonicalize(JSON.parse(content))
+    && saved.placement?.kind === placement && canonicalize(saved.links ?? {}) === canonicalize(links ?? {});
 }

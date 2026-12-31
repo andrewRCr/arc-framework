@@ -226,7 +226,7 @@ function land(context: ReferenceContext, write: WriteInput, batchId?: string, va
   context.state.events.push({ id: randomUUID(), reference, ...(write.action === "remove" ? {} : { version: allocated.version }), stateVersion: allocated.stateVersion, provenance, label });
   context.state.snapshots.set(allocated.stateVersion, structuredClone(context.state.records));
   const storedConflicts = storeConflicts(context, conflicts, write.provenance, batchId);
-  return ok({ reference, ...(write.action === "remove" ? {} : { version: allocated.version }), conflicts: storedConflicts });
+  return ok({ reference, ...(write.action === "remove" ? {} : { version: allocated.version, bytes: Buffer.byteLength(content!) }), conflicts: storedConflicts });
 }
 
 function validatePlacement(context: ReferenceContext, since: number): StoreRefusal | undefined {
