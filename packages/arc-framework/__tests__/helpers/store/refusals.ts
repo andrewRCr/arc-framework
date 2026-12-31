@@ -45,6 +45,15 @@ export function missingRecord(reference: RecordReference, identity: string | und
   };
 }
 
+/** Refuse to read a past version of a personal record for anyone but its owner, as a record that is not there.
+ * @param reference - Requested record.
+ * @param identity - Configured person, if any.
+ * @returns The refusal, or absence when this person may read the record.
+ */
+export function pastReadRefusal(reference: RecordReference, identity: string | undefined): StoreRefusal | undefined {
+  return reference.owner.type === "person" && reference.owner.name !== identity ? missingRecord(reference, identity) : undefined;
+}
+
 /** Report an unsuccessful reverse lookup with its exact input.
  * @param lookup - Unmatched input.
  * @returns A refusal naming how the name can be resolved.

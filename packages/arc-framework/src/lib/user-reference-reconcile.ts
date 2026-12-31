@@ -16,6 +16,7 @@ import { parseEntryList } from "./store/kinds/entry-list.js";
 import { maskComments } from "./store/concurrency/entries.js";
 
 import type { Store } from "./store/contract.js";
+import { fillingListWarnings, type FillingListWarning } from "./store/filling-lists.js";
 import type { StoreRecord } from "./store/read.js";
 import { sameReference } from "./store/identity.js";
 import type { StoreRefusal } from "./store/refusal.js";
@@ -116,7 +117,7 @@ export type UserReferenceReconcileContext = UserReferenceReconcileBaseContext & 
 /** Closed dedicated operation result. */
 export type UserReferenceReconcileResult =
   | { status: "clean" | "pending" | "advisory"; plan: UserReferenceReconcilePlan }
-  | { status: "applied"; plan: UserReferenceReconcilePlan; writtenPaths: readonly string[] }
+  | { status: "applied"; plan: UserReferenceReconcilePlan; writtenPaths: readonly string[]; warnings?: readonly FillingListWarning[] }
   | { status: "refused"; plan: UserReferenceReconcilePlan; refusal: StoreRefusal };
 
 /** Authority adapters for protection-aware base discovery. */
@@ -650,23 +651,31 @@ async function runPreparedUserReferenceReconcile(ctx: UserReferenceReconcileBase
     const valid = await revalidateLifecycleRecords(basis.store, basis.records);
     if (valid.status === "refused") return { status: "refused", plan, refusal: valid.refusal };
     plan = checked.result;
-    const writes = plan.edits.map(edit => {
-      const record = basis.byPath.get(edit.path);
-      if (record?.reference.kind !== "personal/inbox") throw new Error(`Prepared user-reference edit lacks an acquired personal inbox: ${edit.path}`);
-      return recordPut(record, { content: edit.content });
-    });
-    if (writes.length > 0) {
-      const records = basis.records.filter(record => writes.some(write => sameReference(write.reference, record.reference)));
-      const applied = await applyPreparedLifecycleWrite(basis.store, { records, writes }, { verb: "user-reconcile-references", lifecycleAction: "reconcile" });
-      if (applied.status === "refused") return { status: "refused", plan, refusal: applied.refusal };
-    }
+    const repaired = await applyInboxRepairs(basis, plan.edits);
+    if (repaired.status === "refused") return { status: "refused", plan, refusal: repaired.refusal };
     const scratch = ctx.scratch === undefined ? undefined : await applyScratchReconcile(ctx.scratch);
     const current: UserReferenceReconcilePlan = scratch === undefined ? plan : { ...plan, scratch,
       status: plan.edits.length > 0 || scratch.moves.length > 0 ? "pending"
         : plan.advisories.length > 0 || scratch.advisories.length > 0 ? "advisory" : "clean" };
     const writtenPaths = [...plan.edits.map(edit => edit.path), ...(scratch?.moves.map(move => move.to) ?? [])];
-    return writtenPaths.length === 0 ? { status: current.status, plan: current } : { status: "applied", plan: current, writtenPaths };
+    return writtenPaths.length === 0 ? { status: current.status, plan: current } : { status: "applied", plan: current, writtenPaths,
+      ...(repaired.result.length === 0 ? {} : { warnings: repaired.result }) };
   } finally { await ctx.releaseLock(handle); }
+}
+
+/** write the planned inbox edits over the records they were prepared from
+ * @returns a warning for each list they left filling up
+ */
+async function applyInboxRepairs(basis: UserReferenceStoreBasis, edits: readonly UserReferenceEdit[]): Promise<StoreResult<FillingListWarning[]>> {
+  if (edits.length === 0) return { status: "ok", result: [] };
+  const writes = edits.map(edit => {
+    const record = basis.byPath.get(edit.path);
+    if (record?.reference.kind !== "personal/inbox") throw new Error(`Prepared user-reference edit lacks an acquired personal inbox: ${edit.path}`);
+    return recordPut(record, { content: edit.content });
+  });
+  const records = basis.records.filter(record => writes.some(write => sameReference(write.reference, record.reference)));
+  const applied = await applyPreparedLifecycleWrite(basis.store, { records, writes }, { verb: "user-reconcile-references", lifecycleAction: "reconcile" });
+  return applied.status === "refused" ? applied : { status: "ok", result: fillingListWarnings(applied.result) };
 }
 
 async function readPreparedReferencePlan(ctx: UserReferenceReconcileBaseContext,

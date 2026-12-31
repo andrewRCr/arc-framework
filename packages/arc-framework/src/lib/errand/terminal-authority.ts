@@ -1,5 +1,6 @@
 /** subject-scoped authority for Errand terminal operations */
 
+import type { StoreRecord } from "../store/read.js";
 import type { Store } from "../store/contract.js";
 import { readStoreTerminalBasis } from "./store-terminal-basis.js";
 import type { DerivedLocusFrame } from "../locus/derived-reader.js";
@@ -21,6 +22,7 @@ export type ErrandTerminalAuthority =
       readonly parentCheckoutPath: string | null;
       readonly restorationCheckoutPath?: string | null;
       readonly generation: string;
+      readonly storePrimary?: StoreRecord;
       readonly row: DerivedCheckoutRow | null;
     }
   | {
@@ -54,7 +56,9 @@ async function authorizeWithStore(options: AuthorizeErrandTerminalOptions, store
   if (!store.capabilities.stateOffBranch || options.subject.kind !== "errand") return authorizeFromCheckout(options);
   if (options.frame.identityDiscovery.kind !== "store") return { kind: "refused", reason: "identity-conflict", message: "Independent Store Errands and claims acquisitions are unavailable." };
   const basis = await readStoreTerminalBasis({ store, discovery: options.frame.identityDiscovery, subject: options.subject });
-  return basis.kind === "refused" ? { kind: "refused", reason: "identity-conflict", message: basis.message } : authorizeFromCheckout(options, true);
+  if (basis.kind === "refused") return { kind: "refused", reason: "identity-conflict", message: basis.message };
+  const authority = authorizeFromCheckout(options, true);
+  return authority.kind === "authorized" && basis.primary !== null ? { ...authority, storePrimary: basis.primary } : authority;
 }
 function authorizeFromCheckout(options: AuthorizeErrandTerminalOptions, storeBasis = false): ErrandTerminalAuthority {
   if (options.subject.kind === "errand" && !storeBasis

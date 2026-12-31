@@ -77,6 +77,12 @@ deliberate exclusions belong in Out of Scope. Each qualifying decision names the
 the pull request adds an italic question descriptor. Both surfaces record every qualifying decision rather than
 every settled fork. The record test and the earlier amendment's historical text remain unchanged.
 
+**Amendment (2026-12-29):** [ADR-053][adr-053] replaces one clause of the Decision: that the Owner decides, with the
+agent's four answers, at the existing placement stop. The agent now settles the choice when all four answers are clear
+and match how the entry was filed. Every other case stays the Owner's. The four questions and every other clause stand.
+
 ## Amending This Document
 
 ---
+
+[adr-053]: adr-053-let-an-entrys-place-say-what-was-decided.md

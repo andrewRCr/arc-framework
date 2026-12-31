@@ -11,8 +11,12 @@ it("reads the selected identity's store inbox and counts queued IDs apart from r
   const h = createLifecycleHarness();
   await h.seed(recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: "andrew" })), content);
   const read = await readUserInboxFromStore(h.store, "andrew");
-  expect(runInboxState({ content: read, queuedEntryIds: new Set(["22222222"]) })).toMatchObject({ routableCount: 2, executeBoundCount: 1, housekeepNeeded: true });
-  expect(extractReminderEntries({ content: read })).toEqual({ entries: [{ key: "Open", created: "2026-10-01" }, { key: "Held", created: "2026-10-03" }] });
+  expect(runInboxState({ content: read, queuedEntryIds: new Set(["22222222"]) })).toMatchObject({ routableCount: 3, executeBoundCount: 1, housekeepNeeded: true });
+});
+it("reminds about Remind even on a held entry and skips Hold alone in a store inbox", () => {
+  const remindedAndHeld = content.replace("### **Open**\n\n", "### **Open**\n\n- _Hold:_ `true`\n");
+  const options = { content: remindedAndHeld, stateOffBranch: true };
+  expect(extractReminderEntries(options)).toEqual({ entries: [{ key: "Open", created: "2026-10-01" }] });
 });
 it("returns an empty inbox only on a missing personal record", async () => {
   const h = createLifecycleHarness();
@@ -21,7 +25,7 @@ it("returns an empty inbox only on a missing personal record", async () => {
 it("an empty queue ignores old execute-bound marks while legacy reads keep them", () => {
   const marked = content.replace("### **Open**\n\n", "### **Open**\n\n- _Disposition:_ `execute-bound`\n");
   expect(runInboxState({ content: marked })).toMatchObject({ routableCount: 2, executeBoundCount: 1 });
-  expect(runInboxState({ content: marked, queuedEntryIds: new Set() })).toMatchObject({ routableCount: 3, executeBoundCount: 0 });
+  expect(runInboxState({ content: marked, queuedEntryIds: new Set() })).toMatchObject({ routableCount: 4, executeBoundCount: 0 });
 });
 
 it("does not turn an operational inbox failure into an empty list", async () => {

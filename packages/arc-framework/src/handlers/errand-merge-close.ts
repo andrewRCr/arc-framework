@@ -77,7 +77,7 @@ export async function closeMergedErrandGeneration(reads: Pick<ReviewCheckoutRead
     onNotice: text => { notice = text; }, landed: { repository: landed.target.repository, baseRef: landed.target.baseRef, headRef: landed.target.headRef,
       headSha: landed.target.headSha, mergeCommitSha: landed.mergeCommitSha } });
   if (closed.outcome === "applied" || closed.outcome === "idempotent") {
-    return { outcome: closed.outcome, ...(notice === undefined ? {} : { notice }) };
+    return { outcome: closed.outcome, ...(notice === undefined ? {} : { notice }), ...(closed.finished === undefined ? {} : { finished: closed.finished }) };
   }
   return { outcome: closed.outcome, detail: closeStopDetail(closed, notice) };
 }

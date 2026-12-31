@@ -1,17 +1,14 @@
 /** execute-bound queue selection for startup and sibling continuation */
 
+import type { ErrandOffer } from "../inbox/offer-reference.js";
 import type { QueueOfferProblem } from "../inbox/offer.js";
 import { listExecuteBoundInboxEntries } from "./inbox-writer.js";
 
-export type ExecutionNextOffer = {
-  readonly kind: "errand";
-  readonly key: string;
-  readonly parentCheckoutPath: string | null;
-} | null;
+export type ExecutionNextOffer = ErrandOffer | null;
 
 export type ExecutionOfferResolution =
   | { readonly kind: "resolved"; readonly nextOffer: ExecutionNextOffer; readonly leftOut?: QueueOfferProblem[]; readonly skipped?: QueueOfferProblem[] }
-  | { readonly kind: "refused"; readonly reason: string; readonly remedy?: string };
+  | { readonly kind: "refused"; readonly reason: string; readonly remedy?: string; readonly code?: string; readonly foundVersion?: string };
 
 export type ExecutionStartupOfferResolution = ExecutionOfferResolution;
 
@@ -29,7 +26,7 @@ export function resolveExecutionStartupOffer(options: {
   if (listing.diagnostics.length > 0) {
     return {
       kind: "refused",
-      reason: `Malformed execute-bound Errand queue. ${listing.diagnostics.join(" ")}`,
+      reason: `Malformed Errand queue. ${listing.diagnostics.join(" ")}`,
     };
   }
   const next = listing.entries[0];
@@ -66,7 +63,7 @@ export function resolveExecutionNextOffer(options: {
   const entries = listing.entries;
   const completedTitle = options.completedTitle?.trim() ?? null;
   if (completedTitle !== null && entries.some((entry) => entry.title === completedTitle)) {
-    return { kind: "refused", reason: `Completed capture '${completedTitle}' remains execute-bound.` };
+    return { kind: "refused", reason: `Completed capture '${completedTitle}' is still queued.` };
   }
   const next = entries[0];
   return {

@@ -242,8 +242,9 @@ changeset.advisory_threshold_files: 0
 
 # Project Management (PM) mode. Controls where project management lives.
 #   none       - Core methodology only. No PM artifacts installed. (default)
-#   arc-in-git - ARC's built-in PM suite (backlogs, the project inbox, and the `arc status --project` roadmap)
+#   arc-in-git - ARC's built-in PM suite (backlogs, and the `arc status --project` roadmap)
 #   external   - External tool integration (Jira, Linear, GitHub Issues, etc.)
+# The project inbox serves `none` and `arc-in-git`. Under `external` the tracker takes its role.
 # See strategy-configurability-architecture.md § Structural vs. runtime settings.
 pm.mode: arc-in-git
 
@@ -330,6 +331,16 @@ layout.active: nested
 # to a per-user config substrate later.
 inbox.remind_after_days: 1
 
+# Review period, in whole days. An entry in the project inbox is due for review once this many days have passed since a
+# person last answered about it, or since its capture when nobody has. The search for earlier removals of an entry
+# covers two of these periods. Applies only where operational state is kept off the branch.
+inbox.review_after_days: 90
+
+# The parts of the project that entries are sorted by: names in brackets with a comma between them, as in
+# [Tests and CI, Review], or [] for none. A command that gives an entry another area writes it all the same, and warns
+# with this list. Write the whole list on one line.
+inbox.areas: []
+
 # --- Inbound ---
 
 # Session-init recommends that owners re-triage their current design unit when its
@@ -339,8 +350,9 @@ inbox.remind_after_days: 1
 # Applies only where operational state is kept off the branch.
 inbound.retriage_after_entries: 10
 
-# Session-init age threshold, in whole days since the oldest pending inbound
-# entry's `Created` date. See inbound.retriage_after_entries.
+# Session-init age threshold, in whole days since a person last answered about the
+# oldest pending inbound entry, or since its capture when nobody has. See
+# inbound.retriage_after_entries.
 inbound.retriage_after_days: 30
 
 # --- Pause ---
