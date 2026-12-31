@@ -825,8 +825,9 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - `[ ]` **5.R8.b Derive over 5.6's dispatches**
         - The derivation writes at 5.R8.a's clean head over the nightly window, the runs 5.5.b named and both 5.6
-          dispatches, `52811966120` locating. The files 5.R7.a and 5.R8.a changed are listed for the session, not edited (§ 8.5); its suspects
-          take their dispositions in the notes, and the captures of cases it no longer flags say so.
+          dispatches, `52811966120` locating. The files 5.R7.a and 5.R8.a changed are listed for the session, not edited
+          (§ 8.5); its suspects take their dispositions in the notes, and the captures of cases it no longer flags say
+          so.
 
 ### `[ ]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
