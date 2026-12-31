@@ -5154,7 +5154,7 @@ A save can be refused as `lock-held` while other sessions are saving, although n
 
 ### `[ ]` **Keep `markdown-file-lint.test.ts`'s setup out of the linked `node_modules` on Windows**
 
-- _Created:_ `2026-12-22`
+- _Created:_ `2026-12-21`
 - _Kind:_ `Fix`
 - _Area:_ `Tests and CI`
 - _Id:_ `a105b969`
