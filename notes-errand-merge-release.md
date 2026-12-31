@@ -264,4 +264,23 @@ Approved: 16 fixed, 1 declined. All fixes are local corrections but F5's, which 
 - F16, fixed (D14): ADR-051 is annotated with what the new record replaces, and not superseded.
 - F17, fixed (D5): the figure for how many endings fit is cut.
 
-**Fix check, round 1,** approved with the fixes: running.
+**Fix check, round 1,** read pass 1's fixes and found that they did not hold. It returned 8 findings: graded 1 critical,
+4 major and 3 minor by its reviewer, and 1 major and 7 minor once each was checked against source. Prompt
+`0aa8af74113f…`, report `1be85643b355…`, in the same folder. Approved: 6 fixed, 2 declined, every fix a local
+correction.
+
+- F1, fixed (D4, criterion 8): `give` writes against the version of the log it checked, so two runs at once leave one
+  word.
+- F2, fixed (D11): a stop whose ending was never written is a stated limit. The loss is one ask.
+- F3, fixed (D7, § Cross-cutting Considerations, criterion 4): a wait that completes ends nothing, whatever it reports.
+- F4, declined: a withdrawal that straddles the act entry misses the warning that a merge may still land. The loss is
+  the warning alone.
+- F5, declined: a log that only a withdrawal started, with the step on for the base branch and off in the checkout, gets
+  no later endings. Nothing is lost, since no word can exist there without an offer.
+- F6, fixed (D7): a method the host no longer allows counts as a changed policy in the count of repeated approvals.
+- F7, fixed (Cost, Rollout, criterion 10): the exception covers a log's file name and format entry handled a fixed
+  number of times, the sync of an archive quarter two copies both changed included. The cost test names every read that
+  does more.
+- F8, fixed (D8): the Overlap row is back in the conditions table, which renders nine rows.
+
+**Fix check, round 2,** approved with those fixes: running.
