@@ -633,6 +633,15 @@ area and any wait.
 
 ### `[ ]` **7.1 Complete verification** — load and follow `verify-design-unit.md`
 
+- _Quality gates:_ `arc check gate merge` passed at `0b449d92ab`, the merge with `main`. On the same tree, 72 store
+  suites and the inbox and read-count end-to-end files passed. The Windows and macOS run of the build phases,
+  `52632680816`, passed at `0a2fa30c48`. One store test later timed out on Windows and has a longer limit since
+  `5adc9377e9`, which has not run there. The whole integration, store and end-to-end tiers run on the pull request.
+
+- _Success criteria:_ 17 criteria: all met, three with a deviation (1, 8 and 9). The author walked them again at
+  `0b449d92ab`. An independent evaluator read them at `5a38fec9e8` and the heads before it, and raised no finding that
+  leaves one unmet.
+
 ---
 
 ## Success Criteria
