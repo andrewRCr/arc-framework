@@ -264,10 +264,12 @@ export async function removeArcSkills(
 
       // remove known files (SKILL.md + optional codex supplement)
       await safeRemove(io.unlink, skillMdPath);
-      await safeRemove(io.unlink, join(skillDir, "agents", "openai.yaml"));
-
-      // remove empty subdirectories (agents/, then the skill dir itself)
-      await safeRemove(io.rmdir, join(skillDir, "agents"));
+      const agentsDir = join(skillDir, "agents");
+      // a linked settings folder leads to settings kept elsewhere
+      if (await resolvedPath(agentsDir) === join(root, dir, skillName, "agents")) {
+        await safeRemove(io.unlink, join(agentsDir, "openai.yaml"));
+        await safeRemove(io.rmdir, agentsDir);
+      }
       await safeRemove(io.rmdir, skillDir);
 
       removed.push(join(dir, skillName));

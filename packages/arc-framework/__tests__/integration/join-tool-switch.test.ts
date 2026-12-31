@@ -197,6 +197,14 @@ describe.each<Command>(["join", "join --reconfigure"])("arc %s", command => {
       expect(await copies(SOURCES)).toEqual(skillNames);
     });
 
+    it("keeps the new tool's settings when an earlier copy's settings folder links to them", async () => {
+      const settings = join("arc-session", "agents");
+      await link(join(CLAUDE, settings), join(SHARED, settings));
+      await switchTo("codex");
+      expect(await readFile(join(cwd, SHARED, settings, "openai.yaml"), "utf8")).toContain("display_name:");
+      expect(await copies(CLAUDE)).toEqual([]);
+    });
+
     it("keeps every new copy when the earlier tool's folder links to the new one", async () => {
       await mkdir(join(cwd, ".agents"));
       await rename(join(cwd, CLAUDE), join(cwd, SHARED));
