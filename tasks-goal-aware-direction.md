@@ -381,29 +381,15 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
 - _Goal:_ A session can put an item where it belongs in the order as the order stands at the write, or is told that the
   place is gone.
 
-- _Approach:_ `resolveEntryList` learns the document's name. The lists' own rules for judging and planning live beside
-  the inbox ones and run through `runDecision`, so checking, going again and refusing stay one mechanism.
-
     - `[ ]` **4.1.a Placing one**
-        - `arc route` takes `--before`, `--after` and `--under`, with the defaults of § D5.1. `--template` prints the
-          shape of an entry and of an outcome.
-        - Build `test-first` (one behavior at a time):
-            - each option, and no option, puts an entry where § D5.1 says, with the last list empty or not
-            - an outcome goes beside an outcome, or after the last one
-            - an entry beside an outcome, or an outcome beside an entry, is `invalid-input`
-            - standard input that holds two items, or none, is refused
-            - a design unit whose slug is `project-direction` is still reached by its UID
-            - `Order confirmed` stays as it was
+        - `direction-place.ts` reads the place a request names and works out what it comes to. `direction-draft.ts` holds
+          the document between its read and its one write, and reads that write back whole before it is sent.
+        - `resolveEntryList` refuses the document by name, and `resolveAnyList` admits it for a command that takes one.
+        - An item pasted with an ID gets a new one, because the old one belongs to the item it was copied from.
 
     - `[ ]` **4.1.b While others write**
-        - Every add checks the version of the document it read, whether or not it names a place. An insertion today
-          leaves its destination out (`insertDecision`).
-        - Build `test-first` (one behavior at a time):
-            - a neighbor moved by another session is found where it stands now
-            - a neighbor that is gone refuses the add as `place-gone`, and one beside an item that is there then lands
-            - two sessions write the document's first item at once, and both items are in it
-            - two sessions add to the end of a last list that has items: the later one stands last, and the
-              `Order confirmed` line stays as it was
+        - The document is among the records an add is decided from, so every add checks its version, and the place is
+          worked out again on each attempt.
 
 ### `[ ]` **4.2 Edit and move an item — D5.2**
 
