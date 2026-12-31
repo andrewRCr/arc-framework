@@ -6,8 +6,8 @@
  * to disk. also handles codex YAML supplement generation.
  */
 
-import { join, dirname } from "node:path";
-import { lstat, realpath, rmdir, unlink } from "node:fs/promises";
+import { basename, join, dirname } from "node:path";
+import { lstat, realpath, rmdir, stat, unlink } from "node:fs/promises";
 import {
   ensureDir,
   type WriteFileFn, type MkdirFn,
@@ -186,6 +186,8 @@ async function skillWasModified(path: string, source: string, io: SkillGeneratio
  *
  * creates directories as needed and writes each output file. used by both
  * init and update commands after `generateSkills()` produces the output set.
+ * a skill linked to the project's own source is left alone, since it already
+ * loads that source and a write would replace any edits there.
  *
  * @param result - skill generation result from `generateSkills()`
  * @param cwd - repository root
@@ -200,9 +202,17 @@ export async function writeSkillOutputs(
 ): Promise<void> {
   for (const output of result.outputs) {
     const dest = join(cwd, output.path);
+    const source = join(cwd, ".arc", "system", ".internal", "skills", basename(dirname(dest)), basename(dest));
+    if (await isSameFile(dest, source)) continue;
     await ensureDir(dirname(dest), mkdirFn);
     await writeFn(dest, output.content);
   }
+}
+
+/** whether both paths lead to one existing file, through any kind of link */
+async function isSameFile(path: string, other: string): Promise<boolean> {
+  const [left, right] = await Promise.all([path, other].map((file) => stat(file, { bigint: true }).catch(() => undefined)));
+  return left !== undefined && right !== undefined && left.dev === right.dev && left.ino === right.ino;
 }
 
 /**

@@ -197,6 +197,18 @@ describe.each<Command>(["join", "join --reconfigure"])("arc %s", command => {
       expect(await copies(SOURCES)).toEqual(skillNames);
     });
 
+    it.each([["the earlier tool's folder", "codex"], ["the project's skill sources", "claude"]])(
+      "keeps edits in the skill sources when the selected tool's folder leads to them through %s", async (_through, tool) => {
+        for (const name of skillNames) {
+          await writeFile(join(cwd, SOURCES, name, "SKILL.md"), "My own version.\n");
+          await rm(join(cwd, CLAUDE, name), { recursive: true });
+          await link(join(CLAUDE, name), join(SOURCES, name));
+        }
+        await link(SHARED, CLAUDE);
+        await switchTo(tool);
+        for (const name of skillNames) expect(await readFile(join(cwd, SOURCES, name, "SKILL.md"), "utf8")).toBe("My own version.\n");
+      });
+
     it("keeps the new tool's settings when an earlier copy's settings folder links to them", async () => {
       const settings = join("arc-session", "agents");
       await link(join(CLAUDE, settings), join(SHARED, settings));
