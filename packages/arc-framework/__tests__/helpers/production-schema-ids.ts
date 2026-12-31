@@ -26,6 +26,7 @@ export const PRODUCTION_SCHEMA_IDS = [
   "delivery-plan-seam",
   "delivery-state",
   "derived-locus-frame",
+  "direction",
   "dirty-state",
   "disposition-approval",
   "disposition-report-item",

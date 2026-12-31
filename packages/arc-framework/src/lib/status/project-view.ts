@@ -288,6 +288,8 @@ export interface ComposeProjectReadinessViewOptions {
   dependencyResolutions?: ProjectDependencyResolutions;
   /** marks acquired from the pause-marking function, never computed by the composer */
   pausedMarks?: ReadonlyMap<string, ProjectReadinessPauseMarks>;
+  /** a finished section to print above the tiers */
+  opening?: string;
 }
 
 /** render result plus structured warnings for the caller to surface separately */
@@ -1085,12 +1087,13 @@ function pausedRowOf(record: ProjectReadinessPausedRecord, unsatisfied: readonly
  * compose the project readiness view from resolved records
  *
  * @param options - header freshness marker, title, and resolved records
+ * @param tiers - the same records as already classified, for a caller that needs their facts before the view
  * @returns the Markdown body plus structured warnings, without requiring a trailing newline
  */
 export function composeProjectReadinessViewResult(
   options: ComposeProjectReadinessViewOptions,
+  tiers: ProjectReadinessTierClassification = classifyProjectReadinessRecords(options),
 ): ProjectReadinessViewResult {
-  const tiers = classifyProjectReadinessRecords(options);
   const sourceWarnings = appendIndeterminateOracleWarning(options.sourceWarnings ?? [], options.indeterminate === true, false);
   const warnings = [...sourceWarnings, ...tiers.warnings];
   const facts = tiers.facts;
@@ -1116,6 +1119,7 @@ export function composeProjectReadinessViewResult(
     "",
     "---",
     "",
+    ...(options.opening === undefined ? [] : [options.opening, ""]),
     "## In Flight",
     "",
     renderTier(active, PROJECT_IN_FLIGHT_COLUMNS, "_No design units in flight._"),

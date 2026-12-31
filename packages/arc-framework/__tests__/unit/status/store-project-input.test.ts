@@ -102,6 +102,7 @@ it("composes placement-based In Flight and paused rows from the same selected en
     now: new Date("2026-10-21T12:00:00.000Z") });
   if (outcome.status === "refused") throw new Error(outcome.refusal.condition);
   const input = outcome.result;
+  expect(input.standing.entries.map(({ reference }) => reference.owner.name).sort()).toEqual(input.records.map(({ slug }) => slug).sort());
   const result = composeProjectReadinessViewResult(input);
   const inFlight = result.markdown.split("## In Flight")[1]?.split("## Ready")[0] ?? "";
   expect(inFlight).toContain("active");
@@ -118,7 +119,7 @@ it("composes placement-based In Flight and paused rows from the same selected en
 it("renders an absent lifecycle inventory as empty input without freshness or oracle fields", async () => {
   const h = createLifecycleHarness();
   const result = await readStoreProjectViewInput({ cwd: "/project", store: h.store, reviewAfterDays: 14 });
-  expect(result).toEqual({ status: "ok", result: { title: "Roadmap: Project Status", records: [],
+  expect(result).toEqual({ status: "ok", result: { title: "Roadmap: Project Status", standing: { entries: [], clashes: [], failClosedNames: new Set() }, records: [],
     dependencyResolutions: new Map(), pausedMarks: new Map(), sourceWarnings: [] } });
 });
 

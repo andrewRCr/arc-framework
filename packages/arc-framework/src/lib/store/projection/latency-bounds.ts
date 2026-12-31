@@ -92,11 +92,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
     "arc agenda session-init --json": {
       "caught-up": {
         small: {
-          counts: { gitStarts: 108, decodes: 616, metadataParses: 224, contentParses: 258 },
+          counts: { gitStarts: 108, decodes: 617, metadataParses: 225, contentParses: 259 },
           medianMs: { linux: 2000, darwin: 4680, win32: 8932 },
         },
         large: {
-          counts: { gitStarts: 108, decodes: 14716, metadataParses: 8024, contentParses: 2358 },
+          counts: { gitStarts: 108, decodes: 14717, metadataParses: 8025, contentParses: 2359 },
           medianMs: { linux: 13062, darwin: 12270, win32: 21733 },
         },
       },
@@ -104,11 +104,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
     "arc status --session-init --json": {
       "caught-up": {
         small: {
-          counts: { gitStarts: 106, decodes: 549, metadataParses: 207, contentParses: 255 },
+          counts: { gitStarts: 106, decodes: 550, metadataParses: 208, contentParses: 256 },
           medianMs: { linux: 2000, darwin: 3285, win32: 8598 },
         },
         large: {
-          counts: { gitStarts: 106, decodes: 14349, metadataParses: 8007, contentParses: 2355 },
+          counts: { gitStarts: 106, decodes: 14350, metadataParses: 8008, contentParses: 2356 },
           medianMs: { linux: 12761, darwin: 12380, win32: 20994 },
         },
       },
@@ -128,11 +128,11 @@ export const storeLatencyBounds: StoreLatencyBounds = {
     "arc status --project --json": {
       "caught-up": {
         small: {
-          counts: { gitStarts: 18, decodes: 200, metadataParses: 152, contentParses: 200 },
+          counts: { gitStarts: 18, decodes: 202, metadataParses: 153, contentParses: 203 },
           medianMs: { linux: 1000, darwin: 918, win32: 2043 },
         },
         large: {
-          counts: { gitStarts: 18, decodes: 5000, metadataParses: 1652, contentParses: 2000 },
+          counts: { gitStarts: 18, decodes: 5002, metadataParses: 1653, contentParses: 2003 },
           medianMs: { linux: 4634, darwin: 3086, win32: 5661 },
         },
       },

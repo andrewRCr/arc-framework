@@ -41,16 +41,21 @@ export async function readStoreProjectRecords(store: Store, entries: readonly Li
     }
   }
   if (warnings.some(warning => warning.code === "store-read-failed")) designs.clear();
-  return { records: entries.map(entry => {
-    const { fields, location } = entry;
-    const source = { kind: "store" as const, location };
-    return { slug: entry.reference.owner.name, location, state: entry.phase,
-      ...(fields.owner === null ? {} : { owner: fields.owner }),
-      priority: validatePriority(fields.priority), class: validateClass(fields.workClass),
-      dependsOn: [...fields.dependsOn], ...(fields.cohort === null ? {} : { cohort: fields.cohort }),
-      ...(fields.pause === null ? {} : { pause: MetaPauseSchema.parse(fields.pause) }),
-      source, sources: [source], purpose: purposeOf(entry, designs.get(identityKey(entry.reference.owner)) ?? []) };
-  }), warnings };
+  return { records: entries.map(entry => toReadinessRecord(entry, purposeOf(entry, designs.get(identityKey(entry.reference.owner)) ?? []))), warnings };
+}
+
+/** map one lifecycle generation into a readiness record
+ * @param purpose - the unit's purpose, or null when it has none or the caller shows none
+ */
+export function toReadinessRecord(entry: LifecycleEntry, purpose: string | null): ProjectReadinessRecord {
+  const { fields, location } = entry;
+  const source = { kind: "store" as const, location };
+  return { slug: entry.reference.owner.name, location, state: entry.phase,
+    ...(fields.owner === null ? {} : { owner: fields.owner }),
+    priority: validatePriority(fields.priority), class: validateClass(fields.workClass),
+    dependsOn: [...fields.dependsOn], ...(fields.cohort === null ? {} : { cohort: fields.cohort }),
+    ...(fields.pause === null ? {} : { pause: MetaPauseSchema.parse(fields.pause) }),
+    source, sources: [source], purpose };
 }
 
 function purposeOf(entry: LifecycleEntry, candidates: readonly StoreRecord[]): string | null {

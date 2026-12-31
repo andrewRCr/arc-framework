@@ -57,7 +57,7 @@ export function requireCompleteStatePull(run: MeasuredStoreCli): void {
 export type BranchEvidenceCommand = "session-init" | "session-handoff" | "agenda";
 
 // the timing fixture leaves general session context files unseeded, and its base moves without touching the unit's files
-const timingAgendaSurfaces = new Set(["header", "current-wu-reconcile", "missing-file", "freshness-gap"]);
+const timingAgendaSurfaces = new Set(["header", "direction", "current-wu-reconcile", "missing-file", "freshness-gap"]);
 
 type ProbeSlot<Envelope> = {
   [Name in keyof Envelope]-?: NonNullable<Envelope[Name]> extends { ok: boolean } ? Name : never;

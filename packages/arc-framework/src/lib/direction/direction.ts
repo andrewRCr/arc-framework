@@ -3,17 +3,21 @@ import type { RecordReference } from "../store/identity.js";
 import { DIRECTION_CONFIG } from "../store/kinds/entry-configs.js";
 import { writeEntryList, type ParsedEntryList, type ParsedListEntry } from "../store/kinds/entry-list.js";
 import { readOrderConfirmed } from "../store/kinds/order-confirmed.js";
-import { flagConflict, flagEntry, flagOutcome, flagUnconfirmed, flagUnnamedUnit } from "./flags.js";
+import { flagConflict, flagDocumentConflict, flagEntry, flagOutcome, flagUnconfirmed, flagUnnamedUnit } from "./flags.js";
 import { findUnnamed, isRunning, readNames, type NameReading, type UnitRecords, type UnsettledName } from "./names.js";
 import { readOrder, type OrderGroup, type PlacedItem } from "./order.js";
-import type { Direction, DirectionEntry, DirectionOutcome } from "./schema.js";
+import type { Direction, DirectionEntry, DirectionOutcome, Flag } from "./schema.js";
 
 /** a project's direction document, and what its flags and states come from */
 export interface DirectionInput extends UnitRecords {
   /** the document, parsed by the grammar of direction documents */
   readonly document: ParsedEntryList;
+  /** the document's version in the store */
+  readonly version: string;
   /** the records of each item's open conflicts, by the item's ID */
   readonly conflicts: ReadonlyMap<string, readonly RecordReference[]>;
+  /** the records of the open conflicts that are about no one item, when there are any */
+  readonly documentConflicts?: readonly RecordReference[];
   /** the date on the local calendar, as YYYY-MM-DD */
   readonly today: string;
 }
@@ -29,7 +33,7 @@ export async function workOutDirection(input: DirectionInput): Promise<Direction
   // an entry in conflict still names its units, so none of them runs unseen
   const unnamed = findUnnamed(new Set(entries.flatMap(namesOf)), input);
   const orderConfirmed = readOrderConfirmed(writeEntryList(input.document), DIRECTION_CONFIG) ?? null;
-  return { kind: "readable", orderConfirmed, flags: orderConfirmed === "unconfirmed" ? [flagUnconfirmed()] : [],
+  return { kind: "readable", version: input.version, orderConfirmed, flags: [...orderConfirmed === "unconfirmed" ? [flagUnconfirmed()] : [], ...flagOrder(input)],
     groups: order.map(group => workOutGroup(group, readings, input)),
     unnamed: { running: unnamed.running.map(name => ({ name, flags: [flagUnnamedUnit(name)] })), ready: unnamed.ready } };
 }
@@ -41,6 +45,13 @@ function namesOf({ work = [] }: ParsedListEntry): readonly string[] { return [..
 
 function conflictsOf({ id }: ParsedListEntry, { conflicts }: DirectionInput): readonly RecordReference[] {
   return id === undefined ? [] : conflicts.get(id) ?? [];
+}
+
+/** a conflict over an item that the document no longer holds has no item to stand beside */
+function flagOrder({ document, conflicts, documentConflicts = [] }: DirectionInput): Flag[] {
+  const held = new Set(document.entries.map(({ id }) => id));
+  const apart = [...documentConflicts, ...[...conflicts].flatMap(([id, records]) => held.has(id) ? [] : records)];
+  return apart.length === 0 ? [] : [flagDocumentConflict(apart)];
 }
 
 function workOutGroup({ outcome, entries }: OrderGroup, readings: Readings, input: DirectionInput): Group {

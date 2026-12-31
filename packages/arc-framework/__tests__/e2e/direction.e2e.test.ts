@@ -1,0 +1,51 @@
+/** the built commands show the project's order for each way that its document can be stored, and stop for none of them */
+import { expect, it } from "vitest";
+import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { CONFLICT_VERB, directionConflict, directionReference, entryText, outcomeText, plantDirectionFile } from "../helpers/direction-document.js";
+import { errandRepository, ERRAND_TIMEOUT_MS, resultJson, type ErrandRepository } from "../helpers/store-errand-fixture.js";
+import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { seedStore } from "../helpers/store/seed-store.js";
+import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
+import { runArcNoTty } from "./helpers.js";
+
+const CONTENT = `${outcomeText("aaaaaaaa", "Ready by spring")}${entryText("a0000001", "A shared inbox", ["shared-inbox"], "- _Why here:_ A must-have.\n")}${entryText("a0000002", "Tidy the help")}`;
+const EMPTY = "# Direction\n\n## No outcome\n";
+const NOT_WRITTEN = "No direction is written yet. arc route --to project-direction adds a first entry, and its --template prints the shape.";
+
+/** each way that the document is stored, in an order that one repository can go through */
+const STATES = {
+  absent: async () => {},
+  empty: async (repo: ErrandRepository) => { await repo.put(directionReference, EMPTY); },
+  readable: async (repo: ErrandRepository) => { await repo.put(directionReference, CONTENT, (await repo.read(directionReference)).version); },
+  "in conflict": async (repo: ErrandRepository) => { await seedStore(repo.root, SlugSchema.parse("test-user"), [directionConflict("one", "a0000001")], CONFLICT_VERB); },
+  unreadable: async (repo: ErrandRepository) => { await plantDirectionFile(repo.root, "DIRECTION.PROJECT.md", CONTENT.replace("`shared-inbox`", "shared-inbox")); },
+} as const;
+type State = keyof typeof STATES;
+
+async function repository(): Promise<ErrandRepository> {
+  const repo = await errandRepository(), unit = recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: "shared-inbox" }));
+  await seedStore(repo.root, SlugSchema.parse("test-user"), [{ reference: unit, content: makeMetaFixture("shared-inbox", { state: "Planning", currentWorkflow: "draft-design", owner: "test-user" }), placement: { kind: "active" } }]);
+  return repo;
+}
+
+it("opens arc status --project with the order, or with one line that says why there is none", async () => {
+  const repo = await repository();
+  const expected: Record<State, { direction: object; block: RegExp }> = {
+    absent: { direction: { kind: "absent" }, block: new RegExp(`^${NOT_WRITTEN}$`, "u") },
+    empty: { direction: { kind: "absent" }, block: new RegExp(`^${NOT_WRITTEN}$`, "u") },
+    readable: { direction: { kind: "readable", groups: [{ entries: [{ label: "now" }, { label: "next" }] }] }, block: /^1\. A shared inbox · Now\n {3}`shared-inbox` in design · P3\n {3}A must-have\.$/mu },
+    "in conflict": { direction: { kind: "readable", groups: [{ entries: [{ label: null }, { label: "later" }] }] }, block: /^1\. A shared inbox · In conflict\n {3}`shared-inbox`\n {3}A must-have\.\n {3}Flag: .*arc save/mu },
+    unreadable: { direction: { kind: "unreadable" }, block: /^The project's direction cannot be read\. .*a0000001.*arc save.*$/u },
+  };
+  let rest: string | undefined;
+  for (const [state, store] of Object.entries(STATES) as [State, (repo: ErrandRepository) => Promise<void>][]) {
+    await store(repo);
+    const text = await runArcNoTty(["status", "--project"], repo.root), result = resultJson(await runArcNoTty(["status", "--project", "--json"], repo.root));
+    expect(text.exitCode, text.stderr).toBe(0);
+    const [above = "", block = "", below = ""] = text.stdout.split(/## Direction\n\n|\n\n(?=## In Flight)/u);
+    expect.soft(block, state).toMatch(expected[state].block);
+    expect.soft(result, state).toMatchObject({ direction: expected[state].direction, facts: [{ slug: "shared-inbox" }], warnings: [], markdown: text.stdout.trimEnd() });
+    rest ??= above + below;
+    expect.soft(above + below, state).toBe(rest);
+  }
+}, ERRAND_TIMEOUT_MS);

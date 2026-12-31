@@ -12,3 +12,10 @@ it("joins the title directly to the description when no render stamp is supplied
   expect(result.markdown).not.toContain("Live view:");
   expect(result.markdown).not.toMatch(/^# Roadmap\n\n\n/u);
 });
+
+it("prints a caller's opening section above In Flight and changes nothing else", () => {
+  const options = { title: "Roadmap", records: mergeProjectReadinessRecords([record("ready")]) };
+  const plain = composeProjectReadinessViewResult(options), opened = composeProjectReadinessViewResult({ ...options, opening: "## First\n\nWhat comes first." });
+  expect(opened.markdown).toBe(plain.markdown.replace("---\n\n## In Flight", "---\n\n## First\n\nWhat comes first.\n\n## In Flight"));
+  expect({ ...opened, markdown: "" }).toEqual({ ...plain, markdown: "" });
+});

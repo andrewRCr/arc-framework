@@ -117,8 +117,13 @@ function captureWrites(current: RecordReference["owner"], former: string, id: (k
     content: `## ${entry.section}\n\n### **${entry.title}**\n- _Created:_ \`2026-01-01\`\n${entry.target === undefined ? "" : `- _WU_Target:_ \`${entry.target}\`\n`}- _Id:_ \`${entry.id}\`\n\n${entry.prose}\n`,
   }));
   const memory = recordReferences["personal/working-memory"](person);
+  const order = recordReferences["project-vector/direction"](project), orderId = (part: string) => id("entry", `${order.kind}/${part}`).slice(0, 8);
   return [
     ...captures,
+    { action: "put", expected: null, reference: order,
+      content: `# Direction\n\n- _Order confirmed:_ \`2026-01-01\`\n\n## Steady intake\n\n- _Id:_ \`${orderId("outcome")}\`\n\n`
+        + `### Check reference intake\n\n- _Id:_ \`${orderId("current")}\`\n- _Why here:_ It is under way.\n- _Work:_ \`${current.name}\`\n\n`
+        + `### Follow the earlier context\n\n- _Id:_ \`${orderId("former")}\`\n- _Work:_ \`${former}\`\n` },
     { action: "put", expected: null, reference: memory,
       content: `# Working Memory\n\n## Memories\n\n**Keep the earlier context:**\n_Remove when:_ Intake is complete.\n- _Id:_ \`${id("entry", memory.kind).slice(0, 8)}\`\n\nThe original discussion was in ${former}.\n` },
   ];

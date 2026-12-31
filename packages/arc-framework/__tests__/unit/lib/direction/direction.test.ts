@@ -12,16 +12,17 @@ import { createProject, type Standing } from "./project-fixture.js";
 const TODAY = "2026-12-30";
 const conflict = (key: string): RecordReference => keyedReference(OwnerIdentitySchema.parse({ type: "project", name: "project" }), "project-inbox/conflict-record", key);
 
-interface Setting { units?: Record<string, Standing>; paused?: readonly string[]; conflicts?: ReadonlyMap<string, readonly RecordReference[]> }
+const VERSION = "v1:document";
+interface Setting { units?: Record<string, Standing>; paused?: readonly string[]; conflicts?: ReadonlyMap<string, readonly RecordReference[]>; documentConflicts?: readonly RecordReference[] }
 
-async function workOut(content: string, { units = {}, paused = [], conflicts = new Map() }: Setting = {}) {
+async function workOut(content: string, { units = {}, paused = [], conflicts = new Map(), documentConflicts }: Setting = {}) {
   const parsed = parseListText(content, DIRECTION_CONFIG), project = createProject();
   if (!parsed.success) throw new Error(parsed.error);
   for (const [name, standing] of Object.entries(units)) {
     const unit = await project.add(name, standing);
     if (paused.includes(name)) await project.pause(unit);
   }
-  const worked = assertSchemaAccepts(DirectionSchema, await workOutDirection({ document: parsed.data, conflicts, today: TODAY, ...await project.read() }));
+  const worked = assertSchemaAccepts(DirectionSchema, await workOutDirection({ document: parsed.data, version: VERSION, conflicts, documentConflicts, today: TODAY, ...await project.read() }));
   return { worked, reads: project.reads };
 }
 
@@ -112,7 +113,7 @@ describe("a flag on an entry", () => {
     const broken = project.stored(await project.add("broken", "planned"));
     broken.content = broken.content.replace("`Planning`", "`Dreaming`");
     const records = await project.read(createClashDouble(project.store, { slug: "shared", holders }));
-    const worked = assertSchemaAccepts(DirectionSchema, await workOutDirection({ document: parsed.data, conflicts: new Map(), today: TODAY, ...records }));
+    const worked = assertSchemaAccepts(DirectionSchema, await workOutDirection({ document: parsed.data, version: VERSION, conflicts: new Map(), today: TODAY, ...records }));
     if (worked.kind !== "readable") throw new Error("Expected a readable order");
     expect(flags(worked.groups.flatMap(({ entries }) => entries))).toEqual([[{ code: "name-ambiguous", about: { kind: "name", name: "shared" } }, { code: "name-unreadable", about: { kind: "name", name: "broken" } }]]);
     expect(worked.groups[0]?.entries[0]).toMatchObject({ label: "later", names: [{ name: "shared", state: null }, { name: "broken", state: null }] });
@@ -203,5 +204,24 @@ describe("an item in conflict", () => {
   it("still names its units, but has no task list read for them", async () => {
     expect((await readable(content, { units, conflicts })).unnamed).toEqual({ running: [], ready: 0 });
     expect((await workOut(content, { units, conflicts })).reads).toEqual([]);
+  });
+});
+
+describe("the document", () => {
+  it("gives its version, which a change to the whole of it takes", async () => {
+    expect((await readable(entry("a0000001"))).version).toBe(VERSION);
+  });
+
+  it("flags the order for a conflict that is about no one item, and changes nothing else that it shows", async () => {
+    const content = outcome("aaaaaaaa") + entry("a0000001", ["one"]), units = { one: "building" } as const;
+    const worked = await readable(content, { units, documentConflicts: [conflict("0011")] });
+    expect(flags([worked])).toEqual([[{ code: "conflict", about: { kind: "order" } }]]);
+    expect({ ...worked, flags: [] }).toEqual(await readable(content, { units }));
+  });
+
+  it("flags the order for a conflict over an item that it no longer holds", async () => {
+    const worked = await readable(entry("a0000001"), { conflicts: new Map([["ffffffff", [conflict("0022")]]]), documentConflicts: [conflict("0011")] });
+    expect(flags([worked])).toEqual([[{ code: "conflict", about: { kind: "order" } }]]);
+    for (const key of ["0011", "0022"]) expect(worked.flags[0]?.remedy.text).toContain(`arc status --conflicts project-inbox/project/project/${key}`);
   });
 });

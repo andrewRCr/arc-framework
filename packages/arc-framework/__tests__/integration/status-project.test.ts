@@ -162,6 +162,8 @@ describe("arc status --project", () => {
     const listing = JSON.parse(await runProject(repo, { project: true, local: true, json: true })) as {
       facts: { slug: string; purpose: string | null; owner: string | null; state: string; position: unknown }[];
     };
+    expect(listing).toMatchObject({ direction: { kind: "absent" } });
+    expect(result.stdout).not.toContain("## Direction");
     expect(query.purpose).toBe("Ref-only thesis.");
     expect(listing.facts.find((fact) => fact.slug === "ref-only")).toMatchObject({
       purpose: query.purpose, owner: query.owner, state: query.state, position: query.position,

@@ -39,11 +39,23 @@ export function flagEntry(item: ParsedListEntry, { unsettled, shipped }: { reado
  * @param item - the outcome or the entry
  * @param conflicts - the records of its open conflicts, at least one
  */
-export function flagConflict(item: ParsedListEntry, conflicts: readonly RecordReference[]): Flag {
+export function flagConflict({ id }: ParsedListEntry, conflicts: readonly RecordReference[]): Flag {
+  return flagClash({ kind: "item", id: id ?? null }, conflicts, resolve => "to the text you want and delete the conflict markers, then run arc save and arc sync. "
+    + `If the file shows a notice instead of markers, run ${resolve} in place of arc save.`);
+}
+
+/** flag a document whose open conflicts are about no item that it shows
+ * @param conflicts - the records of those conflicts, at least one
+ */
+export function flagDocumentConflict(conflicts: readonly RecordReference[]): Flag {
+  return flagClash({ kind: "order" }, conflicts, resolve => `to the result you want, then run ${resolve} and arc sync.`);
+}
+
+/** flag a conflict with the commands that show its versions, and what to do in the document's file to settle it */
+function flagClash(about: Flag["about"], conflicts: readonly RecordReference[], settle: (resolve: string) => string): Flag {
   const tokens = conflicts.map(formatConflictToken), each = (command: string): string => tokens.map(token => `${command} ${token}`).join("; ");
-  return flagItem("conflict", item, `View both versions: ${each("arc status --conflicts")}. Edit the document's file to the text you want and delete the conflict markers, `
-    + `then run arc save and arc sync. If the file shows a notice instead of markers, run ${each("arc save --resolve")} in place of arc save.`,
-  ["arc", "status", "--conflicts", ...tokens.slice(0, 1)]);
+  return { code: "conflict", about, remedy: { text: `View both versions: ${each("arc status --conflicts")}. Edit the document's file ${settle(each("arc save --resolve"))}`,
+    argv: ["arc", "status", "--conflicts", ...tokens.slice(0, 1)] } };
 }
 
 /** flag a unit that is running in no entry */
@@ -59,4 +71,22 @@ export function flagUnconfirmed(): Flag {
 
 function flagItem(code: Flag["code"], { id }: ParsedListEntry, text: string, argv?: string[]): Flag {
   return { code, about: { kind: "item", id: id ?? null }, remedy: { text, ...argv === undefined ? {} : { argv } } };
+}
+
+/** say what a flag found wrong, in the sentence that stands before its remedy */
+export function describeFlag({ code, about }: Flag): string {
+  const name = "name" in about ? `\`${about.name}\`` : "";
+  switch (code) {
+    case "all-shipped": return "All of its work has shipped.";
+    case "name-unmatched": return `${name} fits no design unit.`;
+    case "name-ambiguous": return `More than one open design unit has the name ${name}.`;
+    case "name-unreadable": return `The record of design unit ${name} cannot be read.`;
+    case "work-on-outcome": return "It names work, which does nothing on an outcome.";
+    case "outcome-field-on-entry": return "It has a field that belongs to an outcome.";
+    case "by-passed": return "Its date has passed.";
+    case "outcome-empty": return "No entry stands beneath it.";
+    case "unit-in-no-entry": return `${name} is running and no entry names it.`;
+    case "order-unconfirmed": return "Nobody has confirmed the order since a merge changed it.";
+    case "conflict": return about.kind === "order" ? "The document has a conflict that belongs to no item shown here." : "Two versions of it clash.";
+  }
 }

@@ -1,12 +1,16 @@
 /** User and project status views. */
 
 import { resolveAllSettings, type ResolvedSettingsResult } from "../../lib/config/resolved-settings.js";
+import { readProjectDirection } from "../../lib/direction/project-direction.js";
+import { renderDirectionBlock } from "../../lib/direction/render.js";
+import type { Direction } from "../../lib/direction/schema.js";
 import { projectTransientInFlightRead, readTransientInFlightIndexes } from "../../lib/errand/record.js";
 import { assembleStatusUserView } from "../../lib/status/assemble-user-view.js";
 import { readStoreProjectViewInput } from "../../lib/status/store-project-input.js";
 import type { Store } from "../../lib/store/contract.js";
 import { usesOffBranchState } from "../../lib/store/lifecycle-write.js";
 import {
+  classifyProjectReadinessRecords,
   composeProjectReadinessViewResult,
   resolveProjectReadinessRenderStamp,
   resolveProjectReadinessViewInput,
@@ -105,7 +109,8 @@ export async function handleProjectStatus(context: SessionStatusContext, opts: S
     }),
   });
   if (json) {
-    process.stdout.write(`${JSON.stringify(result)}\n`);
+    // state kept in the checkout has no direction document
+    process.stdout.write(`${JSON.stringify({ ...result, direction: { kind: "absent" } satisfies Direction })}\n`);
     return;
   }
   writeProjectReadinessWarnings(result.warnings);
@@ -120,8 +125,10 @@ async function handleStoreProjectStatus(context: SessionStatusContext & { store:
     const input = await readStoreProjectViewInput({ cwd, store,
       reviewAfterDays: positive(resolved.settings["pause.review_after_days"], 14) });
     if (input.status === "refused") return { ...input, warnings: pullWarnings.map(warning => warning.rendered) };
-    return { status: "ok" as const, result: composeProjectReadinessViewResult({ ...input.result,
-      sourceWarnings: [...pullWarnings, ...input.result.sourceWarnings] }) };
+    const tiers = classifyProjectReadinessRecords(input.result);
+    const direction = await readProjectDirection({ store, units: { standing: input.result.standing, facts: tiers.facts }, now: new Date() });
+    return { status: "ok" as const, result: { ...composeProjectReadinessViewResult({ ...input.result, opening: renderDirectionBlock(direction),
+      sourceWarnings: [...pullWarnings, ...input.result.sourceWarnings] }, tiers), direction } };
   });
   if (completed === null) return;
   const { result: view } = completed;

@@ -60,6 +60,8 @@ export const DirectionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("absent") }),
   z.strictObject({ kind: z.literal("unreadable"), condition: z.string().min(1), remedy: RemedySchema }),
   z.strictObject({ kind: z.literal("readable"),
+    /** the document's version, which a change to the whole of it takes */
+    version: z.string().min(1),
     /** when a person last confirmed the order, or null for never */
     orderConfirmed: z.union([z.iso.date(), z.literal("unconfirmed")]).nullable(),
     /** what is wrong with the order as a whole */
