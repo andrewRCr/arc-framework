@@ -176,8 +176,8 @@ and this clone's ID, and writes the word. Its text says when to run it:
   none, it covers the head the ask was about;
 - after storing any further review pass the same answer chose, so that review's own record holds the pass before a word
   exists. Where the answer approves a fix, the approval itself carries the choice. Where every finding was declined, the
-  command that review names records it (§ Cross-cutting Considerations, Rollout). If the choice cannot be stored, `give`
-  is not run: there is no word, and the merge is asked for.
+  command that review's report names records it (`completePass.authorizationCommand`). If the choice cannot be stored,
+  `give` is not run: there is no word, and the merge is asked for.
 
 It writes nothing and answers `not-written`, with the reason, where the step is now off, or where the log now shows a
 grant, holds an ending the input does not list, or holds an entry of another clone. In the last three the word would be
@@ -326,12 +326,11 @@ wait for.
   without it nobody knows whether a word stands. A check still running stops the run before paths, size or overlap are
   read, and a later run asks if one of those fails. Among the conditions step 5 reads together, a failure outranks an
   unread one, since repairing the read would not save the merge.
-- **A result that stops for the person ends the word, whichever command gave it:** the merge act, the wait for checks
-  (`arc review checks await`) or the merge. It is any result whose next action is `stop` or `request-approval`, except a
-  `stop` whose own step merges the base in. The session runs `ask --at other` before it shows the result. A failed check
-  found by the wait is one, so a rerun that clears it still leaves the merge to be asked for. A result that waits or
-  retries leaves the word standing and brings no ask. So does a wait that completes, whatever it reports, since the
-  merge then reads every condition again.
+- **Only an ending ends the word, and the session writes one before it shows a result that stops for the person**
+  (`ask --at other`). That is any result whose next action is `stop` or `request-approval`, whether the merge act, the
+  wait for checks (`arc review checks await`) or the merge gave it, except a `stop` whose own step merges the base in. A
+  failed check found by the wait is one. A result that waits, retries or completes brings no ask and writes no ending,
+  whatever it reports, since the merge reads every condition again.
 - **A refusal that is one of D8's failures always asks.** Today's command answers one of them with a retry: a method the
   host no longer allows (`method-disallowed`), which it reports as `operation-failed / retry` like a method it could not
   read. For this request it answers `approval-needed` and names the Method condition.
@@ -347,9 +346,9 @@ wait for.
 - **The count of repeated approvals** (`approvalAskedAgain`) is built from the approval's merge method
   (`errandApprovalBinding`), which this request lacks until step 3. A result given before then leaves the count out, as
   the result's schema allows: a landing already made, a log not read whole, no standing word, or a refusal before the
-  command starts. From step 3 on, a result counts it as today, and a method the host no longer allows counts as a
-  changed policy. Today's count passes over that refusal (`methodChanges`), though the fingerprint it reports covers the
-  methods allowed and so differs from the word's.
+  command starts. From step 3 on, a result counts it as today: by which of the word's head, target, method and policy no
+  longer match what the merge read. A `method-disallowed` refusal is counted the same way, where today's count passes
+  over it (`methodChanges`).
 - **The result is read by its `state`,** never by the exit code, which stays 0 for a stop as it is today (capture
   `4fe4a65d`).
 
@@ -421,10 +420,10 @@ passes.
 `arc errand check` keeps its output and its lack of a fetch. Both go through the same reader, so a repair to one reaches
 the other.
 
-**The repairs this rests on.** Four faults in today's overlap read are one inbox entry of their own (project inbox
-`eaf24b5e`): other owners' work is dropped in team mode, quoted paths never match, a missing identity reads as clean,
-and the unit a session came from is left out. The step is not switched on until they have landed. If they have not
-landed when this read is built, they are built with it.
+**The repairs this rests on.** Four faults in today's overlap read are being repaired as the Errand
+`errand-overlap-coverage`: other owners' work is dropped in team mode, quoted paths never match, a missing identity
+reads as clean, and the unit a session came from is left out. The step is not switched on until they have landed. If
+they have not landed when this read is built, they are built with it.
 
 ### D10. The record of the merge
 
@@ -652,16 +651,17 @@ message from another session gives no word, as it gives no approval today.
 - At the merge: one pull, one read of the base's settings, one host read of the rules and one of the review verdict, and
   the overlap read with its fetch. The last grows with the work in flight and its checkouts.
 - Nothing is added to session start, status or a projection refresh.
-- A log archives with its Errand. So the listings and folder metadata that already read finished work, and a sync of an
-  archive quarter that two copies both changed (`mergeArchiveTree`), handle one more file name and format entry for each
-  such Errand. Each is handled a fixed number of times, however many Errands the archive holds, and the log's content is
-  never read. That is about half of the 250 bytes `autonomy-levels` accepts for a granted Errand. It is work that grows
-  with a project's history, which `DEV-RULES.PROJECT.md` § Engineering Standards (Cost at scale) rules out, so it is an
-  exception to that rule, on the terms that unit's D2.10 has, and the only one.
-- Three reads known today do more than that with archived files, and a log adds to each. Their repairs are not this
-  design's: `725e88ea`, in progress as the Errand `kind-listing-archive-reads`, and project inbox `f9354e0e` and
-  `3f4ee1e2`. The cost test names every read that does more, and fails on one it does not name. The step is not switched
-  on while the test still names one.
+- A log archives with its Errand, so commands that already read the names of finished work read one more for each such
+  Errand: a file name and a format entry, about half of the 250 bytes `autonomy-levels` accepts for a granted Errand.
+  That grows with a project's history, which `DEV-RULES.PROJECT.md` § Engineering Standards (Cost at scale) rules out,
+  so it is an exception to that rule, on the terms that unit's D2.10 has, and the only one.
+- What else a log adds is settled by measuring it, and no list here decides it. As that unit's measurement does, the
+  cost test runs each command the rule names over finished Errands that hold a log and over the same ones without, for
+  one set and for twice as many. It covers a refresh after one more close, a full rebuild, and a sync of two copies that
+  have each closed several Errands. A read that loads more log content as finished Errands are added, or whose work
+  grows faster than their number, is named in the test with its repair, and the test fails on one it does not name. The
+  step is not switched on while the test names one. Two are known today, project inbox `f9354e0e` and `3f4ee1e2`, and
+  their repairs are not this design's.
 
 **The merge path's other change.** `host-policy-evidence` changes the same files. Neither design depends on the other,
 and whichever lands second is fitted to what it finds:
@@ -669,11 +669,10 @@ and whichever lands second is fitted to what it finds:
 - It is to stop comparing the host's policy fingerprint on today's path. The Method condition here still compares it.
 - It is to have the merge act read checks and the host's verdict before it answers, and to turn some of today's refusals
   into retries that keep the approval. D7's rules for a word hold in either landing order. A `stop` from the merge act
-  or the wait ends the word. A result that waits or retries leaves it standing, and so does a wait that completes, even
-  one that reports a missing required review. A refusal that is one of D8's failures asks, even where that design
-  answers it with a retry, as it does for a failed check and a missing required review. Someone who approves at the
-  merge ask has just seen the pull request. Nobody has looked since a word was given, so a word does not wait for those
-  to clear.
+  or the wait brings an ending. A result that waits, retries or completes brings none, even one that reports a missing
+  required review. A refusal that is one of D8's failures asks, even where that design answers it with a retry, as it
+  does for a failed check and a missing required review. Someone who approves at the merge ask has just seen the pull
+  request. Nobody has looked since a word was given, so a word does not wait for those to clear.
 - `act-ready / merge-given` then comes only after those reads, and "the path without a word" (D1) is whatever that path
   then is.
 - The fields and next action this design adds to the merge act's answer (`errandMergeContinuation`) are additions, so
@@ -688,10 +687,7 @@ that a merge was never sent.
 
 1. This change lands with the step off. No project's behavior changes.
 2. A later change turns it on in this repository, once: the tests of Success Criteria 5 to 7 have passed; the overlap
-   repairs have landed (project inbox `eaf24b5e`); every read the cost test names is repaired, the three above included,
-   and the test passes with none named; and review stores a further pass that a person chooses inside the ceiling, as it
-   already does past it (`settleHoldingPass`; pull request #1687, not merged when this was written). Without that last
-   one, a pass chosen in the answer that gives a word would be no part of review's closure.
+   repairs have landed (the Errand `errand-overlap-coverage`); and the cost test passes with no read named.
 3. That change names this repository's list, the one the replay used:
    `[*src/lib/store/*, *hooks*, *lock*, *migrat*, *schema*, *.github/workflows*, *DEV-RULES*, *release/*, *arc-checks*]`.
 4. The first merge made on a word also waits for a repair to how review records a result, which the project manager
@@ -714,7 +710,7 @@ that a merge was never sent.
    clone or of a second identity in the same directory; a listed ending that is missing; a log that shows a grant, once
    a build can tell; and an entry of an unknown type. Where the result is an ask, it names which rule failed. A result
    that stops for the person, from the merge act, the wait for checks or the merge, and is followed by `ask --at other`,
-   never leads back to `merge-given`. One that waits or retries does, and so does a wait that completes.
+   never leads back to `merge-given`. One that waits, retries or completes writes no ending.
 5. Over the 70 recorded merges the built path, size and word conditions give the replay's verdicts: 37 pass, 24 stop on
    a path, 2 on size and 7 on the word. It is a suite test. It reads each change from Git. A committed table lists, for
    each merge, its merge commit; its asks in order, each with its kind, the head its answer left and whether that answer
@@ -732,10 +728,8 @@ that a merge was never sent.
    uncommitted work over the limit or in a named path.
 9. With the step off, an Errand run from its gate to its merge writes no log, even where `withdraw` is run, and makes no
    fetch and no host call that it does not make today.
-10. A test seeds finished Errands that hold a log, one set and then twice as many, and counts the objects read and the
-    entries examined by each command that `DEV-RULES.PROJECT.md` § Engineering Standards (Cost at scale) names, a sync
-    of an archive quarter that two copies both changed included. It finds the growth § Cross-cutting Considerations
-    accepts, and any more only in a read the test names.
+10. The cost test that § Cross-cutting Considerations describes passes. Beyond one file name and one format entry for
+    each finished Errand, it finds growth only in a read it names.
 11. Every file an agent loads stays within `read-budget.json` with no limit raised, and a search of the shipped text
     finds no statement that a merge always takes its own ask. The new ADR reads Accepted, and ADR-051 points to it.
 
