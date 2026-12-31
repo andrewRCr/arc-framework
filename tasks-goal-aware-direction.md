@@ -437,22 +437,16 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
 - _Goal:_ ARC has one way to change a document by itself: after the act, in a write of its own, and never when it is in
   doubt.
 
-- _Approach:_ `arc direction tidy` is the first user of it. The landing, the rename and the split each add only what
-  they change (4.7 to 4.9).
-
     - `[ ]` **4.5.a A change of ARC's own**
-        - It reads the document as it stands, decides, and goes again up to three times. What it could not do comes back
-          as one line: the document, the reason and the command that repairs it.
-        - It changes nothing in a document with an unsettled conflict stored.
+        - `changeDirection` in `own-change.ts` takes a decision and makes the write. It never throws, and gives back the
+          one line for what it could not do.
 
     - `[ ]` **4.5.b Entries whose every name has shipped**
-        - Build `test-first` (one behavior at a time):
-            - an entry goes when all its names have shipped, and stays while one is open or fits no unit or several
-            - it is recorded as `done`, with the names, and a list too long for the reason says how many more
-            - an outcome never goes, and an entry with no name never goes
-            - `Order confirmed` stays as it was
-        - `arc direction tidy` prints what it removed, and what it left with the reason. It is registered in every place
-          `arc direction` is, with every result and refusal in `--json`.
+        - `judgeDelivery` and `decideDelivered` in `delivered.ts` decide it from a listing that the caller has read, so
+          that a landing can use the same decision.
+        - Nothing is removed while a design unit whose name isn't known can't be read, because an older unit of the same
+          name may have shipped. The result names that record and its repair.
+        - `arc direction tidy` ends with exit code 1 only when something needs repair.
 
 ### `[ ]` **4.6 Point every other command to one that works — D5.2, D5.3**
 
