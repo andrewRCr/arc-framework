@@ -843,10 +843,10 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendments A18 and A19
 
     - The 17 Windows entries the three runs' `portability:check` summaries show as passed are off
-      `portability-known-failures.json`, which keeps 26: six in `store-ref-follow-copy-off`, four in
-      `store-ref-follow-copy-answers`, two in `candidate-lineage`, and one each in `delivery-position.e2e`,
-      `store-ref-leave-source`, `store-ref-remote-ended` and the two removal-sweep files. The no-pass suspect's entry,
-      which cites `615ef867`, stays.
+      `portability-known-failures.json`: six in `store-ref-follow-copy-off`, four in `store-ref-follow-copy-answers`,
+      two in `candidate-lineage`, and one each in `delivery-position.e2e`, `store-ref-leave-source`,
+      `store-ref-remote-ended` and the two removal-sweep files. The list now holds 26, the no-pass suspect's entry
+      citing `615ef867` among them.
 
 ### `[x]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
