@@ -366,7 +366,14 @@ shows every entry with its state, label and flags, and a session started on a na
 
 - _Goal:_ The phase's exit criterion holds with the built CLI, in a clone of two checkouts and a state remote.
 
-    - Run `arc check segment`, and record the scenario and its result.
+    - **Scenario:** a new project with a state remote, three planned units, and a second checkout from `arc start` on one
+      of them. The document was written by hand in the first checkout, with one outcome, four entries and a name that
+      fits no unit, then saved and synced.
+    - **Result:** the save gave each item its ID and dated the order. The second checkout laid the same file at its next
+      command. `arc direction` and `arc status --project` showed each entry with its state and label there, and the
+      flag on the name with the command that explains it.
+    - A session started in the second checkout printed the entry that its unit serves. One started in the first, with
+      nothing in hand, printed the first unit that has not started.
 
 ## **Phase 4:** Writing it
 
