@@ -1,6 +1,6 @@
 /** exercise review closure at the full Errand's push ask, merge ask and merge */
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { HEAD_CHECKS_UNREPORTED_NOTE as unreported } from "../../src/scripts/review-gate/checks-await.js";
@@ -10,6 +10,7 @@ import { branch, createCrisscross, identity, pullRequest, repository, slug } fro
 import { makeGitExec } from "../helpers/integration.js";
 import { additionalRead, attestRead, moveReviewBase, prepareRead, readResult, revertAdoptedReview, saveDuringHostMerge }
   from "../helpers/review-closure-e2e.js";
+import { launchSizing } from "../helpers/review-protocol.js";
 import { scenarioTimeout, adoptionTimeout, reviewedPath, reviewRequest, standardReview, resolveArgv, mergeArgv, errand, type Fixture,
   records, approval, merge, checkAsks, checkMergeBlocked, checkReady, finishMerge, reviewErrandHead, completeErrandHostedPass }
   from "../helpers/errand-review-closure-e2e.js";
@@ -101,9 +102,14 @@ it("finishes from the primary checkout a close that stopped after removing the E
   expect(await f.host.merges()).toHaveLength(1);
 }, scenarioTimeout);
 
+/** read what review status names next for the Errand at one head */
+async function statusAt(f: Fixture, headSha: string) {
+  return readResult(await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]), 0);
+}
+
 /** read the Errand's merge ask and its waiter at one head, as the session does before and after approval */
 async function checksAtAsk(f: Fixture, headSha: string) {
-  const status = readResult(await f.cli(["review", "status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), "--json"]), 0);
+  const status = await statusAt(f, headSha);
   const waited = readResult(await f.cli(["review", "checks", "await", "--repository", repository,
     "--pull-request", String(pullRequest), "--head-sha", headSha, "--json"]), 0);
   return { status: { requiredChecks: status.requiredChecks, requiredChecksDetail: status.requiredChecksDetail }, waited };
@@ -199,7 +205,7 @@ it.each([false, true])("requires the configured reads for Errand acts even with 
     if (!reviewOff) await checkMergeBlocked(f, await approval(f), { blockers });
   }, scenarioTimeout);
 
-it("blocks both Errand asks and the approved merge until a pending look concludes", async () => {
+it("blocks both Errand asks and the approved merge until a pending look concludes, and names it in status", async () => {
   const f = await errand();
   const approved = await approval(f);
   await checkReady(f, approved);
@@ -212,13 +218,75 @@ it("blocks both Errand asks and the approved merge until a pending look conclude
   })]) };
   await checkAsks(f, f.head, closure, true);
   await checkMergeBlocked(f, approved, closure);
+  // status names the step the merge just did
+  expect(await statusAt(f, f.head)).toMatchObject({ state: "blocked", nextAction: "stop", reason: "review-look-open",
+    routedObligation: { openLook: { kind: "code-read-pending", headSha: f.head } } });
   expect(await records(f)).toEqual(before);
   await attestRead(f.review, pending, "errand-pending");
   await checkAsks(f, f.head, { blockers: [] }, false);
+  expect(await statusAt(f, f.head)).not.toHaveProperty("routedObligation.openLook");
   expect(await f.decisions()).toMatchObject({ status: "complete", records: expect.arrayContaining([
     expect.objectContaining({ value: expect.objectContaining({ choice: expect.objectContaining({ kind: "local-result-confirmed" }) }) }),
   ]) });
   await finishMerge(f, approved);
+}, scenarioTimeout);
+
+/** start a review of the Errand's current head that has not returned */
+async function startReview(f: Fixture) {
+  const headSha = await f.git("rev-parse", "HEAD");
+  const sizing = readResult(await f.review(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: f.base, headSha } }), 0);
+  return prepareRead(f.review, { ...reviewRequest, launch: { schemaVersion: 1, ...launchSizing(sizing), purpose: "follow-up", marks: [] } }, "complete");
+}
+
+async function moveHead(f: Fixture) {
+  await f.git("mv", "retained.ts", "renamed.ts");
+  await f.git("commit", "-m", "Rename the separate contribution");
+  await f.git("push", "origin", "HEAD");
+  return f.git("rev-parse", "HEAD");
+}
+
+async function acceptStop(f: Fixture) {
+  const offer = readResult(await f.review(["stop", "--json"], { schemaVersion: 1, action: "offer" }), 0);
+  return readResult(await f.review(["stop", "--json"], { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
+    judgment: { mode: "owner-accepted", covers: "The remaining review.", reason: "Proceed with the accepted change." } }), 0);
+}
+
+it("names a review already running at a head past the accepted stop", async () => {
+  const f = await errand(false), stop = await acceptStop(f);
+  const headSha = await moveHead(f);
+  expect(await statusAt(f, headSha)).toMatchObject({ state: "review-required",
+    routedObligation: { acceptedStop: { kind: "ended", decisionKey: stop.payload.reference.key } } });
+  await startReview(f);
+  await checkAsks(f, headSha, { blockers: expect.arrayContaining([expect.objectContaining({ kind: "code-read-pending", headSha })]) }, true);
+  expect(await statusAt(f, headSha)).toMatchObject({ state: "blocked", nextAction: "stop", reason: "review-look-open",
+    routedObligation: { openLook: { kind: "code-read-pending", headSha } } });
+}, scenarioTimeout);
+
+it.each(["the Owner accepted a stop", "review is off"])("counts out a review still running at an earlier head, as the merge does, where %s", async which => {
+  const f = await errand(false);
+  await startReview(f);
+  if (which === "review is off") {
+    const config = join(f.cwd, ".arc", "system", "arc-config.yml");
+    await writeFile(config, (await readFile(config, "utf8")).replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: []"));
+    await f.git("add", ".");
+  }
+  const headSha = await moveHead(f);
+  if (which !== "review is off") await acceptStop(f);
+  const before = await f.operations(), status = await statusAt(f, headSha);
+  expect(status, JSON.stringify(status)).toMatchObject({ routedObligation: { state: "settled" } });
+  expect(await f.operations()).toEqual(before);
+  await checkAsks(f, headSha, { blockers: [] }, false);
+}, scenarioTimeout);
+
+it("asks for a new review once the head has moved past one still running, and leaves that one running", async () => {
+  const f = await errand(false);
+  await startReview(f);
+  const headSha = await moveHead(f), before = await f.operations();
+  const status = await statusAt(f, headSha);
+  expect(status, JSON.stringify(status)).toMatchObject({ state: "review-required" });
+  expect(status).not.toHaveProperty("routedObligation.openLook");
+  expect(await f.operations()).toEqual(before);
 }, scenarioTimeout);
 
 it.each([
