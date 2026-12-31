@@ -163,6 +163,20 @@ Each probe ran the build at `49137131f9` on a disposable copy of this repository
 - **The scan behind the short list.** Grouping a listing by name in memory, as `selectStandingLifecycleEntries` does,
   took 0.08 ms for 1,000 units and 0.6 ms for 5,000, on made-up units.
 
+## A1: an entry that one copy removed and the other edited
+
+Step 2 of the spec's § D2.2 read only items that both copies hold: "This step looks only at base items that both copies
+still hold." An entry that one copy removed and the other's edit kept therefore held nothing still. When it was the only
+unmoved item between two moves, one in each copy, one of the moves could be lost, against criterion 5. The order then
+read `unconfirmed`, so a person would have been asked.
+
+- **Tried on the build's own merge:** of 51,200 merges made to provoke it, the first rules lost a move in 2,011 and the
+  new ones in none. 600,000 random merges of whole documents broke no promise under the new ones.
+- **Rejected: choosing the fixed items in two steps,** first those that both copies hold and then the kept ones from
+  each copy by themselves. It broke "an unmoved item keeps what stood on each side of it" in 2 of 60,000 merges.
+- **Rejected: narrowing criterion 5** to items that both copies still hold. It would have cut a promise that about 20
+  lines keep.
+
 ## What the spec's review settled
 
 Three full reviews read the spec, each followed by a check of its fixes. They are recorded as spec-finalization passes 1
