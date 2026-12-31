@@ -215,22 +215,22 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
       published goes by the ref's pattern, and the sync takes its merge from the list's grammar.
     - Two items with one ID, or a stored item without one, can only come from another tool, so the test plants them.
 
-### `[ ]` **2.6 Work beside an older build — D3.5**
+### `[x]` **2.6 Work beside an older build — D3.5**
 
 - _Goal:_ A build from before this change runs as it did in a clone that holds a direction document, and a newer build's
   save costs it nothing.
 
-    - `[ ]` **2.6.a A stand-in for an older build**
+    - `[x]` **2.6.a A stand-in for an older build**
         - `older-build.ts` takes out of this code every family marked `outsideToken` and all that follows from it. Its
           tables match those of `57474641fd`, the commit this branch started from, line for line.
         - It has a second form without the check that `1447410618` added. A build from before that check fails on a record
           kind it doesn't have, and a later one names the record and goes on.
 
-    - `[ ]` **2.6.b The five rows of § D3.5, and what the probes left out**
+    - `[x]` **2.6.b The five rows of § D3.5, and what the probes left out**
         - The third and fifth rows are tested in both forms, since only a build from before that check fails there. Every
           index entry comes from a real command, so none had to be edited by hand.
 
-    - `[ ]` **2.6.c Once against a real build**
+    - `[x]` **2.6.c Once against a real build**
         - A build of `57474641fd` ran each case in new repositories with two clones and a remote. It differed from the
           first form in the third and fifth rows alone. It also goes on failing once the changed file is put back, which
           the second form does not, since it has later repairs.
