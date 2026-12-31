@@ -551,13 +551,12 @@ own order in one of them.
 
 - _Goal:_ A person sees their own order where they work, and it never appears in what they share.
 
-    - `arc direction --personal` prints it. `arc direction check` answers as before, since it looks at names alone.
-    - Build `test-first` (one behavior at a time):
-        - a session on a unit that the person's document names prints a second line for that entry, with or without a
-          project document beside it
-        - the short list takes the person's units first and then the project's, three in all
-        - `arc status --project` shows nothing of it, in text or in `--json`
-        - one document that can't be read leaves the other's line in place
+    - `DirectionChoice` in `direction/read-direction.ts` says which document a command reads, and `DIRECTION_NAMES` is
+      the one table between a document and its name in commands.
+    - A person's own order may leave units out, so a start says nothing when it doesn't name the unit, and a unit that runs
+      in no entry is flagged in the project's order alone.
+    - `arc direction history` takes `--personal` too. The command above it takes the option wherever it stands, so without
+      this it would have shown the project's history to a person who asked for their own.
 
 ### `[ ]` **5.4 Change it by command and by ARC's own acts — D5.1, D5.2, D5.3, D5.5, D5.7, D6.1**
 
