@@ -5203,3 +5203,26 @@ seen it.
 - _Reopen as a design question_ (how ARC records what a file has shown) on one case seen in real use, or once several
   clones share a store. `project:3c32925a` asks the same question about a held file's token, also in `aside-copies.ts`.
 - _Captured during:_ the first review of `archived-edit-refresh` (#1665), finding F2
+
+### `[ ]` **Find why a store write is refused when four writers save at once**
+
+- _Created:_ `2026-12-31`
+- _Id:_ `41897a1c`
+
+A save can be refused as `lock-held` while other sessions are saving, although none of them is stuck.
+
+- _Observation:_ `store-ref-processes.test.ts` has four writers save 25 records each. In "many processes … retains four
+  writers' 25 writes across 1 surfaces", where all four write one person's records, a write sometimes ends "The lock
+  remained held for 10000ms." on that person's surface lock. The other writers finish. It fails on most hosted Windows
+  nights in both layouts, and the known-failures list holds both. On hosted macOS it failed in the separate layout in
+  runs 49092206196 and 52938442597, with no entry there.
+- _Suspected cause:_ `acquireAdvisoryLock` in `advisory-lock.ts` waits by polling, and each miss doubles its pause up to
+  a cap. Nothing keeps an order among waiters, so one that has waited longest also looks least often and can lose to a
+  writer that has just released the lock. Not reproduced.
+- _Approach:_ Reproduce it with several writers on one surface, and measure each write's hold and wait. If a waiter is
+  passed over, make the wait fair or steady. If one write holds the lock for seconds, shorten what it does under the
+  lock. Keep the refusal for a lock that is really held. The fix takes both Windows entries off
+  `portability-known-failures.json`.
+- _Until then:_ don't list the macOS case. It passes most nights, and a listed case that passes three nights in a row
+  turns the nightly red.
+- _Captured during:_ reading the nightly run 52938442597.
