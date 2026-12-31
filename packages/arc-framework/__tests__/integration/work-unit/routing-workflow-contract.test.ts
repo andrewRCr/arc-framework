@@ -213,7 +213,7 @@ describe("routing workflow contract", () => {
 
   it("keeps a refused fold from copying text and reports a missing source after a saved fold", async () => {
     const fold = section(await shipped(method), "- **Folding:**", "- **Removal:**");
-    const steps = ["List it again there", "Work its text into the draft, spec or task list and save.", "`arc status --json`",
+    const steps = ["List it again there, since a move gives it a new version, and decide it again if it no longer says what was decided.", "Work its text into the draft, spec or task list and save.", "`arc status --json`",
       "Only then remove the entry from that list as `folded`."].map(step => fold.replace(/\s+/gu, " ").indexOf(step));
     expect(steps).not.toContain(-1);
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
@@ -222,20 +222,22 @@ describe("routing workflow contract", () => {
     expect(fold).toMatch(softWrappedProse("name both, or say that the second is not known, and ask which one keeps it."));
   });
 
-  it("lists an entry again after each move into a unit's list, before the pass uses its version", async () => {
-    for (const path of ["create-spec.md", "design-unit-lifecycle/activate-design-unit.md",
-      "design-unit-lifecycle/verify-design-unit.md", "supplemental/drain-inbox.md"]) {
-      const workflow = await shipped(`system/workflows/arc/${path}`);
-      const again = indexOfSoftWrappedProse(workflow, "since a move gives an entry a new version");
-      expect(again, path).toBeGreaterThan(-1);
-      expect(workflow.indexOf("remove", again), path).toBeGreaterThan(again);
-    }
+  it.each([
+    ["create-spec.md", "with `arc route`", "leave the dispositions table"],
+    ["design-unit-lifecycle/activate-design-unit.md", "with `arc route`", "A `fold` amends the spec"],
+    ["design-unit-lifecycle/verify-design-unit.md", "with `arc route`", "A `fold` enters"],
+  ])("lists only the moved entries again in %s, after the move and before their text is worked in", async (path, move, workedIn) => {
+    const pass = section(await shipped(`system/workflows/arc/${path}`), "door: owner's planning pass");
+    const again = "list each moved entry again, since a move gives it a new version, and take back to the pass any that no longer says what was decided. Every other entry keeps the version it was decided at.";
+    const steps = [move, again, workedIn].map(step => indexOfSoftWrappedProse(pass, step));
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual([...steps].sort((x, y) => x - y));
   });
 
   it("starts an Errand from a unit's entry only after the entry moves to an inbox", async () => {
     const vehicles = section(await shipped(method), "- **Capture vehicles:**", "- **Cascade vehicles:**");
     expect(vehicles).toMatch(softWrappedProse("one to run now from a design unit's list moves first: to the project inbox, as one approved for later does, or to the personal inbox's `Errand` section under `pm.mode: external`."));
-    expect(vehicles).toMatch(softWrappedProse("start it through [run-errand][run-errand] at the ID and version listed"));
+    expect(vehicles).toMatch(softWrappedProse("List it there, check that it still says what was decided, and start it through [run-errand][run-errand] at the ID and version listed"));
   });
 
   it("treats a removal that was refused as pending and checks it against the work already saved", async () => {
@@ -346,7 +348,7 @@ describe("routing workflow contract", () => {
 
   it("moves a fold before saving its text and removes only after storage is confirmed", async () => {
     const fold = section(await shipped(drain), "**A fold**", "- **A merge**");
-    const steps = ["moves the entry to the unit's list first", "work its text into the draft", "`arc check increment`",
+    const steps = ["moves the entry to the unit's list first", "List it again there", "work its text into the draft", "`arc check increment`",
       "`arc save`", "`arc status --json`", "Only then remove"].map(step => fold.replace(/\s+/gu, " ").indexOf(step));
     expect(steps).not.toContain(-1);
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
