@@ -573,12 +573,12 @@ own order in one of them.
     - `arc direction history` takes `--personal` too. The command above it takes the option wherever it stands, so without
       this it would have shown the project's history to a person who asked for their own.
 
-### `[ ]` **5.4 Change it by command and by ARC's own acts — D5.1, D5.2, D5.3, D5.5, D5.7, D6.1**
+### `[x]` **5.4 Change it by command and by ARC's own acts — D5.1, D5.2, D5.3, D5.5, D5.7, D6.1**
 
 - _Goal:_ Everything Phase 4 built works on a person's own document, and nothing it does leaves a trace that others can
   read.
 
-    - `[ ]` **5.4.a The commands**
+    - `[x]` **5.4.a The commands**
         - `direction-name.ts` holds what each document is called, its kind and the command that shows it, and every message
           takes its words from there. A request that edits items of both documents plans each from its own text.
         - `tidy` always reports both documents, so a person who keeps no order reads that nothing was removed from theirs.
@@ -586,14 +586,14 @@ own order in one of them.
           order. The flags of an own order name it that way.
         - An entry of a person's own order may give way to one in their inbox. The project's may give way to neither.
 
-    - `[ ]` **5.4.b A landing, a rename and a split**
+    - `[x]` **5.4.b A landing, a rename and a split**
         - `followAct` in `after-act.ts` changes the project's document first and then that of the person who acted, each
           in a write of its own. Without an identity it changes the project's alone.
         - A landing pushes once more for both. An own order that waits for its owner's answer, or that they keep in the
           clone, is not reported as unpublished.
         - `expectNoTrace` searches every ref but the owner's, their commit messages and the files that a commit could take.
 
-    - `[ ]` **5.4.c What two documents cost**
+    - `[x]` **5.4.c What two documents cost**
         - `direction-read-counts.test.ts` also counts what an own order adds beside the project's. It is the same with
           10 and with 1,000 shipped units in all seven commands, and each act reads the second document once.
 
@@ -606,7 +606,7 @@ own order in one of them.
     - That read walks the record's whole ref and is never cut short, because Git leaves out the commit where two copies
       parted when it is asked for the record's own paths alone. Every other read does what it did.
 
-### `[ ]` **5.6 Print an item's history — D7.2**
+### `[x]` **5.6 Print an item's history — D7.2**
 
 - _Goal:_ Anyone can see how an item came to be where it is, and what an entry said before it left, each change once and
   under the person who made it.
@@ -621,7 +621,7 @@ own order in one of them.
         - `traceDirection` in `history.ts` works out what the merge gives for a sync's two copies, by today's merge
           rules. A later change to those rules would show in older syncs as a change of their own.
 
-    - `[ ]` **5.6.c The command**
+    - `[x]` **5.6.c The command**
         - `arc direction history` covers the document or one item by ID, newest first, with `--personal` and `--json`.
           It finds an item that has left, and says with it who took it out and why.
 
