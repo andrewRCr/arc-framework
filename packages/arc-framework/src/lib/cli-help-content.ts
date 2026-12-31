@@ -222,6 +222,22 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["Exit code:", "0 whenever it can answer, also when it offers no edit or the order cannot be read. 1 when the records cannot be read, with the repair."],
     ],
   },
+  "direction history": {
+    summary: COMMAND_SUMMARIES["direction history"],
+    examples: [
+      ["arc direction history", "Read every change to the order, newest first"],
+      ["arc direction history 1a2b3c4d", "Read how one item came to be where it is, or what it said before it left"],
+      ["arc direction history --json", "Read the changes as JSON"],
+    ],
+    notes: [
+      ["What it shows:", "Each version that changed something, with its date and who made it, and each change with the text before and after. "
+        + "An item was added, removed or moved, or its title, a field or its text changed. A removal by arc entry remove shows its kind and reason."],
+      ["Copies changed apart:", "Each change stands once, under the person who made it. A sync that only joins two copies shows nothing of its own, "
+        + "also when it leaves a conflict open."],
+      ["What moved:", "Nothing records which of two neighbors that swapped a person moved, so both show as moved."],
+      ["Exit code:", "1 when the history cannot be read, or when no version held an item with that ID."],
+    ],
+  },
   "route": {
     summary: COMMAND_SUMMARIES["route"],
     examples: [

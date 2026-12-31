@@ -1669,6 +1669,14 @@ direction
     await (await import("./handlers/direction.js")).handleDirectionCheck(name, direction.opts<{ json?: boolean }>(), context);
   }));
 
+direction
+  .command("history [id]")
+  .description("Show what changed in the project's order, when and by whom, or in the one item that an ID names")
+  .option("--json", "Emit the typed history")
+  .action(withInteractionContext({ machineReadable: () => direction.opts<{ json?: boolean }>().json === true }, async (context, id: string | undefined) => {
+    await (await import("./handlers/direction-history.js")).handleDirectionHistory(id, direction.opts<{ json?: boolean }>(), context);
+  }));
+
 const routeCommand = program
   .command("route [entry-id]")
   .description("Move a versioned entry, or insert an entry from standard input")

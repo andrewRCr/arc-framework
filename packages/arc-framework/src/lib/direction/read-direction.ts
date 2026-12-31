@@ -19,15 +19,18 @@ export interface ReadableDirection {
 /** one document as read: `absent` when nobody has written it, or why it cannot be read and how to repair it */
 export type DirectionRead = { readonly kind: "absent" } | { readonly kind: "unreadable"; readonly reason: string; readonly remedy: Remedy } | ReadableDirection;
 
-const DOCUMENTS = { project: recordReferences["project-vector/direction"](OwnerIdentitySchema.parse({ type: "project", name: "project" })) };
+/** where each direction document is stored */
+export const DIRECTION_DOCUMENTS = { project: recordReferences["project-vector/direction"](OwnerIdentitySchema.parse({ type: "project", name: "project" })) };
+/** the name of one such document */
+export type DirectionDocument = keyof typeof DIRECTION_DOCUMENTS;
 
 /** read a direction document and its open conflicts. it never throws, so that no display stops for how one is stored.
  * @param store - the store to read
  * @param choice - which document
  */
-export async function readDirection(store: Pick<Store, "read">, { document }: { readonly document: keyof typeof DOCUMENTS }): Promise<DirectionRead> {
+export async function readDirection(store: Pick<Store, "read">, { document }: { readonly document: DirectionDocument }): Promise<DirectionRead> {
   try {
-    const read = await store.read({ reference: DOCUMENTS[document] });
+    const read = await store.read({ reference: DIRECTION_DOCUMENTS[document] });
     if (read.status === "ok") return await readRecord(store, read.result);
     if (read.refusal.code === "not-found") return { kind: "absent" };
     return { kind: "unreadable", reason: read.refusal.condition, remedy: read.refusal.remedy };

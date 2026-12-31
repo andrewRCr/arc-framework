@@ -3,7 +3,6 @@ import { onTestFinished, vi } from "vitest";
 import { createRefStore } from "../../../src/lib/store/create.js";
 import type { HistoryEntry, Store } from "../../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../../src/lib/store/read.js";
-import type { RemovalRecord } from "../../../src/lib/store/removal-record.js";
 import { directionReference as reference } from "../direction-document.js";
 import { refSyncFixture } from "./ref-sync.js";
 import { success, testProvenance } from "./suite-tools.js";
@@ -22,11 +21,10 @@ export async function directionClones() {
     const read = async (): Promise<StoreRecord> => success(await store.read({ reference }));
     return { store, git, root, ports, read,
       /** save the whole document over the version it was read at, the one stored now unless another is given */
-      save: async (content: string, over?: StoreRecord | null, removals?: RemovalRecord[]): Promise<StoreRecord> => {
+      save: async (content: string, over?: StoreRecord | null): Promise<StoreRecord> => {
         tick();
         const held = await store.read({ reference }), before = over === undefined ? held.status === "ok" ? held.result : null : over;
-        success(await store.batch({ writes: [{ action: "put", reference, expected: before?.version ?? null, content }],
-          provenance: { ...testProvenance, ...removals && { removals } } }));
+        success(await store.batch({ writes: [{ action: "put", reference, expected: before?.version ?? null, content }], provenance: testProvenance }));
         return read();
       },
       /** take in what the other clone published, and publish what this one then holds */
