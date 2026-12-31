@@ -519,7 +519,13 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
 
 - _Goal:_ The phase's exit criterion holds with the built CLI, over a state remote and two sessions.
 
-    - Run `arc check segment`, and record the scenario and its result.
+    - **Scenario:** two people's clones of the project of 3.9. At the same time one changed an entry's reason with
+      `arc entry edit` and the other added an entry with `arc route`. Both synced at once, and then the unit that the
+      first entry named was activated, merged and archived.
+    - **Result:** both changes held, and both clones showed the same order. The landing took the delivered entry out and
+      reported nothing left undone. `arc entry removals` and `arc direction history` gave its reason, the shipped unit,
+      with who removed it and its text.
+    - With nothing running under the outcome any more, its entries read `Later`, as § D4.2 has it.
 
 ## **Phase 5:** The personal document and history
 
