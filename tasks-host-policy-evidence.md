@@ -412,61 +412,61 @@ repository and for one that can merge.
 
 ## Success Criteria
 
-- `[ ]` Outside a delivery, tests show the result D4 lists for each verdict in D2 at the checkpoint, an Errand's merge
+- `[x]` Outside a delivery, tests show the result D4 lists for each verdict in D2 at the checkpoint, an Errand's merge
   act, the wait and both merge commands. On `held`, none of them reaches the merge call, including where `mergePinned`
   would succeed.
 
-- `[ ]` A required check that the host counts as met, and that ARC reads as pending, holds nothing: not review status,
+- `[x]` A required check that the host counts as met, and that ARC reads as pending, holds nothing: not review status,
   the checkpoint, an Errand's ask or either merge command. Neither workflow holds it between the approval and the merge
   command.
 
-- `[ ]` Outside a delivery, where the branch requires an approving review, no checkpoint handle is created and no
+- `[x]` Outside a delivery, where the branch requires an approving review, no checkpoint handle is created and no
   `act-ready` is returned until the review is given.
 
-- `[ ]` Each finding in D3 is named in the stop it causes. With nothing found, the stop names the branch's other rules.
+- `[x]` Each finding in D3 is named in the stop it causes. With nothing found, the stop names the branch's other rules.
 
-- `[ ]` With a check still running, a checkpoint with an open review reports the review, and one with an open
+- `[x]` With a check still running, a checkpoint with an open review reports the review, and one with an open
   verification task reports the task.
 
-- `[ ]` An Errand whose base has overlapping changes merges the base first and is then asked once. One that conflicts
+- `[x]` An Errand whose base has overlapping changes merges the base first and is then asked once. One that conflicts
   gets the base merge's result, not `closure-open`, and a resolution by hand reaches the approver before its commit.
   Where the branch requires threads to be resolved, an Errand with an open one gets no `act-ready` until it is closed.
 
-- `[ ]` A method the branch forbids is blocked before the ask: for a ruleset, for a merge queue, and for classic linear
+- `[x]` A method the branch forbids is blocked before the ask: for a ruleset, for a merge queue, and for classic linear
   history read by an account that may bypass it and by one that may not. The merge queue's stop says how to merge.
 
-- `[ ]` Every row of D7's table, and an Errand's wait that fails after the approval, keeps the same handle or request,
+- `[x]` Every row of D7's table, and an Errand's wait that fails after the approval, keeps the same handle or request,
   and sending that again after the cause clears merges without a second approval. After a refusal, no second merge call
   is sent.
 
-- `[ ]` A change to whether the repository allows a method nobody chose leaves an open approval valid.
+- `[x]` A change to whether the repository allows a method nobody chose leaves an open approval valid.
 
-- `[ ]` The tests Task 1.1 wrote for a delivery's status, checkpoint, merge and fingerprint pass unchanged at the end.
+- `[x]` The tests Task 1.1 wrote for a delivery's status, checkpoint, merge and fingerprint pass unchanged at the end.
 
-- `[ ]` Read against live pull requests on this repository, the checkpoint and an Errand's merge act report the verdict
+- `[x]` Read against live pull requests on this repository, the checkpoint and an Errand's merge act report the verdict
   that GitHub's state maps to, on a blocked one and on one that can merge.
 
-- `[ ]` Only the GitHub adapter and its tests name GitHub's merge states. The checkpoint, both merge commands, an
+- `[x]` Only the GitHub adapter and its tests name GitHub's merge states. The checkpoint, both merge commands, an
   Errand's merge act and the wait are tested through a fake of the port.
 
-- `[ ]` On a branch that names no required check, a run in progress holds review status, the checkpoint, an Errand's ask
+- `[x]` On a branch that names no required check, a run in progress holds review status, the checkpoint, an Errand's ask
   and both merge commands, a failed run stops them, and an `unreported` head goes ahead with its note. On a branch that
   names one, the same readings hold none of them once the host allows the merge. Where the rules cannot be read, each
   gives a retry.
 
-- `[ ]` Before its ask, an Errand whose base has overlapping changes while a review is open gets `closure-open` naming
+- `[x]` Before its ask, an Errand whose base has overlapping changes while a review is open gets `closure-open` naming
   that review, and no base merge. Once the review is settled, it gets the base merge.
 
-- `[ ]` No row of D7's table, and no base merge on an Errand before its ask, gives a result that counts an approval
+- `[x]` No row of D7's table, and no base merge on an Errand before its ask, gives a result that counts an approval
   asked again. A base merge that a merge command calls for after the approval counts one.
 
-- `[ ]` A design unit's approval and an Errand's, each refused once because something it covers changed, go through once
+- `[x]` A design unit's approval and an Errand's, each refused once because something it covers changed, go through once
   that change is undone.
 
-- `[ ]` Where the read before the lock is put back fails, the result says that the pull request may still be unlocked,
+- `[x]` Where the read before the lock is put back fails, the result says that the pull request may still be unlocked,
   and gives the command that locks it. A changed meta is reported as `record-moved`. That result, one for a changed
   lifecycle and one for a changed settlement each count one approval asked again.
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
