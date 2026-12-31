@@ -27,6 +27,12 @@ export function groupOf(order: DirectionOrder, id: string): string | undefined {
   return [...order].find(([, ids]) => ids.includes(id))?.[0];
 }
 
+/** whether an item has a place already */
+export function standsAt(order: DirectionOrder, id: string, { group, before }: ItemPlace): boolean {
+  const ids = order.get(group) ?? [], at = ids.indexOf(id);
+  return at >= 0 && (ids[at + 1] ?? null) === before;
+}
+
 /** put an item in its place, out of the one it had if it had any. an outcome's entries go where it goes, since they are known
  * by it. */
 export function placeItem(order: DirectionOrder, id: string, { group, before }: ItemPlace): DirectionOrder {

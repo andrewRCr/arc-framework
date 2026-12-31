@@ -12,7 +12,7 @@ import { leaveInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import type { EntryName, EntryVerdict, LeftVerdict } from "./left-entry.js";
 import { readBackLists, type WrittenEntry } from "./list-readback.js";
-import type { ResolvedEntryList } from "./lists.js";
+import { isDirection, type NamedList, type ResolvedEntryList } from "./lists.js";
 import { findNamedEntry } from "./named-entry.js";
 import { listsRead, readNamedLists, refuseRepeatedEntry, type NamedLists } from "./named-lists.js";
 import { failure } from "./refusals.js";
@@ -22,18 +22,20 @@ import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 export interface EntryInPlace extends EntryName { expectedVersion: string }
 
 /** every record the change is decided from, and the clone's open partial Errand */
-export interface InPlaceRecords extends Pick<EntryReadings, "receipts" | "home"> { lists: NamedLists; rights: (list: ResolvedEntryList) => Promise<InboxOutcome<ListEditRights>>;
+export interface InPlaceRecords<List extends NamedList = ResolvedEntryList> extends Pick<EntryReadings, "receipts" | "home"> { lists: NamedLists<List>; rights: (list: NamedList) => Promise<InboxOutcome<ListEditRights>>;
   partial: PartialErrandRead }
 
 /** read the lists a request names, and refuse it when it names one entry twice. a list that cannot be read is no refusal
  * here: it leaves only its own entries.
  * @param entries - the entries as the request names them
  * @param context - store, identity and worktree
+ * @param resolve - reads one list by its name, a direction document only for a command that takes one
  */
-export async function readInPlace(entries: readonly EntryInPlace[], context: InboxContext): Promise<InboxOutcome<{ records: InPlaceRecords; observed: ReadRecord[] }>> {
+export async function readInPlace<List extends NamedList>(entries: readonly EntryInPlace[], context: InboxContext,
+  resolve: (selector: string, context: InboxContext) => Promise<InboxOutcome<List>>): Promise<InboxOutcome<{ records: InPlaceRecords<List>; observed: ReadRecord[] }>> {
   const identity = SlugSchema.safeParse(context.identity);
   if (!identity.success) return failure("identity-missing", "Changing an entry requires a valid ARC identity.", "Configure your ARC identity, then retry.");
-  const lists = await readNamedLists(entries.map(({ list }) => list), context);
+  const lists = await readNamedLists(entries.map(({ list }) => list), context, resolve);
   const repeated = refuseRepeatedEntry(entries, lists);
   if (repeated !== null) return repeated;
   const rights = new Map<string, Promise<InboxOutcome<ListEditRights>>>();
@@ -48,24 +50,25 @@ export async function readInPlace(entries: readonly EntryInPlace[], context: Inb
 
 /** judge an entry that is to change where it is: as its decider saw it, on a list the caller may edit, in no partial
  * Errand's hands, and not back from a place it had moved to. one that waits in an Errand queue may change, since the queue
- * names it by its ID alone.
+ * names it by its ID alone. an item of a direction document is in no Errand's hands and never moves to another list.
  * @param entry - the entry as the request names it
  * @param records - what `readInPlace` read
  * @param context - store and identity
  * @returns the entry with its list, or why it is left
  */
-export async function judgeInPlace(entry: EntryInPlace, records: InPlaceRecords, context: InboxContext): Promise<EntryVerdict<{ row: InboxRow; list: ResolvedEntryList }>> {
+export async function judgeInPlace<List extends NamedList>(entry: EntryInPlace, records: InPlaceRecords<List>, context: InboxContext): Promise<EntryVerdict<{ row: InboxRow; list: List }>> {
   const read = records.lists.get(entry.list);
   if (read === undefined) throw new Error(`${entry.list} was not read with the request that names it`);
   if (read.status === "refused") return read;
-  const list = read.result, found = await findNamedEntry(entry, list, context, records.receipts, records.home);
+  const list = read.result, named: NamedList = list, found = await findNamedEntry(entry, list, context, records.receipts, records.home);
   if (found.status === "refused") return found;
   const row = found.result, rights = await records.rights(list);
   if (rights.status === "refused") return rights;
   if (rights.result.kind === "protected") return leaveForOwner({ ...entry, version: row.version }, list, rights.result.owner, context.identity);
+  if (isDirection(named)) return { status: "ok", result: { row, list } };
   const inFlight = leaveInFlight(entry, { row, inbox: list.inbox }, records.partial);
   if (inFlight !== null) return inFlight;
-  const settled = await judgeCameBack(entry, row, list, context, records.receipts, records.home);
+  const settled = await judgeCameBack(entry, row, named, context, records.receipts, records.home);
   return settled.status === "refused" ? settled : { status: "ok", result: { row, list } };
 }
 

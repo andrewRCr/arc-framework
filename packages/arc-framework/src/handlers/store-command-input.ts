@@ -1,6 +1,7 @@
 /** Input schemas and interaction policy for newly registered store verbs. */
 import { z } from "zod";
 import { SlugSchema } from "../lib/kernel/index.js";
+import { DirectionFieldsSchema } from "../lib/inbox/direction-fields.js";
 import { PlaceOptionsSchema } from "../lib/inbox/direction-place.js";
 import { EntryOptionsSchema } from "../lib/inbox/entry-options.js";
 import { EntryIdSchema } from "../lib/store/identity.js";
@@ -18,7 +19,7 @@ export const RouteInputSchema = z.strictObject({ entryId: z.string().regex(/^[0-
   homeVersion: z.string().min(1).optional(), section: z.string().min(1).optional(), template: z.boolean().optional(), file: file.optional(), ...EntryOptionsSchema.shape, ...PlaceOptionsSchema.shape });
 /** One entry by its ID, list and version, or a request file alone; the handler refuses a mix. */
 export const EntryEditInputSchema = z.strictObject({ id: EntryIdSchema.optional(), in: list.optional(), expectedVersion: z.string().min(1).optional(),
-  clear: z.array(z.string()).optional(), text: file.optional(), file: file.optional(), ...EntryOptionsSchema.shape, json: z.boolean().optional() });
+  clear: z.array(z.string()).optional(), text: file.optional(), file: file.optional(), ...EntryOptionsSchema.shape, ...DirectionFieldsSchema.shape, ...PlaceOptionsSchema.shape, json: z.boolean().optional() });
 /** One entry by its ID, list and version, and the file that holds its parts. */
 export const EntrySplitInputSchema = z.strictObject({ id: EntryIdSchema, in: list, expectedVersion: z.string().min(1), file, json: z.boolean().optional() });
 /** One entry by its ID, list and version, with why it goes, or a request file alone; the handler refuses a mix. */
@@ -44,13 +45,14 @@ export const CohortCloseInputSchema = z.strictObject({ cohort: z.union([SlugSche
 export const CohortRemoveInputSchema = CohortCloseInputSchema.clone();
 
 const entryOptionFields = { "option.kind": "kind", "option.area": "area", "option.waits-on": "waitsOn", "option.shapes": "shapes", "option.opening": "opening", "option.decided": "decided" } as const;
+const directionFieldOptions = { "option.work": "work", "option.why": "why", "option.by": "by", "option.done-when": "doneWhen" } as const;
 const placeOptionFields = { "option.before": "before", "option.after": "after", "option.under": "under" } as const;
 
 /** Canonical schemas for each invocable command path. */
 export const storeCommandInputRegistrations = [
   { commandPath: "inbox", schema: InboxInputSchema, schemaFields: { "operand.list": "list", "option.target": "target", "option.area": "area", "option.kind": "kind", "option.triage": "triage", "option.review": "review", "option.json": "json" } },
   { commandPath: "route", schema: RouteInputSchema, schemaFields: { "operand.entry-id": "entryId", "option.from": "from", "option.expected-version": "expectedVersion", "option.to": "to", "option.home-version": "homeVersion", "option.section": "section", "option.template": "template", "option.file": "file", ...entryOptionFields, ...placeOptionFields } },
-  { commandPath: "entry edit", schema: EntryEditInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.clear": "clear", "option.text": "text", "option.file": "file", ...entryOptionFields, "option.json": "json" } },
+  { commandPath: "entry edit", schema: EntryEditInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.clear": "clear", "option.text": "text", "option.file": "file", ...entryOptionFields, ...directionFieldOptions, ...placeOptionFields, "option.json": "json" } },
   { commandPath: "entry split", schema: EntrySplitInputSchema, schemaFields: { "operand.id": "id", "option.in": "in", "option.expected-version": "expectedVersion", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry remove", schema: EntryRemoveInputSchema, schemaFields: { "operand.id": "id", "option.from": "from", "option.expected-version": "expectedVersion", "option.as": "as", "option.reason": "reason", "option.kept": "kept", "option.kept-version": "keptVersion", "option.file": "file", "option.json": "json" } },
   { commandPath: "entry removals", schema: EntryRemovalsInputSchema, schemaFields: { "operand.ids": "ids", "option.since": "since", "option.json": "json" } },

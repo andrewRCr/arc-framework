@@ -248,6 +248,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc entry edit 1a2b3c4d --in project --expected-version <v> --kind Fix", "Label an entry"],
       ["arc entry edit 1a2b3c4d --in personal --expected-version <v> --clear Remind", "Drop a field"],
       ["arc entry edit 1a2b3c4d --in project --expected-version <v> --text merged.md", "Replace everything below the fields"],
+      ["arc entry edit 1a2b3c4d --in project-direction --expected-version <v> \\\n      --after 5e6f7a8b --why \"The rest builds on it\"", "Move an item of the project's direction"],
       ["arc entry edit --file edits.json --json", "Edit several entries in one write"],
     ],
     notes: [
@@ -256,6 +257,9 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"in\", \"expectedVersion\", ...}]}, and - reads standard input. "
         + "Each entry takes kind, area, waitsOn, shapes, opening, decided, text and clear, a list of fields. "
         + "Entries that cannot be edited are named and left, the rest land, and the exit code is then 1."],
+      ["The project's direction:", "An item takes --work, --why, --by, --done-when, --clear and --text, and --before, --after or --under to move it. An outcome moves with its entries. "
+        + "The place is found in the document as it stands at the write, and an item whose neighbor is gone stays where it was. "
+        + "In a request the options are work, why, by, doneWhen, before, after and under, and the moves apply in the order given."],
     ],
   },
   "entry split": {

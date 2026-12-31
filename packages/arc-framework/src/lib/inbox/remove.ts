@@ -16,7 +16,7 @@ import { leaveInFlight, unreadInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
 import { changedEntry, entryQueued, keptGone, keptPrivate, type EntryName, type EntryVerdict } from "./left-entry.js";
 import { readBackLists } from "./list-readback.js";
-import type { ResolvedEntryList } from "./lists.js";
+import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { findNamedEntry } from "./named-entry.js";
 import { listsRead, readNamedLists, refuseRepeatedEntry, type NamedLists } from "./named-lists.js";
 import { readQueueState, type QueueState } from "./queue-storage.js";
@@ -123,7 +123,7 @@ function removalDecision(entries: readonly NamedRemoval[], context: InboxContext
 async function readRemovalRecords(entries: readonly NamedRemoval[], context: InboxContext): ReturnType<InboxDecision<NamedRemoval, RemovalRecords, PlannedRemoval, RemovedEntries>["read"]> {
   if (!SlugSchema.safeParse(context.identity).success) return failure("identity-missing", "Removing an entry requires a valid ARC identity.", "Configure your ARC identity, then retry.");
   const named = new Set(entries.map(({ list }) => list));
-  const lists = await readNamedLists([...named, ...entries.flatMap(({ list, kept }) => kept === null || isKeptPrivate(kept, list) ? [] : [kept.list])], context);
+  const lists = await readNamedLists([...named, ...entries.flatMap(({ list, kept }) => kept === null || isKeptPrivate(kept, list) ? [] : [kept.list])], context, resolveEntryList);
   const sources: NamedLists = new Map([...lists].filter(([selector]) => named.has(selector)));
   for (const source of sources.values()) if (source.status === "refused") return source;
   const [list, ...others] = listsRead(sources);

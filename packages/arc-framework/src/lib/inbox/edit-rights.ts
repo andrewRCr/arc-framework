@@ -3,7 +3,7 @@ import type { Slug } from "../kernel/index.js";
 import { readProjectionEditRights } from "../store/projection/rights.js";
 import { mayRemoveEntry } from "./admission.js";
 import type { EntryName, LeftVerdict } from "./left-entry.js";
-import type { ResolvedEntryList } from "./lists.js";
+import type { NamedList } from "./lists.js";
 import { failure, withProvenance } from "./refusals.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 
@@ -15,7 +15,7 @@ export type ListEditRights = { kind: "editable" } | { kind: "protected"; owner: 
  * @param identity - the caller
  * @param context - store and worktree
  */
-export async function readListEditRights(list: ResolvedEntryList, identity: Slug, context: InboxContext): Promise<InboxOutcome<ListEditRights>> {
+export async function readListEditRights(list: NamedList, identity: Slug, context: InboxContext): Promise<InboxOutcome<ListEditRights>> {
   const rights = await readProjectionEditRights({ store: context.store, reference: list.reference, identity, checkout: context.checkout?.root ?? "." });
   if (rights.status === "refused") return { status: "refused", refusal: withProvenance(rights.refusal) };
   return { status: "ok", result: rights.result.kind === "editable" ? { kind: "editable" } : { kind: "protected", owner: rights.result.owner } };
@@ -27,7 +27,7 @@ export async function readListEditRights(list: ResolvedEntryList, identity: Slug
  * @param owner - who may edit it, when that is known
  * @param identity - the caller, who may still be allowed to move the entry out
  */
-export function leaveForOwner(entry: EntryName & { version: string }, list: ResolvedEntryList, owner: string | null, identity: string): LeftVerdict {
+export function leaveForOwner(entry: EntryName & { version: string }, list: NamedList, owner: string | null, identity: string): LeftVerdict {
   const ask = `Ask ${owner ?? "its owner"} to change it`, movable = mayRemoveEntry(list, identity).status === "ok";
   return failure("owner-required", `${entry.list} belongs to ${owner ?? "someone else"}, who alone changes an entry on it.`, movable
     ? `${ask}, or move it out first with \`arc route ${entry.id} --from ${entry.list} --expected-version ${entry.version} --to <destination>\` and change it there.`

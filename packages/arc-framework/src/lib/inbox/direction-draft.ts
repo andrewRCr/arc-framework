@@ -3,7 +3,7 @@ import { BLANK_END, splitEntryList } from "../store/concurrency/entries.js";
 import { itemKey, LAST, OUTCOMES, readOutcomeDocument, TOP, type OutcomeDocument } from "../store/concurrency/outcome-document.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import type { Mutation } from "../store/write.js";
-import { groupOfItem, itemsInOrder, placeItem, type DirectionOrder, type ItemPlace } from "./direction-order.js";
+import { groupOfItem, itemsInOrder, placeItem, standsAt, type DirectionOrder, type ItemPlace } from "./direction-order.js";
 import type { EntryVerdict } from "./left-entry.js";
 import { refuseHidden } from "./list-readback.js";
 import type { ResolvedDirection } from "./lists.js";
@@ -37,13 +37,25 @@ export function openDraft(list: ResolvedDirection): DirectionDraft {
   return { list, source, order, texts: new Map(items.map(({ id, bytes }) => [id, bytes])), moved: new Set() };
 }
 
+/** give an item new bytes where it stands
+ * @param draft - the document
+ * @param id - the item
+ * @param raw - its bytes, which can be those it has
+ * @returns the document, the same one when nothing changes
+ */
+export function rewriteItem(draft: DirectionDraft, id: string, raw: string): DirectionDraft {
+  return draft.texts.get(id) === raw ? draft : { ...draft, texts: new Map([...draft.texts, [id, raw]]) };
+}
+
 /** put an item in its place: one that is there already moves with everything under it, and any other is added
  * @param draft - the document
  * @param id - the item
  * @param place - its place in the draft's own order
  * @param raw - a new item's bytes
+ * @returns the document, the same one when the item stands there already
  */
 export function putAt(draft: DirectionDraft, id: string, place: ItemPlace, raw?: string): DirectionDraft {
+  if (standsAt(draft.order, id, place)) return draft;
   return { ...draft, order: placeItem(draft.order, id, place), moved: new Set([...draft.moved, id]), ...raw === undefined ? {} : { texts: new Map([...draft.texts, [id, raw]]) } };
 }
 

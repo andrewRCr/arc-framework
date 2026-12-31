@@ -3,7 +3,7 @@ import { entryConflictRefusal } from "./conflicts.js";
 import { errandHome, type EntryErrandHome } from "./errand-home.js";
 import { changedEntry, entryGone, entryHeld, type EntryName, type EntryPlace, type EntryVerdict, type LeftVerdict } from "./left-entry.js";
 import { rowsInList } from "./listing.js";
-import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
+import { isDirection, resolveEntryList, type NamedList, type ResolvedEntryList } from "./lists.js";
 import { latestReceiptFrom, listCoordinate, readRoutingReceipts, sameRoutingList, type RoutingCoordinate } from "./receipts.js";
 import type { RoutingReceipt } from "../store/kinds/routing-receipt.js";
 import type { HomeReader } from "./survivors.js";
@@ -20,7 +20,7 @@ export type ReceiptReader = () => Promise<InboxOutcome<RoutingReceipt[]>>;
  * @param home - the request's own reader of open work, where it has one, which finds no list for work that has ended
  * @returns the entry's row, or why it is left: in conflict, held by an open Errand, gone, or changed
  */
-export async function findNamedEntry(entry: EntryName & { expectedVersion?: string }, list: ResolvedEntryList,
+export async function findNamedEntry(entry: EntryName & { expectedVersion?: string }, list: NamedList,
   context: InboxContext, receipts: ReceiptReader = () => readRoutingReceipts(context), home?: HomeReader): Promise<EntryVerdict<InboxRow>> {
   const conflict = await entryConflictRefusal(list, entry.id, context);
   if (conflict !== null) return conflict;
@@ -31,7 +31,9 @@ export async function findNamedEntry(entry: EntryName & { expectedVersion?: stri
   return entry.expectedVersion === undefined || row.version === entry.expectedVersion ? { status: "ok", result: row } : changedEntry(entry, row.version);
 }
 
-async function missingEntry(entry: EntryName, list: ResolvedEntryList, context: InboxContext, receipts: ReceiptReader, home?: HomeReader): Promise<LeftVerdict> {
+async function missingEntry(entry: EntryName, list: NamedList, context: InboxContext, receipts: ReceiptReader, home?: HomeReader): Promise<LeftVerdict> {
+  // nothing routes an item out of a direction document, so no receipt can say where it went
+  if (isDirection(list)) return entryGone(entry, null);
   const from = listCoordinate(list), read = await receipts();
   if (read.status === "refused") return read;
   const latest = latestReceiptFrom(read.result, entry.id, from);

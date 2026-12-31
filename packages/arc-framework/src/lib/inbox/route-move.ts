@@ -16,7 +16,7 @@ import type { PartialErrandRead } from "./in-flight-entry.js";
 import { entryGone, entryQueued, type EntryPlace, type EntryVerdict, type LeftVerdict } from "./left-entry.js";
 import type { DraftRow } from "./list-draft.js";
 import { rowsInList } from "./listing.js";
-import type { ResolvedEntryList } from "./lists.js";
+import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { findEntryPlace, findNamedEntry, type ReceiptReader } from "./named-entry.js";
 import { listsRead, readNamedLists, refuseRepeatedEntry, type NamedLists } from "./named-lists.js";
 import { prepareReceiptRemovals } from "./old-receipts.js";
@@ -98,7 +98,7 @@ function leaveUnclear(request: MoveRequest, place: EntryPlace, edits: readonly D
  * no refusal here: it leaves only its own entries. */
 async function readMoveRecords(requests: readonly MoveRequest[], context: InboxContext): ReturnType<InboxDecision<MoveRequest, MoveRecords, JudgedMove, MovedEntries>["read"]> {
   const reading: InboxContext = { ...context, store: shareOpenWork(decomposeReadCache(context.store)) };
-  const lists = await readNamedLists(requests.flatMap(({ list, to }) => [to, list]), reading);
+  const lists = await readNamedLists(requests.flatMap(({ list, to }) => [to, list]), reading, resolveEntryList);
   const repeated = refuseRepeatedEntry(requests, lists);
   if (repeated !== null) return repeated;
   const sources = requests.map(({ list }) => listNamed(lists, list));

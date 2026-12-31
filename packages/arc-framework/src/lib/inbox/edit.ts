@@ -5,6 +5,10 @@ import { fillingListWarnings } from "../store/filling-lists.js";
 import { changeEntryFields, type EntryField } from "../store/kinds/entry-fields.js";
 import { entryEditStep } from "../store/pre-flip-steps.js";
 import { unlistedAreaWarnings } from "./area-warnings.js";
+import { judgeItemEdit, planItemEdits, type ReadyItemEdit } from "./direction-edit.js";
+import { DirectionFieldsSchema, refuseDirectionFields } from "./direction-fields.js";
+import { namesDirection } from "./direction-name.js";
+import { PlaceOptionsSchema, refusePlace } from "./direction-place.js";
 import { runDecision, type DecisionPlan, type InboxDecision } from "./decision.js";
 import { applyEntryOptions, EntryOptionsSchema, keepsEntryOptions, pickEntryOptions, readEntryOptions, type EntryOptions } from "./entry-options.js";
 import { fieldsChangedUnasked, withEntryText } from "./entry-body.js";
@@ -13,6 +17,7 @@ import { LeftEntryResultSchema, leftEntryResult, NamedEntrySchema, refusedReques
 import { unreadInFlight } from "./in-flight-check.js";
 import { judgeInPlace, readInPlace, writeInPlace, type EntryInPlace, type EntryRewrite, type InPlaceRecords } from "./in-place.js";
 import type { EntryVerdict } from "./left-entry.js";
+import { isDirection, resolveAnyList, type NamedList } from "./lists.js";
 import { failure } from "./refusals.js";
 import { leaveHiding } from "./removal.js";
 import { InboxRowSchema, InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxRefusal, type InboxRow, type InboxWarning } from "./types.js";
@@ -22,9 +27,10 @@ import { warnOfWaits, type WrittenWait } from "./wait-warnings.js";
  * ID, the two dates and who captured an entry are written by commands alone, as is the entry that one cites. */
 export const CLEARABLE_FIELDS = ["Kind", "Area", "Waits on", "Shapes", "Hold", "Remind", "WU_Target"] as const satisfies readonly EntryField[];
 
-/** one entry's edit, as a request gives it. `text` takes the place of everything below the entry's fields. */
+/** one entry's edit, as a request gives it. `text` takes the place of everything below the entry's fields. the fields and the
+ * place of an item belong to a direction document, and the labels, the opening and the decision to every other list. */
 const EntryEditFieldsSchema = EntryOptionsSchema.extend({ id: InboxRowSchema.shape.id, in: z.string().min(1), expectedVersion: InboxRowSchema.shape.version,
-  clear: z.array(z.string()).optional(), text: z.string().optional() });
+  clear: z.array(z.string()).optional(), text: z.string().optional(), ...DirectionFieldsSchema.shape, ...PlaceOptionsSchema.shape });
 /** the edits of several entries, each named once */
 export const EntryEditRequestSchema = z.strictObject({ schemaVersion: z.literal(1), entries: z.array(EntryEditFieldsSchema).min(1) });
 /** one entry's edit: where the entry is, the version its decider saw, and what is to change */
@@ -50,7 +56,8 @@ interface EditedEntries { edited: ReadonlyMap<NamedEdit, z.infer<typeof EditedEn
  */
 export function readEntryEdits(content: string): InboxOutcome<EntryEdit[]> {
   const request = readEntryRequest(content, EntryEditRequestSchema,
-    "schemaVersion: 1 and an entries array, each entry with id, in and expectedVersion as `arc inbox <list> --json` lists them, and its changes (kind, area, waitsOn, shapes, opening, decided, clear, text)");
+    "schemaVersion: 1 and an entries array, each entry with id, in and expectedVersion as `arc inbox <list> --json` lists them, and its changes (kind, area, waitsOn, shapes, opening, decided, clear, text)"
+    + ". An item of project-direction is listed by `arc direction --json`, and its changes are work, why, by, doneWhen, clear, text, and one of before, after or under");
   return request.status === "refused" ? request : { status: "ok", result: request.result.entries };
 }
 
@@ -77,25 +84,30 @@ export async function editEntries(edits: readonly EntryEdit[], context: InboxCon
 
 function refused(refusal: InboxRefusal): EntryEditResult { return { ...refusedRequest(refusal), mode: "entry-edit" }; }
 
-function editDecision(entries: readonly NamedEdit[], context: InboxContext): InboxDecision<NamedEdit, InPlaceRecords, PlannedEdit, EditedEntries> {
+function editDecision(entries: readonly NamedEdit[], context: InboxContext): InboxDecision<NamedEdit, InPlaceRecords<NamedList>, PlannedEdit | ReadyItemEdit<NamedEdit>, EditedEntries> {
   return {
     entries, whenLeft: "write-the-rest",
-    read: () => readInPlace(entries, context),
-    judge: (entry, records) => judgeEdit(entry, records, context),
+    read: () => readInPlace(entries, context, resolveAnyList),
+    judge: (entry, records) => namesDirection(entry.list) ? judgeItemEdit(entry, records, context) : judgeEdit(entry, records, context),
     async plan(passed, { partial }) {
-      const planned = planEdits(passed, unreadInFlight(partial));
-      planned.result.warnings.push(...await warnOfWaits(waitsSet(planned.result), context));
-      return { status: "ok", result: planned };
+      const items = planItemEdits(passed.filter(isItemEdit)), others = passed.filter(change => "rewrite" in change);
+      const { writes, left, result } = planEdits(others, others.length === 0 ? null : unreadInFlight(partial));
+      const edited = new Map([...result.edited, ...[...items.edited].map(([entry, { outcome, version }]) => [entry, { id: entry.id, list: entry.list, outcome, version }] as const)]);
+      return { status: "ok", result: { writes: [...writes, ...items.writes], left: [...left ?? [], ...items.left],
+        result: { edited, warnings: [...result.warnings, ...await warnOfWaits(waitsSet(result), context)] } } };
     },
   };
 }
 
-async function judgeEdit(entry: NamedEdit, records: InPlaceRecords, context: InboxContext): Promise<EntryVerdict<PlannedEdit>> {
+function isItemEdit(change: PlannedEdit | ReadyItemEdit<NamedEdit>): change is ReadyItemEdit<NamedEdit> { return !("rewrite" in change); }
+
+async function judgeEdit(entry: NamedEdit, records: InPlaceRecords<NamedList>, context: InboxContext): Promise<EntryVerdict<PlannedEdit>> {
   const asked = readChanges(entry.edit);
   if (asked.status === "refused") return asked;
   const found = await judgeInPlace(entry, records, context);
   if (found.status === "refused") return found;
   const { row, list } = found.result, { options, set, cleared } = asked.result;
+  if (isDirection(list)) throw new Error(`${entry.list} is judged by what an item of it takes`);
   const kept = keepsEntryOptions(options, list);
   if (kept.status === "refused") return kept;
   const hiding = entry.edit.text === undefined ? null : leaveHiding(list, row, "replacing");
@@ -112,7 +124,7 @@ async function judgeEdit(entry: NamedEdit, records: InPlaceRecords, context: Inb
 
 /** read what an edit asks for, before any list is */
 function readChanges(edit: EntryEdit): InboxOutcome<{ options: EntryOptions; set: EntryField[]; cleared: Record<string, undefined> }> {
-  const options = readEntryOptions(pickEntryOptions(edit)), clear = edit.clear ?? [];
+  const options = refuseDirectionFields(edit.in, edit) ?? refusePlace(edit.in, edit) ?? readEntryOptions(pickEntryOptions(edit)), clear = edit.clear ?? [];
   if (options.status === "refused") return options;
   const unknown = clear.filter(field => !(CLEARABLE_FIELDS as readonly string[]).includes(field));
   if (unknown.length > 0) return failure("invalid-input", `An edit cannot clear ${unknown.join(" or ")}.`, `Clear only a field a person sets (${CLEARABLE_FIELDS.filter(field => field !== "Hold").join(", ")}), or the retired Hold of an older entry.`);

@@ -8,7 +8,7 @@ import { refusedRequest, RefusedRequestSchema } from "./entry-set-result.js";
 import { unreadInFlight } from "./in-flight-check.js";
 import { judgeInPlace, readInPlace, writeInPlace, type EntryInPlace, type InPlaceRecords } from "./in-place.js";
 import type { EntryRefusal } from "./left-entry.js";
-import type { ResolvedEntryList } from "./lists.js";
+import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { failure } from "./refusals.js";
 import { leaveHiding } from "./removal.js";
 import { readParts } from "./split-parts.js";
@@ -50,7 +50,7 @@ function refused(refusal: EntryRefusal): EntrySplitResult { return { ...refusedR
 function splitDecision(split: EntrySplit, context: InboxContext): InboxDecision<EntrySplit, InPlaceRecords, { row: InboxRow; list: ResolvedEntryList }, SplitParts> {
   return {
     entries: [split], whenLeft: "write-nothing",
-    read: () => readInPlace([split], context),
+    read: () => readInPlace([split], context, resolveEntryList),
     async judge(entry, records) {
       const found = await judgeInPlace(entry, records, context);
       return found.status === "refused" ? found : leaveHiding(found.result.list, found.result.row, "replacing") ?? found;

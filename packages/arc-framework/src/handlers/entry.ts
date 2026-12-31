@@ -1,6 +1,9 @@
 /** CLI boundary for the entry commands */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { editEntries, EntryEditResultSchema, readEntryEdits, type EntryEdit, type EntryEditResult } from "../lib/inbox/edit.js";
+import { pickDirectionFields, type DirectionFields } from "../lib/inbox/direction-fields.js";
+import { namesDirection, readingCommand } from "../lib/inbox/direction-name.js";
+import { pickPlaceOptions, type PlaceOptions } from "../lib/inbox/direction-place.js";
 import { pickEntryOptions, type EntryOptions } from "../lib/inbox/entry-options.js";
 import { refusedRequest, type LeftEntryResult, type RefusedRequest } from "../lib/inbox/entry-set-result.js";
 import { failure } from "../lib/inbox/refusals.js";
@@ -15,7 +18,7 @@ import { inboxOutput, openInboxRuntime, type InboxHandlerPorts } from "./inbox-r
 type Searched = Extract<EntryRemovalsResult, { state: "searched" }>;
 
 /** one entry's edit by its own options, `text` naming the file that holds its new text; or the file that holds several edits */
-export interface EntryEditOptions extends EntryOptions { in?: string; expectedVersion?: string; clear?: string[]; text?: string; file?: string; json?: boolean }
+export interface EntryEditOptions extends EntryOptions, DirectionFields, PlaceOptions { in?: string; expectedVersion?: string; clear?: string[]; text?: string; file?: string; json?: boolean }
 
 /**
  * change one entry where it is, or each entry a request file names
@@ -43,20 +46,25 @@ async function runEdit(id: string | undefined, options: EntryEditOptions, contex
 async function oneEdit(id: string | undefined, { in: list, expectedVersion, clear = [], text: file, ...rest }: EntryEditOptions, ports: InboxHandlerPorts): Promise<InboxOutcome<EntryEdit[]>> {
   if (!list || !isListedEntry(id, expectedVersion)) {
     return failure("invalid-input", "An edit requires an entry ID, --in and --expected-version, or --file alone.",
-      LIST_FIRST);
+      listFirst(list));
   }
   const text = file === undefined ? null : await readCommandFile(file, ports);
   if (text?.status === "refused") return text;
-  return { status: "ok", result: [{ id: id ?? "", in: list, expectedVersion: expectedVersion ?? "", ...pickEntryOptions(rest),
+  return { status: "ok", result: [{ id: id ?? "", in: list, expectedVersion: expectedVersion ?? "", ...pickChanges(rest),
     ...(clear.length === 0 ? {} : { clear }), ...(text === null ? {} : { text: text.result }) }] };
 }
 
 async function editsInFile(id: string | undefined, { in: list, expectedVersion, clear = [], text, file, ...rest }: EntryEditOptions & { file: string }, ports: InboxHandlerPorts): Promise<InboxOutcome<EntryEdit[]>> {
-  if (id !== undefined || list !== undefined || expectedVersion !== undefined || text !== undefined || clear.length > 0 || Object.keys(pickEntryOptions(rest)).length > 0) {
+  if (id !== undefined || list !== undefined || expectedVersion !== undefined || text !== undefined || clear.length > 0 || Object.keys(pickChanges(rest)).length > 0) {
     return failure("invalid-input", "--file takes every entry and its changes from the request, so it goes with no other option but --json.", "Put the entry in the request, or leave out --file.");
   }
   const read = await readCommandFile(file, ports);
   return read.status === "refused" ? read : readEntryEdits(read.result);
+}
+
+/** take what an edit sets and where it moves an item from the command's own options */
+function pickChanges(options: EntryOptions & DirectionFields & PlaceOptions): EntryOptions & DirectionFields & PlaceOptions {
+  return { ...pickEntryOptions(options), ...pickDirectionFields(options), ...pickPlaceOptions(options) };
 }
 
 /** the entry to split, where it is and at which version, and the file that holds its parts */
@@ -83,7 +91,7 @@ export async function handleEntrySplit(id: string, options: EntrySplitOptions, i
 }
 
 async function runSplit(id: string, { in: list, expectedVersion, file }: EntrySplitOptions, context: InboxContext, ports: InboxHandlerPorts): Promise<EntrySplitResult> {
-  const named = isListedEntry(id, expectedVersion) ? await readCommandFile(file, ports) : failure("invalid-input", "A split requires an entry ID and its exact version.", LIST_FIRST);
+  const named = isListedEntry(id, expectedVersion) ? await readCommandFile(file, ports) : failure("invalid-input", "A split requires an entry ID and its exact version.", listFirst(list));
   return named.status === "refused" ? { ...refusedRequest(named.refusal), mode: "entry-split" } : splitEntry({ id, list, expectedVersion, parts: named.result }, context);
 }
 
@@ -114,7 +122,7 @@ async function runRemove(id: string | undefined, options: EntryRemoveOptions, co
 }
 
 function oneRemoval(id: string | undefined, { from, expectedVersion, as, reason, kept, keptVersion }: EntryRemoveOptions): InboxOutcome<EntryRemovalRequest[]> {
-  if (!from || !isListedEntry(id, expectedVersion)) return failure("invalid-input", "A removal requires an entry ID, --from and --expected-version, or --file alone.", LIST_FIRST);
+  if (!from || !isListedEntry(id, expectedVersion)) return failure("invalid-input", "A removal requires an entry ID, --from and --expected-version, or --file alone.", listFirst(from));
   const removal = readEntryRemoval({ id: id ?? "", from, expectedVersion: expectedVersion ?? "", as, reason, kept, keptVersion });
   return removal.status === "refused" ? removal : { status: "ok", result: [removal.result] };
 }
@@ -127,7 +135,9 @@ async function removalsInFile(id: string | undefined, { from, expectedVersion, a
   return read.status === "refused" ? read : readEntryRemovals(read.result);
 }
 
-const LIST_FIRST = "List the entry with `arc inbox <list> --json`, then pass the ID and version it reports.";
+function listFirst(list = ""): string {
+  return `List the entry with \`${readingCommand(namesDirection(list) ? list : "<list>")} --json\`, then pass the ID and version it reports.`;
+}
 
 function isListedEntry(id: string | undefined, version: string | undefined): boolean {
   return InboxRowSchema.shape.id.safeParse(id).success && InboxRowSchema.shape.version.safeParse(version).success;

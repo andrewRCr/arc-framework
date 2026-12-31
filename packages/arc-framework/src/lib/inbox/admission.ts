@@ -1,5 +1,5 @@
 /** entry routing authority is decided from the destination's primary record and placement */
-import type { ResolvedEntryList } from "./lists.js";
+import type { NamedList, ResolvedEntryList } from "./lists.js";
 import { failure } from "./lists.js";
 import type { InboxOutcome } from "./types.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
@@ -34,7 +34,7 @@ export function acceptsEntries(list: ResolvedEntryList): InboxOutcome<true> {
  * @param identity - router's identity
  * @returns removal authority or a copy-only continuation
  */
-export function mayRemoveEntry(source: ResolvedEntryList, identity: string): InboxOutcome<true> {
+export function mayRemoveEntry(source: NamedList, identity: string): InboxOutcome<true> {
   if (source.kind === "work-item/inbound" && source.primary?.placement?.kind !== "backlog" && source.owner !== identity) {
     return failure("owner-required", `${source.selector} belongs to ${source.owner ?? "an unreadable owner"}; only that owner removes its inbound entries.`, "Use arc route --to <destination> with a copy of the entry on stdin, or ask the owner to move it.");
   }

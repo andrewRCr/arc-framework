@@ -8,3 +8,8 @@ export const PROJECT_DIRECTION = "project-direction";
  * @param selector - the name as a command or a result gives it
  */
 export function namesDirection(selector: string): boolean { return selector === PROJECT_DIRECTION; }
+
+/** the command that shows a list as it stands, at the versions that a request names
+ * @param selector - the list's name
+ */
+export function readingCommand(selector: string): string { return namesDirection(selector) ? "arc direction" : `arc inbox ${selector}`; }

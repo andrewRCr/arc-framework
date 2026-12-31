@@ -1,7 +1,8 @@
 /** the registered entry commands pass every option for a direction document on, and say in words what they did to it */
 import { expect, it } from "vitest";
+import { EntryEditResultSchema } from "../../src/lib/inbox/edit.js";
 import { RouteResultSchema } from "../../src/lib/inbox/route.js";
-import { DIRECTION, directionNow, directionText, idOf, orderIn, seedDirection } from "../helpers/direction-commands.js";
+import { DIRECTION, directionItem, directionNow, directionText, idOf, orderIn, seedDirection } from "../helpers/direction-commands.js";
 import { CALL_LIMIT } from "../helpers/call-limit.js";
 import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
@@ -26,3 +27,21 @@ it("adds an item from standard input at the place that each option gives", async
   expect(printed).toMatchObject({ exitCode: 0, result: { state: "template", template: expect.stringMatching(/^### /u), outcome: { template: expect.stringMatching(/^## /u) } } });
   assertSchemaAccepts(RouteResultSchema, printed.result);
 }, 6 * CALL_LIMIT);
+
+it("changes and moves an item by options and by a request file, and names what it left", async () => {
+  const { f, order, arc } = await direction("a 1 2 | b"), versionOf = async (name: string) => (await directionItem(f.h.context, name)).version;
+  const edit = async (name: string, ...changes: string[]) => arc(["entry", "edit", idOf(name), "--in", DIRECTION, "--expected-version", await versionOf(name), ...changes, "--json"]);
+  for (const changes of [["--work", "`one-unit`", "--why", "Now."], ["--under", idOf("b")], ["--clear", "Work", "--before", idOf("2")]]) {
+    const edited = await edit("1", ...changes);
+    expect(edited).toMatchObject({ exitCode: 0, result: { state: "settled", entries: [{ id: idOf("1"), list: DIRECTION, outcome: "edited" }] } });
+    assertSchemaAccepts(EntryEditResultSchema, edited.result);
+  }
+  expect(await edit("b", "--by", "2026-06-30", "--done-when", "it runs", "--before", idOf("a"))).toMatchObject({ exitCode: 0 });
+  expect(await order()).toBe("b | a 1 2");
+  expect((await directionItem(f.h.context, "1")).fields).toEqual({ Id: idOf("1"), "Why here": "Now." });
+  expect((await directionItem(f.h.context, "b")).fields).toMatchObject({ By: "2026-06-30", "Done when": "it runs" });
+  const request = { schemaVersion: 1, entries: [{ id: idOf("2"), in: DIRECTION, expectedVersion: await versionOf("2"), before: idOf("1") }, { id: idOf("1"), in: DIRECTION, expectedVersion: await versionOf("1"), after: idOf("9") }] };
+  expect(await arc(["entry", "edit", "--file", "-", "--json"], JSON.stringify(request))).toMatchObject({ exitCode: 1, result: { entries: [{ outcome: "edited" }, { outcome: "left", code: "place-gone" }] } });
+  expect(await order()).toBe("b | a 2 1");
+  expect(await arc(["entry", "edit", idOf("1"), "--in", DIRECTION, "--why", "Now.", "--json"])).toMatchObject({ exitCode: 1, result: { code: "invalid-input", remedy: { text: expect.stringContaining("`arc direction --json`") } } });
+}, 8 * CALL_LIMIT);
