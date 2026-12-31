@@ -2604,6 +2604,47 @@ limit becomes a named binding; the five-night window moves at the next nightly, 
 and no-pass entries, the list's substring match (`matches` in `rule.ts`), `startRefWriter`'s `TimeLimit` parameter and
 default, and the mapping's listing of a file changed since the locating run (`row-mapping.ts`).
 
+## 5.6's and 6.6's dispatch, 2026-12-31
+
+Dispatch `52896532257` at `54081b9159`, after 5.R7 and 5.R8, serves both verifiers. Its known-failures check is green.
+
+- **Time limits.** One, on Windows: `candidate-lineage.test.ts`'s "keeps the checkpoint when the final plan requires
+  base reconciliation", cut at 58,241 ms, the suspect with no pass whose entry cites `615ef867`; macOS has none. None of
+  the 22 other Windows failures is a time limit, and each is under a per-file entry. The check's two gone entries are
+  `main`'s, for a `candidate-lineage` case `main` has since removed.
+- **Near-limit list.** `Windows.json`, `macOS.json` and `Linux.json` read every report at the 0.8 share: five Windows
+  cases and one macOS case, each raised below. The step that appends them to the job summary passed; no API serves a job
+  summary back to read.
+- **Linux.** All seven Linux reports are present. The Linux shards run with `continue-on-error`, and the check reads
+  only the 14 Windows and 9 macOS shards.
+
+**6.6's derivation** reads the five nights `52719776381` to `51927156129`, the four branch-head dispatches,
+`52632778017`, the lifted run `51613506052` at a 3,600,000 ms cap and `52896532257`, locating. It leaves out 5.6's first
+two dispatches: with the locating run at the head their `local-vitest` rows would be edited, raising those cases for the
+staging 5.R7 removed (A15).
+
+- **Set aside:** the five nights and this dispatch alone, the nightly's own reading. It writes the same raises, but its
+  record drops the lifted run and the branch-head runs the classes rest on, so it lists 1,678 items to come down against
+  1,523, and flags 54 cases against 21. The extra flags are cases the head no longer registers or skips on Windows,
+  `main`'s `local-vitest` stops from before the exclude, and stops on `main` that the dropped runs' slower passes keep
+  from fitting.
+- **Its writes** are raises from passing samples (A16): 22 declarations in 17 files, among them
+  `store-lifecycle-fixture.ts`'s `LIFECYCLE_TIMEOUT_MS`, which its cases share, and the table's record. No class, factor
+  or setting changes.
+- **Its lists** against 5.R8.b's: its suspected hangs are 5.R8.b's less the two `local-vitest-related` cuts, which came
+  from the dispatches left out, plus `init.e2e.test.ts`'s "arc join restores editor documents when joining a fresh
+  clone". Its 30 s stop in `52086982440` fits its passes here, at most 14.8 s; the 22.6 and 20.1 s passes that cleared
+  it were in those dispatches, and its capture `f692bdcf` holds it. The helper and hook stops are 5.R8.b's less the two
+  writer stops 5.R8.a moved. No case is too slow, no time limit ended no test, and there is no diagnostic. The 14 rows
+  listed as changed files are older runs' rows of cases the head registers under another file or not at all, so none
+  waits on a session edit.
+- **The listed rows.** Each passing row of the dispatch records its limit, and each was held against it with the margin.
+  Two in the `registerCandidateLineageSuite` family, which the script lists by design (§ 8.2), take a class at their
+  call by hand: "fails closed on a substituted checkpoint handle", 82.2 s on Windows, from `derived65685ms` to
+  `derived98527ms`, and "converges when an operational-only commit precedes the re-attestation", 43.4 s, from the
+  default to `derived65685ms`. Every other row of the dispatch fits. The other runs are those 5.5.b's read held, at
+  classes that have only risen since.
+
 ## Store-suite profile
 
 **The ranking** (7.1). Summed from the Windows shard reports of the seven scheduled nightlies `50606616566` to
