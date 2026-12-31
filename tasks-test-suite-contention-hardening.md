@@ -819,10 +819,10 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - The eight no-pass entries whose cases passed in both 5.6 dispatches leave `portability-known-failures.json`,
           and the two `store-ref-processes` one-surface entries' `text` shortens to `expected [ { status: 'refused',
           …(1) }`, which both runs' errors contain.
-        - The many-processes case in `store-ref-processes.test.ts` passes a named binding of
-          `timeLimit("derived98527ms")` to its `startRefWriter` call and takes `derived147790ms` itself, and the table's
-          reviewed inputs record that pair, the case's call over the binding, since a pair names only a call or a
-          binding; the helper's default stays.
+        - The many-processes case in `store-ref-processes.test.ts` takes `BURST_CASE_LIMIT` (`derived147790ms`, 196,561
+          ms on Windows) and passes `BURST_WRITER_LIMIT` (`derived98527ms`, 131,041 ms) to its `startRefWriter` call,
+          both named so the table can pair them, and the table's reviewed inputs record the pair, which
+          `time-limit-source-index.test.ts` resolves; the helper's default stays.
 
     - `[ ]` **5.R8.b Derive over 5.6's dispatches**
         - The derivation writes at 5.R8.a's clean head over the nightly window, the runs 5.5.b named and both 5.6
