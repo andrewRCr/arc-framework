@@ -286,7 +286,7 @@ shows every entry with its state, label and flags, and a session started on a na
           view rises by one to three: the order, the task list of a unit being built that it names, and the project's own
           identity. The rise is the same at either size.
 
-### `[ ]` **3.4 Print the whole document — D4.5, D5.4**
+### `[x]` **3.4 Print the whole document — D4.5, D5.4**
 
 - _Goal:_ A person or a session reads the full order in one command, with the IDs and versions that every later change
   takes.
