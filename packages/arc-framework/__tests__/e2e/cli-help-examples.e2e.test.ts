@@ -8,7 +8,13 @@ const pages = [
   { path: ["start"], examples: ["arc start my-work", "arc start fresh-work --new", "arc start my-work --here"], notes: ["planned target", "new target"] },
   { path: ["status"], examples: ["arc status my-work --json", "arc status --project", "arc status --session-init --json"], notes: ["mutually exclusive", "--conflicts"] },
   { path: ["view"], examples: ["arc view tasks --current", "arc view spec --for my-work"], notes: ["for a person", "existing design unit", "session-notes displays the design unit's meta", "projected file in this checkout"] },
-  { path: ["errand", "open"], examples: ["arc errand open my-fix", "arc errand open my-fix --from-inbox personal:1a2b3c4d", "arc errand open my-fix --isolate"], notes: ["existing personal inbox entry", "Get an entry ID from arc inbox personal or arc inbox project"] },
+  { path: ["errand", "open"], examples: ["arc errand open my-fix", "arc errand open my-fix --from-inbox personal:1a2b3c4d", "arc errand open my-fix --isolate"], notes: ["existing personal inbox entry", "Get an entry ID from arc inbox personal or arc inbox project",
+    "Start only while the entry is at this listed version", "Start only while the entry is still the queue's current offer"] },
+  { path: ["route"], examples: ["arc route 1a2b3c4d --from personal --expected-version <v> --to project", "arc route --file moves.json", "arc route --to project --template"], notes: ["schemaVersion", "adds no new entry"] },
+  { path: ["entry", "edit"], examples: ["arc entry edit 1a2b3c4d --in project --expected-version <v> --kind Fix", "arc entry edit --file edits.json --json"], notes: ["left as it is, with the version found", "schemaVersion"] },
+  { path: ["entry", "split"], examples: ["arc entry split 1a2b3c4d --in project --expected-version <v> --file parts.md"], notes: ["All of them land, or none does"] },
+  { path: ["entry", "remove"], examples: ["arc entry remove 1a2b3c4d --from personal --expected-version <v>", "--as declined --reason", "arc entry remove --file removals.json --json"], notes: ["--kept and --kept-version", "All entries come from one list", "one in your personal inbox that waits in your Errand queue"] },
+  { path: ["entry", "removals"], examples: ["arc entry removals 1a2b3c4d", "arc entry removals --since 2026-01-01"], notes: ["your own personal inbox", "deleted by hand"] },
   { path: ["errand", "next"], examples: ["arc errand next --json"], notes: ["without opening it"] },
   { path: ["sync"], examples: ["arc sync --dry-run", "arc sync"], notes: ["Pull and publish ARC state", "planned store and branch actions"] },
   { path: ["review", "resolve"], examples: ["arc review resolve --schema", "arc review resolve request.json", "cat request.json | arc review resolve -"], notes: ["valid request", "actual review target"] },
@@ -17,14 +23,6 @@ const pages = [
 ];
 
 describe("workflow help examples", () => {
-  it("shows ID and version inputs for inbox removal", async () => {
-    const result = await runCli(["user", "inbox-remove", "--help"]);
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).not.toContain("Arguments:");
-    const help = result.stdout.replace(/\s+/gu, " ");
-    expect(help).toMatch(/arc user inbox-remove --id \S+ --expected-version \S+/u);
-  });
-
   it.each(pages)("documents $path examples and assumptions", async ({ path, examples, notes }) => {
     const result = await runCli([...path, "--help"]);
     expect(result.exitCode).toBe(0);

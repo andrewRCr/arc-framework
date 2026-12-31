@@ -36,6 +36,8 @@ describe("authored schema metadata", () => {
     expect(marked).toEqual([
       "cut-map",
       "delivery-design-inventory-input",
+      "entry-edit-request",
+      "entry-remove-request",
       "errand-queue-set-request",
       "review-adversarial-record-request",
       "review-chunking-resolve-request",
@@ -56,6 +58,7 @@ describe("authored schema metadata", () => {
       "review-respond-request",
       "review-stop-request",
       "review-terminus-accept-request",
+      "route-request",
       "store-repair-review-roots-request",
     ]);
     expect(registry.ids().filter((id) => {

@@ -4,6 +4,8 @@ import { refSyncFixture, type RefSyncFixture } from "../helpers/store/ref-sync.j
 import { retainedConflictFixture } from "../helpers/store/retained-conflicts.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { handleErrandQueue, handleErrandQueueSet } from "../../src/handlers/errand-queue.js";
+import { ErrandQueueResultSchema } from "../../src/lib/inbox/queue.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { formatConflictToken } from "../../src/lib/status/conflict-token.js";
 import { readStoreConflictToken } from "../../src/lib/status/store-conflict-token.js";
@@ -43,7 +45,7 @@ describe("notices for changes a pull sets aside", () => {
     { merge: "lines with no file", kind: "personal/document", key: "plans.md", owner: person, texts: ["base\n", "remote\n", "local\n"],
       subject: "personal/document plans.md for andrew", settles: [] },
     { merge: "an entry with no file", kind: "personal/errand-queue", owner: person, texts: [queue("a1"), queue("a0"), queue("a2")],
-      subject: "entry 11111111 in personal/errand-queue for andrew", settles: ["arc errand queue set"] },
+      subject: "entry 11111111 in personal/errand-queue for andrew", settles: ["arc errand queue --json", "arc errand queue set", "`settles`"] },
     { merge: "a whole record with no file", kind: "claims/groom", key: "draft", owner: person, texts: ['{"step":0}', '{"step":1}', '{"step":2}'],
       subject: "claims/groom draft for andrew", settles: [] },
   ])("names the record, both writers and what settles $merge", async ({ kind, key, owner, texts, subject, settles }) => {
@@ -64,6 +66,40 @@ describe("notices for changes a pull sets aside", () => {
     for (const command of settles) expect(notice.remedy.text).toContain(command);
     if (settles.length === 0) expect(notice.remedy.text).not.toMatch(/its file|arc save|--discard/u);
     expect(PullNoticeSchema.safeParse(notice).success).toBe(true);
+  });
+
+  it.each([1, 2])("follows the notice to settle %i queue conflicts by their listed IDs", async (count) => {
+    const h = await refSyncFixture("default"), reference = RecordReferenceSchema.parse({ kind: "personal/errand-queue", owner: person });
+    const text = (first: string, second: string): string => queue(first) + (count === 1 ? "" :
+      `\n### **Second**\n\n- _Inbox:_ \`project\`\n- _Rank:_ \`${second}\`\n- _Id:_ \`22222222\`\n`);
+    await clash(h, reference, [text("a1", "a4"), text("a0", "a3"), text("a2", "a5")]);
+    const { filed } = await pullFiled(h);
+    expect(filed).toHaveLength(1);
+    const [notice] = filed as [Filed];
+    expect(notice.conflicts).toHaveLength(count);
+    expect(notice.remedy.text).toMatch(/arc errand queue --json.*`id`.*arc errand queue set.*`settles`/u);
+    expect(notice.remedy.text).toContain("Use those IDs in place of the full conflict tokens");
+    for (const conflict of notice.conflicts) expect(notice.remedy.text).toContain(formatConflictToken(conflict));
+
+    let output = "", exit = -1;
+    const ports = { cwd: h.cloneB, store: h.b.store, identity: "andrew", output: {
+      stdout: (line: string): void => { output = line; }, stderr: (line: string): never => { throw new Error(line); },
+      exit: (code: number): void => { exit = code; },
+    } };
+    await handleErrandQueue({ json: true }, undefined, ports);
+    const listed = ErrandQueueResultSchema.parse(JSON.parse(output));
+    expect(listed.state).toBe("listed");
+    if (listed.state !== "listed") throw new Error("Expected the queue to be listed");
+    const settles = listed.conflicts.map(({ id }) => id);
+    expect(settles).toHaveLength(count);
+    expect(settles).toEqual(expect.arrayContaining(notice.conflicts.map(({ key }) => key)));
+    const members = listed.members.map(({ inbox, id }) => ({ inbox, id }));
+    await handleErrandQueueSet("-", undefined, { ...ports, readStdin: async () =>
+      JSON.stringify({ schemaVersion: 1, expectedVersion: listed.version, members, settles }) });
+    expect(exit).toBe(0);
+    expect(ErrandQueueResultSchema.parse(JSON.parse(output))).toMatchObject({ state: "set", members });
+    await handleErrandQueue({ json: true }, undefined, ports);
+    expect(ErrandQueueResultSchema.parse(JSON.parse(output))).toMatchObject({ state: "listed", members, conflicts: [] });
   });
 
   it("reports several entries of one record together, once, and says nothing when changes merge cleanly", async () => {

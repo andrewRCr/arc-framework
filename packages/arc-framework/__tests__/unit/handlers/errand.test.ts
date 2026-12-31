@@ -125,12 +125,14 @@ describe("buildErrandCheckJsonEnvelope", () => {
 });
 
 describe("formatErrandCloseResult", () => {
-  it("renders close queue problems while preserving the complete machine result", () => {
+  it.each([undefined, "v1:0000000000000000"])("renders close queue problems and an offer with version %s", version => {
     const result = createErrandTerminalResult({ outcome: "applied", operation: "errand-close", ...queueProblems,
       subject: { kind: "partial-errand", slug: "finished", claimId: null }, generation: digestBytes(Buffer.from("partial marker")), checkoutPath: "/repo",
       parentCheckoutPath: null, settlement: { kind: "capture", disposition: "removed", originEntry: "project:11111111" },
-      nextOffer: null, recommendedPromptText: "Closed the Errand." });
-    expect(formatErrandCloseResult(result, false)).toEqual({ stream: "stdout", exitCode: 0, text: `Closed the Errand.\n${problemText}` });
+      nextOffer: { kind: "errand", key: "personal:11111111", parentCheckoutPath: null, ...(version === undefined ? {} : { version }) },
+      recommendedPromptText: "Closed the Errand." });
+    const offer = version === undefined ? "" : `Next queued Errand: personal:11111111 (version ${version}).\n`;
+    expect(formatErrandCloseResult(result, false)).toEqual({ stream: "stdout", exitCode: 0, text: `Closed the Errand.\n${offer}${problemText}` });
     expect(JSON.parse(formatErrandCloseResult(result, true).text)).toEqual(result);
   });
   it("renders the same validated result as human narration and JSON", () => {

@@ -138,10 +138,10 @@ records each rejection or dismissal, with its reason, in the notes companion, an
 record's `_Captures:_` category. Row coverage is in the binding.
 
 **Drain re-triage:** only backlog stubs may be groomed; only a started design unit's owner edits or removes its entries.
-At the drain's confirmation interlock, offer each routed-into backlog stub already holding entries once, with the
-`retriage` offer from `arc inbox <list> --json` using the selector in the binding below. Re-triage only targets the
-Owner picks, through that door's bounded outcomes, then confirm the revised routing plan at the same stop. Keep its
-dispositions in the routing plan, never the target's draft.
+In the drain's one ask, offer each routed-into backlog stub already holding entries once, with the `retriage` offer from
+`arc inbox <list> --json` using the selector in the binding below. Re-triage only targets the Owner picks, through that
+door's bounded outcomes, with the same stops as the triage. Keep its dispositions in the drain's report, never the
+target's draft.
 
 **Cascade:** a design-unit cascade routes only when it names the decision it shapes in the affected design unit.
 Never reopen that design unit's body mid-pass or route on shared domain alone.
@@ -164,17 +164,24 @@ A hold names one design unit, never a group of owners.
 
 | Door                              | Allowed outcomes                                                                                           | Owner stop                            |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Drain, routing a capture          | All except `reject` and `capture`; `fold` only for a trivially additive, on-topic note into a backlog stub | Routing-plan confirmation             |
-| Drain, re-triaging a backlog stub | `dismiss`, `errand`, `hold <other>`, `new-stub`, `hold <host>`                                             | Revised routing-plan confirmation     |
+| Drain, routing a capture          | All except `reject` and `capture`; `fold` only for a trivially additive, on-topic note into a backlog stub | The drain's one ask, as below         |
+| Drain, re-triaging a backlog stub | `dismiss`, `errand`, `hold <other>`, `new-stub`, `hold <host>`                                             | The same                              |
 | Fast path                         | All except `reject`; `fold` only into the session's own design unit; `capture` only without commitment     | Proposal before route-now             |
 | Errand route-to-home              | Fast-path outcomes, subject to the binding                                                                 | Errand's proposal before routing      |
 | Owner's planning pass             | All; at the pass that makes the draft ready, exclude `hold <host>`                                         | Owner's pass                          |
 | Cascade at draft close            | `hold <other>`, `new-stub`, `errand`, `capture`, `dismiss`                                                 | Captures reach the Owner at the drain |
 
+**The drain stops only for what needs a person.** [Drain-inbox § 3][drain-ask] first sets aside what never goes ahead by
+itself, such as a queued entry or one that still carries `Hold`. Of the rest, an `errand` whose four record answers are
+clearly No goes to the project inbox, and a `hold` with at least one clear Yes to a design unit that clearly owns it,
+without asking, when the answers match how the entry was filed. For a started unit its window must be `open`; for one
+nobody has started, nothing may be lost by waiting. Every other outcome stops, and § 3 lists the usual ones. Under
+`pm.mode: external` nothing new joins the project inbox: that `errand` goes where the project's convention says.
+
 Each Owner stop shows the outcome, `_Shapes:_`, any pair, and the coupled target's horizon advisory before a write.
-Cascade sweeps what was not routed when raised; it has no new stop and captures its routes. Its `errand`, and the fast
-path's, Errand route-to-home's, and owner's-pass deferred `errand`, are `§ Errand` captures. The drain's deferred
-`errand` takes its homeless-atomic route.
+Cascade sweeps what was not routed when raised; it has no new stop and captures its routes, an `errand` as a `§ Errand`
+capture. The drain places its `errand` as above. At the other doors, an `errand` approved at the stop and not run now is
+decided work: it goes to the project inbox, as the binding's capture vehicles say.
 
 **Unclear Errand line:** at a door with an Owner stop, return both `errand` and the design-unit candidate with the four
 record answers; the Owner picks there. Cascade instead returns `capture` for the drain to decide.
@@ -202,36 +209,84 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
   with the ID and version `arc inbox <list> --json` reports; `arc route --to <destination>`, with the entry on standard
   input, adds a new one. The selectors `personal` and `project` are reserved for the inboxes. For a work item, use its
   slug or UID, and use its UID for reads, `--from`, and `--to` if its slug is reserved. `--section` names the personal
-  inbox's `Errand` or `Work Unit` section. The verb stamps `_Id:_` and `_Created:_`, writes `_Routed from:_` into an
+  inbox's `Errand` or `Work Unit` section. An added entry is always a new one: the verb stamps its `_Id:_` and
+  `_Created:_`, and drops any ID, date, capturer, or hold its text brings. The verb also writes `_Routed from:_` into an
   inbound list, and drops fields the destination does not take.
 
-  Before moving a `hold` entry, save any confirmed `_Shapes:_` change with `arc save`. For another person's stub,
-  ask its owner to make that edit and save it. After the save, re-list the source and compare the entry's ID, section,
-  and `raw` bytes against the reviewed row with only the confirmed `_Shapes:_` edit applied. Use the relisted version
-  only on an exact match. If the row is missing or differs, take the current listing back to the Owner for a routing
-  decision before moving anything for that entry. `already-home` is a completed route. If a refusal names a newer
-  version, re-list the source and reconsider the route before retrying.
-- **Removal:** a moved entry has already left its list. Remove a dismissed, folded, or minted personal capture with
-  `arc user inbox-remove --id <id> --expected-version <version>`. The dispositions `removed` and `absent` both
-  complete the removal. On `retained`, re-list the personal capture and compare its current content with any fold or
-  mint already applied, then seek a disposition for the remaining work. Remove an entry from the project inbox, or
-  from an inbound list whose design unit you own, by deleting it from the list's file, then save with `arc save`. To
-  remove one from another person's backlog stub, move it into your personal inbox and remove it there.
+  Give a `hold` its confirmed `_Shapes:_` in the move itself, with `--shapes`. Add `--decided` to each move and edit a
+  person answered about at an Owner stop, and to no other, since it restarts the entry's review. `already-home` is a
+  completed route. If a refusal names a newer version, re-list the source, compare the entry with what was decided about
+  it, and reconsider the route before retrying. Several moves go in one request, with `arc route --file`.
+- **Changes in place:** `arc entry edit <id> --in <list> --expected-version <version>` changes an entry's labels, its
+  opening sentence or its whole text, and `arc entry split <id> --in <list> --expected-version <version> --file <parts>`
+  puts several entries in its place. Anyone may do so in the project inbox, each person in their own inbox, and only the
+  owner in a design unit's list.
+- **Folding:** the entry moves first, so that nobody can start it as an Errand while its text is worked in. Move it to
+  the design unit's list, where the unit's owner folds it, or the drain folds its trivially additive note. List it again
+  there, since a move gives it a new version, and decide it again if it no longer says what was decided. Work its text
+  into the draft, spec or task list and save. A save can succeed and still leave an edit unstored, so confirm that
+  `arc status --json` shows a ready projection with no `files` or `copies` entries for that record, and that the record
+  holds the text with no unresolved ARC conflict block. Only then remove the entry from that list as `folded`. Copy
+  nothing from an entry whose move is refused: someone changed or started it, or it is queued. If the removal finds the
+  entry gone, its text may now be in two places: name both, or say that the second is not known, and ask which one keeps
+  it. Where the save refuses because the draft is another person's, leave the entry on their unit's list for them to
+  fold, and say so. A concern in the session's own design unit that was never captured has no entry to move.
+- **Queued entries:** `entry-queued` refuses to move or remove a personal entry that waits in its person's Errand queue,
+  and listing the entry again changes nothing. Ask that person: leave it queued and pause this pass, or take it off with
+  `arc errand queue set`, as [drain-inbox § 6][drain-queue] shows, and then read the entry again.
+- **Removal:** a moved entry has already left its list. Remove an entry from any list with
+  `arc entry remove <id> --from <list> --expected-version <version> --as <kind> --reason <text>`. The kind is `done` for
+  what is already resolved, `declined` for what will not be done, `folded` for a fold or a mint, and `duplicate` when
+  another entry covers it. The reason says why, or where the content went, in one line of at most 300 characters. When
+  another entry covers this one, also name that one with `--kept <list>:<id> --kept-version <version>`. An entry of a
+  shared list cannot go in favor of a personal one, which its readers cannot see. The outcome `removed` completes the
+  removal, and so does an `entry-gone` that names no new home and no text you folded. On `changed-entry`, re-list the
+  entry and compare its current content with any fold or mint already applied, then seek a disposition for the remaining
+  work. Anyone removes from the project inbox and from a backlog stub's list, each person from their own personal inbox,
+  and only the owner from a started design unit's list or an Errand's description.
 - **Dispositions table:** no other record keeps an owner's-pass disposition, so give every entry a row.
 - **Drain writes:** each is a store write from any checkout, with no branch or pull request. The store's history
-  records what moved where, with a routing receipt for each move into or out of an inbox, never the target's draft. Its
-  counts are shown, never compared; the re-triage offer is the one the listing reports.
+  records what moved where, with a routing receipt for each move into or out of an inbox, never the target's draft. A
+  later move deletes a receipt that is over 30 days old, once its entry is no longer open. The drain's counts are shown,
+  never compared; the re-triage offer is the one the listing reports.
 - **Route-now and an Errand's route-to-home:** the session carries out its own confirmed route with these verbs and
   `arc stub`; no Errand carries it. An Errand's route-to-home may also weave a `fold` into a backlog stub's draft,
   saved with `arc save`.
-- **Survivors:** a personal inbox row carrying `survivor` was edited after it was routed. Read the entry with the
-  same ID at `survivor.home` before carrying. If the carry would drop an already routed concern, preserve the
-  held entry and confirm how to reconcile it with the Owner. Otherwise carry through the move form to its named home,
-  with no `--section`: every such home has one section.
-- **Capture vehicles:** a deferred route is a pre-routed capture with `WU_Target` and `_Shapes:_`, and a deferred
-  `errand` an Errand capture, each added with `arc route --to personal --section <"Work Unit" | Errand>`. `fold` into
-  the session's own design unit and an `errand` execute directly. Every new capture gets the full gate at the drain;
-  pre-routed values are first candidates, and disagreements enter its routing plan.
+- **Survivors:** an inbox row carrying `survivor` was edited after it was routed. Look for the entry with the same ID at
+  `survivor.home` before anything else. The drain carries an edit only on the person's answer.
+    - **It is there:** if the carry would drop an already routed concern, preserve the held entry and confirm how to
+      reconcile it with the Owner. Otherwise carry through the move form to its named home, with no `--section` unless
+      that home is a personal inbox, where the copy's section is needed. Add `--home-version <version>`, the version
+      that home lists the entry at, so that the carry replaces only the copy you compared. An Errand, or a started unit
+      that someone else owns, keeps its copy and takes the edit as a new entry that cites it: report the ID the result
+      gives.
+    - **It is not there, or you cannot read that list:** the row may be the only copy of the edit. Ask whether to keep
+      it. To keep it, add its text as a new entry with `arc route --to <destination>`, find that entry in a listing, and
+      only then remove the row at its version, as `folded` with the new entry as `--kept`. If you cannot tell whether
+      the new entry landed, leave the row. Remove it with nothing added only when the person drops the edit.
+- **Mints:** create the design unit first, then move its entries into its list, and write into its draft only what
+  arrived. It stays when none of them arrives.
+- **Capture vehicles:** a deferred route is a pre-routed capture with `WU_Target` and `_Shapes:_`. A deferred `errand`
+  goes by whether a person approved it:
+    - **Approved for later,** it joins the project inbox. Look there first for an entry that covers it, with
+      `arc inbox project --json`. One that has an entry, in any list, moves by its ID, with
+      `arc route <id> --from <list> --expected-version <version> --to project --decided` and its `--kind`, `--area` and
+      `--opening`, and `--waits-on` when it waits for something. One that has none is added with
+      `arc route --to project --decided`, on the form that `arc route --to project --template` prints. Under
+      `pm.mode: external` it goes where the project's convention says, and an entry it had is removed as `folded` once
+      that place holds it.
+    - **Not approved,** it is an Errand capture.
+
+  A concern that has no entry yet is added with `arc route --to personal --section <"Work Unit" | Errand>`. One that has
+  an entry, in any list, moves by its ID, since adding it would leave a second copy:
+  `arc route <id> --from <list> --expected-version <version> --to personal --section <"Work Unit" | Errand>`. The same
+  move, to `Work Unit`, takes back an inbound entry whose home is undecided again. A personal entry that names a design
+  unit it no longer belongs to also drops the name, with `arc entry edit` and `--clear WU_Target`. `fold` into the
+  session's own design unit and an `errand` run now execute directly. An Errand starts from an entry only while an inbox
+  holds it, so one to run now from a design unit's list moves first: to the project inbox, as one approved for later
+  does, or to the personal inbox's `Errand` section under `pm.mode: external`. List it there, check that it still says
+  what was decided, and start it through [run-errand][run-errand] at the ID and version listed. Every new capture gets
+  the full gate at the drain; pre-routed values are first candidates, and disagreements enter its routing plan.
 - **Cascade vehicles:** `hold <other>` and `new-stub` are pre-routed captures.
 - **Minted design:** carry slug, commitment, priority, Class, and origin through
   `arc stub <name> --commitment ... --priority ... --class ... --origin ...`; dependencies have no CLI option and
@@ -248,4 +303,6 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
 [activate-design-unit]: ../workflows/arc/design-unit-lifecycle/activate-design-unit.md
 [verify-design-unit]: ../workflows/arc/design-unit-lifecycle/verify-design-unit.md
 [drain-inbox]: ../workflows/arc/supplemental/drain-inbox.md
+[drain-ask]: ../workflows/arc/supplemental/drain-inbox.md#3-ask-once
+[drain-queue]: ../workflows/arc/supplemental/drain-inbox.md#6-queue-what-runs-next
 [run-errand]: ../workflows/arc/supplemental/run-errand.md

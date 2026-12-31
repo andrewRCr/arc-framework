@@ -295,18 +295,69 @@ arc teardown <name> [--husk <absolute-path>]
 arc base sync [--json]
 
 # Inboxes — list a personal, project, or work-item inbox; move a listed entry, print a section's entry template,
-# or insert one from stdin
+# or insert one from stdin, which always gets a new ID. --home-version names the copy at the destination that a late
+# edit replaces.
+# <options> on a move or an insertion label the entry (--kind, --area, --waits-on, --shapes), put a sentence before its
+# text (--opening), and record today as the day a person decided it (--decided)
+# --file moves several entries in one write, in the order given, and adds none. It takes JSON: schemaVersion 1, and
+# entries with id, from, expectedVersion, to, and section, homeVersion, kind, area, waitsOn, shapes, opening or decided
 arc inbox <personal|project|slug> [--json]
+# The project inbox comes as a view for choosing work: counts by area and kind, what needs a decision, what is due for
+# review, then what is ready, waits or needs a look, by area, and what is set apart with why. --area and --kind narrow
+# all of it
+arc inbox project [--area <name>] [--kind <kind>] [--json]
 arc inbox personal --target <slug> [--json]
-arc route <id> --from <list> --expected-version <version> --to <destination> [--section <name>]
+# Read what a triage of your personal inbox plans from — its undecided entries with their past removals, those set apart
+# with why, your queue, and the design units that entries name
+arc inbox personal --triage [--json]
+# Read what a review of the project inbox asks about — the entries due for an answer with their past removals, in the
+# order to take them, and past half of the list's size cap those not due yet. It also reports the last 30 days' arrivals
+# and departures, your entries that others declined, what waits on unstarted design units, and what is set apart with why
+arc inbox project --review [--json]
+arc route <id> --from <list> --expected-version <version> --to <destination> [--section <name>] \
+  [--home-version <version>] [<options>]
+arc route --file <file|->
 arc route --to <destination> [--section <name>] --template
-arc route --to <destination> [--section <name>]
+arc route --to <destination> [--section <name>] [<options>]
+
+# Change entries where they are, each only at the version you read — a label, an opening or a decision from the same
+# <options>, a field to drop, or a new text for everything below the fields. --file takes several entries as JSON:
+# schemaVersion 1, and entries with id, in, expectedVersion, and kind, area, waitsOn, shapes, opening, decided, clear or
+# text
+arc entry edit <id> --in <list> --expected-version <version> [<options>] [--clear <field>]... [--text <file|->] [--json]
+arc entry edit --file <file|-> [--json]
+# Put several entries, given as Markdown, in one entry's place; its ID stays on the part that carries it, or on the first
+arc entry split <id> --in <list> --expected-version <version> --file <file|-> [--json]
+# Remove an entry and record why: declined, folded, duplicate or done, with a reason of one line and at most 300
+# characters. --kept names the entry that stays, for a duplicate or for one folded into another entry. --file takes
+# several entries of one list as JSON: schemaVersion 1, and entries with id, from, expectedVersion, as, reason, and kept
+# and keptVersion where they apply
+arc entry remove <id> --from <list> --expected-version <version> --as <kind> --reason <text> [--kept <list>:<id> --kept-version <version>] [--json]
+arc entry remove --file <file|-> [--json]
+
+# Past removals — find why entries were removed, by ID or since a date, in the project inbox, design-unit lists, and
+# your personal inbox
+arc entry removals <id>... [--json]
+arc entry removals --since <YYYY-MM-DD> [--json]
 
 # Errand lifecycle — no meta; `open` exactly resumes an existing eligible identity
+# Compile the launch for an inbox entry at the version shown in its picker
+arc agenda session-init --errand personal:<id> --expected-version <version> --json
+
+# Compile project inbox selection
+arc agenda session-init --errand --project-inbox --json
+
 arc errand next [--json]
-arc errand open <slug> [--intent <text>] [--from-inbox <personal|project>:<id>] [--isolate] [--json]
-arc errand link <slug> --from-inbox <personal|project>:<id> [--json]
+# A start by name uses the entry's current version. Use --expected-version to require a version you saw.
+# For a versioned queue offer, pass its key and version from errand next or errand close along with --from-offer.
+arc errand open <slug> [--intent <text>] [--from-inbox <personal|project>:<id>] \
+  [--expected-version <version>] [--from-offer] [--isolate] [--json]
+# Link uses the current entry version unless you require a version you saw.
+arc errand link <slug> --from-inbox <personal|project>:<id> [--expected-version <version>] [--json]
 arc errand queue [--json]
+# `queue set` replaces your whole queue: {"schemaVersion":1,"expectedVersion":<the listing's version>,"members":[...]}.
+# A member is {"inbox":"personal|project","id":"<id>"}, and one that joins adds its entry's version as "expectedVersion".
+# "settles":["<id>",...] names every conflict that the listing shows. The set refuses while one is left out.
 arc errand queue set <file|->
 arc errand materialize <slug> [--claim-id <claim-id> --expected-head <oid>] [--json]
 arc errand leave <slug> --state <paused|awaiting-merge> [--confirm-foreign-generation <generation>] [--json]

@@ -2,12 +2,15 @@
 import { randomUUID } from "node:crypto";
 import { parseRoutingReceipt, writeRoutingReceipt, type RoutingReceipt } from "../store/kinds/routing-receipt.js";
 import { OwnerIdentitySchema, recordReferences } from "../store/identity.js";
+import type { StoreRecord } from "../store/read.js";
 import type { Mutation } from "../store/write.js";
 import { failure, withProvenance, type ResolvedEntryList } from "./lists.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 
 /** the semantic list coordinate recorded at a move's time */
 export type RoutingCoordinate = RoutingReceipt["destination"];
+/** a receipt with the record that holds it, whose version its deletion names */
+export interface SavedReceipt { receipt: RoutingReceipt; saved: StoreRecord }
 /** derive a stable work-item generation or identity-qualified inbox coordinate
  * @param list - exact resolved list
  * @param section - entry's source or destination section
@@ -29,12 +32,12 @@ export function sameRoutingList(a: RoutingCoordinate | null, b: RoutingCoordinat
 }
 /** read both receipt kinds at one store snapshot, refusing incomplete evidence
  * @param context - store and current person
- * @returns every validated receipt the reader may inspect
+ * @returns every validated receipt the reader may inspect, with its record
  */
-export async function readRoutingReceipts(context: InboxContext): Promise<InboxOutcome<RoutingReceipt[]>> {
+export async function readSavedReceipts(context: InboxContext): Promise<InboxOutcome<SavedReceipt[]>> {
   const version = await context.store.version();
   if (version.status === "refused") return { status: "refused", refusal: withProvenance(version.refusal) };
-  const receipts: RoutingReceipt[] = [];
+  const receipts: SavedReceipt[] = [];
   const person = OwnerIdentitySchema.parse({ type: "person", name: context.identity });
   for (const input of [{ family: "personal" as const, kind: "personal/routing-receipt" as const, owner: person },
     { family: "project-inbox" as const, kind: "project-inbox/routing-receipt" as const }]) {
@@ -47,10 +50,15 @@ export async function readRoutingReceipts(context: InboxContext): Promise<InboxO
     for (const saved of value.records) {
       const parsed = parseRoutingReceipt(saved.content);
       if (!parsed.success) return failure("record-malformed", parsed.error, "Repair the malformed routing receipt, then retry.");
-      receipts.push(parsed.data);
+      receipts.push({ receipt: parsed.data, saved });
     }
   }
   return { status: "ok", result: receipts };
+}
+/** read every receipt as `readSavedReceipts` does, for a caller that only looks entries up in them */
+export async function readRoutingReceipts(context: InboxContext): Promise<InboxOutcome<RoutingReceipt[]>> {
+  const read = await readSavedReceipts(context);
+  return read.status === "refused" ? read : { status: "ok", result: read.result.map(({ receipt }) => receipt) };
 }
 /** select only receipts relevant to this ID in this list, then compare actual instants
  * @param receipts - complete receipt reading
@@ -61,6 +69,16 @@ export async function readRoutingReceipts(context: InboxContext): Promise<InboxO
 export function latestReceiptFrom(receipts: readonly RoutingReceipt[], entryId: string, list: RoutingCoordinate): RoutingReceipt | null {
   return receipts.filter((receipt) => receipt.entryId === entryId && (sameRoutingList(receipt.source, list) || sameRoutingList(receipt.destination, list)))
     .reduce<RoutingReceipt | null>((latest, receipt) => latest === null || Date.parse(receipt.time) > Date.parse(latest.time) ? receipt : latest, null);
+}
+/** find the move that took an entry out of a list
+ * @param receipts - complete receipt reading
+ * @param entryId - the entry's identity in that list
+ * @param list - the list
+ * @returns its latest receipt there when that one names another place, or null when no receipt says that it left
+ */
+export function leavingReceipt(receipts: readonly RoutingReceipt[], entryId: string, list: ResolvedEntryList): RoutingReceipt | null {
+  const here = listCoordinate(list), latest = latestReceiptFrom(receipts, entryId, here);
+  return latest !== null && sameRoutingList(latest.source, here) && !sameRoutingList(latest.destination, here) ? latest : null;
 }
 /** read one entry's latest receipt across the person's and project inbox refs
  * @param entryId - list-local identity
@@ -73,15 +91,13 @@ export async function latestRoutingReceipt(entryId: string, list: RoutingCoordin
   return read.status === "refused" ? read : { status: "ok", result: latestReceiptFrom(read.result, entryId, list) };
 }
 /** compose receipts beside the entry mutations, one for each inbox ref touched
- * @param source - source list, null for insertion
- * @param destination - exact destination list
+ * @param lists - exact source and destination list
  * @param receipt - full provenance shared by both refs
  * @param context - fresh-key provider
  * @returns create-only receipt mutations for the mover's atomic batch
  */
-export function routingReceiptMutations(source: ResolvedEntryList | null, destination: ResolvedEntryList, receipt: RoutingReceipt, context: InboxContext): Mutation[] {
-  const lists = [source, destination].filter((list): list is ResolvedEntryList => list !== null && list.inbox !== null);
-  const unique = new Map(lists.map((list) => [`${list.inbox}:${list.reference.owner.name}`, list]));
+export function routingReceiptMutations(lists: readonly ResolvedEntryList[], receipt: RoutingReceipt, context: InboxContext): Mutation[] {
+  const unique = new Map(lists.filter(list => list.inbox !== null).map((list) => [`${list.inbox}:${list.reference.owner.name}`, list]));
   const key = (context.key ?? randomUUID)();
   return [...unique.values()].map((list) => ({ action: "put", expected: null,
     reference: list.inbox === "personal" ? recordReferences["personal/routing-receipt"](list.reference.owner, key)

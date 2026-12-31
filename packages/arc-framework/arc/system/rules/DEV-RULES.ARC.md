@@ -383,6 +383,7 @@ destination (existing stub, new stub, standalone errand, flush to shared) resolv
 | Another design unit's, live (it has a checkout) | Use [routing][arc-methods-rdw]. | If admitted, add to inbound and message (`arc-inbox`). |
 | Outside the design unit, **urgent**             | No — isolation needed now       | **Errand now** — own session (`arc-session --errand`). |
 | Outside the design unit, not urgent             | No — defer the write            | **Capture** to your personal inbox (via `arc-inbox`).  |
+| An Errand, decided with its person, for later   | Yes, except under `external`    | **Add** to the project inbox, with its labels.         |
 
 Multi-step discovery within the design unit folds into the active task list (an existing task, a new subtask, or a new
 task; a whole new phase may mean it isn't this design unit's — ask).
@@ -392,16 +393,17 @@ directly — run an errand (a self-evident concern, atomic, possibly extended) o
 (spec-worthy future work) — but never must: capture-plus-drain reaches the same place. Lack of time is never a
 reason to lose a thought.
 
-**Where captures drain.** The personal inbox drains in the `arc-housekeep` flow between design units; the inline,
+**Where captures drain.** The personal inbox drains in the `arc-housekeep` flow between design units, which also reviews
+the project inbox. What each place means is in [Session Operations Strategy][session-ops] § INBOX.USER. The inline,
 holding, and anti-rider rules hold under every PM mode.
 
 ### Holding ≠ execution
 
-Capture _holds_; it never _executes_. Capture is inbox-only — a deferred concern lands in your personal inbox (via
-`arc-inbox`), never as a queued or seeded errand. **An errand _is_ its execution:** work outside the design unit runs
-through the `run-errand` lifecycle on its own isolated branch — entered warm with `arc-errand` or cold with
-`arc-session --errand` — never hand-rolled on your current design unit's branch. The isolation rule is universal — get
-off that branch — while its _shape_ follows protection mode.
+Capture _holds_; it never _executes_. Capture is inbox-only — a deferred concern lands in an inbox (via `arc-inbox`),
+never as a queued or seeded errand. **An errand _is_ its execution:** work outside the design unit runs through the
+`run-errand` lifecycle on its own isolated branch — entered warm with `arc-errand` or cold with `arc-session --errand` —
+never hand-rolled on your current design unit's branch. The isolation rule is universal — get off that branch — while
+its _shape_ follows protection mode.
 
 ### Anti-rider
 

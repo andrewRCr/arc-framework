@@ -9,6 +9,7 @@ export const AgendaCommandInputSchema = z.strictObject({
   ceremony: z.string(), seed: z.string().optional(),
   plan: z.union([z.string(), z.literal(true)]).optional(),
   errand: z.union([z.string(), z.literal(true)]).optional(),
+  expectedVersion: z.string().min(1).optional(), projectInbox: z.literal(true).optional(),
   next: z.literal(true).optional(), isolate: z.literal(true).optional(),
   start: z.string().optional(), housekeep: z.literal(true).optional(), context: z.literal(true).optional(),
   json: z.boolean().optional(), answered: z.array(z.string()).optional(), done: z.array(z.string()).optional(),
@@ -24,6 +25,7 @@ export const agendaCommandInputRegistration = {
   commandPath: "agenda", schema: AgendaCommandInputSchema,
   schemaFields: {
     "operand.ceremony": "ceremony", "operand.seed": "seed", "option.plan": "plan", "option.errand": "errand",
+    "option.expected-version": "expectedVersion", "option.project-inbox": "projectInbox",
     "option.next": "next", "option.isolate": "isolate", "option.start": "start", "option.housekeep": "housekeep",
     "option.context": "context", "option.json": "json", "option.answered": "answered", "option.done": "done",
   },

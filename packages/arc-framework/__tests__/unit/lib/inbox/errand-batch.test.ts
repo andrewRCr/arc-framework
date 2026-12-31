@@ -5,7 +5,7 @@ import {prepareErrandAdoption} from "../../../../src/lib/inbox/errand-adoption.j
 import {prepareErrandReturn} from "../../../../src/lib/inbox/errand-return.js";
 import {transitionStoreErrand} from "../../../../src/lib/errand/store-runtime.js";
 import {TransientIdentityRecordV3Schema} from "../../../../src/lib/errand/identity-record.js";
-import {setErrandQueue} from "../../../../src/lib/inbox/queue.js";
+import {setQueue} from "../../../helpers/inbox-queue.js";
 import {listInbox} from "../../../../src/lib/inbox/listing.js";
 import {listErrandQueue} from "../../../../src/lib/inbox/queue.js";
 import {readStoreErrand} from "../../../../src/lib/errand/store-runtime.js";
@@ -13,7 +13,7 @@ import {recordReferences} from "../../../../src/lib/store/identity.js";
 import {SlugSchema} from "../../../../src/lib/kernel/index.js";
 
 it("creates the identity beside every adoption write, then retires beside every rollback return",async()=>{
- const h=createInboxHarness();await h.inbox("project");await setErrandQueue({schemaVersion:1,members:[{inbox:"project",id:"12345678"}],expectedVersion:null},h.context);
+ const h=createInboxHarness();await h.inbox("project");await setQueue(h.context,[{inbox:"project",id:"12345678"}]);
  const plan=await prepareErrandAdoption({slug:"fix-it",from:"project:12345678"},h.context);if(plan.status!=="ok")throw new Error(plan.refusal.condition);
  const record=TransientIdentityRecordV3Schema.parse({version:3,kind:"errand",purpose:"errand",slug:"fix-it",claimId:"a".repeat(32),createdAt:"2026-02-01T00:00:00Z",updatedAt:"2026-02-01T00:00:00Z",intent:"Fix it",branch:"chore/fix-it",origin:"inbox",originEntry:plan.result.origin?.title,originEntrySourceDigest:null,state:"open",savedHead:null,changeRequest:null});
  if(record.kind!=="errand"||record.purpose!=="errand")throw new Error("Not ordinary");

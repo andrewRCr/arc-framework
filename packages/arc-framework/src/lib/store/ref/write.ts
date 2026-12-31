@@ -24,6 +24,7 @@ import { checkRefKey, checkRefBatchPaths } from "./path-admission.js";
 import { prepareRefPut } from "./prepare-content.js";
 import { changedRetainedBasisRefs } from "./write-retained.js";
 import { changedPlannedBirthRefs } from "./write-planned.js";
+import { checkCapturedObservations } from "./write-checks.js";
 import { checkRefWriterRules } from "./writer-admission.js";
 import { RefSyncLabelError } from "./sync-label.js";
 import { observeRefHistoryRead, recordRefHistoryRetry, type RefHistoryRetryState, type RefHistoryResolution, type RefHistoryAttempt } from "./write-retry.js";
@@ -172,16 +173,20 @@ async function attemptLockedRefBatch(context: RefBackendContext, batch: LockedRe
   const { resolved, provenance, batchId, observations, locks, history } = batch;
   const attempt: RefHistoryAttempt = { resolution, counted: false };
   const tips = await readRefTips(context, { includeHistory: true });
+  // preparing a write at an older version reads every saved version of its record, so an out-of-date batch stops here
+  const outdated = await checkCapturedObservations(context, tips, observations, batch.projectionInput);
   const changed = [...new Set([...changedOwnerLocationRefs(context, resolved, tips), ...changedArchiveBasisRefs(resolved, tips),
     ...changedPlannedBirthRefs(resolved.plannedBirthUids, resolved.tips, tips),
     ...changedRetainedBasisRefs(resolved.retained ?? [], resolved.tips, tips)])];
   if (changed.length) {
-    const destinations = await capturedRefHistoryDestinations(context, resolved, provenance, batchId);
+    // an owner that moved is resolved again even when out of date: its own refusal, such as its absence, comes first
+    const destinations = outdated ? null : await capturedRefHistoryDestinations(context, resolved, provenance, batchId);
     const refusal = destinations ? recordRefHistoryRetry(history, { status: "retry", destinations,
       observed: new Map([...destinations.keys()].map(ref => [ref, tips.get(ref) ?? null])) }, attempt, changed) : undefined;
     history.resolution = destinations ? "basis" : "uncompared";
     return refusal ? { status: "refused", refusal } : null;
   }
+  if (outdated) return { status: "refused", refusal: outdated };
   const anchor = await registryAnchorLockRefs(context, { ...resolved, tips });
   if (anchor.status === "refused") return anchor;
   if (anchor.result.some(ref => !locks.has(ref))) { history.resolution = "uncompared"; return null; }

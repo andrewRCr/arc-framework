@@ -43,7 +43,7 @@ it.each(["\n", "\r\n"].flatMap(newline => concerns.map(concern => ({ newline, ..
     expect(description).toMatchObject({ entries: [{ title: slug, fields: { Created: "2026-02-01" } }] });
     if (description.state === "refused" || description.entries.length !== 1) throw new Error("Expected one complete concern");
     const row = description.entries[0]!;
-    expect(row.fields).toEqual({ Id: row.id, Created: "2026-02-01" });
+    expect(row.fields).toEqual({ Id: row.id, Created: "2026-02-01", "Captured by": "test-user" });
     expect(renderedConcern(row.raw)).toBe(concern);
     h.context.now = () => new Date("2026-02-02T12:00:00Z");
     const returned = await prepareErrandReturn(slug, h.context);
@@ -53,7 +53,7 @@ it.each(["\n", "\r\n"].flatMap(newline => concerns.map(concern => ({ newline, ..
     const home = await listInbox({ list: "personal" }, h.context);
     expect(home).toMatchObject({ entries: [{ id: row.id, title: slug }] });
     if (home.state === "refused" || home.entries.length !== 1) throw new Error("Expected one returned concern");
-    expect(home.entries[0]?.fields).toEqual({ Id: row.id, Created: "2026-02-02" });
+    expect(home.entries[0]?.fields).toEqual(row.fields);
     expect(renderedConcern(home.entries[0]!.raw)).toBe(concern);
     expect(await listInbox({ list: slug }, h.context)).toMatchObject({ entries: [] });
   });

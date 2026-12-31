@@ -1,5 +1,5 @@
 /** shared receipt-based open-Errand holding check for start and abandon */
-import { resolveEntryList } from "./lists.js";
+import { resolveEntryList, type ResolvedEntryList } from "./lists.js";
 import { latestRoutingReceipt, type RoutingCoordinate } from "./receipts.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 import type { RecordReference } from "../store/identity.js";
@@ -19,8 +19,12 @@ export async function openErrandHolding(entryId: string, inbox: RoutingCoordinat
   if (destination === undefined || ["personal", "project"].includes(destination.list)) return { status: "ok", result: { held: null } };
   const home = await resolveEntryList(destination.list, context);
   if (home.status === "refused") return home.refusal.code === "destination-refused" ? { status: "ok", result: { held: null } } : home;
-  if (home.result.kind !== "work-item/description" || home.result.primary === null) return { status: "ok", result: { held: null } };
-  const primary = home.result.primary;
-  return { status: "ok", result: primary.placement?.kind === "completed" ? { held: null, closed: primary.reference.owner.name }
-    : { held: { slug: primary.reference.owner.name, owner: home.result.owner, reference: primary.reference } } };
+  return { status: "ok", result: errandHome(home.result) };
+}
+
+/** read whether a resolved list is an open Errand's description, an ended one's, or neither */
+export function errandHome({ kind, primary, owner }: ResolvedEntryList): EntryErrandHome {
+  if (kind !== "work-item/description" || primary === null) return { held: null };
+  return primary.placement?.kind === "completed" ? { held: null, closed: primary.reference.owner.name }
+    : { held: { slug: primary.reference.owner.name, owner, reference: primary.reference } };
 }

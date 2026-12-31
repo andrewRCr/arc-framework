@@ -16,15 +16,12 @@ function withTimingBatchId(exec: GitExec, id: TimingId): GitExec {
   const batches = new Map<string, string>();
   return (command, args, options) => {
     if (command !== "git" || args[0] !== "commit-tree") return exec(command, args, options);
-    const at = args.indexOf("-m") + 1;
-    const message = args[at];
+    const message = options?.input;
     const source = message?.match(/^Arc-Batch: (\S+)$/mu)?.[1];
     if (!message || !source) throw new Error("Expected a timing write's batch provenance");
     const batch = batches.get(source) ?? id("batch", `handoff-window:${batches.size}`);
     batches.set(source, batch);
-    const amended = [...args];
-    amended[at] = message.replaceAll(source, batch);
-    return exec(command, amended, options);
+    return exec(command, args, { ...options, input: message.replaceAll(source, batch) });
   };
 }
 

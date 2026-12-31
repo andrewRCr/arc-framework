@@ -9,11 +9,15 @@ import type { PullNotice } from "./sync.js";
 import type { RefTreeEntry } from "./ref/batch-read.js";
 import type { RefMetadata } from "./ref/metadata.js";
 
+export const objectReadChannel = channel("arc:store:object-read");
 export const decodeChannel = channel("arc:store:decode");
 export const metadataParseChannel = channel("arc:store:metadata-parse");
 export const contentParseChannel = channel("arc:store:content-parse");
 export const projectionStartChannel = channel("arc:store:projection-start");
 export const pullChannel = channel("arc:store:pull");
+
+/** objects acquired from Git in a batch, including repeated reads */
+export interface ObjectReadEvent { count: number }
 
 type Session = string | null;
 export type DecodeEvent = { session: Session } & ({ key: string } | { blobId: string; kind: KindId });
