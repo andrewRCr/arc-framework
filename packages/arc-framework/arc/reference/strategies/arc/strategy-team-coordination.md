@@ -48,6 +48,7 @@ Solo and team workflows use the same record layout. Team workflows coordinate th
 | Work status     | Stored meta and task list       | Shared through the store                    |
 | Personal inbox  | `user/<identity>/INBOX.USER.md` | One record per identity                     |
 | Project inbox   | `backlog/INBOX.PROJECT.md`      | The same list, shared by everyone           |
+| Order of work   | `backlog/DIRECTION.PROJECT.md`  | The same order, shared by everyone          |
 | Branching       | Work branch at activation       | Same lifecycle across parallel design units |
 
 Atomic tasks as a concept (task list sections for off-plan work) are Core and always available.
@@ -201,6 +202,20 @@ persists until exact teardown or `arc locus release`.
 The mechanics of running units concurrently, including rebase cadence, append-only discipline, merge ordering,
 and worktree operations, live in [Concurrent Work][concurrent-work].
 
+### The Project's Order
+
+The project's direction document holds one order of work for everyone, with the reason for each place. See
+[Planning Module][planning-module] § Direction for what it holds.
+
+- **Anyone who can push ARC's state can change it,** as with the project inbox. ARC checks no role, names no owner of an
+  entry and records no approval. Agree among yourselves who settles the order.
+- **An unwanted change is put right afterwards.** `arc direction history` shows what changed, when and by whom, and
+  `arc entry removals` shows why an entry left.
+- **Two people can change it at once.** ARC merges both changes. When they changed the order in different ways, it reads
+  `unconfirmed` until somebody reads it and runs `arc direction confirm`.
+- **A person's own direction is theirs alone to change,** and ARC shows it to nobody else. It is published with their
+  other personal records, and whoever can read the place it is published to can read it.
+
 ### Planning Dependencies Across Design Units
 
 A design unit can depend on decisions, scope, or task structure in a sibling's evolving plan. Discuss the dependency
@@ -263,6 +278,7 @@ audience. These distinct assignment scopes do not require real-time synchronizat
 
 [work-org]: strategy-work-organization.md
 [concurrent-work]: strategy-concurrent-work.md
+[planning-module]: strategy-planning-module.md
 [dev-methodology]: ../../../system/rules/DEV-RULES.ARC.md
 [interlock-release-wrappers]: strategy-interlock-release-wrappers.md
 [process-task-loop]: ../../../system/workflows/arc/process-task-loop.md

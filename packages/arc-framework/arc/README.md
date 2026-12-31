@@ -20,7 +20,9 @@ full installation and setup walkthrough.
 │   └── in-flight/             # Other active work items selected by this checkout's in-flight view or pins
 │       ├── design-units/<slug>/ # Design units, grouped apart from Errands
 │       └── errands/<slug>/    # Errands
-├── backlog/                   # Future work, present once a stub or the project inbox exists
+├── backlog/                   # Future work, present once a stub, the project inbox or the project's order exists
+│   ├── DIRECTION.PROJECT.md   # The project's order of work, with the reason for each place
+│   ├── INBOX.PROJECT.md       # Decided Errand-shaped work that waits for someone to start it
 │   ├── provisional/<slug>/    # Captured design-unit stubs, not yet committed-to
 │   └── planned/[<cohort>/]<slug>/ # Committed-to design units, optionally grouped by cohort
 ├── completed/                 # Completed work by quarter, present once something is archived

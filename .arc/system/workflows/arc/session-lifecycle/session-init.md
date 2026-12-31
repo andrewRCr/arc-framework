@@ -66,7 +66,11 @@ fragment. An agenda ending at an `exec` or an immediate offer emits no orientati
   retain its report and continue at the next step, without emitting orientation yet. At a final workflow fragment,
   emit buffered orientation before entering it; that workflow now owns the session. Report what its entry actually
   establishes, never a premature success.
-- **`render`:** Buffer its `text` verbatim as a conditional top-level orientation section, at the step's place.
+- **`render`:** Buffer its `text` verbatim as a conditional top-level orientation section, at the step's place. Two
+  surfaces say what the project's order and the person's own hold, and only inform: `direction`, the entry that the
+  session's design unit serves or that none does, and `direction-first`, up to three design units that stand first and
+  have not started. When `direction` names `arc route --to project-direction`, offer to add the entry, with a place and
+  a reason, and add it only on the person's answer.
 - **`note`:** Buffer its `text` verbatim as an advisory line, at the step's place.
 - **`gate`:** Emit orientation, then follow the gate rule below.
 

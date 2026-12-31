@@ -22,6 +22,7 @@ user/
 └── andrew/                      # Your personal workspace
     ├── WORKING-MEMORY.md        # Context that spans design units, reviewed at each handoff
     ├── INBOX.USER.md            # Personal task capture, read with `arc inbox personal`
+    ├── DIRECTION.USER.md        # Your own order of work, once you write one, read with `arc direction --personal`
     └── scratch/                 # Your own files
 ```
 
@@ -29,11 +30,11 @@ The checkout layout is the same for solo and team projects. Add team members wit
 
 ## What Lives Where
 
-| Location           | Contains                                            | Ownership                         |
-| ------------------ | --------------------------------------------------- | --------------------------------- |
-| `active/`          | Task lists, PRDs, meta files, design-unit artifacts | Project-level — shared, projected |
-| `backlog/`         | Backlog stubs and drafts                            | Project-level — shared, projected |
-| `user/{identity}/` | Working memory, personal captures, `scratch/` files | Personal — one developer          |
+| Location           | Contains                                                            | Ownership                         |
+| ------------------ | ------------------------------------------------------------------- | --------------------------------- |
+| `active/`          | Task lists, PRDs, meta files, design-unit artifacts                 | Project-level — shared, projected |
+| `backlog/`         | Backlog stubs and drafts, the project inbox and the project's order | Project-level — shared, projected |
+| `user/{identity}/` | Working memory, personal captures, your own order, `scratch/` files | Personal — one developer          |
 
 **Why the separation:** each developer writes only their own personal records, so personal content never conflicts
 between developers. Project-level planning records stay in their shared locations where the whole team can see them.
@@ -45,10 +46,11 @@ between developers. Project-level planning records stay in their shared location
 
 ARC manages these personal records during session lifecycle operations; everything you put in `scratch/` is freeform.
 
-| Record              | Read at                     | Purpose                                                           |
-| ------------------- | --------------------------- | ----------------------------------------------------------------- |
-| `WORKING-MEMORY.md` | session-init                | Constraints that span design units, each with its removal trigger |
-| Personal inbox      | `arc inbox personal`, drain | Deferred personal captures, drained by `arc-housekeep`            |
+| Record              | Read at                                  | Purpose                                                           |
+| ------------------- | ---------------------------------------- | ----------------------------------------------------------------- |
+| `WORKING-MEMORY.md` | session-init                             | Constraints that span design units, each with its removal trigger |
+| Personal inbox      | `arc inbox personal`, drain              | Deferred personal captures, drained by `arc-housekeep`            |
+| Your own direction  | session-init, `arc direction --personal` | What you want, in order, with the reason for each place           |
 
 Contributor session entry can also read a local `user/{identity}/active/meta-{name}.md`. Design-unit handoff
 requires a held store record, so a contributor with only local planning files follows the

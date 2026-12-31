@@ -25,7 +25,7 @@ the questions below help you think through what matters before filling it in.
 ### Step 1: Define PROJECT-PRD
 
 Your project's problem statement, scope, and guiding principles — the "what" and "why" that
-guide all other decisions. This is the canonical source for project direction; subsequent
+guide all other decisions. This is the canonical source for what the project is and why; subsequent
 documents distill from it.
 
 **Template**: [PROJECT-PRD.md][project-prd] → goes in `reference/`
@@ -144,9 +144,10 @@ rules, and any project-specific protocols.
 
 ### Step 6: Plan Backlog
 
-Your execution strategy — what gets built in what order, and why. Backlog source artifacts capture sequencing
-decisions and dependency chains so you can plan work deliberately rather than reactively. `arc status --project`
-renders the project's live status from them.
+Your execution strategy — what gets built in what order, and why. Backlog stubs hold the work and its dependency chains,
+and the project's direction document holds the order, each place with its reason. Add its first entry with
+`arc route --to project-direction`, whose `--template` prints the shape. `arc status --project` opens with that order
+and renders the project's live status below it.
 
 **Think through**:
 
@@ -188,6 +189,8 @@ local file.
 <!-- arc:if pm.mode == arc-in-git -->
 - **Backlog stubs** — when a design unit's priority, commitment, or dependencies change. Stale backlog metadata
   misguides discovery of the next design unit; `arc status --project` renders it live.
+- **Project direction** — when what the project wants first changes, or the reason for it. Discovery of the next design
+  unit starts from that order.
 <!-- arc:endif -->
 
 TECHNICAL-OVERVIEW evolves naturally alongside the code — update it when architectural

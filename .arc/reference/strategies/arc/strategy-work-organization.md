@@ -814,6 +814,10 @@ ROADMAP is the project **readiness and dependency view** rendered by `arc status
 available planned work, and blocked work with its prerequisites. Tier membership expresses readiness. Priority
 orders attention within a tier, and `Owner` shows assignment.
 
+Above the tiers, `arc status --project` opens with the **Direction block**: the project's order, from its direction
+document, with the reason for each place and where the named design units stand. The tiers say what can start, and the
+order says what the project wants first. See [Planning Module][planning-module] § Direction.
+
 ### Source of truth
 
 The project view reads the stored design-unit metas and lifecycle placement. It takes each canonical name from the

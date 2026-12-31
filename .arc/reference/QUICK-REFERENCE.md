@@ -454,10 +454,36 @@ arc entry split <id> --in <list> --expected-version <version> --file <file|-> [-
 arc entry remove <id> --from <list> --expected-version <version> --as <kind> --reason <text> [--kept <list>:<id> --kept-version <version>] [--json]
 arc entry remove --file <file|-> [--json]
 
-# Past removals — find why entries were removed, by ID or since a date, in the project inbox, design-unit lists, and
-# your personal inbox
+# Past removals — find why entries were removed, by ID or since a date, in the project inbox, the direction documents,
+# design-unit lists, and your personal inbox
 arc entry removals <id>... [--json]
 arc entry removals --since <YYYY-MM-DD> [--json]
+
+# The order of work — the project's, or your own with --personal: each outcome with its entries, the reason for each
+# place, where the design units they name stand, what is wrong, and the ID and version that a change takes. --json also
+# says whether a person should confirm the order again. The project view opens with the project's order
+arc status --project [--json]
+arc direction [--personal] [--json]
+# Say what a name on a Work line is or was, and the edit that repairs it in the order when the records give exactly one
+# answer
+arc direction check <name> [--personal] [--json]
+# Take out each entry whose named design units have all shipped, in the project's order and in your own
+arc direction tidy [--json]
+# Record today as the day that a person stood behind the order, at the version of the document that they were shown
+arc direction confirm --expected-version <version> [--personal] [--json]
+# Show what changed, when and by whom, in the whole order or in one item, also one that has left
+arc direction history [<id>] [--personal] [--json]
+# Add an entry or an outcome from stdin, or print the shape of both. <direction> is project-direction or
+# personal-direction, here and below. With no place, an entry goes to the end of the last list, which is also --under
+# none, and an outcome after the last one
+arc route --to <direction> [--before <id> | --after <id> | --under <outcome>]
+arc route --to <direction> --template
+# Change an item's fields or its text, or move it. In a --file request the changes are work, why, by, doneWhen, clear,
+# text, and one of before, after and under
+arc entry edit <id> --in <direction> --expected-version <version> [--work <names>] [--why <text>] [--by <date>] \
+  [--done-when <text>] [--clear <field>]... [--text <file|->] [--before <id> | --after <id> | --under <outcome>] [--json]
+# Remove an item as arc entry remove does elsewhere. The entries of an outcome go to the end of the last list
+arc entry remove <id> --from <direction> --expected-version <version> --as <kind> --reason <text> [--json]
 
 # Errand lifecycle — no meta; `open` exactly resumes an existing eligible identity
 # Compile the launch for an inbox entry at the version shown in its picker

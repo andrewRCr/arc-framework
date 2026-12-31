@@ -10,11 +10,11 @@ its designated remote. Code and project documentation follow the repository's br
 
 The store is the authority for work-item state. It keeps design units and, under full protection, Errands, including
 their lifecycle placement, metas, task lists, drafts, specs, notes, companion documents, and inbound entries. Under
-partial protection an Errand has no stored record; its checkout's marker holds it. It also keeps cohorts and the
-project inbox, review records and evidence, the project registry and lineage, and personal records and claims.
-Personal records include the personal inbox, working memory, and personal documents. Some records, such as review
-evidence and claims, are maintained by ARC verbs and have no editable file. Status and archive listings are derived
-from records.
+partial protection an Errand has no stored record; its checkout's marker holds it. It also keeps cohorts, the project
+inbox and the project's direction, review records and evidence, the project registry and lineage, and personal records
+and claims. Personal records include the personal inbox, working memory, the person's own direction, and personal
+documents. Some records, such as review evidence and claims, are maintained by ARC verbs and have no editable file.
+Status and archive listings are derived from records.
 
 The code repository tracks project machinery, including framework files, project configuration, and the project's own
 reference documents. A design unit's design can also have one tracked review copy, which the
@@ -38,11 +38,13 @@ between branch commits and saved state.
 
 ## Where the Store Lives
 
-The default shared layout uses the code repository's `refs/arc/*` namespace. Work items and cohorts have their own
-refs under `refs/arc/work/` and `refs/arc/cohort/`, keyed by stable identity. Review records sit within the work item's
-ref, and lineage sits within the project registry. The project inbox and registry have separate refs under
-`refs/arc/project/`. Personal records and claims have separate refs under `refs/arc/user/<identity>/`. The archive
-uses quarter refs under `refs/arc/archive/` and retains ended item and cohort history under `refs/arc/history/`.
+The default shared layout uses the code repository's `refs/arc/*` namespace. Work items and cohorts have their own refs
+under `refs/arc/work/` and `refs/arc/cohort/`, keyed by stable identity. Review records sit within the work item's ref,
+and lineage sits within the project registry. The project inbox and registry have separate refs under
+`refs/arc/project/`. Personal records and claims have separate refs under `refs/arc/user/<identity>/`. Each direction
+document has a ref of its own there: `refs/arc/project/direction` for the project's, and
+`refs/arc/user/<identity>/direction` for a person's. The archive uses quarter refs under `refs/arc/archive/` and retains
+ended item and cohort history under `refs/arc/history/`.
 
 This keeps planning and operational changes out of branch history. Anyone who can read the repository can fetch
 the state refs published there, including published personal records. Identity scope governs ARC's use of those
@@ -88,19 +90,20 @@ account for edits made elsewhere. Leave the generated base stamp and notices in 
   unit's exact cohort, and `all` selects every other active item. `mine` and `cohort` leave out paused items. Add
   individual slugs, paused or not, with one `arc.inflightPin` entry per item.
 - **Backlog.** A design unit's folder is under `.arc/backlog/planned/` or `.arc/backlog/provisional/`, following any
-  cohort path in its placement. Live cohort documents are under the planned backlog, and the project inbox is
-  `.arc/backlog/INBOX.PROJECT.md`.
+  cohort path in its placement. Live cohort documents are under the planned backlog, the project inbox is
+  `.arc/backlog/INBOX.PROJECT.md`, and the project's direction is `.arc/backlog/DIRECTION.PROJECT.md`.
 - **Archive.** Completed design units are under `.arc/completed/<quarter>/<sequence>_<slug>/`. Cohort closeouts and
   archived Errand descriptions also appear under their quarter.
-- **Personal files.** The current identity's projected personal documents, including its inbox and working memory,
-  live under `.arc/user/<identity>/`.
+- **Personal files.** The current identity's projected personal documents, including its inbox, working memory and own
+  direction (`DIRECTION.USER.md`), live under `.arc/user/<identity>/`.
 
 The work item, identity, and checkout determine edit rights. For active design units, the owner edits the meta and task
-list from the checkout that claims the unit. The owner can edit the unit's prose from another checkout that projects
-it. Planning work in the backlog can be edited by other identities. Inbound entries remain owner-editable. The
-project inbox and cohort documents are shared editing surfaces. Personal files are editable by their identity, and
-an Errand's description and inbound entries are editable by its owner wherever those files project. Managed fields
-and lifecycle transitions still follow their owning verbs. ARC rechecks rights when accepting a file's edits.
+list from the checkout that claims the unit. The owner can edit the unit's prose from another checkout that projects it.
+Planning work in the backlog can be edited by other identities. Inbound entries remain owner-editable. The project
+inbox, the project's direction and cohort documents are shared editing surfaces. Personal files are editable by their
+identity, and an Errand's description and inbound entries are editable by its owner wherever those files project.
+Managed fields and lifecycle transitions still follow their owning verbs. ARC rechecks rights when accepting a file's
+edits.
 
 Archive files are read-only when laid. A design-unit owner can correct its archived records. Use `arc edit <path>`
 to open one authorized file for correction in place. `arc save` returns the file to read-only once ARC has accepted
@@ -117,8 +120,9 @@ checkouts or after a layout or view change.
 
 An ARC command that runs projection work takes in pending edits at startup, before the verb runs. This applies to
 inspection verbs too. ARC checks the edit against its saved base, its current record, and the write rules. Accepted
-edits become local store writes and can refresh sibling worktrees. ARC reports pending or refused edits with their
-paths and remedies. The verb can still succeed while a particular file remains unsettled.
+edits become local store writes and can refresh sibling worktrees. A direction document's file is the exception: each
+worktree refreshes its own at its next ARC command. ARC reports pending or refused edits with their paths and remedies.
+The verb can still succeed while a particular file remains unsettled.
 
 Use `arc save` when the intent is to persist pending edits, including archive corrections, and before cleaning or
 leaving a checkout. Check the per-file diagnostics and the Projection section of `arc status` before counting on
@@ -132,8 +136,8 @@ sources refresh their own views. ARC checks the publication basis again before p
 the branch synchronization leg, whose policy and result are independent. A branch push can run even when state
 publication is blocked. [Session Handoff][session-handoff] governs when the workflow invokes sync.
 
-ARC publishes a person's own records, claims among them, once that person has answered for this clone. An interactive
-`arc sync` that has such changes to publish shows the address and asks:
+ARC publishes a person's own records, their claims and their own direction among them, once that person has answered for
+this clone. An interactive `arc sync` that has such changes to publish shows the address and asks:
 
 - `publish` covers that address. A changed push address needs a new answer.
 - `keep` holds the changes in this clone, whatever the address.
@@ -153,12 +157,13 @@ as a choice to settle before publication proceeds.
 
 ## Conflicts and Resolution
 
-ARC compares the edit with the record version that was projected and the version currently stored. Independent
-changes can merge automatically where the record's rules allow it. A clash that cannot be accepted can leave
-labelled markers with both versions in the checkout file while the edit stays pending. ARC also draws markers for
-retained text conflicts when it can place both sides safely. Whole-record conflicts and retained conflicts without
-a safe marker location show the stored content with a notice and a conflict identifier. When ARC must preserve a
-file it cannot redraw, it reports any conflict it could not show.
+ARC compares the edit with the record version that was projected and the version currently stored. Independent changes
+can merge automatically where the record's rules allow it. A direction document's order merges too, and reads
+`unconfirmed` when the copies changed it in different ways, until a person confirms it. A clash that cannot be accepted
+can leave labelled markers with both versions in the checkout file while the edit stays pending. ARC also draws markers
+for retained text conflicts when it can place both sides safely. Whole-record conflicts and retained conflicts without a
+safe marker location show the stored content with a notice and a conflict identifier. When ARC must preserve a file it
+cannot redraw, it reports any conflict it could not show.
 
 Write-back refuses an unresolved checkout clash or a partial edit inside standing markers. An intact set of
 stored-conflict markers can remain visible while ARC accepts unrelated valid edits. When malformed markers can be

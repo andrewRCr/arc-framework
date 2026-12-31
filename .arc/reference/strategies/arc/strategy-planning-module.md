@@ -14,6 +14,7 @@ how the store, the checkout, and synchronization fit together.
 
 - [What It Installs](#what-it-installs) — capture surfaces and directory shape
 - [Inbox Family](#inbox-family) — per-inbox orientation: purpose, lifecycle, write discipline
+- [Direction](#direction) — the project's order of work and a person's own, each place with its reason
 - [How Work Flows Through](#how-work-flows-through) — routing by intent, ownership, and character
 - [Shared-Inbox Write Discipline](#shared-inbox-write-discipline) — routing, removal, and visibility
 - [State-Dir Promotion](#state-dir-promotion) — `provisional/` → `planned/` commitment semantics
@@ -26,15 +27,18 @@ how the store, the checkout, and synchronization fit together.
 ## What It Installs
 
 ARC seeds `INBOX.USER.md` and `WORKING-MEMORY.md` for a resolved identity during setup in every PM mode. The project
-inbox holds decided Errand-shaped work in every mode except `external`. The planning module adds backlog stubs, and the
-conventions for their tiers, for work with a durable home. Paths below are relative to `.arc/`.
+inbox holds decided Errand-shaped work in every mode except `external`. A direction document holds an order of work, in
+every mode, once its first item is written. The planning module adds backlog stubs, and the conventions for their tiers,
+for work with a durable home. Paths below are relative to `.arc/`.
 
-| Surface          | Path or command                         | Scope    | Use                              |
-| ---------------- | --------------------------------------- | -------- | -------------------------------- |
-| Personal inbox   | `user/<identity>/INBOX.USER.md`         | Personal | Live capture, not decided yet    |
-| Project inbox    | `backlog/INBOX.PROJECT.md`              | Project  | Decided Errand-shaped work       |
-| Design-unit stub | `backlog/{planned,provisional}/<slug>/` | Project  | Meta and any planning companions |
-| ROADMAP          | `arc status --project`                  | Project  | Readiness and sequencing         |
+| Surface            | Path or command                         | Scope    | Use                                   |
+| ------------------ | --------------------------------------- | -------- | ------------------------------------- |
+| Personal inbox     | `user/<identity>/INBOX.USER.md`         | Personal | Live capture, not decided yet         |
+| Project inbox      | `backlog/INBOX.PROJECT.md`              | Project  | Decided Errand-shaped work            |
+| Project direction  | `backlog/DIRECTION.PROJECT.md`          | Project  | The project's order, with its reasons |
+| Personal direction | `user/<identity>/DIRECTION.USER.md`     | Personal | One person's own order                |
+| Design-unit stub   | `backlog/{planned,provisional}/<slug>/` | Project  | Meta and any planning companions      |
+| ROADMAP            | `arc status --project`                  | Project  | Readiness, below the project's order  |
 
 ARC projects each stored stub with its meta and any other records it holds. ROADMAP renders from stored design-unit
 metas, lifecycle placement, and dependency evidence on request. See [Work Organization][work-org] § ROADMAP
@@ -87,6 +91,72 @@ routing discipline.
 
 ---
 
+## Direction
+
+A **direction document** says what is wanted, in order, with the reason for each place. The project's order of work
+lives in the project's document. Each person can keep an order of their own beside it, in theirs. Neither document
+exists until its first item is written.
+
+```markdown
+## Ready for outside eyes by the end of February
+
+- _Id:_ `4f0c2a91`
+- _Why here:_ The working deadline: it orders everything until then.
+- _By:_ `2027-02-28`
+- _Done when:_ the docs are current and CI on `main` is green
+
+### A shared project inbox, in use
+
+- _Id:_ `b81d7e30`
+- _Work:_ `shared-inbox`
+- _Why here:_ Captures worth doing sit where everyone can see them.
+
+## No outcome
+
+### Tidy the command help
+
+- _Id:_ `09ac51fe`
+- _Why here:_ Small, and it keeps coming up.
+```
+
+- **An outcome** is a second-level heading that groups entries toward one goal. It can have a date (`_By:_`) and what
+  shows that it is reached (`_Done when:_`).
+- **An entry** is a third-level heading for one piece of wanted work, under the outcome it serves. `_Work:_` names the
+  design units that deliver it. One that serves no outcome stands under the fixed last heading, `## No outcome`, or
+  above the first outcome.
+- **The order of the text is the order of the work,** and `_Why here:_` gives the reason for a place. Only a title is
+  required. ARC stamps each `_Id:_`.
+
+**Write no state there.** Each time ARC shows an order, it works out where every named design unit stands, whether an
+entry is Now, Next or Later, and what is wrong with the document. An entry is Now while one of its units runs, Next
+while another entry of its outcome is Now, and otherwise Later. ARC ranks nothing and chooses nothing: people keep the
+order, and a session proposes from it.
+
+**Read it.** `arc status --project` opens with the project's order, up to ten entries of each outcome. `arc direction`
+prints all of it, with each item's ID and version, and `arc direction --personal` prints your own.
+`arc direction history` shows what changed, when and by whom.
+
+**Change it** in its file and save, or by command: `arc route --to project-direction` adds an item, `arc entry edit`
+changes or moves one, and `arc entry remove` takes one out with a reason. In these commands `personal-direction` names
+your own document.
+
+**ARC changes it in three cases.** When a design unit ships, each entry whose named units have all shipped leaves. When
+a unit is renamed, its entries take the new name. When a unit is split, its entries take the units that hold its work
+now. Each of these changes the project's document and that of the person who acted, and its result says when it could
+not.
+
+**A person confirms the order.** `_Order confirmed:_` holds the day that somebody last stood behind the whole of it.
+Saving the file with an item added, moved or removed sets it, and so does `arc direction confirm`. A command that
+changes one item leaves it alone. When two copies changed the order in different ways, the merge keeps every item and
+marks the order `unconfirmed`. [Housekeeping][drain-inbox] asks about an order that is unconfirmed, has no date, or was
+confirmed 30 days ago or more. It also repairs names, clears what has shipped, and asks once about whatever else is
+wrong.
+
+A concern that nobody has decided about belongs in an inbox. A person's order of Errands is their Errand queue. Work
+held back by choice is paused, or stands where its reason says why.
+
+---
+
 ## How Work Flows Through
 
 Route by urgency and ownership. Apply the anti-rider test to work within the current change. In-scope multi-step work
@@ -126,7 +196,7 @@ to the store's merge rules and write checks.
 
 A backlog stub's stored placement has one of two commitment tiers:
 
-- `backlog/planned/<slug>/` projects a committed design unit for sequencing on ROADMAP.
+- `backlog/planned/<slug>/` projects a committed design unit, in ROADMAP's planned-work list.
 - `backlog/provisional/<slug>/` projects an idea awaiting commitment, outside ROADMAP's planned-work list.
 
 Commitment expresses a maintainer's decision to sequence the work. A developed draft can remain provisional, and a
@@ -184,10 +254,10 @@ project-specific tooling.
 ## Relationship to Core ARC
 
 Core ARC provides design-unit records, Errands, and the project status view in every PM mode. A resolved identity also
-has a personal inbox and working memory. The design-unit workflow uses the same store for planning and execution. A
-spawned start plans detached at base, an in-place start on the checkout's current HEAD. Activation creates the work
-branch from a detached or base checkout and adopts any other branch an in-place start kept. The design unit projects
-into the active layout for its checkout.
+has a personal inbox and working memory. The project and each person can keep a direction document. The design-unit
+workflow uses the same store for planning and execution. A spawned start plans detached at base, an in-place start on
+the checkout's current HEAD. Activation creates the work branch from a detached or base checkout and adopts any other
+branch an in-place start kept. The design unit projects into the active layout for its checkout.
 
 The project inbox serves every mode except `external`, where the tracker takes its role. With `pm.mode: arc-in-git`, the
 planning module adds conventions for the backlog tiers and the roadmap. In `none` or `external` mode, spec-worthy work

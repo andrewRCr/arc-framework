@@ -14,7 +14,7 @@
   "files": {
     "README.md": {
       "classification": "Framework",
-      "pristine_hash": "4475550b23cdf8afc4229b6ead3ba0f408ba2c69dc245acd38b57036aeb2414b"
+      "pristine_hash": "b00dd41ae559cb1808ee161c1b223816b7776030e25f43ee7c71784ee0f8c911"
     },
     "reference/PROJECT-PRD.md": {
       "classification": "Scaffolded",
@@ -62,7 +62,7 @@
     },
     "reference/strategies/arc/strategy-concurrent-work.md": {
       "classification": "Framework",
-      "pristine_hash": "841ba1472a2f52105536028c26b5202f7aae86a7916943c0159150d35621a5cd"
+      "pristine_hash": "7296f011954b624c408504a892c511c20bbf5228783fb698521cc30540f4782b"
     },
     "reference/strategies/arc/strategy-configurability-architecture.md": {
       "classification": "Framework",
@@ -70,7 +70,7 @@
     },
     "reference/strategies/arc/strategy-file-classification.md": {
       "classification": "Framework",
-      "pristine_hash": "58ef52ce84ae842aca16026288290fce3f4c98a2dbb42a7d605836cfba7657c5"
+      "pristine_hash": "44dbf2f1a214dcd9837194e318ccf35d168e65defc1dd72a05976b2218be09c1"
     },
     "reference/strategies/arc/strategy-integration.md": {
       "classification": "Framework",
@@ -82,7 +82,7 @@
     },
     "reference/strategies/arc/strategy-planning-module.md": {
       "classification": "Framework",
-      "pristine_hash": "787b5310e19b46a3a12ccd9bf888e6c889ef1580eebd854f55b08fdec451eadd"
+      "pristine_hash": "5cdbc4365da6136c8ba16d03fdcb2254840c25b8ef72decd69394c58ae35c112"
     },
     "reference/strategies/arc/strategy-quality-gates.md": {
       "classification": "Framework",
@@ -94,7 +94,7 @@
     },
     "reference/strategies/arc/strategy-state-storage.md": {
       "classification": "Framework",
-      "pristine_hash": "fedd83617a2b293f19cca6d4f09bc3670e9914765a8030cfdef03471e1782ac2"
+      "pristine_hash": "3a4fe24a8377339ee28bf87bffcff3c0ef27470f07fdb70934e4ee569c8f046f"
     },
     "reference/strategies/arc/strategy-task-list-formatting.md": {
       "classification": "Framework",
@@ -102,11 +102,11 @@
     },
     "reference/strategies/arc/strategy-team-coordination.md": {
       "classification": "Framework",
-      "pristine_hash": "444f6750e3e1a7db96e35ffe961d304eae26a71b26cfdd1db93f7dc473d54f82"
+      "pristine_hash": "c85ebd663870d41c32cd0ae26730e9f7bbe28f9cfd224538497a9f9af68804a6"
     },
     "reference/strategies/arc/strategy-work-organization.md": {
       "classification": "Framework",
-      "pristine_hash": "cb1ab8ab5699cb2d4d0ffa8a4e3a431f1c08c83e1962ad9827ffa50cc20f23ca"
+      "pristine_hash": "20dbfe60de6f5d40db39dcea830afb566f5d8a92f0e79b588a643e6c71f439e9"
     },
     "reference/strategies/arc/strategy-work-planning.md": {
       "classification": "Framework",
@@ -402,7 +402,7 @@
     },
     "system/methods/discover-next-work.md": {
       "classification": "Configurable",
-      "pristine_hash": "240b6a93f5716d13a1cf45af16d9fc9a7e9bed2989e4e095e807aacd3e90b7ed"
+      "pristine_hash": "fb01f42b39ced8954730ac2f3c9dbb8393c91525e12a718f1ae9ecee2e2f20ff"
     },
     "system/methods/disposition-report.md": {
       "classification": "Configurable",
@@ -518,7 +518,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/decompose-design-unit.md": {
       "classification": "Framework",
-      "pristine_hash": "54657e2fb331103fd5f9802c25641f117854b4daef770513aa212bde0942a206"
+      "pristine_hash": "3fd978ac0abf7aed6d83442f51fbe4835873deef9b89f12725236d7d75e303ce"
     },
     "system/workflows/arc/design-unit-lifecycle/in-flight-scope-check.md": {
       "classification": "Framework",
@@ -558,7 +558,7 @@
     },
     "system/workflows/arc/draft-design.md": {
       "classification": "Framework",
-      "pristine_hash": "5099a38349a1570302fad1027afc587dea82be4dbb385089e73b94b8f7c0c9ed"
+      "pristine_hash": "0c532dd22187060ed8424f93c42eeaf4a707403f074739e0accb2a2b06a20406"
     },
     "system/workflows/arc/generate-tasks.md": {
       "classification": "Framework",
@@ -570,7 +570,7 @@
     },
     "system/workflows/arc/initial-setup/02_define-project.md": {
       "classification": "Framework",
-      "pristine_hash": "a6162caafaa6877c8b36d9f041330b93411a80787fa285de852659cd5a46bd29"
+      "pristine_hash": "5eaaf35c642e7a448778dfc491e05c276a643a852aed9a6ae64ba311fe2548a7"
     },
     "system/workflows/arc/process-task-loop.md": {
       "classification": "Framework",
@@ -582,7 +582,7 @@
     },
     "system/workflows/arc/session-lifecycle/session-init.md": {
       "classification": "Framework",
-      "pristine_hash": "dca18bb7c7145e8f72c8ecc92a539e7144ea0d8d749a9ed9754fdb0e7d540a03"
+      "pristine_hash": "b4ff2dcaa752490a9900e4a7c680281ba8599980e4afa9860fa790486071c3e6"
     },
     "system/workflows/arc/session-lifecycle/session-loop.md": {
       "classification": "Framework",
@@ -646,7 +646,7 @@
     },
     "user/README.md": {
       "classification": "Framework",
-      "pristine_hash": "c185fe2defb6187e5020464f1748684152e29f342b4ebf1b611d1923efdfb993"
+      "pristine_hash": "e9a26ffb1857ca4d2cb3473e23a302e0c57e85be221c1e9957654d94f88f0392"
     }
   }
 }

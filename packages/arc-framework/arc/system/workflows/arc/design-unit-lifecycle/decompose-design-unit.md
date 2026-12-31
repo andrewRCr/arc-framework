@@ -184,7 +184,8 @@ Branch on the result's `kind`:
   step 6, then check readiness in step 7.
 - **`preview`** writes nothing. It reports the terminal batch with its `applyAuthority`, the `lineage` record and
   `removals` for retirement or each thinned artifact's `retainedContent` for extraction (`null` where the file goes),
-  and each record in `writes`. Continue to the review and approval below.
+  and each record in `writes`. `direction`, when it is there, says what the landing changes in the project's direction
+  document and in your own; `document` names which. Continue to the review and approval below.
 
 The origin's current state must be eligible for the selected shape. A move from `Planning` to `Active` remains eligible
 for extraction. Follow the CLI's reported remedy for an ineligible state. If scanned source units or dependency edges
@@ -206,8 +207,11 @@ preview again.
 > `workflow-interlock`: Stop after the preview. Surface the distributed authority, dependency effects, topology, the
 > preview's lineage record and removals or retained content, and the increment result. Beside what the cut transfers,
 > list every source unit the cut drops from the preview's `drops`, naming each by its `sourceLocator` with its recorded
-> `reason`, as the stored map the preview's authority binds records them. Await approval before proceeding to the
-> terminal batch.
+> `reason`, as the stored map the preview's authority binds records them. Beside what is approved, show the preview's
+> `direction` as information: for each document, each entry's title with its `Work` before and after, what is not added
+> and why, and each problem with its remedy. Entries of `personal-direction`, and any line or token that points to one,
+> belong to that person. Show them to that person. Unless they ask, don't copy them into a shared record, a commit, a
+> pull request or a message to anyone else. Await approval before proceeding to the terminal batch.
 
 This is the sole semantic distribution approval, and it authorizes the terminal batch. Use the preview's values
 verbatim and never re-derive them from records.
@@ -269,12 +273,12 @@ Reuse completed reviews for unchanged content. If review leads to edits, check a
 
 The terminal batch is the landing: no commit, push, pull request, or merge follows.
 
-- **`applied`** reports the `members` and any `notices`. A retirement removes the checkout holding a started origin, or
-  releases it where the origin was started in place; a `continuation` names a cleanup step that did not complete, which
-  can itself remove or release the checkout this session runs in. Before running its `argv`, and whenever the retirement
-  removed the checkout this session ran in or left it without its projection, move to a surviving checkout of the same
-  repository with a live projection, such as the primary checkout, and run the continuation and every later step from
-  there.
+- **`applied`** reports the `members` and any `notices`. Pass each notice on: one about a direction document names the
+  edit to make there by hand. A retirement removes the checkout holding a started origin, or releases it where the
+  origin was started in place; a `continuation` names a cleanup step that did not complete, which can itself remove or
+  release the checkout this session runs in. Before running its `argv`, and whenever the retirement removed the checkout
+  this session ran in or left it without its projection, move to a surviving checkout of the same repository with a live
+  projection, such as the primary checkout, and run the continuation and every later step from there.
 - **`landed`** reports a cut that had already landed, with its members, as a replayed apply does once the first one
   landed. For a retirement of a started origin, leave any unfinished cleanup to session start, as step 5's `landed`
   result does. Continue with any outstanding work below.

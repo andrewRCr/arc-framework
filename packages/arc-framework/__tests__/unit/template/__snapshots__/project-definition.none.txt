@@ -25,7 +25,7 @@ the questions below help you think through what matters before filling it in.
 ### Step 1: Define PROJECT-PRD
 
 Your project's problem statement, scope, and guiding principles — the "what" and "why" that
-guide all other decisions. This is the canonical source for project direction; subsequent
+guide all other decisions. This is the canonical source for what the project is and why; subsequent
 documents distill from it.
 
 **Template**: [PROJECT-PRD.md][project-prd] → goes in `reference/`

@@ -147,9 +147,9 @@ usual.
 1. **Start.** If a `draft-*` already exists (a prior idea or session), read it as the continuity artifact — do
    not rediscover from scratch. Otherwise start from the problem framing.
 2. **Gather context** as the design needs it; note relevance and skip what doesn't apply: project direction (where this
-   fits in the live project status view and backlog source artifacts); related prior work (active and archived design
-   units touching this area — decisions made, what was deferred); captured ideas (backlog or inbox entries, other
-   drafts), where an entry the draft takes in moves to the design unit's list first, by
+   fits in the project's order, which opens `arc status --project`, and among the units below it); related prior work
+   (active and archived design units touching this area — decisions made, what was deferred); captured ideas (backlog or
+   inbox entries, other drafts), where an entry the draft takes in moves to the design unit's list first, by
    [route-discovered-work][route-discovered-work]'s folding order; design context (ADRs and project strategies that
    constrain the approach); codebase state (modules and patterns the work would touch).
 3. **Facilitate.** Surface ambiguity, assumptions, alternatives, risks, and scope boundaries — and follow the
