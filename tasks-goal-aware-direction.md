@@ -163,28 +163,28 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
         - A listing at a token is refused as a read is. A listing of the document as it stands carries no token, because
           it could not be read at one again.
 
-### `[ ]` **2.3 Lay the document in each checkout by its own build — D3.3**
+### `[x]` **2.3 Lay the document in each checkout by its own build — D3.3**
 
 - _Goal:_ Each checkout's file is right by the end of its own next command, however the document changed, and no other
   checkout writes it.
 
-    - `[ ]` **2.3.a The tips beside the token**
+    - `[x]` **2.3.a The tips beside the token**
         - `Store.versionWithDocuments` returns the token with each document's tip from the one listing. It is optional,
           and a store without it leaves the documents alone (`readVersionWithDocuments`).
         - A round's memo answers `version` from that read, so one round can't mix two states.
 
-    - `[ ]` **2.3.b The checkout's own record of what it holds**
+    - `[x]` **2.3.b The checkout's own record of what it holds**
         - `StandingDocuments` in `projection/standing-documents.ts` holds the rule. A tip is noted only once the file is
           seen to reflect it, so a pass that left a document behind lays it at the next command.
         - The record keeps a kind it doesn't know, which a newer build laid.
 
-    - `[ ]` **2.3.c At a command's start, after its own write, and after a sync**
+    - `[x]` **2.3.c At a command's start, after its own write, and after a sync**
         - An unstored edit is kept by three layers: the start's mark, the check before a file is replaced and the one after
           it is moved aside. The tests take out every layer that holds a path, so they catch a lost edit and not one
           missing layer.
         - A stamped file that the index does not name is reported and left with its old text until 2.4.a.
 
-    - `[ ]` **2.3.d A refresh by another checkout**
+    - `[x]` **2.3.d A refresh by another checkout**
         - Such a refresh is given no tips. The file, its index entry and the record then stay as they were.
 
 ### `[ ]` **2.4 Save an edited or a new file — D1.1, D1.5, D2.4**
