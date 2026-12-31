@@ -169,8 +169,8 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
   checkout writes it.
 
     - `[ ]` **2.3.a The tips beside the token**
-        - `Store.versionWithDocuments` returns the token with each document's tip from the one listing. It is optional, and
-          a store without it leaves the documents alone (`readVersionWithDocuments`).
+        - `Store.versionWithDocuments` returns the token with each document's tip from the one listing. It is optional,
+          and a store without it leaves the documents alone (`readVersionWithDocuments`).
         - A round's memo answers `version` from that read, so one round can't mix two states.
 
     - `[ ]` **2.3.b The checkout's own record of what it holds**
