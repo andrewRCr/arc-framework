@@ -55,8 +55,10 @@ async function stateOverlap(store: Store, entries: readonly StoreInFlightEntry[]
     reference = lookup.result.reference;
   }
   const targetOwner = reference.owner;
-  const entry = entries.find((item) => item.kind === "work-unit" && targetOwner.type === "work-item" && targetOwner.uid !== undefined
-    ? item.uid === targetOwner.uid : entryName(item) === targetOwner.name);
+  const targetUid = targetOwner.type === "work-item" ? targetOwner.uid : undefined;
+  const entry = entries.find((item) => targetUid === undefined
+    ? entryName(item) === targetOwner.name
+    : item.kind === "work-unit" && item.uid === targetUid);
   if (entry === undefined) return null;
   return { workItem: entryName(entry), ...(entry.owner === undefined ? {} : { owner: entry.owner }),
     ...(entry.branch === undefined ? {} : { branch: entry.branch }),

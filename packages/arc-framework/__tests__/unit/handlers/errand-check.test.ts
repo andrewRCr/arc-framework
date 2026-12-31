@@ -149,20 +149,26 @@ describe("handleErrandCheck", () => {
     expect(process.exitCode).toBeUndefined();
   });
 
-  it("names known overlap owners in the advisory and leaves unattributed entries alone", async () => {
+  it.each(["json", "text"] as const)("reports only valid overlap owners in %s output", async format => {
     const path = "docs/shared.md";
+    const known = { workItem: "known", owner: "alice", matchedPaths: [path] };
+    const unattributed = { workItem: "unattributed", matchedPaths: [path] };
+    const legacy = { workItem: "legacy", matchedPaths: [path] };
     mockRunStoreErrandOverlap.mockResolvedValueOnce({
-      result: { overlaps: [
-        { workItem: "known", owner: "alice", matchedPaths: [path] },
-        { workItem: "unattributed", matchedPaths: [path] },
-      ] },
+      result: { overlaps: [known, unattributed, { ...legacy, owner: "Former Owner" }] },
       warnings: [], reachable: true,
     });
-    await withoutInRepoStore(async () => handleErrandCheck({ target: [path] }));
+    await withoutInRepoStore(async () => handleErrandCheck({ target: [path], json: format === "json" }));
+    if (format === "json") {
+      const output = mockStdoutWrite.mock.calls.map(([chunk]) => String(chunk)).join("");
+      expect(JSON.parse(output)).toEqual({ overlaps: [known, unattributed, legacy], warnings: [], reachable: true });
+      return;
+    }
     const call = vi.mocked(note).mock.calls[0];
     expect(call?.[0]?.split("\n")).toEqual([
       "known (owner alice)  touches  docs/shared.md  (remote-only)",
       "unattributed  touches  docs/shared.md  (remote-only)",
+      "legacy  touches  docs/shared.md  (remote-only)",
     ]);
   });
 

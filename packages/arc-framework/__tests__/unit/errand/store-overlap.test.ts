@@ -10,6 +10,7 @@ import { createLifecycleHarness } from "../../helpers/store/lifecycle-harness.js
 import { DerivedLocusFrameSchema } from "../../../src/lib/locus/derived-schema.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 import { OwnerIdentitySchema, recordReferences } from "../../../src/lib/store/identity.js";
+import { ArchiveQuarterSchema } from "../../../src/lib/kernel/index.js";
 import type { StoreRecord } from "../../../src/lib/store/read.js";
 import { ProjectionIndexSchema } from "../../../src/lib/store/projection/index-schema.js";
 import { gitBlobId } from "../../../src/lib/store/projection/blob-id.js";
@@ -200,6 +201,26 @@ it("keeps live in-flight work when the caller holds its completed namesake", asy
     identity: "test-user", baseBranch: "main", projectId: async () => "project",
     readFrame: async () => current, targetPaths: [".arc/active/meta-demo.md"] });
   expect(result.result.overlaps).toEqual([{ workItem: "demo", owner: "test-user", remoteOnly: false, matchedPaths: [".arc/active/meta-demo.md"] }]);
+});
+
+it("does not attribute indexed state to a live Errand with the archived work item's name", async () => {
+  const h = createLifecycleHarness();
+  const archived = await h.seedMeta("shared", { state: "Shipped", currentWorkflow: null },
+    { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
+  const caller = await h.seedMeta("caller", { owner: "alice" });
+  await h.seed(recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: "shared" })), JSON.stringify({
+    version: 3, slug: "shared", claimId: "d".repeat(32), kind: "errand", purpose: "errand", intent: "Fix",
+    createdAt: "2026-10-15T00:00:00Z", updatedAt: "2026-10-15T00:00:00Z", branch: "chore/shared", owner: "bob",
+    origin: "description", originEntry: null, state: "open", savedHead: null, changeRequest: null,
+  }), { kind: "active" });
+  const path = ".arc/completed/2026-q4/shared/meta-shared.md";
+  const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] }]);
+  const result = await runStoreErrandOverlap({
+    store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", baseBranch: "main", projectId: async () => "project",
+    readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }),
+    readIndex: async () => ({ kind: "index", index: indexedRecord(path, archived) }), targetPaths: [path],
+  });
+  expect(result.result).toEqual({ overlaps: [] });
 });
 
 it("classifies the checkout's own companion using its flat layout before checking foreign work", async () => {

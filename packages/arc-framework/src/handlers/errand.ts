@@ -420,24 +420,26 @@ export async function handleErrandCheck(
 }
 
 function emitErrandCheckResult(result: ForeignArtifactDetectionResult, warnings: readonly InFlightWarning[], reachable: boolean, json: boolean): void {
+  const overlaps: ForeignArtifactDetectionResult["overlaps"] = result.overlaps.map(({ owner, ...overlap }) =>
+    owner !== undefined && SlugSchema.safeParse(owner).success ? { ...overlap, owner } : overlap);
   if (json) {
-    process.stdout.write(`${JSON.stringify(buildErrandCheckJsonEnvelope(result, warnings, reachable))}\n`);
+    process.stdout.write(`${JSON.stringify(buildErrandCheckJsonEnvelope({ ...result, overlaps }, warnings, reachable))}\n`);
     return;
   }
 
   p.intro("arc errand check");
   const caveats = formatErrandCheckCaveats(result);
-  if (result.overlaps.length === 0 && caveats.length === 0) {
+  if (overlaps.length === 0 && caveats.length === 0) {
     p.note("No in-flight work item touches the target — proceed without a caveat.", "Advisory");
   } else {
-    const lines = result.overlaps.map((overlap) => {
+    const lines = overlaps.map((overlap) => {
       const work = overlap.branch ?? overlap.workItem ?? "unknown work item";
       const owner = overlap.owner === undefined ? "" : ` (owner ${overlap.owner})`;
       return `${work}${owner}  touches  ${overlap.matchedPaths.join(", ")}  (${formatOverlapLocation(overlap)})`;
     });
     p.note(
       [...lines, ...caveats].join("\n"),
-      result.overlaps.length > 0
+      overlaps.length > 0
         ? "Foreign overlap — coordinate or sequence after it integrates"
         : "Advisory caveat — review before proceeding",
     );
