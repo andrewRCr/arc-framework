@@ -818,13 +818,14 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - The eight no-pass entries whose cases passed in both 5.6 dispatches leave `portability-known-failures.json`,
           and the two `store-ref-processes` one-surface entries' `text` shortens to `expected [ { status: 'refused',
           …(1) }`, which both runs' errors contain.
-        - The many-processes case in `store-ref-processes.test.ts` passes `timeLimit("derived98527ms")` to its
-          `startRefWriter` call and takes `derived147790ms` itself, and the table's reviewed inputs record that pair;
-          the helper's default stays.
+        - The many-processes case in `store-ref-processes.test.ts` passes a named binding of
+          `timeLimit("derived98527ms")` to its `startRefWriter` call and takes `derived147790ms` itself, and the table's
+          reviewed inputs record that pair, the case's call over the binding, since a pair names only a call or a
+          binding; the helper's default stays.
 
     - `[ ]` **5.R8.b Derive over 5.6's dispatches**
-        - The derivation writes at 5.R8.a's clean head over the runs 5.5.b read and both 5.6 dispatches, `52811966120`
-          locating. The files 5.R7.a and 5.R8.a changed are listed for the session, not edited (§ 8.5); its suspects
+        - The derivation writes at 5.R8.a's clean head over the nightly window, the runs 5.5.b named and both 5.6
+          dispatches, `52811966120` locating. The files 5.R7.a and 5.R8.a changed are listed for the session, not edited (§ 8.5); its suspects
           take their dispositions in the notes, and the captures of cases it no longer flags say so.
 
 ### `[ ]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
