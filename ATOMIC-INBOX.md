@@ -4730,9 +4730,10 @@ it passes well inside it on the others.
 - _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a
   Windows runner and fix at its cause.
 - _Resolved:_ in the derived limits' two whole-suite runs, `52811966120` and `52834541244`, the case passed on Windows
-  in 22.6 s and 20.1 s, which with the margin no longer fit the 30 s it stopped at, and its 58,241 ms limit holds them,
-  so the next derivation flags it no longer: a slow case under `main`'s limit, not a hang. Dismiss at the drain once a
-  nightly after landing shows the same.
+  in 22.6 s and 20.1 s, which with the margin no longer fit the 30 s it stopped at, and its 58,241 ms limit holds them:
+  a slow case under `main`'s limit, not a hang. A derivation that reads those runs flags it no longer; the one at the
+  change's head leaves them out for their staging samples, so it still flags the stop, and this capture holds it.
+  Dismiss at the drain once a nightly after landing shows the same.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
