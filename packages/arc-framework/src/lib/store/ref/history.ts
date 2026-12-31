@@ -3,10 +3,10 @@
 import { StoreCreationReceiptReader } from "../commit-creation-receipt.js";
 import { checkRefTip } from "./namespace-health.js";
 import { restartOnVanishedStore } from "./repository.js";
-import type { HistoryEnd, HistoryEntry, HistoryInput } from "../contract.js";
+import type { HistoryEnd, HistoryEntry, HistoryInput, VersionAncestry } from "../contract.js";
 import { isHistoryEnd } from "../history-end.js";
 import type { RecordReference } from "../identity.js";
-import type { StoreResult } from "../refusal.js";
+import type { StoreRefusal, StoreResult } from "../refusal.js";
 import { expandStoredPath, type StoredRecordHome } from "../stored-path.js";
 import { parseStoreCommitProvenance } from "../commit-provenance.js";
 import type { RefBackendContext } from "./context.js";
@@ -16,12 +16,13 @@ import { checkRefKey } from "./path-admission.js";
 import { resolveReadReference } from "./read.js";
 import { resolveArchivedReferences } from "./archive-resolution.js";
 import type { ReadPlacement } from "../placement.js";
-import { readHistoricalGraph, unavailableRefHistory } from "./history-graph.js";
+import { isUnavailableGraphFailure, readHistoricalGraph, unavailableRefHistory } from "./history-graph.js";
 import { readHistoryPaths } from "./history-paths.js";
 import { retiredHistoryHome } from "./retired-history.js";
 import { parseHistoryRows, orderHistoryCommits, type HistoryCommit } from "./history-order.js";
 import { readHistorySnapshots, type HistoricalSnapshot } from "./history-snapshots.js";
 import { storedCommitLabel } from "./side-labels.js";
+import { syncRefMergeBase } from "./sync-graph.js";
 
 /** A landed state paired with the commit that changed it. */
 export interface RefHistoryDetail { entry: HistoryEntry; revision: string; commit: BatchObject }
@@ -80,8 +81,9 @@ export async function locateRecordHistory(context: RefBackendContext, requested:
 /** Read a record log using the immutable metadata landed in every historical commit. */
 async function readRefHistory(context: RefBackendContext, reference: RecordReference,
   home: StoredRecordHome, tip: string, evidence = new StoreCreationReceiptReader(), current?: ReadonlyMap<string, string>,
-  { through, attribution }: HistoryRequest = {}): Promise<StoreResult<HistoryEntry[]>> {
-  const history = await readRefHistoryDetails(context, reference, home, tip, evidence, undefined, current, through ? [through] : []);
+  { through, attribution, ancestry }: HistoryRequest = {}): Promise<StoreResult<HistoryEntry[]>> {
+  const history = ancestry ? await readRefAncestry(context, reference, home, tip, evidence, current)
+    : await readRefHistoryDetails(context, reference, home, tip, evidence, undefined, current, through ? [through] : []);
   return history.status === "refused" ? history : { status: "ok",
     result: history.result.map(({ entry, commit }) => attribution ? attributedEntry(entry, commit) : entry) };
 }
@@ -89,6 +91,44 @@ async function readRefHistory(context: RefBackendContext, reference: RecordRefer
 function attributedEntry(entry: HistoryEntry, commit: BatchObject): HistoryEntry {
   const { actor, time } = storedCommitLabel(commit);
   return { ...entry, author: actor, date: time };
+}
+
+/**
+ * read every commit behind a record's state, newest first and none before one that was made from it, each with the commits
+ * it was made from. the walk is not limited to the record's paths: git would then name other parents than a commit has, and
+ * the commit where two copies parted may have touched none of them.
+ */
+async function readRefAncestry(context: RefBackendContext, reference: RecordReference, home: StoredRecordHome, tip: string,
+  evidence: StoreCreationReceiptReader, current?: ReadonlyMap<string, string>): Promise<StoreResult<RefHistoryDetail[]>> {
+  const unhealthy = await checkRefTip(context, home.ref, tip, home, false, current);
+  if (unhealthy) return { status: "refused", refusal: unhealthy };
+  const graph = await readHistoricalGraph(context, ["rev-list", "--parents", "--date-order", tip], () => unavailableRefHistory(context, reference, home.ref, current));
+  if (graph.status === "refused") return graph;
+  const rows = parseHistoryRows(graph.result), paths = await readHistoryPaths(context, reference, home, tip);
+  const read = await readHistorySnapshots(context, reference, home, rows.map(({ revision }) => revision), paths, evidence, undefined, tip, current);
+  if (read.status === "refused") return read;
+  const details: RefHistoryDetail[] = [];
+  for (const row of rows) {
+    const after = read.result.get(row.revision);
+    if (!after) throw new Error("A historical commit has no captured state");
+    const ancestry = await readVersionAncestry(context, row, () => unavailableRefHistory(context, reference, home.ref, current));
+    if (ancestry.status === "refused") return ancestry;
+    const detail = landedDetail(row.revision, after, read.result.get(row.parents[0] ?? "")?.state);
+    details.push({ ...detail, entry: { ...detail.entry, ancestry: ancestry.result } });
+  }
+  return { status: "ok", result: details };
+}
+
+/** name what a commit was made from. where two copies parted is asked as the sync that joined them asked it, and a failure to
+ * find out is never an answer that they parted from none. */
+async function readVersionAncestry(context: RefBackendContext, { revision, parents }: HistoryCommit, unavailable: () => Promise<StoreRefusal>): Promise<StoreResult<VersionAncestry>> {
+  const [own, published] = parents, ancestry = { commit: revision, madeFrom: parents };
+  if (own === undefined || published === undefined) return { status: "ok", result: ancestry };
+  try { return { status: "ok", result: { ...ancestry, partedFrom: await syncRefMergeBase(context, own, published) } }; }
+  catch (error) {
+    if (!await isUnavailableGraphFailure(context, error)) throw error;
+    return { status: "refused", refusal: await unavailable() };
+  }
 }
 
 /** how many of the newest commits a search for a state reads first, before each further step doubles it */

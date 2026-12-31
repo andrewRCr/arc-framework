@@ -3,7 +3,7 @@
 import { z } from "zod";
 import type { Slug } from "../kernel/schema/slug.js";
 import { RecordReferenceSchema, RecordVersionSchema, StateVersionSchema, type RecordReference, type StateVersion } from "./identity.js";
-import { StoredProvenanceSchema } from "./links.js";
+import { CommitShaSchema, StoredProvenanceSchema } from "./links.js";
 import { BatchCreationReceiptSchema } from "./creation-receipt.js";
 import type { LookupInput, LookupResult } from "./lookup.js";
 import type { OpenWork } from "./open-work.js";
@@ -27,7 +27,21 @@ export const HistoryInputSchema = z.strictObject({ reference: RecordReferenceSch
    */
   through: HistoryEndSchema.optional(),
   /** asks for each version's `author` and `date`; a read that leaves it out does not work them out */
-  attribution: z.literal(true).optional() });
+  attribution: z.literal(true).optional(),
+  /**
+   * asks for each version's `ancestry`. the answer then has every commit that led to the record's state, those that left
+   * the record as it was included, so that each commit a version names is there. it is never cut short by `through`.
+   */
+  ancestry: z.literal(true).optional() });
+/** which commit holds a version, and which ones it was made from */
+export const VersionAncestrySchema = z.strictObject({ commit: CommitShaSchema,
+  /** none for a first version, one for a version saved over another, and two for one that a sync made: this clone's own
+   * copy first, then the published one */
+  madeFrom: z.array(CommitShaSchema),
+  /** only on a version made from two: the one that both copies came from, or null when each was begun on its own */
+  partedFrom: CommitShaSchema.nullable().optional() });
+/** one version's place in the history of its record */
+export type VersionAncestry = z.infer<typeof VersionAncestrySchema>;
 /** Changes between saved states, optionally bound to named records. */
 export const ChangesInputSchema = z.strictObject({ from: StateVersionSchema, to: StateVersionSchema, references: z.array(RecordReferenceSchema).optional(),
   /**
@@ -42,7 +56,9 @@ export const HistoryEntrySchema = z.strictObject({ reference: RecordReferenceSch
   /** who saved this version, for a read that asked and a store that records it */
   author: z.string().min(1).optional(),
   /** when it was saved, by the clock of whoever saved it, for such a read */
-  date: z.iso.datetime().optional() })
+  date: z.iso.datetime().optional(),
+  /** what it was made from, for a read that asked and a store that records it */
+  ancestry: VersionAncestrySchema.optional() })
   .refine((entry)=>(entry.version === null) === (entry.content === null),"Removal pairs null content with a null version")
   .refine(entry => entry.creationReceipt === undefined || ("verb" in entry.provenance
     && entry.provenance.batchId === entry.creationReceipt.batchId), "Creation receipt must match structured provenance batchId");
