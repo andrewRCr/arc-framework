@@ -229,7 +229,7 @@ describe("routing workflow contract", () => {
     const workflow = await shipped(drain);
     const read = section(workflow, "### 1. Read the inbox", "### 2.");
     const plan = section(workflow, "### 2. Plan a place", "### 3.");
-    const close = section(workflow, "### 7. Report and hand on");
+    const close = section(workflow, "### 8. Report and hand on");
     expect(read).toContain("Read `arc inbox personal --triage --json` once.");
     for (const field of ["undecided", "setApart", "queue", "units", "warnings"]) {
       expect(read).toContain(`- \`${field}\`:`);
@@ -250,7 +250,7 @@ describe("routing workflow contract", () => {
     const workflow = await shipped(drain);
     const ask = section(workflow, "### 3. Ask once", "### 4.");
     const route = section(workflow, "### 4. Carry it out", "## Review");
-    const report = section(workflow, "### 7. Report and hand on");
+    const report = section(workflow, "### 8. Report and hand on");
     expect(ask).toMatch(softWrappedProse("all four record questions are clearly No and the entry was filed as an Errand"));
     expect(ask).toMatch(softWrappedProse("the entry was filed as spec-worthy, and the unit's `scopeWindow.window` is `open`"));
     expect(ask).toMatch(softWrappedProse("when you can say why nothing is lost by waiting"));
@@ -274,7 +274,7 @@ describe("routing workflow contract", () => {
   it("reviews the project inbox in batches after personal triage", async () => {
     const workflow = await shipped(drain);
     const review = section(workflow, "### 5. Review the project inbox", "## Close");
-    const report = section(workflow, "### 7. Report and hand on");
+    const report = section(workflow, "### 8. Report and hand on");
     expect(workflow.indexOf("## Review")).toBeGreaterThan(workflow.indexOf("## Triage"));
     expect(review).toContain("Read `arc inbox project --review --json`");
     expect(review).toMatch(softWrappedProse("Take ten at a time. Check each against the code, and recommend by the first row that fits"));
@@ -337,7 +337,7 @@ describe("routing workflow contract", () => {
   it("reports both copies when the last removal in a fold or merge refuses", async () => {
     const workflow = await shipped(drain);
     const merge = section(workflow, "**A merge**", "- **A late edit**");
-    const report = section(workflow, "### 7. Report and hand on");
+    const report = section(workflow, "### 8. Report and hand on");
     expect(merge).toMatch(softWrappedProse("Then remove the other as `folded`, with `kept` as the one that stays and `keptVersion` as the version the edit returned."));
     expect(merge).toMatch(softWrappedProse("If the edit is refused, remove nothing."));
     expect(report).toMatch(softWrappedProse("the two places that now hold the text, or that the second is not known. Ask which one keeps it."));
@@ -347,7 +347,7 @@ describe("routing workflow contract", () => {
   it("keeps a read-only remedy in triage and asks before writing a repair", async () => {
     const workflow = await shipped(drain);
     const read = section(workflow, "### 1. Read the inbox", "### 2.");
-    const queue = section(workflow, "### 6. Queue what runs next", "### 7.");
+    const queue = section(workflow, "### 7. Queue what runs next", "### 8.");
     expect(read).toMatch(softWrappedProse("Run a remedy that only reads at once. One that writes belongs in the ask"));
     expect(queue).toMatch(softWrappedProse("if it now lists, or is refused at another `foundVersion` or with other `conflicts` than they decided, take it back to them"));
     expect(queue).toMatch(softWrappedProse("pass that `foundVersion` as `expectedVersion`, and give every member its entry's version"));
@@ -356,7 +356,7 @@ describe("routing workflow contract", () => {
   it("reconciles qualified queue members when moves and removals landed before an interrupted drain", async () => {
     const workflow = await shipped(drain);
     const reads = section(workflow, "### 1. Read the inbox", "### 2.");
-    const dispatch = section(workflow, "### 6. Queue what runs next", "### 7.");
+    const dispatch = section(workflow, "### 7. Queue what runs next", "### 8.");
     const h = createInboxHarness();
     const ids = ["11223344", "55667788", "aabbccdd"];
     await h.inbox("personal", ids.map(id => entry(id, `Capture ${id}`)).join("\n\n"));
@@ -633,7 +633,7 @@ describe("routing workflow contract", () => {
   });
 
   it("settles only the queue conflicts that the person decided", async () => {
-    const [queue, picks] = [section(await shipped(drain), "### 6. Queue what runs next", "### 7."), section(await shipped(choose), "## 5. Queue the picks", "## 6.")];
+    const [queue, picks] = [section(await shipped(drain), "### 7. Queue what runs next", "### 8."), section(await shipped(choose), "## 5. Queue the picks", "## 6.")];
     for (const step of [queue, picks]) {
       expect(step).toMatch(softWrappedProse("names the `id` of each conflict they decided and no other"));
       expect(step).toMatch(softWrappedProse("One that gives a `reason` in place of two versions is repaired first, by its own remedy."));
@@ -670,7 +670,7 @@ describe("routing workflow contract", () => {
     const plan = section(triage, "### 2. Plan a place", "### 3.");
     expect(plan).toMatch(softWrappedProse("**Under `pm.mode: external`,** decided work goes where the project's convention says"));
     expect(plan.indexOf("`pm.mode: external`"), "the branch comes before a project move is planned").toBeLessThan(plan.indexOf("**For the project inbox,**"));
-    expect(section(triage, "### 6. Queue what runs next", "### 7.")).toMatch(softWrappedProse("Under `pm.mode: external` only a personal entry joins"));
+    expect(section(triage, "### 7. Queue what runs next", "### 8.")).toMatch(softWrappedProse("Under `pm.mode: external` only a personal entry joins"));
     expect(section(picker, "## 5. Queue the picks", "## 6.")).toMatch(softWrappedProse("Under `pm.mode: external`, queue none of them"));
     expect(section(picker, "## 6. Start")).toMatch(softWrappedProse(
       "Under `pm.mode: external` no queue holds them: give the ID of each pick not started, which the person can name to start it later."));

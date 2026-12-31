@@ -266,7 +266,7 @@
     },
     "system/.internal/skills/README.md": {
       "classification": "Framework",
-      "pristine_hash": "2049edc401376ee5d8a9a1052d6aac32c2d3269c4bee6a744bcc20ee7e5af179"
+      "pristine_hash": "20a1d14dfe81b2ecfa3c8a40b26c272472168e2d6e0538c83f10a5a20de0b9f6"
     },
     "system/.internal/skills/arc-amend-design/SKILL.md": {
       "classification": "Framework",
@@ -290,7 +290,7 @@
     },
     "system/.internal/skills/arc-housekeep/SKILL.md": {
       "classification": "Framework",
-      "pristine_hash": "136b9b2c61f3a4205f6285838b6768a6b929330ce2c34515594650ea7a3ae1a3"
+      "pristine_hash": "06bfd35ebef4e1b2607fa0707723076d31162e26009ba0c6ef0f270e034e22d0"
     },
     "system/.internal/skills/arc-inbox/SKILL.md": {
       "classification": "Framework",
@@ -454,7 +454,7 @@
     },
     "system/methods/route-discovered-work.md": {
       "classification": "Configurable",
-      "pristine_hash": "18d314d2aea6639742db30cfc11aed5db602ec3ecad39eee38f0387d6795f297"
+      "pristine_hash": "5690efa319ee4aef30c14956a7c107f6497bab57bac5d438c37f458253685922"
     },
     "system/methods/session-state.md": {
       "classification": "Configurable",
@@ -490,7 +490,7 @@
     },
     "system/rules/DEV-RULES.ARC.md": {
       "classification": "Framework",
-      "pristine_hash": "4c897ff3bb04f0443f7455e4e338b4931f4c16c7441864db486ee64e1eb9a23e"
+      "pristine_hash": "4b1223785a48808d62f94a0dec8489a173cfbee43da89503911c1bff290f83b6"
     },
     "system/rules/DEV-RULES.PROJECT.md": {
       "classification": "Configurable",
@@ -602,7 +602,7 @@
     },
     "system/workflows/arc/supplemental/choose-errands.md": {
       "classification": "Framework",
-      "pristine_hash": "1dfc527f8e848dcdca0e2dcadb04c68983c42b48accc0152d0c77680efcb3768"
+      "pristine_hash": "87122967058b0cc748921dbca94112a81fc56326878312389fc18b5c27d31dd4"
     },
     "system/workflows/arc/supplemental/clean-design-unit.md": {
       "classification": "Framework",
@@ -614,7 +614,7 @@
     },
     "system/workflows/arc/supplemental/drain-inbox.md": {
       "classification": "Framework",
-      "pristine_hash": "08f00f5001038d09a73354fdfa3505b6615a53d2ae7081948f1a4f94e943e361"
+      "pristine_hash": "a1734fa044a135f5ee20bd91f5bbc16f663b77b1fc4901b8173a0b69302496f6"
     },
     "system/workflows/arc/supplemental/integrate-external-content.md": {
       "classification": "Framework",

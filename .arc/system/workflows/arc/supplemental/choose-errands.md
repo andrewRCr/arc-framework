@@ -14,7 +14,7 @@ the person picks, and it saves no change to an entry.
 Read `arc inbox project --json`, narrowed with `--area` or `--kind` when the person named one, and
 `arc errand queue --json`. If a read is refused, surface the condition. Run a remedy that only reads at once. One that
 writes waits for the person's answer: replacing a damaged queue loses their order, so stop, and repair it only as
-[housekeeping § 6][drain-queue] says. Then read both again and take the candidates from what they list now.
+[housekeeping § 7][drain-queue] says. Then read both again and take the candidates from what they list now.
 
 Take each entry whose `status` is `ready` and that is not in the queue. That includes one whose `wait` names only things
 that are over: show its whole wait line, since the words outside the backticks may name something ARC cannot check. Every
@@ -96,5 +96,5 @@ removed, what was left and why, and what becomes of each other entry of a group.
 ---
 
 [drain-inbox]: drain-inbox.md
-[drain-queue]: drain-inbox.md#6-queue-what-runs-next
+[drain-queue]: drain-inbox.md#7-queue-what-runs-next
 [run-errand]: run-errand.md

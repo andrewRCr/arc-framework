@@ -394,8 +394,8 @@ directly — run an errand (a self-evident concern, atomic, possibly extended) o
 reason to lose a thought.
 
 **Where captures drain.** The personal inbox drains in the `arc-housekeep` flow between design units, which also reviews
-the project inbox. What each place means is in [Session Operations Strategy][session-ops] § INBOX.USER. The inline,
-holding, and anti-rider rules hold under every PM mode.
+the project inbox and checks the order of work. [Session Operations Strategy][session-ops] § INBOX.USER says what each
+place means. The inline, holding, and anti-rider rules hold under every PM mode.
 
 ### Holding ≠ execution
 

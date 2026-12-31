@@ -230,7 +230,7 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
   A concern in the session's own design unit that was never captured has no entry to move.
 - **Queued entries:** `entry-queued` refuses to move or remove a personal entry that waits in its person's Errand queue,
   and listing the entry again changes nothing. Ask that person: leave it queued and pause this pass, or take it off with
-  `arc errand queue set`, as [drain-inbox § 6][drain-queue] shows, and then read the entry again.
+  `arc errand queue set`, as [drain-inbox § 7][drain-queue] shows, and then read the entry again.
 - **Removal:** a moved entry has already left its list. Remove an entry from any list with
   `arc entry remove <id> --from <list> --expected-version <version> --as <kind> --reason <text>`. The kind is `done` for
   what is already resolved, `declined` for what will not be done, `folded` for a fold or a mint, and `duplicate` when
@@ -298,5 +298,5 @@ and opens with a one-sentence Purpose. Carry out minting through the binding bel
 [verify-design-unit]: ../workflows/arc/design-unit-lifecycle/verify-design-unit.md
 [drain-inbox]: ../workflows/arc/supplemental/drain-inbox.md
 [drain-ask]: ../workflows/arc/supplemental/drain-inbox.md#3-ask-once
-[drain-queue]: ../workflows/arc/supplemental/drain-inbox.md#6-queue-what-runs-next
+[drain-queue]: ../workflows/arc/supplemental/drain-inbox.md#7-queue-what-runs-next
 [run-errand]: ../workflows/arc/supplemental/run-errand.md

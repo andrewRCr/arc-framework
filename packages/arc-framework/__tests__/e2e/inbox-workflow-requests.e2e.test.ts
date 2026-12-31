@@ -3,6 +3,10 @@ import { join } from "node:path";
 
 import { expect, it } from "vitest";
 
+import { ConfirmResultSchema } from "../../src/lib/direction/confirm.js";
+import { NameCheckResultSchema } from "../../src/lib/direction/name-check.js";
+import { DirectionResultSchema } from "../../src/lib/direction/result.js";
+import { TidyResultSchema } from "../../src/lib/direction/tidy.js";
 import { EntryEditResultSchema } from "../../src/lib/inbox/edit.js";
 import { ProjectInboxResultSchema } from "../../src/lib/inbox/project-inbox.js";
 import { ProjectReviewResultSchema } from "../../src/lib/inbox/project-review.js";
@@ -13,12 +17,17 @@ import { RouteSetResultSchema } from "../../src/lib/inbox/route-request.js";
 import { EntrySplitResultSchema } from "../../src/lib/inbox/split.js";
 import { InboxTriageResultSchema } from "../../src/lib/inbox/triage.js";
 import { InboxResultSchema, type InboxRow } from "../../src/lib/inbox/types.js";
+import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { localCalendarDate } from "../../src/lib/local-calendar-date.js";
+import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { splitEntryText } from "../../src/lib/store/kinds/entry-fields.js";
+import { directionReference, entryText, outcomeText } from "../helpers/direction-document.js";
+import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import {
   capture, ERRAND_TIMEOUT_MS, errandQueue, errandRepository, listCapture, personalInbox, projectInbox, resultJson,
   type ErrandRepository,
 } from "../helpers/store-errand-fixture.js";
+import { seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { runArcNoTty, runArcWithStdin } from "./helpers.js";
 
@@ -1152,4 +1161,121 @@ it("appends only the picks that another session has not queued, and leaves a cha
   expect(await set(latest.version, add(latest.members, [fourth]), 1)).toMatchObject({ code: "entries-refused",
     left: [{ id: fourth, code: "changed-entry", foundVersion: byId(await entriesIn(repo, text, "project"), fourth).version }] });
   expect((await readQueue(repo, text)).members.map(row => row.id)).toEqual([first, second, third]);
+}, ERRAND_TIMEOUT_MS);
+
+/** each direction document as the step names it, with the flag that a command about the person's own takes */
+const orders = [
+  { list: "project-direction", own: [] as string[], reference: directionReference },
+  { list: "personal-direction", own: ["--personal"], reference: recordReferences["user-vector/direction"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" })) },
+];
+
+/** the drain's step for the order of work, without the rest of the workflow, so that no command comes from another step */
+async function orderStep(repo: WorkflowCheckout): Promise<string> {
+  const text = await workflow(repo, drain), start = text.indexOf("## Direction"), end = text.indexOf("## Close");
+  if (start < 0 || end < start) throw new Error("The workflow has no step for the order of work");
+  return text.slice(start, end);
+}
+
+async function readOrder(repo: WorkflowCheckout, step: string, own: string[]) {
+  const read = command(step, own.length === 0 ? /`arc (direction --json)`/u : /`arc (direction --personal --json)`/u);
+  const result = DirectionResultSchema.parse(resultJson(await run(repo, read)));
+  if (result.state !== "read") throw new Error(result.reason);
+  return { ...result, items: result.direction.kind !== "readable" ? []
+    : result.direction.groups.flatMap(({ outcome, entries }) => [...outcome === null ? [] : [outcome], ...entries]) };
+}
+
+const metaOf = (name: string) => recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name }));
+const shipped = (name: string) => ({ content: makeMetaFixture(name, { state: "Shipped", currentWorkflow: null, owner: "test-user" }),
+  placement: { kind: "completed" as const, quarter: ArchiveQuarterSchema.parse("2026-q4") } });
+
+it("passes over an order that nobody has written", async () => {
+  const repo = await errandRepository(), step = await orderStep(repo);
+  for (const { own } of orders) expect(await readOrder(repo, step, own)).toMatchObject({ direction: { kind: "absent" }, confirmation: { due: false } });
+}, ERRAND_TIMEOUT_MS);
+
+it.each(orders)("repairs and clears $list without asking, then confirms it as shown and carries out the answers", async ({ list, own, reference }) => {
+  const repo = await errandRepository(), step = await orderStep(repo), user = SlugSchema.parse("test-user");
+  for (const [before, after] of [["early-name", "later-name"], ["old-part", "new-part"]] as const) {
+    await stub(repo, await workflow(repo, drain), before);
+    const renamed = await run(repo, ["rename", before, after]);
+    expect(renamed.exitCode, renamed.stdout + renamed.stderr).toBe(0);
+  }
+  const part = await repo.read(metaOf("new-part"));
+  await seedStore(repo.root, user, [{ reference: metaOf("first-part"), ...shipped("first-part") }, { reference: part.reference, expected: part.version, ...shipped("new-part") },
+    { reference: metaOf("in-hand"), content: makeMetaFixture("in-hand", { state: "Planning", currentWorkflow: "draft-design", owner: "test-user" }), placement: { kind: "active" } }]);
+  await repo.put(reference, `# Direction\n\n- _Order confirmed:_ \`unconfirmed\`\n\n${outcomeText("aaaaaaaa", "Ready by spring", "- _By:_ `2020-03-20`\n")}${
+    entryText("a0000001", "Renamed work", ["later-name", "early-name", "in-hand"])}${entryText("a0000002", "Delivered under an old name", ["old-part"])}${
+    entryText("a0000003", "Delivered", ["first-part"])}${entryText("a0000004", "Unknown name", ["in-hand", "nowhere"], "- _By:_ `2020-03-20`\n")}${
+    outcomeText("bbbbbbbb", "Already reached", "- _Work:_ `in-hand`\n")}`);
+
+  const other = orders.find(order => order.list !== list);
+  if (other === undefined) throw new Error("Expected a second document");
+  await repo.put(other.reference, entryText("c0000001", "Delivered elsewhere", ["first-part"]));
+
+  // the names that the records settle, in one request
+  const before = await readOrder(repo, step, own), repairs: { id: string | null; version: string; work: string }[] = [];
+  const check = own.length === 0 ? /`arc (direction check <name> --json)`/u : /`arc (direction check <name> --personal --json)`/u;
+  for (const { about } of before.items.flatMap(({ flags }) => flags)) {
+    if (about.kind !== "name") continue;
+    const checked = NameCheckResultSchema.parse(resultJson(await run(repo, command(step, check, { "<name>": about.name }))));
+    if (checked.state !== "answered" || checked.order.kind !== "readable") throw new Error(JSON.stringify(checked));
+    for (const { id, version, work } of checked.order.entries) {
+      if (checked.answer.repair !== null) repairs.push({ id, version, work: work.after?.split("_Work:_ ")[1] ?? "" });
+    }
+  }
+  expect(repairs).toMatchObject([{ id: "a0000001", work: "`later-name`, `in-hand`" }, { id: "a0000002", work: "`new-part`" }]);
+  const example = JSON.parse(request(step, "work", { "<id>": "", "<version>": "", "<names>": "" })) as { entries: [{ in: string }] };
+  expect([example.entries[0].in, step]).toEqual(["project-direction", expect.stringContaining("`personal-direction`")]);
+  const edits = repairs.map(({ id, version, work }) => (JSON.parse(request(step, "work", { "<id>": id, "<version>": version, "<names>": work })) as { entries: [object] }).entries[0]);
+  expect(resultJson(await run(repo, entryWrite(step, "edit"), batch(edits.map(edit => ({ ...edit, in: list })))))).toMatchObject({ entries: [{ outcome: "edited" }, { outcome: "edited" }] });
+
+  // what has shipped, also under the name that the repair put in
+  const tidied = TidyResultSchema.parse(resultJson(await run(repo, command(step, /`arc (direction tidy --json)`/u))));
+  if (tidied.state !== "settled") throw new Error(tidied.reason);
+  const ids = (name: string) => tidied.documents.flatMap(found => found.document === name && found.state === "tidied" ? found.removed.map(({ id }) => id) : []);
+  expect([ids(list), ids(other.list)], "one run clears both documents").toEqual([["a0000002", "a0000003"], ["c0000001"]]);
+  expect(await readOrder(repo, step, other.own)).toMatchObject({ direction: { kind: "absent" } });
+
+  // what is left for the one ask, with the order as the person sees it
+  const left = await readOrder(repo, step, own);
+  expect(left.items.flatMap(({ id, flags }) => flags.map(({ code }) => [id, code]))).toEqual([["aaaaaaaa", "by-passed"], ["a0000004", "name-unmatched"],
+    ["a0000004", "outcome-field-on-entry"], ["bbbbbbbb", "work-on-outcome"], ["bbbbbbbb", "outcome-empty"]]);
+  expect(left).toMatchObject({ confirmation: { due: true, reason: "unconfirmed" }, direction: { flags: [{ code: "order-unconfirmed" }] } });
+  const shown = async () => {
+    const { exitCode, stdout } = await run(repo, [...command(step, /`arc (direction)`/u), ...own]);
+    expect(exitCode, stdout).toBe(0);
+    return /at version (\S+),/u.exec(stdout)?.[1] ?? "";
+  };
+  const seen = await shown(), confirm = async (version: string, exit = 0) => ConfirmResultSchema.parse(resultJson(await run(repo,
+    [...command(step, /`arc (direction confirm --expected-version <version> --json)`/u, { "<version>": version }), ...own]), exit));
+
+  // another session changes the order before the answer comes, so it is shown again before it is confirmed
+  await run(repo, ["entry", "edit", "a0000001", "--in", list, "--expected-version", left.items.find(({ id }) => id === "a0000001")?.version ?? "", "--why", "It keeps coming up."]);
+  expect(await confirm(seen, 1)).toMatchObject({ state: "refused", code: "changed-document" });
+  expect(step).toContain("`changed-document`");
+  expect(await readOrder(repo, step, own)).toMatchObject({ confirmation: { due: true } });
+  const again = await shown();
+  expect(again).not.toBe(seen);
+  expect(await confirm(again)).toMatchObject({ state: "confirmed", date: localCalendarDate(new Date()) });
+
+  // the person's other answers, which leave the confirmation as it is
+  const version = (id: string) => left.items.find(item => item.id === id)?.version, later = "2099-03-20";
+  const answered = EntryEditResultSchema.parse(resultJson(await run(repo, entryWrite(step, "edit"), batch([
+    { id: "aaaaaaaa", in: list, expectedVersion: version("aaaaaaaa"), by: later, doneWhen: "Both parts are in use" },
+    { id: "a0000004", in: list, expectedVersion: version("a0000004"), work: "`in-hand`", clear: ["By"], before: "a0000001" },
+    { id: "bbbbbbbb", in: list, expectedVersion: version("bbbbbbbb"), clear: ["Work"] }]))));
+  const reached = answered.state === "settled" ? answered.entries.at(-1) : undefined;
+  if (reached?.outcome !== "edited") throw new Error(JSON.stringify(answered));
+  expect(resultJson(await run(repo, entryWrite(step, "remove"), batch([{ id: "bbbbbbbb", from: list, expectedVersion: reached.version, as: "done", reason: "Reached last week" }]))))
+    .toMatchObject({ entries: [{ outcome: "removed" }] });
+  const place = (pattern: RegExp) => command(step, pattern, { "<direction>": list, "<outcome>": "aaaaaaaa" });
+  expect((await run(repo, place(/`arc (route --to <direction> --template)`/u))).stdout).toContain("_Why here:_");
+  const under = place(/`arc (route --to <direction> --under <outcome>)`/u), beside = command(step, /`(--after <id>)`/u, { "<id>": "a0000004" });
+  for (const [at, title] of [[under, "Follow up"], [[...under.slice(0, 3), ...beside], "In between"]] as const) {
+    const added = await run(repo, [...at], `### ${title}\n\n- _Work:_ \`later-name\`\n- _Why here:_ It builds on the first.\n`);
+    expect(added.exitCode, added.stdout + added.stderr).toBe(0);
+  }
+  const after = await readOrder(repo, step, own);
+  expect(after).toMatchObject({ confirmation: { due: false }, direction: { flags: [], orderConfirmed: localCalendarDate(new Date()) } });
+  expect(after.items.map(({ title, flags }) => [title, flags])).toEqual(["Ready by spring", "Unknown name", "In between", "Renamed work", "Follow up"].map(title => [title, []]));
 }, ERRAND_TIMEOUT_MS);

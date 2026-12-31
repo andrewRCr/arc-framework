@@ -1,5 +1,5 @@
 ---
-purpose: Triage the personal inbox by command, asking a person once and only for decisions, then review the project inbox's due entries ten at a time, and hand chosen work to run-errand.
+purpose: Triage the personal inbox by command, asking a person once and only for decisions, then review the project inbox's due entries ten at a time, check the project's order of work and the person's own, and hand chosen work to run-errand.
 audience: agent
 arc:
   methods:
@@ -9,9 +9,11 @@ arc:
 
 # Workflow: Drain Inbox
 
-The body of the `arc-housekeep` skill. It has two steps: a **triage** that gives each entry of the personal inbox its
-place, and a **review** that asks a person about project inbox entries nobody has answered about for a while. What each
-place means is in [Session Operations Strategy][places] § INBOX.USER.
+The body of the `arc-housekeep` skill. It has three steps: a **triage** that gives each entry of the personal inbox its
+place, a **review** that asks a person about project inbox entries nobody has answered about for a while, and a check of
+the **direction**, the project's order of work and the person's own, which repairs names and clears what has shipped by
+itself and asks once about the rest. What each place means is in [Session Operations Strategy][places] § INBOX.USER, and
+what a direction document holds is in [Planning Module Strategy][direction] § Direction.
 
 Housekeeping places work and never runs it. Work the person wants now goes to [`run-errand`][run-errand] once
 housekeeping has finished. Every write is one store write from the checkout in hand; no branch, pull request, or merge
@@ -163,7 +165,7 @@ person answered about back to them.
   `kept` as the one that stays and `keptVersion` as the version the edit returned. If the edit is refused, remove
   nothing. An entry of the project inbox or a unit's list cannot go in favor of a personal one: move that one first.
 - **A late edit** the person wants carried moves to its `home`, with `homeVersion`, the version its copy is listed at
-  there. When they release a queued one, take it off the queue first, with a queue set of its own, written as § 6
+  there. When they release a queued one, take it off the queue first, with a queue set of its own, written as § 7
   shows. An open Errand, or a started unit that someone else owns, takes the edit under a new ID: report the one the
   result gives. With no copy there, carry out the person's answer as the method's binding says for survivors.
 - **An entry placed outside ARC,** as decided work is under `pm.mode: external`, stays until its new home holds it. Then
@@ -225,9 +227,77 @@ due ones are done, go on with them the same way until the list is back under hal
 asked about; read `--review` again to see its size. When it is still over half then, or was with nothing to ask about,
 say so and name the largest entries of the whole list, which `arc inbox project --json` gives.
 
+## Direction
+
+### 6. Check the order of work
+
+Read `arc direction --json`, then `arc direction --personal --json`: the project's order, and the person's own. This
+step passes over a document whose `kind` is `absent`. When a read is refused, surface the condition, take its remedy as
+§ 1 says, and go on with the other document. In this step a remedy that writes joins the ask below.
+
+**Repair the names that the records settle,** without asking. For each name that a flag is about, run
+`arc direction check <name> --json` for the project's order, and `arc direction check <name> --personal --json` for the
+person's own. When its `answer` has a `repair`, `order.entries` gives the edit: each entry that holds the name, with its
+`Work` line as it has to read under `work.after`. An entry with several such names gets one line with all their repairs.
+Send each entry once, in one request for each document, by `arc entry edit --file <file | -> --json`:
+
+```json
+{"schemaVersion":1,"entries":[
+ {"id":"<id>","in":"project-direction","expectedVersion":"<version>","work":"<names>"}]}
+```
+
+`<names>` is what the line holds after its label: names in backticks, with a comma between two. The person's own
+document is `personal-direction`. § 4 says what to do about a refusal or an entry marked `left`.
+
+**Then clear what has shipped,** without asking. Run `arc direction tidy --json` once: it goes through both documents
+and takes out each entry whose named design units have all shipped. When it exits 1, a document or an entry in it was
+not updated: take the remedy given there the same way, and run it again once that is done.
+
+**Ask once about the rest.** Read both documents again. When no flag is left and no `confirmation.due` is true, go on to
+§ 7. Otherwise recommend an answer for each flag:
+
+| Flag                                                  | Recommend                                                                                                                      |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| A name that means several units, or a cohort          | The unit or units that the entry's text means                                                                                  |
+| A name whose record cannot be read or is missing here | The remedy that `answer` gives, under `gaps` for a missing one                                                                 |
+| Any other name                                        | The unit that has the work now, the line without the name, or no entry                                                         |
+| `outcome-empty`                                       | Remove it as `done` when what it wanted is reached. Otherwise keep it, and add the entry it lacks                              |
+| `by-passed`                                           | The outcome's new date, or its removal when it is reached                                                                      |
+| `unit-in-no-entry`                                    | An entry for the running unit, with its outcome, its place and the reason, or its name in an entry that already wants the work |
+| `work-on-outcome`                                     | The names in an entry beneath the outcome, and `Work` cleared from it                                                          |
+| `outcome-field-on-entry`                              | The field on the outcome when it belongs there, and cleared from the entry                                                     |
+| `conflict`                                            | The text to keep, from the two versions that its remedy shows                                                                  |
+| `order-unconfirmed`                                   | Whether the order still holds, as below                                                                                        |
+
+For each document whose `confirmation.due` is true, the ask also shows the whole order, as `arc direction` prints it
+(with `--personal` for the person's own), and asks whether it still holds. Keep the version printed with it.
+
+> [!IMPORTANT]
+> `workflow-interlock`: Stop before any other change to either document, and before confirming either order. Put
+> everything in one ask, the project's order first and then the person's own: each flag with what it is about, your
+> recommendation and its evidence, and each order that is due; await the person's answers before writing.
+
+Carry out the answers in this order:
+
+- **Confirm** each order that still holds, before any other answer changes its version:
+  `arc direction confirm --expected-version <version> --json`, at the version you showed, with `--personal` for the
+  person's own. `changed-document` means that the order is no longer the one they saw: show it as it is now, ask about
+  that alone, and confirm it at the version shown then. When their answer changes the order, make that change first,
+  then show the result and confirm it the same way.
+- **Edit** with `arc entry edit --file <file | -> --json`, as above, with `work`, `why`, `by`, `doneWhen`, `clear`, or a
+  place (`before`, `after` or `under`). **Remove** with `arc entry remove --file <file | -> --json`, `from` the
+  document, with `as` and the person's reason. `decided` has no use here.
+- **Add** an entry with `arc route --to <direction> --under <outcome>`, the entry on stdin.
+  `arc route --to <direction> --template` prints its shape, and `--before <id>` or `--after <id>` gives another place.
+- **Settle a conflict** in the document's file, as its remedy says.
+- **Leave what they do not answer.** It comes up at the next housekeeping.
+
+The person's own order belongs to them. Show it to them, and unless they ask, put nothing from it in the project's
+document, in a reason given there, or in any other shared record or message to anyone else.
+
 ## Close
 
-### 6. Queue what runs next
+### 7. Queue what runs next
 
 Write the queue only when it changes: work the person chose to run, a conflict they settled, or a member to drop. Read
 `arc errand queue --json` just before the write, keep its members in order, and add each chosen entry once at the end.
@@ -254,7 +324,7 @@ carries the version it was listed at, and a member already there needs none.
   another `foundVersion` or with other `conflicts` than they decided, take it back to them. Otherwise pass that
   `foundVersion` as `expectedVersion`, and give every member its entry's version. `settles` follows the rule above.
 
-### 7. Report and hand on
+### 8. Report and hand on
 
 Report in one place:
 
@@ -270,6 +340,8 @@ Report in one place:
   list is too young for the full period; the person's entries that someone else declined, with the reason; how many wait
   on unstarted units, with the oldest one's age; and those set apart. When one is `null`, give the warning that says
   why;
+- for each order of work, the names repaired and the entries that left without asking, what the person decided, whether
+  the order was confirmed, and each flag that is left, with why;
 - each `plan.scratch.advisories` row of `arc user reconcile-references --json` whose `reason` is `ended`: these are
   ended design units' scratch folders, which session start leaves out.
 
@@ -281,6 +353,7 @@ Housekeeping does not wait for an Errand.
 ---
 
 [places]: ../../../../reference/strategies/arc/strategy-session-operations.md
+[direction]: ../../../../reference/strategies/arc/strategy-planning-module.md
 [run-errand]: run-errand.md
 [choose-errands]: choose-errands.md
 [route-discovered-work]: ../../../methods/route-discovered-work.md

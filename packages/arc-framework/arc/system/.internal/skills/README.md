@@ -27,4 +27,5 @@ and personal skills use no prefix.
 - `arc-errand` — Run an errand now, outside the current design unit, from the current session, dispatching into
   run-errand (during session)
 - `arc-handoff` — Session handoff (end of session)
-- `arc-housekeep` — Drain the personal inbox between design units, routing each entry to its home (between sessions)
+- `arc-housekeep` — Drain the personal inbox between design units, routing each entry to its home, then review the
+  project inbox and check the order of work (between sessions)
