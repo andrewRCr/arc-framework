@@ -708,11 +708,12 @@ the third. A run over this repository's own order then leaves nothing in it that
 
 - **Additional Context:** `notes-goal-aware-direction.md` § What the mock showed, for moving this repository's order
 
-    - The outcomes, entries and reasons are prepared in the document's shape, with every `Work` name one that fits an
-      open unit. The order is re-sorted, and the maintainer confirms it before the save, since the save marks it as
-      confirmed that day.
-    - `arc status --project`, a session start on a named unit and `arc save` then run in this repository, once with this
-      branch's build and once from a checkout on `main`'s.
+    - `DIRECTION.PROJECT.md` holds 51 entries: 20, 2 and 21 under three outcomes, and 8 in the last list. It is confirmed
+      and published. Until this branch merges, a change to it needs this branch's build.
+    - `main`'s build ran the three commands from a bare checkout of this repository, and in a copy of it from one with
+      its files laid. It never moved the document's ref, and no other checkout holds the file.
+    - `renderOrder` puts a blank line between entries, in `arc direction` and in `arc status --project`. Read whole, the
+      order ran together without one.
 
 ### `[ ]` **6.5 Housekeeping over both documents** — validate exit criterion at segment scope
 
