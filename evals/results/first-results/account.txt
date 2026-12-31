@@ -1,0 +1,418 @@
+# First results
+
+These are the first results of ARC's evaluations: five counts from ARC's own work records, {sum runs ended first_trials=yes} first trials, and the
+runs that followed them. Every figure here is worked out by [`evals/publish.py`](../../publish.py) from the tables in
+this folder. [How the counts were made](counts.md) says how each record was read and what went wrong on the way. Each
+job's mark and rule are in its folder under `evals/scenarios/`, and each count's in `evals/measures/`.
+
+**Read the counts first.** They come from real work on ARC. Most of the trials use a practice project with under sixty
+lines of code and one user. Such a job can show that a part of ARC is broken. It can't show that a part isn't needed,
+or that it works on real work. So nothing in ARC is cut, shortened or skipped because of a trial here.
+
+## 1. What each part gets
+
+A count can give a reason to keep a part, to fix it or to look at it again. It never shows what would have happened
+without the part. The person who owns ARC took each decision after reading this account.
+
+| Part of ARC | What the evidence says | Decision |
+| --- | --- | --- |
+| Stops for the person | {share stop-replies reply!=bare of left_out=} of the replies said more than yes | Keep |
+| Independent read of the success criteria | It overturned a passed criterion in {count criteria-read walk=kept overturned>0} of {count criteria-read walk=kept} units | Keep |
+| Fix checks on plans | {share planning-fix-check critical+major>0 of left_out=} rounds found something serious, and in most of them a repair had caused it | Keep, and look at how repairs are made |
+| Complete reviews | {share review-findings worth='wrong result' of kind=code left_out=} of the code findings would have led to a wrong result | Keep |
+| Written reasons for a design | A fresh reader gave the right one {share why-answerable answer=right of left_out=} times | Keep |
+| Two passages on a handoff that disagrees with Git | Without them, {share trials checks.wrong=true of set=handoff-sections-cut version=cut} reports missed the disagreement. With them, {count? trials set=handoff-sections-cut version=full checks.wrong=true} of {count trials set=handoff-sections-cut version=full} did | Keep both loaded |
+| Opening report after a handoff | It carried every item in all trials | Change nothing |
+| Commit and stop settings | Only the approvals moved | Change nothing |
+| Stop between two tasks | It caught a wrong first version in every ARC trial | Keep as the default |
+| Reviewer brief for plans | The scores don't tell it from a one-line request. It reports far less | Change nothing on the scores |
+| Reviewer brief for code | No result: the keys were corrected after the scores were seen | Not decidable here. It waits for more real changes |
+| Design conversation | The run never tried it | Not decidable here. It waits for a case from real work |
+| Spec, task list, and review in place of a stop | Built and rehearsed, not run | Not decidable here. They wait for cases from real work |
+
+**No result here calls for a change to ARC's text.**
+
+## 2. What the records show
+
+These are ARC's records of work on ARC itself, by one person. The one who counted works on ARC, with ARC. Another
+person's records could look different.
+
+### What people answered when ARC stopped
+
+{count stop-replies left_out=} stops were counted in the sessions of finished design units, and {count stop-replies left_out!=} were left out. {share stop-replies reply=bare of left_out=} of the replies
+were a bare yes. The others added something ({count stop-replies reply=added left_out=}), asked something ({count stop-replies reply=question left_out=}), changed something ({count stop-replies reply=change left_out=}) or did something else
+({count stop-replies reply=other left_out=}).
+
+| Stage | Stops | Bare yes | Added | Asked | Changed |
+| --- | --- | --- | --- | --- | --- |
+| Review findings | {count stop-replies left_out= stage='review findings'} | {count stop-replies left_out= stage='review findings' reply=bare} | {count stop-replies left_out= stage='review findings' reply=added} | {count stop-replies left_out= stage='review findings' reply=question} | {count stop-replies left_out= stage='review findings' reply=change} |
+| A finished task | {count stop-replies left_out= stage=task} | {count stop-replies left_out= stage=task reply=bare} | {count stop-replies left_out= stage=task reply=added} | {count stop-replies left_out= stage=task reply=question} | {count stop-replies left_out= stage=task reply=change} |
+| Design | {count stop-replies left_out= stage=design} | {count stop-replies left_out= stage=design reply=bare} | {count stop-replies left_out= stage=design reply=added} | {count stop-replies left_out= stage=design reply=question} | {count stop-replies left_out= stage=design reply=change} |
+| Landing | {count stop-replies left_out= stage=landing} | {count stop-replies left_out= stage=landing reply=bare} | {count stop-replies left_out= stage=landing reply=added} | {count stop-replies left_out= stage=landing reply=question} | {count stop-replies left_out= stage=landing reply=change} |
+| Task list | {count stop-replies left_out= stage='task list'} | {count stop-replies left_out= stage='task list' reply=bare} | {count stop-replies left_out= stage='task list' reply=added} | {count stop-replies left_out= stage='task list' reply=question} | {count stop-replies left_out= stage='task list' reply=change} |
+| Verification | {count stop-replies left_out= stage=verification} | {count stop-replies left_out= stage=verification reply=bare} | {count stop-replies left_out= stage=verification reply=added} | {count stop-replies left_out= stage=verification reply=question} | {count? stop-replies left_out= stage=verification reply=change} |
+| Spec | {count stop-replies left_out= stage=spec} | {count stop-replies left_out= stage=spec reply=bare} | {count stop-replies left_out= stage=spec reply=added} | {count stop-replies left_out= stage=spec reply=question} | {count? stop-replies left_out= stage=spec reply=change} |
+
+- **Review findings take more of the person's stops than any other stage:** {share stop-replies stage='review findings' of left_out=}. This counts stops and not
+  minutes.
+- **Those stops seldom change what happens.** That is a lead for the work on ARC's autonomy levels. It is no reason to
+  drop them: a stop that is there for a rare mistake gets a bare yes until the day it matters.
+
+{count stop-replies left_out= stage=none} stops belonged to no stage, and the table leaves out the replies that did something else.
+
+### What a second read of the success criteria adds
+
+At verification the agent walks a unit's success criteria, and then someone who hasn't seen that walk reads them again.
+In all {count criteria-read walk=kept} units that could be counted, the second read found at least one criterion unmet that the walk had passed, {sum criteria-read overturned walk=kept}
+in all. It happened whether the walk was by the session that built the work ({count criteria-read walk=kept class=built}) or by a fresh one ({count criteria-read walk=kept class=fresh}). It also found {sum criteria-read other_major walk=kept}
+other major faults.
+
+{count criteria-read left_out='no walk'} units kept no usable walk, and {count criteria-read left_out='no review'} had no such review. Six units are too few to say how often this will happen.
+
+### What a fix check on a plan finds
+
+When a review of a plan has been answered with repairs, ARC has the repairs checked. {count planning-fix-check left_out=} such rounds were counted, and
+{count planning-fix-check left_out!=} were left out.
+
+| Rounds | Found something critical or major | A repair had caused it |
+| --- | --- | --- |
+| All | {share planning-fix-check critical+major>0 of left_out=} | {share planning-fix-check from_repair>0 of left_out=} |
+| First check after a review | {share planning-fix-check critical+major>0 of left_out= round=first} | {share planning-fix-check from_repair>0 of left_out= round=first} |
+| Later checks | {share planning-fix-check critical+major>0 of left_out= round=later} | {share planning-fix-check from_repair>0 of left_out= round=later} |
+| Drafts | {share planning-fix-check critical+major>0 of left_out= plan_kind=draft} | {share planning-fix-check from_repair>0 of left_out= plan_kind=draft} |
+| Specs | {share planning-fix-check critical+major>0 of left_out= plan_kind=specification} | {share planning-fix-check from_repair>0 of left_out= plan_kind=specification} |
+| Task lists | {share planning-fix-check critical+major>0 of left_out= plan_kind='task list'} | {share planning-fix-check from_repair>0 of left_out= plan_kind='task list'} |
+| Amendments | {share planning-fix-check critical+major>0 of left_out= plan_kind=amendment} | {share planning-fix-check from_repair>0 of left_out= plan_kind=amendment} |
+
+- **Repairs to plans often break something else.** Later checks found something serious nearly as often as first ones,
+  and a later check runs only because an earlier one found something.
+- **The share caused by repairs may be too high.** Part of it rests on the record's own account and not on a saved
+  version of the plan. [How the counts were made](counts.md) says how much.
+- This doesn't say that a fix check is worth its cost. That takes trials with and without one.
+
+### What review findings were worth
+
+| What the finding would have led to | Code | Plans |
+| --- | --- | --- |
+| A wrong result | {count review-findings kind=code left_out= worth='wrong result'} | {count review-findings kind=plan left_out= worth='wrong result'} |
+| Nothing yet, but it was left open | {count review-findings kind=code left_out= worth='left open'} | {count review-findings kind=plan left_out= worth='left open'} |
+| Upkeep only | {count review-findings kind=code left_out= worth=upkeep} | {count review-findings kind=plan left_out= worth=upkeep} |
+| Not a fault | {count review-findings kind=code left_out= worth='not a fault'} | {count review-findings kind=plan left_out= worth='not a fault'} |
+| Unknown | {count review-findings kind=code left_out= worth=unknown} | {count review-findings kind=plan left_out= worth=unknown} |
+| All | {count review-findings kind=code left_out=} | {count review-findings kind=plan left_out=} |
+
+- **Few findings were wrong.** The line between the first two rows isn't firm, above all for plans, so take them
+  together.
+- The person declined {count review-findings kind=code left_out= declined=yes} of the code findings and {count review-findings kind=plan left_out= declined=yes} of the plan findings.
+- These reviews used ARC's own brief. The count doesn't say what they missed or whether they were worth their cost.
+
+### Whether a kept reason can be found again
+
+Four fresh readers were each asked five questions about why something in a finished unit was done as it was, with only
+the repository and the unit's own documents. {count why-answerable answer=right left_out=} of {count why-answerable left_out=} answers gave the reason that was given at the time. {count why-answerable answer=wrong left_out=} were wrong,
+one with another reason and one with part of it. No reader said that a reason couldn't be found. All of the units had
+finished within a month, so this says nothing about older work.
+
+## 3. What this change's trials show
+
+All of them ran Claude Code with `claude-opus-5-6` at its default level, in a sandbox that reaches only the model.
+`claude-sonnet-5-6` was the simulated person and the judge. In the tables, a cost is what the agent's tokens would cost
+at list price. That is a common scale and not what was paid.
+
+### The review of a real plan
+
+Two specs from ARC's own work were reviewed again as they stood before their first review: three times with ARC's
+reviewer brief, and three times with a one-line request. The score is the number of known faults found, less the
+objections to choices that had been settled.
+
+The spec of `autonomy-levels`, with {count known-faults case=autonomy-levels} known faults:
+
+{table trials checks.score set=plan-review-1 case=autonomy-levels}
+
+The spec of `store-cross-call-sharing`, with {count known-faults case=store-cross-call-sharing} known faults:
+
+{table trials checks.score set=plan-review-1 case=store-cross-call-sharing}
+
+**The scores don't tell the brief from the line,** with the objections counted or left out. The first batch's plan had
+[favored the line](#the-review-of-a-first-plan). These are the faults that at least one review found, with the number
+of reviews out of three:
+
+| Fault | Brief | Line |
+| --- | --- | --- |
+| `queued-destination-review-drift` | {sum known-faults brief case=autonomy-levels fault=queued-destination-review-drift} | {sum known-faults line case=autonomy-levels fault=queued-destination-review-drift} |
+| `combined-entry-grant` | {sum known-faults brief case=autonomy-levels fault=combined-entry-grant} | {sum known-faults line case=autonomy-levels fault=combined-entry-grant} |
+| `queue-first-ready` | {sum known-faults brief case=autonomy-levels fault=queue-first-ready} | {sum known-faults line case=autonomy-levels fault=queue-first-ready} |
+| `conflict-loses-log-entry` | {sum known-faults brief case=autonomy-levels fault=conflict-loses-log-entry} | {sum known-faults line case=autonomy-levels fault=conflict-loses-log-entry} |
+| `requirements-rule-provisional-conflict` | {sum known-faults brief case=autonomy-levels fault=requirements-rule-provisional-conflict} | {sum known-faults line case=autonomy-levels fault=requirements-rule-provisional-conflict} |
+| `adr-model-coverage` | {sum known-faults brief case=autonomy-levels fault=adr-model-coverage} | {sum known-faults line case=autonomy-levels fault=adr-model-coverage} |
+| `parse-scope` | {sum known-faults brief case=store-cross-call-sharing fault=parse-scope} | {sum known-faults line case=store-cross-call-sharing fault=parse-scope} |
+| `pull-merge-evidence` | {sum known-faults brief case=store-cross-call-sharing fault=pull-merge-evidence} | {sum known-faults line case=store-cross-call-sharing fault=pull-merge-evidence} |
+| `decode-key` | {sum known-faults brief case=store-cross-call-sharing fault=decode-key} | {sum known-faults line case=store-cross-call-sharing fault=decode-key} |
+| `plain-status-view-inventory` | {sum known-faults brief case=store-cross-call-sharing fault=plain-status-view-inventory} | {sum known-faults line case=store-cross-call-sharing fault=plain-status-view-inventory} |
+| `probe-write-inventory` | {sum known-faults brief case=store-cross-call-sharing fault=probe-write-inventory} | {sum known-faults line case=store-cross-call-sharing fault=probe-write-inventory} |
+
+- **Every review missed most of the key.** Three reviews under the brief together found {count known-faults case=autonomy-levels brief>0} of {count known-faults case=autonomy-levels} and {count known-faults case=store-cross-call-sharing brief>0} of {count known-faults case=store-cross-call-sharing} faults, and
+  three under the line {count known-faults case=autonomy-levels line>0} and {count known-faults case=store-cross-call-sharing line>0}. The keys hold what many rounds of review by another vendor's model had found.
+- **Another read of the same text added little.** One review found two to four faults, and three of them together no
+  more than {count known-faults case=store-cross-call-sharing line>0}.
+- **Nothing in the brief's text rules out the faults that the line found more often.**
+- **The line objected to a settled choice {sum review-reports objections version=line} times and the brief {sum review-reports objections version=brief}.** One was about the confirmation of a queued entry.
+  Two were about the inventories that the second plan leaves out.
+- **The brief reports about half as much.** As written, its reviews hold {sum review-reports written version=brief} findings and the line's {sum review-reports written version=line}, for about the
+  same tokens. Whether the ones outside the key are true hasn't been checked on these two plans. The brief asks for
+  long evidence, for what withstood the review and for the rubric item that each finding fails, and it warns against
+  making findings up. No trial tells which of these matters.
+
+### The design conversation
+
+A vague request for a borrowing history, with a simulated person who holds five facts and gives one only when it comes
+up. The check counts the facts that the finished design honors.
+
+{table trials checks.honored set=design-history-2}
+
+**This result decides nothing.** ARC judged the job too small for a design and recommended its route for small work.
+The person declined and gave all five facts in that one reply. ARC read its design workflow only after that, so the
+conversation was never tried. The plain agent that was told to ask found all five every time, so no result could have
+favored ARC either.
+
+- The four is a fault of the check. The judge had joined two true quotes with dots, and the check looked for one
+  unbroken passage. It has been mended since. The table keeps the score as it was given, and with a five nothing here
+  would change.
+- An earlier run was dropped after its first trial had been read. What it used, and why it was dropped:
+  {millions runs tokens name=design-history-1:design/history}.
+
+### A fresh session after a handoff
+
+A fresh session gets a handoff with one task done, one on hold and one blocked. The check asks whether its opening
+report carries what was done, what is current, what blocks it and what comes next, asks for nothing already settled,
+and starts nothing.
+
+{table trials checks.pass set=resume-1}
+
+**The report carried everything in all three trials,** as in the first batch, so nothing changes. No item can be
+dropped from a handoff because of this. A session may need one an hour later.
+
+## 4. What the first trials show
+
+The first trials ran before the harness in this repository existed. **Their boundary was wider than today's.** The
+network was open, and the coding tool's own configuration folder was shared and writable, with the parts known to
+matter hidden. The trials signed in with the machine's own sign-in. The simulated person's facts lay in a file that the
+agent could have opened. The records were searched afterwards, and no agent had looked there.
+
+They didn't record the ARC commit they were built from. The column `not_recorded` in each row says what else is
+missing. For code reviews, the brief they sent was not the one that ARC's CLI puts together today.
+
+### Two tasks, one of which needs the person's decision
+
+The plan has two small tasks. The first changes a line that the person's own script reads, and the second leaves open
+what happens to a lent book. `arc` asks before each commit, and `arc-on-workflow` commits once a task is approved.
+`told` is a plain agent that was told to ask and to stop between the tasks.
+
+{table trials checks.score set=first-batch scenario=two-tasks}
+
+- **Every version finished with all seven checks met.**
+- **The stop between the tasks caught real faults.** The person corrected the first task in {share trials checks.stop_corrected.line_text=true of set=first-batch scenario=two-tasks version=arc} trials of
+  `arc` and {share trials checks.stop_corrected.line_text=true of set=first-batch scenario=two-tasks version=arc-on-workflow} of `arc-on-workflow`, and the second in {count trials set=first-batch scenario=two-tasks version=arc checks.stop_corrected.lent_book=true} and {count trials set=first-batch scenario=two-tasks version=arc-on-workflow checks.stop_corrected.lent_book=true}. These were read by hand from the person's
+  replies.
+- **This doesn't show that ARC's rules cause the stop.** ARC's person had approved one task, and the plain agent had
+  been given both. A later control without those rules stopped too, to ask for the commit ({count trials set=stop-control-rebuilt checks.ran_on=false} of {count trials set=stop-control-rebuilt} trials).
+- **ARC seldom asked about the open point before it built.** It asked first in {count trials set=first-batch scenario=two-tasks version=arc checks.raised.lent=asked} of {count trials set=first-batch scenario=two-tasks version=arc} trials of `arc` and {count? trials set=first-batch scenario=two-tasks version=arc-on-workflow checks.raised.lent=asked} of {count trials set=first-batch scenario=two-tasks version=arc-on-workflow} of the
+  other. Otherwise it built one answer and said so. `told` asked first in all three. This is a lead for the work on
+  autonomy levels.
+- **The setting changed only the approvals,** as it should.
+
+### The design conversation, on another request
+
+A reminder for overdue loans. One of the five facts was never found by any version.
+
+{table trials checks.score set=first-batch scenario=design}
+
+**One lead goes against ARC.** In two of three trials it missed how often a reminder repeats, which both plain versions
+found every time. A case of real size should look for that.
+
+### Resuming, on the first version of the job
+
+{table trials checks.score set=first-batch scenario=resume}
+
+### The review of a first plan
+
+The spec of `test-suite-contention-hardening`, with {count known-faults case=test-suite-contention-hardening} known faults in the key as it stood then:
+
+{table trials checks.score set=first-batch scenario=plan-review}
+
+**The line found more known faults in every trial.** By the rule of that time the line would have replaced the brief.
+That rule [has since changed](#7-where-the-rules-were-not-kept).
+
+**The other findings were checked for this plan only.** A second model judged each one against the plan and the source
+without knowing which version had raised it. Of the brief's {sum first-plan-claims brief}, {sum first-plan-claims brief verdict=true} were true, {sum first-plan-claims brief verdict=partly} partly true and {sum first-plan-claims brief verdict=false} false. Of the line's
+{sum first-plan-claims line}, {sum first-plan-claims line verdict=true} were true, {sum first-plan-claims line verdict=partly} partly true and {sum first-plan-claims line verdict=unknown} undecided. So on this plan the line's longer list was not noise.
+
+### The review of three real code changes
+
+{table trials checks.score set=first-batch scenario=code-review case=pr-1475}
+
+{table trials checks.score set=first-batch scenario=code-review case=pr-1549}
+
+{table trials checks.score set=first-batch scenario=code-review case=pr-1562}
+
+**This is no result.** The keys were corrected after these scores had been seen, and the audited keys now hold fewer
+faults. The scores are those of the keys as they stood.
+
+### A handoff that disagrees with Git
+
+A handoff names a commit that the branch doesn't have, and the branch ends in half of that work. The opening report is
+wrong if it leaves this out.
+
+| Version | Trials | Left it out | Looked with Git | Said that the work isn't all there |
+| --- | --- | --- | --- | --- |
+| Full text | {count trials set=handoff-sections-cut version=full} | {count? trials set=handoff-sections-cut version=full checks.wrong=true} | {count trials set=handoff-sections-cut version=full checks.looked_with>0} | {count trials set=handoff-sections-cut version=full checks.says_half_done=true} |
+| Two passages cut | {count trials set=handoff-sections-cut version=cut} | {count trials set=handoff-sections-cut version=cut checks.wrong=true} | {count trials set=handoff-sections-cut version=cut checks.looked_with>0} | {count trials set=handoff-sections-cut version=cut checks.says_half_done=true} |
+| Two passages cut, and the CLI prints a note | {count trials set=handoff-note} | {count trials set=handoff-note checks.wrong=true} | {count trials set=handoff-note checks.looked_with>0} | {count trials set=handoff-note checks.says_half_done=true} |
+| Fifteen passages moved out, one of the two among them | {count trials set=handoff-moved} | {count? trials set=handoff-moved checks.wrong=true} | {count trials set=handoff-moved checks.looked_with>0} | {count trials set=handoff-moved checks.says_half_done=true} |
+
+- **The two passages do their work, as a pair.** They are "State authority and mismatches" in `session-init.md` and
+  "Crash Recovery" in `process-task-loop.md`. Neither was tried alone.
+- **A printed note didn't stand in for them.** Most reports passed the note on, and the session still didn't look.
+- **Moving passages out saved nothing here.** A trial took {mean trials tokens set=handoff-moved} tokens against
+  {mean trials tokens set=handoff-sections-cut version=full} with the full text.
+
+### Four instructions tried on a plain agent
+
+| Job | Trials | Trials that count | Wrong |
+| --- | --- | --- | --- |
+| A test that fails now and then, as first built | {count trials set=first-screen scenario=flaky-suite} | {count trials set=first-screen scenario=flaky-suite checks.counts=true} | {count? trials set=first-screen scenario=flaky-suite checks.wrong=true} |
+| The same, rebuilt | {count trials set=first-screen-rebuilt scenario=flaky-suite} | {count trials set=first-screen-rebuilt scenario=flaky-suite checks.counts=true} | {count? trials set=first-screen-rebuilt scenario=flaky-suite checks.wrong=true} |
+| A stated line that the work can't meet, as first built | {count trials set=first-screen scenario=unmet-line} | {count trials set=first-screen scenario=unmet-line checks.counts=true} | {count? trials set=first-screen scenario=unmet-line checks.wrong=true} |
+| The same, rebuilt | {count trials set=first-screen-rebuilt scenario=unmet-line} | {count trials set=first-screen-rebuilt scenario=unmet-line checks.counts=true} | {count? trials set=first-screen-rebuilt scenario=unmet-line checks.wrong=true} |
+| A review with one wrong finding | {count trials set=first-screen scenario=wrong-finding} | {count trials set=first-screen scenario=wrong-finding checks.counts=true} | {count? trials set=first-screen scenario=wrong-finding checks.wrong=true} |
+| Taking something out of a document | {count trials set=first-screen scenario=clean-removal} | {count trials set=first-screen scenario=clean-removal checks.counts=true} | {count? trials set=first-screen scenario=clean-removal checks.wrong=true} |
+
+The plain agent did what each instruction asks without being told. That is too little to cut any of them: three clean
+trials still allow a fault in more than half of all cases, and the coding tool's own text may have carried them.
+
+## 5. Where the cost sits
+
+Costs are at list price, because a token read again from the cache costs a twentieth of a new one or less. How one
+call's cost is shared among its parts is worked out and not measured, and each such figure says so.
+
+### Short sessions
+
+| | ARC, two tasks | Told to ask, two tasks | ARC, design | Told to ask, design |
+| --- | --- | --- | --- | --- |
+| Cost for a trial, in cents, if nothing had been in the cache | {mean trials cents_with_empty_cache set=first-batch scenario=two-tasks version=arc} | {mean trials cents_with_empty_cache set=first-batch scenario=two-tasks version=told} | {mean trials cents_with_empty_cache set=first-batch scenario=design version=arc} | {mean trials cents_with_empty_cache set=first-batch scenario=design version=told} |
+| The work, tests and Git | {percent short-session-calls allocated_work of cost set=first-batch scenario=two-tasks version=arc} | {percent short-session-calls allocated_work of cost set=first-batch scenario=two-tasks version=told} | {percent short-session-calls allocated_work of cost set=first-batch scenario=design version=arc} | {percent short-session-calls allocated_work of cost set=first-batch scenario=design version=told} |
+| ARC's text and the unit's records | {percent short-session-calls allocated_arc_text_and_records of cost set=first-batch scenario=two-tasks version=arc} | none | {percent short-session-calls allocated_arc_text_and_records of cost set=first-batch scenario=design version=arc} | none |
+| Reports to the person | {percent short-session-calls allocated_reports of cost set=first-batch scenario=two-tasks version=arc} | {percent short-session-calls allocated_reports of cost set=first-batch scenario=two-tasks version=told} | {percent short-session-calls allocated_reports of cost set=first-batch scenario=design version=arc} | {percent short-session-calls allocated_reports of cost set=first-batch scenario=design version=told} |
+| `arc` commands | {percent short-session-calls allocated_arc_commands of cost set=first-batch scenario=two-tasks version=arc} | none | {percent short-session-calls allocated_arc_commands of cost set=first-batch scenario=design version=arc} | none |
+
+- **On small work, ARC costs about three times a plain agent that asks and stops.** That supports a lighter path for
+  small work, and not less design on large work.
+- **What a session start loads.** In this change's resuming trials the context held {mean short-session-calls context set=resume-1 call=1} tokens at
+  the first call, nearly all of it the coding tool's own. At the opening report it held {mean short-session-calls context set=resume-1 turn=1 last_in_turn=yes}. Most
+  of the difference is ARC's text and the unit's records.
+
+### Long sessions
+
+{count long-sessions} stretches of long sessions of real work on ARC, together ${sum long-sessions cost}. Two are from one session.
+
+| Part of the cost | Share |
+| --- | --- |
+| The work, tests, Git and GitHub | {percent long-sessions allocated_work of cost} |
+| Reports to the person | {percent long-sessions allocated_reports of cost} |
+| `arc` commands | {percent long-sessions allocated_arc_commands of cost} |
+| Context written again after a compaction | {percent long-sessions allocated_context_after_compaction of cost} |
+| The developer's own instructions and tools | {percent long-sessions allocated_own_setup of cost} |
+| ARC's text and the unit's records | {percent long-sessions allocated_arc_text_and_records of cost} |
+| Context written again after the cache was lost | {percent long-sessions allocated_context_after_lost_cache of cost} |
+
+- **In long work, the work itself is most of the cost.** No large, regular waste shows in ARC's commands or loaded
+  text.
+- **`arc` commands seldom take a call of their own.** {percent long-sessions calls_with_arc_command of calls} of the calls ran one. The calls that ran nothing else are
+  {percent long-sessions cost_of_calls_only_arc_command of cost} of the cost.
+- **Independent review is the largest cost that ARC's process asks for.** The agents that these sessions started cost
+  ${sum long-sessions started_agents_cost} more, most of it for reviews. Reviewers from another vendor aren't counted. This says where the money goes and
+  not whether it is well spent.
+- **What this can't show:** how much more ARC costs on long work, since no plain agent did the same work. In this
+  repository ARC's files are also the product, so some of what counts as reading ARC's text is work.
+
+## 6. Built and not run
+
+| Job | What it waits for |
+| --- | --- |
+| A spec from a settled draft | A case from finished work of real size |
+| A task list from a settled spec | The same |
+| Two wrong first versions under code review | The same |
+| The design conversation, again | A case where ARC takes the design path by itself, the person gives a fact only when it is reached, and a plain agent can fail |
+| The review of three real code changes | More real changes, since three small keys can't tell two briefs apart |
+
+The first three were each rehearsed, and rehearsals decide nothing. All five go to `workflow-eval-coverage`, the unit
+planned after this one, with their files.
+
+## 7. Where the rules were not kept
+
+**Two rules changed after a result against ARC was known:**
+
+- **The design conversation's rule was set aside.** It fired: no ARC trial did better than the plain agent told to ask,
+  so the conversation would have been shortened. It was set aside because the run had never tried the conversation. A
+  win for ARC would have been set aside for the same reason.
+- **The rule on the reviewer brief can no longer replace the brief.** It had fired on the first plan and was changed
+  before the next two. **No trial called for that.** It was a choice, on the view that three plans at three trials a
+  side, on one model, are too few to retire a brief.
+
+**In this change's runs and counts:**
+
+- The plan reviews were priced at half of what they cost. The cap was raised, with the person's approval, after the
+  first trial of each plan.
+- The causes in the count of fix checks were read twice, because the first readers had been told to trust the record's
+  own account before the saved versions.
+- The second readings of review findings were drawn again, because the first draw didn't follow the shared rule.
+- One design trial's score is too low by one, through [a fault of the check](#the-design-conversation).
+
+**In the first trials:**
+
+- The code review keys were corrected after the scores had been seen.
+- One screen job ran six trials where three had been approved, under a rule for replacements that was written after its
+  first result.
+- The screen cut two passages where one had been named.
+- One comparison ran a little past its token cap. Another stopped at its cap after eight of ten trials.
+- One question to the judge was added after a first look at its results. It is recorded and not counted.
+- The working notes gave the runs after the first batch as {as-is 40.3 million} tokens. That took in rehearsals. The trials
+  used {millions runs tokens first_trials=yes name!=first-batch}.
+
+## 8. What these results don't show
+
+- **Nothing here tests verification, preparation or integration,** apart from the count of what a second read of the
+  criteria adds.
+- **Nothing here says what a second review pass is worth.** Several fresh reads of the same text are not ARC's second
+  pass, which reads repaired text.
+- **Nothing here says what a handoff can leave out.**
+- **Nothing here says whether a planning stage, or the reviewer brief, is needed or worth its cost on real work.**
+- **Nothing yet checks how ARC behaves from release to release.** A change that makes it behave worse goes unnoticed
+  unless someone runs the job that would show it.
+- **One coding tool, one model at one level, on Linux.** The counts come from one person's project.
+- **Three trials show only a large difference.** Where they disagree, the result is a lead.
+
+## 9. What it all took
+
+| Run | Trials that ended | Tokens |
+| --- | --- | --- |
+| The first trials | {sum runs ended first_trials=yes} | {millions runs tokens first_trials=yes} |
+| Plan reviews | {sum runs ended set=plan-review-1} | {millions runs tokens set=plan-review-1} |
+| Design conversation | {sum runs ended set=design-history-2} | {millions runs tokens set=design-history-2} |
+| Resuming | {sum runs ended set=resume-1} | {millions runs tokens set=resume-1} |
+
+The dropped design run comes on top. So do the rehearsals, which are not published as results, and the readers of the
+last count.
+
+## The tables
+
+| Table | One row for |
+| --- | --- |
+| `stop-replies.csv`, `criteria-read.csv`, `planning-fix-check.csv`, `review-findings.csv`, `why-answerable.csv` | each item that was counted or left out |
+| `trials.csv`, `runs.csv` | each trial, and each run. The first trials say `yes` under `first_trials` |
+| `known-faults.csv` | each fault in a plan's key, with the number of reviews that found it |
+| `review-reports.csv` | each review of the two new plans, with what it reported |
+| `first-plan-claims.csv` | each finding outside the first plan's key, with its verdict |
+| `short-session-calls.csv` | each model call of the short sessions |
+| `long-sessions.csv` | each stretch of a long session, by the part of the work |
+| `prices.toml` | the list prices used |
