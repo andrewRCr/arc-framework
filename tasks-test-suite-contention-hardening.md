@@ -16,7 +16,7 @@ _Exit criterion:_ The workflow contract tests pin the Linux leg, its job-level `
 
 _Design decisions:_ The branch-head dispatches (4.1) begin the evening this phase is pushed and run one an evening
 alongside Phases 2 and 3, five in all (A1: four). The first is the leg's first real run, so a defect it shows reopens
-this phase. See `notes-test-suite-contention-hardening.md` § Task generation, 2026-12-17.
+this phase. See `notes-test-suite-contention-hardening.md` § Build sequencing.
 
 ### `[x]` **1.1 Add the Linux leg to the nightly's shard matrix — § 5**
 
@@ -346,13 +346,13 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - `[x]` **4.3.c Classify timeouts from the shard record**
         - `classifyTimeLimits` (`timeouts.ts`) reads each archive's record beside its report and returns, by case, each
           stop's timer through `rule.ts`'s new `timeLimitTimer`, which `isTimeLimit` is now defined through; a suite's
-          or file's stop with the cases it blocks; a cut following a cut, marked with it; whether the list holds it;
-          and the failed rows no record holds, as unclassified. `time-limits:derive` prints a reading and writes
-          nothing. On run `51431944110` every failed row joins its record (notes § Task 4.3's audit, second half).
+          or file's stop with the cases it blocks; a cut following a cut, marked with it; whether the list holds it; and
+          the failed rows no record holds, as unclassified. `time-limits:derive` prints a reading and writes nothing. On
+          run `51431944110` every failed row joins its record (notes § The run reader).
 
-- _Outcome:_ One reader now gives the lifted run's plan and the derivation the samples on all three platforms and
-  each recorded stop by its timer, at the check's own rule; `notes-test-suite-contention-hardening.md` § Task 4.3's
-  audit, 2026-12-21, and § Task 4.3's audit, second half, hold what the build settled.
+- _Outcome:_ One reader now gives the lifted run's plan and the derivation the samples on all three platforms and each
+  recorded stop by its timer, at the check's own rule; `notes-test-suite-contention-hardening.md` § The run reader holds
+  what the build settled.
 
 ### `[x]` **4.4 Plan the lifted-limit run — § 7**
 
@@ -389,7 +389,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   `store-ref-processes.test.ts`'s four-writer case fail an assertion, for the known-failures process; and
   `markdown-file-lint.test.ts`'s file-level `beforeAll`, unresolved at its capped lifted limit in both runs, is a
   suspected hang hiding its 26 cases (A4). macOS and Linux had nothing to lift. The audit and the reasoning are in
-  `notes-test-suite-contention-hardening.md` § Task 4.5's audit, 2026-12-23, and § Amendment A4.
+  `notes-test-suite-contention-hardening.md` § Lifted-limit run and § Amendment A4.
 
 ### `[x]` **4.6 Route each unresolved case and suite hook as a suspected hang — § 10**
 
@@ -425,7 +425,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - _Amended in:_ 5.R4 (A12)
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.1's audit, 2026-12-24, and § Amendments A5
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Fitting classes and factors, and § Amendments A5
   to A7
 
     - `[x]` **5.1.a Fit factors and classes**
@@ -477,7 +477,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - _Amended in:_ 5.4.R (A11)
     - _Amended in:_ 5.R4 (A12)
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.2's audit, 2026-12-24, and § Amendment A8
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Mapping rows to declarations, and § Amendment A8
 
     - `[x]` **5.2.R Map rows through one locating run, and name declarations durably (A8)**
         - Rows map through one locating run, the one the session names or else the newest night read, whose head the
@@ -499,8 +499,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ The table records the runs, settings, source revision and reviewed inputs it came from, and given them the
   script reproduces its raises while the runs' reports are kept.
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.3's audit, 2026-12-24, § Amendments A9 to
-  A11, and § Grounding audit of 5.3 and 5.4, 2026-12-26
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § The record and its replay, § Amendments A9 to
+  A11, and § Replay and first-derivation rules, checked against the code
 
     - `[x]` **5.3.R Record what the derivation read, and replay from that record alone (A9)**
         - The record holds each run read by ID, attempt, head, platforms and kind (`night`, `dispatch` or `lifted`), the
@@ -527,8 +527,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - _Amended in:_ 5.4.R (A11)
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.4's audit, 2026-12-24, § Amendments A9 to
-  A11, and § Grounding audit of 5.3 and 5.4, 2026-12-26
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § The first derivation's rules, § Amendments A9 to
+  A11, and § Replay and first-derivation rules, checked against the code
 
     - `[x]` **5.4.R Lower nothing in the first derivation (A11)**
         - A fresh ladder from the smallest class in use replaces the interim one (`first-derivation.ts`): every mapped
@@ -608,12 +608,13 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - `[x]` **5.R2.b Find the pairs and set their first classes**
         - The search ran with 5.R3.a and found five pairs (`notes-test-suite-contention-hardening.md` § Amendments A9 to
-          A11, "5.R3's list"), now the table's reviewed inputs, recorded against `342c25b801`: the readiness case in
-          `race-process-time-limits.test.ts` over `GIT_DAEMON_READY_LIMIT`, `SWEEP_FINISH_LIMIT` over `SWEEP_BUDGET_MS`,
-          `CONTROLLER_DEADLINE` (fixed at 10,000 ms) over `PREPARATION_POLL_LIMIT` on Linux alone, the helper pair
-          `BARRIER_WAIT_TIMEOUT_MS` over `DEFAULT_READY_TIMEOUT_MS`, and `REF_WRITER_LIMIT` over
+          A11, "What takes a name or a class"), now the table's reviewed inputs, recorded against `342c25b801`: the
+          readiness case in `race-process-time-limits.test.ts` over `GIT_DAEMON_READY_LIMIT`, `SWEEP_FINISH_LIMIT` over
+          `SWEEP_BUDGET_MS`, `CONTROLLER_DEADLINE` (fixed at 10,000 ms) over `PREPARATION_POLL_LIMIT` on Linux alone,
+          the helper pair `BARRIER_WAIT_TIMEOUT_MS` over `DEFAULT_READY_TIMEOUT_MS`, and `REF_WRITER_LIMIT` over
           `MALFORMED_REPORT_BOUND`. The live index resolves all five, none unresolved
-          (`time-limit-source-index.test.ts`); the first-derivation pair test landed with 5.4 (`2a9f77347b`). Commit `a6dbdd37c4`.
+          (`time-limit-source-index.test.ts`); the first-derivation pair test landed with 5.4 (`2a9f77347b`). Commit
+          `a6dbdd37c4`.
 
 ### `[x]` **5.R3 Name reviewed inputs' limits and class default polls and watchdogs — § 1.6, § 4, § 8.6 (A10)**
 
@@ -624,10 +625,11 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** inbound `6d42736d`; `notes-test-suite-contention-hardening.md` § Amendments A9 to A11
 
     - `[x]` **5.R3.a List what to name and class**
-        - Listed at `b711394cf3` in `notes-test-suite-contention-hardening.md` § Amendments A9 to A11, "5.R3's list",
-          with 5.R2.b's search for ordered pairs run first: five pairs, the six limits their sides need named, the
-          config's three hook defaults, `NESTED_CALL_LIMIT`, 25 default polls in 10 files and one in generated code,
-          four bare deadlines and watchdogs, and `batch-reader.test.ts`'s read after its platform switch.
+        - Listed at `b711394cf3` in `notes-test-suite-contention-hardening.md` § Amendments A9 to A11, "What takes a
+          name or a class", with 5.R2.b's search for ordered pairs run first: five pairs, the six limits their sides
+          need named, the config's three hook defaults, `NESTED_CALL_LIMIT`, 25 default polls in 10 files and one in
+          generated code, four bare deadlines and watchdogs, and `batch-reader.test.ts`'s read after its platform
+          switch.
 
     - `[x]` **5.R3.b Name and class them in one commit**
         - Each listed limit takes a module-level binding at today's class, the hook defaults through
@@ -646,7 +648,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   defaults from being sized by the cases that inherit them, and each Windows or macOS time limit that ended no test is
   listed for the session (A12).
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 6.3's audit, 2026-12-26
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § The come-down list
 
     - `[x]` **5.R4.a Leave an asserted value out of a limit's uses**
         - `AssertionReads` (`assertion-reads.ts`), which `LimitUses.useAt` consults, leaves out a read whose value
@@ -670,13 +672,13 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   needs in the code the base merge `add563b3c9` brought, records its ordered pairs, and gives the landing-review
   matrix's setup hook a limit of its own.
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § The first derivation
 
     - `[x]` **5.R5.a List what the merged code needs named**
-        - Listed at `add563b3c9` in the notes' § Task 5.5's audit, "5.R5's list": one ordered pair, the landing
-          matrix's setup, and no helper, hook, poll or deadline that needs a name. Fixed deadlines inside the limits
-          that wait through them, ordinary nesting and the held-pass case's product-side lock wait are left out by
-          rule (O1).
+        - Listed at `add563b3c9` in the notes' § The first derivation, "What the base merge brought": one ordered pair,
+          the landing matrix's setup, and no helper, hook, poll or deadline that needs a name. Fixed deadlines inside
+          the limits that wait through them, ordinary nesting and the held-pass case's product-side lock wait are left
+          out by rule (O1).
 
     - `[x]` **5.R5.b Name them and record the pairs in one commit**
         - The competing-admission case limit and window take names, and `landing-review-matrix.ts`'s `beforeAll`
@@ -698,13 +700,13 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - _Amended in:_ 5.R6 (A14)
     - _Amended in:_ 5.R8 (A17)
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § The first derivation
 
     - `[x]` **5.5.a Locate every case at the head**
         - The locating run is `52632778017`, a whole-suite `full-portability.yml` dispatch at `c538e6679b`, after the
           base merge `add563b3c9` and 5.R5. Its 138,309 rows map to their declarations at that head, and the 5,897 it
-          leaves listed are nearly all in the families 5.5.b reads as one each (`notes-test-suite-contention-hardening.md`
-          § Task 5.5's audit).
+          leaves listed are nearly all in the families 5.5.b reads as one each
+          (`notes-test-suite-contention-hardening.md` § The first derivation).
         - § 15's count, by the notes' procedure (U2), is in the notes' § Amendment A3: 148 Windows and 4 macOS case
           cuts, none followed by a case that fails with another error, so no cause reaches § 15's remedies.
         - Every reviewed reference resolves to one declaration on the run's rows and at its head: all twelve sides of
@@ -719,7 +721,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - The derivation ran at `879fd79b4c` over `main`'s nights `52719776381` to `51927156129`, the four branch-head
           dispatches, 5.5.a's `52632778017` as the locating run, and the lifted run `51613506052` at a 3,600,000 ms cap.
           Its record names all 13 lifted Windows archives once and every run at attempt 1 (U1); the window read is in
-          the notes' § Task 5.5's audit, "5.5.b's first derivation".
+          the notes' § The first derivation, "The derivation's write".
         - It writes 27 classes, factors 1, 1.33 and 1, the hook class `derived748183ms` and the project defaults, with
           no conflict, no interim class and every pair in order (A1). `879fd79b4c` also fixes the source editor, which
           gave an `it.for` case its class after the body.
@@ -733,8 +735,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - `[x]` **5.5.c Route the derivation's suspects and too-slow cases**
         - The 29 suspected hangs the head registers, in 15 files, go to the per-file queue (§ 10): 14 project-inbox
           captures, one a file, and `615ef867` for `candidate-lineage`'s, which already held that file's Windows limits.
-          Each case's known-failures entry cites its capture, 27 on Windows and 2 on macOS; the notes' § Task 5.5's
-          audit, "5.5.c's routing", lists them with their stops and passes.
+          Each case's known-failures entry cites its capture, 27 on Windows and 2 on macOS; the notes' § The first
+          derivation, "Routing the suspects", lists them with their stops and passes.
         - The two hangs and two stops in the deleted `candidate-lineage-settlement.e2e.test.ts`, and a stop on a
           `review-candidate-supersession` case the head no longer registers, are retired there with their runs (S1).
         - No case is too slow to fit, so none takes a too-slow capture and M2's check does not arise. The stops list
@@ -747,8 +749,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   heap, under the about 1.75 GB Node gives itself by default on hosted macOS. The index's output is unchanged, and no
   existing test file is edited, so the files 5.5.a's run located stay as dispatched.
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29, "The source
-  index's memory"
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § The first derivation, "The source index's memory"
 
 - _Outcome:_ The index kept every test file's syntax tree, 946 of the 1,094 MB it held. It now keeps each file's text
   and line starts, and each unregistered call's callee span (`source-index.ts`). It holds 187 MB, and
@@ -762,8 +763,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   test start a process. All three pass there, and each of their cases and hooks keeps the limit 5.5's derivation gave
   it.
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 5.5's audit, 2026-12-29, "5.5.a's locating
-  run"
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § The first derivation, "The locating run"
 
     - `.gitattributes` checks `packages/arc-framework/__tests__/helpers/time-limits.json` out with LF line endings
       (`text eol=lf`), so the table's byte-identical write meets the bytes a Windows checkout reads.
@@ -908,7 +908,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - _Amended in:_ 6.R (A18)
 
-- **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 6.3's audit, 2026-12-26
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § The come-down list
 
     - `[x]` **6.3.R Build A13's come-down rules (A13)**
         - `come-down.ts` lists each declaration, project default and factor that the run's result would allow lower,
@@ -976,7 +976,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Outcome:_ Dispatch `52896532257` at `54081b9159` writes its three near-limit files at the 0.8 share with every report
   read, five Windows cases and one macOS case, and the step that appends them to its summary passes; its Linux reports
   are present and its Linux shards `continue-on-error`, and its one time limit is 5.6's listed suspect. The script over
-  it, locating, with the runs 5.5.b read but not 5.6's first two (notes § 5.6's and 6.6's dispatch), prints every list;
+  it, locating, with the runs 5.5.b read but not 5.6's first two (notes § The verifying dispatch), prints every list;
   its writes, 22 raises from passing samples, and the session's two at the `registerCandidateLineageSuite` calls it
   lists are committed here (A16).
 
