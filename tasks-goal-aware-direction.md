@@ -391,17 +391,17 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
         - The document is among the records an add is decided from, so every add checks its version, and the place is
           worked out again on each attempt.
 
-### `[ ]` **4.2 Edit and move an item — D5.2**
+### `[x]` **4.2 Edit and move an item — D5.2**
 
 - _Goal:_ A session can change what an item says and where it stands, without undoing what someone else did meanwhile.
 
-    - `[ ]` **4.2.a Fields and text**
+    - `[x]` **4.2.a Fields and text**
         - `direction-fields.ts` holds the fields that a command sets. One that the item's sort has no use for is refused
           by option. A hand edit may still write it, and it can always be cleared.
         - An item's edit lands whole or not at all: a field changed together with a move beside a missing neighbor
           changes nothing.
 
-    - `[ ]` **4.2.b Places**
+    - `[x]` **4.2.b Places**
         - `planItemEdits` applies a request's edits in the order given, each in the order that those before it leave, and
           makes one write of them. The write is read back against that order.
 
