@@ -965,36 +965,36 @@ the Linux leg's shard count.
 ## Amendments
 
 - **A1** — 2026-12-21 — design: four branch-head runs give the first Linux samples, whatever the nights-read setting.
-  _Supersedes:_ § 5 ¶6. _Trigger:_ 4.1 door. _Work:_ none. _Revalidated:_ pending → 5.6.
+  _Supersedes:_ § 5 ¶6. _Trigger:_ 4.1 door. _Work:_ none. _Revalidated:_ 5.6.
 - **A2** — 2026-12-21 — design: with no recorded nightly yet, a run started on `main` picks the lifted run's cases.
-  _Supersedes:_ § 7 ¶2, ¶3. _Trigger:_ 4.4 door. _Work:_ none. _Revalidated:_ pending → 5.6.
+  _Supersedes:_ § 7 ¶2, ¶3. _Trigger:_ 4.4 door. _Work:_ none. _Revalidated:_ 5.6.
 - **A3** — 2026-12-22 — design: in the files found, a cut case no longer changes what later cases read.
-  _Supersedes:_ § Non-Goals ¶1, ¶2. _Trigger:_ 4.2 door. _Work:_ 5.R. _Revalidated:_ pending → 5.6.
+  _Supersedes:_ § Non-Goals ¶1, ¶2. _Trigger:_ 4.2 door. _Work:_ 5.R. _Revalidated:_ 5.6.
 - **A4** — 2026-12-24 — spec-depth: a case hidden in both lifted runs by a suite hook at its cap closes as hidden.
-  _Supersedes:_ none. _Trigger:_ 4.5.b must-stop. _Work:_ none. _Revalidated:_ pending → 5.6.
+  _Supersedes:_ none. _Trigger:_ 4.5.b must-stop. _Work:_ none. _Revalidated:_ 5.6.
 - **A5** — 2026-12-24 — spec-depth: the fit states its arithmetic, reads a stop by its limit and an unmatched failure
-  as unclassified. _Supersedes:_ none. _Trigger:_ 5.1 door. _Work:_ 5.1.R. _Revalidated:_ pending → 5.6.
+  as unclassified. _Supersedes:_ none. _Trigger:_ 5.1 door. _Work:_ 5.1.R. _Revalidated:_ 5.6.
 - **A6** — 2026-12-24 — design: a declaration too slow for the ceiling takes the top class and is listed.
-  _Supersedes:_ § 8.2 ¶2. _Trigger:_ 5.1 door. _Work:_ 5.1.R2. _Revalidated:_ pending → 5.6.
+  _Supersedes:_ § 8.2 ¶2. _Trigger:_ 5.1 door. _Work:_ 5.1.R2. _Revalidated:_ 5.6.
 - **A7** — 2026-12-24 — spec-depth: two limits a test needs in a set order form an ordered pair the fit keeps.
-  _Supersedes:_ none. _Trigger:_ 5.1 door. _Work:_ 5.R2. _Revalidated:_ pending → 5.6.
+  _Supersedes:_ none. _Trigger:_ 5.1 door. _Work:_ 5.R2. _Revalidated:_ 5.6.
 - **A8** — 2026-12-24 — design: one run locates every row, a one-limit wrapper maps unlocated rows, and the table
-  names declarations durably. _Supersedes:_ § 8.5 ¶1. _Trigger:_ 5.2 door. _Work:_ 5.2.R. _Revalidated:_ pending → 5.6.
+  names declarations durably. _Supersedes:_ § 8.5 ¶1. _Trigger:_ 5.2 door. _Work:_ 5.2.R. _Revalidated:_ 5.6.
 - **A9** — 2026-12-26 — spec-depth: the table records each report it read, and a replay runs the recorded revision's
-  script on that record alone. _Supersedes:_ none. _Trigger:_ 5.3 door. _Work:_ 5.3.R. _Revalidated:_ pending → 5.6.
+  script on that record alone. _Supersedes:_ none. _Trigger:_ 5.3 door. _Work:_ 5.3.R. _Revalidated:_ 5.6.
 - **A10** — 2026-12-26 — design: reviewed inputs' names, and classes for default polls and watchdogs, land before
-  the derivation. _Supersedes:_ § 8.6 ¶1. _Trigger:_ 5.3 door. _Work:_ 5.R3. _Revalidated:_ pending → 5.6.
+  the derivation. _Supersedes:_ § 8.6 ¶1. _Trigger:_ 5.3 door. _Work:_ 5.R3. _Revalidated:_ 5.6.
 - **A11** — 2026-12-26 — design: the first derivation lowers no effective limit below today's on any platform.
-  _Supersedes:_ § 1.8 ¶2, § 8.3 ¶1, § 8.5 ¶1. _Trigger:_ 5.4 door. _Work:_ 5.4.R. _Revalidated:_ pending → 5.6.
+  _Supersedes:_ § 1.8 ¶2, § 8.3 ¶1, § 8.5 ¶1. _Trigger:_ 5.4 door. _Work:_ 5.4.R. _Revalidated:_ 5.6.
 - **A12** — 2026-12-28 — task: an asserted limit value is no use of it, and a time limit that ended no test is listed.
-  _Supersedes:_ none. _Trigger:_ 6.3 door. _Work:_ 5.R4. _Revalidated:_ pending → 5.6.
+  _Supersedes:_ none. _Trigger:_ 6.3 door. _Work:_ 5.R4. _Revalidated:_ 5.6.
 - **A13** — 2026-12-28 — design: what could come down. _Supersedes:_ § 1.6 ¶3, § 1.8 ¶4, § 6 ¶1, ¶4, § 8.3 ¶8, § 8.4 ¶2,
   § 8.6 ¶1, § 12 ¶8, § 13 ¶3, § Stated limits ¶4. _Trigger:_ 6.3 door. _Work:_ 6.3.R. _Revalidated:_ pending → 6.6.
 - **A14** — 2026-12-30 — design: until the check counts time limits, only a suspected hang with no pass takes an
-  entry. _Supersedes:_ § 10 ¶2. _Trigger:_ 5.5.c door. _Work:_ 5.R6. _Revalidated:_ pending → 5.6.
+  entry. _Supersedes:_ § 10 ¶2. _Trigger:_ 5.5.c door. _Work:_ 5.R6. _Revalidated:_ 5.6.
 - **A15** — 2026-12-30 — design: a fixture whose staged node_modules junction takes cases or a hook to a limit on
-  Windows excludes it. _Supersedes:_ § Non-Goals ¶2. _Trigger:_ 5.6 segment. _Work:_ 5.R7. _Revalidated:_ pending → 5.6.
+  Windows excludes it. _Supersedes:_ § Non-Goals ¶2. _Trigger:_ 5.6 segment. _Work:_ 5.R7. _Revalidated:_ 5.6.
 - **A16** — 2026-12-30 — design: raises the script writes from passing samples need no further dispatch. _Supersedes:_
   6.6 ¶2. _Trigger:_ 5.6 segment. _Work:_ none. _Revalidated:_ pending → 6.6.
 - **A17** — 2026-12-30 — task: the derivation reads 5.6's two dispatches, and one writer limit takes an evidenced move.
-  _Supersedes:_ none. _Trigger:_ 5.6 segment. _Work:_ 5.R8. _Revalidated:_ pending → 5.6.
+  _Supersedes:_ none. _Trigger:_ 5.6 segment. _Work:_ 5.R8. _Revalidated:_ 5.6.
