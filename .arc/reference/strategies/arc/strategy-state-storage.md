@@ -109,8 +109,9 @@ and the file can stay open. A full projection rebuild can clear the opening, so 
 interrupted a correction. For archive corrections, see [Archive Design Unit][archive-design-unit].
 
 Personal files kept for a design unit, such as its review reports, are under `scratch/work-unit/<slug>/` in the
-identity's folder. The primary checkout shows every unit's, finished ones included. A worktree opened for a design unit
-shows only that unit's, and one opened for an Errand shows none. Files a worktree already has stay there.
+identity's folder. Only the primary checkout shows every unit's, finished ones included. A worktree opened for a design
+unit shows that unit's, and any other worktree shows none. Files a worktree already has, or that are written there,
+stay.
 
 Use `arc view --path` to find the selected artifact's file in this checkout. A record with no projected file can
 still be rendered by `arc view` when the artifact is available in the local store. `arc status` reports projection

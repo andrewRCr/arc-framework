@@ -94,7 +94,7 @@
     },
     "reference/strategies/arc/strategy-state-storage.md": {
       "classification": "Framework",
-      "pristine_hash": "d4ccf30ce66c526cbb7dd548b3bacc7243236eba4c222c8493ac3640f4eb9a2a"
+      "pristine_hash": "5aef65feddc323cf413d6e02827b9c65f7065d60f3d27887489c20f7e240005a"
     },
     "reference/strategies/arc/strategy-task-list-formatting.md": {
       "classification": "Framework",
@@ -338,7 +338,7 @@
     },
     "system/methods/adversarial-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "2df276d5f8486a6f19e15c4ce75ca690c1febf89d6240e600d498bbb5e12c7cd"
+      "pristine_hash": "75c52257fc76ab79f3a5dfb1b8b1cfd79e188dc1a629753337752fdc1e9a092f"
     },
     "system/methods/assess-boundary-fit.md": {
       "classification": "Configurable",

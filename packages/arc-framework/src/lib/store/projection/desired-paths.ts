@@ -9,7 +9,7 @@ import { identifyArcFileAddress, resolveArcPath, type ActiveLayoutContext, type 
 import type { KindId } from "../catalog.js";
 import { KIND_REGISTRY, UNLAID_LIST_KINDS } from "../registry.js";
 import { isExcludedProjectionPath } from "./discovery-exclusions.js";
-import { leavesOutKeptFile } from "./kept-files.js";
+import { formerScratchFolders, leavesOutKeptFile } from "./kept-files.js";
 import { recordReferences, OwnerIdentitySchema, sameOwner, type RecordReference, type OwnerIdentity } from "../identity.js";
 import type { StoreRecord } from "../read.js";
 import { WorkUnitReadPlacementSchema, ErrandReadPlacementSchema } from "../placement.js";
@@ -59,15 +59,16 @@ export function isClaimedPrimary(root: Pick<ProjectionRootState, "claim" | "clai
  *   than the whole active inventory, and placement is decided only for them: another owner's indexed paths keep the
  *   placement its own primary read established. in every view, a re-planned work item whose listing came back
  *   incomplete without its primary keeps all its indexed paths. a restoration of deleted files changes no holder, so
- *   it reports no clash, which the sync it precedes may be about to settle. `onDisk` names the files found in the
- *   checkout, so one that a lost index no longer lists still counts as shown.
+ *   it reports no clash, which the sync it precedes may be about to settle. `onDisk` lists the files found in the
+ *   checkout, so a linked one that lost its index still counts them as shown. a restoration has its index to go by.
  */
 export async function desiredProjectionPaths(root: ProjectionRootState, inventory: ProjectionInventory, entries: ProjectionIndex["entries"], options: {
   readonly ownUnavailable?: boolean; readonly scope?: { readonly owners: readonly OwnerIdentity[]; readonly complete: boolean };
-  readonly restoring?: boolean; readonly onDisk?: ReadonlySet<string>;
+  readonly restoring?: boolean; readonly onDisk?: readonly string[];
 } = {}): Promise<DesiredProjection> {
   const primaries = inventory.records.filter(record => record.reference.kind === "work-item/meta" || isErrand(record));
-  const matches = primaries.filter(record => isClaimedPrimary(root, record.reference) && record.placement?.kind === "active");
+  const claimed = primaries.filter(record => isClaimedPrimary(root, record.reference));
+  const matches = claimed.filter(record => record.placement?.kind === "active");
   const own = matches.length === 1 ? matches[0]?.reference.owner ?? null : null;
   if (matches.length > 1) root.context.report?.({ path: root.checkout, copy: null, mark: claimClashMark(root.claim, matches) });
   const replanned = options.scope?.owners;
@@ -78,7 +79,9 @@ export async function desiredProjectionPaths(root: ProjectionRootState, inventor
     ...(scoped === undefined ? {} : { scope: inventory.records.filter(record => record.reference.kind === "work-item/meta"
       || record.reference.kind === "work-item/record") }) });
   if (selection.kind === "unavailable") for (const mark of selection.diagnostics) root.context.report?.({ path: root.checkout, copy: null, mark });
-  const shows = (path: string): boolean => entries[path] !== undefined || options.onDisk?.has(path) === true;
+  const onDisk = new Set(options.restoring === true || root.location.primary ? [] : options.onDisk);
+  const former = formerScratchFolders(root, claimed);
+  const shows = (path: string): boolean => entries[path] !== undefined || onDisk.has(path) || former.some(folder => path.startsWith(folder));
   const placed = inventory.records.flatMap((record): PlacedRecord[] => {
     const path = projectionRecordPath(root, record, primaries, own, selection, shows);
     return path === null ? [] : [[path, record]];

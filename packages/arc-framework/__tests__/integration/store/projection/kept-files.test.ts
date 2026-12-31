@@ -5,10 +5,12 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { boundWorkUnitSubject } from "../../../helpers/store/bound-checkout.js";
 import { configureEngineCheckout, createEngineFixture } from "../../../helpers/store/projection/engine-fixture.js";
-import { seed, success, update } from "../../../helpers/store/suite-tools.js";
+import { fixtureRenameProvenance, seed, success, update } from "../../../helpers/store/suite-tools.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { resolveWorktreeMarkerPath, writeWorktreeMarker } from "../../../../src/lib/git/worktree-marker.js";
+import { SlugSchema } from "../../../../src/lib/kernel/index.js";
 import { RecordReferenceSchema, recordReferences } from "../../../../src/lib/store/identity.js";
+import { recordPut } from "../../../../src/lib/store/lifecycle-write.js";
 import { createProjectionEnginePorts } from "../../../../src/lib/store/projection/engine-ports.js";
 import { endProjection, startProjection } from "../../../../src/lib/store/projection/engine.js";
 import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
@@ -31,6 +33,10 @@ const transients = {
 
 type Claim = "unit" | keyof typeof transients;
 
+function keptReference(key: string) {
+  return RecordReferenceSchema.parse({ kind: "personal/document", owner: { type: "person", name: "andrew" }, key });
+}
+
 /** a primary, and a linked checkout under the given claim that no command has opened yet */
 async function repository(claim: Claim) {
   beginProjectionCommand();
@@ -43,17 +49,16 @@ async function repository(claim: Claim) {
   await h.exec("git", ["worktree", "add", "-b", "linked", linked], { cwd: h.checkout });
   await configureEngineCheckout(linked);
   const written = { spawnedByArc: true, spawningIdentity: "andrew", createdAt: new Date(0).toISOString() };
-  const unit = boundWorkUnitSubject(primary);
-  const claimUnit = (checkout: string): Promise<void> => writeWorktreeMarker(checkout, { ...written, createdFor: unit });
+  const claimUnit = (checkout: string, unit = primary): Promise<void> =>
+    writeWorktreeMarker(checkout, { ...written, createdFor: boundWorkUnitSubject(unit) });
   if (claim === "unit") await claimUnit(linked);
   else await writeWorktreeMarker(linked, { ...written, createdFor: transients[claim], provisioning: "ready" });
-  const keep = (key: string, content = `Kept at ${key}.\n`) => seed(h, RecordReferenceSchema.parse({ kind: "personal/document",
-    owner: { type: "person", name: "andrew" }, key }), content);
-  return { h, linked, keep, claimUnit };
+  const keep = (key: string, content = `Kept at ${key}.\n`) => seed(h, keptReference(key), content);
+  return { h, linked, primary, keep, claimUnit };
 }
 type Repository = Awaited<ReturnType<typeof repository>>;
 
-async function command({ h }: Repository, checkout: string, options: { rebuildProjection?: true } = {}): Promise<void> {
+async function command({ h }: Repository, checkout: string, options: { rebuildProjection?: true; mode?: "save" } = {}): Promise<void> {
   const input = { store: h.store, checkout, ...options };
   expect(await startProjection(input)).toMatchObject({ kind: "ready" });
   await endProjection(input);
@@ -80,15 +85,20 @@ describe("a checkout opened for the first time", () => {
   it.each([
     ["a design unit's", "unit", [LOOSE, OWN]],
     ["an Errand's", "errand", [LOOSE]],
-    ["an inbox drain's", "drain", [LOOSE, OTHER, OWN]],
-    ["a grooming session's", "grooming", [LOOSE, OTHER, OWN]],
+    ["an inbox drain's", "drain", [LOOSE]],
+    ["a grooming session's", "grooming", [LOOSE]],
   ] as const)("lays in %s linked checkout only what belongs there", async (_, claim, expected) => {
     const r = await repository(claim);
     for (const key of [OWN, OTHER, LOOSE]) await r.keep(key);
-    await command(r, r.linked);
-    expect(await scratch(r.linked)).toEqual([...expected].sort());
-    await command(r, r.linked);
-    expect(await scratch(r.linked)).toEqual([...expected].sort());
+    const version = success(await r.h.store.version());
+    for (const mode of [undefined, undefined, "save"] as const) {
+      await command(r, r.linked, { mode });
+      expect(await scratch(r.linked)).toEqual([...expected].sort());
+      // an index entry with no file reads as a file someone deleted, which the next sync would put back
+      expect(Object.keys((await index(r.linked)).entries).filter(path => path.startsWith(`${root}/scratch/`)).sort())
+        .toEqual(expected.map(key => `${root}/${key}`).sort());
+    }
+    expect(success(await r.h.store.version())).toBe(version);
   });
 
   it("lays every unit's in the primary, whatever claims it", async () => {
@@ -118,6 +128,17 @@ it("lays a unit's files when a linked checkout takes its claim", async () => {
   expect(await scratch(r.linked)).toEqual([OWN]);
 });
 
+it("lays a renamed unit's files from under its former name", async () => {
+  const r = await repository("errand");
+  for (const key of [OWN, OTHER]) await r.keep(key);
+  const named = SlugSchema.parse("renamed-unit");
+  success(await r.h.store.write({ ...recordPut(r.primary), action: "put", content: r.primary.content.replaceAll("work-item-one", named),
+    reference: { ...r.primary.reference, owner: { ...r.primary.reference.owner, name: named } }, provenance: fixtureRenameProvenance }));
+  await r.claimUnit(r.linked, success(await r.h.store.read({ reference: r.primary.reference })));
+  await command(r, r.linked);
+  expect(await scratch(r.linked)).toEqual([OWN]);
+});
+
 it("leaves another unit's new file out of a refresh and takes in its own", async () => {
   const r = await repository("unit");
   await command(r, r.linked);
@@ -127,11 +148,15 @@ it("leaves another unit's new file out of a refresh and takes in its own", async
 });
 
 describe("a checkout that already shows another unit's files", () => {
-  /** laid while no unit or Errand claimed the checkout, as every checkout was laid before the rule */
+  /** laid while the other unit held the checkout, so its index lists the file as one from an older build does */
   async function filled() {
-    const r = await repository("drain");
+    const r = await repository("unit");
     const record = await r.keep(OTHER);
+    const other = await seed(r.h, recordReferences["work-item/meta"]({ type: "work-item", name: SlugSchema.parse("finished-unit"),
+      uid: "00000000-0000-4000-8000-0000000000f1" } as typeof r.primary.reference.owner), r.primary.content.replaceAll("work-item-one", "finished-unit"));
+    await r.claimUnit(r.linked, other);
     await command(r, r.linked);
+    expect(await scratch(r.linked)).toEqual([OTHER]);
     await r.claimUnit(r.linked);
     return { ...r, record };
   }
