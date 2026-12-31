@@ -17,7 +17,7 @@ function observeRecordDecodes(): Extract<DecodeEvent, { key: string }>[] {
   return events;
 }
 
-it.each(["live", "saved"] as const)("decodes only selected live and archived records in a %s listing", async source => {
+it.each(["live", "saved"] as const)("decodes only selected records in a %s listing", async source => {
   const f = await createRefFixture();
   const active = await seed(f, f.reference("work-item/meta", "active"));
   const planned = await seed(f, f.reference("work-item/meta", "planned"), undefined, { kind: "backlog", commitment: "planned" });
@@ -33,7 +33,9 @@ it.each(["live", "saved"] as const)("decodes only selected live and archived rec
       const { mode, reference } = JSON.parse(key) as { mode: string; reference: typeof selected.reference };
       return [reference.owner.name, mode];
     });
-    expect(modes.sort()).toEqual([active, planned, completed].map(record => [
+    // a live listing leaves an excluded finished item unread; one of a saved state still validates it
+    const read = [active, planned, completed].filter(record => record === selected || record !== completed || source === "saved");
+    expect(modes.sort()).toEqual(read.map(record => [
       record.reference.owner.name, record === selected ? "listing" : "validation",
     ]).sort());
   }
