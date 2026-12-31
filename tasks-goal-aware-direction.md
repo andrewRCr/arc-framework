@@ -309,15 +309,11 @@ shows every entry with its state, label and flags, and a session started on a na
         - A history read gives each version's `author` and `date` when asked by `attribution`, from the commits it holds.
 
     - `[ ]` **3.5.b What each case says**
-        - Build `test-first` (one behavior at a time):
-            - a former name that belongs to one unit gives its current name as an exact edit
-            - an abandoned unit says when, from the history of its lineage record, and any reason recorded
-            - a cohort lists its open units, and an Errand says it is one
-            - two open holders are each listed with a UID
-            - a unit whose record cannot be read gives the failure and its repair
-            - a name that two retired units once had, or records held in part, offers no edit
-        - `arc direction check` is registered in every place `arc direction` is, with every result and refusal in
-          `--json`.
+        - `arc direction check <name>` gives the answer (`readNameCheck` in `lib/direction/name-check.ts`). It lists each
+          entry that names it, with its `Work` line before and after. An entry in conflict gets no edit until that is
+          settled.
+        - ARC records no reason for abandoning a unit, so the answer gives the date and says that no reason is recorded.
+        - When no design unit's record can be read, the command refuses, since any of them may have had the name.
 
     - `[x]` **3.5.c Where a split sent the work**
         - A unit that the split made is followed by its UID, so a rename of it does no harm. An existing one is known by
