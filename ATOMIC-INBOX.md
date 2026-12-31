@@ -4638,11 +4638,14 @@ stops at its time limit in every run.
       genuinely readable basis": 30 s; no Windows pass; Linux 3.8 s to 6.9 s, macOS 7.7 s to 18.9 s.
     - "withdrawal UTF-8 admission in separate holds malformed published evidence atomically and continues from a
       genuinely readable basis": 30 s; no Windows pass; Linux 3.2 s to 5.7 s, macOS 5.9 s to 16.0 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
+- _Known failures:_ none: the entries came off the list once the cases passed under the derived limits
+  (`test-suite-contention-hardening`, Task 5.R8.a).
 - _Approach:_ run the file on a Windows runner with its limits raised tenfold to tell a slow case from one that never
   finishes, then fix the cause; the fix takes the entries off the list, with a named-file run on Windows and macOS as
   proof.
+- _Resolved:_ in the derived limits' two whole-suite runs, `52811966120` and `52834541244`, all 4 cases passed on
+  Windows in 21.5 s to 34.3 s against 58,241 ms, so the next derivation flags none: a slow case under `main`'s 30 s
+  limit, not a hang. Dismiss at the drain once a nightly after landing shows the same.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -4726,6 +4729,10 @@ it passes well inside it on the others.
   sets how the list marks a hang.
 - _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a
   Windows runner and fix at its cause.
+- _Resolved:_ in the derived limits' two whole-suite runs, `52811966120` and `52834541244`, the case passed on Windows
+  in 22.6 s and 20.1 s, which with the margin no longer fit the 30 s it stopped at, and its 58,241 ms limit holds them,
+  so the next derivation flags it no longer: a slow case under `main`'s limit, not a hang. Dismiss at the drain once a
+  nightly after landing shows the same.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -4780,11 +4787,15 @@ time limit in every run.
       pass; Linux 5.0 s to 9.2 s, macOS 8.6 s to 16.7 s.
     - "built review protocol settles local findings and replays the approved disposition through public verbs": 60 s; no
       Windows pass; Linux 14.1 s to 18.8 s, macOS 18.2 s to 40.0 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
+- _Known failures:_ none: the entries came off the list once the cases passed under the derived limits
+  (`test-suite-contention-hardening`, Task 5.R8.a).
 - _Approach:_ run the file on a Windows runner with its limits raised tenfold to tell a slow case from one that never
   finishes, then fix the cause; the fix takes the entries off the list, with a named-file run on Windows and macOS as
   proof.
+- _Resolved:_ in the derived limits' two whole-suite runs, `52811966120` and `52834541244`, both cases passed on
+  Windows, in 22.1 s and 30.2 s, and in 44.8 s and 55.2 s, each within its derived limit, so the next derivation flags
+  neither: slow cases under `main`'s limits, not hangs. Dismiss at the drain once a nightly after landing shows the
+  same.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -4836,11 +4847,14 @@ time limit in every run.
 - _Cases:_ each with the limit it stopped at, and its passes across the runs read:
     - "asks the Owner for a pass past the ceiling at the published fix head, and requests it there": 240 s; no Windows
       pass; Linux 55.5 s, macOS 55.1 s to 57.5 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
+- _Known failures:_ none: the entries came off the list once the cases passed under the derived limits
+  (`test-suite-contention-hardening`, Task 5.R8.a).
 - _Approach:_ run the file on a Windows runner with its limits raised tenfold to tell a slow case from one that never
   finishes, then fix the cause; the fix takes the entries off the list, with a named-file run on Windows and macOS as
   proof.
+- _Resolved:_ in the derived limits' two whole-suite runs, `52811966120` and `52834541244`, the case passed on Windows
+  in 146.2 s and 179.9 s against 442,260 ms, so the next derivation flags it no longer: a slow case under `main`'s
+  limit, not a hang. Dismiss at the drain once a nightly after landing shows the same.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -4895,6 +4909,10 @@ nights, though it passes well inside it on the others.
   sets how the list marks a hang.
 - _Approach:_ read the nightlies once the derived limits land. A stop at the new limit is a hang to diagnose on a
   Windows runner and fix at its cause.
+- _Resolved:_ in the derived limits' two whole-suite runs, `52811966120` and `52834541244`, the case passed on Windows
+  in 59.3 s and 76.4 s, which with the margin no longer fit the 90 s it stopped at, and its 131,041 ms limit holds them,
+  so the next derivation flags it no longer: a slow case under `main`'s limit, not a hang. Dismiss at the drain once a
+  nightly after landing shows the same.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
@@ -4971,11 +4989,15 @@ at its time limit in every run.
 - _Cases:_ each with the limit it stopped at, and its passes across the runs read:
     - "keeps a backing source's uncertain evidence through both ordinary layout directions": 30 s; no Windows pass;
       Linux 5.1 s to 7.8 s, macOS 8.1 s to 24.4 s.
-- _Known failures:_ one `windows` entry per case, kind `test`, text `Test timed out in`, lands with that unit and cites
-  this capture.
+- _Known failures:_ none: the entries came off the list once the cases passed under the derived limits
+  (`test-suite-contention-hardening`, Task 5.R8.a).
 - _Approach:_ run the file on a Windows runner with its limits raised tenfold to tell a slow case from one that never
   finishes, then fix the cause; the fix takes the entries off the list, with a named-file run on Windows and macOS as
   proof.
+- _Resolved:_ in the derived limits' two whole-suite runs, `52811966120` and `52834541244`, the case passed on Windows
+  in 45.6 s and 42.6 s, and the derivation raises it to `derived65685ms` (87,362 ms on Windows) for those passes, so it
+  flags it no longer: a slow case under `main`'s limit, not a hang. Dismiss at the drain once a nightly after landing
+  shows the same.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
