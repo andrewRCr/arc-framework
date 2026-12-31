@@ -78,7 +78,8 @@ and to design units that land as one pull request. Delivery stacks work as befor
   design-unit record or Errand claim.
 - An Errand merges in a base it needs and waits for its checks before the merge question, so it is asked once. A clean
   base merge at that point needs no approval of its own.
-- `arc review status` reports a finished review as settled while a required check still runs.
+- `arc review status` reports a finished review as settled while a required check still runs, and reports the check beside
+  it.
 
 ### Fixed
 
@@ -89,11 +90,11 @@ and to design units that land as one pull request. Delivery stacks work as befor
 
 ## Completion Notes
 
-**Delivered.** Outside a delivery stack, the checkpoint, an Errand's merge act, the wait and both merge commands read the
-host's own merge verdict in one order: the base, then review, then the host. ARC's readings of checks, reviews and branch
-rules explain a hold and never permit a merge. They decide only where the branch requires no check. An approval ends only
-when something it covers changes, and the same handle or request goes through once any other cause clears. ADR-054
-records the four decisions, and ADR-051 carries a dated amendment on what an approval binds.
+**Delivered.** Outside a delivery stack, the checkpoint, an Errand's merge act and both merge commands decide in one
+order: the base, then review, then the host's own merge verdict. The wait reads that verdict too. ARC's readings of
+checks, reviews and branch rules explain a hold and never permit a merge. They decide only where the branch requires no
+check. An approval ends only when something it covers changes, and the same handle or request goes through once any other
+cause clears. ADR-054 records the four decisions, and ADR-051 carries a dated amendment on what an approval binds.
 
 **Deviations.** One criterion is met with a deviation. The integration and end-to-end tests that script GitHub's answers
 name its merge states too, since they run the GitHub adapter itself. The steps' own tests use a fake of the port.
@@ -102,8 +103,8 @@ name its merge states too, since they run the GitHub adapter itself. The steps' 
 merge, a merge result counts a new approval only where one ended, and an undone change keeps its approval.
 
 **Left open.** The design's Non-Goals and Limits name what this does not cover. The main ones are a delivery stack's last
-merge on an account that may bypass the rules, a design unit that a person merged on the host without a checkpoint, and a
-change made in the moment between the last read and the merge. Keeping an approval across a clean base merge belongs to
+merge on an account that may bypass the rules, a design unit that a person merged on the host without a checkpoint, and
+a change made in the moment between the last read and the merge. Keeping an approval across a clean base merge belongs to
 `merge-approval-carry`.
 
 ---
