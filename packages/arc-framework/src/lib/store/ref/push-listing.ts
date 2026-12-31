@@ -2,6 +2,7 @@
 
 import type { Slug } from "../../kernel/schema/slug.js";
 import type { RefRemoteDesignation } from "./designation.js";
+import { personalRefFamily } from "../personal-answer.js";
 import { personalPublicationSelector } from "./personal-publication.js";
 import type { PushRefChange } from "../../git/push.js";
 import { HistoryRefSchema, type HistoryRef } from "../refusal.js";
@@ -80,8 +81,7 @@ async function readPushListing(context: RefBackendContext, remote: string, ident
   return { local, tracking, changes, pending, kept };
 }
 
+/** Whether a sync may send a ref: the project's own state, or a ref of this identity that the publication answer covers. */
 function publishableRef(ref: string, identity: string | null): boolean {
-  if (!isStateRef(ref)) return false;
-  return !ref.startsWith("refs/arc/user/") || identity !== null
-    && (ref === `refs/arc/user/${identity}/personal` || ref === `refs/arc/user/${identity}/claims`);
+  return isStateRef(ref) && (!ref.startsWith("refs/arc/user/") || personalRefFamily(ref, identity) !== undefined);
 }

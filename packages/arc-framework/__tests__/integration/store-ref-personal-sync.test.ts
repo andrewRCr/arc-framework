@@ -19,7 +19,7 @@ it.each(["publish", "keep", "not-now"] as const)("asks after comparing and appli
   const { output } = makeCapturingSyncOutput(), prompted: string[] = [];
   const renderer = selectPersonal(choice, async message => {
     prompted.push(message);
-    expect(message).toBe(`Publish your records to ${h.origin}? This sends your inbox, working memory, notes, queue and claims, including earlier versions and deleted entries. ARC couldn't tell who can read what you publish there.`);
+    expect(message).toBe(`Publish your records to ${h.origin}? This sends your inbox, working memory, notes, queue, claims and direction, including earlier versions and deleted entries. ARC couldn't tell who can read what you publish there.`);
   });
   const result = await runStateLeg({ store: h.a.store, cwd: h.a.root, context: makeInteractionContext(), output }, { renderer });
   expect(result.failed).toBe(false);

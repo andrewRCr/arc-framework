@@ -23,7 +23,7 @@ it("asks once for a remote copy, keeps the local edit and leaves the answer set 
   const renderer = confirmCopy(questions);
   const result = await handleStoreMigrate({ to: h.to }, makeInteractionContext(), { ...silent, ports: h.ports, promptRenderer: renderer });
   expect(result).toMatchObject({ status: "ok" });
-  expect(questions).toHaveBeenCalledExactlyOnceWith(`Copy published state to ${h.destinationDirectory}? Everything this clone last saw at the old home for everyone, including inbox, working memory, notes, queue and claims with earlier versions and deleted entries, goes there. State that arrives at the old home during a move goes there too. ARC couldn't tell who can read what you publish there.`);
+  expect(questions).toHaveBeenCalledExactlyOnceWith(`Copy published state to ${h.destinationDirectory}? Everything this clone last saw at the old home for everyone, including inbox, working memory, notes, queue, claims and direction with earlier versions and deleted entries, goes there. So does state that arrives at the old home during the move or before another clone follows it. ARC couldn't tell who can read what you publish there.`);
   expect(success(await h.store.push()).personalHeld).toMatchObject({ reason: "keep" });
   expect(success(await h.store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "rev-parse", personalRef])).stdout.trim()).toBe(h.sourcePersonal);

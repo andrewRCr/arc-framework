@@ -3,7 +3,9 @@
 import { isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
 import { SlugSchema, type Slug } from "../kernel/schema/slug.js";
+import type { FamilyId } from "./catalog.js";
 import type { RefStorePorts } from "./ports.js";
+import { FAMILY_REGISTRY } from "./registry.js";
 
 const answerSchema = z.discriminatedUnion("answer", [
   z.strictObject({ version: z.literal(1), answer: z.literal("keep") }),
@@ -60,25 +62,30 @@ export async function writePersonalAnswer(fs: Pick<RefStorePorts["fs"], "writeFi
   await fs.writeFile(personalAnswerPath(commonDir, identity), JSON.stringify(data) + "\n");
 }
 
-const families = ["personal", "claims"] as const;
+/** the families that hold a person's own records, in publication order. one answer covers them all: a person's ref is sent,
+ * fetched, asked about and named in a message only where its family stands here */
+export const PERSONAL_FAMILIES = ["personal", "claims", "user-vector"] as const satisfies readonly FamilyId[];
+/** a family that holds a person's own records */
+export type PersonalFamily = (typeof PERSONAL_FAMILIES)[number];
 
-/** the ref that carries one of an identity's publication families */
-export function personalFamilyRef(identity: string, family: (typeof families)[number]): string {
-  return `refs/arc/user/${identity}/${family}`;
+/** the ref that carries one of an identity's publication families, or null for a family that has none */
+function personalFamilyRef(identity: string, family: PersonalFamily): string | null {
+  const { ref } = FAMILY_REGISTRY[family];
+  return ref !== null && "pattern" in ref ? ref.pattern.replace("<id>", identity) : null;
 }
 
 /** the refs that carry an identity's publication families */
 export function personalFamilyRefs(identity: string): string[] {
-  return families.map(family => personalFamilyRef(identity, family));
+  return PERSONAL_FAMILIES.map(family => personalFamilyRef(identity, family)).filter(ref => ref !== null);
 }
 
-/** recognize the two publication families carried on an identity's refs */
-export function personalRefFamily(ref: string, identity: string | null): "personal" | "claims" | undefined {
-  return identity === null ? undefined : families.find(family => ref === personalFamilyRef(identity, family));
+/** recognize a publication family carried on an identity's refs */
+export function personalRefFamily(ref: string, identity: string | null): PersonalFamily | undefined {
+  return identity === null ? undefined : PERSONAL_FAMILIES.find(family => ref === personalFamilyRef(identity, family));
 }
 
 /** return the identity's changed families in publication order */
-export function personalChangedFamilies(refs: readonly string[], identity: string | null): ("personal" | "claims")[] {
+export function personalChangedFamilies(refs: readonly string[], identity: string | null): PersonalFamily[] {
   const changed = new Set(refs.map(ref => personalRefFamily(ref, identity)));
-  return families.filter(family => changed.has(family));
+  return PERSONAL_FAMILIES.filter(family => changed.has(family));
 }

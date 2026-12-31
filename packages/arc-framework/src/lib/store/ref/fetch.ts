@@ -38,7 +38,7 @@ export async function fetchRefRemote(context: RefBackendContext, remote: RefRemo
   designation: RefDesignation, history: readonly HistoryRef[] = [], signal?: AbortSignal, personalQuestion = false): Promise<RefFetchOutcome> {
   const identity = remote.role === "read" ? null : await context.identity();
   const patterns = ["refs/arc/work/*", "refs/arc/cohort/*", "refs/arc/archive/*", "refs/arc/project/*",
-    ...identity ? [`refs/arc/user/${identity}/personal*`, `refs/arc/user/${identity}/claims*`] : [],
+    ...identity ? personalFamilyRefs(identity).map(ref => `${ref}*`) : [],
     ...new Set(history.map((ref) => `${ref}*`))];
   return fetchRefPatterns(context, remote, designation, patterns, identity, signal, personalQuestion && remote.role === "push");
 }

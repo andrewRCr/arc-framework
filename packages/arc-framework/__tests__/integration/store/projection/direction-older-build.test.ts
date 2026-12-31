@@ -1,16 +1,16 @@
-/** a build from before the direction documents, at work in a clone that holds one, beside this build */
+/** a build from before the direction documents, at work in a clone that holds the project's or a person's own, beside this build */
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { RecordReference } from "../../../../src/lib/store/identity.js";
+import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../../../../src/lib/store/identity.js";
 import { KIND_REGISTRY } from "../../../../src/lib/store/registry.js";
 import { makeGitExec } from "../../../helpers/integration.js";
-import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
 import { completeCutMapFixture } from "../../../fixtures/decompose-v4.js";
 import { entryText } from "../../../helpers/direction-document.js";
 import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
+import { seedPersonalAnswer } from "../../../helpers/store/personal-answer.js";
 import { ADDED_KINDS, arc, cloneHelpers, loadOlder, type Build } from "../../../helpers/store/older-build.js";
-import { concern, direction, edit, entry, FILE, inbox, INBOX, laid, locate, REF, text, tip } from "../../../helpers/store/projection/direction-clones.js";
+import { concern, direction, edit, entry, FILE, inbox, INBOX, laid, locate, own, OWN_FILE, OWN_REF, REF, text, tip } from "../../../helpers/store/projection/direction-clones.js";
 import { removalRecord } from "../../../helpers/store/removal-writes.js";
 import { success } from "../../../helpers/store/suite-tools.js";
 
@@ -19,6 +19,13 @@ afterEach(() => { vi.unstubAllEnvs(); });
 const DOCUMENT = "## Ready by spring\n\n- _Id:_ `aaaaaaaa`\n\n### A shared inbox\n\n- _Id:_ `bbbbbbbb`\n- _Why here:_ A must-have.\n\n### Tidy the help\n\n- _Id:_ `cccccccc`\n";
 /** the commands that a person runs from day to day */
 const COMMANDS = [["status", "--json"], ["status", "--session-init", "--json"], ["inbox", "project", "--json"], ["save", "--json"], ["sync", "--json"], ["sync", "--json"]] as const;
+
+/** the two documents: where each one is stored and laid, and what an older build fetches of one that another clone sent */
+const DOCUMENTS = [
+  { whose: "the project's", document: direction, ref: REF, file: FILE, stored: "DIRECTION.PROJECT.md", copies: ["refs/arc-remotes/origin/project/direction"] },
+  { whose: "a person's own", document: own, ref: OWN_REF, file: OWN_FILE, stored: "DIRECTION.USER.md.andrew", copies: [] },
+] as const;
+type Document = (typeof DOCUMENTS)[number];
 
 /** two clones of a project that is set up for `arc` itself */
 async function project() {
@@ -35,29 +42,29 @@ async function project() {
 }
 
 /** a project whose own checkout and one more were both laid by this build, with the document's file in each */
-async function beside() {
+async function beside({ document, file }: Document) {
   const { h, command, put, worktree } = await project();
-  await command(h.cloneA, async store => { await put(store, inbox, concern("Concern")); await put(store, direction, DOCUMENT); });
+  await command(h.cloneA, async store => { await put(store, inbox, concern("Concern")); await put(store, document, DOCUMENT); });
   const linked = await worktree(h.cloneA);
   await command(linked);
-  expect(await entry(linked)).toMatchObject({ kind: "record", pending: false });
+  expect(await entry(linked, file)).toMatchObject({ kind: "record", pending: false });
   return { h, linked, command, put };
+}
+
+/** the same, where the other checkout holds an edit of the document that cannot be stored */
+async function besideWaiting(row: Document) {
+  const { h, linked, command, put } = await beside(row), { document, file } = row;
+  await edit(linked, content => content.replace("- _Why here:_ A must-have.", "- _Work:_ no backticks"), file);
+  await put(h.a.store, document, DOCUMENT.replace("### Tidy the help", "### Tidy all of the help"));
+  await command(linked);
+  expect(await entry(linked, file)).toMatchObject({ kind: "record", pending: true });
+  return { h, linked };
 }
 
 /** start a design unit in a clone */
 async function start({ h }: Pick<Awaited<ReturnType<typeof project>>, "h">, name: string): Promise<void> {
   success(await h.a.store.write({ action: "put", reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name })), expected: null,
     content: makeMetaFixture(name, { state: "Active", owner: "andrew" }), placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
-}
-
-/** the same, where the other checkout holds an edit of the document that cannot be stored */
-async function besideWaiting() {
-  const { h, linked, command, put } = await beside();
-  await edit(linked, content => content.replace("- _Why here:_ A must-have.", "- _Work:_ no backticks"));
-  await put(h.a.store, direction, DOCUMENT.replace("### Tidy the help", "### Tidy all of the help"));
-  await command(linked);
-  expect(await entry(linked)).toMatchObject({ kind: "record", pending: true });
-  return { h, linked };
 }
 
 const inboxOf = (checkout: string) => text(checkout, INBOX);
@@ -80,8 +87,6 @@ async function everyCommand(build: Build, checkout: string): Promise<{ command: 
 function expectQuiet(rows: Awaited<ReturnType<typeof everyCommand>>): void {
   expect(rows.map(({ command, exitCode, stderr }) => ({ command, exitCode, stderr }))).toEqual(COMMANDS.map(argv => ({ command: argv.join(" "), exitCode: 0, stderr: "" })));
 }
-/** what an older build says of a record whose kind it does not have */
-const UNKNOWN = "This build has no project-vector/direction record kind.";
 /** what one says that has no check for that, which names nothing */
 const UNGUARDED = "Cannot read properties of undefined";
 /** the document as both copies of its reason read once a person changed it */
@@ -101,87 +106,203 @@ describe("an older build", () => {
     expect(kinds.registered).toEqual(Object.keys(KIND_REGISTRY).filter(kind => !(ADDED_KINDS as readonly string[]).includes(kind)));
   });
 
-  it("runs as it did in a clone that holds a document with a conflict and a removal, and moves none of it", async () => {
+  it("reads why a concern left the inbox when it went into the order, which a removal says without naming the entry there", async () => {
+    const { h } = await beside(DOCUMENTS[0]), id = "12345678", { stdout } = await arc("this", h.cloneA, "inbox", "project", "--json");
+    const [{ version = "" } = {}] = (JSON.parse(stdout) as { entries: { version: string }[] }).entries;
+    const remove = (as: string, ...kept: readonly string[]) => arc("this", h.cloneA, "entry", "remove", id, "--from", "project", "--expected-version", version, "--as", as, "--reason", "The order has it", ...kept, "--json");
+    const named = await remove("folded", "--kept", "direction:bbbbbbbb", "--kept-version", version);
+    expect(named.exitCode).toBe(1);
+    expect(JSON.parse(named.stdout)).toMatchObject({ entries: [{ id, outcome: "left" }] });
+    expect(await inboxOf(h.cloneA)).toContain("Concern");
+    expect(await remove("folded")).toMatchObject({ exitCode: 0 });
+    const { exitCode, stdout: found } = await arc("older", h.cloneA, "entry", "removals", id);
+    expect(exitCode).toBe(0);
+    expect(found).toMatch(/^12345678 Concern\n {2}folded on [^\n]*, from project\n {2}Reason: The order has it$/mu);
+  });
+});
+
+describe.each(DOCUMENTS)("an older build beside $whose document", row => {
+  const { document, ref, file, stored, copies } = row, isOwn = document === own;
+  /** what it says of a record whose kind it does not have */
+  const unknown = `This build has no ${document.kind} record kind.`;
+
+  it("runs as it did in a clone that holds a document with a conflict and an entry taken out, and moves none of it", async () => {
     const { h, put } = await project(), git = makeGitExec(h.cloneA);
     await put(h.a.store, inbox, concern("Concern"));
-    await put(h.a.store, direction, DOCUMENT);
-    const { version } = success(await h.a.store.read({ reference: direction }));
-    await put(h.a.store, direction, changed);
-    success(await h.a.store.write({ action: "put", reference: direction, content: DOCUMENT.replace("A must-have.", "Nobody can do without."), expected: version,
+    await put(h.a.store, document, DOCUMENT);
+    const { version } = success(await h.a.store.read({ reference: document }));
+    await put(h.a.store, document, changed);
+    success(await h.a.store.write({ action: "put", reference: document, content: DOCUMENT.replace("A must-have.", "Nobody can do without."), expected: version,
       provenance: { verb: "edit", lifecycleAction: "save" } }));
-    const current = success(await h.a.store.read({ reference: direction }));
+    const current = success(await h.a.store.read({ reference: document }));
     expect(current.conflicts).toHaveLength(1);
     success(await h.a.store.batch({ writes: [{ action: "put", reference: current.reference, expected: current.version, content: current.content.replace(/\n### Tidy the help[\s\S]*/u, "") }],
-      provenance: { verb: "entry-remove", lifecycleAction: "remove", removals: [removalRecord(current.reference, "cccccccc")] } }));
-    const held = await tip(h.cloneA);
-    expect((await git("git", ["log", "-1", "--format=%B", REF])).stdout).toContain("cccccccc");
+      provenance: { verb: "entry-remove", lifecycleAction: "remove", ...(isOwn ? {} : { removals: [removalRecord(current.reference, "cccccccc")] }) } }));
+    const held = await tip(h.cloneA, ref);
+    expect((await git("git", ["log", "-1", "--format=%B", ref])).stdout).toContain(isOwn ? "entry-remove" : "cccccccc");
     // the clone as it was before anybody wrote the document, once its first sync has published the rest
-    await git("git", ["update-ref", "-d", REF]);
+    await git("git", ["update-ref", "-d", ref]);
     await everyCommand("older", h.cloneA);
     const before = await everyCommand("older", h.cloneA);
     expectQuiet(before);
-    await git("git", ["update-ref", REF, held]);
+    await git("git", ["update-ref", ref, held]);
     expect(await everyCommand("older", h.cloneA)).toEqual(before);
-    expect(await tip(h.cloneA)).toBe(held);
-    expect((await makeGitExec(h.origin)("git", ["for-each-ref", REF])).stdout).toBe("");
+    expect(await tip(h.cloneA, ref)).toBe(held);
+    expect((await makeGitExec(h.origin)("git", ["for-each-ref", ref])).stdout).toBe("");
   });
 
-  it("fetches a copy of another clone's document and makes none of its own", async () => {
+  it("makes no document of its own from one that another clone sent, and fetches a copy of the project's alone", async () => {
     const { h, put } = await project();
-    await put(h.b.store, direction, DOCUMENT);
+    await put(h.b.store, document, DOCUMENT);
     success(await h.b.store.push());
-    const published = await tip(h.cloneB);
+    const published = await tip(h.cloneB, ref);
     expectQuiet(await everyCommand("older", h.cloneA));
-    const { stdout } = await makeGitExec(h.cloneA)("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/project", "refs/arc-remotes/origin/project"]);
-    expect(stdout.split("\n").filter(row => row.includes("direction"))).toEqual([`refs/arc-remotes/origin/project/direction ${published}`]);
+    expect(await tip(h.origin, ref)).toBe(published);
+    const { stdout } = await makeGitExec(h.cloneA)("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc", "refs/arc-remotes"]);
+    expect(stdout.split("\n").filter(line => line.includes("direction"))).toEqual(copies.map(copy => `${copy} ${published}`));
   });
 
   it.each(["as it was laid", "edited"])("refreshes another checkout's other files and leaves its document, %s", async state => {
-    const { h, linked } = await beside();
-    if (state === "edited") await edit(linked, content => content.replace(DOCUMENT, changed));
-    const before = [await text(linked), await entry(linked), await laid(linked), await tip(h.cloneA)];
+    const { h, linked } = await beside(row);
+    if (state === "edited") await edit(linked, content => content.replace(DOCUMENT, changed), file);
+    const before = [await text(linked, file), await entry(linked, file), await laid(linked), await tip(h.cloneA, ref)];
     await capture(h.cloneA, "Another concern");
     expect(await arc("older", h.cloneA, "save", "--json")).toMatchObject({ exitCode: 0, stderr: "" });
     expect(await inboxOf(linked)).toContain("Another concern");
-    expect([await text(linked), await entry(linked), await laid(linked), await tip(h.cloneA)]).toEqual(before);
+    expect([await text(linked, file), await entry(linked, file), await laid(linked), await tip(h.cloneA, ref)]).toEqual(before);
     // the checkout's own next command, by this build, has the document as the person left it, and stores that
     expect(await arc("this", linked, "save", "--json")).toMatchObject({ exitCode: 0, stderr: "" });
-    expect(await text(linked)).toContain(state === "edited" ? changed : DOCUMENT);
-    expect(await tip(h.cloneA) === before[3]).toBe(state !== "edited");
+    expect(await text(linked, file)).toContain(state === "edited" ? changed : DOCUMENT);
+    expect(await tip(h.cloneA, ref) === before[3]).toBe(state !== "edited");
   });
 
   it("saves beside a checkout whose document waits, names it, and leaves it alone", async () => {
-    const { h, linked } = await besideWaiting();
-    const before = [await text(linked), await entry(linked), await laid(linked), await tip(h.cloneA)];
+    const { h, linked } = await besideWaiting(row);
+    const before = [await text(linked, file), await entry(linked, file), await laid(linked), await tip(h.cloneA, ref)];
     await capture(h.cloneA, "Another concern");
-    expect(await arc("older", h.cloneA, "save", "--json")).toMatchObject({ exitCode: 0, stderr: expect.stringContaining(`${linked}: store.kind: ${UNKNOWN}`) });
+    expect(await arc("older", h.cloneA, "save", "--json")).toMatchObject({ exitCode: 0, stderr: expect.stringContaining(`${linked}: store.kind: ${unknown}`) });
     expect(await inboxOf(h.cloneA)).toContain("Another concern");
-    expect([await text(linked), await entry(linked), await laid(linked), await tip(h.cloneA)]).toEqual(before);
+    expect([await text(linked, file), await entry(linked, file), await laid(linked), await tip(h.cloneA, ref)]).toEqual(before);
     expect(await arc("this", linked, "status", "--json")).toMatchObject({ exitCode: 0 });
     expect(await inboxOf(linked)).toContain("Another concern");
-    await edit(linked, content => content.replace("no backticks", "`shared-inbox`"));
+    await edit(linked, content => content.replace("no backticks", "`shared-inbox`"), file);
     expect(await arc("this", linked, "save", "--json")).toMatchObject({ exitCode: 0, stderr: "" });
-    expect(await text(linked)).toMatch(/- _Work:_ `shared-inbox`\n[\s\S]*### Tidy all of the help\n/u);
+    expect(await text(linked, file)).toMatch(/- _Work:_ `shared-inbox`\n[\s\S]*### Tidy all of the help\n/u);
   });
 
   it("runs every command in a checkout whose own index holds the document, and names the file once that changed", async () => {
-    const { h } = await beside(), before = [await text(h.cloneA), await tip(h.cloneA)];
+    const { h } = await beside(row), before = [await text(h.cloneA, file), await tip(h.cloneA, ref)];
     expectQuiet(await everyCommand("older", h.cloneA));
-    expect([await text(h.cloneA), await tip(h.cloneA)]).toEqual(before);
-    await edit(h.cloneA, content => content.replace(DOCUMENT, changed));
+    expect([await text(h.cloneA, file), await tip(h.cloneA, ref)]).toEqual(before);
+    await edit(h.cloneA, content => content.replace(DOCUMENT, changed), file);
     await capture(h.cloneA, "Another concern");
-    const [edited, held] = [await text(h.cloneA), await entry(h.cloneA)];
+    const [edited, held] = [await text(h.cloneA, file), await entry(h.cloneA, file)];
     for (const { command, exitCode, stderr } of await everyCommand("older", h.cloneA)) {
-      expect({ command, exitCode, stderr }).toEqual({ command, exitCode: 0, stderr: expect.stringContaining(`${FILE}: store.kind: ${UNKNOWN}`) });
+      expect({ command, exitCode, stderr }).toEqual({ command, exitCode: 0, stderr: expect.stringContaining(`${file}: store.kind: ${unknown}`) });
     }
-    expect([await text(h.cloneA), await tip(h.cloneA)]).toEqual([edited, before[1]]);
-    expect(await entry(h.cloneA)).toMatchObject({ kind: "record", base: held?.kind === "record" ? held.base : null });
+    expect([await text(h.cloneA, file), await tip(h.cloneA, ref)]).toEqual([edited, before[1]]);
+    expect(await entry(h.cloneA, file)).toMatchObject({ kind: "record", base: held?.kind === "record" ? held.base : null });
     expect((await makeGitExec(h.cloneA)("git", ["show", "refs/arc/project/inbox:ATOMIC-INBOX.md"])).stdout).toContain("Another concern");
     // the edit is still there for this build to store
     expect(await arc("this", h.cloneA, "save", "--json")).toMatchObject({ exitCode: 0, stderr: "" });
-    expect((await makeGitExec(h.cloneA)("git", ["show", `${REF}:DIRECTION.PROJECT.md`])).stdout).toContain(changed.trimEnd());
+    expect((await makeGitExec(h.cloneA)("git", ["show", `${ref}:${stored}`])).stdout).toContain(changed.trimEnd());
   });
 
+  describe("from before a build could report a record kind that it does not have", () => {
+    it("saves beside a checkout whose document waits, and refreshes nothing there until that checkout's own next command", async () => {
+      const { h, linked } = await besideWaiting(row), before = [await text(linked, file), await entry(linked, file), await tip(h.cloneA, ref)];
+      await capture(h.cloneA, "Another concern");
+      expect(await arc("unguarded", h.cloneA, "save", "--json")).toMatchObject({ exitCode: 0, stderr: expect.stringContaining(`${linked}: Fan-out failed: ${UNGUARDED}`) });
+      expect(await inboxOf(h.cloneA)).toContain("Another concern");
+      expect(await inboxOf(linked)).not.toContain("Another concern");
+      expect([await text(linked, file), await entry(linked, file), await tip(h.cloneA, ref)]).toEqual(before);
+      expect(await arc("this", linked, "status", "--json")).toMatchObject({ exitCode: 0 });
+      expect(await inboxOf(linked)).toContain("Another concern");
+    });
+
+    it("fails in a checkout whose own index holds the document once the file changed, and changes nothing", async () => {
+      const { h } = await beside(row), held = await tip(h.cloneA, ref);
+      expectQuiet(await everyCommand("unguarded", h.cloneA));
+      await edit(h.cloneA, content => content.replace(DOCUMENT, changed), file);
+      const edited = await text(h.cloneA, file);
+      for (const { command, exitCode, stderr } of await everyCommand("unguarded", h.cloneA)) {
+        expect({ command, exitCode, stderr }).toEqual({ command, exitCode: 1, stderr: expect.stringContaining(UNGUARDED) });
+      }
+      expect([await text(h.cloneA, file), await tip(h.cloneA, ref)]).toEqual([edited, held]);
+      // the way back to it: its own commands run again once the index and the file are gone
+      await rm(join((await locate(h.cloneA)).stateDir, "index"));
+      await rm(join(h.cloneA, file));
+      expect((await everyCommand("unguarded", h.cloneA)).map(({ exitCode }) => exitCode)).toEqual(COMMANDS.map(() => 0));
+    });
+  });
+
+  it("lays nothing again in its own checkout when this build saves the document beside it", async () => {
+    const { h, command, put, worktree } = await project();
+    await command(h.cloneA, store => put(store, inbox, concern("Concern")));
+    const linked = await worktree(h.cloneA);
+    expectQuiet(await everyCommand("older", linked));
+    const { stateDir } = await locate(linked);
+    // the index's own header is written by every command that measures something, so what it lists is compared
+    const files = async () => Promise.all([...(await readdir(stateDir)).filter(name => name.startsWith("index-")).map(name => join(stateDir, name)), join(linked, INBOX)]
+      .map(async path => { const { ino, mtimeNs } = await stat(path, { bigint: true }); return `${path} ${ino} ${mtimeNs}`; }));
+    const before = await files();
+    expect(before).toHaveLength(2);
+    await mkdir(dirname(join(h.cloneA, file)), { recursive: true });
+    await writeFile(join(h.cloneA, file), DOCUMENT);
+    expect(await arc("this", h.cloneA, "save", "--json")).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await tip(h.cloneA, ref)).not.toBe("");
+    expect(await files()).toEqual(before);
+    expectQuiet(await everyCommand("older", linked));
+    expect(await files()).toEqual(before);
+    expect(await text(linked, file)).toBeNull();
+  });
+
+  it.each(["with its file", "with its file left behind"])("takes a checkout back once its index is deleted %s, and this build then lays the document again", async state => {
+    const { h } = await beside(row), isLeft = state === "with its file left behind", held = await tip(h.cloneA, ref);
+    await rm(join((await locate(h.cloneA)).stateDir, "index"));
+    if (!isLeft) await rm(join(h.cloneA, file));
+    const [rebuilt, ...rest] = await everyCommand("older", h.cloneA), reported = isLeft ? expect.stringContaining(`${file}: withheld:`) : "";
+    expect(rebuilt).toMatchObject({ exitCode: 0, stderr: expect.stringContaining("The projection index was rebuilt with none usable") });
+    expect(rest.map(({ exitCode, stderr }) => ({ exitCode, stderr }))).toEqual(rest.map(() => ({ exitCode: 0, stderr: reported })));
+    expect(await inboxOf(h.cloneA)).toContain("Concern");
+    if (isLeft) {
+      // this build cannot tell whose words those are either, and asks for the file to be deleted
+      expect(await arc("this", h.cloneA, "status", "--json")).toMatchObject({ exitCode: 0, stderr: expect.stringContaining("then delete the withheld file") });
+      await rm(join(h.cloneA, file));
+    }
+    expect(await arc("this", h.cloneA, "status", "--json")).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await text(h.cloneA, file)).toContain(DOCUMENT);
+    expect(await entry(h.cloneA, file)).toMatchObject({ kind: "record", pending: false, refused: null });
+    expect(await tip(h.cloneA, ref)).toBe(held);
+  });
+
+  it("leaves the document at the old remote when it moves the state, and a clone of this build that follows brings it along", async () => {
+    const { h, put } = await project(), destination = join(h.cloneA, "..", "moved.git");
+    await makeGitExec(h.cloneA)("git", ["init", "--bare", destination]);
+    await put(h.b.store, document, DOCUMENT);
+    await put(h.b.store, inbox, concern("Concern"));
+    expect(await arc("this", h.cloneB, "sync", "--json")).toMatchObject({ exitCode: 0, stderr: "" });
+    const published = await tip(h.origin, ref), concerns = await tip(h.origin, "refs/arc/project/inbox");
+    expect(published).toBe(await tip(h.cloneB, ref));
+    expectQuiet(await everyCommand("older", h.cloneA));
+    expect(await arc("older", h.cloneA, "store", "migrate", "--to", destination, "--personal", "publish", "--json")).toMatchObject({ exitCode: 0 });
+    expect(await tip(destination, "refs/arc/project/inbox")).toBe(concerns);
+    expect([await tip(destination, ref), await tip(h.origin, ref)]).toEqual(["", published]);
+    // the other clone learns of the move from the project's own settings, as a pull of the code brings them, and follows it
+    await writeFile(join(h.cloneB, ".arc/system/arc-config.yml"), `branch.base: main\nstorage.backing_repository: '${destination}'\n`);
+    await seedPersonalAnswer(h.cloneB, join(h.cloneB, ".git"), "andrew", destination);
+    expect(await arc("this", h.cloneB, "sync")).toMatchObject({ exitCode: 1, stdout: expect.stringContaining("State moved from origin.") });
+    expect(await arc("this", h.cloneB, "store", "remote", "backing", "push")).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await arc("this", h.cloneB, "sync", "--json")).toMatchObject({ exitCode: 0, stderr: "" });
+    expect([await tip(destination, ref), await tip(h.origin, ref)]).toEqual([published, ""]);
+    await put(h.b.store, document, changed);
+    expect(await arc("this", h.cloneB, "sync", "--json")).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(await tip(destination, ref)).not.toBe(published);
+    expect(await tip(h.origin, ref)).toBe("");
+  });
+});
+
+describe("an older build that lands or splits work", () => {
   it("lands a unit and leaves its entry flagged, until a landing by this build takes that out with its own", async () => {
     const p = await project(), { h, put } = p, entries = [entryText("a0000001", "First", ["one"]), entryText("a0000002", "Second", ["two"]), entryText("a0000003", "Third", ["later"])];
     for (const name of ["one", "two"]) await start(p, name);
@@ -214,87 +335,5 @@ describe("an older build", () => {
     const { stdout } = await arc("this", h.cloneA, "direction");
     if (build === "older") expect(stdout).toContain("Flag: `origin` fits no design unit.");
     else expect(stdout).not.toContain("fits no design unit");
-  });
-
-  describe("from before a build could report a record kind that it does not have", () => {
-    it("saves beside a checkout whose document waits, and refreshes nothing there until that checkout's own next command", async () => {
-      const { h, linked } = await besideWaiting(), before = [await text(linked), await entry(linked), await tip(h.cloneA)];
-      await capture(h.cloneA, "Another concern");
-      expect(await arc("unguarded", h.cloneA, "save", "--json")).toMatchObject({ exitCode: 0, stderr: expect.stringContaining(`${linked}: Fan-out failed: ${UNGUARDED}`) });
-      expect(await inboxOf(h.cloneA)).toContain("Another concern");
-      expect(await inboxOf(linked)).not.toContain("Another concern");
-      expect([await text(linked), await entry(linked), await tip(h.cloneA)]).toEqual(before);
-      expect(await arc("this", linked, "status", "--json")).toMatchObject({ exitCode: 0 });
-      expect(await inboxOf(linked)).toContain("Another concern");
-    });
-
-    it("fails in a checkout whose own index holds the document once the file changed, and changes nothing", async () => {
-      const { h } = await beside(), held = await tip(h.cloneA);
-      expectQuiet(await everyCommand("unguarded", h.cloneA));
-      await edit(h.cloneA, content => content.replace(DOCUMENT, changed));
-      const edited = await text(h.cloneA);
-      for (const { command, exitCode, stderr } of await everyCommand("unguarded", h.cloneA)) {
-        expect({ command, exitCode, stderr }).toEqual({ command, exitCode: 1, stderr: expect.stringContaining(UNGUARDED) });
-      }
-      expect([await text(h.cloneA), await tip(h.cloneA)]).toEqual([edited, held]);
-      // the way back to it: its own commands run again once the index and the file are gone
-      await rm(join((await locate(h.cloneA)).stateDir, "index"));
-      await rm(join(h.cloneA, FILE));
-      expect((await everyCommand("unguarded", h.cloneA)).map(({ exitCode }) => exitCode)).toEqual(COMMANDS.map(() => 0));
-    });
-  });
-
-  it("lays nothing again in its own checkout when this build saves the document beside it", async () => {
-    const { h, command, put, worktree } = await project();
-    await command(h.cloneA, store => put(store, inbox, concern("Concern")));
-    const linked = await worktree(h.cloneA);
-    expectQuiet(await everyCommand("older", linked));
-    const { stateDir } = await locate(linked);
-    // the index's own header is written by every command that measures something, so what it lists is compared
-    const files = async () => Promise.all([...(await readdir(stateDir)).filter(name => name.startsWith("index-")).map(name => join(stateDir, name)), join(linked, INBOX)]
-      .map(async path => { const { ino, mtimeNs } = await stat(path, { bigint: true }); return `${path} ${ino} ${mtimeNs}`; }));
-    const before = await files();
-    expect(before).toHaveLength(2);
-    await mkdir(join(h.cloneA, ".arc/backlog"), { recursive: true });
-    await writeFile(join(h.cloneA, FILE), DOCUMENT);
-    expect(await arc("this", h.cloneA, "save", "--json")).toMatchObject({ exitCode: 0, stderr: "" });
-    expect(await tip(h.cloneA)).not.toBe("");
-    expect(await files()).toEqual(before);
-    expectQuiet(await everyCommand("older", linked));
-    expect(await files()).toEqual(before);
-    expect(await text(linked)).toBeNull();
-  });
-
-  it.each(["with its file", "with its file left behind"])("takes a checkout back once its index is deleted %s, and this build then lays the document again", async state => {
-    const { h } = await beside(), isLeft = state === "with its file left behind", held = await tip(h.cloneA);
-    await rm(join((await locate(h.cloneA)).stateDir, "index"));
-    if (!isLeft) await rm(join(h.cloneA, FILE));
-    const [rebuilt, ...rest] = await everyCommand("older", h.cloneA), reported = isLeft ? expect.stringContaining(`${FILE}: withheld:`) : "";
-    expect(rebuilt).toMatchObject({ exitCode: 0, stderr: expect.stringContaining("The projection index was rebuilt with none usable") });
-    expect(rest.map(({ exitCode, stderr }) => ({ exitCode, stderr }))).toEqual(rest.map(() => ({ exitCode: 0, stderr: reported })));
-    expect(await inboxOf(h.cloneA)).toContain("Concern");
-    if (isLeft) {
-      // this build cannot tell whose words those are either, and asks for the file to be deleted
-      expect(await arc("this", h.cloneA, "status", "--json")).toMatchObject({ exitCode: 0, stderr: expect.stringContaining("then delete the withheld file") });
-      await rm(join(h.cloneA, FILE));
-    }
-    expect(await arc("this", h.cloneA, "status", "--json")).toMatchObject({ exitCode: 0, stderr: "" });
-    expect(await text(h.cloneA)).toContain(DOCUMENT);
-    expect(await entry(h.cloneA)).toMatchObject({ kind: "record", pending: false, refused: null });
-    expect(await tip(h.cloneA)).toBe(held);
-  });
-
-  it("reads why a concern left the inbox when it went into the order, which a removal says without naming the entry there", async () => {
-    const { h } = await beside(), id = "12345678", { stdout } = await arc("this", h.cloneA, "inbox", "project", "--json");
-    const [{ version = "" } = {}] = (JSON.parse(stdout) as { entries: { version: string }[] }).entries;
-    const remove = (as: string, ...kept: readonly string[]) => arc("this", h.cloneA, "entry", "remove", id, "--from", "project", "--expected-version", version, "--as", as, "--reason", "The order has it", ...kept, "--json");
-    const named = await remove("folded", "--kept", "direction:bbbbbbbb", "--kept-version", version);
-    expect(named.exitCode).toBe(1);
-    expect(JSON.parse(named.stdout)).toMatchObject({ entries: [{ id, outcome: "left" }] });
-    expect(await inboxOf(h.cloneA)).toContain("Concern");
-    expect(await remove("folded")).toMatchObject({ exitCode: 0 });
-    const { exitCode, stdout: found } = await arc("older", h.cloneA, "entry", "removals", id);
-    expect(exitCode).toBe(0);
-    expect(found).toMatch(/^12345678 Concern\n {2}folded on [^\n]*, from project\n {2}Reason: The order has it$/mu);
   });
 });

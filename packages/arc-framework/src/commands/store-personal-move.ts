@@ -5,6 +5,7 @@ import type { InteractionContext } from "../lib/command-input/interaction-contex
 import { prompt } from "../lib/command-input/prompter.js";
 import { personalVisibility } from "../lib/store/personal-visibility.js";
 import type { PersonalMoveQuestion } from "../lib/store/personal-move.js";
+import { everyPersonalRecord } from "../lib/store/personal-report.js";
 import type { StoreCommandDependencies } from "./store-output.js";
 
 /** permission to copy published state during migration */
@@ -30,7 +31,7 @@ export function personalMoveQuestion(site: typeof migratePersonalPromptSite, con
   const visibility = personalVisibility(io.personalVisibilityRequest);
   return async address => {
     const answer = await prompt(site, context, { initialValue: false,
-      message: `Copy published state to ${address}? Everything this clone last saw at the old home for everyone, including inbox, working memory, notes, queue and claims with earlier versions and deleted entries, goes there. State that arrives at the old home during a move goes there too. ${await visibility(address)}`,
+      message: `Copy published state to ${address}? Everything this clone last saw at the old home for everyone, including ${everyPersonalRecord} with earlier versions and deleted entries, goes there. So does state that arrives at the old home during the move or before another clone follows it. ${await visibility(address)}`,
     }, io.promptRenderer);
     return answer.kind === "answered" && answer.value;
   };

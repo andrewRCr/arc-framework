@@ -4,6 +4,7 @@ import type { RefBackendContext } from "./context.js";
 import type { RefDesignation, RefRemoteDesignation } from "./designation.js";
 import { retryTornRefListing } from "../../git/ref-listing.js";
 import { gitRefLockArgs } from "../../git/ref-transaction.js";
+import { personalFamilyRefs } from "../personal-answer.js";
 import { EffectiveTransportError, readNamedTransport, resolveTransport, selectLiteralTransport } from "./effective-transport.js";
 
 /** Read the target Git uses without importing transport settings from the code repository. */
@@ -32,7 +33,7 @@ export function refFetchArgs(remote: string, negotiation: readonly string[], tar
 export async function refFetchNegotiation(context: RefBackendContext, identity: string | null): Promise<string[]> {
   const patterns = ["refs/arc/work/*", "refs/arc/cohort/*", "refs/arc/archive/*", "refs/arc/project/*",
     "refs/arc/history/work/*", "refs/arc/history/cohort/*", "refs/arc-remotes/*",
-    ...identity ? [`refs/arc/user/${identity}/personal*`, `refs/arc/user/${identity}/claims*`] : []];
+    ...identity ? personalFamilyRefs(identity).map(ref => `${ref}*`) : []];
   const { stdout } = await retryTornRefListing(() => context.exec("git", ["for-each-ref", "--format=%(refname)",
     ...patterns.map((pattern) => pattern.slice(0, -1))], { cwd: context.checkoutRoot, objectAccess: "local-only" }));
   const refs = stdout.split(/\r?\n/u).filter(Boolean);

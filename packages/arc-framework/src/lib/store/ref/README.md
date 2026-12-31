@@ -18,3 +18,8 @@ Three questions about a ref follow. `isManifestRef` asks whether a token names i
 what a saved one may hold. `isLiveStateRef` asks whether it holds state as it stands, in a token or outside every one,
 and decides what a write's checks see and whether a pull brought a ref the command had not read. `isStateRef` also
 admits retained history, and decides what is locked, published, fetched, migrated and checked for health.
+
+A person's own refs are published by that person's answer. `PERSONAL_FAMILIES` in `../personal-answer.ts` lists the
+families that the one answer covers: the personal records, the claims and the direction document. What a push may send,
+what a fetch asks for, what the question covers and what each message names all come from that list, so a family with a
+person's ref that is left out of it is neither sent nor fetched.
