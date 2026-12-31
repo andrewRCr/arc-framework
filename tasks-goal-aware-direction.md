@@ -130,11 +130,10 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
   ARC that names records knows whose it is and which file shows it.
 
     - `[ ]` **2.1.a The family, its kinds and its ref**
-        - `FAMILY_REGISTRY` gives `project-vector` the ref `refs/arc/project/direction` and drops its reserved mark.
-          `KIND_SHAPES` and `KIND_MECHANISMS` gain the document and a conflict record of the same family,
-          `ENTRY_CONFIGS` gains the document's list, and `LIST_KINDS` admits it, so that a removal can be recorded.
-        - A write, a read, a stale write that merges and one that conflicts each work, and the conflict's record stands
-          on the same ref.
+        - `project-vector` is a family of its own, with the document and its conflict record on
+          `refs/arc/project/direction`. `EntryListKind` names every kind with a grammar, and `EntryKind` those whose entries
+          stand in sections.
+        - A stale write merges by item. One that conflicts stores the record on the document's own ref.
 
     - `[x]` **2.1.b Every fixed list that says whose a record is**
         - `refOwnerType` and `isProjectFamily` read the owner from the registered `scope`, and the ref store's lists ask
