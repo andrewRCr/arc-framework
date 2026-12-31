@@ -5170,3 +5170,14 @@ A save can be refused as `lock-held` while other sessions are saving, although n
   now does, then run the file on Windows: its cases have not run there before, so read what they show.
 - _Files:_ `packages/arc-framework/__tests__/integration/markdown-file-lint.test.ts`.
 - _Captured during:_ `ci-cross-platform-hardening`, Task 5.7.b
+
+### `[ ]` **Describe unavailable overlap checks at Errand launch**
+
+- _Created:_ `2026-12-31`
+- _Id:_ `05d28b41`
+
+- _Kind:_ `Fix`
+- _Area:_ `Errands and inbox`
+- _Observation:_ Without a personal identity, `arc errand check` reports `state: "unavailable"`, `reason: "identity-unavailable"`, and a recovery detail. The launch guidance can make that result look like an empty overlap check.
+- _Approach:_ After `shared-inbox-model` lands and the manifest is available, update the shipped and self-hosted Errand launch guidance. Keep overlap advisory and direct the caller to set an ARC identity and retry when the check is unavailable.
+- _Captured during:_ Review of `errand-overlap-coverage` at `c445388cb2`, finding F4.
