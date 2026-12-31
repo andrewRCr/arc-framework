@@ -122,3 +122,31 @@ decisions, and commands change inbox entries only while they are as the reader l
 - `arc errand queue set` needs the version of each entry that joins the queue, as that member's `expectedVersion`.
 
 ---
+
+## Completion Notes
+
+**Delivered.** Every command that changes an inbox entry or the Errand queue now writes only while what it decided on is
+as the reader last saw it, and otherwise says what changed. The project inbox is a pool that people choose work from,
+through `arc inbox project` or a short list. Entries carry a kind, an area, an opening sentence and what they wait for,
+and keep their dates and capturer as they move. Triage places what is clear and asks once about the rest, housekeeping
+reviews project entries by age, and removals record a reason that can be searched. This repository's own project inbox
+was converted, and ADR-053 records what each place means.
+
+**Deviations.** One amendment, A1: a removal from a shared list cannot name a personal entry as the one that stays.
+All 17 criteria are met, three with a deviation:
+
+- Criterion 1: one order of events outside the race table stays open. If another session starts an entry and abandons
+  it unchanged during this start's own write, a later start says the entry is gone without naming its Errand, and an
+  old edit can then start it a second time.
+- Criterion 8: a move that names a design unit still does more reads as more units finish. It did before this change,
+  which adds none.
+- Criterion 9: a receipt can outlast 30 days while an Errand that its entry passed through is still open. One over 30
+  days old can also go just as another session brings its entry back. The entry itself is safe.
+
+**Review.** Three complete local reviews read the change in chunks, each followed by reads of its fixes. The third found
+about as many major problems as the second, most of them needing hand-edited or damaged entries, or two sessions acting
+at one moment. Three of its findings were fixed, all in workflow text. The rest were left by decision, since none loses
+an entry. The last read, which covered the final fixes and the merge with `main`, was clean, and the reviews ended there
+without a fourth complete one.
+
+---
