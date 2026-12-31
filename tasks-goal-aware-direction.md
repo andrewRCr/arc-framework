@@ -269,17 +269,17 @@ shows every entry with its state, label and flags, and a session started on a na
   about, and the command or edit that fixes it. An entry in conflict has no label but still counts as naming its units,
   so a running one isn't flagged as named nowhere.
 
-### `[ ]` **3.3 Open the project view with the order — D4.3, D4.5**
+### `[x]` **3.3 Open the project view with the order — D4.3, D4.5**
 
 - _Goal:_ `arc status --project` answers first where the project stands on each thing it wants, and says so in one line
   when there is no order yet or it cannot be read.
 
-    - `[ ]` **3.3.a The block**
+    - `[x]` **3.3.a The block**
         - `renderDirectionBlock` in `lib/direction/render.ts`. An entry in conflict is printed also past the tenth, since
           it waits for a person.
         - A conflict over the whole document, or over an item it no longer holds, is flagged on the order itself.
 
-    - `[ ]` **3.3.b The same in `--json`**
+    - `[x]` **3.3.b The same in `--json`**
         - `direction` is a schema of its own in the registry. State kept in the checkout has no such document, so it
           reads `absent` there and the printed view is unchanged.
         - The project behind the recorded read counts has an order now. Both kinds of session start rise by one read. The
