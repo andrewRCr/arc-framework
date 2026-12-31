@@ -1131,7 +1131,7 @@ brings that to the maintainer if it does.
 ## Amendments
 
 - **A1** — 2026-12-31 — design: an entry one copy removed and the other's edit kept can hold still when moves are worked
-  out. _Supersedes:_ § D2.2 steps 2-3. _Trigger:_ 1.4 door. _Work:_ 1.R. _Revalidated:_ pending → 1.R.
+  out. _Supersedes:_ § D2.2 steps 2-3. _Trigger:_ 1.4 door. _Work:_ 1.R. _Revalidated:_ 1.R.
 - **A2** — 2026-12-31 — design: a removal alone does not make an order differ from a copy.
   _Supersedes:_ Success Criteria > 6. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → verify-design-unit.
 - **A3** — 2026-12-31 — spec-depth: the last list's own text gets a merge rule, and a divided gap is ordered by parts.
