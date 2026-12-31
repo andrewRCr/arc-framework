@@ -207,7 +207,7 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
           when they are in a text around the items, in a new outcome or in an item that changed kind, since the entries
           below would change their outcome.
 
-### `[ ]` **2.5 Publish, fetch and sync it — D2.4, D3.4**
+### `[x]` **2.5 Publish, fetch and sync it — D2.4, D3.4**
 
 - _Goal:_ Two clones that each changed the document end with one order and both sets of changes, by syncing alone.
 
