@@ -701,7 +701,7 @@ the third. A run over this repository's own order then leaves nothing in it that
           `1447410618`, which decides whether such a build refreshes a checkout's other files or fails there.
         - The older row says that neither document has a role gate or a check at the store.
 
-### `[ ]` **6.4 This repository's order — D7.4**
+### `[x]` **6.4 This repository's order — D7.4**
 
 - _Goal:_ This repository's order and its reasons are read, changed and confirmed in ARC, and the hand-kept order is no
   longer edited.
