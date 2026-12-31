@@ -5223,6 +5223,8 @@ The nightly's timing jobs fail about three nights in ten without a slowdown, and
 
 - _Created:_ `2026-12-31`
 - _Id:_ `e9c270a0`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
 
 When the Owner declines any read of a small fix made after publication, ARC still won't let the design unit push it.
 
