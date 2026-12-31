@@ -55,7 +55,7 @@ export function renderOrder(direction: Direction, layout: OrderLayout = {}): str
 function groupBlocks({ outcome, entries }: Readable["groups"][number], layout: OrderLayout): string[][] {
   // a conflict waits for a person, so an entry that has one is printed wherever it stands
   const shown = entries.filter((entry, index) => index < (layout.entries ?? Infinity) || isConflicted(entry)), left = entries.length - shown.length;
-  return [outcome === null ? [`**${NO_OUTCOME}**`] : outcomeLines(outcome, layout), shown.flatMap(entry => entryLines(entry, layout)),
+  return [outcome === null ? [`**${NO_OUTCOME}**`] : outcomeLines(outcome, layout), ...shown.map(entry => entryLines(entry, layout)),
     left === 0 ? [] : [`${left} more ${left === 1 ? "entry" : "entries"}. arc direction prints them all.`]];
 }
 

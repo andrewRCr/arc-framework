@@ -24,7 +24,7 @@ describe("arc direction", () => {
     const [group] = json.direction.groups, lines = stdout.split("\n");
     expect({ stderr, exit }).toEqual({ stderr: "", exit: 0 });
     expect(lines.slice(0, 4)).toEqual([`Direction at version ${document.version}, confirmed on 2026-12-01.`, "", `**1. Goal** · 0 Now, 0 Next, 12 Later · aaaaaaaa ${group?.outcome?.version}`, ""]);
-    expect(lines.slice(4, 16)).toEqual(group?.entries.map(({ id, version }, index) => `${index + 1}. Work ${index + 1} · Later · ${id} ${version}`));
+    expect(lines.slice(4, 27).join("\n")).toBe(group?.entries.map(({ id, version }, index) => `${index + 1}. Work ${index + 1} · Later · ${id} ${version}`).join("\n\n"));
     expect(json.confirmation).toEqual({ due: false });
   });
 

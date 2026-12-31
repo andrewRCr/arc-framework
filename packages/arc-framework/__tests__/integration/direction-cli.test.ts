@@ -76,8 +76,8 @@ describe("arc status --project", () => {
   it("opens with the order above In Flight, cut after ten entries, and never cut in its JSON", async () => {
     const f = await project(MANY), { direction, block, rest } = await view(f);
     if (direction.kind !== "readable") throw new Error("Expected a readable order");
-    expect(block.split("\n").slice(0, 6)).toEqual(["**1. Ready by spring** · by 2099-02-28 · 1 Now, 11 Next, 0 Later", "",
-      "1. Start here · Now", "   `work-item-one` building, task 1.1: Write it · P3", "   It comes first.", "2. Later 2 · Next"]);
+    expect(block.split("\n").slice(0, 7)).toEqual(["**1. Ready by spring** · by 2099-02-28 · 1 Now, 11 Next, 0 Later", "",
+      "1. Start here · Now", "   `work-item-one` building, task 1.1: Write it · P3", "   It comes first.", "", "2. Later 2 · Next"]);
     expect(block).toContain("10. Later 10 · Next\n\n2 more entries. arc direction prints them all.\n\n**In no entry**\n\n- Flag: `work-item-two` is running");
     expect(direction.groups[0]?.entries.map(({ title }) => title)).toEqual(["Start here", ...Array.from({ length: 11 }, (_, index) => `Later ${index + 2}`)]);
     expect(direction.version).toMatch(/./u);

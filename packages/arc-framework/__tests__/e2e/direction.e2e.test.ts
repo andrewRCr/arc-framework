@@ -61,7 +61,7 @@ it("prints the whole order with arc direction, and exits 1 only when it cannot b
   const expected: Record<State, { exitCode?: number; text: RegExp; result: object }> = {
     absent: { text: new RegExp(`^${NOT_WRITTEN}\n$`, "u"), result: none },
     empty: { text: new RegExp(`^${NOT_WRITTEN}\n$`, "u"), result: none },
-    readable: { text: new RegExp(`^${head}1 Now, 1 Next, 0 Later · aaaaaaaa \\S+\n\n1\\. A shared inbox · Now · a0000001 \\S+\n {3}\`shared-inbox\` in design · P3\n {3}A must-have\\.\n2\\. Tidy the help · Next · a0000002 \\S+\n$`, "u"),
+    readable: { text: new RegExp(`^${head}1 Now, 1 Next, 0 Later · aaaaaaaa \\S+\n\n1\\. A shared inbox · Now · a0000001 \\S+\n {3}\`shared-inbox\` in design · P3\n {3}A must-have\\.\n\n2\\. Tidy the help · Next · a0000002 \\S+\n$`, "u"),
       result: { state: "read", direction: { kind: "readable", groups: [{ entries: [{ label: "now" }, { label: "next" }] }] }, confirmation: undated } },
     "in conflict": { text: new RegExp(`^${head}[^]*\n1\\. A shared inbox · In conflict · a0000001 \\S+\n {3}\`shared-inbox\`\n {3}A must-have\\.\n {3}Flag: .*arc status --conflicts project-vector/project/project/one\\..*arc save`, "u"),
       result: { state: "read", direction: { kind: "readable", groups: [{ entries: [{ label: null }, { label: "later" }] }] }, confirmation: undated } },

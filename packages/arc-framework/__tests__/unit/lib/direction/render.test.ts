@@ -18,7 +18,7 @@ const parsed = (id: string, more: Partial<ParsedListEntry> = {}): ParsedListEntr
 const many = (count: number, from = 1): DirectionEntry[] => Array.from({ length: count }, (_, index) => entry(from + index, `a00000${String(index + 10)}`));
 
 describe("the Direction block", () => {
-  it("prints each outcome with its place, date and counts, then its entries with their places, labels, units and reasons", () => {
+  it("prints each outcome with its place, date and counts, then its entries with their places, labels, units and reasons, a blank line between them", () => {
     const text = renderDirectionBlock(order([
       { outcome: null, entries: [entry(1, "00000001", { label: "now", names: [{ name: "first", state: { kind: "in-design", priority: "P1" } }] })] },
       { outcome: outcome(1, "aaaaaaaa", { title: "Ready by spring", fields: { By: "2027-02-28", "Why here": "A deadline." }, counts: { now: 0, next: 1, later: 1 } }), entries: [
@@ -31,7 +31,7 @@ describe("the Direction block", () => {
     expect(text).toBe(["## Direction", "",
       "**No outcome yet**", "", "1. Title 00000001 · Now", "   `first` in design · P1", "",
       "**1. Ready by spring** · by 2027-02-28 · 0 Now, 1 Next, 1 Later", "",
-      "2. Teammates see a start · Next", "   `queue-lists` waits on `right-size`, `shared-inbox` · P2", "   `done` shipped", "   So two people don't start the same entry.",
+      "2. Teammates see a start · Next", "   `queue-lists` waits on `right-size`, `shared-inbox` · P2", "   `done` shipped", "   So two people don't start the same entry.", "",
       "3. Title a0000002 · Later", "",
       "**2. Title bbbbbbbb** · 0 Now, 0 Next, 0 Later", "",
       "**No outcome yet**", "", "4. Title c0000001 · Later"].join("\n"));
