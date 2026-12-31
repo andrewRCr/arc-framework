@@ -411,21 +411,17 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
   unreadable to an older build.
 
     - `[ ]` **4.3.a Removing**
-        - The removal is recorded on the commit that makes it.
-        - Build `test-first` (one behavior at a time):
-            - an entry goes with its kind and its reason
-            - an outcome goes, its entries move to the end of the last list in order, and the result counts them
-            - `--kept` names an entry of the same document or of another list
+        - `planItemRemovals` takes a request's entries out before its outcomes, so the count an outcome gives covers what
+          stays (`entriesMoved`).
 
     - `[ ]` **4.3.b The names that may not be given**
-        - A removal from any other list can't name a direction entry as the one that stays. The remedy is `folded`, with
-          a reason in the person's own words.
-        - A test writes that `folded` removal, and both the stand-in for an older build and the real build of 2.6.c read
-          every removal on the commit.
+        - `refuseKept` decides from the names alone, before a list is read. A new refusal, `kept-direction`, gives the
+          `folded` command for the entry.
+        - The test has a stand-in of its own for an older build. The real build's own cases stay with 2.6.c.
 
     - `[ ]` **4.3.c Finding it**
-        - `arc entry removals` searches the document's ref and gives it by its command name, both for the list an entry
-          left and for the list of the one that stays. The inbox's own searches give what they gave.
+        - The store's search covers the document only for `all`, which `arc entry removals` asks for, so the inbox's
+          searches read what they read.
 
 ### `[ ]` **4.4 Confirm the order — D5.5**
 
