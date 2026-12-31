@@ -465,22 +465,19 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
   because of it.
 
     - `[ ]` **4.7.a In the archive's closeout**
-        - It runs after the archive has published, on the units' states that `prepareStoredCloseout` then reads. When an
-          entry left, ARC publishes once more, and a failure there is a warning.
-        - Build `test-first` (one behavior at a time):
-            - two units on one entry land from two sessions, and the second removes it
-            - they land from two clones, and the later to publish removes it
-            - an archive run again finds nothing to do, or finishes what an interrupted run missed
+        - `followLanding` makes the decision that `arc direction tidy` makes, on the listing that the closeout reads.
+          `settleDirection` in `archive-store.ts` then publishes once more when an entry left.
+        - `followAct` in `direction/after-act.ts` is what all three acts go through, and the one place that names the
+          project's document.
 
     - `[ ]` **4.7.b With the document in every state**
-        - The landing succeeds with the document absent, readable, in conflict, unreadable and changing throughout, and
-          `warnings` says what was not updated in the last three.
-        - A remote that refuses the document's ref alone leaves the landing stored and its remedy the archive's own.
+        - `direction-states.ts` holds the five states as one table of tests that each act runs, and a store that throws
+          at a chosen step.
+        - An archive that isn't told who acts takes no entry out and says so, since a removal records the person.
 
     - `[ ]` **4.7.c What it costs, and what it leaves**
-        - A landing makes the same number of this design's own reads with 10 and with 1,000 shipped units.
-        - Work landed by an older build leaves its entry flagged as all shipped. A landing that a sync later withdraws
-          leaves the entry gone. An entry that a merge brings back is flagged, and the order reads `unconfirmed`.
+        - A landing adds one read of the document and no listing at either size. An entry that stays because a name on
+          it is in doubt gets no line in the result, since its own flag says why.
 
 ### `[ ]` **4.8 A rename rewrites the name — D6.1, D6.3**
 
