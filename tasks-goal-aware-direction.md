@@ -536,7 +536,7 @@ own order in one of them.
           for the identity there would have added a Git process to each command's start.
         - A conflict in a person's own records needs an identity by its family's `scope` (`isPersonsConflict`).
 
-### `[ ]` **5.2 Publish it with its owner's other records — D3.4, D3.5**
+### `[x]` **5.2 Publish it with its owner's other records — D3.4, D3.5**
 
 - _Goal:_ A person's order goes where and when their other records go, never sooner or elsewhere, and an older build
   neither fetches it nor moves it.
