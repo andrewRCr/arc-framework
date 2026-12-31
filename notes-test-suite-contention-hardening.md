@@ -2659,9 +2659,9 @@ and both land before verification resumes. Each is `low`: a determinate correcti
   limit, so no dispatch reads it.
 - **A19, spec-depth.** 17 Windows entries passed in each of 5.6's three dispatches, `52811966120`, `52834541244` and
   `52896532257`, the two removal-sweep entries inbound `e47cb7fa` named among them. In `main`'s nightlies `52719776381`
-  and `52938442597`, 12 and 14 of them are unmatched, their cases failing there with other errors, so the derived limits
-  are what makes them pass. Left on the list, they turn the third scheduled nightly in a row that passes them red until
-  they leave. The landing dispatch reads the list at the verified head, where a removed case that fails again is red and
+  and `52938442597`, 12 and 14 of them are unmatched, their cases failing there with other errors, so this change is
+  what makes them pass. Left on the list, they turn the third scheduled nightly in a row that passes them red until they
+  leave. The landing dispatch reads the list at the verified head, where a removed case that fails again is red and
   unexcused.
 - **Checked and unaffected:** the no-pass suspect's entry (`615ef867`), which stays; 5.6's and 6.6's recorded outcomes;
   criteria 1 to 21.
