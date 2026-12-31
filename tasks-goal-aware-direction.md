@@ -376,18 +376,18 @@ _Mode:_ `slice` — closes on an order that stays right through commands and thr
 _Exit criterion:_ Two sessions change one document at once by command, and the unit that an entry names then lands. Both
 changes hold, the delivered entry is gone with its reason recorded, and the landing reports nothing left undone.
 
-### `[ ]` **4.1 Add an entry or an outcome — D5.1**
+### `[x]` **4.1 Add an entry or an outcome — D5.1**
 
 - _Goal:_ A session can put an item where it belongs in the order as the order stands at the write, or is told that the
   place is gone.
 
-    - `[ ]` **4.1.a Placing one**
+    - `[x]` **4.1.a Placing one**
         - `direction-place.ts` reads the place a request names and works out what it comes to. `direction-draft.ts` holds
           the document between its read and its one write, and reads that write back whole before it is sent.
         - `resolveEntryList` refuses the document by name, and `resolveAnyList` admits it for a command that takes one.
         - An item pasted with an ID gets a new one, because the old one belongs to the item it was copied from.
 
-    - `[ ]` **4.1.b While others write**
+    - `[x]` **4.1.b While others write**
         - The document is among the records an add is decided from, so every add checks its version, and the place is
           worked out again on each attempt.
 
