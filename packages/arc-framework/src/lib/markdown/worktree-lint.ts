@@ -41,6 +41,7 @@ export async function runWorktreeMarkdownlint(
     root: options.root,
     exec: options.exec,
     source: "worktree",
+    styleCheck: true,
   });
   const exitCode = await options.executeLinter(options.root, ["--no-globs", "--", ...paths]);
   return { exitCode, paths };

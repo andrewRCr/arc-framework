@@ -12,13 +12,15 @@ import { formatUnexpectedError } from "../lib/errors.js";
 import type { GitExec } from "../lib/git/index.js";
 import { gitExec } from "../lib/io-context.js";
 import { type ManagedPath, ArcError } from "../lib/kernel/index.js";
-import { isMarkdownPathExcluded, validateMarkdownPath } from "../lib/markdown/authority.js";
+import { validateMarkdownPath } from "../lib/markdown/authority.js";
 import { assertIndexedMarkdownCheckerAlignment, resolveIndexedMarkdownCheckerPaths } from "../lib/markdown/checker-alignment.js";
 import { loadIndexedMarkdownDependencies } from "../lib/markdown/indexed-dependencies.js";
 import type { ReadIndexedBlob } from "../lib/markdown/indexed-snapshot.js";
 import { createIndexedMarkdownReader } from "../lib/markdown/indexed-reader.js";
 import { explicitProjectedMarkdownPaths, type ReadProjectedMarkdownPaths } from "../lib/markdown/projected-operands.js";
-import { resolveMarkdownRepositoryRoot, validateExplicitMarkdownPaths } from "../lib/markdown/selection.js";
+import {
+  isMarkdownStylePathExcluded, resolveMarkdownRepositoryRoot, validateExplicitMarkdownPaths,
+} from "../lib/markdown/selection.js";
 import { enumerateStagedMarkdownGatePaths } from "../lib/markdown/staged-gate.js";
 import { underwrapRule } from "../lib/markdown/underwrap.js";
 import { enumerateWorktreeIndexDriftPaths } from "../lib/markdown/worktree-index-drift.js";
@@ -88,10 +90,10 @@ async function assertExplicitIndexAlignment(options: UnderwrapInputs, paths: rea
 async function selectUnderwrapPaths(options: UnderwrapInputs): Promise<readonly ManagedPath[]> {
   if (options.paths.length === 0) {
     return (await enumerateStagedMarkdownGatePaths(options.root, options.exec))
-      .filter(path => path.endsWith(".md") && !isMarkdownPathExcluded(path));
+      .filter(path => path.endsWith(".md") && !isMarkdownStylePathExcluded(path));
   }
   const paths = [...new Set(options.paths.map(validateMarkdownPath))];
-  const excluded = paths.find(isMarkdownPathExcluded);
+  const excluded = paths.find(isMarkdownStylePathExcluded);
   if (excluded !== undefined) throw new ArcError(`Markdown path is excluded: ${excluded}`, "markdown.excluded-path");
   return paths;
 }
