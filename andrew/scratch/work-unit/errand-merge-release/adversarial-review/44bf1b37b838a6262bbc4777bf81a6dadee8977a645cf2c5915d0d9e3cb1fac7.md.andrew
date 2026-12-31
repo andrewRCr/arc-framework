@@ -1,0 +1,214 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The fire-point is specification finalization. Gate question: is this specification correct and complete enough to
+generate a task list from it and build it, with no design left to settle during the build? The design unit's Class is
+Heavy and the specification's form is `detailed` · `RFC`. Apply these rubric methods, reading each whole first:
+
+- `.arc/system/methods/assess-design-proportionality.md`.
+- `.arc/system/methods/design-audit.md`.
+- `.arc/system/methods/spec-review.md`, at the depth it gives a `detailed` form: both common reader checks, coherence and
+  grounding.
+- `.arc/system/methods/source-grounding.md`, at `artifact` scope, which spec-review's grounding runs.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `.arc/active/current/spec-errand-merge-release.md`: the specification under review. It is not tracked, and was copied
+  into this clone.
+- Its upstream chain, copied into this clone and not tracked:
+  - `.arc/active/current/draft-errand-merge-release.md`: the draft the specification was written from. Its § For the
+    spec lists what the specification had to settle or drop;
+  - `review-inputs/spec-autonomy-levels.md`: a sibling unit's specification, not yet built, whose log format and second
+    step the specification refers to;
+  - `review-inputs/spec-host-policy-evidence.md`: a sibling unit's specification, not yet built, that changes the same
+    merge path;
+  - `review-inputs/cohort-approval-flow-refinement.md`: the record of the cohort the unit belongs to;
+  - `review-inputs/cohort-state-storage.md`: the record that holds the state-storage register;
+  - `review-inputs/INBOX.PROJECT.md`: the project inbox, whose entries the specification cites by ID.
+- Key files, not necessarily complete:
+  - `.arc/reference/adr/adr-051-land-changes-through-one-head-bound-sequence.md`
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+  - `.arc/reference/strategies/arc/strategy-integration.md`
+  - `.arc/reference/strategies/arc/strategy-session-operations.md`
+  - `.arc/reference/strategies/arc/strategy-state-storage.md`
+  - `.arc/reference/strategies/arc/strategy-workflow-authoring.md`
+  - `.arc/reference/strategies/arc/strategy-configurability-architecture.md`
+  - `.arc/system/methods/code-review.md`
+  - `.arc/system/methods/review-model.md`
+  - `.arc/system/rules/DEV-RULES.ARC.md`
+  - `.arc/system/rules/DEV-RULES.PROJECT.md`
+  - `.arc/system/workflows/arc/supplemental/run-errand.md`
+  - `.arc/system/arc-config.yml`
+  - `packages/arc-framework/read-budget.json`
+  - `packages/arc-framework/src/cli.ts`
+  - `packages/arc-framework/src/handlers/errand.ts`
+  - `packages/arc-framework/src/handlers/errand-merge.ts`
+  - `packages/arc-framework/src/handlers/errand-merge-close.ts`
+  - `packages/arc-framework/src/lib/change-facts.ts`
+  - `packages/arc-framework/src/lib/change-stats.ts`
+  - `packages/arc-framework/src/lib/config/index.ts`
+  - `packages/arc-framework/src/lib/config/schema.ts`
+  - `packages/arc-framework/src/lib/config/status-reader.ts`
+  - `packages/arc-framework/src/lib/errand/close-locus.ts`
+  - `packages/arc-framework/src/lib/errand/store-overlap.ts`
+  - `packages/arc-framework/src/lib/errand/store-runtime.ts`
+  - `packages/arc-framework/src/lib/git/base-overlap.ts`
+  - `packages/arc-framework/src/lib/git/foreign-artifact-detection.ts`
+  - `packages/arc-framework/src/lib/git/in-flight-store.ts`
+  - `packages/arc-framework/src/lib/store/concurrency/entry-merge.ts`
+  - `packages/arc-framework/src/lib/store/concurrency/entry-order.ts`
+  - `packages/arc-framework/src/lib/store/kinds/entry-configs.ts`
+  - `packages/arc-framework/src/lib/store/kinds/entry-list.ts`
+  - `packages/arc-framework/src/lib/store/machine-id.ts`
+  - `packages/arc-framework/src/lib/store/operational-sync-bindings.ts`
+  - `packages/arc-framework/src/lib/store/pull-consumption.ts`
+  - `packages/arc-framework/src/lib/store/record-observations.ts`
+  - `packages/arc-framework/src/lib/store/ref/designation.ts`
+  - `packages/arc-framework/src/lib/store/ref/designation-first.ts`
+  - `packages/arc-framework/src/lib/store/ref/pull.ts`
+  - `packages/arc-framework/src/lib/store/registry.ts`
+  - `packages/arc-framework/src/lib/store/sync.ts`
+  - `packages/arc-framework/src/lib/store/write.ts`
+  - `packages/arc-framework/src/scripts/integration/errand-base-reconcile.ts`
+  - `packages/arc-framework/src/scripts/integration/errand-merge-composition.ts`
+  - `packages/arc-framework/src/scripts/integration/errand-merge.ts`
+  - `packages/arc-framework/src/scripts/integration/merge-approval-measure.ts`
+  - `packages/arc-framework/src/scripts/integration/merge-composition.ts`
+  - `packages/arc-framework/src/scripts/review-gate/change-request.ts`
+  - `packages/arc-framework/src/scripts/review-gate/host-review.ts`
+  - `packages/arc-framework/src/scripts/review-gate/hosts/github/checks-await.ts`
+  - `packages/arc-framework/src/scripts/review-gate/hosts/github/host-review.ts`
+  - `packages/arc-framework/src/scripts/review-gate/hosts/github/published-head-runs.ts`
+  - `packages/arc-framework/src/scripts/review-gate/merge-method.ts`
+  - `packages/arc-framework/src/scripts/review-gate/review-closure-schema.ts`
+  - `packages/arc-framework/src/scripts/review-gate/review-resolve-envelope.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/command-reads.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts`
+  - `packages/arc-framework/src/scripts/review-gate/runtime/approved-held-pass.ts`
+  - `packages/arc-framework/src/scripts/review-gate/checks-await.ts`
+  - `packages/arc-framework/src/lib/errand/close-runtime.ts`
+  - `packages/arc-framework/src/lib/errand/change-request-lifecycle.ts`
+  - `packages/arc-framework/src/lib/store/ref/archive-read.ts`
+  - `packages/arc-framework/src/lib/store/ref/write-checks.ts`
+  - `packages/arc-framework/src/lib/store/ref/write-current.ts`
+- Stored records of archived Errands are in this clone under `refs/arc/history/work/*`. Each ref's tree holds the
+  Errand's `errand-*.json` and, where it was reviewed, its `review/launch-*.json`, `review/outcome-*.json` and
+  `review/evidence-*.json`.
+- The raw records of the replay the specification cites are not in this clone. The pull requests it replayed are merges
+  in this clone's history.
+- The Errand `errand-overlap-coverage`, which the specification cites, is open and not merged. Its former inbox entry has
+  been taken out of the project inbox.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass two. One complete pass and two fix checks came before it. Their reports are in this clone exactly as each
+reviewer returned them, numbered in file order. Every finding took the approved action `fix` unless marked rejected.
+
+`review-inputs/pass-1-report.md`, F1 to F17:
+
+- F1. D2, § Testing: the reused matcher escapes `?` as well, and a test covers it.
+- F2. D8, D9, § Testing: every read of changed paths or sizes passes `--ignore-submodules=none`.
+- F3. Rejected. Nothing changed.
+- F4. D4, D6, criterion 8: one ask gives one word, and a repeated `give` writes no second one.
+- F5. D7, D4, D13, criteria 2 and 4: which results bring an ending, that a refusal which is one of D8's failures always
+  asks, and that what the command stops on first is answered first.
+- F6. § Cross-cutting Considerations: the same rules hold in either landing order with the sibling design.
+- F7. D7, D11, D4: the log is compared up to the act entry only, and the seconds after it are a stated limit.
+- F8. D4, D5, D13, criterion 9: a log takes its first entry only while the base branch's copy has the step on.
+- F9. D7: when a result counts repeated approvals, and that a base merge carries the completed request.
+- F10. D12: the queue step moves here only by amending the specification.
+- F11. D4: how a chosen further pass is stored before the word, and what follows where it cannot be.
+- F12. D10: where the close entry's pull-request number comes from.
+- F13. § Cost, § Rollout, criterion 10: the archive growth is a named exception to the project's cost rule.
+- F14. Criterion 5: the committed table's columns.
+- F15. D8, D10, D12, criterion 2: no separate Grant condition; nine conditions remain.
+- F16. D14: ADR-051 is annotated and not superseded.
+- F17. D5: a figure is removed.
+
+`review-inputs/fix-check-1-report.md`, F1 to F8:
+
+- F1. D4, criterion 8: `give` writes against the version of the log it checked.
+- F2. D11: a stop that left no ending is a stated limit.
+- F3. D7, § Cross-cutting Considerations, criterion 4: a wait that completes leaves the word standing.
+- F4. Rejected. Nothing changed.
+- F5. Rejected. Nothing changed.
+- F6. D7: a refused merge method enters the count of repeated approvals.
+- F7. § Cost, § Rollout, criterion 10: the accepted growth and what the cost test covers.
+- F8. D8: the Overlap row is back in the table.
+
+`review-inputs/fix-check-2-report.md`, F1 to F4, whose fixes no reviewer has read:
+
+- F1. D7, § Cross-cutting Considerations: only an ending ends the word, and the session writes one before it shows a
+  result that stops for the person. The sentence about a rerun is removed.
+- F2. Criterion 4: a result that waits, retries or completes writes no ending.
+- F3. D7: a refused merge method is counted by which of the word's head, target, method and policy no longer match.
+- F4. § Cost, § Rollout, criterion 10: a measurement decides which reads a log may add to, in place of a list of them.
+
+Changed with that last set: the overlap repairs are cited by their Errand, two prerequisites that have merged are no
+longer named in § Rollout and § Cost, and D4 names the member that carries review's command for a further pass where
+every finding was declined.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope (artifact), the runner
+                #   (author | separation-failure | independent, by source-grounding.md § Runner), and any
+                #   session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+How this run works:
+
+- You are in a disposable clone, detached at commit `a0045fc2d282f916710db52d8474132cb4511ca5`. Change no file under
+  review. Write only under `review-probes/`, for probe scripts and working notes.
+- Give every path relative to the clone's root, never an absolute path.
+- Run focused probes only, such as reading stored records or tracing a code path. Run no test tier or suite.
+- Keep working notes in `review-probes/notes.md` as you go, so a stopped run still leaves findings. Your final message
+  is the report, in the shape above and nothing else.
+- Advisor: none. Do the work yourself; do not delegate.
