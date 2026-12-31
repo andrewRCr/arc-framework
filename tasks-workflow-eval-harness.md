@@ -896,7 +896,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
           Two of the six readings are done. Each cost more than twice what the first plan's check did, so the rest waits
           for a higher cap.
 
-### `[ ]` **5.8 Make the change a published result calls for — D6.2**
+### `[x]` **5.8 Make the change a published result calls for — D6.2**
 
 - _Goal:_ At least one part of ARC is better, shorter or gone because of a result, and the change says which.
 
