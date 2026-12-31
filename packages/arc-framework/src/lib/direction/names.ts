@@ -64,6 +64,12 @@ export function matchNames({ entries, clashes, failClosedNames }: StandingLifecy
   return name => failClosedNames.has(name) ? "unreadable" : ambiguous.has(name) ? "ambiguous" : units.get(name) ?? "unmatched";
 }
 
+/** put names in place of one that a `Work` line lists, and keep the rest in its order. a name stands on the line once, where it
+ * comes first. */
+export function replaceName(work: readonly string[], name: string, putIn: readonly string[]): readonly string[] {
+  return [...new Set(work.flatMap(each => each === name ? putIn : [each]))];
+}
+
 /** the dependencies of each standing unit that are not met, by the unit's name */
 type Waits = ReadonlyMap<string, readonly string[]>;
 

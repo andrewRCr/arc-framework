@@ -1,45 +1,25 @@
 /** landings that meet each other over the project's order, in one repository and from two clones, and a remote that will not take it */
-import { randomUUID } from "node:crypto";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readProjectDirection } from "../../src/lib/direction/project-direction.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import { createRefStore } from "../../src/lib/store/create.js";
-import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
+import { recordReferences } from "../../src/lib/store/identity.js";
 import { readLifecycleView } from "../../src/lib/store/lifecycle-view.js";
 import { writeLineageRecord } from "../../src/lib/store/kinds/lineage/index.js";
 import { runStoreRemote } from "../../src/lib/store/index.js";
-import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
-import type { StoreRecord } from "../../src/lib/store/read.js";
-import { runArchive } from "../../src/lib/work-unit/verbs/archive.js";
 import { directionReference, entryText } from "../helpers/direction-document.js";
 import { savedDirection, saveDirection } from "../helpers/direction-states.js";
-import { makeMetaFixture } from "../helpers/meta-fixture.js";
-import { storeOnlyTransition } from "../helpers/store/fence-repository.js";
-import { refSyncFixture } from "../helpers/store/ref-sync.js";
-import { success, testProvenance } from "../helpers/store/suite-tools.js";
+import { directionClones, land, unitId, unitNamed, type Clone } from "../helpers/store/direction-acts.js";
+import { success } from "../helpers/store/suite-tools.js";
 
 const ONE = entryText("a0000001", "One", ["one"]), BOTH = entryText("a0000002", "Both", ["one", "two"]), OTHER = entryText("a0000003", "Other", ["later"]);
 const HEAD = "# Direction\n\n- _Order confirmed:_ `2026-01-15`\n\n", TIMEOUT_MS = 60_000;
 
-/** two clones of a project in which `one` and `two` are being built, each with the order given */
-async function clones(content: string) {
-  const h = await refSyncFixture(), identity = projectIdentityRecord(randomUUID());
-  success(await h.a.store.write({ action: "put", reference: identity.reference, expected: null, content: identity.content, provenance: testProvenance }));
-  for (const name of ["one", "two"]) success(await h.a.store.write({ action: "put", expected: null, placement: { kind: "active" }, provenance: testProvenance,
-    reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name })), content: makeMetaFixture(name, { state: "Active", owner: "andrew" }) }));
-  await saveDirection(h.a.store, () => content);
-  success(await h.a.store.push());
-  success(await h.b.store.pull());
-  return h;
-}
-type Side = Awaited<ReturnType<typeof clones>>["a"];
-const land = (side: Side, name: string, store: Store = side.store) => runArchive({ executor: storeOnlyTransition(store, side.root), identity: "andrew",
-  fs: { readdir: async () => [] }, clock: () => new Date("2026-10-14T12:00:00Z") }, { name, prUrl: "https://github.com/o/r/pull/1" });
-const quietly = async (side: Side, name: string, store?: Store): Promise<void> => { expect(await land(side, name, store)).toMatchObject({ status: "archived", warnings: [] }); };
-const unit = async (store: Store, name: string): Promise<StoreRecord> => success(await store.read({ reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name })) }));
-const retryOf = async (store: Store, name: string): Promise<string> => { const { owner } = (await unit(store, name)).reference; return "uid" in owner ? `arc archive ${String(owner.uid)}` : ""; };
+const clones = (content: string) => directionClones(content, ["one", "two"]);
+const quietly = async (side: Clone, name: string, store?: Store): Promise<void> => { expect(await land(side, name, store)).toMatchObject({ status: "archived", warnings: [] }); };
+const retryOf = async (store: Store, name: string): Promise<string> => `arc archive ${unitId(await unitNamed(store, name))}`;
 /** the entries that each version of the document lost to a landing, oldest first */
 const removals = async (store: Store) => success(await store.history({ reference: directionReference })).reverse()
   .flatMap(({ provenance }) => "removals" in provenance && provenance.removals !== undefined ? [provenance.removals.map(({ id, reason }) => `${id} ${reason}`)] : []);
@@ -110,7 +90,7 @@ describe("a remote that refuses the document's ref alone", () => {
     await h.refuse();
     await saveDirection(h.a.store, content => content.replace("### Other", "### Another"));
     expect(await land(h.a, "one")).toMatchObject({ status: "rejected", persisted: true, remedy: { argv: (await retryOf(h.a.store, "one")).split(" ") } });
-    expect((await unit(h.a.store, "one")).placement?.kind).toBe("completed");
+    expect((await unitNamed(h.a.store, "one")).placement?.kind).toBe("completed");
     expect(await savedDirection(h.a.store)).toContain("### One");
     await h.accept();
     await quietly(h.a, "one");
@@ -124,7 +104,7 @@ describe("a remote that refuses the document's ref alone", () => {
     expect(landed).toMatchObject({ status: "archived", warnings: [expect.stringMatching(/^The project's direction document was updated, but the change is not published yet\. [^\n]+$/u)] });
     expect(landed.status === "archived" ? landed.warnings[0] : "").toContain(`\`${await retryOf(h.a.store, "one")}\``);
     expect(await h.sent()).toBe(HEAD + ONE + OTHER);
-    expect((await unit(h.b.store, "one")).placement?.kind).toBe("completed");
+    expect((await unitNamed(h.b.store, "one")).placement?.kind).toBe("completed");
     await h.accept();
     await quietly(h.a, "one");
     expect(await h.sent()).toBe(HEAD + OTHER);
@@ -136,7 +116,7 @@ describe("what a landing leaves", () => {
     const h = await clones(HEAD + ONE + OTHER), designate = async (role: "push" | "off"): Promise<void> => { expect(await runStoreRemote(h.b.ports, { remote: "origin", role })).toMatchObject({ status: "ok" }); };
     await designate("off");
     await quietly(h.b, "one");
-    const { reference, version } = await unit(h.a.store, "one"), { owner } = reference, uid = "uid" in owner ? owner.uid : undefined;
+    const { reference, version } = await unitNamed(h.a.store, "one"), { owner } = reference, uid = "uid" in owner ? owner.uid : undefined;
     success(await h.a.store.batch({ provenance: { verb: "abandon", lifecycleAction: "abandon" }, writes: [
       { action: "put", reference: recordReferences["lineage/transition"](owner), expected: null, content: writeLineageRecord({ schemaVersion: 2, origin: { name: owner.name, uid }, kind: "abandon", successors: [], incoming: [] }) },
       { action: "remove", reference, expected: version }] }));

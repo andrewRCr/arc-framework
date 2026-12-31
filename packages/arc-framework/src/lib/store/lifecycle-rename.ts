@@ -26,7 +26,7 @@ import { replaceDependencySlot } from "./dependency-slot.js";
 import { observeRecords } from "./record-observations.js";
 import type { BatchResult, Mutation, RecordObservation } from "./write.js";
 import type { LifecycleEntry } from "./lifecycle-index.js";
-import { readRenameResolution } from "./rename-reference-resolution.js";
+import { readRenameResolution, type RenameReferenceResolution } from "./rename-reference-resolution.js";
 import type { LookupResult } from "./lookup.js";
 import { workUnitRenameReferenceReport, workUnitRenameReportObservations } from "./rename-reference-report.js";
 import type { RenameReport } from "../work-unit/rename-report.js";
@@ -46,6 +46,8 @@ export interface RenameBranchPlan { local: boolean; ownership: StoreResult<Looku
 /** Complete acquisition, expected-version writes, and the evidence the batch observes. */
 export interface PreparedStoreRename extends PreparedLifecycleWrite {
   subject: StoreRenameSubject; report: RenameReport; branch?: RenameBranchPlan;
+  /** which unit the old name meant as this was prepared, for what the rename changes after its own write */
+  resolution: RenameReferenceResolution;
 }
 /** Read a complete inventory, admit the target by creation rules, and recover a prior rename's original name.
  * @param store - Operational state contract.
@@ -168,7 +170,7 @@ export async function prepareStoreRename(store: RenamePlanView, subject: StoreRe
     ...(holders?.result.evidence ?? []), ...workUnitRenameReportObservations({ records, entries: groups.result.entries, written }, report)],
   subject, targetSlug);
   if (observations.status === "refused") return observations;
-  return { status: "ok", result: { subject, records, writes, observations: observations.result, report,
+  return { status: "ok", result: { subject, records, writes, observations: observations.result, report, resolution: resolution.result.resolution,
     ...(holders === undefined ? {} : { branch: holders.result.plan }) } };
 }
 /** Submit a prepared rename: exactly its writes, observing its evidence, under the rename verb's provenance.

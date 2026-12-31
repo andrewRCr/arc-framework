@@ -20,7 +20,8 @@ import { RecordReferenceSchema, sameOwner, type RecordReference } from "../../st
 import type { StoreRecord } from "../../store/read.js";
 import type { HistoryRef, StoreResult, Remedy } from "../../store/refusal.js";
 import type { LookupResult } from "../../store/lookup.js";
-import { observeRenameFormerName } from "../../store/rename-reference-resolution.js";
+import { observeRenameFormerName, readRenameResolution, type RenameReferenceResolution } from "../../store/rename-reference-resolution.js";
+import { followRename, type StoredRename } from "../../direction/after-rename.js";
 import type { RunRenameResult, RenameCheckoutReport, RenameSubjectShape } from "./rename.js";
 import { emptyRenameReport, type RenameReport, type RenameKeptBranch } from "../rename-report.js";
 import { runCohortRename } from "../../store/cohort-rename.js";
@@ -125,13 +126,27 @@ async function renameSelectedWorkUnit(ctx: StoreRenameContext, params: { operand
     keptBranches: retainedBranchReport(subject.primary, branch).keptBranches };
   const post = await finishRename({ ...ctx, exec, cwd: state.cwd }, branch, params);
   const reference = RecordReferenceSchema.parse({ ...subject.primary.reference, owner: { ...subject.primary.reference.owner, name: target } });
-  if (post.status === "partial") return { ...post, reason: [post.reason, ...former.advisories].join("\n"), reference, report };
+  const direction = await renameInDirection(ctx.store, subject, target, state.resolution);
+  if (post.status === "partial") return { ...post, reason: [post.reason, ...former.advisories, ...direction].join("\n"), reference, report };
   const shape: RenameSubjectShape = subject.primary.placement?.kind === "backlog" ? "stub"
     : subject.primary.placement?.kind === "completed" ? "archived" : state.checkout?.shape ?? (holder === null ? "in-place" : "spawned");
   return { status: "renamed", reference, shape, recordBatch: state.recordBatch ?? "existing", pendingIntegration: false,
-    advisories: [...subject.advisories, ...former.advisories], remote: post.remote,
+    advisories: [...subject.advisories, ...former.advisories, ...direction], remote: post.remote,
     report,
     ...(state.checkout === undefined ? {} : state.checkout.report) };
+}
+/** put the new name into the project's order, and give what the rename's result says of that
+ * @param known - which unit the old name meant when this rename was written. a resumed one asks it here, because another unit
+ *   can have taken the name since.
+ */
+async function renameInDirection(store: Store, { primary, operand, originName }: StoreRenameSubject, target: string, known?: RenameReferenceResolution): Promise<readonly string[]> {
+  const { owner } = primary.reference;
+  const meaning = known ?? await readRenameResolution(store, primary.reference, originName).then(
+    (read): StoredRename["meaning"] => read.status === "ok" ? read.result.resolution : { unread: read.refusal.condition, remedy: read.refusal.remedy },
+    (error: unknown) => ({ unread: error instanceof Error ? error.message : String(error) }));
+  const { notices } = await followRename({ from: originName, to: target, meaning,
+    repair: `arc rename ${"uid" in owner && owner.uid !== undefined ? owner.uid : quoteShellArgument(operand)} ${target}` }, { store });
+  return notices;
 }
 function retainedBranchReport(primary: StoreRecord, branch: BranchRename | undefined): RenameReport {
   const keptBranches: RenameKeptBranch[] = (primary.links?.branches ?? []).filter((link) => branch === undefined
@@ -141,7 +156,7 @@ function retainedBranchReport(primary: StoreRecord, branch: BranchRename | undef
   if (branch?.local && branch.oldRemoteOid !== null && branch.remotePolicy.kept !== undefined) keptBranches.push(branch.remotePolicy.kept);
   return { ...emptyRenameReport(), keptBranches };
 }
-interface RenameRuntime { cwd: string; checkout?: StoreRenameCheckoutReceipt; report?: RenameReport; recordBatch?: "applied" }
+interface RenameRuntime { cwd: string; checkout?: StoreRenameCheckoutReceipt; report?: RenameReport; recordBatch?: "applied"; resolution?: RenameReferenceResolution }
 async function persistRename(ctx: StoreRenameContext, subject: StoreRenameSubject, target: string, holder: string | null,
   branch: BranchRename | undefined, state: RenameRuntime): Promise<Extract<RunRenameResult, { status: "rejected" }> | undefined> {
   if (subject.resuming) return persistReplay(ctx, subject, target, holder, branch, state);
@@ -158,6 +173,7 @@ async function persistRename(ctx: StoreRenameContext, subject: StoreRenameSubjec
   if (failure !== undefined) return failure;
   state.recordBatch = "applied";
   state.report = prepared.result.report;
+  state.resolution = prepared.result.resolution;
   return undefined;
 }
 /** a replay acts on one reading of the checkout's recorded move, taken while the selected checkout still held the design

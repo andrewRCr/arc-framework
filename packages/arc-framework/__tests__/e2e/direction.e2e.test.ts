@@ -116,3 +116,20 @@ it("takes out what has shipped with arc direction tidy, records why, and leaves 
   expect(disputed).toMatchObject({ exitCode: 1, stdout: "", stderr: expect.stringMatching(/^Error \[record-conflicted\]: [^\n]*arc status --conflicts project-vector\/project\/project\/one[^\n]*Then run `arc direction tidy`\.\n$/u) as string });
   expect((await repo.read(directionReference)).content).toBe(CONTENT + gone);
 }, ERRAND_TIMEOUT_MS);
+
+it("follows a rename and a landing with the order, and says so when it cannot", async () => {
+  const repo = await errandRepository(), later = entryText("a0000002", "Tidy the help", ["tidy-help"]);
+  await seedStore(repo.root, SlugSchema.parse("test-user"), ["shared-inbox", "tidy-help"].map(name => ({ reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name })),
+    content: makeMetaFixture(name, { state: "Active", owner: "test-user" }), placement: { kind: "active" as const } })));
+  await repo.put(directionReference, entryText("a0000001", "A shared inbox", ["shared-inbox"]) + later);
+  const run = async (...args: string[]) => { const ran = await runArcNoTty(args, repo.root); const said = `${ran.stdout}${ran.stderr}`; expect(ran.exitCode, said).toBe(0); return said; };
+  expect(await run("rename", "shared-inbox", "team-inbox")).not.toContain("direction document");
+  expect((await repo.read(directionReference)).content).toBe(entryText("a0000001", "A shared inbox", ["team-inbox"]) + later);
+  expect(await run("archive", "team-inbox", "--yes")).not.toContain("direction document");
+  const { version, content } = await repo.read(directionReference);
+  expect(content).toBe(later);
+  await repo.put(directionReference, content.replace("Tidy", "Settle"), version);
+  await seedStore(repo.root, SlugSchema.parse("test-user"), [directionConflict("one", "a0000002")], CONFLICT_VERB);
+  expect(await run("rename", "tidy-help", "clear-help")).toMatch(/The project's direction document was not updated\. A conflict[^]*arc rename \S+\s+clear-help/u);
+  expect(await run("archive", "clear-help", "--yes")).toMatch(/The project's direction document was not updated\. A conflict[^]*arc direction tidy/u);
+}, 2 * ERRAND_TIMEOUT_MS);

@@ -6,6 +6,8 @@ import { runStoreRename } from "../../../../src/lib/work-unit/verbs/rename-store
 import { prepareStoreRename, readStoreRenameSubject, submitStoreRename } from "../../../../src/lib/store/lifecycle-rename.js";
 import { recordPut } from "../../../../src/lib/store/lifecycle-write.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
+import { entryText } from "../../../helpers/direction-document.js";
+import { breakAfterAct, savedDirection, saveDirection } from "../../../helpers/direction-states.js";
 import { recordReferences, OwnerIdentitySchema, sameReference } from "../../../../src/lib/store/identity.js";
 import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
 import { recordKey } from "../../../helpers/store/model.js";
@@ -448,6 +450,15 @@ it("renames an adopted ARC-form link, publishes its new name, and keeps the pers
   expect(await runStoreRename(h.ctx, { operand: "source", targetSlug: "target" })).toMatchObject({ status: "renamed", report: { keptBranches: [{ branch: "feat/source", reason: "adopted" }] }, remote: { status: "retained", oldBranch: "feat/source" } });
   expect(h.git.calls.some((call) => call.args.some((arg) => arg.startsWith(":refs/heads/")))).toBe(false);
   expect(lifecycleSuccess(await h.store.read({ reference: h.primary.reference })).links?.branches).toEqual([{ ...h.link, ref: "feat/target" }]);
+});
+it.each([false, true])("a failed remote leg does not keep the new name out of the project's order, and says beside its own reason what did: %s", async isBroken => {
+  const h = await branchFixture("created", true), entry = entryText("a0000001", "Named", ["source"]);
+  await saveDirection(h.store, () => entry);
+  const result = await runStoreRename({ ...h.ctx, store: isBroken ? breakAfterAct(h.store, "batch") : h.store }, { operand: "source", targetSlug: "target" });
+  expect(result).toMatchObject({ status: "partial", remedy: { argv: ["arc", "rename", "source", "target"] } });
+  const lines = (result.status === "partial" ? result.reason : "").split("\n").filter(line => line.includes("direction document"));
+  expect(lines).toEqual(isBroken ? [expect.stringMatching(/^The project's direction document was not updated\. .*`arc rename \S+ target`/u)] : []);
+  expect(await savedDirection(h.store)).toBe(isBroken ? entry : entry.replace("`source`", "`target`"));
 });
 it("a failed remote leg leaves the record renamed and its typed rerun finishes only the post-batch legs", async () => {
   const h = await branchFixture("created", true);

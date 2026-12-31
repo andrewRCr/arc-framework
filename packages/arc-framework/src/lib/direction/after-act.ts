@@ -1,7 +1,8 @@
 /** how ARC follows an act up in the direction documents once the act is stored: a landing, a rename or a split */
 import { PROJECT_DIRECTION } from "../inbox/direction-name.js";
 import type { Store } from "../store/contract.js";
-import { changeDirection, type OwnChange } from "./own-change.js";
+import type { Remedy } from "../store/refusal.js";
+import { changeDirection, describeNotUpdated, type OwnChange } from "./own-change.js";
 
 /** the store that holds the act, and who acted */
 export interface ActingContext {
@@ -11,7 +12,10 @@ export interface ActingContext {
 }
 
 /** what follows an act, the same for every document that the act can change */
-export type ActChange<Result> = Omit<OwnChange<Result>, "document">;
+export interface ActChange<Result> extends Omit<OwnChange<Result>, "document"> {
+  /** say why the decision asked for no change although an entry may need one, with what to do about it; null when none does */
+  readonly doubt?: (result: Result) => { readonly reason: string; readonly remedy: Remedy } | null;
+}
 
 /** what became of the documents */
 export interface FollowedAct {
@@ -31,6 +35,8 @@ export async function followAct<Result>(change: ActChange<Result>, { store, iden
     if (decided.change?.kind === "remove" && identity === undefined) throw new Error("ARC does not know who acted, and a removal records that.");
     return decided;
   } }, { store, identity: identity ?? "", now: () => new Date() });
-  const { notUpdated } = outcome, filling = outcome.status === "settled" ? outcome.warnings.map(({ reason }) => reason) : [];
-  return { notices: [...notUpdated === null ? [] : [notUpdated], ...filling], isChanged: outcome.status === "settled" && outcome.changed.length > 0 };
+  if (outcome.status === "not-updated") return { notices: [outcome.notUpdated], isChanged: false };
+  const { result, notUpdated, warnings, changed } = outcome, doubt = change.doubt?.(result) ?? null;
+  return { isChanged: changed.length > 0, notices: [...notUpdated === null ? [] : [notUpdated],
+    ...doubt === null ? [] : [describeNotUpdated({ document: PROJECT_DIRECTION, ...doubt })], ...warnings.map(({ reason }) => reason)] };
 }

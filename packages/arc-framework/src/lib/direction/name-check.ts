@@ -12,6 +12,7 @@ import { flagConflict, flagDocumentConflict } from "./flags.js";
 import { answerName, describeNameAnswer } from "./name-answer.js";
 import { readNameRecords } from "./name-records.js";
 import { NameAnswerSchema, type NameAnswer, type NameRepair } from "./name-schema.js";
+import { replaceName } from "./names.js";
 import { readOrder, type PlacedItem } from "./order.js";
 import { readDirection, type DirectionRead, type ReadableDirection } from "./read-direction.js";
 import { renderOrder } from "./render.js";
@@ -82,8 +83,7 @@ function workText({ bytes }: ParsedListEntry): string {
 }
 
 function repairedLine({ work = [] }: ParsedListEntry, { takeOut, putIn }: NameRepair): string {
-  const names = new Set(work.flatMap(name => name === takeOut ? putIn : [name]));
-  return `- _Work:_ ${[...names].map(name => `\`${name}\``).join(", ")}`;
+  return `- _Work:_ ${replaceName(work, takeOut, putIn).map(name => `\`${name}\``).join(", ")}`;
 }
 
 /** put a refusal in the command's own result */
