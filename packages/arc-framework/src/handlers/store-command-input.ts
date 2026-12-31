@@ -33,6 +33,8 @@ export const DirectionInputSchema = z.strictObject({ json: z.boolean().optional(
 export const DirectionCheckInputSchema = z.strictObject({ name: z.string(), json: z.boolean().optional() });
 /** The one item to follow, when the history is not of the whole order. */
 export const DirectionHistoryInputSchema = z.strictObject({ id: EntryIdSchema.optional(), json: z.boolean().optional() });
+/** The document's version that the person who confirms was shown. */
+export const DirectionConfirmInputSchema = z.strictObject({ expectedVersion: z.string().min(1), json: z.boolean().optional() });
 /** Optional occupant name for the entering checkout's release. */
 export const LocusReleaseInputSchema = z.strictObject({ slug: SlugSchema.optional() });
 /** Queue listing output mode. */
@@ -61,6 +63,7 @@ export const storeCommandInputRegistrations = [
   { commandPath: "direction", schema: DirectionInputSchema, schemaFields: { "option.json": "json" } },
   { commandPath: "direction check", schema: DirectionCheckInputSchema, schemaFields: { "operand.name": "name", "option.json": "json" } },
   { commandPath: "direction history", schema: DirectionHistoryInputSchema, schemaFields: { "operand.id": "id", "option.json": "json" } },
+  { commandPath: "direction confirm", schema: DirectionConfirmInputSchema, schemaFields: { "option.expected-version": "expectedVersion", "option.json": "json" } },
   { commandPath: "locus release", schema: LocusReleaseInputSchema, schemaFields: { "operand.slug": "slug" } },
   { commandPath: "errand queue", schema: ErrandQueueInputSchema, schemaFields: { "option.json": "json" } },
   { commandPath: "errand queue set", schema: ErrandQueueSetInputSchema, schemaFields: { "operand.file": "file" } },
@@ -83,6 +86,12 @@ const handoffStdinSite = declareInteractionSite(
 /** Explicit stdin belongs to insertion and versioned request forms; output selection is deterministic. */
 export const storeCommandInputPolicyDeclarations: readonly CommandInputDeclaration[] = [
   ...["inbox", "entry removals", "direction", "direction check", "direction history", "errand queue", "cohort close", "cohort remove"].map((commandPath) => ({
+    commandPath, aliases: [], sites: [declareCliOptionSite("json", {
+      acquisition: "machine-mode", schemaOwnership: "owned", schemaField: "json", cancellation: "not-applicable",
+      automation: { noInput: "same", flags: ["--json", "--no-input"], acceptedSyntax: [] }, mutationBoundary: "output selection", subprocess: "none",
+    })],
+  })),
+  ...["direction confirm"].map((commandPath) => ({
     commandPath, aliases: [], sites: [declareCliOptionSite("json", {
       acquisition: "machine-mode", schemaOwnership: "owned", schemaField: "json", cancellation: "not-applicable",
       automation: { noInput: "same", flags: ["--json", "--no-input"], acceptedSyntax: [] }, mutationBoundary: "output selection", subprocess: "none",

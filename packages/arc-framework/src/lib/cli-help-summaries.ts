@@ -22,6 +22,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "direction": "Show the project's order and where each item stands",
   "direction check": "Say what a name was, and the edit that repairs it",
   "direction history": "Show what changed in the order, when and by whom",
+  "direction confirm": "Confirm the order that a person was shown",
   "locus release": "Release the checkout's design-unit occupancy",
   "errand queue": "List the execution queue",
   "errand queue set": "Replace the execution queue",

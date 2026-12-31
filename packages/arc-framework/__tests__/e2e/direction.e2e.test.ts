@@ -1,6 +1,7 @@
 /** the built commands show the project's order for each way that its document can be stored, and stop for none of them */
 import { expect, it } from "vitest";
 import { NameCheckResultSchema } from "../../src/lib/direction/name-check.js";
+import { ConfirmResultSchema } from "../../src/lib/direction/confirm.js";
 import { DirectionResultSchema } from "../../src/lib/direction/result.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { CONFLICT_VERB, directionConflict, directionReference, entryText, outcomeText, plantDirectionFile } from "../helpers/direction-document.js";
@@ -8,6 +9,7 @@ import { errandRepository, ERRAND_TIMEOUT_MS, resultJson, type ErrandRepository 
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
+import { localCalendarDate } from "../../src/lib/local-calendar-date.js";
 import { runArcNoTty } from "./helpers.js";
 
 const CONTENT = `${outcomeText("aaaaaaaa", "Ready by spring")}${entryText("a0000001", "A shared inbox", ["shared-inbox"], "- _Why here:_ A must-have.\n")}${entryText("a0000002", "Tidy the help")}`;
@@ -83,4 +85,15 @@ it("checks one name with arc direction check, which takes its --json before or a
     expect(NameCheckResultSchema.parse(resultJson(await runArcNoTty(["direction", "check", ...args], repo.root)))).toMatchObject({ answer: { kind: "unknown" }, order: { entries: [{ id: "a0000001" }] } });
   }
   expect(none).toMatchObject({ exitCode: 1, stderr: expect.stringContaining("missing required argument 'name'") as string });
+}, ERRAND_TIMEOUT_MS);
+
+it("confirms the order that arc direction showed, once, and needs its version", async () => {
+  const repo = await repository(), today = localCalendarDate(new Date());
+  await repo.put(directionReference, CONTENT);
+  const { version } = await repo.read(directionReference), missing = await runArcNoTty(["direction", "confirm"], repo.root);
+  expect(missing).toMatchObject({ exitCode: 1, stderr: expect.stringContaining("required option '--expected-version <version>' not specified") as string });
+  expect((await repo.read(directionReference)).version).toBe(version);
+  expect(ConfirmResultSchema.parse(resultJson(await runArcNoTty(["direction", "confirm", "--expected-version", version, "--json"], repo.root)))).toMatchObject({ state: "confirmed", date: today });
+  expect((await runArcNoTty(["direction"], repo.root)).stdout).toContain(`confirmed on ${today}.`);
+  expect(await runArcNoTty(["direction", "confirm", "--expected-version", version], repo.root)).toMatchObject({ exitCode: 1, stdout: "", stderr: expect.stringContaining("Read the order again with `arc direction`") as string });
 }, ERRAND_TIMEOUT_MS);

@@ -1,9 +1,11 @@
 /** CLI boundary for the project's order */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { readNameCheck, refuseNameCheck, renderNameCheck, NameCheckResultSchema } from "../lib/direction/name-check.js";
+import { confirmDirection, ConfirmResultSchema } from "../lib/direction/confirm.js";
 import { renderWholeDirection } from "../lib/direction/render.js";
 import { DirectionResultSchema, readDirectionResult, refuseDirection } from "../lib/direction/result.js";
 import { finishInboxRead, inboxOutput, openInboxRuntime, type InboxHandlerPorts } from "./inbox-runtime.js";
+import { warningText } from "./inbox-text.js";
 
 /**
  * print the whole order, with the IDs and versions that its changes take
@@ -41,4 +43,25 @@ export async function handleDirectionCheck(name: string, { json }: { json?: bool
   if (json) output.stdout(`${JSON.stringify(result)}\n`);
   else if (result.state === "refused") output.stderr(`Error [${result.code}]: ${result.reason} ${result.remedy.text}\n`);
   else output.stdout(`${renderNameCheck(result)}\n`);
+}
+
+/**
+ * record today as the day that a person stood behind the order that they were shown
+ *
+ * a document that has changed since makes the exit code 1, as every other refusal does, and nothing is written.
+ * @param options - the document's version as `arc direction` showed it, and the output mode
+ * @param interaction - interaction policy
+ * @param ports - optional store, clock and output binding
+ */
+export async function handleDirectionConfirm({ expectedVersion, json }: { expectedVersion: string; json?: boolean }, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
+  const context = await openInboxRuntime({ name: "direction confirm" }, json === true, interaction, ports);
+  if (context === null) return;
+  const result = ConfirmResultSchema.parse(await confirmDirection({ expectedVersion }, context)), output = inboxOutput(ports);
+  output.exit(result.state === "refused" ? 1 : 0);
+  if (json) output.stdout(`${JSON.stringify(result)}\n`);
+  else if (result.state === "refused") output.stderr(`Error [${result.code}]: ${result.reason} ${result.remedy.text}\n`);
+  else {
+    output.stdout(`The project's order is confirmed as of ${result.date}. The document is now at version ${result.version}.\n`);
+    output.stderr(warningText(result.warnings));
+  }
 }

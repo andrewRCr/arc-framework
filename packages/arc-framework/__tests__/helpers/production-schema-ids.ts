@@ -28,6 +28,7 @@ export const PRODUCTION_SCHEMA_IDS = [
   "derived-locus-frame",
   "direction",
   "direction-check-result",
+  "direction-confirm-result",
   "direction-history-result",
   "direction-result",
   "dirty-state",

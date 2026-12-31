@@ -1677,6 +1677,16 @@ direction
     await (await import("./handlers/direction-history.js")).handleDirectionHistory(id, direction.opts<{ json?: boolean }>(), context);
   }));
 
+direction
+  .command("confirm")
+  .description("Record today as the day that a person stood behind the order, at the document's version that they were shown")
+  .requiredOption("--expected-version <version>", "The document's version as arc direction showed it")
+  .option("--json", "Emit the typed result")
+  // the command above has a --json of its own, which takes this one's wherever it stands
+  .action(withInteractionContext({ machineReadable: () => direction.opts<{ json?: boolean }>().json === true }, async (context, { expectedVersion }: { expectedVersion: string }) => {
+    await (await import("./handlers/direction.js")).handleDirectionConfirm({ ...direction.opts<{ json?: boolean }>(), expectedVersion }, context);
+  }));
+
 const routeCommand = program
   .command("route [entry-id]")
   .description("Move a versioned entry, or insert an entry from standard input")

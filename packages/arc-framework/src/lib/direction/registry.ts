@@ -1,12 +1,13 @@
 /** public schemas of the project's order */
 import type { KernelRegistry } from "../kernel/index.js";
+import { ConfirmResultSchema } from "./confirm.js";
 import { DirectionHistoryResultSchema } from "./history-schema.js";
 import { NameCheckResultSchema } from "./name-check.js";
 import { DirectionResultSchema } from "./result.js";
 import { DirectionSchema } from "./schema.js";
 
-/** register the order as the project view's result holds it, and the results of the commands that print it, check a name
- * and print its history
+/** register the order as the project view's result holds it, and the results of the commands that print it, check a name,
+ * print its history and confirm it
  * @param registry - caller-owned schema registry
  * @returns the same registry
  */
@@ -15,5 +16,6 @@ export function registerDirectionSchemas(registry: KernelRegistry): KernelRegist
   registry.register(DirectionResultSchema, { id: "direction-result", version: 1, migrationPosture: "strict-current" });
   registry.register(NameCheckResultSchema, { id: "direction-check-result", version: 1, migrationPosture: "strict-current" });
   registry.register(DirectionHistoryResultSchema, { id: "direction-history-result", version: 1, migrationPosture: "strict-current" });
+  registry.register(ConfirmResultSchema, { id: "direction-confirm-result", version: 1, migrationPosture: "strict-current" });
   return registry;
 }

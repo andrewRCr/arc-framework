@@ -18,6 +18,7 @@ const pages = [
   { path: ["direction"], examples: ["arc direction", "arc direction --json"], notes: ["A Flag: line says what is wrong", "arc status --project opens with the same order", "30 days old"] },
   { path: ["direction", "check"], examples: ["arc direction check old-name", "arc direction check old-name --json"], notes: ["The name need not stand on an entry", "only when the records give exactly one answer", "It changes nothing itself"] },
   { path: ["direction", "history"], examples: ["arc direction history", "arc direction history 1a2b3c4d", "arc direction history --json"], notes: ["Each change stands once, under the person who made it", "both show as moved"] },
+  { path: ["direction", "confirm"], examples: ["arc direction confirm --expected-version <v>"], notes: ["only for the order that the person saw", "changes nothing else"] },
   { path: ["errand", "next"], examples: ["arc errand next --json"], notes: ["without opening it"] },
   { path: ["sync"], examples: ["arc sync --dry-run", "arc sync"], notes: ["Pull and publish ARC state", "planned store and branch actions"] },
   { path: ["review", "resolve"], examples: ["arc review resolve --schema", "arc review resolve request.json", "cat request.json | arc review resolve -"], notes: ["valid request", "actual review target"] },

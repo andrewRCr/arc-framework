@@ -238,6 +238,18 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["Exit code:", "1 when the history cannot be read, or when no version held an item with that ID."],
     ],
   },
+  "direction confirm": {
+    summary: COMMAND_SUMMARIES["direction confirm"],
+    examples: [
+      ["arc direction confirm --expected-version <v>", "Confirm the order at the version that arc direction shows"],
+    ],
+    notes: [
+      ["What it does:", "It writes today as the day that the order was confirmed and changes nothing else. "
+        + "That also answers the question that a merge raises when it marks the order unconfirmed."],
+      ["The version:", "A confirmation is only for the order that the person saw. When the document has changed since, it is refused and nothing is written: "
+        + "read the order again with arc direction, then confirm it at the version shown there."],
+    ],
+  },
   "route": {
     summary: COMMAND_SUMMARIES["route"],
     examples: [

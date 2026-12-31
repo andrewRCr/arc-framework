@@ -145,7 +145,7 @@ describe("repository command-input inventory", () => {
     );
   });
 
-  it.each(["inbox", "route", "entry edit", "entry split", "entry remove", "entry removals", "direction", "direction check", "direction history"])("gives every input of %s a field in its schema", path => {
+  it.each(["inbox", "route", "entry edit", "entry split", "entry remove", "entry removals", "direction", "direction check", "direction history", "direction confirm"])("gives every input of %s a field in its schema", path => {
     const command = snapshot.source.commands.find(candidate => candidate.path === path);
     const registration = commandInputRegistrations.find(({ commandPath }) => commandPath === path);
     if (command === undefined || !(registration?.schema instanceof z.ZodObject)) throw new Error(`${path} has no registered inputs`);
