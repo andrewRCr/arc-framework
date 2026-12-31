@@ -108,6 +108,10 @@ its edit or verified that it is unchanged. If ARC cannot accept an opened file's
 and the file can stay open. A full projection rebuild can clear the opening, so check the file's status if a rebuild
 interrupted a correction. For archive corrections, see [Archive Design Unit][archive-design-unit].
 
+Personal files kept for a design unit, such as its review reports, are under `scratch/work-unit/<slug>/` in the
+identity's folder. The primary checkout shows every unit's, finished ones included. A worktree opened for a design unit
+shows only that unit's, and one opened for an Errand shows none. Files a worktree already has stay there.
+
 Use `arc view --path` to find the selected artifact's file in this checkout. A record with no projected file can
 still be rendered by `arc view` when the artifact is available in the local store. `arc status` reports projection
 health, paths with outstanding conditions, and available remedies. Use those paths and reports when working across

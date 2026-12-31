@@ -9,6 +9,7 @@ import { identifyArcFileAddress, resolveArcPath, type ActiveLayoutContext, type 
 import type { KindId } from "../catalog.js";
 import { KIND_REGISTRY, UNLAID_LIST_KINDS } from "../registry.js";
 import { isExcludedProjectionPath } from "./discovery-exclusions.js";
+import { leavesOutKeptFile } from "./kept-files.js";
 import { recordReferences, OwnerIdentitySchema, sameOwner, type RecordReference, type OwnerIdentity } from "../identity.js";
 import type { StoreRecord } from "../read.js";
 import { WorkUnitReadPlacementSchema, ErrandReadPlacementSchema } from "../placement.js";
@@ -58,11 +59,12 @@ export function isClaimedPrimary(root: Pick<ProjectionRootState, "claim" | "clai
  *   than the whole active inventory, and placement is decided only for them: another owner's indexed paths keep the
  *   placement its own primary read established. in every view, a re-planned work item whose listing came back
  *   incomplete without its primary keeps all its indexed paths. a restoration of deleted files changes no holder, so
- *   it reports no clash, which the sync it precedes may be about to settle.
+ *   it reports no clash, which the sync it precedes may be about to settle. `onDisk` names the files found in the
+ *   checkout, so one that a lost index no longer lists still counts as shown.
  */
 export async function desiredProjectionPaths(root: ProjectionRootState, inventory: ProjectionInventory, entries: ProjectionIndex["entries"], options: {
   readonly ownUnavailable?: boolean; readonly scope?: { readonly owners: readonly OwnerIdentity[]; readonly complete: boolean };
-  readonly restoring?: boolean;
+  readonly restoring?: boolean; readonly onDisk?: ReadonlySet<string>;
 } = {}): Promise<DesiredProjection> {
   const primaries = inventory.records.filter(record => record.reference.kind === "work-item/meta" || isErrand(record));
   const matches = primaries.filter(record => isClaimedPrimary(root, record.reference) && record.placement?.kind === "active");
@@ -76,8 +78,9 @@ export async function desiredProjectionPaths(root: ProjectionRootState, inventor
     ...(scoped === undefined ? {} : { scope: inventory.records.filter(record => record.reference.kind === "work-item/meta"
       || record.reference.kind === "work-item/record") }) });
   if (selection.kind === "unavailable") for (const mark of selection.diagnostics) root.context.report?.({ path: root.checkout, copy: null, mark });
+  const shows = (path: string): boolean => entries[path] !== undefined || options.onDisk?.has(path) === true;
   const placed = inventory.records.flatMap((record): PlacedRecord[] => {
-    const path = projectionRecordPath(root, record, primaries, own, selection);
+    const path = projectionRecordPath(root, record, primaries, own, selection, shows);
     return path === null ? [] : [[path, record]];
   });
   const { files, clashes } = holdProjectionPaths(placed, { entries, complete: inventory.complete, partial: replanned !== undefined || inventory.diagnostics.length > 0 });
@@ -202,11 +205,11 @@ function errandPath(root: ProjectionRootState, record: StoreRecord, primary: Sto
 }
 
 
-/** Resolve one positive record with an already selected set of active owners. */
+/** resolve one positive record with an already selected set of active owners, given the paths the checkout already shows. */
 export function projectionRecordPath(root: ProjectionRootState, record: StoreRecord, primaries: readonly StoreRecord[],
-  own: OwnerIdentity | null, selection: ProjectionViewSelection): string | null {
+  own: OwnerIdentity | null, selection: ProjectionViewSelection, shows: (path: string) => boolean): string | null {
   const personal = personalProjectionPath(root, record);
-  if (personal !== null) return personal;
+  if (personal !== null) return leavesOutKeptFile(root, record.reference, shows(personal)) ? null : personal;
   if (record.reference.kind === "cohort/document") return cohortDocumentPath(record);
   if (record.reference.kind === "project-inbox/inbox") {
     return resolveArcPath({ kind: "inbox", scope: { kind: "project" } });

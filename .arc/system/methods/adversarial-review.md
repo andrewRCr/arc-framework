@@ -518,8 +518,9 @@ limitation in its report.
 and reports on receipt, including scoped, chunk, seam, aggregate, and fix-check calls. For the design-unit
 activities in [Pass record](#pass-record), keep them in `adversarial-review/` under the design unit's scratch folder,
 `.arc/user/{identity}/scratch/work-unit/{slug}/`, including for a stub groomed before it starts. For other looks, use
-the identity's scratch folder. Keep the files after the loop ends. Name each file `{sha256}.md` from its exact content
-and reuse a name only for identical content.
+the identity's scratch folder. Keep the files after the loop ends. A worktree opened for other work does not show
+them; the primary checkout does. Name each file `{sha256}.md` from its exact content and reuse a name only for
+identical content.
 
 ### Pass record
 
