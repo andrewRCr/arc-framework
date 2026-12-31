@@ -1008,5 +1008,5 @@ the Linux leg's shard count.
   _Supersedes:_ none. _Trigger:_ 5.6 segment. _Work:_ 5.R8. _Revalidated:_ 5.6.
 - **A18** — 2026-12-31 — spec-depth: a run that prints the script's lists and writes nothing, which the drain uses.
   _Supersedes:_ none. _Trigger:_ 8.1 terminal. _Work:_ 6.R. _Revalidated:_ pending → verify-design-unit.
-- **A19** — 2026-12-31 — spec-depth: the change takes off the known-failures entries that passed in all three of 5.6's dispatches.
+- **A19** — 2026-12-31 — spec-depth: known-failures entries that passed in 5.6's three dispatches come off the list.
   _Supersedes:_ none. _Trigger:_ 8.1 terminal. _Work:_ 5.R9. _Revalidated:_ pending → verify-design-unit.
