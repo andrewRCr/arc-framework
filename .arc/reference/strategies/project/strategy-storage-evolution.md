@@ -54,9 +54,11 @@ Avoid inline branches on `pm.mode` or storage settings.
 
 Record kinds declare their writer and merge rules. Work-unit metas and task lists use single-writer rules.
 Work-unit prose and shared cohort prose use three-way line merge. Inboxes, working memory, and inbound lists use
-entry merge. Ordered entry queues use fractional ranks. Use these mechanisms for multiple sessions of one identity
-and for multiple identities. Check whether an existing rule serves any new shared surface before adding a separate
-coordination mechanism. Use team mode for ownership and coordination conventions.
+entry merge. Ordered entry queues use fractional ranks. A list that people reorder by moving text in its file stores no
+rank: its order is where its items stand, and its merge works out what each copy moved ([ADR-059][adr-059]). Use these
+mechanisms for multiple sessions of one identity and for multiple identities. Check whether an existing rule serves any
+new shared surface before adding a separate coordination mechanism. Use team mode for ownership and coordination
+conventions.
 
 ### 8. One storage knob, not per-artifact tracking flags
 
@@ -132,6 +134,7 @@ be able to implement the same record contract with its own storage engine.
 
 [state-storage]: ../arc/strategy-state-storage.md
 [adr-035]: ../../adr/adr-035-keep-operational-state-in-repository-refs.md
+[adr-059]: ../../adr/adr-059-keep-direction-as-an-authored-order.md
 [procedure-evolution]: strategy-procedure-evolution.md
 [knowledge-evolution]: strategy-knowledge-evolution.md
 [pm-composition-evolution]: strategy-pm-composition-evolution.md
