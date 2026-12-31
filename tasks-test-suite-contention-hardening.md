@@ -842,15 +842,12 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
     - _Amended in:_ 5.1.R2 (A6)
 
-    - `gh workflow run full-portability.yml --ref <branch>` at 5.5's head.
-    - A time limit there is met by an evidenced move, a suspected-hang listing or, for a case listed as too slow, a
-      known-failures entry under its capture (A6) in a revision parent of this phase, and the dispatch runs again.
-    - § 15's count runs on this task's first dispatch, before any remedy or rerun, beside 5.5.a's and the same counts
-      on `main`'s nightlies in the window, into the notes' § Amendment A3 (A3). A failure traced to a waiting turn
-      whose caller passed no signal takes § 15's default through the amendment gate; one traced to another mechanism is
-      fixed at its site in a revision parent of this phase, and the dispatch runs again; an unresolved one is recorded
-      as unresolved.
-    - Request `arc check segment`.
+- _Outcome:_ The third dispatch, `52896532257` at `54081b9159`, ends one case at a time limit on Windows and none on
+  macOS: `candidate-lineage.test.ts`'s "keeps the checkpoint when the final plan requires base reconciliation", at
+  58,241 ms, the suspect with no pass whose entry cites `615ef867`. Its known-failures check is green, each of the 22
+  other Windows failures under a per-file entry. The first, `52811966120` at `e562439cf2`, cut 12 Windows cases, ten in
+  `local-vitest-related.test.ts`, whose staging 5.R7 removes; § 15's count on it is in the notes' § Amendment A3, and
+  5.R7 and 5.R8 carry the remedies it and its rerun `52834541244` called for (A15, A17).
 
 ## **Phase 6:** The near-limit list, the script's lists and the ADR
 
