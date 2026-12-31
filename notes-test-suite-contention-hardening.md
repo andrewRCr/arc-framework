@@ -2489,3 +2489,42 @@ reviews. Each is `low`: a determinate correction, with no independent pass.
   unexcused.
 - **Checked and unaffected:** the no-pass suspect's entry (`615ef867`), which stays; 5.6's and 6.6's recorded outcomes;
   criteria 1 to 21.
+
+## Amendment A20: a rerun's near-limit list
+
+Found at verification, in attempt 2 of landing dispatch `52987034517`, which reran Windows shard 12 and the timing jobs.
+Its near-limit step read the one report each platform wrote at attempt 2 and recorded the other 29, all written at
+attempt 1, as missing, while the known-failures check in the same attempt read every shard (`LastAttempts` in
+`portability-check/records.ts`). § 9 has the step read every report the shard and timing jobs wrote, so this is the task
+arm: the step's attempt filter was the derivation's gap. It is `low`, a determinate correction.
+
+- **Newest report, not last attempt.** The step reads each job's newest report present up to its own attempt, where the
+  check reads each job's last attempt from the jobs API. A rerun job that uploaded nothing falls back to its earlier
+  report, which `reportsRead` names with its attempt; matching the check would add the jobs API to a step whose list
+  only prompts a re-derivation.
+- **Checked and unaffected:** criterion 5 and 6.6's recorded outcome, each read at attempt 1; criterion 6, whose
+  contract test still pins the step; § 9, the technical overview and ADR-058, which name no attempt.
+
+## The landing dispatch's timing misses
+
+Both attempts of landing dispatch `52987034517` at `e859d299b2` missed the same two timing bounds, which the diagnostic
+`ci.yml` run `52990643758` at the same head, between them, passed:
+
+| Run                     | macOS ten-file fan-out, 2,850 ms bound      | Linux small-store `session-init`, 2,000 ms adjusted |
+| ----------------------- | ------------------------------------------- | --------------------------------------------------- |
+| `52987034517` attempt 1 | 3,185 ms                                    | 2,082 ms raw, factor 0.920, 2,263 ms adjusted       |
+| `52990643758`           | 2,141 ms                                    | 1,936 ms raw, factor 1.109, about 1,745 ms adjusted |
+| `52987034517` attempt 2 | 3,043 ms                                    | 2,033 ms raw, factor 0.896, 2,269 ms adjusted       |
+| `main`, 12-24 to 12-31  | 2,889 and 2,859 ms missed; five 1,911–2,356 | 12-27 missed: 2,023 ms raw, 2,147 ms adjusted       |
+
+- **Suspected slow runners, not shown.** In both macOS misses the one-file fan-out and the full materialization also sat
+  at the top of `main`'s range, the ten-file to one-file ratio, about 2.5, lies inside `main`'s 1.9 to 2.9, and every run
+  makes 68 Git calls. The change reaches the timing job only through its limits, the metadata hook and
+  `--includeTaskLocation`, which acts at collection, and the Linux runs carrying the same flag are unaffected.
+- **Settled at verification.** The bounds and this change's code stay as they are; session start's cost is
+  `project:5960f267`'s, and the runner-speed adjustment and the macOS fan-out bound `project:0977cb72`'s. At the landing
+  dispatch at the verified head, a Windows or macOS timing job that misses at attempt 1 is rerun once, and a passing
+  rerun meets criterion 1's timing arm, the miss named beside the pass as a deviation in the Completion Notes; the
+  criterion's text stands. A speed-adjusted Linux miss is reported with both results even when its rerun passes.
+- **Shard 12.** Windows shard 12 lost its runner at 142 minutes in attempt 1, leaving no log, and passed in 85 minutes
+  in attempt 2, inside its usual 78 to 108; the first attempt's cause is unknown.
