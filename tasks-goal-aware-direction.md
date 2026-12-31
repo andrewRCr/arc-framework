@@ -427,14 +427,10 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
 
 - _Goal:_ `Order confirmed` takes a day by command only for the exact order the person was shown.
 
-    - `arc direction confirm` is registered in every place `arc direction` is, with every result and refusal in
-      `--json`.
-    - Build `test-first` (one behavior at a time):
-        - `arc direction confirm` at the current version writes the day and changes nothing else
-        - it refuses when the document has changed, says to read the order again, and does not go again by itself. With
-          the version then read it goes through
-        - it clears `unconfirmed`, and it needs `--expected-version`
-        - an entry that left meanwhile does not come back
+    - `confirmDirection` tries once. It has the store refuse when the document changed, since a write over an older version
+      would otherwise merge.
+    - Its refusal doesn't give the version it found, so nobody confirms an order they weren't shown. A conflict that is
+      still open doesn't stop a person from confirming.
 
 ### `[ ]` **4.5 Remove what has shipped, on request — D5.7, D6.1**
 
