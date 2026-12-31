@@ -359,7 +359,7 @@ describe("delivery checkpoint composition", () => {
       match: { prefix: [] },
       responses: [({ args }) => ({
         stdout: new TextEncoder().encode(
-          args[4] === firstCoordinate.base && args[5] === highestCoordinate.head ? `${sharedPath}\0` : "",
+          args[5] === firstCoordinate.base && args[6] === highestCoordinate.head ? `${sharedPath}\0` : "",
         ),
       })],
     }]).exec);
@@ -452,7 +452,7 @@ describe("delivery checkpoint composition", () => {
     const rawExec = vi.fn(scriptRawGitExec([{
       match: { prefix: [] },
       responses: [({ args }) => {
-        const paths = diffs.get(`${args[4]}..${args[5]}`);
+        const paths = diffs.get(`${args[5]}..${args[6]}`);
         if (paths === undefined) throw new Error(`unexpected diff span: ${args.join(" ")}`);
         return { stdout: new TextEncoder().encode(paths.map((path) => `${path}\0`).join("")) };
       }],
@@ -498,6 +498,8 @@ describe("delivery checkpoint composition", () => {
       },
     });
     expect(calls.some(({ args }) => args[0] === "merge-base")).toBe(true);
+    // a submodule left out of one span and not the other would change which paths look already carried
+    expect(rawExec.mock.calls.map(([args]) => args.includes("--ignore-submodules=none"))).toEqual([true, true]);
   });
 
   it("sanitizes a malformed managed Candidate record failure", async () => {

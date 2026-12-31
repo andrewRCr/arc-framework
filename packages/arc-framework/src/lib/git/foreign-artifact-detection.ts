@@ -315,6 +315,7 @@ async function committedMatches(
       "diff",
       `${baseSha}...${candidateSha}`,
       "--name-only",
+      "--ignore-submodules=none",
       "--",
       ...targetPaths,
     ]);

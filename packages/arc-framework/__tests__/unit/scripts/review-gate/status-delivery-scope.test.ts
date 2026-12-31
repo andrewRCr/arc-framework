@@ -19,8 +19,8 @@ function fixture(coverage: "complete" | "incremental") {
   });
   const output = (lines: number) => ({ stdout: Buffer.from(`${lines}\t0\tlarge.ts\0`), stderr: Buffer.alloc(0) });
   const { exec } = scriptRawGitExec([
-    { match: ["diff", "--numstat", "-z", "-M", "-C", "--find-copies-harder", `${base}..${head}`, "--"], responses: [output(100)] },
-    { match: ["diff", "--numstat", "-z", "-M", "-C", "--find-copies-harder", `${predecessor}..${head}`, "--"], responses: [output(2)] },
+    { match: ["diff", "--numstat", "-z", "--ignore-submodules=none", "-M", "-C", "--find-copies-harder", `${base}..${head}`, "--"], responses: [output(100)] },
+    { match: ["diff", "--numstat", "-z", "--ignore-submodules=none", "-M", "-C", "--find-copies-harder", `${predecessor}..${head}`, "--"], responses: [output(2)] },
   ]);
   return { rawExec: exec, settings, planId: "plan-1", sourceId: "delegated-agent", target, coverage, correctionScope };
 }

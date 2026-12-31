@@ -61,7 +61,7 @@ async function addsOnlyCopy({ cwd, exec }: Checkout, reviewedHead: string, head:
     .then(result => result.stdout.trim(), () => "");
   const [parents, changed, held, expected] = await Promise.all([
     exec("git", ["rev-list", "--parents", "-n", "1", head], { cwd }),
-    exec("git", ["diff", "--name-only", "--no-renames", "-z", reviewedHead, head], { cwd }),
+    exec("git", ["diff", "--name-only", "--no-renames", "--ignore-submodules=none", "-z", reviewedHead, head], { cwd }),
     blob(`${head}:${copy.path}`),
     exec("git", ["hash-object", "--stdin", `--path=${copy.path}`], { cwd, input: copy.content }),
   ]);

@@ -52,7 +52,7 @@ function history(differs: Record<string, Record<string, string>>, onBase: readon
   let peak = 0;
   const exec: GitExec = async (_command, args) => {
     const ancestry = args[0] === "merge-base";
-    const call = ancestry ? `ancestor ${args[2] ?? ""} ${args[3] ?? ""}` : `${args[5] ?? ""}..${args[6] ?? ""}`;
+    const call = ancestry ? `ancestor ${args[2] ?? ""} ${args[3] ?? ""}` : `${args[6] ?? ""}..${args[7] ?? ""}`;
     calls.push(call);
     peak = Math.max(peak, ++running);
     await new Promise(resolve => setTimeout(resolve, 1));

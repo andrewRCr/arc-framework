@@ -146,7 +146,8 @@ async function changedTreePaths(
 ): Promise<readonly string[] | null> {
   try {
     const bytes = (await exec([
-      "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", before, after,
+      "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", "--ignore-submodules=none",
+      before, after,
     ], { objectAccess: "local-only" })).stdout;
     const value = decoder.decode(bytes);
     if (value.length > 0 && !value.endsWith("\0")) return null;
