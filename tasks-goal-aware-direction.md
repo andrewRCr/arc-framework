@@ -634,19 +634,19 @@ _Exit criterion:_ In a copy of this repository whose two documents each hold a d
 outcome with nothing under it, one housekeeping run removes the first, repairs the second and asks a person once about
 the third. A run over this repository's own order then leaves nothing in it that the records settle.
 
-### `[ ]` **6.1 Housekeeping's third step — D7.1**
+### `[x]` **6.1 Housekeeping's third step — D7.1**
 
 - _Goal:_ Housekeeping clears what has shipped and repairs what the records settle without asking, and asks once about
   everything else.
 
-    - `[ ]` **6.1.a The step**
+    - `[x]` **6.1.a The step**
         - `drain-inbox.md` § 6 repairs names in both documents, runs `arc direction tidy` once for both, and puts every
           flag that is left in one ask with the orders that are due. Its closing sections are § 7 and § 8 now.
         - An order that still holds is confirmed before any other answer is carried out, since each other change gives the
           document a new version.
         - Edits go in one request for each document, so nothing of a person's own order stands in one about the project's.
 
-    - `[ ]` **6.1.b The step, run**
+    - `[x]` **6.1.b The step, run**
         - `inbox-workflow-requests.e2e.test.ts` runs every command and request of the step for both documents, with a refused
           confirmation and the one that follows it.
 
