@@ -835,6 +835,17 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           Amendments A15 to A17). The six captures of cases it no longer flags, the four whose entries came off and
           `init.e2e`'s and `store-errand-inbox.e2e`'s, each say why.
 
+### `[ ]` **5.R9 Take off the entries the derived limits leave passing — § 10 (A19)**
+
+- _Goal:_ The known-failures list holds no entry for a Windows or macOS case that passed in each of 5.6's three
+  dispatches, so no nightly after landing turns red to clear it (A19).
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendments A18 and A19
+
+    - The 17 Windows entries the three runs' `portability:check` summaries show as passed leave
+      `portability-known-failures.json`, the two removal-sweep entries among them; the no-pass suspect `615ef867` holds
+      stays.
+
 ### `[x]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
 - _Goal:_ The derived limits hold on a whole-suite run: on Windows and macOS no case ends at a time limit beyond the
@@ -893,6 +904,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Goal:_ Each run of the script prints what could come down and every list a session acts on, so lowering stays a
   reviewed change and nothing the script could not settle goes unseen.
 
+    - _Amended in:_ 6.R (A18)
+
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Task 6.3's audit, 2026-12-26
 
     - `[x]` **6.3.R Build A13's come-down rules (A13)**
@@ -932,6 +945,17 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - _Outcome:_ Captured as the personal Errand `715cac79`, waiting on this change's pull request merging: it carries the
   success run's reading rules, the table's success-run setting, which the first derivation sets, and the point at which
   the known-failures check starts counting time limits.
+
+### `[ ]` **6.R Print the lists from a run that writes nothing — § 8.1, § 8.7, § 10 (A18)**
+
+- _Goal:_ The script has a run that prints every list § 8.4 names and writes no file, so the inbox drain reads new
+  suspects without editing its checkout (A18).
+
+- **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendments A18 and A19
+
+    - `time-limits:derive --lists` takes `--write`'s run options, reads and computes through `computeDerivation` as
+      `--write` does, and prints the same lists without `applyPrepared`'s writes; the script's tests cover a run that
+      would write, an unchanged one and a stopped one, each leaving every file as it was.
 
 ### `[x]` **6.6 Read a dispatch's near-limit list and the script's lists** — validate exit criterion at segment scope
 
@@ -1022,6 +1046,11 @@ behavior under test and their Git process starts counted, and each fix found is 
 
 ### `[ ]` **8.1 Complete verification** — load and follow `verify-design-unit.md`
 
+- _Captures:_ Dismissed `b378eaaf`: `main`'s `8953c0ba9a` builds the lineage template outside any case and gives its
+  `arc init` its store, which 5.R.c found held. Dismissed `e47cb7fa`: none of 5.6's three dispatches has a file-level
+  removal failure on Windows or macOS, and both entries it names passed in each, which 5.R9 takes off. Dismissed
+  `6d42736d`'s first four items, closed by A7, A11 and A10; its fifth folds in as A18.
+
 ---
 
 ## Success Criteria
@@ -1102,6 +1131,12 @@ behavior under test and their Git process starts counted, and each fix found is 
 - `[ ]` `local-vitest-related.test.ts`, `local-vitest-entry.test.ts` and `markdown-file-lint.test.ts` write
   `node_modules` to the temporary repository's `.git/info/exclude` before they stage, and their cases pass on hosted
   Windows with no known-failures entry for what the staging caused (A15).
+
+- `[ ]` `time-limits:derive` has a run that prints every list § 8.4 names and writes no file, and § 10's drain reads its
+  suspects from it (A18).
+
+- `[ ]` The known-failures list holds no entry for a Windows or macOS case that passed in each of 5.6's three dispatches
+  (A19).
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
