@@ -432,16 +432,16 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
     - Its refusal doesn't give the version it found, so nobody confirms an order they weren't shown. A conflict that is
       still open doesn't stop a person from confirming.
 
-### `[ ]` **4.5 Remove what has shipped, on request — D5.7, D6.1**
+### `[x]` **4.5 Remove what has shipped, on request — D5.7, D6.1**
 
 - _Goal:_ ARC has one way to change a document by itself: after the act, in a write of its own, and never when it is in
   doubt.
 
-    - `[ ]` **4.5.a A change of ARC's own**
+    - `[x]` **4.5.a A change of ARC's own**
         - `changeDirection` in `own-change.ts` takes a decision and makes the write. It never throws, and gives back the
           one line for what it could not do.
 
-    - `[ ]` **4.5.b Entries whose every name has shipped**
+    - `[x]` **4.5.b Entries whose every name has shipped**
         - `judgeDelivery` and `decideDelivered` in `delivered.ts` decide it from a listing that the caller has read, so
           that a landing can use the same decision.
         - Nothing is removed while a design unit whose name isn't known can't be read, because an older unit of the same
