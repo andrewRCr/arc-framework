@@ -46,6 +46,16 @@ export async function checkRefWrites(context: RefBackendContext, writes: readonl
   return composeWriteCheckRefusal(results);
 }
 
+/** Compare a batch's observations against captured tips alone, leaving a projected edit's to the comparison inside its write. */
+export async function checkCapturedObservations(context: RefBackendContext, tips: ReadonlyMap<string, string>,
+  observations: readonly RecordObservation[], projectionInput?: BatchInput): Promise<StoreRefusal | undefined> {
+  // preparing a projected edit is what tells its caller that the record was removed rather than changed
+  if (observations.length === 0 || projectionInput) return undefined;
+  // evidence kept here would answer the comparison inside the write, which must find for itself that an object is gone
+  const { before } = createRefWriteViews({ ...context, writeEvidence: { objects: new Map(), trees: new Map() } }, tips, new Map());
+  return checkRefObservations(context, before, observations);
+}
+
 async function checkPreparedAdmission(context: RefBackendContext, before: WriteCheckInput["before"],
   observations: readonly RecordObservation[], input?: BatchInput): Promise<StoreRefusal | undefined> {
   const observed = await checkRefObservations(context, before, observations);

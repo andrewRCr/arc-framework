@@ -9,10 +9,12 @@ import {
 } from "./identity-transitions.js";
 import type { ErrandErrorCode } from "./result-common.js";
 import {
+  createErrandEntryRefusalResult,
   createErrandOperationResult,
   type ErrandOperationResult,
 } from "./operation-result.js";
 import type { ErrandInboxOrigin } from "./inbox-origin.js";
+import type { LeftVerdict } from "../inbox/left-entry.js";
 import { SlugSchema } from "../kernel/index.js";
 
 type LinkTransition = Extract<OrdinaryErrandTransition, { kind: "link" }>;
@@ -20,6 +22,9 @@ type LinkTransition = Extract<OrdinaryErrandTransition, { kind: "link" }>;
 /** exact identity and inbox evidence boundaries for one v3 late-link operation */
 export interface LinkOrdinaryErrandDependencies {
   readIdentity(slug: string): Promise<IdentityTransactionOutcome<TransientIdentityRecord | null>>;
+  /** say why an Errand that already names the link's entry as its origin is not linked to it; absent when that Errand held
+   * the entry before the link read it */
+  refuseRecorded?: () => Promise<LeftVerdict>;
   transact(request: LinkTransition): Promise<IdentityTransactionOutcome<OrdinaryErrandRecord | null>>;
 }
 
@@ -56,12 +61,8 @@ export async function linkOrdinaryErrand(
   if (record.state !== "open") {
     return linkRefusal("identity-conflict", `Errand '${slug}' is not open.`);
   }
-  if (record.origin === "inbox" && (
-    record.originEntry !== options.inbox.title
-    || record.originEntrySourceDigest !== options.inbox.sourceDigest
-  )) {
-    return linkRefusal("inbox-link-conflict", `Errand '${slug}' is already linked to another inbox capture.`);
-  }
+  const relink = record.origin === "inbox" ? await refuseRelink(record, options) : null;
+  if (relink !== null) return relink;
   let outcome: IdentityTransactionOutcome<OrdinaryErrandRecord | null>;
   try {
     outcome = await options.dependencies.transact({
@@ -75,6 +76,7 @@ export async function linkOrdinaryErrand(
     return linkError("locus.errand-link.identity", errorMessage(error));
   }
   if (outcome.kind === "refused") {
+    if (outcome.entryRefusal !== undefined) return createErrandEntryRefusalResult("errand-link", outcome.entryRefusal);
     return linkRefusal(
       outcome.reason === ORDINARY_ERRAND_INBOX_LINK_CONFLICT_REASON
         ? "inbox-link-conflict"
@@ -99,6 +101,20 @@ export async function linkOrdinaryErrand(
       ? `Linked Errand '${slug}' to inbox capture '${outcome.value.originEntry}'.`
       : `Errand '${slug}' is already linked to inbox capture '${outcome.value.originEntry}'.`,
   });
+}
+
+/** refuse to link an Errand that is linked to another capture, or that did not hold this one when the link read it */
+async function refuseRelink({ slug, originEntry, originEntrySourceDigest }: Extract<OrdinaryErrandRecord, { origin: "inbox" }>,
+  { inbox, dependencies }: LinkOrdinaryErrandOptions): Promise<ErrandOperationResult | null> {
+  if (originEntry !== inbox.title || originEntrySourceDigest !== inbox.sourceDigest) {
+    return linkRefusal("inbox-link-conflict", `Errand '${slug}' is already linked to another inbox capture.`);
+  }
+  try {
+    const left = await dependencies.refuseRecorded?.();
+    return left === undefined ? null : createErrandEntryRefusalResult("errand-link", left.refusal);
+  } catch (error) {
+    return linkError("locus.errand-link.inbox", errorMessage(error));
+  }
 }
 
 function linkRefusal(

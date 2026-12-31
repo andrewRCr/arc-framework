@@ -11,6 +11,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { removeLooseObject } from "../helpers/store/ref-plant.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { listContent, removalRecord } from "../helpers/store/removal-writes.js";
 
 const provenance = { verb: "edit", lifecycleAction: "save" };
 
@@ -98,6 +99,40 @@ describe.each(["default", "separate"] as const)("read-source store (%s)", (layou
     expect(success(await h.source.lookup({ kind: "slug", slug: SlugSchema.parse("alpha") })).reference).toEqual(h.primary);
     expect(await h.source.lookup({ kind: "slug", slug: SlugSchema.parse("local-only") })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     expect(success(await h.b.store.lookup({ kind: "slug", slug: SlugSchema.parse("local-only") })).reference.owner.name).toBe("local-only");
+  });
+
+  it("returns the upstream's open work alone", async () => {
+    const h = await sourceFixture(layout);
+    await addLocalOnly(h);
+    success(await h.b.store.pull());
+    if (!h.source.openWork || !h.b.store.openWork) throw new Error("Expected a read of open work");
+    expect(success(await h.source.openWork())).toMatchObject({ items: [{ name: "alpha", reference: h.primary }], unread: [] });
+    expect(success(await h.b.store.openWork()).items.map(({ name }) => name).sort()).toEqual(["alpha", "local-only"]);
+  });
+
+  it("finds the upstream's past removals alone", async () => {
+    const h = await sourceFixture(layout);
+    const remove = async ({ store }: typeof h.a, kind: "work-item/inbound" | "project-inbox/inbox", id: string) => {
+      const reference = RecordReferenceSchema.parse({ kind, owner: kind === "work-item/inbound" ? h.primary.owner : { type: "project", name: "project" } });
+      const list = success(await store.write({ action: "put", reference, expected: null, content: listContent(kind, [id]), provenance }));
+      success(await store.batch({ writes: [{ action: "put", reference, expected: list.version ?? null, content: listContent(kind, []) }],
+        provenance: { ...provenance, removals: [removalRecord(reference, id)] } }));
+    };
+    await remove(h.a, "work-item/inbound", "aaaaaaaa");
+    await h.a.git(["push", h.remoteName, "refs/arc/work/*:refs/arc/work/*"]);
+    await remove(h.b, "project-inbox/inbox", "bbbbbbbb");
+    success(await h.b.store.pull());
+    if (!h.source.pastRemovals) throw new Error("Expected a search for past removals");
+    const { removals } = success(await h.source.pastRemovals({ lists: "all", ids: ["aaaaaaaa", "bbbbbbbb"] }));
+    expect(removals.map(({ removal }) => removal.id)).toEqual(["aaaaaaaa"]);
+  });
+
+  it("finds a past version on the upstream's line alone", async () => {
+    const h = await sourceFixture(layout), savedBy = new Date(Date.now() + 86_400_000);
+    if (!h.source.pastVersion || !h.b.store.pastVersion) throw new Error("Expected a search for a past version");
+    success(await h.b.store.pull());
+    expect(success(await h.source.pastVersion({ reference: h.reference, savedBy }))).toMatchObject({ state: "saved", version: { content: "Upstream notes.\n" } });
+    expect(success(await h.b.store.pastVersion({ reference: h.reference, savedBy }))).toMatchObject({ state: "saved", version: { content: "Local notes.\n" } });
   });
 
   it("retains the source version without replacing the main store's version", async () => {

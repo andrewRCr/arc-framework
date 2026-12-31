@@ -1,4 +1,5 @@
 /** Bind one checkout's projection operations independently of the command's entering checkout. */
+import { recordListWrite } from "./list-warnings.js";
 import { readUnchangedProjectionFile } from "./unchanged-file.js";
 import { readProjectionCheckoutContext } from "../checkout-layout.js";
 import { refreshProjectionRoot } from "./refresh.js";
@@ -58,7 +59,7 @@ export async function bindProjectionRoot(input: ProjectionRootBindingInput): Pro
     captureLocal: createProjectionLocalCapture(input),
     protection: createProjectionProtection({ store: input.store, checkout: input.checkout, identity: config.identity.identity, exec: ports.exec, verb: input.mode ?? "write-back" }),
     verb: input.mode ?? "write-back", checkpoint, hooks: ports.hooks, takeIn: request => root.takeIn(request),
-    onWrite: () => { root.changed = true; }, onSend: () => { root.sent = true; },
+    onWrite: written => { root.changed = true; recordListWrite(input.checkout, written); }, onSend: () => { root.sent = true; },
     report: diagnostic => {
       state.diagnostics.push(diagnostic);
       const intent = state.command?.checkout === input.checkout ? state.resolution : null;

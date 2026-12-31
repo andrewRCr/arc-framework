@@ -100,7 +100,9 @@ function describeSettlement(group: readonly FiledConflict[], hasFile: boolean): 
     const exit = describeConflictExit({ conflicts, ...placement === undefined ? {} : { placement } });
     if (exit !== "") return exit;
   }
-  if (clash?.record.kind === "personal/errand-queue") return `${view} Then set the order you want with arc errand queue set and run arc sync.`;
+  if (clash?.record.kind === "personal/errand-queue") return `${view} Run arc errand queue --json and take the \`id\` of every open conflict from \`conflicts\`. `
+    + "Set the order you want with arc errand queue set, naming those IDs in the request's `settles` array. "
+    + "Use those IDs in place of the full conflict tokens shown by this notice, then run arc sync.";
   const removed = clash !== undefined && "value" in clash.current && clash.current.value === null;
   if (!hasFile || removed) {
     // no file shows this record, and only a work item's own conflicts have a command that settles them without one

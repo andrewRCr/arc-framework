@@ -1,6 +1,7 @@
 /** Sequential moves retain their actual home even when the wall clock does not advance. */
 import { expect, it } from "vitest";
 import { createInboxHarness } from "../../../helpers/inbox-harness.js";
+import { carryRequest } from "../../../helpers/inbox-route.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
 import { readRoutingReceipts } from "../../../../src/lib/inbox/receipts.js";
@@ -44,18 +45,19 @@ it("orders after earlier receipts touching only the destination list", async () 
   const arrived = receipts.result.find(receipt => receipt.source?.list === "personal" && receipt.destination.list === "project");
   expect(Date.parse(arrived?.time ?? "")).toBe(h.context.now().getTime() + 1);
 });
-it("refuses insertion without complete receipt authority, writes nothing, and retries after repair", async () => {
-  const h = createInboxHarness(); const destination = await h.inbox("project", ""), before = success(await h.context.store.version());
+it("refuses a move without complete receipt authority, writes nothing, and retries after repair, while a new entry needs none", async () => {
+  const h = createInboxHarness(); await h.inbox("personal"); const destination = await h.inbox("project", ""), before = success(await h.context.store.version());
   const selected: Store = Object.create(h.context.store) as Store;
   selected.version = async () => ({ status: "refused", refusal: { code: "state-unresolvable", class: "recoverable", historyRefs: [],
     condition: "Receipt history is unavailable.", remedy: { text: "Restore receipt history and retry." } } });
-  const input = { to: "project", content: "### **Inserted concern**\n\nKeep its prose" };
+  const row = await first(h, "personal"), input = { entryId: row.id, from: "personal", expectedVersion: row.version, to: "project" };
   expect(await routeEntry(input, { ...h.context, store: selected })).toMatchObject({ state: "refused", code: "state-unresolvable", remedy: { text: expect.stringContaining("retry") } });
   expect(success(await h.context.store.version())).toBe(before);
   expect(success(await h.context.store.read({ reference: destination.reference }))).toEqual(destination);
+  expect(await routeEntry({ to: "personal", section: "Errand", content: "### **New concern**\n\nKeep its prose" }, { ...h.context, store: selected })).toMatchObject({ state: "routed" });
   selected.version = () => h.context.store.version();
   expect(await routeEntry(input, { ...h.context, store: selected })).toMatchObject({ state: "routed" });
-  expect(await first(h, "project")).toMatchObject({ title: "Inserted concern" });
+  expect(await first(h, "project")).toMatchObject({ id: row.id });
 });
 
 it.each(["personal", "project"] as const)("orders capture link and abandon return through the shared mover for %s", async inbox => {
@@ -74,16 +76,12 @@ it.each(["personal", "project"] as const)("orders capture link and abandon retur
 
 it("orders survivor carry after its earlier move while preserving raced prose", async () => {
   const h = createInboxHarness(), target = await h.workUnit(), saved = await h.inbox("personal"), original = await first(h, "personal");
-  const racing: Store = Object.create(h.context.store) as Store;
-  racing.batch = async input => {
-    success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
-      content: saved.content.replace("Prose", "Racing edit"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    return h.context.store.batch(input);
-  };
-  expect(await routeEntry({ entryId: original.id, from: "personal", expectedVersion: original.version, to: target.reference.owner.name }, { ...h.context, store: racing })).toMatchObject({ state: "routed" });
+  expect(await routeEntry({ entryId: original.id, from: "personal", expectedVersion: original.version, to: target.reference.owner.name }, h.context)).toMatchObject({ state: "routed" });
+  success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
+    content: saved.content.replace("Prose", "Racing edit"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
   const survivor = await first(h, "personal");
   expect(survivor).toHaveProperty("survivor");
-  expect(await routeEntry({ entryId: survivor.id, from: "personal", expectedVersion: survivor.version, to: target.reference.owner.name }, h.context)).toMatchObject({ state: "routed", carried: "replaced" });
+  expect(await routeEntry(await carryRequest(h.context, { entryId: survivor.id, from: "personal", expectedVersion: survivor.version, to: target.reference.owner.name }), h.context)).toMatchObject({ state: "routed", carried: "replaced" });
   expect((await first(h, target.reference.owner.name)).raw).toContain("Racing edit");
   const receipts = await readRoutingReceipts(h.context);
   if (receipts.status !== "ok") throw new Error(receipts.refusal.condition);

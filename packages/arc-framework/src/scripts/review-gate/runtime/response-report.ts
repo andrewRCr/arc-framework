@@ -163,21 +163,23 @@ const additionalPassCommand = {
   other: "arc review status --ceiling-override",
 } as const;
 
-/** attach the command where the response itself cannot grant a review past the limit */
+/** attach the command where the response itself cannot take another complete review, unless an earlier answer took it */
 export function withCompletePassAuthorization(laneOffer: ReviewResponseLaneOffer | undefined,
-  hasCodeFix: boolean, stage: keyof typeof additionalPassCommand): ReviewResponseLaneOffer | undefined {
+  hasCodeFix: boolean, stage: keyof typeof additionalPassCommand, passHeld?: true): ReviewResponseLaneOffer | undefined {
   const completePass = laneOffer?.completePass;
-  return laneOffer === undefined || completePass?.ceilingOverrideRequired !== true || hasCodeFix ? laneOffer
+  if (laneOffer === undefined || completePass == null || hasCodeFix) return laneOffer;
+  // a stage named `other` has a command only for a review past the limit
+  return !completePass.ceilingOverrideRequired && (passHeld === true || stage === "other") ? laneOffer
     : { ...laneOffer, completePass: { ...completePass, authorizationCommand: additionalPassCommand[stage] } };
 }
 
 /** name the follow-up command for a code or joint proposal where the reply cannot grant a pass */
 export function responseAssessmentWithAuthorization(assessment: ProposedResponseReportInput["assessment"],
-  proposal: ProposedDispositionSet, result: ReviewResult, published: boolean | undefined,
+  proposal: ProposedDispositionSet, result: ReviewResult, { published, passHeld }: Pick<ProvisionalStandardPassFacts, "published" | "passHeld">,
   refused: RefusedHostedCompletion | undefined): ProposedResponseReportInput["assessment"] {
   const laneOffer = withCompletePassAuthorization(assessment.laneOffer,
     proposal.dispositionSet.findings.some(finding => finding.disposition === "fix"),
-    completePassStage(result, published, refused));
+    completePassStage(result, published, refused), passHeld);
   return laneOffer === undefined ? assessment : { ...assessment, laneOffer };
 }
 

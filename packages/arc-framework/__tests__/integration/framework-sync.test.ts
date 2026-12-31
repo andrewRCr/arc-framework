@@ -130,7 +130,7 @@ async function resolveTrackedInstall(conditionals: Record<string, string>): Prom
 }
 
 describe.each([["shipped", PKG_ARC_DIR], ["project", ARC_DIR]])("%s setup reference", (_copy, root) => {
-  it("documents the session and drain triggers separately and dates inbound age from Created", async () => {
+  it("documents the session and drain triggers separately and dates inbound age from the last answer or the capture", async () => {
     const config = await readFile(join(root, "system/arc-config.yml"), "utf8");
     const section = config.split("# --- Inbound ---")[1]?.split("# --- Pause ---")[0]?.replace(/\r?\n#\s?/gu, " ");
     const sentences = section?.split(/\.\s+/u) ?? [];
@@ -139,7 +139,7 @@ describe.each([["shipped", PKG_ARC_DIR], ["project", ARC_DIR]])("%s setup refere
     expect.soft(threshold).toBeDefined();
     expect.soft(drain).not.toBe(threshold);
     expect.soft(drain).toMatch(/backlog.*(?:already|nonempty|at least one).*entries/iu);
-    expect.soft(section).toMatch(/whole days[^.]*oldest pending[^.]*\bCreated\b/iu);
+    expect.soft(section).toMatch(/whole days[^.]*last answered[^.]*oldest pending[^.]*\bcapture\b/iu);
   });
 
   it("describes in-flight records as selected by the checkout's view and pins", async () => {

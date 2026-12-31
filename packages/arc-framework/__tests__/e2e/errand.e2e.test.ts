@@ -1163,7 +1163,7 @@ describe("arc errand close", () => {
         outcome: "applied",
         operation: "errand-close",
         recommendedPromptText: expect.stringContaining("without a tracked change"),
-        nextOffer: { kind: "errand", key: "personal:0a1b2c3d", parentCheckoutPath: null },
+        nextOffer: { kind: "errand", key: "personal:0a1b2c3d", version: expect.stringMatching(/^v1:[0-9a-f]{16}$/u), parentCheckoutPath: null },
       });
       expect((await git(tmpDir, ["symbolic-ref", "--quiet", "--short", "HEAD"])).trim()).toBe("main");
       expect((await git(tmpDir, ["branch", "--list", openedBranch(result.results[0])])).trim()).toBe("");
@@ -1229,7 +1229,7 @@ describe("arc errand close", () => {
         generation: expect.stringMatching(/^sha256:/u),
         checkoutPath: tmpDir,
         settlement: { kind: "capture", disposition: "absent", originEntry: null },
-        nextOffer: { kind: "errand", key: "personal:0a1b2c3d", parentCheckoutPath: null },
+        nextOffer: { kind: "errand", key: "personal:0a1b2c3d", version: expect.stringMatching(/^v1:[0-9a-f]{16}$/u), parentCheckoutPath: null },
       });
       expect(settled).not.toHaveProperty("recordId");
       expect(settled).not.toHaveProperty("leaseId");
@@ -1857,7 +1857,7 @@ describe("arc errand close", () => {
     }
   });
 
-  it("returns pure JSON errors for missing and malformed inbox link evidence", async () => {
+  it("returns a JSON entry refusal for a missing link and an error for a malformed selector", async () => {
     const tmpDir = createdTmpDir;
     await setFullProtection(tmpDir);
     await seedCapture(tmpDir, "Other capture", "0a1b2c3d");
@@ -1867,9 +1867,11 @@ describe("arc errand close", () => {
     ], tmpDir);
     expect(missing.exitCode).toBe(1);
     expect(JSON.parse(missing.stdout.trim())).toMatchObject({
-      outcome: "error",
+      outcome: "refused",
       operation: "errand-link",
-      error: { code: "locus.errand-link.inbox" },
+      reason: "entry-gone",
+      condition: expect.stringContaining("no receipt names one"),
+      remedy: { text: expect.stringContaining("look for it with `arc inbox <list>`") },
     });
 
     // The store selects an entry only by its qualified ID.

@@ -9,7 +9,9 @@ import { createRefStore } from "../../src/lib/store/create.js";
 import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
 import { makeGitExec } from "../helpers/integration.js";
+import { gitReads, type GitReads } from "../helpers/store/objects-read.js";
 import { createRefFixture, type RefConformanceFixture } from "../helpers/store/ref-fixture.js";
+import { retireUnit } from "../helpers/store/retired-units.js";
 import { fixtureRenameProvenance, seed, success, update } from "../helpers/store/suite-tools.js";
 
 describe("reads from saved ref manifests", () => {
@@ -30,6 +32,24 @@ describe("reads from saved ref manifests", () => {
     expect(await f.store.read({ reference: third.reference, asOf })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     expect(success(await f.store.list({ family: "personal", asOf }))).toEqual(listing);
   });
+  it.each(["list", "read"] as const)("%s a saved project inbox record with no more to read after many more units retire", async operation => {
+    const f = await createRefFixture();
+    await seed(f, f.reference("project-registry/identity"));
+    const { reference } = await seed(f, f.reference("project-inbox/inbox")), receipt = await seed(f, f.reference("project-inbox/routing-receipt"));
+    const measured = async (): Promise<GitReads> => {
+      const asOf = await f.settle();
+      return gitReads(f.ports, async store => {
+        if (operation === "read") expect(success(await store.read({ reference: receipt.reference, asOf }))).toEqual(receipt);
+        else expect(success(await store.list({ family: "project-inbox", asOf }))).toMatchObject({ status: "complete", missed: false, records: [{ reference }, receipt] });
+      });
+    };
+    await retireUnit(f, "first");
+    const few = await measured();
+    expect(few.objects).toBeGreaterThan(0);
+    for (const suffix of ["second", "third", "fourth", "fifth", "sixth"]) await retireUnit(f, suffix);
+    expect(await measured()).toEqual(few);
+  });
+
   it("refuses an unavailable manifest and admits rebuilding from current state", async () => {
     const f = await createRefFixture();
     const record = await seed(f, f.reference("personal/document"));
