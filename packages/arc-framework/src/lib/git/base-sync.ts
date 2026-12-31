@@ -224,8 +224,9 @@ export async function syncLocalBase(options: SyncLocalBaseOptions): Promise<Base
       await exec("git", addArgs);
       registered = true;
     } catch (error) {
+      // Git creates a missing base before it checks it out, so a failed checkout moves the base too
       outcome = await resolveRef(exec, localRef) !== localOid
-        ? { status: "refused", reason: "base-moved", base: baseBranch }
+        ? { ...updateFailed(baseBranch, error), reason: "base-moved" }
         : updateFailed(baseBranch, error);
     }
 

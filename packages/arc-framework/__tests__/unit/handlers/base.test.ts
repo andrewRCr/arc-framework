@@ -20,6 +20,11 @@ describe("base sync failure text", () => {
       + `${detail}\nResolve that, then remove it with \`git worktree remove --force --force /tmp/base\`.`);
   });
 
+  it("gives the reason a base moved while Git was creating its worktree", () => {
+    expect(baseSyncFailureText({ status: "refused", reason: "base-moved", base: "main", detail })).toBe(
+      `Local base \`main\` moved during synchronization; retry from fresh state.\n${detail}`);
+  });
+
   it("gives the reason an update failed", () => {
     expect(baseSyncFailureText({ status: "refused", reason: "update-failed", base: "main", detail })).toBe(
       `Git refused the fast-forward of \`main\`; inspect the base worktree and retry.\n${detail}`);

@@ -922,7 +922,7 @@ async function rejectCreateNewScaffold(ctx: SpawnWorktreeContext, spawn: {
   } else {
     const rollbackFailure = await rollbackSpawnedWorktree(ctx.io.exec, spawn.worktreePath, spawn.branch);
     if (rollbackFailure !== undefined) {
-      kept = `; the new checkout at ${spawn.worktreePath} could not be cleaned up: ${rollbackFailure}`;
+      kept = `; the new checkout at ${spawn.worktreePath} or its branch could not be removed: ${rollbackFailure}`;
     }
   }
   const message = spawn.offBranch ? describeWorktreePreparationFailure(failure, ["arc", "start", spawn.wuName, "--new"])

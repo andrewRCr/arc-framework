@@ -264,6 +264,7 @@ export function baseSyncFailureText(result: Extract<BaseSyncResult, { status: "r
 }
 
 function refusalMessage(result: Extract<BaseSyncResult, { status: "refused" }>): string {
+  const reported = result.detail === undefined ? "" : `\n${result.detail}`;
   switch (result.reason) {
     case "no-remote":
       return "No `origin` remote is configured.";
@@ -284,10 +285,9 @@ function refusalMessage(result: Extract<BaseSyncResult, { status: "refused" }>):
     case "dirty-base-worktree":
       return `Base worktree at \`${result.worktreePath}\` is dirty; commit or stash its changes first.`;
     case "base-moved":
-      return `Local base \`${result.base}\` moved during synchronization; retry from fresh state.`;
+      return `Local base \`${result.base}\` moved during synchronization; retry from fresh state.${reported}`;
     case "update-failed":
-      return `Git refused the fast-forward of \`${result.base}\`; inspect the base worktree and retry.`
-        + (result.detail === undefined ? "" : `\n${result.detail}`);
+      return `Git refused the fast-forward of \`${result.base}\`; inspect the base worktree and retry.${reported}`;
   }
 }
 

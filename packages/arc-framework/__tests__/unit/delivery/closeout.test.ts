@@ -12,6 +12,7 @@ import {
 } from "../../fixtures/delivery-plan.js";
 import type { DeliveryHostRequestObservation } from "../../../src/lib/delivery/host.js";
 import { deliveryStateFixture } from "../../fixtures/delivery-state.js";
+import { DeliveryExecutionResultSchema } from "../../../src/handlers/delivery-execution.js";
 
 function closeoutFixture(storedWorkUnitId?: string) {
   const plan = storedWorkUnitId === undefined
@@ -258,13 +259,16 @@ describe("delivery closeout", () => {
     const fixture = closeoutFixture();
     const observed = async () => ({ status: "observed" as const, head: "7".repeat(40) });
 
-    await expect(closeoutCompletedDelivery(
+    const result = await closeoutCompletedDelivery(
       { workUnitId: fixture.plan.workUnitId, repository: "owner/repo", remote: "origin" },
       { ...fixture.dependencies, residue: { ...fixture.dependencies.residue,
         observeCandidate: observed, observeGate: observed, deleteCandidate: async () => ({ status: "deleted" as const }),
         removeGate: async () => ({ status: "refused" as const, reason: "remove-failed", detail: "folder is in use" }) } },
-    )).resolves.toMatchObject({ status: "blocked", reason: "reap-gate-remove-refused", detail: "folder is in use",
+    );
+    expect(result).toMatchObject({ status: "blocked", reason: "reap-gate-remove-refused", detail: "folder is in use",
       recommendedActionText: expect.stringContaining("reap-gate-remove-refused (folder is in use). Resolve") });
+    // the command replaces a result its published contract does not accept
+    expect(DeliveryExecutionResultSchema.parse(result)).toEqual(result);
   });
 
   it("names the act that clears a terminal condition instead of directing a blind rerun", async () => {

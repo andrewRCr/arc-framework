@@ -617,7 +617,7 @@ describe("runCreateNew — create-new worktree spawn", () => {
     });
     if (outcome.ok) throw new Error("expected the scaffold to fail");
     expect(outcome.reason).toMatch(/^could not scaffold the design unit: .*permission denied/su);
-    expect(outcome.reason).toContain(`the new checkout at ${checkout} could not be cleaned up: `);
+    expect(outcome.reason).toContain(`the new checkout at ${checkout} or its branch could not be removed: `);
     expect(outcome.reason).toContain("folder is in use");
     await rm(checkout, { recursive: true, force: true });
   });

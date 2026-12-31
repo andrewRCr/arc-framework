@@ -192,7 +192,8 @@ describe("syncLocalBase", () => {
 
     const result = await syncLocalBase({ exec: repo.exec, baseBranch: "main", tempDirectories });
 
-    expect(result).toEqual({ status: "refused", reason: "base-moved", base: "main" });
+    expect(result).toEqual({ status: "refused", reason: "base-moved", base: "main",
+      detail: expect.stringContaining("base became busy") });
     expect(repo.currentBase()).toBe("concurrent");
   });
 
