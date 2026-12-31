@@ -405,21 +405,21 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
         - `planItemEdits` applies a request's edits in the order given, each in the order that those before it leave, and
           makes one write of them. The write is read back against that order.
 
-### `[ ]` **4.3 Remove an item, and find it later — D5.3**
+### `[x]` **4.3 Remove an item, and find it later — D5.3**
 
 - _Goal:_ What leaves the order leaves with a reason that anyone can find, and no removal makes another list's record
   unreadable to an older build.
 
-    - `[ ]` **4.3.a Removing**
+    - `[x]` **4.3.a Removing**
         - `planItemRemovals` takes a request's entries out before its outcomes, so the count an outcome gives covers what
           stays (`entriesMoved`).
 
-    - `[ ]` **4.3.b The names that may not be given**
+    - `[x]` **4.3.b The names that may not be given**
         - `refuseKept` decides from the names alone, before a list is read. A new refusal, `kept-direction`, gives the
           `folded` command for the entry.
         - The test has a stand-in of its own for an older build. The real build's own cases stay with 2.6.c.
 
-    - `[ ]` **4.3.c Finding it**
+    - `[x]` **4.3.c Finding it**
         - The store's search covers the document only for `all`, which `arc entry removals` asks for, so the inbox's
           searches read what they read.
 
