@@ -6,8 +6,8 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 ## Conditions still in force
 
 - **The spec and the task list were checked against `review-orchestration-right-sizing`'s code,** which has landed
-  (`c8cdf18f03`), and on 2026-12-31 against everything `main` took after it, up to `a0045fc2d2` (A21). The build starts
-  once the overlap read's repairs (`eaf24b5e`) have landed and the last full review is done.
+  (`c8cdf18f03`), and on 2026-12-31 against everything `main` took after it, up to `70acd64b96` (A21, A22). The build
+  starts once the overlap read's repairs (`eaf24b5e`) have landed and the last full review is done.
 - **Before the first build task, the Owner is asked once how the build runs,** in the session that will do it: whether
   everything up to verification goes under deferred review, with a commit for each task, and `main` merged in when a
   task needs it and it merges cleanly. The project manager's brief for this unit, § When you start building, holds the
@@ -21,7 +21,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A21
+## The amendments, A1 to A22
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -267,6 +267,27 @@ it stood for.
 - **A ready change request under a draft lock now stops for the person (#1678),** when the command that opens one finds
   it. D2.7 already makes that a break-out, so nothing changed for it.
 
+### A22. How an entry is queued, checked and started
+
+It fits the spec and the list to `shared-inbox-model`, which landed as #1691 (`70acd64b96`) and rewrote how entries are
+queued and started. The decisions stand. Every code name both documents cite was looked up again there. One had gone,
+`rollbackCompanionWrites`, and `prepareErrandAdoption` no longer makes a full start.
+
+- **A start holds its entry to one version and tries again around it.** Where only the records beside the entry
+  changed, it plans the entry's part again, up to three times. Without a rule of its own, a second try could have read
+  another approval than the first. So the start holds the grant to its first read as well.
+- **`--from-offer` does most of what D3.5 asked of a start nobody was asked about.** It refuses once the queue offers
+  another entry or the entry has changed. The build adds the grant to it. It also has to add the resume: run again,
+  today's command is refused with the next entry as the offer, which would leave the first Errand open with no session
+  in it.
+- **The check against the code now comes before every start,** and removing an entry takes the person's word. So an
+  approved queue can pause between two Errands, where an entry turns out to be done already.
+- **A second workflow sets the queue,** `choose-errands`. The offer to approve the queued entries was in `drain-inbox`
+  because that was the only one, so it goes in both.
+- **A queue conflict stays until a request names it.** D2.3 had cited the queue command as clearing any conflict. A
+  grant keeps its own rule, since a new approval replaces both versions of it.
+- **The two saved-state reads are unchanged there** and can be repaired now.
+
 ## What was cut from the first aim
 
 The aim is one durable autonomy level for each work item. These 35 things were in it, or followed from it, and are not
@@ -403,8 +424,8 @@ Work the spec's prerequisites wait for, held outside this unit:
 
 - today's overlap read: `eaf24b5e`, being repaired as the Errand `errand-overlap-coverage`. The last full review and
   the build wait for it;
-- the two saved-state reads: project inbox `f9354e0e`, which waits for `shared-inbox-model`, since that changes the
-  same file. They hold this unit's merge, and any grant outside a test store, and not the review or the build.
+- the two saved-state reads: project inbox `f9354e0e`, which can be repaired now that `shared-inbox-model` has landed.
+  They hold this unit's merge, and any grant outside a test store, and not the review or the build.
 
 One more was listed here and is no prerequisite: a sync that pushes a reopened unit's branch ahead of its read (capture
 `f25f79ad`). It loses the order of a read and never the read, so it can land at any time.
