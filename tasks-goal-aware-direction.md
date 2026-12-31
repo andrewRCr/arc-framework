@@ -547,7 +547,7 @@ own order in one of them.
       keeps back stays in the clone. The question before a move now says so.
     - Every row of 2.6 runs for both documents, and one more has an older build move the state remote.
 
-### `[ ]` **5.3 Show it to its owner — D4.4, D5.4**
+### `[x]` **5.3 Show it to its owner — D4.4, D5.4**
 
 - _Goal:_ A person sees their own order where they work, and it never appears in what they share.
 
