@@ -67,8 +67,9 @@ Report which checks passed for the current change and which broader tiers have n
 
 At each increment boundary, run `arc check increment`, which also runs the related unit tests and local E2E tests as
 feedback. Source-only changes select no E2E test. Before a push, run the E2E files the change edits and the few that
-drive the changed command, once, at the version to push: `npm run test:file -- <repository-relative-e2e-tests>`. Don't
-run every file a search finds, since the pull request runs the whole tier. Reproducing a failure may take more runs.
+drive the changed command, once, at the version to push: `npm run test:file -- <repository-relative-e2e-tests>`. Leave
+out any the increment check already ran at that version. Don't run every file a search finds, since the pull request
+runs the whole tier. Reproducing a failure may take more runs.
 
 `test:changed` never reaches integration tests, and CI runs that whole tier on every pull request that changes code or
 ARC Markdown. Request it locally only when a failure after the push would cost more than the run:
