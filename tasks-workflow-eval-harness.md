@@ -879,7 +879,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
           pass is worth, or says what a handoff can leave out. It says as plainly that nothing yet checks ARC's behavior
           from release to release, or shows whether a planning stage is needed or worth its cost on real work (A1).
 
-    - `[ ]` **5.7.b Take a decision for each part**
+    - `[x]` **5.7.b Take a decision for each part**
         - Nine parts are kept or left as they are. The reviewer's brief for code, the design conversation, the spec, the
           task list and a review in place of a stop are not decidable here, each with the case it waits for.
         - Two leads go to other work: how repairs to plans are made, and the stops for review findings, which seldom
