@@ -515,7 +515,7 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
         - A finished split can't run again, so what it missed is told with `arc direction check` and the names to put in
           by hand.
 
-### `[ ]` **4.10 Two sessions and a landing on one document** — validate exit criterion at segment scope
+### `[x]` **4.10 Two sessions and a landing on one document** — validate exit criterion at segment scope
 
 - _Goal:_ The phase's exit criterion holds with the built CLI, over a state remote and two sessions.
 
