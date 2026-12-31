@@ -41,6 +41,7 @@
         ".arc/user/**/INBOX.USER.md",
         ".arc/user/**/DIRECTION.USER.md",
         ".arc/backlog/INBOX.PROJECT.md",
+        ".arc/backlog/DIRECTION.PROJECT.md",
         ".arc/**/temp-*.md",
         "arc/**"
     ],

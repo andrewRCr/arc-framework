@@ -155,6 +155,7 @@ describe("Markdown authority", () => {
     expect(isMarkdownStylePathExcluded(validateMarkdownPath(".arc/system/rules/DEV-RULES.ARC.md"))).toBe(false);
     expect(isMarkdownStylePathExcluded(validateMarkdownPath(".arc/completed/2026-q3/example.md"))).toBe(true);
     expect(isMarkdownStylePathExcluded(inbox)).toBe(true);
+    expect(isMarkdownStylePathExcluded(validateMarkdownPath(".arc/backlog/DIRECTION.PROJECT.md"))).toBe(true);
     expect(routeMarkdownFormatting(authority.classify(inbox))).toEqual({ action: "format-direct", writes: [inbox] });
 
     expect(validateMarkdownSelectionConfig({

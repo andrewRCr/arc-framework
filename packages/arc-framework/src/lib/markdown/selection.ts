@@ -14,7 +14,10 @@ import { isMarkdownPathExcluded, validateMarkdownPath } from "./authority.js";
 const PERSON = { kind: "identity", identity: SlugSchema.parse("person") } as const;
 /** the names of a person's laid inbox and direction document, which the selection excludes */
 const PERSONAL_INBOX_FILE = basename(resolveArcPath({ kind: "inbox", scope: PERSON })), PERSONAL_DIRECTION_FILE = basename(resolveArcPath({ kind: "direction", scope: PERSON }));
-const PROJECT_INBOX_PATH = resolveArcPath({ kind: "inbox", scope: { kind: "project" } });
+// everyone edits these two by hand, so one person's formatting must not fail the next person's checks
+const PROJECT_LIST_PATHS: readonly string[] = [
+  resolveArcPath({ kind: "inbox", scope: { kind: "project" } }), resolveArcPath({ kind: "direction", scope: { kind: "project" } }),
+];
 
 /** canonical Markdown patterns, which lint entry points pass explicitly */
 export const MARKDOWN_PATH_GLOBS = ["**/*.md"] as const;
@@ -31,7 +34,7 @@ export const MARKDOWN_SELECTION = {
     ".arc/user/**/USER-INBOX.md",
     `.arc/user/**/${PERSONAL_INBOX_FILE}`,
     `.arc/user/**/${PERSONAL_DIRECTION_FILE}`,
-    PROJECT_INBOX_PATH,
+    ...PROJECT_LIST_PATHS,
     ".arc/**/temp-*.md",
     "arc/**",
   ],
@@ -39,7 +42,7 @@ export const MARKDOWN_SELECTION = {
 
 /** whether a canonical Markdown path is excluded from style checks */
 export function isMarkdownStylePathExcluded(path: ManagedPath): boolean {
-  return path === PROJECT_INBOX_PATH || isMarkdownPathExcluded(path);
+  return PROJECT_LIST_PATHS.includes(path) || isMarkdownPathExcluded(path);
 }
 
 interface MarkdownPathStat {

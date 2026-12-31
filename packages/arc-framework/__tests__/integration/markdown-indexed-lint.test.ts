@@ -128,9 +128,10 @@ describe("indexed Markdown certification", () => {
     await expect(runIndexedMarkdownCertification(options())).resolves.toMatchObject({ diagnostics: [] });
   });
 
-  it("excludes the tracked project inbox from indexed style checks while linting a sibling", async () => {
+  it("excludes a tracked project inbox and order of work from indexed style checks while linting a sibling", async () => {
     await stageFixture();
     await write(".arc/backlog/INBOX.PROJECT.md", "inbox trailing \n");
+    await write(".arc/backlog/DIRECTION.PROJECT.md", "order trailing \n");
     const sibling = ".arc/backlog/notes.md";
     await write(sibling, "notes trailing \n");
     await execFileAsync("git", ["add", "--all"], { cwd: root });

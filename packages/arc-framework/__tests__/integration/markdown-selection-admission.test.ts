@@ -20,6 +20,7 @@ const fixtures = [
   [process.platform === "win32" ? ".arc/active/current/deep/[probe].md" : ".arc/active/current/deep/[probe]*.md", "MUL"],
   ["docs/plain.md", "MU"],
   [".arc/backlog/INBOX.PROJECT.md", "L"],
+  [".arc/backlog/DIRECTION.PROJECT.md", "L"],
   [".arc/backlog/notes.md", "MUL"],
   [".arc/active/current/node_modules/probe.md", "L"],
   [".arc/active/current/.venv-test/probe.md", "L"],
