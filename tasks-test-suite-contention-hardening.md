@@ -843,8 +843,8 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendments A18 and A19
 
     - The 17 Windows entries the three runs' `portability:check` summaries show as passed leave
-      `portability-known-failures.json`, the two removal-sweep entries among them; the no-pass suspect `615ef867` holds
-      stays.
+      `portability-known-failures.json`, the two removal-sweep entries among them; the no-pass suspect's entry, which
+      cites `615ef867`, stays.
 
 ### `[x]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
