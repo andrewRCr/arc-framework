@@ -32,6 +32,8 @@ import type {
   BaseMovement,
   IntegrationEvidenceResolver,
   IntegrationEvidenceResolverFactory,
+  OverlapEvidence,
+  OverlapSettler,
   PathTreatmentClassifier,
 } from "./base-drift-types.js";
 import { BaseDriftResultSchema } from "./base-drift-types.js";
@@ -98,6 +100,8 @@ export interface RunBaseDriftOptions {
   resolver?: IntegrationEvidenceResolver;
   resolverFactory?: IntegrationEvidenceResolverFactory;
   classifyReconciliation?: PathTreatmentClassifier;
+  /** runs a check, so only an authoritative reading uses it */
+  settleOverlap?: OverlapSettler;
 }
 
 /** Supplied remote and local prerequisites for read-only base-distance analysis. */
@@ -111,6 +115,8 @@ export interface AnalyzeBaseDistanceSnapshotOptions {
   resolver?: IntegrationEvidenceResolver;
   resolverFactory?: IntegrationEvidenceResolverFactory;
   classifyReconciliation?: PathTreatmentClassifier;
+  /** runs a check, so only an authoritative reading uses it */
+  settleOverlap?: OverlapSettler;
 }
 
 /** Build a session reading that never consulted snapshot evidence. */
@@ -219,6 +225,7 @@ export async function analyzeBaseDistanceSnapshot(
     resolver: options.resolver,
     resolverFactory: options.resolverFactory,
     classifyReconciliation: options.classifyReconciliation ?? (() => "reviewable"),
+    settleOverlap: mode === "authoritative" ? options.settleOverlap : undefined,
   });
   return { ...withoutDriftFailureReason(analysis), remoteEvidence: "exact" };
 }
@@ -308,6 +315,7 @@ async function runAuthoritativeBaseDrift(options: RunBaseDriftOptions): Promise<
       resolver,
       resolverFactory,
       classifyReconciliation,
+      settleOverlap: options.settleOverlap,
     });
     if (analysis.remoteEvidence !== "exact") {
       throw new Error("Authoritative base materialization did not produce exact evidence.");
@@ -329,6 +337,7 @@ interface AnalyzeAvailableBaseOptions {
   resolver?: IntegrationEvidenceResolver;
   resolverFactory?: IntegrationEvidenceResolverFactory;
   classifyReconciliation: PathTreatmentClassifier;
+  settleOverlap: OverlapSettler | undefined;
 }
 
 async function analyzeAvailableBase(options: AnalyzeAvailableBaseOptions): Promise<BaseDriftResult> {
@@ -341,6 +350,7 @@ async function analyzeAvailableBase(options: AnalyzeAvailableBaseOptions): Promi
     resolver,
     resolverFactory,
     classifyReconciliation,
+    settleOverlap,
   } = options;
   const { ahead, behind, state } = await countAheadBehindRef(exec, headOid, baseOid);
 
@@ -382,7 +392,7 @@ async function analyzeAvailableBase(options: AnalyzeAvailableBaseOptions): Promi
       ahead,
       behind,
       classify: classifyReconciliation,
-    }),
+    }).then((shared) => settleSharedPaths(shared, { baseOid, headOid, settleOverlap })),
   ]);
   const movement = classifyBaseMovement(overlap);
   return {
@@ -399,6 +409,22 @@ async function analyzeAvailableBase(options: AnalyzeAvailableBaseOptions): Promi
     overlap,
     register: composeBaseDriftRegister(baseBranch, behind, integrationEvidence, overlap, movement),
   };
+}
+
+/** drop the shared files a check vouches for, or say why they still count */
+async function settleSharedPaths(overlap: OverlapEvidence, options: Pick<AnalyzeAvailableBaseOptions,
+  "baseOid" | "headOid" | "settleOverlap">): Promise<OverlapEvidence> {
+  const { baseOid, headOid, settleOverlap } = options;
+  if (settleOverlap === undefined || overlap.status !== "available" || overlap.substantivePaths.length === 0) return overlap;
+  const settlement = await settleOverlap({ baseOid, headOid, paths: overlap.substantivePaths });
+  switch (settlement.status) {
+    case "settled":
+      return { ...overlap, substantivePaths: [], settledPaths: settlement.settled };
+    case "unsettled":
+      return { ...overlap, unsettledDetail: settlement.detail };
+    case "not-covered":
+      return overlap;
+  }
 }
 
 function classifyBaseMovement(overlap: NonNullable<BaseDriftResult["overlap"]>): BaseMovement {
