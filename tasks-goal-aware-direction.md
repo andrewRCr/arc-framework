@@ -354,11 +354,13 @@ shows every entry with its state, label and flags, and a session started on a na
 
 - _Goal:_ Keeping and showing the order costs the same with a thousand finished units as with ten.
 
-    - A test counts this design's own reads at a command's start, in a save, in a sync, in a checkout's refresh after a
-      change, in `arc status --project` and in both kinds of session start. It finds the same number with 10 and with
-      1,000 shipped units.
-    - `store-cli-counts.e2e.test.ts` runs with a direction document in its fixture. If a row has to move, both counts
-      and the reason go to the maintainer before it does.
+    - `direction-read-counts.test.ts` runs seven commands in projects of both sizes, each with no order, with a settled
+      one and with one that has two conflicts open. It holds what the order adds to each command's queries of the store,
+      and every query of the project without one, to the same number at both sizes.
+    - A save's reads of the document are held to those of the inbox saved beside it, since that number is the store's own
+      way of saving any list.
+    - Each open conflict adds a read to every command that shows or lays the order, two to a save, and each named unit that
+      is being built adds one to the project view. What a project's history adds is nothing.
 
 ### `[ ]` **3.9 An order from its file to a session's start** — validate exit criterion at segment scope
 
