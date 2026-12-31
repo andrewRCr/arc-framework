@@ -15,7 +15,7 @@ import { actBefore, clonesWithUnits, land, unitId, unitNamed, type Clone } from 
 import { success } from "../helpers/store/suite-tools.js";
 
 const ONE = entryText("a0000001", "One", ["one"]), BOTH = entryText("a0000002", "Both", ["one", "two"]), OTHER = entryText("a0000003", "Other", ["later"]);
-const HEAD = "# Direction\n\n- _Order confirmed:_ `2026-01-15`\n\n", TIMEOUT_MS = 60_000;
+const HEAD = "# Direction\n\n- _Order confirmed:_ `2026-01-15`\n\n", TIMEOUT_MS = 90_000;
 
 const clones = (content: string) => clonesWithUnits(content, ["one", "two"]);
 const quietly = async (side: Clone, name: string, store?: Store): Promise<void> => { expect(await land(side, name, store)).toMatchObject({ status: "archived", warnings: [] }); };

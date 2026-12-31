@@ -61,7 +61,8 @@ async function meet(h: Clones, ours: (content: string) => string, theirs: (conte
   for (const checkout of [h.cloneA, h.cloneB, h.cloneA]) await sync(checkout);
 }
 
-describe("two clones", () => {
+// each case makes two clones and syncs them five times or more, which takes over half a minute on Windows
+describe("two clones", { timeout: 120_000 }, () => {
   it("both hold and show a document that one of them wrote, once each has synced", async () => {
     await expectAlike(await kept(), DOCUMENT);
   });
@@ -167,4 +168,4 @@ it("goes along when the project's state moves to another remote, and is kept the
   expect(after).not.toBe(before);
   // the old remote gets nothing more of it
   expect(await at(h.origin)).not.toBe(after);
-}, 60_000);
+}, 120_000);

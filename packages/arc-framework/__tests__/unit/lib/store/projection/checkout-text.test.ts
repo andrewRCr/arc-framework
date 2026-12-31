@@ -24,7 +24,8 @@ function settled({ content, length }: { content: string; length: number }, side:
 }
 
 describe("a clash in a document of outcomes and entries", () => {
-  it("is drawn with both versions, whichever documents meet", () => {
+  // nine thousand merges take longer than the default limit on a slow machine
+  it("is drawn with both versions, whichever documents meet", { timeout: 30_000 }, () => {
     let clashes = 0, around = 0;
     for (let seed = 1; seed <= 3000; seed++) {
       const { base, current, incoming } = randomCase(seed), merged = input(base, current, incoming), { content, clash } = mergeCheckoutText(merged, DIRECTION_CONFIG);

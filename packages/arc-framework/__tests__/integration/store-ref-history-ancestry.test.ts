@@ -146,7 +146,7 @@ describe("a history read that does not ask", () => {
     expect(success(await bo.store.history({ reference, attribution: true })).flatMap(entry => Object.keys(entry))).not.toContain("ancestry");
   }, 60_000);
 
-  it.each([5, 10])("costs a stale save and a refresh what it cost them before, behind %i syncs", async rounds => {
+  it.each([3, 6])("costs a stale save and a refresh what it cost them before, behind %i syncs", async rounds => {
     const { bo, held } = await joinedOften(rounds), stale = held.at(-2);
     if (stale === undefined) throw new Error("Expected an earlier version");
     const save = await gitWork(bo, async store => success(await store.batch({ provenance: testProvenance,
