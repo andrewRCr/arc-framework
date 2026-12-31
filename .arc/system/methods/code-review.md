@@ -134,14 +134,14 @@ from the report that raised it, and nothing of your own about them: no summary, 
 fix. Where you no longer have that report, hand over nothing in its place; the instructions give each location.
 
 An evaluator in a separate session starts in the returned review root. It returns its status, result, findings, run
-identity, and disclosure to the caller, which submits them to `arc review local attest -` from its own checkout,
-whatever the outcome. Runtime-owned bindings come from the immutable operation. Each finding refers to the
-report that explains it by its run's `reviewRunId`, not by a path, and its `findingId` ends in the number its reviewer
-gave it, as `pass-2-F4`, which labels it in the findings report. Keep each returned report outside the review root,
-where that `reviewRunId` finds it, for as long as its findings are unanswered, and leave no copy in the root. Resume
+identity, disclosure, and the `targetId` its instructions name to the caller, which submits them unchanged to
+`arc review local attest -` from its own checkout, whatever the outcome. Other runtime-owned bindings come from the
+immutable operation. Each finding names the report that explains it by `reviewRunId`, not a path, and its `findingId`
+ends in its reviewer's number, as `pass-2-F4`, which labels it in the findings report. Until its findings are answered,
+keep each returned report outside the review root, where that `reviewRunId` finds it, with no copy in the root. Resume
 with `arc review local resume -` and reduce with `arc review reduce -`, preserving the caller's exact target and
 admitted source/scope. A chunked action first follows the [chunk gate][chunk-gate]. A command error carries no
-dispatchable state unless it supplies a remedy: render `remedy.text` and continue only through `remedy.argv` with any
+dispatchable state without a remedy: render `remedy.text` and continue only through `remedy.argv` with any
 `remedy.stdin` unchanged.
 
 Read each returned disclosure. Attest records a result whose disclosure shows an independent run, or a separation

@@ -1,12 +1,14 @@
 /** exact merged-tail finalization for ordinary v3 Errands */
 
 import { caughtErrorMessage as message } from "../errors.js";
+import type { EntryRefusal } from "../inbox/left-entry.js";
 import type { LocusChangeRequestV1 } from "../locus/schema/index.js";
 import { projectLocusIdentity, type TransientIdentityRecord } from "./identity-record.js";
 import type { OrdinaryErrandRecord } from "./identity-transitions.js";
 import type { ChangeRequestLifecycleEvidence } from "./change-request-lifecycle.js";
 import type { ErrandErrorCode, ErrandRefusalReason } from "./result-common.js";
 import {
+  createTerminalEntryRefusal,
   createTerminalOperationOutcome,
   type TerminalOperationOutcome,
 } from "./terminal-result.js";
@@ -105,6 +107,7 @@ export type CloseLocusSettlementResult =
  */
 export type CloseOccupancyResult =
   | { kind: "clear"; settle(): Promise<CloseLocusSettlementResult> }
+  | { kind: "refused"; entryRefusal: EntryRefusal }
   | { kind: "refused"; reason: ErrandRefusalReason; message: string }
   | { kind: "error"; message: string };
 
@@ -197,7 +200,8 @@ export async function closeOrdinaryErrand(
   } catch (error) {
     return failure("locus.errand-close.occupancy", message(error));
   }
-  if (occupancy.kind === "refused") return refusal(occupancy.reason, occupancy.message);
+  if (occupancy.kind === "refused") return "entryRefusal" in occupancy
+    ? createTerminalEntryRefusal("errand-close", occupancy.entryRefusal) : refusal(occupancy.reason, occupancy.message);
   if (occupancy.kind === "error") return failure("locus.errand-close.occupancy", occupancy.message);
 
   let settlement: CloseLocusSettlementResult;

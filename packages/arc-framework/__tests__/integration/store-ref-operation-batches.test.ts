@@ -2,6 +2,7 @@
 import { expect, it, vi } from "vitest";
 import { createReferenceFixture } from "../helpers/store/reference-fixture.js";
 import { seed } from "../helpers/store/suite-tools.js";
+import { removalRecord, removeEntries, seedList } from "../helpers/store/removal-writes.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import { runStoreRemote } from "../../src/lib/store/create.js";
@@ -81,6 +82,42 @@ for (const [operation, absent] of operations) {
     expect(await config()).toBe(2);
   }));
 }
+
+it("resets before the read of open work and refreshes after it", async () => withCommandScope(async scope => {
+  const fixture = createReferenceFixture();
+  const { reference } = await seed(fixture, fixture.reference("work-item/meta"));
+  const reset = vi.spyOn(scope.batchReader, "reset");
+  const readConfig = vi.fn<() => Promise<number>>().mockResolvedValueOnce(1).mockResolvedValue(2);
+  const key = {}, config = () => scope.remember(key, "config", readConfig);
+  expect(await config()).toBe(1);
+  expect(await scope.wrapStore(fixture.store).openWork?.()).toMatchObject({ status: "ok", result: { items: [{ reference }], unread: [] } });
+  expect(reset).toHaveBeenCalledTimes(1);
+  expect(await config()).toBe(2);
+}));
+
+it("resets before the search for removals and refreshes after it", async () => withCommandScope(async scope => {
+  const fixture = createReferenceFixture(), list = await seedList(fixture, "project-inbox/inbox", ["12345678"]);
+  const removal = removalRecord(list.reference, "12345678");
+  await removeEntries(fixture, list, [removal]);
+  const reset = vi.spyOn(scope.batchReader, "reset");
+  const readConfig = vi.fn<() => Promise<number>>().mockResolvedValueOnce(1).mockResolvedValue(2);
+  const key = {}, config = () => scope.remember(key, "config", readConfig);
+  expect(await config()).toBe(1);
+  expect(await scope.wrapStore(fixture.store).pastRemovals?.({ lists: "all", ids: ["12345678"] })).toMatchObject({ status: "ok", result: { removals: [{ removal }] } });
+  expect(reset).toHaveBeenCalledTimes(1);
+  expect(await config()).toBe(2);
+}));
+
+it("resets before the search for a past version and refreshes after it", async () => withCommandScope(async scope => {
+  const fixture = createReferenceFixture(), { reference, content } = await seedList(fixture, "project-inbox/inbox", ["12345678"]);
+  const reset = vi.spyOn(scope.batchReader, "reset");
+  const readConfig = vi.fn<() => Promise<number>>().mockResolvedValueOnce(1).mockResolvedValue(2);
+  const key = {}, config = () => scope.remember(key, "config", readConfig);
+  expect(await config()).toBe(1);
+  expect(await scope.wrapStore(fixture.store).pastVersion?.({ reference, savedBy: new Date() })).toMatchObject({ status: "ok", result: { state: "saved", version: { content } } });
+  expect(reset).toHaveBeenCalledTimes(1);
+  expect(await config()).toBe(2);
+}));
 
 it("answers empty batches without yielding readers, calling the store, or refreshing configuration", async () => withCommandScope(async (scope, commandStore) => {
   const reset = vi.spyOn(scope.batchReader, "reset");

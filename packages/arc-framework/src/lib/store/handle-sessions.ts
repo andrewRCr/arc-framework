@@ -55,6 +55,18 @@ export function createCommandStore(live: Store, openSession?: OpenSession): Stor
       history: input => sessions.read(store => store.history(input)),
       changes: input => sessions.read(store => store.changes(input)),
       lookup: input => sessions.read(store => store.lookup(input)),
+      ...live.openWork && { openWork: () => sessions.read(store => {
+        if (!store.openWork) throw new Error("The command's read session does not implement openWork");
+        return store.openWork();
+      }) },
+      ...live.pastRemovals && { pastRemovals: input => sessions.read(store => {
+        if (!store.pastRemovals) throw new Error("The command's read session does not implement pastRemovals");
+        return store.pastRemovals(input);
+      }) },
+      ...live.pastVersion && { pastVersion: input => sessions.read(store => {
+        if (!store.pastVersion) throw new Error("The command's read session does not implement pastVersion");
+        return store.pastVersion(input);
+      }) },
       write: input => sessions.storeChange(() => live.write(input)),
       batch: input => sessions.storeChange(() => live.batch(input)),
       pull: input => sessions.storeChange(() => live.pull(input), { maintains: true,

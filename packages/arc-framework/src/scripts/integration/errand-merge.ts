@@ -6,6 +6,7 @@ import { describeCheckpointReconciliation } from "./checkpoint-reconciliation-de
 import { SlugSchema } from "../../lib/kernel/schema/slug.js";
 import { CanonicalDigestSchema } from "../../lib/kernel/schema/vocabulary.js";
 import { LocusTokenSchema } from "../../lib/locus/schema/index.js";
+import { FinishedQueueEntriesSchema } from "../../lib/errand/terminal-result.js";
 import { CommitShaSchema } from "../../lib/store/links.js";
 import {
   RequiredCheckSchema,
@@ -115,7 +116,8 @@ const hostEvidenceWhereRead = HostEvidenceSchema.partial().shape;
 
 /** the merged generation's close, run by the merge for exactly the generation it landed */
 const ErrandCloseStateSchema = z.discriminatedUnion("state", [
-  z.strictObject({ state: z.literal("closed"), outcome: z.enum(["applied", "idempotent"]), notice: DetailSchema.optional() }),
+  z.strictObject({ state: z.literal("closed"), outcome: z.enum(["applied", "idempotent"]), notice: DetailSchema.optional(),
+    finished: FinishedQueueEntriesSchema.optional() }),
   z.strictObject({ state: z.literal("not-run"), detail: DetailSchema, remedy: SpineRemedySchema }),
   z.strictObject({ state: z.literal("blocked"), detail: DetailSchema, remedy: SpineRemedySchema }),
 ]);
@@ -278,7 +280,7 @@ export interface ErrandMergeDependencies {
    * the caller closes apart
    */
   closeGeneration?(identity: ErrandMergeRequest["identity"], landed: ConfirmedErrandLanding): Promise<
-    { outcome: "applied" | "idempotent"; notice?: string } | { outcome: "refused" | "error" | "confirmation-required"; detail: string }>;
+    { outcome: "applied" | "idempotent"; notice?: string; finished?: z.infer<typeof FinishedQueueEntriesSchema> } | { outcome: "refused" | "error" | "confirmation-required"; detail: string }>;
   /** whether the approved generation has no live Errand left to close */
   readGenerationClosed?(identity: ErrandMergeRequest["identity"]): Promise<boolean>;
   mergePinned(

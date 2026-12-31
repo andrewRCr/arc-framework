@@ -384,6 +384,14 @@ describe("Errand merge operation", () => {
     expect(state.mergeCalls).toBe(0);
   });
 
+  it("carries the queued entries that the close finished", async () => {
+    const { value } = dependencies(), finished = [{ inbox: "project" as const, id: "12345678" }];
+    value.closeGeneration = async () => ({ outcome: "applied", finished });
+    const result = await mergeErrand(request, value);
+    expect(result).toMatchObject({ state: "merged", nextAction: "complete" });
+    expect(result.state === "merged" ? result.close : undefined).toEqual({ state: "closed", outcome: "applied", finished });
+  });
+
   it("closes the exact merged generation on the merge's own answer, and closes it again idempotently on a replay", async () => {
     const { value, state } = dependencies();
     const closed: unknown[] = [];

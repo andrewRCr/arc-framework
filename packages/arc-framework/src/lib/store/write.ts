@@ -89,6 +89,8 @@ export type BatchInput = z.infer<typeof BatchInputSchema>;
 export const WriteResultSchema = z.strictObject({
   reference: RecordReferenceSchema,
   version: RecordVersionSchema.optional(),
+  /** the stored content's size in UTF-8 bytes, after any merge; absent for a removal, and from a backend that keeps state in checkout files */
+  bytes: z.number().int().nonnegative().optional(),
   conflicts: z.array(RecordReferenceSchema),
 });
 /** One applied write's exact mutation basis and newly created conflicts. */

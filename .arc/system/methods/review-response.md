@@ -56,9 +56,10 @@ verification. A design unit without one and an Errand carry no verification scop
 what the fix's content needs. Past-tense finding actions are settlement evidence, not approval state. The planner does
 not choose a provider, compose a provider command, or infer authority from host state.
 
-Another complete pass that the approval takes past the ceiling is held for the change on a design unit without a delivery
-plan and on an Errand. Later steps and sessions read it from the store, so nothing is carried, and only its conclusion or
-a stop that names it ends it. The next two paragraphs are for a delivery plan.
+Another complete pass that the approval takes, within the ceiling or past it, is held for the change on a design unit
+without a delivery plan and on an Errand. The step printed after the fixes is then that pass, in place of a read of the
+fixes. Later steps and sessions read it from the store, so nothing is carried, and only its conclusion or a stop that
+names it ends it. The next two paragraphs are for a delivery plan.
 
 When the response captures a conditional next pass, its envelope returns `conditionalPassAuthorizationId` and the same
 identity inside `payload.policyRequest.ceilingOverride`. Retain that policy request unchanged through response

@@ -44,6 +44,8 @@ export interface ProjectionTimingCounts {
   backlog: number;
   active: number;
   archived: number;
+  /** archived units in the baseline when lifecycle counts are specified */
+  baselineArchived?: number;
   quarters: number;
   archiveExtra: number;
   lifecycle?: { renamedBacklog: number; small: EndedCounts; large: EndedCounts };
@@ -98,7 +100,7 @@ function coordinates(counts: ProjectionTimingCounts, large: boolean): Projection
   const ended = large ? lifecycle?.large : lifecycle?.small;
   const roles = [
     ["backlog", counts.backlog, lifecycle?.renamedBacklog ?? 0], ["active", counts.active, 0],
-    ["archive", large || !lifecycle ? counts.archived : 0, 0],
+    ["archive", large || !lifecycle ? counts.archived : counts.baselineArchived ?? 0, 0],
     ["abandoned", ended?.abandoned ?? 0, ended?.renamedAbandoned ?? 0],
     ["decomposed", ended?.decomposed ?? 0, ended?.renamedDecomposed ?? 0],
   ] as const;

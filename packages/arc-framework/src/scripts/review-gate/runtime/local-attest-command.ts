@@ -160,6 +160,22 @@ function sameReceipt(recorded: ReviewReceiptV2, composed: ReturnType<typeof comp
   return composed.recordable && canonicalize(recorded) === canonicalize(composed.receipt);
 }
 
+/**
+ * require a new result to name the target its reviewer was given, from a run not recorded for another review: one of the
+ * same work item in ARC's store, or any in the repository's own ledger
+ */
+function assertResultOfReview(request: AttestRequest, state: LocalReviewState, recorded: readonly ReviewReceiptV2[]): void {
+  const { targetId, reviewRunId } = request.result;
+  if (targetId === undefined) throw new LocalAttestCommandError("invalid-input",
+    "The result does not name the target its reviewer was given. Ask the reviewer for the targetId its instructions name, and attest "
+    + "the result again with it. If they name none, run arc review local prepare again with the same request, leaving out launch and "
+    + "retryOfLaunchId, and give the reviewer the instructions it returns.");
+  if (recorded.some(receipt => receipt.reviewRunId === reviewRunId && receipt.requestId !== state.requestId)) {
+    throw new LocalAttestCommandError("invalid-input", `Review run ${reviewRunId} is already recorded for another review. `
+      + "Attest the result of a run made for this one, with a reviewRunId of its own.");
+  }
+}
+
 const STOP_NEXT_ACTIONS = {
   "disclosure-missing": "complete-disclosure", "author-run": "rerun-review", "separation-failure": "accept-or-rerun",
 } as const;
@@ -364,7 +380,7 @@ async function attestLocalReviewFromWorkingState(
       },
     });
   }
-  const ledger = await readLocalReviewReceipts(dependencies, state.targetId);
+  const ledger = await readLocalReviewReceipts(dependencies);
   const terminalReceipts = ledger.receipts.filter((receipt) => receipt.requestId === state.requestId);
   if (terminalReceipts.length > 1) {
     throw new LocalAttestCommandError("corrupt-state", "local review operation has multiple terminal receipts");
@@ -473,6 +489,7 @@ async function attestLocalReviewFromWorkingState(
       },
     });
   }
+  assertResultOfReview(request, state, ledger.receipts);
   // The persisted target is the operation's exact-head record, so a member's selector
   // is read back from it rather than stored twice. Supplying it unconditionally would
   // authenticate an ordinary work unit's control head — itself delivery-bound once the

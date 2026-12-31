@@ -65,7 +65,7 @@ export async function readAcceptedStopStatus(input: Parameters<typeof projectAcc
 stopComparison: Awaited<ReturnType<typeof readAcceptedStopComparison>>, route: "singleton" | "errand") {
   const accepted = await projectAcceptedStopStatus(input, stopComparison);
   if (accepted?.state !== "settled") return accepted;
-  const closure = await readStatusClosure({ ...input, stopComparison, ownerAccepted: true, hasPullRequest: true });
+  const closure = await readStatusClosure({ ...input, stopComparison, ownerAccepted: true, hasPullRequest: true, dropsEarlierReads: route === "errand" });
   return projectStatusClosure(closure.blockers[0], accepted, route);
 }
 
@@ -341,10 +341,10 @@ export function projectStatusClosure(blocker: ReviewClosure["blockers"][number] 
     if (laterRead?.kind === "hosted") return { ...reading, laterRead,
       detail: "The current checkout head must be published on the pull request first. " + reading.detail };
   }
-  if ("acceptedStop" in risk) return reading;
-  if (route === "singleton") return { state, detail, scope: "singleton", closureBlocker: blocker };
   const open = OpenCodeLookSchema.safeParse(blocker);
-  return route === "errand" && open.success ? { state, detail, scope: "errand", openLook: open.data } : { state, detail };
+  if (route === "errand" && open.success) return { ...reading, scope: "errand", openLook: open.data };
+  if ("acceptedStop" in risk) return reading;
+  return route === "singleton" ? { state, detail, scope: "singleton", closureBlocker: blocker } : { state, detail };
 }
 
 async function readSingletonClosureIntervention(input: Parameters<typeof readHeadBoundSingletonStatus>[0],

@@ -54,11 +54,10 @@ reviewed spec routed directly here by decomposition, `scaffoldMember` sets the s
 Run this first, before the dependency check above and the depth read, so an entry routed into the design unit after spec
 work began is settled before the plan builds on the spec; one routed in later waits for activation's pass, or for
 verification's when the design unit is already `Active`. List captures still naming the unit with
-`arc inbox personal --target {name} --json`, held or not, and its inbound list with `arc inbox <list> --json`, where
-`<list>` is `{name}`, or the design unit's UID when `{name}` is `personal` or `project`; `--target` always takes
-`{name}`. A `refused` listing stops here until its remedy is applied. If the inbound list's pending count is nonzero or
-the personal listing is `named`, run [route-discovered-work][route-discovered-work] at this owner's-pass entry-check
-fire-point:
+`arc inbox personal --target {name} --json`, and its inbound list with `arc inbox <list> --json`, where `<list>` is
+`{name}`, or the design unit's UID when `{name}` is `personal` or `project`; `--target` always takes `{name}`. A
+`refused` listing stops here until its remedy is applied. If the inbound list's pending count is nonzero or the personal
+listing is `named`, run [route-discovered-work][route-discovered-work] at this owner's-pass entry-check fire-point:
 
 ```yaml
 route-discovered-work:

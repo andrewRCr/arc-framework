@@ -2,12 +2,13 @@
 import { SlugSchema } from "../kernel/index.js";
 import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY, parseEntryList, type MalformedListEntry, type ParsedEntryList } from "../store/kinds/entry-list.js";
 import { maskComments } from "../store/concurrency/entries.js";
+import type { StoreRecord } from "../store/read.js";
 import { listInboxEntriesNamingTarget } from "../user-sync/inbox-target.js";
-import { targetNamedByLine } from "../store/kinds/entry-fields.js";
+import { readNamedTargets } from "../store/kinds/entry-fields.js";
 import { resolveEntryList, failure, type ResolvedEntryList } from "./lists.js";
 import { markSurvivors } from "./survivors.js";
 import { inboundPendingFigures, setAsidePending } from "./pending.js";
-import type { InboxContext, InboxResult, InboxRow, InboxRefusal, InboxOutcome } from "./types.js";
+import type { InboxContext, InboxResult, InboxRow, InboxRefusal, InboxOutcome, RefusedInboxResult } from "./types.js";
 import { inboxListStep } from "../store/pre-flip-steps.js";
 
 /** list a semantic inbox or work item's entry list
@@ -16,8 +17,8 @@ import { inboxListStep } from "../store/pre-flip-steps.js";
  * @returns versioned rows or a repairable refusal
  */
 export async function listInbox(input: { list: string; target?: string }, context: InboxContext): Promise<InboxResult> {
-  if (!context.store.capabilities.stateOffBranch) return refuseInboxListing(input.list, failure("unsupported", "arc inbox requires stateOffBranch capability.", inboxListStep(input.list, input.target)).refusal);
-  if (!SlugSchema.safeParse(context.identity).success) return refuseInboxListing(input.list, failure("identity-missing", "A valid ARC identity is required to read inbox receipts.", "Configure your ARC identity, then retry.").refusal);
+  const unreadable = findListingObstacle(input, context);
+  if (unreadable !== null) return refuseInboxListing(input.list, unreadable);
   if (input.target !== undefined && !SlugSchema.safeParse(input.target).success) return refuseInboxListing(input.list,
     failure("invalid-input", "The target must be a design-unit slug.",
       "Use arc inbox personal --target <slug>.").refusal);
@@ -40,6 +41,20 @@ export async function listInbox(input: { list: string; target?: string }, contex
   };
 }
 
+/** look for what keeps every inbox from being listed, before anything is read
+ * @param input - list selector and optional personal capture target
+ * @param context - store and identity binding
+ * @returns why no inbox can be listed here, or null
+ */
+export function findListingObstacle(input: { list: string; target?: string }, { store, identity }: Pick<InboxContext, "store" | "identity">): InboxRefusal | null {
+  if (!store.capabilities.stateOffBranch) return failure("unsupported", "arc inbox requires stateOffBranch capability.", inboxListStep(input.list, input.target)).refusal;
+  if (!SlugSchema.safeParse(identity).success) return failure("identity-missing", "A valid ARC identity is required to read inbox receipts.", "Configure your ARC identity, then retry.").refusal;
+  return null;
+}
+
+/** the rows of each saved list already parsed, so that a request parses it once however many of its entries it names */
+const rowsRead = new WeakMap<StoreRecord, InboxOutcome<InboxRow[]>>();
+
 /** parse an already resolved list, retaining its record mutation basis on every row
  * @param list - record and declared grammar
  * @param malformed - when given, receives the entries the grammar refuses, which are left out of the rows, in place of a
@@ -48,6 +63,13 @@ export async function listInbox(input: { list: string; target?: string }, contex
  */
 export function rowsInList(list: ResolvedEntryList, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
   if (list.saved === null) return { status: "ok", result: [] };
+  if (malformed !== undefined) return parseRows({ ...list, saved: list.saved }, malformed);
+  const rows = rowsRead.get(list.saved) ?? parseRows({ ...list, saved: list.saved });
+  rowsRead.set(list.saved, rows);
+  return rows;
+}
+
+function parseRows(list: ResolvedEntryList & { saved: StoreRecord }, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
   const parsed = parseEntryList(list.saved.content, list.kind);
   let document: ParsedEntryList;
   if (parsed.success) document = parsed.data;
@@ -78,10 +100,11 @@ function filterTarget(rows: InboxRow[], list: ResolvedEntryList, target: string 
   if (target === undefined) return { status: "ok", result: rows };
   const listing = listInboxEntriesNamingTarget(list.saved?.content ?? "", target);
   if (listing.diagnostics.length > 0) return failure("record-malformed", listing.diagnostics.join(" "), "Repair every unreadable capture or stray target line, then retry arc inbox personal --target <slug>.");
-  return { status: "ok", result: rows.filter((row) => maskComments(row.raw).split("\n").some((line) => targetNamedByLine(line) === target)) };
+  return { status: "ok", result: rows.filter((row) => readNamedTargets(maskComments(row.raw)).some(({ name }) => name === target)) };
 }
 
-function namedMalformedEntry(entry: MalformedListEntry): { id?: string; section: string; title: string; reason: string } {
+/** name an entry that its list's grammar refuses, as a listing does beside its rows */
+export function namedMalformedEntry(entry: MalformedListEntry): { id?: string; section: string; title: string; reason: string } {
   return { ...(entry.id === undefined ? {} : { id: entry.id }), section: entry.section, title: entry.title, reason: entry.reason };
 }
 
@@ -94,7 +117,7 @@ function inboundFigures(list: ResolvedEntryList, rows: InboxRow[], malformed: re
 }
 
 /** render a refused listing with its original store evidence when available */
-export function refuseInboxListing(list: string, refusal: InboxRefusal): InboxResult {
+export function refuseInboxListing(list: string, refusal: InboxRefusal): RefusedInboxResult {
   return { schemaVersion: 1, mode: "inbox", state: "refused", list, code: refusal.code, reason: refusal.condition, remedy: refusal.remedy,
     ...(refusal.provenance === undefined ? {} : { provenance: refusal.provenance }) };
 }
