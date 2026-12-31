@@ -807,7 +807,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           among them at 39.8 s under its 196,561 ms limit, and `local-vitest-entry`'s staging case 65 s, against 242 and
           162 s.
 
-### `[ ]` **5.R8 Read 5.6's dispatches and move the writers' limit — § 1.8, § 6, § 10 (A17)**
+### `[x]` **5.R8 Read 5.6's dispatches and move the writers' limit — § 1.8, § 6, § 10 (A17)**
 
 - _Goal:_ The derivation reads 5.6's two dispatches and writes the raises their passing samples need, the
   `store-ref-processes` writers take an evidenced move, and the known-failures list holds neither an entry for a no-pass
@@ -824,7 +824,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           both named so the table can pair them, and the table's reviewed inputs record the pair, which
           `time-limit-source-index.test.ts` resolves; the helper's default stays.
 
-    - `[ ]` **5.R8.b Derive over 5.6's dispatches**
+    - `[x]` **5.R8.b Derive over 5.6's dispatches**
         - The derivation wrote at `6eaace1530` over the nights `52719776381` to `51927156129`, the runs 5.5.b named and
           both 5.6 dispatches, `52811966120` locating: 21 declarations in 20 test files and the table, the factors
           unchanged. It listed the rows of the four files 5.R7.a and 5.R8.a changed instead of editing them (§ 8.5).
