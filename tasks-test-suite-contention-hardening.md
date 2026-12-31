@@ -835,7 +835,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           Amendments A15 to A17). The six captures of cases it no longer flags, the four whose entries came off and
           `init.e2e`'s and `store-errand-inbox.e2e`'s, each say why.
 
-### `[ ]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
+### `[x]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
 - _Goal:_ The derived limits hold on a whole-suite run: on Windows and macOS no case ends at a time limit beyond the
   listed suspected hangs.
