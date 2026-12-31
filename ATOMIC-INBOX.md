@@ -5255,3 +5255,21 @@ When the Owner declines any read of a small fix made after publication, ARC stil
   change to the workflow's text also touches `manifest.json`, and `host-policy-evidence` changes the same workflow.
 - _Until then:_ ask for the short criteria read in the same question as the fix.
 - _Captured during:_ `shared-inbox-model`'s integration (#1691).
+
+### `[ ]` **Wrap the opening sentence that `--opening` writes**
+
+- _Kind:_ `Fix`
+- _Area:_ `Errands and inbox`
+- _Created:_ `2026-12-31`
+- _Captured by:_ `andrew`
+- _Reviewed:_ `2026-12-31`
+- _Id:_ `c796866b`
+
+A person who gives an entry a long opening sentence gets it stored as one line, however long it is.
+
+- _Observation:_ `--opening` on `arc entry edit` and `arc route` writes the sentence unwrapped. Both inboxes are exempt
+  from the Markdown style checks, but a design unit's inbound list is not, so a sentence over 120 characters there fails
+  the line-length check on a line that ARC wrote.
+- _Approach:_ wrap the sentence at 120 columns where it is written. `22c1f455` covers entries that arrive with long lines
+  of their own.
+- _Captured during:_ `shared-inbox-model`, landing.
