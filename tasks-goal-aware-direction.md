@@ -526,22 +526,15 @@ own order in one of them.
   theirs.
 
     - `[ ]` **5.1.a Take in the publishing change first**
-        - Merge `main`, unless this branch already holds #1684, and hold § D3.4 against what it does before writing any
-          code. If they differ, the spec is corrected first.
+        - The merge of `shared-inbox-model` (`40c3889e3b`) brought #1684 in. § D3.4 matches it, but for what it says of
+          a clone that follows a move.
 
     - `[ ]` **5.1.b The second kind**
-        - `user-vector/direction` and its conflict record take the ref `refs/arc/user/<id>/direction`, outside the state
-          token, and are registered as 2.1.a registers the project's. The test of 2.1.b over every registered family
-          now covers it.
-        - `readProjectionEditRights` gives it to its owner alone. It gets a layout address at
-          `.arc/user/<identity>/DIRECTION.USER.md`. The Markdown checks leave it out, as they do that person's other
-          files (`isMarkdownPathExcluded`).
-        - Every check that limits or refuses `personal` or `claims` records by name asks the family's `scope` in
-          `FAMILY_REGISTRY` instead, so it covers this one. A test opens one of its conflicts by token with no identity
-          set, is told to set one, does so and reads the conflict.
-        - The checkout's own record of what it holds takes the second tip, and a save or a refresh of one document
-          leaves the other alone.
-        - The template's title and note are those of § D1.2.
+        - `user-vector/direction` shares `DIRECTION_CONFIG` with the project's document. `personalDocumentPath` is one table
+          of the files that a person has one of, which three modules had each spelled.
+        - The read of the version names every person's document with its owner, and each checkout takes its own. Asking
+          for the identity there would have added a Git process to each command's start.
+        - A conflict in a person's own records needs an identity by its family's `scope` (`isPersonsConflict`).
 
 ### `[ ]` **5.2 Publish it with its owner's other records — D3.4, D3.5**
 
