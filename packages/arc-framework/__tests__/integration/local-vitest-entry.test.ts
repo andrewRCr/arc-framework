@@ -16,6 +16,8 @@ it.each(["test:unit", "test:changed", "test:portability:macos"])(
     await writeFile(test, 'import { it } from "vitest"; it.skip("unfinished native case", () => {});');
     if (command === "test:changed") {
       await execa("git", ["init", "-q", "-b", "main"], { cwd: fixture.root });
+      // Git can follow the Windows node_modules junction into the checkout's dependencies
+      await writeFile(join(fixture.root, ".git/info/exclude"), "node_modules\n");
       await execa("git", ["add", "."], { cwd: fixture.root });
       await execa("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", "commit", "-qm", "baseline"],
         { cwd: fixture.root });

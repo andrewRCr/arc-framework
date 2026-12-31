@@ -35,7 +35,10 @@ async function fixture(preParse = false) {
     + 'it("related mock", () => { expect(value).toBe(42); console.log("RELATED-MOCK-RAN"); });\n');
   await writeFile(join(result.packageRoot, "__tests__/unit/named.test.mjs-adjacent.test.mjs"),
     'import { it } from "vitest"; it("unrelated unit", () => { throw new Error("UNRELATED-UNIT-RAN"); });\n');
-  for (const args of [["init", "-b", "main"], ["add", "-A"],
+  await gitExec("git", ["init", "-b", "main"], { cwd: result.root });
+  // Git can follow the Windows node_modules junction into the checkout's dependencies
+  await writeFile(join(result.root, ".git/info/exclude"), "node_modules\n");
+  for (const args of [["add", "-A"],
     ["-c", "user.email=test@example.com", "-c", "user.name=Test", "commit", "-qm", "fixture"]]) {
     await gitExec("git", args, { cwd: result.root });
   }
