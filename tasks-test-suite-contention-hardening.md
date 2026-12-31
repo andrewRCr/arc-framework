@@ -835,7 +835,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           Amendments A15 to A17). The six captures of cases it no longer flags, the four whose entries came off and
           `init.e2e`'s and `store-errand-inbox.e2e`'s, each say why.
 
-### `[ ]` **5.R9 Take off the entries the derived limits leave passing — § 10 (A19)**
+### `[x]` **5.R9 Take off the entries the derived limits leave passing — § 10 (A19)**
 
 - _Goal:_ The known-failures list holds no entry for a Windows or macOS case that passed in each of 5.6's three
   dispatches, so no nightly after landing turns red to clear it (A19).
