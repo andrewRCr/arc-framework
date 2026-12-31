@@ -448,7 +448,7 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
           name may have shipped. The result names that record and its repair.
         - `arc direction tidy` ends with exit code 1 only when something needs repair.
 
-### `[ ]` **4.6 Point every other command to one that works — D5.2, D5.3**
+### `[x]` **4.6 Point every other command to one that works — D5.2, D5.3**
 
 - _Goal:_ Whoever tries the wrong command on this list, or reads a message about it, is given a next step that works.
 
