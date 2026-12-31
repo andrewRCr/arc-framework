@@ -944,9 +944,13 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
         - Amended 2026-12-30 — when the script's only writes are raises from passing samples, they are committed and the
           task closes on this dispatch; any other write, an unlisted time limit or a failure the list does not hold runs
           it again — a raise only lengthens a limit, and the landing dispatch runs at the verified head (A16).
-    - The script names this dispatch as its locating run, since `main`'s nightlies carry locations only once the change
-      lands (§ 8.5, A8).
-    - Request `arc check segment`.
+
+- _Outcome:_ Dispatch `52896532257` at `54081b9159` writes its three near-limit files at the 0.8 share with every report
+  read, five Windows cases and one macOS case, and the step that appends them to its summary passes; its Linux reports
+  are present and its Linux shards `continue-on-error`, and its one time limit is 5.6's listed suspect. The script over
+  it, locating, with the runs 5.5.b read but not 5.6's first two (notes § 5.6's and 6.6's dispatch), prints every list;
+  its writes, 22 raises from passing samples, and the session's two at the `registerCandidateLineageSuite` calls it
+  lists are committed here (A16).
 
 ## **Phase 7:** The store-suite profile
 
