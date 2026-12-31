@@ -423,7 +423,7 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
         - The store's search covers the document only for `all`, which `arc entry removals` asks for, so the inbox's
           searches read what they read.
 
-### `[ ]` **4.4 Confirm the order — D5.5**
+### `[x]` **4.4 Confirm the order — D5.5**
 
 - _Goal:_ `Order confirmed` takes a day by command only for the exact order the person was shown.
 
