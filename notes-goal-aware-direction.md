@@ -1,16 +1,27 @@
 # Notes: Goal-Aware Direction
 
-## What the draft's two reviews settled
+**Decisions**
 
-Two reviews read the draft, and neither converged. The first ended by a return to shaping. Its first pass found 24
-things and the check of their fixes 16 more, and 16 of those 40 each patched one case of a rule the draft never stated:
-when ARC changes a direction document by itself, and what it does when it cannot be sure. Shaping settled that rule, and
-the draft was rewritten around it (now the spec's § D6). The second review found 25 things and
-the check of their fixes 13 more, most of the 13 on text the fixes had just added. It ended as accepted, with the
-answers to those 13 applied and read only by the author. Both are recorded, as draft-readiness passes 1 and 2, each with
-its check's set attached.
+- [What ARC changes by itself](#what-arc-changes-by-itself)
+- [Where each document is stored](#where-each-document-is-stored)
+- [How an order is read and merged](#how-an-order-is-read-and-merged)
+- [What was cut, and where it went](#what-was-cut-and-where-it-went)
 
-Choices made on the way that the spec does not spell out, with what was set aside:
+**Limits and evidence**
+
+- [Known limits](#known-limits)
+- [What reads a record's history](#what-reads-a-records-history)
+- [What was measured and probed](#what-was-measured-and-probed)
+
+**For later work**
+
+- [What the mock showed, for moving this repository's order](#what-the-mock-showed-for-moving-this-repositorys-order)
+- [For whoever changes this code or its design](#for-whoever-changes-this-code-or-its-design)
+
+## What ARC changes by itself
+
+One rule decides every case: when ARC changes a direction document by itself, and what it does when it cannot be sure.
+The spec states it (§ D6). The choices behind it, with what was set aside:
 
 - **No act waits on a document** replaced two earlier answers. The first made every change of ARC's a separate write
   after the act. The second kept that for a landing and had a rename and a split update the document as part of the act,
@@ -26,9 +37,21 @@ Choices made on the way that the spec does not spell out, with what was set asid
   those reasons. What is left is a stated limit.
 
 - **What the store keeps of a split.** An extraction writes no lineage record (`prepareDecomposeLineage` runs only for a
-  retirement), which the first review took to mean that a missed extraction leaves no trace. It does leave one: the
-  origin's cut map is removed when the split finishes, and the version before each removal is in the map's history with
-  every destination. `readDecomposeLandedExtraction` reads only the latest of them, and only its new units.
+  retirement), but a missed extraction does leave a trace: the origin's cut map is removed when the split finishes, and
+  the version before each removal is in the map's history with every destination. `readDecomposeLandedExtraction` reads
+  only the latest of them, and only its new units.
+
+- **A landing's removal comes after the archive has published.** The first form made it before, and then two landings
+  that complete one entry could each miss the other and leave it.
+
+- **A rename asks ARC's own question about the old name** (`readRenameResolution`), and asks it again when it is
+  resumed. A rule of this design's own was written for a resumed rename and withdrawn. The two differ only when another
+  unit has had the same name.
+
+- **One rule in place of a list of cases.** The cost account, the repair after a split, and the remedy for an entry that
+  another one covers were each wrong somewhere for as long as they listed cases. Each now states the rule that decides.
+
+## Where each document is stored
 
 - **The personal document on a ref of its own** replaced a place inside the personal ref, at a path older builds already
   admit. Inside that ref an older build would merge two changed copies by lines, the document's conflicts would sit in
@@ -40,18 +63,52 @@ Choices made on the way that the spec does not spell out, with what was set asid
   projection index so that an older build rebuilds it and does not fail. Every checkout would then rebuild once on
   taking this unit's build, with each file read as changed until its next save.
 
+- **The way back to an older build is deleting files in the checkout.** Removing the document would undo the write, but
+  no command removes one.
+
 - **A cut-off on a stale save's base search** was set aside. The Errand `stale-save-base-search` bounds the search to
   how far the copy is behind, and what it leaves is accepted as a limit. A cut-off would also stop saves that merge
   today when their copy is further behind than the limit.
 
-- **Cohort names in `Work`** were cut because outcomes already group work and no plan in use named a cohort. Keeping
-  them needed either an archive lookup on `arc status --project` or five more rules. `next-work-recommender` decides
-  whether they come back.
+## How an order is read and merged
 
-**The risk accepted when the review stopped.** No independent look has read the last 13 answers. One of them leaves a
-major finding as a stated limit: a checkout that goes back to an older build fails once a projected direction file
-changes. Cost, older builds and split-off work each drew findings in three or four looks whatever was repaired, and each
-was settled at the end by taking text out. The spec's review read the storage and cost claims again.
+- **A command that moves an entry does not confirm the order.** Having any change a person makes restart the 30 days was
+  set aside. A command names one item and places it in an order that someone else may have changed since, so its date
+  would cover an order nobody had seen. Typing a date in the file still confirms, because the whole order is in front of
+  the person there.
+
+- **No ban on merging by lines.** One was written and withdrawn. It would also have stopped the refresh of a file that
+  already shows a conflict, which holds one item twice and so cannot be merged item by item. What stays is narrower: a
+  save that finds a conflict is not merged again by lines.
+
+- **An item whose heading changes level is a new item.** Otherwise an outcome turned into an entry in one copy, while
+  the other adds beneath it, gives two items one ID, and nothing made sure that no entry was lost there. A new ID costs
+  no more than a test of the limit would, and lets the rule for a removed outcome bring it back.
+
+- **A file with a comment that is never closed is refused.** ARC reads everything after such a comment as part of the
+  item it opens in. In a test with three entries it saw one, and removing that one took the other two. The other lists
+  accept such a file and refuse to remove the entry (`leaveHiding`). That is too late here, because a landing removes
+  entries with nobody there.
+
+- **Code blocks are not treated apart.** Headings inside one were first to count as no items. An open block could then
+  hide an item that a merge puts after it, and no other list does this.
+
+### An entry that one copy removed and the other edited
+
+Step 2 of the spec's § D2.2 read only items that both copies hold: "This step looks only at base items that both copies
+still hold." An entry that one copy removed and the other's edit kept therefore held nothing still. When it was the only
+unmoved item between two moves, one in each copy, one of the moves could be lost, against criterion 5. The order then
+read `unconfirmed`, so a person would have been asked.
+
+- **Tried on the build's own merge:** of 51,200 merges made to provoke it, the first rules lost a move in 2,011 and the
+  new ones in none. 600,000 random merges of whole documents broke no promise under the new ones.
+- **Rejected: choosing the fixed items in two steps,** first those that both copies hold and then the kept ones from
+  each copy by themselves. It broke "an unmoved item keeps what stood on each side of it" in 2 of 60,000 merges.
+- **Rejected: the third step's new rule without its last sentence.** Where one copy alone moved anything and removed an
+  entry that the other edited, that copy's own order was lost in 6,672 of 210,298 lists made to meet the case, and in
+  none with it.
+- **Rejected: narrowing criterion 5** to items that both copies still hold. It would have cut a promise that about 20
+  lines keep.
 
 ## What was cut, and where it went
 
@@ -72,18 +129,48 @@ A reminder at session start was cut because it adds work and noise to every star
 was cut because it would fire on plans that are fine: a wait nobody recorded looks like work skipped, and in the mock
 five of the plan's eleven waits were unrecorded.
 
-## What the mock showed, for moving this repository's order
+- **Cohort names in `Work`** were cut because outcomes already group work and no plan in use named a cohort. Keeping
+  them needed either an archive lookup on `arc status --project` or five more rules. `next-work-recommender` decides
+  whether they come back.
 
-The mock put the whole plan of 2026-12-28 into the document's shape.
+## Known limits
 
-- **An outcome for what comes after the first deadline.** The first try left 17 of 33 entries with no outcome. The plan
-  names a private beta for most of them. As a third outcome it takes 11 of the 17, and 6 serve none.
-- **Six entries mean part of a unit.** Each names the part in its title, and ARC shows the whole unit's state.
-- **Eight entries name more than one unit,** and work built as Errands names none.
-- **Ties become choices.** The hand-kept order is partly a tie, and the document has no way to write one.
-- **One entry is ready but should wait,** a docs pass that starts in mid-January. That goes in its reason, in words.
-- **Two entries read Now though they are held by choice,** because nobody paused their units.
-- **What it leaves outside:** 59 of the 81 ready units, and none of those running.
+Each needs an unlikely sequence, or is already true of every entry list.
+
+- **A checkout that goes back to a build without the check for unknown entries** (before `1447410618`) fails once a
+  projected direction file changes, until its projection index and its direction files are deleted.
+
+- **Split-off work that nobody named.** A split made by a build without this unit, or while another copy adds an entry,
+  leaves the new units out of the entry. Nothing finds that later.
+
+- A direction document that changes inside every attempt of another write can hold that write up. It costs time and
+  loses nothing.
+
+- A shipped unit's name given to new work between a landing's listing and its removal takes the entry out early. Its
+  text stays in the history.
+
+- A save by another checkout that refreshes this one just before its own sync does leaves the direction file one command
+  late.
+
+- An Errand named after a shipped unit reads as that unit's work.
+
+- Two copies near the size limit can merge past it at a sync, which checks no size. Personal inbox entry `42e354e6`
+  holds that for every list.
+
+- A unit whose slug is `project-direction` or `personal-direction` is not told apart everywhere: some commands make that
+  switch only for `project` and `personal`.
+
+- A first personal order that was never saved is not written again after a checkout goes to an older build and back.
+  Saving a copy at the same path creates it.
+
+- When two shipped units had one name and one of them is renamed, an entry can keep the old name or come to mean the
+  other unit. It reads as shipped either way.
+
+- After an outcome was turned into an entry, a second save from an editor that was never reloaded brings the old ID
+  back. If another copy also added an entry under that outcome, the document reads as in conflict, and nothing is lost.
+
+- When other sessions keep changing a document through three attempts of `arc direction tidy`, housekeeping can ask
+  about an entry that ARC would have removed.
 
 ## What reads a record's history
 
@@ -105,8 +192,8 @@ The removal search and `arc direction history` need the store's history whole. N
 Each probe ran the build at `49137131f9` on a disposable copy of this repository.
 
 - **Reading every stored version of the project inbox's list:** 0.07 s with raw Git at 318 versions, which is the figure
-  in the Errand's record, and 0.56 s through the store at 324 versions, measured in the
-  Errand's work while the machine was busy.
+  in the Errand's record, and 0.56 s through the store at 324 versions, measured in the Errand's work while the machine
+  was busy.
 
 - **The sync withdrawal's walk:** 656 refs under `refs/arc` in this repository's clone, and 5 ms for the project inbox's
   ref at 324 commits.
@@ -163,135 +250,31 @@ Each probe ran the build at `49137131f9` on a disposable copy of this repository
 - **The scan behind the short list.** Grouping a listing by name in memory, as `selectStandingLifecycleEntries` does,
   took 0.08 ms for 1,000 units and 0.6 ms for 5,000, on made-up units.
 
-## A1: an entry that one copy removed and the other edited
+## What the mock showed, for moving this repository's order
 
-Step 2 of the spec's § D2.2 read only items that both copies hold: "This step looks only at base items that both copies
-still hold." An entry that one copy removed and the other's edit kept therefore held nothing still. When it was the only
-unmoved item between two moves, one in each copy, one of the moves could be lost, against criterion 5. The order then
-read `unconfirmed`, so a person would have been asked.
+The mock put the whole plan of 2026-12-28 into the document's shape.
 
-- **Tried on the build's own merge:** of 51,200 merges made to provoke it, the first rules lost a move in 2,011 and the
-  new ones in none. 600,000 random merges of whole documents broke no promise under the new ones.
-- **Rejected: choosing the fixed items in two steps,** first those that both copies hold and then the kept ones from
-  each copy by themselves. It broke "an unmoved item keeps what stood on each side of it" in 2 of 60,000 merges.
-- **Rejected: the third step's new rule without its last sentence.** Where one copy alone moved anything and removed an
-  entry that the other edited, that copy's own order was lost in 6,672 of 210,298 lists made to meet the case, and in
-  none with it.
-- **Rejected: narrowing criterion 5** to items that both copies still hold. It would have cut a promise that about 20
-  lines keep.
+- **An outcome for what comes after the first deadline.** The first try left 17 of 33 entries with no outcome. The plan
+  names a private beta for most of them. As a third outcome it takes 11 of the 17, and 6 serve none.
+- **Six entries mean part of a unit.** Each names the part in its title, and ARC shows the whole unit's state.
+- **Eight entries name more than one unit,** and work built as Errands names none.
+- **Ties become choices.** The hand-kept order is partly a tie, and the document has no way to write one.
+- **One entry is ready but should wait,** a docs pass that starts in mid-January. That goes in its reason, in words.
+- **Two entries read Now though they are held by choice,** because nobody paused their units.
+- **What it leaves outside:** 59 of the 81 ready units, and none of those running.
 
-## What the spec's review settled
+## For whoever changes this code or its design
 
-Three full reviews read the spec, each followed by a check of its fixes. They are recorded as spec-finalization passes 1
-to 3, each with its check's set attached. With a shared cause counted once, the full reviews found 10, 5 and 2 major
-problems, and the last check found none. Every fix corrected a decision the spec already made.
+- The store decides who owns a record from fixed lists in more than one place (`refOwner` among them), so registering
+  the two families is not enough: the first sync that merges two changed copies would give them the wrong kind of owner.
 
-What was decided on the way, with what was set aside:
+- The checks that read one written item put a section heading above it (`readWritten`, `readNewEntry`, `withEntryText`).
+  In these lists that heading is an item too, so each needs this form's own reading.
 
-- **A command that moves an entry does not confirm the order.** In the draft, any change a person makes restarts the 30
-  days. A command names one item and places it in an order that someone else may have changed since, so its date would
-  cover an order nobody had seen. Typing a date in the file still confirms, because the whole order is in front of the
-  person there.
-
-- **One rule in place of a list of cases.** The cost account, the repair after a split, and the remedy for an entry that
-  another one covers each drew a finding in every look while they listed cases. Each now states the rule that decides. A
-  return to shaping over them was weighed and set aside, since no design question was open.
-
-- **A landing's removal comes after the archive has published.** The first form made it before, and then two landings
-  that complete one entry could each miss the other and leave it.
-
-- **No ban on merging by lines.** One was written and withdrawn. It would also have stopped the refresh of a file that
-  already shows a conflict, which holds one item twice and so cannot be merged item by item. What stays is narrower: a
-  save that finds a conflict is not merged again by lines.
-
-- **The way back to an older build is deleting files in the checkout.** The draft says that removing the document undoes
-  the write. No command removes one, so the spec corrects that sentence.
-
-- **The first merge figures were wrong.** They counted merges in which one side had not changed. The figures above
-  replaced them.
-
-Left as they are, each needing an unlikely sequence or already true of every entry list:
-
-- A direction document that changes inside every attempt of another write can hold that write up. It costs time and
-  loses nothing.
-
-- A shipped unit's name given to new work between a landing's listing and its removal takes the entry out early. Its
-  text stays in the history.
-
-- A save by another checkout that refreshes this one just before its own sync does leaves the direction file one command
-  late.
-
-- An Errand named after a shipped unit reads as that unit's work.
-
-- Two copies near the size limit can merge past it at a sync, which checks no size. Personal inbox entry `42e354e6`
-  holds that for every list.
-
-- A unit whose slug is `project-direction` or `personal-direction` is not told apart everywhere: some commands make that
-  switch only for `project` and `personal`.
-
-- A first personal order that was never saved is not written again after a checkout goes to an older build and back.
-  Saving a copy at the same path creates it.
-
-**For the build.** The store decides who owns a record from fixed lists in more than one place (`refOwner` among them),
-so registering the two families is not enough: the first sync that merges two changed copies would give them the wrong
-kind of owner.
-
-**The risk accepted when the review stopped.** No full review has read the fixes to its last two major findings, and
-only the author has read the last check's four. The cost section and the paragraph on conflicts drew a finding in nearly
-every look, so the task list's review and the code reviews are where both get checked against real code.
-
-## What the task list's review settled
-
-Two full reviews read the task list, each followed by a check of its fixes. They are recorded as task-generation passes
-1 and 2, each with its check's set attached. With a shared cause counted once, the full reviews found 7 and 2 major
-problems, and the checks 1 and 1. No finding changed the purpose, the scope or a success signal.
-
-What was decided on the way, with what was set aside:
-
-- **An item whose heading changes level is a new item.** The spec's review had left as a limit that an outcome turned
-  into an entry in one copy, while the other adds beneath it, gives two items one ID. Nothing made sure that no entry
-  was lost there. A new ID takes the same line as a test of the limit, and lets the rule for a removed outcome bring it
-  back.
-
-- **A file with a comment that is never closed is refused.** ARC reads everything after such a comment as part of the
-  item it opens in. In a test with three entries it saw one, and removing that one took the other two. The other lists
-  accept such a file and refuse to remove the entry (`leaveHiding`). That is too late here, because a landing removes
-  entries with nobody there.
-
-- **Code blocks are not treated apart.** The task list first had headings inside one count as no items. An open block
-  could then hide an item that a merge puts after it, and no other list does this.
-
-- **A rename asks ARC's own question about the old name** (`readRenameResolution`), and asks it again when it is
-  resumed. A rule of this design's own was written for a resumed rename and withdrawn. The two differ only when another
-  unit has had the same name.
-
-- **The build order follows what each task needs.** The older-build tests, the message tests and the date an abandoned
-  unit shows each once stood before the task that builds what they use.
-
-Left as they are:
-
-- When two shipped units had one name and one of them is renamed, an entry can keep the old name or come to mean the
-  other unit. It reads as shipped either way.
-
-- After an outcome was turned into an entry, a second save from an editor that was never reloaded brings the old ID
-  back. If another copy also added an entry under that outcome, the document reads as in conflict, and nothing is lost.
-
-- When other sessions keep changing a document through three attempts of `arc direction tidy`, housekeeping can ask
-  about an entry that ARC would have removed.
-
-**For the build.** The checks that read one written item put a section heading above it (`readWritten`, `readNewEntry`,
-`withEntryText`). In these lists that heading is an item too, so each needs this form's own reading.
-
-**The risk accepted when the review stopped.** No full review has read the fixes to its last two major findings, and
-only the author has read the last check's four, the refusal of an unclosed comment among them. A fix that did not reach
-every place that states its rule was the commonest fault in both checks.
-
-## For whoever grounds the spec
-
-- **A name that exists is not a claim that holds.** The author's check before the second review confirmed that each
-  cited function exists and did not test what the draft said about it. Two false facts and two figures credited to a
-  record that does not hold them got through, and a later cost bound was stated from a function's name
-  (`readHistoryPaths` also follows the ref's metadata path).
+- **A name that exists is not a claim that holds.** A check of the draft confirmed that each cited function exists and
+  did not test what the draft said about it. Two false facts and two figures credited to a record that does not hold
+  them got through, and a later cost bound was stated from a function's name (`readHistoryPaths` also follows the ref's
+  metadata path).
 
 - **A projection index is content-addressed.** A probe that edits one of its files without renaming the file to its new
   hash tests nothing: the build treats the index as damaged and rebuilds it without a word.
