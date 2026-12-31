@@ -4644,8 +4644,8 @@ stops at its time limit in every run.
   finishes, then fix the cause; the fix takes the entries off the list, with a named-file run on Windows and macOS as
   proof.
 - _Resolved:_ in the derived limits' two whole-suite runs, `52811966120` and `52834541244`, all 4 cases passed on
-  Windows in 21.5 s to 34.3 s against 58,241 ms, so the next derivation flags none: a slow case under `main`'s 30 s
-  limit, not a hang. Dismiss at the drain once a nightly after landing shows the same.
+  Windows in 21.5 s to 34.3 s against 58,241 ms, so the next derivation flags none: slow cases under `main`'s 30 s
+  limit, not hangs. Dismiss at the drain once a nightly after landing shows the same.
 - _Captured during:_ `test-suite-contention-hardening`, routing the first derivation's suspected hangs (Task 5.5.c),
   2026-12-30.
 
