@@ -124,12 +124,12 @@ builds in the same clone left as they were.
 
 _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its file and shown beside where the work stands.
 
-### `[ ]` **2.1 Register the project document — D1.1, D3.1**
+### `[x]` **2.1 Register the project document — D1.1, D3.1**
 
 - _Goal:_ The store reads, writes, lists and merges `project-vector/direction` on a ref of its own, and every part of
   ARC that names records knows whose it is and which file shows it.
 
-    - `[ ]` **2.1.a The family, its kinds and its ref**
+    - `[x]` **2.1.a The family, its kinds and its ref**
         - `project-vector` is a family of its own, with the document and its conflict record on
           `refs/arc/project/direction`. `EntryListKind` names every kind with a grammar, and `EntryKind` those whose entries
           stand in sections.
