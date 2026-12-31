@@ -652,12 +652,12 @@ the third. A run over this repository's own order then leaves nothing in it that
         - The test that runs the workflow's requests against the CLI (`inbox-workflow-requests.e2e.test.ts`) covers each
           command and request the step shows, a refused confirmation and the one that follows it among them.
 
-### `[ ]` **6.2 The shipped text that says where an order lives — D7.3**
+### `[x]` **6.2 The shipped text that says where an order lives — D7.3**
 
 - _Goal:_ Every shipped text that tells a reader where a project's order is, or how to choose from it, names the
   document.
 
-    - `[ ]` **6.2.a The texts that teach it**
+    - `[x]` **6.2.a The texts that teach it**
         - `strategy-planning-module.md` § Direction says what a direction document holds, who changes it and what ARC changes
           by itself. The other texts name the document and point there.
         - `discover-next-work.md` proposes from the order's first entry that can be taken up. With no order, it shows the
@@ -665,7 +665,7 @@ the third. A run over this repository's own order then leaves nothing in it that
         - `decompose-design-unit.md` shows the preview's direction beside what is approved, and keeps a person's own entries
           out of anything shared.
 
-    - `[ ]` **6.2.b Nothing left that contradicts it**
+    - `[x]` **6.2.b Nothing left that contradicts it**
         - The search found 14 such places in the shipped files, and none is left. Three were outside the planned texts:
           `draft-design.md`, `02_define-project.template.md` and `strategy-concurrent-work.md`.
 
