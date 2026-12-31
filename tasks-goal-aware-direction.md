@@ -298,7 +298,7 @@ shows every entry with its state, label and flags, and a session started on a na
     - Flags name `arc direction check` and `arc direction tidy`, which later tasks register. Until then
       `command-surface-documentation.test.ts` lists both as awaited.
 
-### `[ ]` **3.5 Say what the records show about a name — D5.6, D7.2**
+### `[x]` **3.5 Say what the records show about a name — D5.6, D7.2**
 
 - _Goal:_ A session can repair a flagged name when the records give exactly one answer, and is told what they show when
   they don't.
@@ -308,7 +308,7 @@ shows every entry with its state, label and flags, and a session started on a na
           this clone lacks. A record that can't be read may have had any name, so it holds back every repair.
         - A history read gives each version's `author` and `date` when asked by `attribution`, from the commits it holds.
 
-    - `[ ]` **3.5.b What each case says**
+    - `[x]` **3.5.b What each case says**
         - `arc direction check <name>` gives the answer (`readNameCheck` in `lib/direction/name-check.ts`). It lists each
           entry that names it, with its `Work` line before and after. An entry in conflict gets no edit until that is
           settled.
