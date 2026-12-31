@@ -103,6 +103,7 @@ export class RefOperationScope {
   wrapStore(store: Store): Store {
     const readMany = store.readMany?.bind(store);
     const lookupSlugs = store.lookupSlugs?.bind(store);
+    const versionWithDocuments = store.versionWithDocuments?.bind(store);
     const openWork = store.openWork?.bind(store);
     const pastRemovals = store.pastRemovals?.bind(store);
     const pastVersion = store.pastVersion?.bind(store);
@@ -114,6 +115,7 @@ export class RefOperationScope {
       write: (...args) => this.nested(() => store.write(...args)),
       batch: (...args) => this.nested(() => store.batch(...args)),
       version: (...args) => this.nested(() => store.version(...args)),
+      ...versionWithDocuments && { versionWithDocuments: () => this.nested(versionWithDocuments) },
       history: (...args) => this.nested(() => store.history(...args)),
       changes: (...args) => this.nested(() => store.changes(...args)),
       lookup: (...args) => this.nested(() => store.lookup(...args)),

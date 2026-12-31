@@ -27,6 +27,12 @@ export function isProjectFamily(family: FamilyId): boolean {
   return refOwnerType(family) === "project" && rootFamily(family) === family;
 }
 
+/** write out a family's ref pattern for the one person it may name, or null for a person's ref in a clone with no identity */
+export function ownRef(pattern: string, identity: string | null): string | null {
+  if (!pattern.includes("<id>")) return pattern;
+  return identity === null ? null : pattern.replace("<id>", identity);
+}
+
 /** whether a state token names the ref that holds the family's records */
 export function isTokenFamily(family: FamilyId): boolean {
   return FAMILY_REGISTRY[rootFamily(family)].outsideToken !== true;

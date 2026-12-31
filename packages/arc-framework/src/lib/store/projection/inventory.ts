@@ -1,5 +1,6 @@
 /** Snapshot the families that project files, retaining listing completeness and listing-backed record reads. */
 import { familyOf, type FamilyId } from "../catalog.js";
+import { FAMILY_REGISTRY } from "../registry.js";
 import type { StoreRecord, ListInput, ListingOutcome } from "../read.js";
 import type { StoreResult } from "../refusal.js";
 import { OwnerIdentitySchema, logicalReferenceKey, sameOwner, type RecordReference, type StateVersion } from "../identity.js";
@@ -8,7 +9,8 @@ import type { RefusedMark } from "./index-schema.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import type { ProjectionSource } from "./record-source.js";
 
-const families: readonly FamilyId[] = ["work-item", "cohort", "project-inbox", "personal"];
+/** the families laid at a token. a document that no token covers is laid as it stands, by its checkout's own command alone. */
+const tokenFamilies: readonly FamilyId[] = ["work-item", "cohort", "project-inbox", "personal"];
 /** A materialization's positive records, completeness evidence, and reads answered from its own listing. */
 export interface ProjectionInventory {
   readonly records: readonly StoreRecord[];
@@ -17,11 +19,11 @@ export interface ProjectionInventory {
   readonly complete: (reference: RecordReference) => boolean;
 }
 
-/** Read each projected family once, anchored to the materialization's state. */
+/** read each projected family once, anchored to the materialization's state, and each of `documents`' families as it stands */
 export async function readProjectionInventory(source: ProjectionSource, identity: Slug, version: StateVersion,
-  options: { includeCompleted?: boolean } = {}): Promise<ProjectionInventory> {
-  const results = await Promise.allSettled(families.map(async family => ({ family,
-    listing: await source.list({ family, asOf: version,
+  options: { includeCompleted?: boolean; documents?: readonly FamilyId[] } = {}): Promise<ProjectionInventory> {
+  const results = await Promise.allSettled([...tokenFamilies, ...options.documents ?? []].map(async family => ({ family,
+    listing: await source.list({ family, ...(FAMILY_REGISTRY[family].outsideToken ? {} : { asOf: version }),
       ...(family === "work-item" && options.includeCompleted === false ? { filter: { locations: ["active", "planned", "provisional"] as const } } : {}),
       ...(family === "personal" ? { owner: OwnerIdentitySchema.parse({ type: "person", name: identity }) } : {}) }) })));
   const listings = new Map<FamilyId, StoreResult<ListingOutcome>>();

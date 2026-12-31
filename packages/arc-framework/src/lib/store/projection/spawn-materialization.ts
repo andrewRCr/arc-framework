@@ -16,6 +16,8 @@ import { refreshHeldProjectionRoot, type HeldProjectionRefresh } from "./held-re
 import type { ProjectionRootState } from "./process-state.js";
 import type { ProjectionLockResult } from "./lock.js";
 import { findTrackedStateRefusal } from "../selection.js";
+import { readVersionWithDocuments } from "../documents.js";
+import { StandingDocuments } from "./standing-documents.js";
 
 /** Run a bound spawn request; a process with no root hook remains dark. */
 export async function materializeSpawnedProjection(checkout: string): Promise<void> {
@@ -49,7 +51,7 @@ async function materializeSpawn(input: ProjectionCommandInput, checkout: string)
     if (configuration.identity.status !== "identified") return;
     const command = await observeProjectionConfiguration(input.checkout, () => readProjectionConfiguration(ports.exec, input.checkout));
     if (command.identity.status !== "identified" || command.identity.identity !== configuration.identity.identity) return;
-    const version = await input.store.version();
+    const version = await readVersionWithDocuments(input.store);
     if (version.status === "refused") { reportFailure(checkout, version.refusal.condition, version.refusal.remedy.text); return; }
     const state = projectionProcessState();
     state.history ??= createHistoryMemo(input.store);
@@ -63,11 +65,14 @@ async function materializeSpawn(input: ProjectionCommandInput, checkout: string)
     root.spawned = true;
     try {
       const disk = await readProjectionIndex(location, true, { groups: "walked" });
+      // A worktree the command created lays its documents at its own first command, with its own build.
+      const documents = invalidatePartition && version.result.documents
+        ? await StandingDocuments.read(location, configuration.identity.identity, version.result.documents) : undefined;
       if (disk.kind === "index") {
-        await refreshSpawnedRoot(root, { source: input.store, configuration, version: version.result, index: disk.index });
+        await refreshSpawnedRoot(root, { source: input.store, configuration, version: version.result.version, index: disk.index, documents });
         return;
       }
-      const materialized = await materializeProjectionRoot({ root, source: input.store, configuration, version: version.result,
+      const materialized = await materializeProjectionRoot({ root, source: input.store, configuration, version: version.result.version, documents,
         index: null, recovered: disk.header });
       if (materialized.kind === "refused") root.context.report?.({ path: checkout, copy: null, mark: materialized.mark });
     } finally { root.checkpoint = null; }
@@ -88,6 +93,7 @@ async function refreshSpawnedRoot(root: ProjectionRootState, held: Omit<HeldProj
     root.context.report?.({ path: root.checkout, copy: null, mark: { reason: `Projection ignore guard refused: ${reason}`, remedy: { text: remedy } } });
   } });
   await commitProjectionIndex({ location: root.location, checkout: root.checkout, index, checkpoint: root.context.checkpoint });
+  await held.documents?.save(root.context.checkpoint);
   root.ready = true;
 }
 

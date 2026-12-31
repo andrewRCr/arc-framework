@@ -17,6 +17,7 @@ export * from "./serialization.js";
 export * from "./write-check.js";
 export * from "./sync.js";
 export * from "./contract.js";
+export * from "./documents.js";
 export * from "./registry.js";
 export * from "./ports.js";
 export * from "./create.js";

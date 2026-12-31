@@ -25,7 +25,7 @@ export async function planProjectionRebuild(input: Omit<ProjectionRefreshPlanInp
     root.context.report?.({ path: root.checkout, copy: null, mark: markStoreRefusal(current.refusal) });
     return { paths: new Map(), removals: new Set(), unresolved: true, rebuild: true };
   }
-  const inventory = await readProjectionInventory(input.source, root.identity, current.result);
+  const inventory = await readProjectionInventory(input.source, root.identity, current.result, { documents: input.documents?.families(index) });
   for (const mark of inventory.diagnostics) root.context.report?.({ path: root.checkout, copy: null, mark });
   const desired = await desiredProjectionPaths(root, inventory, index.entries);
   const paths = new Map([...desired.files].map(([path, record]) => [path, record.reference]));

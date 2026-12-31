@@ -234,6 +234,7 @@ function invalidateRemovalHistory(store: Store, history: HistoryMemo): Store {
     history.drop(reference);
     projectionProcessState().history?.drop(reference);
   };
+  const versionWithDocuments = store.versionWithDocuments?.bind(store);
   return {
     capabilities: store.capabilities,
     write: async input => {
@@ -247,6 +248,7 @@ function invalidateRemovalHistory(store: Store, history: HistoryMemo): Store {
       return result;
     },
     read: input => store.read(input), list: input => store.list(input), version: () => store.version(),
+    ...versionWithDocuments && { versionWithDocuments },
     history: input => store.history(input), changes: input => store.changes(input), lookup: input => store.lookup(input),
     pull: input => store.pull(input), push: input => store.push(input), maintain: () => store.maintain(),
   };

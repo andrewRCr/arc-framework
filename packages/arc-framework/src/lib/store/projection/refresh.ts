@@ -33,6 +33,7 @@ import { leaveUnopenedArchiveEdit } from "./archive-inspection.js";
 import { laidProjectionPaths } from "./discovery-exclusions.js";
 import { markArrivingRecord } from "./changed-mark.js";
 import type { StoreRefusal } from "../refusal.js";
+import type { StandingDocuments } from "./standing-documents.js";
 
 /**
  * Past this many commits behind, a refresh lays current state instead of replaying the changes. On a 2,000-unit store
@@ -46,7 +47,7 @@ export function layCurrentStateInstead(refusal: StoreRefusal): boolean {
   return refusal.code === "state-unresolvable" || refusal.code === "window-too-long";
 }
 
-/** the refresh work performed: a replayed window, a rebuild, pending entries laid at the saved version, or none.
+/** the refresh work performed: a replayed window, a rebuild, pending entries and owed documents laid at the saved version, or none.
  * null means a refused window or unresolved plan left the checkout behind. */
 export type ProjectionRefreshApplied = "replayed" | "rebuilt" | "pending" | "none" | null;
 
@@ -61,6 +62,8 @@ export interface ProjectionRefreshRequest {
   readonly publication?: "caller";
   /** Lay current state without replaying the saved window, as when that window cannot be read. */
   readonly rebuild?: true;
+  /** the documents beside the token, given by the checkout's own command alone. any other refresh leaves their files be. */
+  readonly documents?: StandingDocuments;
 }
 /** Destination bindings and the configuration already observed for this command. */
 export interface ProjectionRefreshInput extends ProjectionRefreshRequest {
@@ -84,11 +87,13 @@ export async function refreshProjectionRoot(input: ProjectionRefreshInput): Prom
     : await planProjectionRefresh({ ...input, source, changes: changes.result });
   await sweepEmptyProjectionFoldersOnce(root, index, [...planned.paths.keys(), ...planned.removals]);
   if (planned.paths.size === 0 && planned.removals.size === 0 && index.state === version) {
+    await input.documents?.note(index, source);
     root.ready = true;
     input.onApplied?.(planned.unresolved ? null : "none");
     return index;
   }
   const refreshed = await applyProjectionRefresh({ ...input, source }, planned);
+  await input.documents?.note(refreshed.index, planned.source ?? source);
   const applied = planned.rebuild === true ? "rebuilt" : index.state === version ? "pending" : "replayed";
   input.onApplied?.(planned.unresolved ? null : applied);
   return refreshed.index;

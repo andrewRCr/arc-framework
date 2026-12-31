@@ -144,6 +144,13 @@ function readOperations({ stateOffBranch, batchedReads }: LazyStoreOptions, get:
     read: async (input) => (await get()).read(input),
     list: async (input) => (await get()).list(input),
     version: async () => (await get()).version(),
+    ...stateOffBranch && {
+      versionWithDocuments: async () => {
+        const store = await get();
+        if (!store.versionWithDocuments) throw new Error("The store backend does not implement versionWithDocuments");
+        return store.versionWithDocuments();
+      },
+    },
     history: async (input) => (await get()).history(input),
     changes: async (input) => (await get()).changes(input),
     lookup: async (input) => (await get()).lookup(input),

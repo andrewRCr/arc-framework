@@ -9,6 +9,7 @@ import type { LookupInput, LookupResult } from "./lookup.js";
 import type { OpenWork } from "./open-work.js";
 import type { PastRemovals, PastRemovalsInput } from "./past-removals.js";
 import type { PastVersion, PastVersionInput } from "./past-version.js";
+import type { VersionWithDocuments } from "./documents.js";
 import type { ListingOutcome, ListInput, ReadInput, StoreCapabilities, StoreRecord } from "./read.js";
 import type { StoreResult } from "./refusal.js";
 import type { PullInput, PullResult, PushInput, PushResult, MaintainResult } from "./sync.js";
@@ -68,6 +69,8 @@ export interface Store {
   batch(input: BatchInput): Promise<StoreResult<BatchResult>>;
   /** Return the current saved state anchor. */
   version(): Promise<StoreResult<StateVersion>>;
+  /** return the current saved state anchor with the tip of each document it leaves out, for a caller that keeps a file of one */
+  versionWithDocuments?(): Promise<StoreResult<VersionWithDocuments>>;
   /** Return newest-first record versions with their exact content and provenance. */
   history(input: HistoryInput): Promise<StoreResult<HistoryEntry[]>>;
   /** Return landed content, versions and provenance for records changed between two anchors. */
@@ -92,4 +95,4 @@ export interface Store {
 
 /** Read operations available over another remote's state. */
 export type ReadOnlyStore = Pick<Store, "capabilities" | "read" | "readMany" | "list" | "version" | "history" | "changes" | "lookup" | "lookupSlugs"
-  | "openWork" | "pastRemovals" | "pastVersion">;
+  | "versionWithDocuments" | "openWork" | "pastRemovals" | "pastVersion">;

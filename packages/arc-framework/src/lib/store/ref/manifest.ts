@@ -6,12 +6,14 @@ import { hashObjectTree, writeObjectTrees } from "./object-trees.js";
 import { join } from "node:path";
 import { updateStoreRefTransaction } from "./ref-transaction.js";
 import { readStoreGitDirectories } from "../checkout-location.js";
-import { FAMILY_IDS } from "../catalog.js";
+import { FAMILY_IDS, familyOf, type KindId } from "../catalog.js";
 import { StateVersionSchema, type StateVersion } from "../identity.js";
 import { isArchiveRef } from "./archive-read.js";
 import { HistoryRefSchema } from "../refusal.js";
 import { matchesFamilyRef, matchesFamilyRefDirectory } from "./codec.js";
-import { isTokenFamily } from "./path-decode.js";
+import { isTokenFamily, ownRef } from "./path-decode.js";
+import { DOCUMENT_KINDS, type DocumentTips, type VersionWithDocuments } from "../documents.js";
+import { FAMILY_REGISTRY } from "../registry.js";
 import { readRefTips } from "./batch-read.js";
 import type { RefBackendContext } from "./context.js";
 
@@ -115,6 +117,25 @@ async function persistCapturedManifest(context: RefBackendContext, tips: Readonl
     cwd: context.checkoutRoot, oneShot: true,
   });
   return manifest.version;
+}
+
+/** compute and retain the current manifest, with the tip of each document it leaves out, from one local ref-tip snapshot */
+export async function refVersionWithDocuments(context: RefBackendContext): Promise<VersionWithDocuments> {
+  return restartOnVanishedStore(context, async (bound) => {
+    const tips = await readRefTips(bound);
+    return { version: await saveCapturedManifest(bound, tips), documents: await documentTips(bound, tips) };
+  });
+}
+
+async function documentTips(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<DocumentTips> {
+  const documents: Partial<Record<KindId, string>> = {};
+  for (const kind of DOCUMENT_KINDS) {
+    const { ref: placement, scope } = FAMILY_REGISTRY[familyOf(kind)];
+    if (placement === null || !("pattern" in placement)) continue;
+    const ref = ownRef(placement.pattern, scope === "identity" ? await context.identity() : null), tip = ref === null ? undefined : tips.get(ref);
+    if (tip !== undefined) documents[kind] = tip;
+  }
+  return documents;
 }
 
 /** Compute and retain the current manifest from one local ref-tip snapshot. */

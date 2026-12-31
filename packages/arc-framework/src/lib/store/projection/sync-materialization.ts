@@ -20,6 +20,8 @@ import { readProjectionLinkBoundary } from "./discovery-links.js";
 import { runSecondCheck } from "./second-check.js";
 import { reportProjectionCopy } from "./report.js";
 import { isArchivedPath } from "./paths.js";
+import { readVersionWithDocuments } from "../documents.js";
+import { StandingDocuments } from "./standing-documents.js";
 
 /** Materialize through the command's existing root, retaining its copy checks and containing failures. */
 export async function restoreSyncProjection(store: Store, requested: string, options: { dryRun?: boolean }): Promise<void> {
@@ -38,10 +40,11 @@ export async function restoreSyncProjection(store: Store, requested: string, opt
       try {
         await refreshProjectionRootLayout(root);
         const configuration = await observeProjectionConfiguration(checkout, () => readProjectionConfiguration(root.ports.exec, checkout));
-        const version = await store.version();
+        const version = await readVersionWithDocuments(store);
         if (version.status === "refused") { report(version.refusal.condition, version.refusal.remedy.text); return; }
         const disk = await readProjectionIndex(root.location, true, { groups: "all" });
-        const materialized = await materializeForSync(root, store, configuration, version.result, disk);
+        const documents = version.result.documents && await StandingDocuments.read(root.location, root.identity, version.result.documents);
+        const materialized = await materializeForSync(root, { source: store, configuration, version: version.result.version, documents }, disk);
         if (materialized.kind === "refused") report(materialized.mark.reason, materialized.mark.remedy.text);
       } finally { root.checkpoint = null; }
     }, { invalidatePartition: true, ...(root.ports.maxWaitMs === undefined ? {} : { maxWaitMs: root.ports.maxWaitMs }) }, root.ports.lock);
@@ -52,12 +55,12 @@ export async function restoreSyncProjection(store: Store, requested: string, opt
   } catch (error) { report(error instanceof Error ? error.message : String(error)); }
 }
 
-async function materializeForSync(root: ProjectionRootState, source: Store, configuration: ProjectionConfiguration,
-  version: StateVersion, disk: HeldProjectionIndexRead) {
+async function materializeForSync(root: ProjectionRootState, current: { source: Store; configuration: ProjectionConfiguration;
+  version: StateVersion; documents?: StandingDocuments }, disk: HeldProjectionIndexRead) {
   const takeIn: TakeInPort = request => restoreWithoutArchiveTakeIn(root, request);
   if (disk.kind !== "index") await settleStartCopies(root, takeIn);
   const firstCopy = root.copies.length;
-  const basis = { root, source, configuration, version, reportedLinks: root.reportedLinks, takeIn };
+  const basis = { root, ...current, reportedLinks: root.reportedLinks, takeIn };
   let materialized;
   try {
     materialized = await materializeProjectionRoot(disk.kind === "index" ? { ...basis, index: disk.index, onlyDeleted: true }

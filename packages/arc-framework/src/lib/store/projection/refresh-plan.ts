@@ -14,6 +14,7 @@ import type { ProjectionSource } from "./record-source.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import { pausedOutOfView } from "./view-selection.js";
 import type { StoreResult } from "../refusal.js";
+import { isStandingDocument, type StandingDocuments } from "./standing-documents.js";
 
 /** Paths selected by deltas and by unsettled entries, with their logical source references. */
 export interface ProjectionRefreshPlan {
@@ -32,6 +33,8 @@ export interface ProjectionRefreshPlanInput {
   readonly index: ProjectionIndex;
   readonly version: StateVersion;
   readonly changes: readonly HistoryEntry[];
+  /** given by the checkout's own command alone. without them the plan leaves out every document that no token covers. */
+  readonly documents?: StandingDocuments;
 }
 
 /** Keep pending entries and project newly added records without re-laying their unchanged neighbors. */
@@ -40,7 +43,7 @@ export async function planProjectionRefresh(input: ProjectionRefreshPlanInput): 
   if (index.state === null) return planProjectionRebuild(input);
   const paths = new Map<string, RecordReference>();
   for (const [path, entry] of Object.entries(index.entries)) {
-    if (entry.kind === "record" && (entry.pending
+    if (entry.kind === "record" && (input.documents !== undefined || !isStandingDocument(entry.reference)) && (entry.pending
       || input.changes.some(change => sameReference(change.reference, entry.reference)))) paths.set(path, entry.reference);
   }
   const plan: ProjectionRefreshPlan = { paths, removals: new Set(), unresolved: false };
@@ -58,7 +61,7 @@ export async function planProjectionRefresh(input: ProjectionRefreshPlanInput): 
   const pendingOnly = owners.filter(owner => !relaid.some(reference => sameOwner(reference.owner, owner)));
   let unresolved = subjects.unresolved;
   const uncertain: RecordReference[] = [];
-  const references = [...subjects.references, ...retries]
+  const references = [...subjects.references, ...retries, ...input.documents?.owed(index) ?? []]
     .filter((reference, at, all) => all.findIndex(other => sameReference(reference, other)) === at);
   for (const reference of references.filter(reference => !owners.some(owner => sameOwner(owner, reference.owner)))) {
     const added = await planChangedRecord(input, plan, reference, owners);

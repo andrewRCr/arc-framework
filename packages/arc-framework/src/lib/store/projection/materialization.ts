@@ -44,6 +44,7 @@ import { reportUnknownArchivedFiles } from "./archive-report.js";
 import { legacyCompletedErrandMark } from "./errand-layout.js";
 import { reportRebuildMarks } from "./rebuild-notice.js";
 import type { TakeInPort } from "./take-in-port.js";
+import { isStandingDocumentPath, type StandingDocuments } from "./standing-documents.js";
 
 /** Inputs observed by the lease-owning caller. */
 interface ProjectionMaterializationBasis {
@@ -55,6 +56,8 @@ interface ProjectionMaterializationBasis {
   readonly recovered?: Pick<ProjectionIndex, "withheldCopies">;
   /** The replacement port for a caller with narrower take-in authority. */
   readonly takeIn?: TakeInPort;
+  /** the documents beside the token, given for the command's own checkout alone. any other lay leaves a file of one where it stands. */
+  readonly documents?: StandingDocuments;
   /** Links this command's start already reported, which the lay leaves unreported so each is reported once. */
   readonly reportedLinks?: readonly string[];
 }
@@ -104,7 +107,7 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
   recordSweep(root, swept, !input.onlyDeleted);
   if (ignores.kind === "refused") return { kind: "refused", index, mark: { reason: `Projection ignore guard refused: ${ignores.reason}`,
     remedy: { text: ignores.remedy } } };
-  const inventory = await readProjectionInventory(input.source, root.identity, input.version);
+  const inventory = await readProjectionInventory(input.source, root.identity, input.version, { documents: input.documents?.families(index) });
   for (const mark of inventory.diagnostics) root.context.report?.({ path: root.checkout, copy: null, mark });
   const desired = await desiredProjectionPaths(root, inventory, index.entries, { restoring: input.onlyDeleted });
   const whole = !desired.unresolved && inventory.diagnostics.length === 0;
@@ -119,7 +122,8 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
   index = selection.index;
   const selected = selection.files;
   // A link is reported, never recorded: only walked files can be unknown files.
-  if (input.index === null) index = await recordUnknownFiles(root, index, walked.files, desired.files, whole);
+  if (input.index === null) index = await recordUnknownFiles(root, index, walked.files.filter(path => input.documents !== undefined
+    || !isStandingDocumentPath(path)), desired.files, whole);
   const files: SwapFile[] = [];
   const reference = await readReference(root.checkout);
   if (input.onlyDeleted) await reportUnknownArchivedFiles(root, index, walked.files, desired.files, reference);
@@ -154,7 +158,11 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
     index: materializationTimings(input, { ...index, state: !input.onlyDeleted && whole && !unlaid
       && projectionArrivalsInstalled(index, arrivals) ? input.version : input.index?.state ?? null }, startedAt),
     checkpoint: root.context.checkpoint });
-  if (input.index === null) reportRebuildMarks(root, index);
+  if (input.index === null) {
+    await input.documents?.note(index, inventory.source);
+    await input.documents?.save(root.context.checkpoint);
+    reportRebuildMarks(root, index);
+  }
   await refreshMaterializationLinks(root, selection.links);
   root.ready = true;
   return { kind: "materialized", index };

@@ -31,6 +31,8 @@ import { readReference } from "./change-detection.js";
 import { canonicalCheckout } from "./checkout-identity.js";
 import { projectableRecord } from "./desired-paths.js";
 import { markRecordChanged } from "./changed-mark.js";
+import { readVersionWithDocuments, type DocumentTips } from "../documents.js";
+import { StandingDocuments } from "./standing-documents.js";
 
 interface FanOutRound {
   readonly input: ProjectionCommandInput;
@@ -38,6 +40,8 @@ interface FanOutRound {
   readonly configuration: ProjectionConfiguration;
   readonly source: ProjectionSource;
   readonly version: StateVersion;
+  /** the documents beside the version, which this round lays in the writer's own checkout alone */
+  readonly documents?: DocumentTips;
   readonly ownWrites: readonly RecordReference[];
   readonly evidence: ProjectionProtectionEvidence;
 }
@@ -62,10 +66,10 @@ export async function runProjectionFanOut(input: ProjectionCommandInput, ownWrit
   // Every target's header is read before the round's version, so a state another process records after it fails the lease check.
   const own = await observeTarget(input.checkout, input.location);
   const siblings = scope === "own" || !roster.ok ? [] : await observeSiblings(input.checkout, input.location, ports, roster.worktrees);
-  const source = createProjectionReadMemo(input.store), version = await source.version();
+  const source = createProjectionReadMemo(input.store), version = await readVersionWithDocuments(source);
   if (version.status !== "ok") { reportProjectionFanOutFailure(input.checkout, version.refusal.condition, version.refusal.remedy); return writes; }
   const evidence = createProjectionProtectionEvidence({ source, checkout: input.checkout, exec: ports.exec, checkouts });
-  const round: FanOutRound = { input, ports, configuration, source, version: version.result, ownWrites: writes, evidence };
+  const round: FanOutRound = { input, ports, configuration, source, ...version.result, ownWrites: writes, evidence };
   const unmarked = await visitTarget(round, own);
   if (scope === "own") return unmarked;
   if (!roster.ok) {
@@ -166,6 +170,13 @@ function leftToOwnCommand(held: ProjectionIndex, observed: ProjectionIndex, own:
   return held.state !== observed.state || (held.state === null && !own);
 }
 
+/** Whether the target stands at the round's version. A document's change never moves that, so what it owes is asked too. */
+function nothingToRefresh(round: FanOutRound, root: ProjectionRootState, held: ProjectionIndex, documents: StandingDocuments | undefined,
+  own: boolean): boolean {
+  return held.state === round.version && !needsProjectionReprojection(root, held) && (!own || round.ownWrites.length === 0)
+    && (documents === undefined || documents.owed(held).length === 0);
+}
+
 async function refreshTarget(round: FanOutRound, target: FanOutTarget, session: ProjectionLockSession): Promise<readonly RecordReference[]> {
   await session.step();
   const own = target.checkout === round.input.checkout;
@@ -182,16 +193,17 @@ async function refreshTarget(round: FanOutRound, target: FanOutTarget, session: 
   try {
     const held = marked.index;
     if (!eligibleTarget(round, root, held, own)) return [];
-    const needsReprojection = needsProjectionReprojection(root, held);
-    if (held.state === round.version && !needsReprojection && (!own || round.ownWrites.length === 0)) return [];
+    const documents = own && round.documents ? await StandingDocuments.read(target.location, root.identity, round.documents) : undefined;
+    if (nothingToRefresh(round, root, held, documents, own)) return [];
     const route = await windowRoute(round, root, held, own);
     if (route === "leave") return await keepMarks();
     if (!root.ready) root.unsent.clear();
     const refreshed = await refreshHeldProjectionRoot({ root, source: round.source, version: round.version, index: held,
-      configuration: round.configuration, evidence: round.evidence, ...route === "rebuild" && { rebuild: true },
+      configuration: round.configuration, evidence: round.evidence, documents, ...route === "rebuild" && { rebuild: true },
       refused: (reason, remedy) => { reportProjectionFanOutFailure(root.checkout, `Projection ignore guard refused: ${reason}. ${remedy}`); } });
     const { index, unmarked } = own ? markOwnWrites(refreshed, round) : { index: refreshed, unmarked: [] };
     await commitProjectionIndex({ location: root.location, checkout: root.checkout, index, checkpoint: session.step });
+    await documents?.save(session.step);
     await session.step();
     root.ready = true;
     // A refresh that reached the round's version laid every record projected here, so a write it laid nowhere is not one.

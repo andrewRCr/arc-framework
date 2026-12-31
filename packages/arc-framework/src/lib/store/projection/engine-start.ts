@@ -23,6 +23,7 @@ import type { ProjectionRefreshApplied, ProjectionRefreshRequest } from "./refre
 import type { FileStat, ProjectionIndex } from "./index-schema.js";
 import { recordProjectionSweep } from "./end-work.js";
 import { projectionTimingNow, recordProjectionTiming } from "./timings.js";
+import { StandingDocuments } from "./standing-documents.js";
 
 /** The writable command input retains its original rendering source beside any history-retry wrapper. */
 export interface ProjectionStartInput extends ProjectionCommandInput { readonly source: import("./record-source.js").ProjectionSource }
@@ -51,16 +52,18 @@ export async function startUnderLease(input: ProjectionStartInput, ports: Projec
     reportProjectionLinks([...sharedWalk.links, ...personalWalk.links]);
     await session.step();
     if (saved.status === "refused") return { kind: "refused", mark: { reason: saved.refusal.condition, remedy: saved.refusal.remedy } };
+    const { version, documents: tips } = saved.result;
+    const documents = tips && await StandingDocuments.read(location, config.identity.identity, tips);
     await bindResolution(input, disk.kind === "index" ? disk.index : null);
     state.history ??= createHistoryMemo(input.store);
     root = await bindProjectionRoot({ ...input, ports, location, configuration: config, session, unsent, register: true,
       history: state.history, actor: await resolveProjectionActor(ports, location, config.identity.identity),
       links: [...sharedWalk.links, ...personalWalk.links] });
     if (disk.kind === "unusable") {
-      const rebuilt = await materializeProjectionRoot({ root, source: input.source, configuration: config, version: saved.result,
+      const rebuilt = await materializeProjectionRoot({ root, source: input.source, configuration: config, version, documents,
         index: null, recovered: disk.header, startTiming: startedAt, reportedLinks: [...sharedWalk.links, ...personalWalk.links] });
       return rebuilt.kind === "refused" ? { kind: "refused", mark: rebuilt.mark }
-        : { kind: "ready", version: saved.result, discovered: root.discovered, applied: "rebuilt" };
+        : { kind: "ready", version, discovered: root.discovered, applied: "rebuilt" };
     }
     let index = await reconcileProjectionLinks(root, disk.index);
     const beforeSweep = index;
@@ -84,14 +87,15 @@ export async function startUnderLease(input: ProjectionStartInput, ports: Projec
       const observations = reusableStartStats({ original: disk.index, beforeSweep, index, swept, walks: [sharedWalk, personalWalk] });
       index = await writeBackProjectionFiles(root, index, [...new Set([...files, ...recovered])].sort(), observations);
     }
-    const updated = await updateProjection(root, { source: input.source, version: saved.result, index,
+    const updated = await updateProjection(root, { source: input.source, version, index, documents,
       ...(input.rebuildProjection === true ? { rebuild: true as const } : {}) });
     index = await resolveNewlyProjectedSubject(root, updated);
     index = await commitProjectionIndex({ location, checkout: input.checkout,
       index: recordProjectionTiming(index, "start", projectionTimingNow(ports) - startedAt), checkpoint: root.context.checkpoint });
+    await documents?.save(root.context.checkpoint);
     await session.step();
     root.ready = true;
-    return { kind: "ready", version: saved.result, discovered: root.discovered, applied: updated.applied };
+    return { kind: "ready", version, discovered: root.discovered, applied: updated.applied };
   } finally {
     if (root !== undefined) root.checkpoint = null;
   }

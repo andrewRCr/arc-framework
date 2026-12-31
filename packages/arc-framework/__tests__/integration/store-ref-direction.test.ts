@@ -1,10 +1,15 @@
 /** the project's direction document in the ref store: one record on a ref of its own, whose items the store identifies */
 import { describe, expect, it } from "vitest";
-import { createStoreHandle } from "../../src/lib/store/create.js";
+import { createRefStore, createStore, createStoreHandle, withRefReadSession } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { createKindRegistry } from "../../src/lib/store/registry.js";
 import { OwnerIdentitySchema, recordReferences, type RecordVersion, type StoreRecord, type WriteCheck } from "../../src/lib/store/index.js";
 import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
+import { retryEndedItemHistory } from "../../src/lib/store/history-retry.js";
+import { createProjectionReadMemo, type ProjectionSource } from "../../src/lib/store/projection/record-source.js";
+import { withFanOut } from "../../src/lib/store/projection/with-fan-out.js";
+import type { RefStorePorts } from "../../src/lib/store/ports.js";
+import type { Store } from "../../src/lib/store/contract.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
@@ -92,6 +97,33 @@ describe("the project's direction document", () => {
       expect(await f.settle()).toBe(before);
       await seed(f, f.reference("project-inbox/inbox"), INBOX);
       expect(await f.settle()).not.toBe(before);
+    });
+
+    it("has its tip read with the token, from one listing, through every store that passes the token on", async () => {
+      const f = await fixture(), version = await f.settle(), [tip] = await f.lines("rev-parse", REF);
+      const expected = { status: "ok", result: { version, documents: { "project-vector/direction": tip } } };
+      const ports = createDefaultStorePorts({ checkoutRoot: f.root, exec: makeGitExec(f.root) }), plain = createStore(ports), handle = createStoreHandle(ports);
+      try {
+        const stores: ProjectionSource[] = [f.store, plain, handle.store, retryEndedItemHistory(plain, () => undefined), createProjectionReadMemo(f.store),
+          withFanOut(createRefStore(f.ports), { capture: () => null, report: cause => { throw cause; } })];
+        for (const store of stores) expect(await store.versionWithDocuments?.()).toEqual(expected);
+        expect(await withRefReadSession(f.ports, session => session.versionWithDocuments?.() ?? Promise.reject(new Error("Expected the read")))).toEqual(expected);
+      } finally { await handle.close(); }
+      const processes = async (step: (store: Store) => Promise<unknown>) => {
+        const run: string[] = [], ports: RefStorePorts = { ...f.ports,
+          exec: (command, args, options) => { run.push(args.join(" ")); return f.ports.exec(command, args, options); },
+          rawExec: (args, options) => { run.push(args.join(" ")); return f.ports.rawExec(args, options); } };
+        await step(createRefStore(ports));
+        return run.sort();
+      };
+      const alone = await processes(store => store.version());
+      expect(alone.filter(args => args.includes("for-each-ref"))).toHaveLength(1);
+      expect(await processes(async store => store.versionWithDocuments?.())).toEqual(alone);
+    });
+
+    it("has no tip where no document is stored", async () => {
+      const f = await createRefFixture(createKindRegistry(PRODUCTION_REGISTRATIONS));
+      expect(await f.store.versionWithDocuments?.()).toEqual({ status: "ok", result: { version: await f.settle(), documents: {} } });
     });
 
     it("is never named by what changed between two of them", async () => {

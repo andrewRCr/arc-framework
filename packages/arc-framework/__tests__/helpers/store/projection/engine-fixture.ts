@@ -65,11 +65,22 @@ export async function createEngineFixture(directories: string[], input: { path?:
     edit: (content: string) => writeFile(join(seeded.checkout, path), path.endsWith(".md") ? renderStampedFile({ content, stamp: entry.base.blob }) : content) };
 }
 
-/** Interpose selected public store operations while preserving the backend's method receivers. */
+/**
+ * Interpose selected public store operations while preserving the backend's method receivers. A replaced `version` is
+ * also what the read of it with the documents asks, so a test holds or changes the version whichever a command reads.
+ */
 export function overrideEngineStore(store: import("../../../../src/lib/store/contract.js").Store,
   overrides: Partial<import("../../../../src/lib/store/contract.js").Store>): import("../../../../src/lib/store/contract.js").Store {
+  const { version } = overrides, versionWithDocuments = store.versionWithDocuments?.bind(store);
+  const replacements: typeof overrides = version === undefined || versionWithDocuments === undefined ? overrides : {
+    versionWithDocuments: async () => {
+      const replaced = await version();
+      if (replaced.status === "refused") return replaced;
+      const read = await versionWithDocuments();
+      return read.status === "refused" ? read : { status: "ok", result: { ...read.result, version: replaced.result } };
+    }, ...overrides };
   return new Proxy(store, { get(target, key) {
-    const replaced: unknown = Reflect.get(overrides, key);
+    const replaced: unknown = Reflect.get(replacements, key);
     if (replaced !== undefined) return replaced;
     const value: unknown = Reflect.get(target, key, target);
     return typeof value === "function" ? value.bind(target) : value;

@@ -15,6 +15,7 @@ import type { ProjectionSource } from "./record-source.js";
 import type { ProjectionIndex } from "./index-schema.js";
 import type { ProjectionRootState } from "./process-state.js";
 import type { StateVersion } from "../identity.js";
+import type { StandingDocuments } from "./standing-documents.js";
 
 /** The held root and index, the state to reach, and where an ignore refusal is reported. */
 export interface HeldProjectionRefresh {
@@ -27,6 +28,8 @@ export interface HeldProjectionRefresh {
   readonly refused: (reason: string, remedy: string) => void;
   /** Lay current state without replaying the saved window. */
   readonly rebuild?: true;
+  /** the documents beside the token, given for the command's own checkout alone */
+  readonly documents?: StandingDocuments;
 }
 
 /** Check the root's ignore rules, then reproject and refresh its held index to the version for the caller to commit. */
@@ -41,5 +44,5 @@ export async function refreshHeldProjectionRoot(input: HeldProjectionRefresh): P
   if (ignores.kind === "refused") input.refused(ignores.reason, ignores.remedy);
   loadProjectionGroups(index, "walked");
   if (needsProjectionReprojection(root, index)) index = await root.reproject?.({ source, version, index, evidence }) ?? index;
-  return await root.refresh?.({ source, version, index, evidence, publication: "caller", ...input.rebuild && { rebuild: true } }) ?? index;
+  return await root.refresh?.({ source, version, index, evidence, publication: "caller", documents: input.documents, ...input.rebuild && { rebuild: true } }) ?? index;
 }

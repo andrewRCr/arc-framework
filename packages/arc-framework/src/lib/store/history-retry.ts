@@ -30,6 +30,7 @@ export function retryEndedItemHistory(store: Store, writeNotice?: (line: string)
     return pulled ? operation() : result;
   };
   const openWork = store.openWork?.bind(store);
+  const versionWithDocuments = store.versionWithDocuments?.bind(store);
   const wrapped: Store = {
     capabilities: store.capabilities,
     read: input => retry(() => store.read(input)),
@@ -37,6 +38,7 @@ export function retryEndedItemHistory(store: Store, writeNotice?: (line: string)
     write: input => retry(() => store.write(input)),
     batch: input => retry(() => store.batch(input)),
     version: () => retry(() => store.version()),
+    ...versionWithDocuments && { versionWithDocuments: () => retry(versionWithDocuments) },
     history: input => retry(() => store.history(input)),
     changes: input => retry(() => store.changes(input)),
     lookup: input => retry(() => store.lookup(input)),

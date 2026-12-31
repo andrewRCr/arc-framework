@@ -11,8 +11,9 @@ Operation modules share the resolved context, while identity remains callable fo
 `outsideToken` in `FAMILY_REGISTRY` has a ref that no token names, since an older build in the same clone cannot read a
 token that names a ref it does not know. The project's direction document is such a family. A change to it alone leaves
 the token as it was, `changes` never names it, a listing of it carries no token, and a read of it at one is refused.
+`versionWithDocuments` returns the token with the tip of each such document's ref, from the one listing `version` makes.
 
 Three questions about a ref follow. `isManifestRef` asks whether a token names it, and decides what a manifest holds and
-what a saved one may hold. `isLiveStateRef` asks whether it holds state as it stands, in a token or outside every one, and
-decides what a write's checks see and whether a pull brought a ref the command had not read. `isStateRef` also admits
-retained history, and decides what is locked, published, fetched, migrated and checked for health.
+what a saved one may hold. `isLiveStateRef` asks whether it holds state as it stands, in a token or outside every one,
+and decides what a write's checks see and whether a pull brought a ref the command had not read. `isStateRef` also
+admits retained history, and decides what is locked, published, fetched, migrated and checked for health.

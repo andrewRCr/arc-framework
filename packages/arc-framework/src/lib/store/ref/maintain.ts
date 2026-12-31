@@ -5,6 +5,7 @@ import type { MaintainResult } from "../sync.js";
 import { restartOnVanishedStore } from "./repository.js";
 import { readRefTips } from "./batch-read.js";
 import { PERMANENT_REF_PATTERNS } from "../registry.js";
+import { ownRef } from "./path-decode.js";
 
 /** Measure captured permanent tips, omitting absent refs and other people's state. */
 export async function maintainRefStore(context: RefBackendContext): Promise<StoreResult<MaintainResult>> {
@@ -15,7 +16,7 @@ async function maintainBoundStore(context: RefBackendContext): Promise<StoreResu
   const tips = await readRefTips(context);
   await context.exec("git", ["maintenance", "run", "--auto"], { cwd: context.checkoutRoot, objectAccess: "local-only" });
   const identity = await context.identity();
-  const refs = PERMANENT_REF_PATTERNS.flatMap(pattern => !pattern.includes("<id>") ? [pattern] : identity ? [pattern.replace("<id>", identity)] : []);
+  const refs = PERMANENT_REF_PATTERNS.map(pattern => ownRef(pattern, identity)).filter(ref => ref !== null);
   const measurements: NonNullable<MaintainResult["measurements"]> = [];
   for (const ref of refs) {
     const tip = tips.get(ref);

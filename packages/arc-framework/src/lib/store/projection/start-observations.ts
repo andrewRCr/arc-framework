@@ -12,6 +12,7 @@ import type { ProjectionStartInput } from "./engine-start.js";
 import type { ProjectionEnginePorts } from "./engine-ports.js";
 import type { ProjectionLocation } from "./location.js";
 import type { FileStat } from "./index-schema.js";
+import { readVersionWithDocuments } from "../documents.js";
 
 /** Walked paths and their short-lived observations, never installed on command or root state. */
 export interface ProjectionWalkObservation extends ProjectionWalkResult { readonly stats: ReadonlyMap<string, FileStat | null> }
@@ -29,13 +30,13 @@ export async function projectionStartEligible(checkout: string, location: Projec
 /** Launch both Git reads before index and discovery work; the caller immediately drains all returned promises. */
 export function launchProjectionStart(input: ProjectionStartInput, ports: ProjectionEnginePorts, location: ProjectionLocation): {
   configuration: ReturnType<typeof readProjectionConfiguration>;
-  version: ReturnType<ProjectionStartInput["store"]["version"]>;
+  version: ReturnType<typeof readVersionWithDocuments>;
   shared: Promise<ProjectionWalkObservation>;
   personal: Promise<ProjectionWalkObservation>;
   index: Promise<HeldProjectionIndexRead>;
 } {
   const configuration = observeProjectionConfiguration(input.checkout, () => readProjectionConfiguration(ports.exec, input.checkout));
-  const version = input.store.version();
+  const version = readVersionWithDocuments(input.store);
   const index = readProjectionIndex(location, true, { groups: "walked" });
   const shared = observeRoots(input, ports, PROJECTED_LIFECYCLE_ROOTS.filter(path => path !== ".arc/completed"));
   const personal = configuration.then(config => config.identity.status === "no-identity" ? { files: [], links: [], stats: new Map<string, FileStat | null>() }

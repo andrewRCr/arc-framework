@@ -52,6 +52,10 @@ export function createCommandStore(live: Store, openSession?: OpenSession): Stor
       read: input => sessions.read(store => store.read(input)),
       list: input => sessions.read(store => store.list(input)),
       version: () => sessions.read(store => store.version()),
+      ...live.versionWithDocuments && { versionWithDocuments: () => sessions.read(store => {
+        if (!store.versionWithDocuments) throw new Error("The command's read session does not implement versionWithDocuments");
+        return store.versionWithDocuments();
+      }) },
       history: input => sessions.read(store => store.history(input)),
       changes: input => sessions.read(store => store.changes(input)),
       lookup: input => sessions.read(store => store.lookup(input)),

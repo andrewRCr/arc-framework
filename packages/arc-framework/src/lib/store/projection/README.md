@@ -74,11 +74,11 @@ refuses a path in a group it did not enumerate. Scans explicitly load their walk
 all groups outside the archive. Plain JSON carries bigint stats as decimal strings; `index-schema.ts` supplies the
 header and partition contracts for validation outside the hot path.
 
-`location.ts` finds where a checkout keeps its projection state: `arc-projection/` in its own Git directory, beside the
-index, the projection lock, and the kept copies. It reads the Git directory from the checkout's `.git` — a folder, or a
-`gitdir:` marker naming one — and reads the checkout as the primary where that directory holds no `commondir`; only
-where neither form reads does it run Git. It creates `arc-projection/` only inside a Git directory that exists, reading
-a missing one as a worktree that is gone.
+`location.ts` finds where a checkout keeps its projection state: `arc-projection/` in its own Git directory, holding the
+index, the projection lock, the kept copies, and the record of the documents it holds. It reads the Git directory from
+the checkout's `.git` — a folder, or a `gitdir:` marker naming one — and reads the checkout as the primary where that
+directory holds no `commondir`; only where neither form reads does it run Git. It creates `arc-projection/` only inside
+a Git directory that exists, reading a missing one as a worktree that is gone.
 
 `change-detection.ts` tells an edited file from one the projection wrote, by Git's racy rule: a file is clean only when
 its type, size, modification time, and file identity, read by `lstat` as bigints, match its entry and the modification
@@ -437,6 +437,17 @@ the plan reached is left unresolved and every arrival, each record it lays at a 
 that record, is installed and confirmed or withheld on that record's own basis. `held-refresh.ts` refreshes a root under
 a lease another checkout's command holds, leaving publication to that command.
 
+`standing-documents.ts` holds the rule for a document that no state token covers, the project's direction document. A
+change to one leaves the token as it was, so each checkout keeps a file of its own, `direction` beside the index, that
+says which tip of the document's ref its file reflects. The read of the version returns the current tips from the same
+listing (`versionWithDocuments`), and a command that brings its own checkout up to date compares the two: at its start,
+after a write or a sync of its own, and before a refresh ends early because the version has not moved. A document that
+moved, that the index has no entry for, or whose ref is gone is owed: the refresh reads it as it stands and lays or
+removes its file, keeping an edit that is not stored. The `direction` file is written after the index, and a document the
+pass left behind keeps its old tip there, so a stop between the two or a missing file only lays the same again. A refresh
+that another checkout's command runs, the first lay of a worktree among them, is given no tips. It leaves the document's
+file, its index entry and the `direction` file alone, and the checkout's own next command brings them up to date.
+
 `desired-paths.ts` places each visible record at the path the layout addresses commands use, binding lifecycle
 placement to the checkout's own and in-flight folders under its claim, view, and `layout.active`. A checkout's own item
 is the one its marker names, by UID where the marker holds one and otherwise by slug and kind, so an Errand and a design
@@ -444,8 +455,8 @@ unit that share a slug each keep to their own folder. `selection-plan.ts` plans 
 from the complete active inventory. `settings.ts` records the destination settings a completed layout acknowledged.
 `reprojection.ts` reconciles a changed view setting, identity, claim, or `layout.active` under a durable retry flag,
 acknowledging the new settings only once every arrival they bring is confirmed. `inventory.ts` reads each projected
-family once at the materialization's state and reports an incomplete listing rather than reading its missing records as
-removed.
+family once at the materialization's state, and a document that no token covers as it stands where the checkout's own
+command asks, and reports an incomplete listing rather than reading its missing records as removed.
 
 `path-holders.ts` settles a live path that several owners sharing a slug want. The owner the index binds there keeps it,
 unless a complete inventory shows that owner gone; with none bound, the lowest UID takes it, so every new checkout

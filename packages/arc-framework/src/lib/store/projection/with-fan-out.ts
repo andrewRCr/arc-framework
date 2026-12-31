@@ -30,6 +30,7 @@ export function withFanOut(store: Store, deps: FanOutDependencies): Store {
   };
   const readMany = store.readMany?.bind(store);
   const lookupSlugs = store.lookupSlugs?.bind(store);
+  const versionWithDocuments = store.versionWithDocuments?.bind(store);
   const openWork = store.openWork?.bind(store);
   const pastRemovals = store.pastRemovals?.bind(store);
   const pastVersion = store.pastVersion?.bind(store);
@@ -38,6 +39,7 @@ export function withFanOut(store: Store, deps: FanOutDependencies): Store {
     push: input => syncAndNotify(deps, () => store.push(input)),
     read: input => store.read(input), list: input => store.list(input), version: () => store.version(),
     history: input => store.history(input), changes: input => store.changes(input), lookup: input => store.lookup(input),
+    ...versionWithDocuments && { versionWithDocuments },
     ...readMany && { readMany },
     ...lookupSlugs && { lookupSlugs },
     ...openWork && { openWork },

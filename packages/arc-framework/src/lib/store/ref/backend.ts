@@ -12,7 +12,7 @@ import type { StoreResult } from "../refusal.js";
 import { StoreRefusalError } from "../refusal-error.js";
 import { PullInputSchema, PushInputSchema } from "../sync.js";
 import { createRefBackendContext, type RefBackendContext } from "./context.js";
-import { refStateVersion } from "./manifest.js";
+import { refStateVersion, refVersionWithDocuments } from "./manifest.js";
 import { readSnapshotRecord, listSnapshotRecords } from "./snapshot-read.js";
 import { readRefRecord, readManyRefRecords, listRefRecords } from "./read.js";
 import { writeRefRecord, batchRefRecords } from "./write.js";
@@ -144,13 +144,8 @@ function refReadOperations(context: RefBackendContext,
     capabilities: { stateOffBranch: true },
     read: (input) => read((reader) => input.asOf ? readSnapshotRecord(reader, input) : readRefRecord(reader, input)),
     list: (input) => read((reader) => input.asOf ? listSnapshotRecords(reader, input) : listRefRecords(reader, input)),
-    version: () => read(async (reader) => {
-      try { return { status: "ok", result: await refStateVersion(reader) }; }
-      catch (error) {
-        if (error instanceof RefGitLockError) return { status: "refused", refusal: refGitLockRefusal(error) };
-        throw error;
-      }
-    }),
+    version: () => read(reader => retained(() => refStateVersion(reader))),
+    versionWithDocuments: () => read(reader => retained(() => refVersionWithDocuments(reader))),
     history: (input) => read((reader) => historyRefRecord(reader, input)),
     changes: (input) => read((reader) => changesRefRecords(reader, input)),
     lookup: (input) => read((reader) => lookupRefRecord(reader, input)),
@@ -158,6 +153,15 @@ function refReadOperations(context: RefBackendContext,
     pastRemovals: (input) => read((reader) => readRefPastRemovals(reader, input)),
     pastVersion: (input) => read((reader) => readRefPastVersion(reader, input)),
   };
+}
+
+/** give a token once it is kept in the store, or say which Git lock stopped that */
+async function retained<T>(version: () => Promise<T>): Promise<StoreResult<T>> {
+  try { return { status: "ok", result: await version() }; }
+  catch (error) {
+    if (error instanceof RefGitLockError) return { status: "refused", refusal: refGitLockRefusal(error) };
+    throw error;
+  }
 }
 
 function refBatchedReadOperations(operations: ReturnType<typeof createRefReadCoordinator>): Pick<Store, "readMany" | "lookupSlugs"> {
