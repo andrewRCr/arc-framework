@@ -717,11 +717,12 @@ the third. A run over this repository's own order then leaves nothing in it that
 
 - _Goal:_ The segment's exit criterion holds in a prepared copy, and then on this repository's own order.
 
-    - The copy is a disposable clone with a store of its own. Its entries are written after the landing and the rename
-      they need, since ARC would otherwise have updated them already. One former name belongs to a unit that has
-      shipped, so its repair is followed by the entry's removal in the same run.
-    - Run `arc check segment`, and record both runs and their results. The maintainer answers what each run asks, which
-      is one ask in the copy and may be none after it.
+    - **In a disposable copy,** both documents held a delivered entry, two former names and an outcome with nothing under
+      it. One run repaired all four names and removed four entries with nobody asked: the two delivered ones, and the two
+      whose repaired name belongs to a unit that has shipped. It asked once, about the two empty outcomes. With those
+      answered, neither document had a flag left or an order due to be confirmed.
+    - **On this repository's own order,** the step found no flag and no order due. It removed nothing, asked nothing and
+      left the document's ref where it was. No personal document exists here.
 
 ## **Phase 7:** Verification
 
