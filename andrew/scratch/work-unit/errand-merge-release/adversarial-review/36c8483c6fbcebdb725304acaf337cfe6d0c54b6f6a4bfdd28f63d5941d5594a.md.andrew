@@ -1,0 +1,261 @@
+findings:
+  - title: The final plan can supply another branch's settings for the approved base
+    severity: critical
+    locus: ".arc/active/current/spec-errand-merge-release.md:99-106, 249, 286-300, 363-378 (D2, D6, D7 and D8)"
+    evidence: >-
+      `packages/arc-framework/src/scripts/integration/errand-merge-composition.ts:242-281` fetches
+      `config.settings["branch.base"]` for drift but takes `baseRef` from the live pull request.
+      `packages/arc-framework/src/scripts/integration/errand-merge.ts:457-471,1131-1158` compares the
+      request's branch with the host's and the evidence OIDs with the drift OID. Neither comparison establishes
+      that the fetched branch is the approved branch. `review-probes/plan.mjs` exercised the current decision
+      functions with schema parsing stubbed out. A main-target request, another branch's disjoint drift OID,
+      clean feasibility and GitHub's test merge against main produced `stale-base-test-merge`, `proceed`
+      and `finalPlanIsExact` true.
+    rationale: >-
+      A printed request can be retried after the checkout's base setting changes. The word and pull request
+      still name main, yet the settings and range can come from another branch where the switch remains on.
+      That defeats the project's hold on main. Bind the authoritative fetch to the approved base or refuse
+      the discrepancy before using the plan, and exercise this case with different settings on the two branches.
+    fails: >-
+      Design-audit efficacy and source-grounding of a load-bearing assumption about `readFinalPlan`.
+
+  - title: The overlap reader can report clean for a changed target that Git interprets as a pathspec
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:400-427, 723-725 (D9 and criterion 7)"
+    evidence: >-
+      `packages/arc-framework/src/lib/git/foreign-artifact-detection.ts:313-324,387-407` passes the target
+      filenames directly after `--` to diff and status. In `review-probes/paths.py`, the three-dot diff with
+      `--name-only -z --no-renames --ignore-submodules=none` succeeded with empty output for the changed
+      filename `:local`. The identical diff with `:(literal):local` returned that file. The uncommitted
+      probe also returned empty output for the raw filename.
+    rationale: >-
+      NUL framing repairs output decoding while Git still interprets the input as a pattern. Both probes
+      can succeed without reporting the shared path or any warning that would make the read incomplete.
+      Specify literal target selection or an unfiltered comparison and cover a path with Git pathspec syntax.
+    fails: >-
+      Design-audit partial efficacy and source-grounding of D9's complete, exact overlap read.
+
+  - title: Git settings and index marks can hide uncommitted overlap from both successful probes
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:124-126, 410-419, 494-496, 723-725 (D3, D9, D11 and criterion 7)"
+    evidence: >-
+      `packages/arc-framework/src/lib/git/foreign-artifact-detection.ts:351-375,387-407` compares two
+      ordinary status reads. `packages/arc-framework/src/lib/git/process-executor.ts:154-173` only
+      overrides the untracked setting when requested. `review-probes/paths.py` reproduced an empty result
+      for a nonignored file under `status.showUntrackedFiles=no` and an edited tracked file marked
+      assume-unchanged, even with submodules included. `packages/arc-framework/src/lib/git/checkout-work.ts:9-51`
+      already identifies both issues and provides a separate reader for hidden edits.
+    rationale: >-
+      Two agreeing empty results can authorize a merge over work present in a visible checkout throughout
+      the read. D11's limits concern unavailable or later work. Specify how the reader includes nonignored
+      files and detects hidden tracked edits or returns incomplete, including the corresponding offer behavior.
+    fails: >-
+      Design-audit mechanism validity and system coherence, and source-grounding of the claimed inventory coverage.
+
+  - title: The host-review verdict carries no evidence that it describes the approved head and base
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:283-298, 358-369, 394-396 (D7 and D8)"
+    evidence: >-
+      `packages/arc-framework/src/scripts/review-gate/host-review.ts:21-55` requests a verdict by repository
+      and pull-request number. The GraphQL query and projection in
+      `packages/arc-framework/src/scripts/review-gate/hosts/github/host-review.ts:14-20,66-97` read neither
+      the pull request's head nor its target branch. `review-probes/plan.mjs` confirmed that APPROVED and
+      null both produce `clear` without those coordinates. The lock observation in
+      `packages/arc-framework/src/scripts/review-gate/hosts/github/merge-lock.ts:84-94` omits the target
+      branch, and `packages/arc-framework/src/scripts/integration/merge-composition.ts:511-521` pins
+      only the SHA and method in the send.
+    rationale: >-
+      A retarget after the plan read can supply a clear verdict under another branch's rules while the
+      head stays fixed. D8 has no comparison that detects this discrepancy in the verdict it credits.
+      Require target corroboration for that read, define the mismatch result and disclose the residual
+      race after the last corroboration.
+    fails: >-
+      Design-audit efficacy and the external-seam enforcement test in
+      `.arc/system/rules/DEV-RULES.PROJECT.md:186-191`.
+
+  - title: A successful fallback workflow can be counted against a different required-check policy
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:293-296, 368, 389-393, 739-740 (D7 and D8)"
+    evidence: >-
+      `packages/arc-framework/src/scripts/review-gate/hosts/github/checks-await.ts:352-361` substitutes
+      `projectPublishedHeadRuns` when the required rollup and configured contexts are empty.
+      `packages/arc-framework/src/scripts/review-gate/hosts/github/published-head-runs.ts:86-92,125-146`
+      projects both sources to the same check shape. `review-probes/plan.mjs` produced identical JSON,
+      witness included, for a successful own workflow and a required row of the same name.
+      `packages/arc-framework/src/scripts/integration/errand-merge.ts:606-630` takes this reading before
+      the final plan. D8 obtains the requirement separately.
+    rationale: >-
+      The branch may require no checks at the first read and acquire a required check before D8 reads
+      the rules. A success bit on the earlier fallback cannot establish that the newly required check
+      succeeded. The same problem arises when the required set changes. Specify how the observed results
+      establish coverage of the applicable required set, preserve their source and handle disagreement.
+    fails: >-
+      Spec-review binding completeness and design-audit mechanism validity for positive check evidence.
+
+  - title: A repository rule alone does not close the open-conversation risk in the supported landing order
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:59, 492-493, 667-680 (Non-Goals, D11 and the merge path's other change)"
+    evidence: >-
+      `review-inputs/spec-host-policy-evidence.md:16-24` records a successful merge past an open thread
+      under both classic protection and rulesets for an account allowed to bypass the rules.
+      `packages/arc-framework/src/scripts/review-gate/hosts/github/merge-observation.ts:180-217` reads
+      currentness and merge feasibility. The review query in
+      `packages/arc-framework/src/scripts/review-gate/hosts/github/host-review.ts:14-20` reads no threads.
+      Today's workflow separately instructs the session to inspect unresolved conversations at
+      `.arc/system/workflows/arc/supplemental/run-errand.md:349-360`. The sibling's new host verdict
+      and thread handling are still unbuilt.
+    rationale: >-
+      This design permits activation before the sibling. In that order an unattended merge can pass an
+      unresolved conversation even where resolution is required. D11 describes only optional conversations
+      and promises that the repository rule closes the risk. Settle the supported account or rollout
+      condition, or explicitly accept the additional loss and identify what closes it.
+    fails: >-
+      Design-audit failure-mode coverage and forward compatibility, and source-grounding of the stated mitigation.
+
+  - title: The merge act has no defined continuation when its local log cannot establish whether a word stands
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:231-234, 252-264, 268-272, 305-334, 522-539 (D5-D7 and D13)"
+    evidence: >-
+      `packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts:211-224` returns
+      `closure-open` for review blockers and otherwise prints `act-ready / request-approval` for the merge.
+      `packages/arc-framework/src/scripts/review-gate/review-resolve-envelope.ts:56-73` defines those
+      Errand outcomes. D7 adds `merge-given` where a standing word is found, but reserves
+      `conditions-unread` for a `given-ahead` merge request. D5 and D6 require a halt on an unknown entry.
+    rationale: >-
+      After session loss, an existing word beside an unknown entry or an unresolved local log conflict
+      reaches the merge act before any given-ahead request exists. Returning ordinary approval triggers
+      an ending. Printing the given-ahead request assumes the standing decision the act could not make.
+      A stop also triggers an ending. Define the local unread result and its recovery route and test
+      re-entry without consuming the approval.
+    fails: >-
+      Spec-review binding completeness and source-grounding propagation through recovery and re-entry.
+
+  - title: Criterion 3 demands reuse of the same approval after repairs that necessarily end it
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:144-155, 367-368, 497-499, 707-708 (D4, D8, D11 and criterion 3)"
+    evidence: >-
+      D8 classifies an open closure as unread. `responseBlockers` in
+      `packages/arc-framework/src/scripts/review-gate/runtime/review-closure.ts:349-357` includes
+      `findings-undisposed`. `.arc/system/methods/code-review.md:329-343` requires approval even for
+      a complete record-only response. D4 writes an ending before that ask, and a plain approval gives
+      no replacement word. D11 also explicitly prescribes withdrawal and the ordinary release route
+      for a required check that cannot start on a draft.
+    rationale: >-
+      A correct implementation cannot merge on the original request after either remedy has ended the
+      word. Separate transient repairs that preserve the binding from repairs requiring a new decision
+      or head, and verify successful recovery through the applicable route.
+    fails: >-
+      Spec-review coherence and binding completeness of the acceptance conditions.
+
+  - title: The revised cost test can pass repeated linear scans beyond the accepted archive exception
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:655-665, 690-691, 732-733 (Cost, Rollout and criterion 10)"
+    evidence: >-
+      `.arc/active/current/draft-errand-merge-release.md:297-307` permits one examination of each added
+      name and format entry. The RFC's test names reads that load more log content or grow faster than
+      the archive. During sync, `packages/arc-framework/src/lib/store/ref/sync-merge.ts:62-64,103-108`
+      calls `readSyncHistoryQuarters` for each moving history ref. That reader loads the quarters and
+      calls `archiveOwnerTrees` in `packages/arc-framework/src/lib/store/ref/sync-history.ts:83-98`.
+      `review-probes/cost.mjs` exercised that filter from
+      `packages/arc-framework/src/lib/store/ref/archive-read.ts:46-64` with synthetic quarters.
+      Three captures visited eight unrelated log paths 48 times and sixteen paths 96 times.
+    rationale: >-
+      Holding the number of moving refs at three while doubling the archive gives linear growth and
+      requires no unrelated log payload. The specified failure predicate can therefore miss this cost
+      despite criterion 10's narrower exception. Measure the added examinations against the permitted
+      bound and vary the moving-ref count independently of the older archive.
+    fails: >-
+      Spec-review binding completeness, source-grounding propagation of the cost repair, and the project's
+      Cost at scale rule in `.arc/system/rules/DEV-RULES.PROJECT.md:208-214`.
+
+  - title: The first-merge prerequisite has no identifiable contract or effective hold
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:286-298, 687-697 (D7 and Rollout)"
+    evidence: >-
+      Rollout item 2 permits enabling the feature after the tests, overlap repairs and cost measurement.
+      Item 4 separately requires a repair to how review records a result, to be named when it lands.
+      `.arc/active/current/draft-errand-merge-release.md:282-288` supplies the same unidentified
+      prerequisite. The separately identified chosen-pass change already exists at commit `e6364e5097`.
+      None of D7's admission steps or D8's nine conditions establishes availability of the remaining repair.
+    rationale: >-
+      Once item 2 is completed, an eligible word can merge immediately. A task author cannot determine
+      what behavior must be present before that happens or how to enforce the intervening hold.
+      State the required review-record behavior and its availability condition, and link it to an
+      effective rollout boundary.
+    fails: >-
+      Spec-review reader independence and its explicit contract requirement for unshipped prerequisites.
+
+  - title: The line-limit setting has no settled value domain or malformed-value behavior
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:80-103, 363-366 (D2 and D8)"
+    evidence: >-
+      `packages/arc-framework/src/lib/config/schema.ts:142-169,272-279` supplies distinct positive and
+      unsigned safe-integer policies, both used by existing settings. `parseArcConfig` in
+      `packages/arc-framework/src/lib/config/index.ts:117-142` returns strings, and
+      `packages/arc-framework/src/lib/config/status-reader.ts:121-153` passes ordinary numeric strings
+      through without domain validation. D2 settles malformed lists and an absent limit's default,
+      but gives no corresponding domain or read outcome for a present invalid limit.
+    rationale: >-
+      Zero can either authorize zero-line changes, including binaries, or be invalid. A malformed limit
+      can disable offers, halt the merge, or silently substitute 400 depending on the implementation.
+      These choices change the project's effective authority. Define the accepted numeric domain,
+      digest representation and behavior at validation, offer and merge.
+    fails: >-
+      Spec-review binding completeness of a new configuration interface and its failure cases.
+
+  - title: The rollout drops the draft's continuing replay requirement
+    severity: minor
+    locus: ".arc/active/current/spec-errand-merge-release.md:687-697, 715-722 (Rollout and criteria 5-6)"
+    evidence: >-
+      `.arc/active/current/draft-errand-merge-release.md:282-291` calls for rerunning the replay weekly
+      as merges are added and separately describes the first-30-merge count. The RFC retains the
+      fixed 70-merge suite fixture and the later count, with no continuing replay or stated exclusion.
+    rationale: >-
+      A task list generated from the RFC can satisfy every listed test while never extending the
+      replay. Preserve the continuing measurement or state that it has been dropped or moved out of scope.
+    fails: >-
+      Spec-review binding completeness against the upstream acceptance and rollout commitments.
+
+  - title: D7 overstates which stopped merges exit successfully
+    severity: minor
+    locus: ".arc/active/current/spec-errand-merge-release.md:353-354 (D7 Results)"
+    evidence: >-
+      `errandMergeExitCode` in `packages/arc-framework/src/handlers/errand-merge.ts:196-200` returns
+      1 for `operation-failed` and 64 for `refused`. Lock failures produce `operation-failed / stop`
+      in `packages/arc-framework/src/scripts/integration/errand-merge.ts:489-496,788-819`.
+      Host refusals and conflicts at lines 738-760 can exit zero. The draft at
+      `.arc/active/current/draft-errand-merge-release.md:405-406` correctly says a stopped merge can exit zero.
+    rationale: >-
+      Dispatching on the typed result is justified. The blanket zero-exit claim misdescribes the
+      compatibility contract and could lead to incorrect assertions about operational failures.
+    fails: >-
+      Source-grounding of current behavior. The dispatch decision survives the correction.
+
+withstood:
+  - >-
+    The revised duplicate-give rule uses the store's observed version at publication.
+    `packages/arc-framework/src/lib/store/ref/write-checks.ts` and
+    `packages/arc-framework/src/lib/store/record-observations.ts` support that distinction from an
+    ordinary late entry merge. Concurrent gives need no separate locking mechanism under that rule.
+  - >-
+    The latest wait repair distinguishes completion from a result that stops for the person.
+    `review-inputs/spec-host-policy-evidence.md:243-265` supports that distinction, and D11 now
+    expressly covers interruption before the separate ending write.
+  - >-
+    The revised disallowed-method count can compare both the configured choice and the policy.
+    `packages/arc-framework/src/scripts/review-gate/merge-method.ts:106-120` supplies both facts
+    even on the blocked result.
+  - >-
+    Both landing routes can supply the pull-request number D10 now requires. The further-pass
+    command named in D4 is present in `packages/arc-framework/src/scripts/review-gate/runtime/response-report.ts:167-183`.
+  - >-
+    The archived-record probe found 23 Errands with recorded launches and standard outcomes,
+    including 18 with an earliest local outcome carrying findings. That supports criterion 6's
+    sampling requirement. The unavailable raw replay records prevented independent reproduction
+    of criterion 5's historical verdicts.
+  - >-
+    D12 now requires a substantive amendment before the queue step moves into this unit.
+    The separate request kind, exact-head scope and reuse of review closure have proportionate
+    purposes under the supplied design constraints.
+
+verdict: "Andrew, the artifact is not ready for task generation and implementation without further design decisions. Scope artifact, runner independent, session files loaded none."
