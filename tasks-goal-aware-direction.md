@@ -744,10 +744,10 @@ the third. A run over this repository's own order then leaves nothing in it that
 
 - **Additional Context:** `strategy-adr-methodology.md`
 
-    - `[ ]` **6.3.a "Keep direction as an authored order"**
+    - `[x]` **6.3.a "Keep direction as an authored order"**
         - ADR-059. It reads `Proposed` until the change is ready to merge, and `Accepted` with the day from then on.
 
-    - `[ ]` **6.3.b The principle it departs from**
+    - `[x]` **6.3.b The principle it departs from**
         - Principle 7 says that a list which people reorder by moving text in its file stores no rank, and points to
           ADR-059.
 
