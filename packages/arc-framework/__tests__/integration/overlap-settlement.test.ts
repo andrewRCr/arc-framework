@@ -27,6 +27,16 @@ const declaration = (settles: boolean, command = "[node, check-sums.mjs]") => `c
     reads_index: true
 ${settles ? `    settles_overlap: [${SHARED}]\n` : ""}`;
 
+// a second check that vouches for the same file, listed before or after the one that finds the wrong sum
+const passes = `  passes:
+    command: [node, --version]
+    gate: commit
+    reads_index: true
+    settles_overlap: [${SHARED}]
+`;
+const besidePassing = (order: "first" | "last") => order === "last" ? declaration(true) + passes
+  : declaration(true).replace("checks:\n", `checks:\n${passes}`);
+
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   while (cleanups.length > 0) await cleanups.pop()?.();
@@ -81,6 +91,13 @@ describe("a file both sides changed, with a check that vouches for it", () => {
   it.each([
     ["the check fails on the combined result", { branch: { [SHARED]: sums("one", "gamma") }, main: mainChange },
       "sums did not pass on the combined result: wrong sums: a one"],
+    ["the first of two checks that vouch for it fails", { base: besidePassing("last"),
+      branch: { [SHARED]: sums("one", "gamma") }, main: mainChange }, "sums did not pass on the combined result: wrong sums: a one"],
+    ["the last of two checks that vouch for it fails", { base: besidePassing("first"),
+      branch: { [SHARED]: sums("one", "gamma") }, main: mainChange }, "sums did not pass on the combined result: wrong sums: a one"],
+    ["the check reports that it could not run", { branch: { ...branchChange,
+      "check-sums.mjs": 'import { appendFileSync } from "node:fs";\nappendFileSync(process.env.ARC_CHECK_NOTICE, "not run: no runner is free\\n");\nprocess.exit(1);\n' },
+      main: mainChange }, "sums could not run on the combined result: no runner is free"],
     ["Git cannot combine the two sides", { branch: { [SHARED]: sums("one", "gamma") }, main: { [SHARED]: sums("two", "gamma") } },
       `Git cannot combine both sides of ${SHARED}`],
     ["the check cannot run", { base: declaration(true, "[arc-test-no-such-program]"), branch: branchChange, main: mainChange },
@@ -98,6 +115,12 @@ describe("a file both sides changed, with a check that vouches for it", () => {
       branch: { ...branchChange, [DECLARATION]: declaration(true) }, main: mainChange }, [SHARED]],
     ["the two sides run the check with different commands", {
       branch: { ...branchChange, [DECLARATION]: declaration(true, "[node, other.mjs]") }, main: mainChange }, [SHARED]],
+    ["the branch's check reads its checkout", {
+      branch: { ...branchChange, [DECLARATION]: declaration(false).replace("reads_index: true", "reads_index: false") }, main: mainChange }, [SHARED]],
+    ["the branch's check fixes files", {
+      branch: { ...branchChange, [DECLARATION]: `${declaration(false)}    fixes: true\n` }, main: mainChange }, [SHARED]],
+    ["the branch lacks one of two checks that vouch for it", { base: besidePassing("last"),
+      branch: { ...branchChange, [DECLARATION]: declaration(true) }, main: mainChange }, [SHARED]],
     ["both sides also changed a file no check vouches for", { branch: { ...branchChange, "docs/b": "beta\nbranch\n" },
       main: { ...mainChange, "docs/b": "main\nbeta\n" } }, ["docs/b", SHARED]],
     ["the base's declaration cannot be read", { base: declaration(true).replace("gate: commit", "gate: never"),

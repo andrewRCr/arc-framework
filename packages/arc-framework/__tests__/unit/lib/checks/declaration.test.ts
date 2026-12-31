@@ -72,6 +72,7 @@ describe("check declaration fields", () => {
     it.each([
       ["reads the checkout", { reads_index: false }], ["has no gate", { gate: undefined }],
       ["takes file paths", { mode: "files" }], ["fixes files", { fixes: true }], ["runs only in CI", { ci_only: true }],
+      ["reads declared environment inputs", { environment_inputs: { RULES: "file" } }],
     ])("refuses one that %s", (_case, change) => {
       const result = CheckDeclarationSchema.safeParse({ checks: { sums: { ...check, ...change } } });
       expect(result.error?.issues).toContainEqual(expect.objectContaining({ path: ["checks", "sums", "settles_overlap"],

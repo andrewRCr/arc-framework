@@ -2,7 +2,7 @@
 
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { CheckDeclarationSchema, type CheckDeclaration } from "../checks/declaration.js";
+import { canSettleOverlap, CheckDeclarationSchema, type CheckDeclaration } from "../checks/declaration.js";
 import { displayLine, RUNNER_TEXT_LIMIT } from "../checks/display-text.js";
 import { createCheckIndexView } from "../checks/index-view.js";
 import { runCheckProcess } from "../checks/process.js";
@@ -38,15 +38,16 @@ function unsettled(detail: string): OverlapSettlement {
 
 async function settle(exec: GitExec, { baseOid, headOid, paths }: Parameters<OverlapSettler>[0]): Promise<OverlapSettlement> {
   // the base decides which files count, so a branch cannot widen what its own merge accepts. the branch must already
-  // declare the same command, so that a fetch alone never brings a new one to run
+  // declare the same command, so that a fetch alone never brings a new one to run, and on terms that let it judge an
+  // index, since its code comes from the branch
   const [base, head] = await Promise.all([baseOid, headOid].map((revision) => readDeclaredChecks(exec, revision)));
-  const vouching = Object.entries(base ?? {}).filter(([id, check]) => check.settles_overlap !== undefined
-    && isDeepStrictEqual(invocation(check), invocation(head?.[id])));
-  const settled = paths.flatMap((path) => {
-    const voucher = vouching.find(([, check]) => check.settles_overlap?.includes(path));
-    return voucher === undefined ? [] : [{ path, check: voucher[0] }];
+  const vouching = Object.entries(base ?? {}).filter(([, check]) => check.settles_overlap?.some((path) => paths.includes(path)));
+  const runnable = vouching.every(([id, check]) => {
+    const own = head?.[id];
+    return own !== undefined && canSettleOverlap(own) && isDeepStrictEqual(invocation(check), invocation(own));
   });
-  if (settled.length < paths.length) return { status: "not-covered" };
+  const settled = paths.flatMap((path) => vouching.filter(([, check]) => check.settles_overlap?.includes(path)).map(([check]) => ({ path, check })));
+  if (!runnable || !paths.every((path) => settled.some((entry) => entry.path === path))) return { status: "not-covered" };
 
   const root = (await exec("git", ["rev-parse", "--show-toplevel"])).stdout.trim();
   const combined = await readMergeTreeComposition({ exec: createExecaRawGitExec(root), left: baseOid, right: headOid });
@@ -55,11 +56,12 @@ async function settle(exec: GitExec, { baseOid, headOid, paths }: Parameters<Ove
 
   const index = await createCheckIndexView(exec, root, combined.tree);
   try {
-    const needed = new Set(settled.map(({ check }) => check));
-    for (const [id, check] of vouching.filter(([name]) => needed.has(name))) {
+    for (const [id, check] of vouching) {
       const command = typeof check.command === "string" ? [check.command] : check.command;
       const result = await runCheckProcess(command, resolve(root, check.root), undefined, { shell: check.shell, indexFile: index.file });
-      if (!result.started) return unsettled(`${id} could not run on the combined result: ${result.output}`);
+      if (!result.started || result.notRunReason !== undefined) {
+        return unsettled(`${id} could not run on the combined result: ${result.notRunReason ?? result.output}`);
+      }
       if (result.exitCode !== 0) return unsettled(`${id} did not pass on the combined result: ${result.output}`);
     }
   } finally { await index.remove(); }
@@ -77,6 +79,6 @@ async function readDeclaredChecks(exec: GitExec, revision: string): Promise<Decl
   return parsed.status === "valid" ? parsed.value.checks : undefined;
 }
 
-function invocation(check: DeclaredChecks[string] | undefined) {
-  return check && { command: check.command, root: check.root, shell: check.shell };
+function invocation({ command, root, shell }: DeclaredChecks[string]) {
+  return { command, root, shell };
 }

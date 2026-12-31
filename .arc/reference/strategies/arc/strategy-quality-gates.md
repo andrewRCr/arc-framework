@@ -44,10 +44,11 @@ index and runs the check there, without touching the checkout. If Git combines t
 merge goes ahead as if the two shared no file. Otherwise it stops as it would without the check, and `arc base drift`
 says why.
 
-The declaration on the base branch decides which files count, so an entry takes effect once it has landed there. The
-branch must declare the same command for the check, whose code comes from the branch's checkout. Vouch for a file only
-where the check reads the file and everything that makes it right from the index; a check that reads the working tree
-would judge the branch alone.
+The declaration on the base branch decides which files count, so an entry takes effect once it has landed there. Every
+check that vouches for a shared file must pass. The branch must declare each of them too, with the same command and also
+as a gated check that reads the index, because the check's code comes from the branch's checkout. A check that fixes
+files or declares `environment_inputs` cannot vouch for one. Vouch for a file only where the check reads the file and
+everything that makes it right from the index; a check that reads the working tree would judge the branch alone.
 
 ## Configure machine-local execution
 

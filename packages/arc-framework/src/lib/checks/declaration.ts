@@ -14,6 +14,12 @@ const SharedFields = {
   runner: z.boolean().default(false),
   environment_inputs: EnvironmentInputsSchema.default({}),
 };
+/** whether a check, as one side declares it, can judge a combined result that only a private index holds */
+export function canSettleOverlap(check: { reads_index: boolean; gate?: string; mode: string; fixes: boolean; ci_only: boolean;
+  environment_inputs: object }): boolean {
+  return check.reads_index && check.gate !== undefined && check.mode === "project" && !check.fixes && !check.ci_only
+    && Object.keys(check.environment_inputs).length === 0;
+}
 const OrdinaryCheckSchema = z.strictObject({
   ...SharedFields,
   shell: z.boolean().default(false),
@@ -35,10 +41,9 @@ const OrdinaryCheckSchema = z.strictObject({
 }).refine(check => !check.runner || !(check.fixes || check.reads_index), {
   path: ["runner"],
   message: "runner cannot relocate owning-checkout fixer or index-certifying execution; remove runner: true and retry the check request.",
-}).refine(check => check.settles_overlap === undefined
-  || check.reads_index && check.gate !== undefined && check.mode === "project" && !check.fixes && !check.ci_only, {
+}).refine(check => check.settles_overlap === undefined || canSettleOverlap(check), {
   path: ["settles_overlap"],
-  message: "Only a gated project check that reads the index can settle an overlap, and it can neither fix files nor be ci_only: it runs on a combined result that no checkout holds.",
+  message: "Only a gated project check that reads the index can settle an overlap, and it can neither fix files, be ci_only nor declare environment_inputs: it runs on a combined result that no checkout holds.",
 });
 const SelectionFields = {
   ...SharedFields,
