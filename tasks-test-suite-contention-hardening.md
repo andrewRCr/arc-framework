@@ -963,7 +963,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
       change. The tests hold a run that would write, an unchanged one and a stopped one to `--write`'s lists, each
       leaving every file as it was.
 
-### `[ ]` **6.R2 Read each shard's newest report in a rerun's near-limit list — § 9 (A20)**
+### `[x]` **6.R2 Read each shard's newest report in a rerun's near-limit list — § 9 (A20)**
 
 - _Goal:_ A rerun attempt's near-limit list reads every report the run's shard and timing jobs wrote, each at its newest
   attempt up to that one, so a rerun night's list is not left to the jobs it reran (A20).
