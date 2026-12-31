@@ -13,6 +13,7 @@ import { writeFakeProgram } from "../helpers/fake-program.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 interface AuthoringFixture {
   readonly planId: string;
@@ -428,5 +429,5 @@ describe("delivery authoring write verbs", () => {
       reason: "authoring-rebind-not-descendant",
     });
     expect(await git(repository, ["rev-parse", fixture.candidateRef])).toBe(authoredHead);
-  });
+  }, timeLimit("derived65685ms"));
 });

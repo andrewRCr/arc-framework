@@ -192,7 +192,7 @@ it("finds the race window and generated deadline among all class calls the decla
   const expected = files.flatMap(literalClassCalls).sort();
   expect(actual.length).toBe(expected.length);
   expect(actual.filter((id, at) => id !== expected[at])).toEqual([]);
-}, timeLimit("derived65685ms"));
+}, timeLimit("derived98527ms"));
 
 // a mapping holds the readiness case as rows would map it, since a case's own limit is named by its file and name
 function readinessCase(): MappedDeclaration {

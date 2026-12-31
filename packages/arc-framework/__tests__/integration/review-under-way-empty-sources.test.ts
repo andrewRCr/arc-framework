@@ -262,4 +262,4 @@ it("keeps pre-publication closed through approval of a findings response until t
   expect(await fixture.prePublication()).toMatchObject({
     exitCode: 0, envelope: { locus: "candidate-publish-ready", reservation: null },
   });
-}, timeLimit("derived65685ms"));
+}, timeLimit("derived98527ms"));

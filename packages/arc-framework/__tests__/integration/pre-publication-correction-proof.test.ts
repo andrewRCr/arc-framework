@@ -531,7 +531,7 @@ describe("pre-publication correction confirmation", () => {
     expect(prepared.payload.reviewerPayload.correctionScope?.predecessorProducerId).toBe(current.producerId);
     await inProcessReview.attest(cwd, localReviewResult(prepared.payload, "singleton-delta", []));
     await expect(discharge(args)).resolves.toMatchObject({ discharged: true, nextSource: null });
-  }, timeLimit("derived65685ms"));
+  }, timeLimit("derived98527ms"));
 
   it.each(["full", "focused"] as const)(
     "offers a Candidate's local fix check at the ceiling only for minor fixes approved at %s verification",
@@ -613,7 +613,7 @@ describe("pre-publication correction confirmation", () => {
       nextAction: { kind: "continue-pre-publication-review", command: "arc review pre-publication example",
         interactionText: "Resume Candidate review." }, projectionDisposition: "keep-staged-until-publication" }))
       .toMatchObject({ locus: "candidate-convergence-verification-pending", policy: null, reservation: null });
-  }, timeLimit("derived65685ms"));
+  }, timeLimit("derived98527ms"));
 
   it("proves an open-PR Candidate fix leg without carrying the earlier review", async () => {
     const { dependencies, predecessor, current } = await candidateFix();

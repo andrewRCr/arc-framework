@@ -94,7 +94,7 @@ import { HostedAwaitPrintedResultSchema, HostedRequestCommandResultSchema } from
 import { timeLimit, unscaledTimeLimit } from "../helpers/time-limit.js";
 
 const oid = (character: string): string => character.repeat(40);
-const materialPassesTimeoutMs = timeLimit("derived147790ms");
+const materialPassesTimeoutMs = timeLimit("derived221684ms");
 const localCoverageChoicesTimeoutMs = timeLimit("derived221684ms");
 
 

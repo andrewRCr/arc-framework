@@ -20,7 +20,7 @@ import { timeLimit } from "../helpers/time-limit.js";
 import { makeTempRoot, removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const RUNS = [SEVEN_MEMBER_FIELD_RUN, ROLLING_FIELD_RUN] as const;
-const FIELD_RUN_TIMEOUT_MS = timeLimit("derived29193ms");
+const FIELD_RUN_TIMEOUT_MS = timeLimit("derived43790ms");
 
 describe("recorded delivery field runs", () => {
   let repository: string;

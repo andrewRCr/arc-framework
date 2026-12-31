@@ -44,7 +44,7 @@ it("preserves a follow copy's local corruption refusal and completes after forwa
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect(success(await follower.store.read({ reference: personal })).content).toBe("Shared state.\n");
   expect(success(await h.store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
-});
+}, timeLimit("derived65685ms"));
 
 it("names the real departure destination and its own retry command after an unreachable read", async () => {
   const h = await followFixture(), follower = h.follower, offline = h.destinationDirectory + ".offline";

@@ -47,7 +47,7 @@ it.each(["code", "backing"] as const)("keeps a %s source's uncertain evidence th
   await checkAccount(f, report, "unknown");
   expect(await followAccountRemoteRefs(f, f.h.destinationDirectory)).toBe(before);
   expect(await followAccountRemoteRefs(f, f.h.origin)).toBe(old);
-}, timeLimit("derived43790ms"));
+}, timeLimit("derived65685ms"));
 
 it.each((["confirmed", "unknown"] as const).flatMap(outcome =>
   (["layout.record", "layout.rename", "layout.delete"] as const).map(boundary => ({ outcome, boundary }))))(

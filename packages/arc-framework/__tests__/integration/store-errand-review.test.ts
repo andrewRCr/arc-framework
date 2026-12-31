@@ -238,7 +238,7 @@ it("settles an Errand's local review by deferring a finding without changing the
   } finally {
     await errand.capture.finish();
   }
-}, timeLimit("derived65685ms"));
+}, timeLimit("derived98527ms"));
 
 function errandHost(headSha: string, baseSha: string, open: boolean) {
   const api = `repos/${repository}`;

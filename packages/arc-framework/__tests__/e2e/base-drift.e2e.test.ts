@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { cleanupTempDir, createTempRepo, removeGitBackedDir, runArcNoTty } from "./helpers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 const cleanup: string[] = [];
@@ -85,7 +86,7 @@ describe("arc base drift", () => {
     expect(result.behind).toBeGreaterThan(0);
     expect(result.register).not.toBeNull();
     expect(await git(repo, ["for-each-ref", "--format=%(refname)", "refs/arc/base-drift/"])).toBe("");
-  });
+  }, timeLimit("derived65685ms"));
 
   it("emits typed unavailable JSON and exit 1 without origin", async () => {
     const { repo } = await fixture(false);

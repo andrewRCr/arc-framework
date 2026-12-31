@@ -394,7 +394,7 @@ describe("tracked state and history", () => {
         { reference: record.reference, content: record.archived, version: version(record.archived), provenance: { message: "select surviving archive\n" } },
         { reference: record.reference, content: null, version: null, provenance: { message: "remove final copy\n" } },
       ]);
-    }, timeLimit("derived65685ms"));
+    }, timeLimit("derived98527ms"));
   }
 
   it.each(["all", "meta", "notes"] as const)("ignores removal of a formerly selected archive restricted to %s", async (restriction) => {

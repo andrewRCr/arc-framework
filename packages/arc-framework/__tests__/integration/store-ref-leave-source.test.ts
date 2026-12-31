@@ -160,4 +160,4 @@ it("refuses a destination another move left, then leaves straight to the repaire
   success(await follower.store.push());
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect(success(await follower.store.pull()).states).toEqual([]);
-});
+}, timeLimit("derived65685ms"));

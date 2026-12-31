@@ -46,7 +46,7 @@ it.each(["remote", "follow"] as const)("retains the %s cleanup's landed deletion
   expect(resumed.status, JSON.stringify(resumed)).toBe("ok");
   if (resumed.status !== "ok") throw new Error("Cleanup did not resume");
   for (const ref of removed) expect(resumed.result.refs.filter(row => row.ref === ref && row.action === "delete")).toHaveLength(1);
-}, timeLimit("derived43790ms"));
+}, timeLimit("derived65685ms"));
 
 it.each((["remote", "follow"] as const).flatMap(kind => (["after-report", "before-report", "before-journal"] as const).map(boundary => ({ kind, boundary }))))(
   "retains a late $kind re-copy advisory and remedy after $boundary interruption", async ({ kind, boundary }) => {

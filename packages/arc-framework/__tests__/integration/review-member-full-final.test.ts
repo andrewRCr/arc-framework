@@ -35,7 +35,7 @@ it("requires complete-pass approval at the ceiling while admitting the member fi
   expect(await statusThroughHandler(harness, correctedTarget)).toMatchObject({
     state: "approval-required", nextAction: "obtain-ceiling-override",
   });
-}, timeLimit("derived221684ms"));
+}, timeLimit("derived332526ms"));
 
 it("keeps a clean member fix check open until complete review and excludes a later plain commit from delta checks", async () => {
   const { harness, correctedTarget, local } = await createFixedLocalMemberReview(4);

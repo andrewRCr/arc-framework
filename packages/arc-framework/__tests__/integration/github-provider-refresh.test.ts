@@ -35,6 +35,7 @@ import {
 import { deliveryStateFixture } from "../fixtures/delivery-state.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 const roots: string[] = [];
@@ -1332,5 +1333,5 @@ describe("GitHub provider refresh preparation", () => {
     nativeRegistered = true;
     await expect(port.prepare(request)).resolves.toMatchObject({ status: "prepared" });
     expect(await git(repository, ["rev-parse", anchorRef])).toBe(refreshedLaterMiddle);
-  });
+  }, timeLimit("derived65685ms"));
 });

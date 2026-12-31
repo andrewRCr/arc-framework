@@ -27,7 +27,7 @@ import { seedStore } from "../helpers/store/seed-store.js";
 import { localPrepareRequest } from "../helpers/review-protocol.js";
 import { timeLimit } from "../helpers/time-limit.js";
 
-const historyTimeout = timeLimit("derived65685ms");
+const historyTimeout = timeLimit("derived98527ms");
 const launchedResponseTimeout = timeLimit("derived221684ms");
 const routingFacts = { ...localPrepareRequest().routingFacts, reviewRisk: "sensitive" };
 

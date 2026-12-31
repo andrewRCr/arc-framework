@@ -176,4 +176,4 @@ it.each(["default", "separate"] as const)("archives a restored sibling whose pub
     expect(success(await side.store.read({ reference: b.reference })).placement).toMatchObject({ kind: "completed", quarter: remote });
     expect((await side.git(["for-each-ref", "--format=%(refname)", `refs/arc/work/${uid}`])).stdout).toBe("");
   }
-}, timeLimit("derived29193ms"));
+}, timeLimit("derived43790ms"));

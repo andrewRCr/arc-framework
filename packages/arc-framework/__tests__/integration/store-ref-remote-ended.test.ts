@@ -87,7 +87,7 @@ it("puts the winning record where an overtaken move back deleted the earlier rec
   const stores = await convergeFollowers(onward, [{ root: h.a.root, ports: h.ports }, { root: h.b.root, ports: h.peerPorts },
     winner, neverFollowed, copiedHome]);
   for (const store of stores) expect(success(await store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
-}, timeLimit("derived98527ms"));
+}, timeLimit("derived147790ms"));
 
 it("preserves a later move off a move-back destination and forwards its old source without deleting", async () => {
   const h = await oppositeMoveFixture();
