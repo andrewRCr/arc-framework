@@ -97,9 +97,12 @@ export function decisionWentStale(refusal: StoreRefusal, batch: Pick<BatchInput,
     || [...batch.observations ?? [], ...deletes].some(({ reference }) => sameReference(reference, record)));
 }
 
-/** refuse a decision whose last attempt went stale too */
+/** refuse a decision whose last attempt went stale too. a direction document that kept changing is named, since it is what a
+ * person goes back to. */
 export function recordsKeptChanging(refusal: StoreRefusal): ReturnType<typeof failure> {
-  return failure("version-conflict", `The records this request was decided from kept changing: all ${DECISION_ATTEMPTS} attempts to write it found them changed again. Nothing was written.`,
+  const isDirection = refusal.code === "version-conflict" && refusal.records.some(({ kind }) => kind === "project-vector/direction");
+  return failure("version-conflict", isDirection ? `The project's direction document kept changing: each of the ${DECISION_ATTEMPTS} attempts to write this request found it changed again. Nothing was written.`
+    : `The records this request was decided from kept changing: all ${DECISION_ATTEMPTS} attempts to write it found them changed again. Nothing was written.`,
     "Run the same request again once the other sessions' writes have finished.", refusal);
 }
 

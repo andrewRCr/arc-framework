@@ -5,10 +5,11 @@ import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import { entryVersion } from "../store/kinds/entry-fields.js";
 import { parseEntryList, type ParsedListEntry } from "../store/kinds/entry-list.js";
 import type { Mutation } from "../store/write.js";
+import { memberOf } from "./direction-name.js";
 import { hasEntryOptions, type EntryOptions } from "./entry-options.js";
 import { openCommentAt } from "./entry-text.js";
 import type { EntryVerdict, LeftVerdict } from "./left-entry.js";
-import type { NamedList, ResolvedEntryList } from "./lists.js";
+import { isDirection, type NamedList, type ResolvedEntryList } from "./lists.js";
 import { failure } from "./refusals.js";
 import { leaveHiding } from "./removal.js";
 import type { InboxRow } from "./types.js";
@@ -95,8 +96,9 @@ export function readWritten({ id, section, raw, options }: WrittenEntry, { kind,
  */
 export function refuseHidden(id: string, list: NamedList): LeftVerdict {
   const holder = commentHolder(list);
-  if (holder === null) return failure("invalid-text", `Writing entry ${id} would change how the rest of ${list.selector} reads.`, "Leave this entry where it is, and correct its text before you retry.");
-  return failure("invalid-text", `${holder} opens a comment and never closes it, which would hide entry ${id} after it.`,
+  if (holder === null) return failure("invalid-text", `Writing ${isDirection(list) ? "item" : "entry"} ${id} would change how the rest of ${list.selector} reads.`,
+    isDirection(list) ? "Read the order as it stands with `arc direction`, correct the text of the item, then retry." : "Leave this entry where it is, and correct its text before you retry.");
+  return failure("invalid-text", `${holder} opens a comment and never closes it, which would hide ${isDirection(list) ? "item" : "entry"} ${id} after it.`,
     "Close that comment in the projected list and run arc save, then retry.");
 }
 
@@ -107,7 +109,7 @@ function commentHolder(list: NamedList): string | null {
   let offset = 0;
   for (const part of splitEntryList(content, ENTRY_CONFIGS[list.kind]).parts) {
     offset += rejoinEntryList({ parts: [part] }).length;
-    if (at < offset) return part.kind === "entry" ? `Entry ${list.selector}:${part.id ?? "without an ID"} (${titleOf(part, list)})` : `Text beside the entries of ${list.selector}`;
+    if (at < offset) return part.kind === "entry" ? `${memberOf(list.selector)} ${list.selector}:${part.id ?? "without an ID"} (${titleOf(part, list)})` : `Text beside the ${isDirection(list) ? "items" : "entries"} of ${list.selector}`;
   }
   return null;
 }

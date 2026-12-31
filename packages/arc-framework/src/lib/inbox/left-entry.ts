@@ -1,5 +1,5 @@
 /** why a command left an entry where it was, and what its caller can do next */
-import { namesDirection, readingCommand } from "./direction-name.js";
+import { memberOf, namesDirection, readingCommand } from "./direction-name.js";
 import type { ErrandOffer } from "./offer-reference.js";
 import type { RoutingCoordinate } from "./receipts.js";
 import { failure } from "./refusals.js";
@@ -30,7 +30,7 @@ export interface EntryCarry { to: string; section?: string; homeVersion?: string
  * @param option - the option that names this version, when it is not the request's own `--expected-version`
  */
 export function changedEntry(entry: EntryName, foundVersion: string, option?: string): LeftVerdict {
-  return left("changed-entry", `${sortOf(entry)} ${named(entry)} changed after it was read; it is now at version ${foundVersion}.`,
+  return left("changed-entry", `${memberOf(entry.list)} ${named(entry)} changed after it was read; it is now at version ${foundVersion}.`,
     `Read it again with \`${readingCommand(entry.list)}\`, then retry with that version${option === undefined ? "" : ` as \`${option}\``} if the decision still holds.`, { foundVersion });
 }
 
@@ -39,7 +39,7 @@ export function changedEntry(entry: EntryName, foundVersion: string, option?: st
  * @param home - where its receipt says it went, or null when none does
  */
 export function entryGone(entry: EntryName, home: EntryPlace | null): LeftVerdict {
-  if (namesDirection(entry.list)) return left("entry-gone", `${sortOf(entry)} ${named(entry)} is not in the document as it stands.`,
+  if (namesDirection(entry.list)) return left("entry-gone", `${memberOf(entry.list)} ${named(entry)} is not in the document as it stands.`,
     `Read the order with \`${readingCommand(entry.list)}\`, and find why an item was removed with \`arc entry removals ${entry.id}\`. Then leave it out of the request.`);
   if (home === null) return left("entry-gone", `Entry ${named(entry)} is no longer in that list, and its new home is not known: no receipt names one.`,
     "Leave it out of the request, or look for it with `arc inbox <list>` in each list it may have gone to.");
@@ -109,7 +109,7 @@ export function keptGone(kept: EntryName, gone: EntryRefusal | null): LeftVerdic
  * @param item - the item to remove, when it is one of a direction document: nothing moves the personal entry beside it there
  */
 export function keptPrivate(kept: EntryName & { expectedVersion: string }, item?: EntryName & { expectedVersion: string }): LeftVerdict {
-  if (item !== undefined) return left("kept-private", `${sortOf(item)} ${named(item)} cannot be removed in favor of an entry in your personal inbox, where the others who read the document cannot see it.`, asFolded(item));
+  if (item !== undefined) return left("kept-private", `${memberOf(item.list)} ${named(item)} cannot be removed in favor of an entry in your personal inbox, where the others who read the document cannot see it.`, asFolded(item));
   return left("kept-private", `Entry ${named(kept)} is in your personal inbox, where the others who read this list cannot see that it covers this entry.`,
     `Move it with \`arc route ${kept.id} --from personal --expected-version ${kept.expectedVersion} --to project\` and name it there as the one that stays, or remove the personal entry instead.`);
 }
@@ -132,9 +132,6 @@ function asFolded({ id, list, expectedVersion }: EntryName & { expectedVersion: 
 function left(code: string, condition: string, remedy: string, found: Pick<EntryRefusal, "foundVersion" | "home" | "errand"> = {}): LeftVerdict {
   return { status: "refused", refusal: { ...failure(code, condition, remedy).refusal, ...found } };
 }
-
-/** what an entry is called: a direction document holds outcomes too */
-function sortOf({ list }: EntryName): string { return namesDirection(list) ? "Item" : "Entry"; }
 
 function named(entry: EntryName): string { return `${entry.list}:${entry.id}`; }
 

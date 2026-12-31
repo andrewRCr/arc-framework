@@ -50,7 +50,8 @@ export async function entryConflictRefusal(list: Pick<NamedList, "reference" | "
   if (list === null) return null;
   const reason = await entryConflictReason(list.saved, id, context, list.reference);
   return reason === null ? null : { status: "refused", refusal: { code: "entry-conflicted", condition: reason,
-    remedy: { text: "Resolve the named conflicts or repair their evidence as described in the condition, then retry this entry command." } } };
+    remedy: { text: list.saved !== null && list.reference.kind === "project-vector/direction" ? "`arc direction` says beside each conflict how to view both versions and how to settle it in the document's file. Do that, then retry this entry command."
+      : "Resolve the named conflicts or repair their evidence as described in the condition, then retry this entry command." } } };
 }
 async function absentConflictReason(reference: RecordReference, id: string | undefined, context: InboxContext): Promise<string | null> {
   const family = familyOf(reference.kind);

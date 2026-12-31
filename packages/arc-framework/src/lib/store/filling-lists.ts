@@ -1,7 +1,7 @@
 /** say which lists of entries a write left close to the most that one record can hold */
 import { sameReference, type RecordReference } from "./identity.js";
 import { PROJECTED_RECORD_MAX_BYTES } from "./limits.js";
-import { projectDocumentPath } from "./target-classification.js";
+import { inboundSelector } from "./list-names.js";
 import type { WriteResult } from "./write.js";
 
 /** a list fuller than this share of its size cap is reported */
@@ -32,7 +32,7 @@ interface FillingList { name: string; room: string }
 /** say how to name the record's list and make room in it, or null for a record that is no list of these */
 function describeList(reference: RecordReference): FillingList | null {
   if (reference.kind === "project-vector/direction") {
-    return { name: "The project's direction document", room: `take the items it no longer needs out of \`${projectDocumentPath(reference.kind) ?? ""}\`, then run \`arc save\`.` };
+    return { name: "The project's direction document", room: "`arc direction` shows its items, `arc direction tidy` removes each entry whose work has all shipped, and `arc entry remove --from project-direction` removes any other." };
   }
   const name = listName(reference);
   return name === null ? null : { name: `The list ${name}`, room: `\`arc inbox ${name}\` lists its entries, \`arc route\` moves one elsewhere, and \`arc entry remove\` removes one.` };
@@ -43,8 +43,7 @@ function listName({ kind, owner }: RecordReference): string | null {
   if (kind === "personal/inbox") return "personal";
   if (kind === "project-inbox/inbox") return "project";
   if (kind !== "work-item/inbound" || owner.type !== "work-item") return null;
-  // a design unit that shares an inbox's name is reached by its UID alone
-  return owner.name === "personal" || owner.name === "project" ? owner.uid ?? owner.name : owner.name;
+  return inboundSelector(owner);
 }
 
 function describe({ name, room }: FillingList, bytes: number): string {

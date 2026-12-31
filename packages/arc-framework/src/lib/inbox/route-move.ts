@@ -10,6 +10,7 @@ import { entryConflictRefusal } from "./conflicts.js";
 import { listRecords, type InboxDecision, type LeftEntry } from "./decision.js";
 import { leaveForOwner, readListEditRights } from "./edit-rights.js";
 import { shareEntryReadings, type EntryReadings } from "./entry-readings.js";
+import { refuseDirectionMove } from "./direction-refusals.js";
 import { hasEntryOptions, keepsEntryOptions, readEntryOptions, type EntryOptions } from "./entry-options.js";
 import { leaveInFlight, unreadInFlight } from "./in-flight-check.js";
 import type { PartialErrandRead } from "./in-flight-entry.js";
@@ -120,7 +121,7 @@ function listNamed(lists: NamedLists, selector: string): InboxOutcome<ResolvedEn
 /** judge a move by the lists as they were read; how it fits with the request's other moves is for the plan to see */
 async function judgeMove(request: MoveRequest, records: MoveRecords): Promise<EntryVerdict<JudgedMove>> {
   const { lists, queue, receipts, home, context } = records;
-  const options = readEntryOptions(request.options);
+  const options = refuseDirectionMove({ ...request, from: request.list }) ?? readEntryOptions(request.options);
   if (options.status === "refused") return options;
   const destination = listNamed(lists, request.to);
   if (destination.status === "refused") return destination;

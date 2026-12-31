@@ -1,6 +1,7 @@
 /** CLI boundary for the one read that a review of the project inbox asks a person from */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { ProjectReviewResultSchema, readProjectReview, refuseReview, type ProjectReviewResult } from "../lib/inbox/project-review.js";
+import { refuseDirectionListing } from "../lib/inbox/direction-refusals.js";
 import { failure } from "../lib/inbox/refusals.js";
 import { readReviewAfterDays } from "../lib/inbox/settings.js";
 import type { InboxContext } from "../lib/inbox/types.js";
@@ -33,7 +34,8 @@ export async function handleInboxReview(list: string, options: InboxOptions & { 
 }
 
 async function review(list: string, options: InboxOptions & { triage?: boolean }, context: InboxContext): Promise<ProjectReviewResult> {
-  const other = otherRead(list, options);
+  const misplaced = refuseDirectionListing(list), other = otherRead(list, options);
+  if (misplaced !== null) return refuseReview(misplaced.refusal);
   if (other !== null) return refuseReview(failure("invalid-input", other.reason, `Use arc inbox project --review by itself${other.instead}.`).refusal);
   return readProjectReview({ reviewAfterDays: await readReviewAfterDays(context) }, context);
 }

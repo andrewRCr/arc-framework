@@ -15,3 +15,8 @@ export function namesDirection(selector: string): boolean { return selector === 
  * @param selector - the list's name
  */
 export function readingCommand(selector: string): string { return namesDirection(selector) ? "arc direction" : `arc inbox ${selector}`; }
+
+/** what a message calls one member of a list: a direction document holds outcomes as well as entries
+ * @param selector - the list's name
+ */
+export function memberOf(selector: string): "Item" | "Entry" { return namesDirection(selector) ? "Item" : "Entry"; }

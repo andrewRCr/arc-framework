@@ -5,7 +5,9 @@ import { maskComments } from "../store/concurrency/entries.js";
 import type { StoreRecord } from "../store/read.js";
 import { listInboxEntriesNamingTarget } from "../user-sync/inbox-target.js";
 import { readNamedTargets } from "../store/kinds/entry-fields.js";
-import { resolveEntryList, failure, type NamedList, type ResolvedEntryList } from "./lists.js";
+import { memberOf } from "./direction-name.js";
+import { refuseDirectionListing } from "./direction-refusals.js";
+import { resolveEntryList, failure, isDirection, type NamedList, type ResolvedEntryList } from "./lists.js";
 import { markSurvivors } from "./survivors.js";
 import { inboundPendingFigures, setAsidePending } from "./pending.js";
 import type { InboxContext, InboxResult, InboxRow, InboxRefusal, InboxOutcome, RefusedInboxResult } from "./types.js";
@@ -17,7 +19,7 @@ import { inboxListStep } from "../store/pre-flip-steps.js";
  * @returns versioned rows or a repairable refusal
  */
 export async function listInbox(input: { list: string; target?: string }, context: InboxContext): Promise<InboxResult> {
-  const unreadable = findListingObstacle(input, context);
+  const unreadable = findListingObstacle(input, context) ?? refuseDirectionListing(input.list)?.refusal ?? null;
   if (unreadable !== null) return refuseInboxListing(input.list, unreadable);
   if (input.target !== undefined && !SlugSchema.safeParse(input.target).success) return refuseInboxListing(input.list,
     failure("invalid-input", "The target must be a design-unit slug.",
@@ -69,19 +71,26 @@ export function rowsInList(list: NamedList, malformed?: MalformedListEntry[]): I
   return rows;
 }
 
+/** what to do about a list that gives no rows, by what is wrong with it, for a direction document and for any other list */
+const REPAIRS = {
+  unreadable: { direction: "Correct what is named in the document's file and run arc save. Then read the order again with `arc direction` and retry.", other: "Repair the entry list, then list it again." },
+  "no-id": { direction: "Run arc save, which gives each item its ID. Then read the order again with `arc direction` and retry.", other: "Persist the list through its store to stamp entry IDs, then list it again." },
+  "repeated-id": { direction: "`arc direction` shows both items. Take the _Id:_ line off the newer one in the document's file and run arc save, which gives it one of its own. Then retry.", other: "Give each entry a unique _Id:_ before routing it." },
+} as const;
+
 function parseRows(list: NamedList & { saved: StoreRecord }, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
-  const parsed = parseEntryList(list.saved.content, list.kind);
+  const parsed = parseEntryList(list.saved.content, list.kind), repair = (defect: keyof typeof REPAIRS): string => REPAIRS[defect][isDirection(list) ? "direction" : "other"];
   let document: ParsedEntryList;
   if (parsed.success) document = parsed.data;
   else if (malformed !== undefined && parsed.readable !== undefined) {
     malformed.push(...parsed.readable.malformed);
     document = parsed.readable;
   } else return failure("record-malformed", parsed.error,
-    parsed.readable === undefined ? "Repair the entry list, then list it again." : MALFORMED_ENTRY_REMEDY);
+    parsed.readable === undefined ? repair("unreadable") : MALFORMED_ENTRY_REMEDY);
   const entries: InboxRow[] = [];
   for (const row of document.entries) {
-    if (row.id === undefined) return failure("record-malformed", `Entry ${row.title} has no valid identity.`, "Persist the list through its store to stamp entry IDs, then list it again.");
-    if (entries.some((entry) => entry.id === row.id)) return failure("record-malformed", `Duplicate entry identity ${row.id}.`, "Give each entry a unique _Id:_ before routing it.");
+    if (row.id === undefined) return failure("record-malformed", `${memberOf(list.selector)} ${row.title} has no valid identity.`, repair("no-id"));
+    if (entries.some((entry) => entry.id === row.id)) return failure("record-malformed", `Duplicate entry identity ${row.id}.`, repair("repeated-id"));
     entries.push({ id: row.id, title: row.title, section: row.section, raw: row.bytes, version: row.version, fields: row.fields,
       sourceVersion: list.saved.version, held: row.fields.Hold === "true" });
   }

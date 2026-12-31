@@ -3,6 +3,7 @@ import { resolveIdentity } from "../../../lib/git/identity.js";
 import { listInbox } from "../../../lib/inbox/listing.js";
 import type { InboxContext } from "../../../lib/inbox/types.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
+import { inboundSelector } from "../../../lib/store/list-names.js";
 import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
 import type { ReviewInvocationContext, ReviewInvocationInput } from "./invocation.js";
 
@@ -16,8 +17,7 @@ export async function requireRoutedLaunchCaptures(input: ReviewInvocationInput &
   }));
   const context = { store: input.store, identity: identity ?? "", now: () => new Date() };
   await requireEmptyPersonalCaptureList(name, context);
-  const selector = name === "personal" || name === "project" ? basis.owner.uid ?? name : name;
-  await requireEmptyInboundList(selector, name, context);
+  await requireEmptyInboundList(inboundSelector(basis.owner), name, context);
 }
 
 async function requireEmptyPersonalCaptureList(name: string, context: InboxContext): Promise<void> {

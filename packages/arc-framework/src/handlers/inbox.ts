@@ -2,6 +2,7 @@
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { InboxResultSchema, type InboxContext, type InboxResult } from "../lib/inbox/types.js";
 import { listInbox, refuseInboxListing } from "../lib/inbox/listing.js";
+import { namesDirection } from "../lib/inbox/direction-name.js";
 import { failure } from "../lib/inbox/refusals.js";
 import { handleProjectInbox } from "./inbox-project.js";
 import { finishInboxRead, openInboxRuntime, inboxOutput, type InboxHandlerPorts } from "./inbox-runtime.js";
@@ -32,7 +33,7 @@ export async function handleInbox(list: string, options: InboxOptions, interacti
 }
 
 async function readList(list: string, { target, area, kind }: InboxOptions, context: InboxContext): Promise<InboxResult> {
-  if (area !== undefined || kind !== undefined) return refuseInboxListing(list, failure("invalid-input", "Only the project inbox is narrowed by area or kind.",
+  if ((area !== undefined || kind !== undefined) && !namesDirection(list)) return refuseInboxListing(list, failure("invalid-input", "Only the project inbox is narrowed by area or kind.",
     "Use arc inbox project with --area <name>, --kind <kind>, or both.").refusal);
   return listInbox({ list, target }, context);
 }

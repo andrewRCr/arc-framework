@@ -12,6 +12,7 @@ import { runDecision, type InboxDecision } from "./decision.js";
 import { addDecision } from "./direction-add.js";
 import { namesDirection } from "./direction-name.js";
 import { readPlace, refusePlace, type PlaceOptions } from "./direction-place.js";
+import { refuseDirectionMove } from "./direction-refusals.js";
 import { directionTemplate } from "./direction-template.js";
 import { readEntryOptions, refuseEntryOptions, type EntryOptions } from "./entry-options.js";
 import type { EntryRefusal } from "./left-entry.js";
@@ -92,6 +93,8 @@ async function addItem({ to, content, options = {}, place = {}, section }: Route
 }
 
 async function moveEntry({ entryId, from, expectedVersion, homeVersion, to, section, options = {}, place = {} }: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
+  const misplaced = refuseDirectionMove({ id: entryId, from, to, expectedVersion });
+  if (misplaced !== null) return routeRefusal(misplaced.refusal);
   if (from === undefined || expectedVersion === undefined || !/^[0-9a-f]{8}$/u.test(entryId ?? "")) return routeRefusal(failure("invalid-input", "A move requires an entry ID, --from, and --expected-version.", "List the source with arc inbox <list>, then pass the ID and version it reports.").refusal);
   const unplaced = refusePlace(to, place);
   if (unplaced !== null) return routeRefusal(unplaced.refusal);

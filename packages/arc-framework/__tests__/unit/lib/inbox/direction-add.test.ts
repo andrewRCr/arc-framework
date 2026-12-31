@@ -189,10 +189,10 @@ describe("what this list and the others refuse of each other", () => {
     const { h, text } = await direction("a 1"), { version } = await directionItem(h.context, "1");
     await h.inbox("project", entry("12345678"));
     const into = await moveRequest(h.context, "project", "12345678", DIRECTION);
-    for (const move of [into, { entryId: idOf("1"), from: DIRECTION, expectedVersion: version, to: "project" }]) {
-      expect(refusalOf(await routeEntry(move, h.context))).toMatchObject({ code: "unsupported", reason: expect.stringContaining(DIRECTION), remedy: { text: expect.stringContaining("`arc direction`") } });
+    for (const [move, add] of [[into, DIRECTION], [{ entryId: idOf("1"), from: DIRECTION, expectedVersion: version, to: "project" }, "project"]] as const) {
+      expect(refusalOf(await routeEntry(move, h.context))).toMatchObject({ code: "unsupported", reason: expect.stringContaining(DIRECTION), remedy: { text: expect.stringContaining(`\`arc route --to ${add}\``) } });
     }
-    expect(await listInbox({ list: DIRECTION }, h.context)).toMatchObject({ state: "refused", code: "unsupported" });
+    expect(await listInbox({ list: DIRECTION }, h.context)).toMatchObject({ state: "refused", code: "unsupported", remedy: { text: expect.stringContaining("`arc direction`") } });
     expect([await directionNow(h), (await listed(h.context, "project")).length]).toEqual([text, 1]);
   });
 });

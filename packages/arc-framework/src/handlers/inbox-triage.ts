@@ -1,5 +1,6 @@
 /** CLI boundary for the one read that a triage of the personal inbox plans from */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
+import { refuseDirectionListing } from "../lib/inbox/direction-refusals.js";
 import { failure } from "../lib/inbox/refusals.js";
 import { readReviewAfterDays } from "../lib/inbox/settings.js";
 import { InboxTriageResultSchema, readInboxTriage, refuseTriage, type InboxTriageResult } from "../lib/inbox/triage.js";
@@ -37,6 +38,8 @@ export async function handleInboxTriage(list: string, options: InboxOptions, int
 }
 
 async function triage(list: string, { target, area, kind }: InboxOptions, context: InboxContext): Promise<InboxTriageResult> {
+  const misplaced = refuseDirectionListing(list);
+  if (misplaced !== null) return refuseTriage(misplaced.refusal);
   if (list !== "personal" || [target, area, kind].some(filter => filter !== undefined)) return refuseTriage(failure("invalid-input", "Only the whole personal inbox is triaged.", "Use arc inbox personal --triage.").refusal);
   return readInboxTriage({ reviewAfterDays: await readReviewAfterDays(context) }, context);
 }

@@ -1,0 +1,39 @@
+/** what a command that does not take a direction document answers when a request names one: what to use in its place */
+import { namesDirection, PROJECT_DIRECTION } from "./direction-name.js";
+import type { LeftVerdict } from "./left-entry.js";
+import { failure } from "./refusals.js";
+
+/** an entry as a request names it, which can lack what a complete one would have */
+interface AskedEntry { readonly id?: string; readonly expectedVersion?: string }
+
+/** refuse to list a direction document as an inbox
+ * @param list - the list as the request names it
+ * @returns the refusal, or null for any other list
+ */
+export function refuseDirectionListing(list: string): LeftVerdict | null {
+  return !namesDirection(list) ? null : failure("unsupported", `${list} is the project's order, and no inbox.`, "Read it with `arc direction`, which shows each item's ID and version.");
+}
+
+/** refuse to put several items in the place of one
+ * @param split - the item, and the list as the request names it
+ * @returns the refusal, or null for an entry of any other list
+ */
+export function refuseDirectionSplit({ list, id = "<id>", expectedVersion = "<version>" }: AskedEntry & { readonly list: string }): LeftVerdict | null {
+  return !namesDirection(list) ? null : failure("unsupported", `An item of ${list} cannot be split.`,
+    `Give it the text of its first part with \`arc entry edit ${id} --in ${list} --expected-version ${expectedVersion} --text <file>\`. Then add each other part, one at a time, with \`arc route --to ${list} --after ${id}\`.`);
+}
+
+/** refuse a move into a direction document, out of it, or from one place in it to another
+ * @param move - the entry, and both lists as the request names them
+ * @returns the refusal, or null for a move between other lists
+ */
+export function refuseDirectionMove({ from = "<list>", to, id = "<id>", expectedVersion = "<version>" }: AskedEntry & { readonly from?: string; readonly to: string }): LeftVerdict | null {
+  if (!namesDirection(from) && !namesDirection(to)) return null;
+  const remove = `\`arc entry remove ${id} --from ${from} --expected-version ${expectedVersion} --as folded --reason <text>\``;
+  if (!namesDirection(to)) return failure("unsupported", `\`arc route\` cannot move an item out of ${from}.`,
+    `Add it to the other list as an entry of its own, with \`arc route --to ${to}\` and its text on standard input. Then take the item out with ${remove}.`);
+  if (!namesDirection(from)) return failure("unsupported", `\`arc route\` cannot move an entry into ${to}.`,
+    `Add an item of its own there, with \`arc route --to ${to}\` and its text on standard input. If nothing of the entry is left to do where it is, remove it with ${remove}.`);
+  return failure("unsupported", `\`arc route\` cannot move an item within ${PROJECT_DIRECTION}.`,
+    `Move it with \`arc entry edit ${id} --in ${to} --expected-version ${expectedVersion} --before <id>\`. In place of --before it takes --after <id>, or --under with an outcome's ID or none.`);
+}

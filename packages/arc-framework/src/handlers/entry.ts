@@ -4,6 +4,7 @@ import { editEntries, EntryEditResultSchema, readEntryEdits, type EntryEdit, typ
 import { pickDirectionFields, type DirectionFields } from "../lib/inbox/direction-fields.js";
 import { namesDirection, readingCommand } from "../lib/inbox/direction-name.js";
 import { pickPlaceOptions, type PlaceOptions } from "../lib/inbox/direction-place.js";
+import { refuseDirectionSplit } from "../lib/inbox/direction-refusals.js";
 import { pickEntryOptions, type EntryOptions } from "../lib/inbox/entry-options.js";
 import { refusedRequest, type LeftEntryResult, type RefusedRequest } from "../lib/inbox/entry-set-result.js";
 import { failure } from "../lib/inbox/refusals.js";
@@ -91,7 +92,7 @@ export async function handleEntrySplit(id: string, options: EntrySplitOptions, i
 }
 
 async function runSplit(id: string, { in: list, expectedVersion, file }: EntrySplitOptions, context: InboxContext, ports: InboxHandlerPorts): Promise<EntrySplitResult> {
-  const named = isListedEntry(id, expectedVersion) ? await readCommandFile(file, ports) : failure("invalid-input", "A split requires an entry ID and its exact version.", listFirst(list));
+  const named = refuseDirectionSplit({ id, list, expectedVersion }) ?? (isListedEntry(id, expectedVersion) ? await readCommandFile(file, ports) : failure("invalid-input", "A split requires an entry ID and its exact version.", listFirst(list)));
   return named.status === "refused" ? { ...refusedRequest(named.refusal), mode: "entry-split" } : splitEntry({ id, list, expectedVersion, parts: named.result }, context);
 }
 
