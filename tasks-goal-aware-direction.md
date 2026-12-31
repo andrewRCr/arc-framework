@@ -186,12 +186,12 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
     - `[x]` **2.3.d A refresh by another checkout**
         - Such a refresh is given no tips. The file, its index entry and the record then stay as they were.
 
-### `[ ]` **2.4 Save an edited or a new file — D1.1, D1.5, D2.4**
+### `[x]` **2.4 Save an edited or a new file — D1.1, D1.5, D2.4**
 
 - _Goal:_ A person can write the document from nothing, change its order and settle a clash, with only an editor and
   `arc save`.
 
-    - `[ ]` **2.4.a A first file and an edited one**
+    - `[x]` **2.4.a A first file and an edited one**
         - `isWorkItemFile` tells a work item's file in `.arc/backlog/` from a cohort's document and the project's own, and
           both checks of a new file ask it.
         - `finishEdit` puts the last list at the end and the day on an order that the edit changed. The save's request
@@ -200,7 +200,7 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
         - An edit that can't be read is refused before it merges, for this list only. A comment that is never closed is
           refused by the parser, which names the item.
 
-    - `[ ]` **2.4.b A save that clashes**
+    - `[x]` **2.4.b A save that clashes**
         - `mergeCheckoutText` draws each clashing item with both whole versions, and each text around the items by its
           differing lines. Every other list still tries a clash again by lines.
         - An item with broken markers gets its last good text back where it stands in the file. The whole file is held
