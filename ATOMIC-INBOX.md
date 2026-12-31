@@ -5208,6 +5208,8 @@ seen it.
 
 - _Created:_ `2026-12-31`
 - _Id:_ `41897a1c`
+- _Kind:_ `Find out`
+- _Area:_ `Storage and sync`
 
 A save can be refused as `lock-held` while other sessions are saving, although none of them is stuck.
 
