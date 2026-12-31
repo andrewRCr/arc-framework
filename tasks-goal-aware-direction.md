@@ -275,16 +275,16 @@ shows every entry with its state, label and flags, and a session started on a na
   when there is no order yet or it cannot be read.
 
     - `[ ]` **3.3.a The block**
-        - It stands above In Flight, in the layout of § D4.3. An outcome prints its first ten entries and how many
-          follow, and that line names `arc direction`.
-        - It closes with the units running in no entry and the count of ready units in none.
-        - An absent document, an empty one and one that cannot be read each take one line, and the rest of the view
-          prints as before.
+        - `renderDirectionBlock` in `lib/direction/render.ts`. An entry in conflict is printed also past the tenth, since
+          it waits for a person.
+        - A conflict over the whole document, or over an item it no longer holds, is flagged on the order itself.
 
     - `[ ]` **3.3.b The same in `--json`**
-        - The result gains `direction`, never cut to ten, with everything § D4.3 lists. Its schema is registered, and an
-          existing reader of the result keeps working.
-        - The personal document is in neither form.
+        - `direction` is a schema of its own in the registry. State kept in the checkout has no such document, so it
+          reads `absent` there and the printed view is unchanged.
+        - The project behind the recorded read counts has an order now. Both kinds of session start rise by one read. The
+          view rises by one to three: the order, the task list of a unit being built that it names, and the project's own
+          identity. The rise is the same at either size.
 
 ### `[ ]` **3.4 Print the whole document — D4.5, D5.4**
 
