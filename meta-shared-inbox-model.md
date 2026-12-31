@@ -1,8 +1,8 @@
 # Metadata: Shared-Inbox Model
 
-| **State** | **Owner** | **Branch**                | **Class** | **Priority** |
-| --------- | --------- | ------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `feat/shared-inbox-model` | `Heavy`   | `P3`         |
+| **State**     | **Owner** | **Branch**                | **Class** | **Priority** |
+| ------------- | --------- | ------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `feat/shared-inbox-model` | `Heavy`   | `P3`         |
 
 - **Cohort:** [none]
 - **Depends On:** [none]
@@ -11,7 +11,7 @@
 - **Design:** `spec-shared-inbox-model.md`
 - **Task List:** `tasks-shared-inbox-model.md`
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `integrate-work-unit`
 - **Last Completed:** Grooming pass (2026-07-02) — reframed the WU from rot-fix sweep to shared-inbox model
   (renamed `shared-inbox-housekeep` → `shared-inbox-model`); settled the scope + tenure semantics, the
   promote-by-default drain fork, the consumption wiring, dual-mode `drain-inbox`, and the concurrency shape
@@ -19,7 +19,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 1.1 — The store compares observations before it prepares a write
+- **Next Action:** Check the reviews against the base again, then push the published head and open or resume its change request.
 
 - **State at Handoff:** `13f1a2a46886edadc9578ecabd6406548aad871c`
 - **Commit at Handoff:** `bebb3f489fdc0f19810b038e5cda876351a58f13`
