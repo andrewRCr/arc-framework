@@ -362,7 +362,7 @@ shows every entry with its state, label and flags, and a session started on a na
     - Each open conflict adds a read to every command that shows or lays the order, two to a save, and each named unit that
       is being built adds one to the project view. What a project's history adds is nothing.
 
-### `[ ]` **3.9 An order from its file to a session's start** — validate exit criterion at segment scope
+### `[x]` **3.9 An order from its file to a session's start** — validate exit criterion at segment scope
 
 - _Goal:_ The phase's exit criterion holds with the built CLI, in a clone of two checkouts and a state remote.
 
