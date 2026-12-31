@@ -64,12 +64,14 @@ const inboxOf = (checkout: string) => text(checkout, INBOX);
 const capture = async (checkout: string, title: string) => {
   await writeFile(join(checkout, INBOX), `${await inboxOf(checkout) ?? ""}\n### **${title}**\n- _Created:_ \`2026-01-02\`\n\nMore prose\n`);
 };
+/** what an answer says of the moment it was given at: the time, and that starts have been slow on this machine */
+const MOMENT = [[/\d{4}-\d{2}-\d{2}T[\d:.]+Z/gu, "<time>"], [/"tripwires":\[[^\]]*\],/gu, ""]] as const;
 /** run every day-to-day command, and give what each one answered but for the moment it ran at */
 async function everyCommand(build: Build, checkout: string): Promise<{ command: string; exitCode: number; stdout: string; stderr: string }[]> {
   const rows = [];
   for (const argv of COMMANDS) {
     const { exitCode, stdout, stderr } = await arc(build, checkout, ...argv);
-    rows.push({ command: argv.join(" "), exitCode, stdout: stdout.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/gu, "<time>"), stderr });
+    rows.push({ command: argv.join(" "), exitCode, stdout: MOMENT.reduce((text, [said, kept]) => text.replace(said, kept), stdout), stderr });
   }
   return rows;
 }
