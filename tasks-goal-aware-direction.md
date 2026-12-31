@@ -667,7 +667,7 @@ the third. A run over this repository's own order then leaves nothing in it that
         - The search found 14 such places in the shipped files, and none is left. Three were outside the planned texts:
           `draft-design.md`, `02_define-project.template.md` and `strategy-concurrent-work.md`.
 
-### `[ ]` **6.3 The decision record and the storage records**
+### `[x]` **6.3 The decision record and the storage records**
 
 - _Goal:_ Someone who later asks why the order has no ranks, or why its refs are outside the state token, finds the
   answer and what was set aside.
@@ -681,7 +681,7 @@ the third. A run over this repository's own order then leaves nothing in it that
         - Principle 7 says that a list which people reorder by moving text in its file stores no rank, and points to
           ADR-059.
 
-    - `[ ]` **6.3.c The storage-coupling register**
+    - `[x]` **6.3.c The storage-coupling register**
         - `cohort-state-storage.md` holds the five rows. The two about older builds tell apart builds with and without
           `1447410618`, which decides whether such a build refreshes a checkout's other files or fails there.
         - The older row says that neither document has a role gate or a check at the store.
