@@ -192,26 +192,20 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
   `arc save`.
 
     - `[ ]` **2.4.a A first file and an edited one**
-        - A new file at the document's path is taken in as the project inbox's is (`resolveLocatedAdoption`). Two checks
-          send other new files in `.arc/backlog/` to a work item, and both let this one through:
-          `resolveProjectionAdoptionIntent` and `selectProjectionAdmissionSubject`.
-        - A save gives IDs, and sets `Order confirmed` by the rule of 1.5.b.
-        - A value that does not fit is refused naming the item and the field, and the edit stays in the file.
-        - A comment that is never closed is refused the same way, naming the item it opens in, since it would hide every
-          item after it (`openCommentAt`). A test covers that and the save that goes through once it is closed.
-        - Deleting the last item, or saving a new file with none, leaves an empty document stored, which reads
-          everywhere as one not written yet.
+        - `isWorkItemFile` tells a work item's file in `.arc/backlog/` from a cohort's document and the project's own, and
+          both checks of a new file ask it.
+        - `finishEdit` puts the last list at the end and the day on an order that the edit changed. The save's request
+          carries that day. What the file was taken in as is kept without it, so that a second save from an editor that
+          was never reloaded doesn't take it out again.
+        - An edit that can't be read is refused before it merges, for this list only. A comment that is never closed is
+          refused by the parser, which names the item.
 
     - `[ ]` **2.4.b A save that clashes**
-        - `mergeCheckoutBase` tries a clash again by lines. For this list it does not, and shows the conflict in the
-          file.
-        - Build `test-first` (one behavior at a time):
-            - a stale save that moves an entry another save edited keeps both
-            - a second save from an editor that was never reloaded, with an entry in conflict, shows the conflict
-            - settling the conflict in the file and saving clears it
-            - a file that already shows a conflict is still brought up to date by lines
-            - broken conflict markers in one item leave the others to save, as in every list. `restoreMalformedEntries`
-              finds a place by its section's name today, and needs this form's places
+        - `mergeCheckoutText` draws each clashing item with both whole versions, and each text around the items by its
+          differing lines. Every other list still tries a clash again by lines.
+        - An item with broken markers gets its last good text back where it stands in the file. The whole file is held
+          when they are in a text around the items, in a new outcome or in an item that changed kind, since the entries
+          below would change their outcome.
 
 ### `[ ]` **2.5 Publish, fetch and sync it — D2.4, D3.4**
 
