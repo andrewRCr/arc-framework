@@ -1,0 +1,131 @@
+findings:
+  - title: Concurrent gives can consume one answer at two different heads
+    severity: critical
+    locus: ".arc/active/current/spec-errand-merge-release.md:187 (D4), :257 (D6), and criterion 8"
+    evidence: >-
+      D4 checks whether the log already holds a word for the ask. An ordinary stale put can still succeed through
+      `mergeCapturedStaleWrite` in `packages/arc-framework/src/lib/store/ref/write-current.ts:48` and
+      `mergeRefMutation` in `packages/arc-framework/src/lib/store/ref/write-merge.ts:20`.
+      `review-probes/fold-check.mjs` exercised the entry selection used by `mergeEntryText` and confirmed that it
+      retains two distinct word IDs for the same ending list without a conflict.
+    rationale: >-
+      A second invocation can read the log before the first give commits, then sample head J after the first word
+      was written for H. Both words can be saved. The word for J can then authorize an unattended merge on the
+      already-consumed answer. Criterion 8 covers sequential reuse only. Bind the uniqueness check to the write
+      and test overlapping gives.
+    fails: "Closure (F4), behavioral grounding, and completeness."
+
+  - title: A failed check can lose its ending when the session is interrupted
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:265 and :327 (D7), and criterion 4"
+    evidence: >-
+      `handleReviewChecksAwait` prints the observed failure in `packages/arc-framework/src/handlers/review.ts:1342`.
+      The shipped workflow handles `failed / stop` in `.arc/system/workflows/arc/supplemental/run-errand.md:416`.
+      D7 puts the ending in a separate `ask --at other` call and says a resumed merge act discovers a standing word
+      from the log. Criterion 4 starts its check after the separate call.
+    rationale: >-
+      If the session exits after the wait reports failure, or if the ending write is refused, the failure leaves no
+      trace that the resumed merge act checks. A successful rerun can then use the original word, despite D7's
+      promise that a failed wait ends it. Define the durable transition and what re-entry does before that transition
+      succeeds.
+    fails: "Closure (F5) and completeness."
+
+  - title: The sibling's completed wait can leave a word standing after observing a missing review
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:662 (The merge path's other change) and :327 (D7)"
+    evidence: >-
+      `review-inputs/spec-host-policy-evidence.md:257` reserves `failed / stop` for a failed check. A wait that sees
+      a missing required review can return `settled / complete` with the finding and leave the decision to the next
+      command. The amended RFC specifies ending the word on selected next actions and on refusals. It gives no
+      dispatch rule for a completed wait carrying this failure.
+    rationale: >-
+      Following the sibling's completion rule sends the same request to the next command. If the required review
+      arrives in between, that command can proceed on the original word. An implementation that treats the wait's
+      finding itself as decisive would end the word. Settle the completed-wait case explicitly for both landing
+      orders.
+    fails: "Closure (F6), propagation, and completeness."
+
+  - title: A withdrawal can omit the warning for an already admitted merge
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:192 (D4), :297 (D7), and :475 (D11)"
+    evidence: >-
+      `checkRefWrites` compares observations at act admission in
+      `packages/arc-framework/src/lib/store/ref/write-checks.ts:20`. The merge then releases the lock before
+      `mergePinned` in `packages/arc-framework/src/scripts/integration/errand-merge.ts:787`.
+      `review-probes/fold-check.mjs` confirmed that entry reconciliation can preserve both an intervening act and
+      a withdrawal written from a snapshot that did not contain that act.
+    rationale: >-
+      A withdrawal can read the log, the merge can admit its act, and the withdrawal can then commit its ending.
+      A warning based on the withdrawal's first read omits the in-flight merge even though the host can still land
+      it. Tie the warning to the log version at which the ending takes effect.
+    fails: "Closure (F7) and completeness."
+
+  - title: The workflow trigger misses a log created by withdrawal before any offer
+    severity: minor
+    locus: ".arc/active/current/spec-errand-merge-release.md:149, :197 (D4), and :530 (D13)"
+    evidence: >-
+      D4 allows `withdraw` to create the first ending while the base switch is on, and says later asks append even
+      when the switch is off. D13 invokes `ask` only if the checkout switch is on or the Errand has already been
+      offered a word. The ending shape in D5 records neither an offer nor a withdrawal distinction, and D5 gives
+      the title no role in decisions.
+    rationale: >-
+      With the checkout switch off and a withdrawal-only log present, D13 skips an append that D4 requires.
+      Use a consistent trigger for that reachable state and update D4's statement about when endings start.
+    fails: "Propagation and new failure (F8)."
+
+  - title: A newly forbidden merge method has no correct repeated-approval count under the stated rule
+    severity: minor
+    locus: ".arc/active/current/spec-errand-merge-release.md:332 and :344 (D7)"
+    evidence: >-
+      `resolveMergeMethod` returns `method-disallowed` with the observed policy fingerprint in
+      `packages/arc-framework/src/scripts/review-gate/merge-method.ts:106`.
+      `errandApprovalAskedAgain` in `packages/arc-framework/src/scripts/integration/merge-approval-measure.ts:161`
+      counts the existing binding invalidations, and `methodChanges` at line 56 rejects blocked results. D7 now
+      makes this refusal request another approval while retaining today's counting rule after step 3.
+    rationale: >-
+      Keeping the existing projection counts zero for a new ask caused by a readable policy change. An
+      implementation that counts the new invalidation reports one in the landing report. Specify the count and
+      the binding member it records.
+    fails: "Closure (F9) and propagation of the F5 result change."
+
+  - title: Divergent archive sync adds work beyond the three named archive repairs
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:648 (Cost), :681 (Rollout), and criterion 10"
+    evidence: >-
+      `mergeSyncTree` routes divergent archive quarters to `mergeArchiveTree` in
+      `packages/arc-framework/src/lib/store/ref/sync-tree.ts:53`. `sameFolder` compares complete entry arrays, and
+      `composeSelectedFolders` reprojects every selected file and checks the resulting paths for collisions in
+      `packages/arc-framework/src/lib/store/ref/sync-archive.ts:50`. The focused probe observed the added work for
+      one and two logs. `review-inputs/INBOX.PROJECT.md:4219` limits `3f4ee1e2` to grouping entries for folder decode.
+    rationale: >-
+      All three named repairs can land while divergent sync still processes each unrelated archived log beyond the
+      allowed filename and format-entry examination. The cost test needs to exercise this sync case, and the
+      rollout boundary needs to account for the additional work.
+    fails: "Closure (F13), behavioral grounding, and propagation."
+
+  - title: Deleting Grant leaves Overlap outside the conditions table
+    severity: minor
+    locus: ".arc/active/current/spec-errand-merge-release.md:355 (D8) and criterion 2"
+    evidence: >-
+      The reviewed table kept Overlap contiguous with the other rows in `review-inputs/spec-as-reviewed.md:323`.
+      The settled version adds a blank line before Overlap at line 365. The probe found eight rows in the table
+      even though criterion 2 requires nine conditions.
+    rationale: >-
+      The rendered table omits one condition and its unread outcome. Restore Overlap as the ninth row.
+    fails: "New failure (F15)."
+
+withstood:
+  - >-
+    The focused probes confirmed that escaping `?` makes it literal and that `--ignore-submodules=none` restores
+    both the path and the line count for a changed gitlink. The latter rule reaches the offer and overlap reads.
+  - >-
+    The queue transfer requires a specification amendment before implementation. The further-pass prerequisite
+    distinguishes the two recording routes and withholds the word if the selected pass cannot be recorded.
+  - >-
+    Both close routes have the already matched pull-request number available. The replay table now specifies the
+    ordered approval facts and expected result for each merge. The raw replay was unavailable for reproduction.
+  - >-
+    The ADR-051 annotation identifies the Errand-specific replacement and follows its precedent for partial
+    displacement. The unsupported minimum capacity for endings is gone.
+
+verdict: "The fixes do not hold at fold scope. Runner independent. No session files loaded."
