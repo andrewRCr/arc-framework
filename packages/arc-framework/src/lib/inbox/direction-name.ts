@@ -1,0 +1,10 @@
+/** the project's direction document as commands name it, and how a reader of any list sees that list again */
+
+/** the name that selects the document. a design unit of that name is reached by its UID, as one named `personal` or
+ * `project` is. */
+export const PROJECT_DIRECTION = "project-direction";
+
+/** whether a list's name selects a direction document
+ * @param selector - the name as a command or a result gives it
+ */
+export function namesDirection(selector: string): boolean { return selector === PROJECT_DIRECTION; }

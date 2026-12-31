@@ -5,9 +5,10 @@ import type { CallerProvenance } from "../store/links.js";
 import type { StoreRecord } from "../store/read.js";
 import { observeRecords } from "../store/record-observations.js";
 import type { StoreRefusal } from "../store/refusal.js";
+import { projectDocumentPath } from "../store/target-classification.js";
 import type { BatchInput, BatchResult, Mutation, RecordObservation } from "../store/write.js";
 import type { EntryRefusal, EntryVerdict } from "./left-entry.js";
-import type { ResolvedEntryList } from "./lists.js";
+import type { NamedList } from "./lists.js";
 import { failure, withProvenance } from "./refusals.js";
 import type { InboxOutcome } from "./types.js";
 
@@ -53,7 +54,7 @@ export interface SettledDecision<Entry, Result> {
 }
 
 /** name the records behind a resolved list: the list, and its design unit's or Errand's primary record */
-export function listRecords(list: ResolvedEntryList): ReadRecord[] {
+export function listRecords(list: NamedList): ReadRecord[] {
   return [list, ...(list.primary === null ? [] : [{ reference: list.primary.reference, saved: list.primary }])];
 }
 
@@ -84,15 +85,15 @@ export async function attemptDecision<Entry, Records, Passed, Result>(
 }
 
 /** decide whether a refused batch is worth another attempt: a record it observed or deletes has changed, or another
- * session created the project inbox that it was to create
+ * session created the project's own document that it was to create
  * @param refusal - the store's refusal
  * @param batch - the batch as it was sent, a transaction's own writes included
  */
 export function decisionWentStale(refusal: StoreRefusal, batch: Pick<BatchInput, "writes"> & { observations?: readonly RecordObservation[] }): boolean {
   if (refusal.code !== "version-conflict") return false;
-  const createsProjectInbox = batch.writes.some(({ reference, expected }) => reference.kind === "project-inbox/inbox" && expected === null);
+  const created = batch.writes.flatMap(({ reference, expected }) => expected === null && projectDocumentPath(reference.kind) !== null ? [reference.kind] : []);
   const deletes = batch.writes.filter(({ action }) => action === "remove");
-  return refusal.records.some(record => (createsProjectInbox && record.kind === "project-inbox/inbox")
+  return refusal.records.some(record => created.includes(record.kind)
     || [...batch.observations ?? [], ...deletes].some(({ reference }) => sameReference(reference, record)));
 }
 
@@ -127,8 +128,8 @@ export async function runDecision<Entry, Records, Passed, Result>(decision: Inbo
 function observe(read: readonly ReadRecord[]): RecordObservation[] {
   const observations: RecordObservation[] = [];
   for (const { reference, saved } of read) {
-    // before its first entry the project inbox has no generation to observe, and its first write expects no record
-    if (saved === null && reference.kind === "project-inbox/inbox" && reference.owner.type === "project" && reference.owner.uid === undefined) continue;
+    // before its first entry a document of the project's own has no generation to observe, and its first write expects no record
+    if (saved === null && projectDocumentPath(reference.kind) !== null && reference.owner.type === "project" && reference.owner.uid === undefined) continue;
     // of two readings of one record the first is kept: if the second differs, the store finds the first out of date
     if (observations.some(prior => sameReference(prior.reference, reference))) continue;
     observations.push(...saved === null ? [{ reference, expected: null }] : observeRecords([saved]));

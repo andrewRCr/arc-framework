@@ -1,5 +1,6 @@
 /** CLI boundary for atomic entry routing, of one entry or several, and insertion. */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
+import { pickPlaceOptions, type PlaceOptions } from "../lib/inbox/direction-place.js";
 import { pickEntryOptions, type EntryOptions } from "../lib/inbox/entry-options.js";
 import { refusedRequest } from "../lib/inbox/entry-set-result.js";
 import { failure } from "../lib/inbox/refusals.js";
@@ -9,7 +10,7 @@ import type { InboxContext } from "../lib/inbox/types.js";
 import { readCommandFile } from "./command-file.js";
 import { openInboxRuntime, readInboxCommandInput, inboxOutput, type InboxHandlerPorts } from "./inbox-runtime.js";
 /** Source/version are supplied for a move; insertion reads the entry from stdin; a template request reads nothing. */
-export interface RouteOptions extends EntryOptions { from?: string; expectedVersion?: string; homeVersion?: string; to: string; section?: string; template?: boolean }
+export interface RouteOptions extends EntryOptions, PlaceOptions { from?: string; expectedVersion?: string; homeVersion?: string; to: string; section?: string; template?: boolean }
 /** Move or insert an entry after the store capability flips.
  * @param entryId - Existing entry identity, absent for insertion.
  * @param options - Source, observed version, and destination.
@@ -53,7 +54,7 @@ async function routeFile({ file, ...rest }: RouteFileOptions, context: InboxCont
 }
 
 function routeInput(entryId: string | undefined, { from, expectedVersion, homeVersion, to, section, template, ...rest }: RouteOptions, content: string | undefined): RouteEntryInput {
-  return { entryId, from, expectedVersion, homeVersion, to, section, template, content, options: pickEntryOptions(rest) };
+  return { entryId, from, expectedVersion, homeVersion, to, section, template, content, options: pickEntryOptions(rest), place: pickPlaceOptions(rest) };
 }
 
 function emitRoute(result: RouteResult, ports: InboxHandlerPorts): void {

@@ -71,6 +71,17 @@ export function keepsEntryOptions(options: EntryOptions, list: ResolvedEntryList
     `Leave out ${dropped.map(({ flag }) => flag).join(" and ")}. ${list.selector} keeps ${LABELS.filter(({ field }) => kept.includes(field)).map(({ field, flag }) => `${field} (${flag})`).join(", ")}.`);
 }
 
+/** refuse the options that only a list with sections takes, on a request for a direction document
+ * @param list - the document's name
+ * @param given - the options as the caller gave them, with the section that a route names
+ * @returns the refusal, or null when none was given
+ */
+export function refuseEntryOptions(list: string, given: EntryOptions & { section?: string }): ReturnType<typeof failure> | null {
+  const flags = [...TEXTS, { key: "decided", flag: "--decided" }, { key: "section", flag: "--section" }] as const;
+  const named = flags.filter(({ key }) => given[key] !== undefined).map(({ flag }) => flag).join(" and ");
+  return named === "" ? null : failure("invalid-input", `${list} does not take ${named}.`, `Leave out ${named}, then retry. An item of the document has the fields Work, Why here, By and Done when.`);
+}
+
 /** write the options on an entry, over any value it has
  * @param raw - the entry, with its identity
  * @param options - the options, as read

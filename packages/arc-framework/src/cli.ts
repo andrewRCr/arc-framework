@@ -7,6 +7,7 @@
  */
 import { rejectUnsupportedReviewJson, rejectUnsupportedReviewOutputJson } from "./lib/command-input/review-json-option.js";
 import { addEntryOptions } from "./lib/command-input/entry-options.js";
+import { addPlaceOptions } from "./lib/command-input/place-options.js";
 import { formatCommandPath } from "./lib/command-input/command-path.js";
 import { registerProjectionHooks } from "./lib/store/projection/command-hooks.js";
 import { projectionCommandBinding } from "./lib/store/projection/engine.js";
@@ -1672,7 +1673,7 @@ const routeCommand = program
   .description("Move a versioned entry, or insert an entry from standard input")
   .option("--from <list>", "Source list for an existing entry")
   .option("--expected-version <version>", "Entry version observed in the source listing")
-  .option("--to <destination>", "Destination inbox or work item, required without --file")
+  .option("--to <destination>", "Destination inbox or work item, or project-direction for a new item, required without --file")
   .option("--home-version <version>", "Version of the copy at the destination that a late edit replaces")
   .option("--section <name>", "Destination section when its kind has more than one")
   .option("--template", "Print the destination section's entry template and its fields' grammar; writes nothing")
@@ -1683,6 +1684,7 @@ const routeCommand = program
     return (await import("./handlers/route.js")).handleRoute(entryId, { ...opts, to }, context);
   }));
 addEntryOptions(routeCommand);
+addPlaceOptions(routeCommand);
 
 const entryCmd = program.command("entry").description("Work with entries in inboxes and design-unit lists");
 const entryEditCommand = entryCmd

@@ -4,7 +4,7 @@ import { parseRoutingReceipt, writeRoutingReceipt, type RoutingReceipt } from ".
 import { OwnerIdentitySchema, recordReferences } from "../store/identity.js";
 import type { StoreRecord } from "../store/read.js";
 import type { Mutation } from "../store/write.js";
-import { failure, withProvenance, type ResolvedEntryList } from "./lists.js";
+import { failure, withProvenance, type NamedList, type ResolvedEntryList } from "./lists.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 
 /** the semantic list coordinate recorded at a move's time */
@@ -16,7 +16,7 @@ export interface SavedReceipt { receipt: RoutingReceipt; saved: StoreRecord }
  * @param section - entry's source or destination section
  * @returns receipt coordinate independent of projection paths
  */
-export function listCoordinate(list: ResolvedEntryList, section?: string): RoutingCoordinate {
+export function listCoordinate(list: NamedList, section?: string): RoutingCoordinate {
   const owner = list.primary?.reference.owner ?? list.reference.owner;
   const workItem = owner.type === "work-item" ? owner.uid ?? owner.name : list.selector;
   return { list: list.inbox ?? workItem,

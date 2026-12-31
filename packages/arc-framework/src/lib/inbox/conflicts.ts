@@ -4,7 +4,7 @@ import type { StoreRecord } from "../store/read.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 import { familyOf } from "../store/catalog.js";
 import { KindIdSchema, sameReference, type RecordReference } from "../store/identity.js";
-import type { ResolvedEntryList } from "./lists.js";
+import type { NamedList } from "./lists.js";
 
 /** inspect entry-specific or document-wide conflicts without hiding an unavailable conflict record
  * @param record - queue or inbox record holding conflict references
@@ -46,7 +46,7 @@ export function conflictReasons(conflicts: readonly RecordConflict[], id: string
   return conflicts.filter(({ entry }) => id === undefined || entry === null || entry === id).map(({ reason }) => reason);
 }
 /** refuse a dependent entry decision while retaining exact conflict references and a repair route */
-export async function entryConflictRefusal(list: Pick<ResolvedEntryList, "reference" | "saved"> | null, id: string | undefined, context: InboxContext): Promise<Extract<InboxOutcome<never>, { status: "refused" }> | null> {
+export async function entryConflictRefusal(list: Pick<NamedList, "reference" | "saved"> | null, id: string | undefined, context: InboxContext): Promise<Extract<InboxOutcome<never>, { status: "refused" }> | null> {
   if (list === null) return null;
   const reason = await entryConflictReason(list.saved, id, context, list.reference);
   return reason === null ? null : { status: "refused", refusal: { code: "entry-conflicted", condition: reason,

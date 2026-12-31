@@ -229,12 +229,16 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc route --file moves.json", "Move several entries in one write"],
       ["arc route --to project < entry.md", "Add a new entry"],
       ["arc route --to project --template", "Print the entry's shape there"],
+      ["arc route --to project-direction --before 1a2b3c4d < entry.md", "Add to the project's direction"],
     ],
     notes: [
       ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"from\", \"expectedVersion\", \"to\", ...}]}, and - reads standard input. "
         + "Each entry takes section, homeVersion, kind, area, waitsOn, shapes, opening and decided, as the options of a single move do. "
         + "They move in the order given, and a request adds no new entry. "
         + "Entries that cannot move are named and left, the rest land, and the exit code is then 1."],
+      ["The project's direction:", "Standard input holds one entry under a ### heading or one outcome under a ## heading. "
+        + "An entry goes beside another, last under an outcome, or at the end of the last list, which is also --under none. An outcome goes beside another, or after the last. "
+        + "The place is found in the document as it stands at the write. Move or edit an item that is there with arc entry edit."],
     ],
   },
   "entry": { summary: COMMAND_SUMMARIES["entry"], notes: [["Related:", "arc entry edit --help, arc entry split --help, arc entry remove --help, arc entry removals --help"]] },

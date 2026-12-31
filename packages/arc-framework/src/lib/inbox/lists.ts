@@ -7,35 +7,60 @@ import { TransientIdentityRecordSchema } from "../errand/identity-record.js";
 import { OwnerIdentitySchema, recordReferences, sameReference, type RecordReference } from "../store/identity.js";
 import { ConflictRecordSchema } from "../store/conflict.js";
 import type { StoreRecord } from "../store/read.js";
-import type { EntryKind } from "../store/kinds/entry-configs.js";
+import type { EntryKind, EntryListKind } from "../store/kinds/entry-configs.js";
+import { namesDirection, PROJECT_DIRECTION } from "./direction-name.js";
 import { failure, withProvenance } from "./refusals.js";
 export { failure, withProvenance } from "./refusals.js";
 import { retiredDestination } from "./retirement.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 
 /** list record and primary lifecycle evidence held at the caller's observed versions */
-export interface ResolvedEntryList {
+interface ResolvedList<Kind extends EntryListKind> {
   selector: string;
   reference: RecordReference;
-  kind: EntryKind;
+  kind: Kind;
   saved: StoreRecord | null;
   primary: StoreRecord | null;
   owner: string | null;
   state: string | null;
   inbox: "personal" | "project" | null;
 }
-/** resolve and read one supported list; only a not-found record means an empty list
+/** a list whose entries stand in named sections, which every command that takes a list takes */
+export type ResolvedEntryList = ResolvedList<EntryKind>;
+/** a direction document, whose headings are its items and whose order carries meaning. only the commands that add, edit or
+ * remove an entry take it. */
+export type ResolvedDirection = ResolvedList<Exclude<EntryListKind, EntryKind>>;
+/** any list that a command can name */
+export type NamedList = ResolvedEntryList | ResolvedDirection;
+
+/** resolve and read any list, a direction document among them
+ * @param selector - what `resolveEntryList` takes, or the document's name
+ * @param context - store and current identity
+ */
+export async function resolveAnyList(selector: string, context: InboxContext): Promise<InboxOutcome<NamedList>> {
+  return namesDirection(selector) ? resolveDirection(context) : resolveEntryList(selector, context);
+}
+
+/** read the project's direction document, which is absent until its first item is written */
+export function resolveDirection(context: InboxContext): Promise<InboxOutcome<ResolvedDirection>> { return projectList(PROJECT_DIRECTION, context); }
+
+/** whether a list is a direction document */
+export function isDirection(list: NamedList): list is ResolvedDirection { return list.kind === PROJECT_LISTS[PROJECT_DIRECTION].kind; }
+
+/** resolve and read one list whose entries stand in sections; only a not-found record means an empty list
  * @param selector - reserved inbox name, work-item slug, or generation UID
  * @param context - store and current identity
- * @returns exact records or complete refusal provenance
+ * @returns exact records or complete refusal provenance, and `unsupported` for the direction document
  */
 export async function resolveEntryList(selector: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
+  if (namesDirection(selector)) return failure("unsupported", `${selector} is the project's direction document, which this command does not take.`,
+    `Read it with \`arc direction\`. Add an item with \`arc route --to ${selector}\`, change or move one with \`arc entry edit --in ${selector}\`, and remove one with \`arc entry remove --from ${selector}\`.`);
   if (selector === "personal") {
     const owner = OwnerIdentitySchema.safeParse({ type: "person", name: context.identity });
     if (!owner.success) return failure("identity-missing", "A valid ARC identity is required.", "Configure your ARC identity, then retry.");
     return readList({ selector, reference: recordReferences["personal/inbox"](owner.data), kind: "personal/inbox", primary: null, owner: context.identity, state: null, inbox: "personal" }, context);
   }
-  if (selector === "project") return projectList(context);
+  if (selector === "project") return projectList(selector, context);
   return resolveWorkItemList(selector, context);
 }
 
@@ -79,36 +104,43 @@ async function readList(list: Omit<ResolvedEntryList, "saved">, context: InboxCo
   return read.refusal.code === "not-found" ? { status: "ok", result: { ...list, saved: null } } : { status: "refused", refusal: withProvenance(read.refusal) };
 }
 
-async function projectList(context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
-  const listed = await context.store.list({ family: "project-inbox", kind: "project-inbox/inbox" });
+/** the lists that a project has one of, by the name that commands give them */
+const PROJECT_LISTS = {
+  project: { family: "project-inbox", kind: "project-inbox/inbox", conflicts: "project-inbox/conflict-record", name: "project inbox", inbox: "project" },
+  [PROJECT_DIRECTION]: { family: "project-vector", kind: "project-vector/direction", conflicts: "project-vector/conflict-record", name: "project direction document", inbox: null },
+} as const;
+type ProjectList = keyof typeof PROJECT_LISTS;
+
+async function projectList<Selector extends ProjectList>(selector: Selector, context: InboxContext): Promise<InboxOutcome<ResolvedList<typeof PROJECT_LISTS[Selector]["kind"]>>> {
+  const { family, kind, name, inbox } = PROJECT_LISTS[selector], listed = await context.store.list({ family, kind });
   if (listed.status === "refused") return { status: "refused", refusal: withProvenance(listed.refusal) };
   const value = listed.result;
   if (value.status === "unreadable") return failure("observation-incomplete", value.condition, value.remedy.text, value);
-  if (value.status === "complete" && (value.missed || value.diagnostics.length > 0)) return failure("observation-incomplete", value.diagnostics.map((d) => d.condition).join("; "), "Repair the project inbox diagnostics, then retry.");
+  if (value.status === "complete" && (value.missed || value.diagnostics.length > 0)) return failure("observation-incomplete", value.diagnostics.map((d) => d.condition).join("; "), `Repair the ${name} diagnostics, then retry.`);
   const records = value.status === "complete" ? value.records : [];
-  if (records.length > 1) return failure("ambiguous-match", "More than one project inbox was listed.", "Repair the project inbox namespace, then retry.");
+  if (records.length > 1) return failure("ambiguous-match", `More than one ${name} was listed.`, `Repair the ${name} namespace, then retry.`);
   const saved = records[0] ?? null;
-  const reference = saved === null ? await absentProjectInboxReference(context) : { status: "ok" as const, result: saved.reference };
+  const reference = saved === null ? await absentProjectListReference(selector, context) : { status: "ok" as const, result: saved.reference };
   if (reference.status === "refused") return reference;
-  return { status: "ok", result: { selector: "project", reference: reference.result, saved, primary: null, kind: "project-inbox/inbox", owner: null, state: null, inbox: "project" } };
+  return { status: "ok", result: { selector, reference: reference.result, saved, primary: null, kind, owner: null, state: null, inbox } };
 }
 
-async function absentProjectInboxReference(context: InboxContext): Promise<InboxOutcome<RecordReference>> {
-  const listed = await context.store.list({ family: "project-inbox", kind: "project-inbox/conflict-record" });
+async function absentProjectListReference(selector: ProjectList, context: InboxContext): Promise<InboxOutcome<RecordReference>> {
+  const { family, kind, conflicts, name } = PROJECT_LISTS[selector], listed = await context.store.list({ family, kind: conflicts });
   if (listed.status === "refused") return { status: "refused", refusal: withProvenance(listed.refusal) };
   const value = listed.result;
   if (value.status === "unreadable") return failure("observation-incomplete", value.condition, value.remedy.text, value);
   if (value.status === "complete" && (value.missed || value.diagnostics.length > 0)) return failure("observation-incomplete",
-    `Project inbox conflict listing is incomplete. ${value.diagnostics.map((diagnostic) => `${diagnostic.key}: ${diagnostic.condition} ${diagnostic.remedy.text}`).join(" ")}`, "Repair the project inbox conflict listing, then retry.", value);
+    `P${name.slice(1)} conflict listing is incomplete. ${value.diagnostics.map((diagnostic) => `${diagnostic.key}: ${diagnostic.condition} ${diagnostic.remedy.text}`).join(" ")}`, `Repair the ${name} conflict listing, then retry.`, value);
   const subjects: RecordReference[] = [];
   for (const saved of value.status === "complete" ? value.records : []) {
     let conflict;
     try { conflict = ConflictRecordSchema.parse(JSON.parse(saved.content)); }
     catch { return failure("record-malformed", `Conflict evidence ${JSON.stringify(saved.reference)} is malformed.`, "Repair the named conflict record, then retry."); }
-    if (conflict.record.kind === "project-inbox/inbox" && !subjects.some((reference) => sameReference(reference, conflict.record))) subjects.push(conflict.record);
+    if (conflict.record.kind === kind && !subjects.some((reference) => sameReference(reference, conflict.record))) subjects.push(conflict.record);
   }
-  if (subjects.length > 1) return failure("ambiguous-match", `More than one absent project inbox has unresolved conflicts: ${subjects.map((reference) => JSON.stringify(reference)).join(", ")}.`, "Resolve the conflicting project inbox generations, then retry.");
-  return { status: "ok", result: subjects[0] ?? recordReferences["project-inbox/inbox"](OwnerIdentitySchema.parse({ type: "project", name: "project" })) };
+  if (subjects.length > 1) return failure("ambiguous-match", `More than one absent ${name} has unresolved conflicts: ${subjects.map((reference) => JSON.stringify(reference)).join(", ")}.`, `Resolve the conflicting ${name} generations, then retry.`);
+  return { status: "ok", result: subjects[0] ?? recordReferences[kind](OwnerIdentitySchema.parse({ type: "project", name: "project" })) };
 }
 
 async function findPrimary(selector: string, context: InboxContext): Promise<InboxOutcome<StoreRecord>> {

@@ -5,7 +5,7 @@ import { maskComments } from "../store/concurrency/entries.js";
 import type { StoreRecord } from "../store/read.js";
 import { listInboxEntriesNamingTarget } from "../user-sync/inbox-target.js";
 import { readNamedTargets } from "../store/kinds/entry-fields.js";
-import { resolveEntryList, failure, type ResolvedEntryList } from "./lists.js";
+import { resolveEntryList, failure, type NamedList, type ResolvedEntryList } from "./lists.js";
 import { markSurvivors } from "./survivors.js";
 import { inboundPendingFigures, setAsidePending } from "./pending.js";
 import type { InboxContext, InboxResult, InboxRow, InboxRefusal, InboxOutcome, RefusedInboxResult } from "./types.js";
@@ -61,7 +61,7 @@ const rowsRead = new WeakMap<StoreRecord, InboxOutcome<InboxRow[]>>();
  * refusal of the whole list
  * @returns exact entries or a malformed-list refusal
  */
-export function rowsInList(list: ResolvedEntryList, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
+export function rowsInList(list: NamedList, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
   if (list.saved === null) return { status: "ok", result: [] };
   if (malformed !== undefined) return parseRows({ ...list, saved: list.saved }, malformed);
   const rows = rowsRead.get(list.saved) ?? parseRows({ ...list, saved: list.saved });
@@ -69,7 +69,7 @@ export function rowsInList(list: ResolvedEntryList, malformed?: MalformedListEnt
   return rows;
 }
 
-function parseRows(list: ResolvedEntryList & { saved: StoreRecord }, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
+function parseRows(list: NamedList & { saved: StoreRecord }, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
   const parsed = parseEntryList(list.saved.content, list.kind);
   let document: ParsedEntryList;
   if (parsed.success) document = parsed.data;

@@ -8,7 +8,7 @@ import type { Mutation } from "../store/write.js";
 import { hasEntryOptions, type EntryOptions } from "./entry-options.js";
 import { openCommentAt } from "./entry-text.js";
 import type { EntryVerdict, LeftVerdict } from "./left-entry.js";
-import type { ResolvedEntryList } from "./lists.js";
+import type { NamedList, ResolvedEntryList } from "./lists.js";
 import { failure } from "./refusals.js";
 import { leaveHiding } from "./removal.js";
 import type { InboxRow } from "./types.js";
@@ -88,7 +88,12 @@ export function readWritten({ id, section, raw, options }: WrittenEntry, { kind,
   return failure("invalid-text", `Entry ${id} would not read back from ${selector} as one entry with all that was asked for.`, "Change the text or the value that reads as something else, then retry.");
 }
 
-function refuseHidden(id: string, list: ResolvedEntryList): LeftVerdict {
+/** refuse a write after which its list would not read as asked
+ * @param id - the entry it writes
+ * @param list - the list as it was read
+ * @returns an `invalid-text` refusal, which names the entry already there when that one hides the rest
+ */
+export function refuseHidden(id: string, list: NamedList): LeftVerdict {
   const holder = commentHolder(list);
   if (holder === null) return failure("invalid-text", `Writing entry ${id} would change how the rest of ${list.selector} reads.`, "Leave this entry where it is, and correct its text before you retry.");
   return failure("invalid-text", `${holder} opens a comment and never closes it, which would hide entry ${id} after it.`,
@@ -96,7 +101,7 @@ function refuseHidden(id: string, list: ResolvedEntryList): LeftVerdict {
 }
 
 /** name what opens the comment that a list, as it was read, never closes */
-function commentHolder(list: ResolvedEntryList): string | null {
+function commentHolder(list: NamedList): string | null {
   const content = list.saved?.content ?? "", at = openCommentAt(content);
   if (at === null) return null;
   let offset = 0;
@@ -107,7 +112,8 @@ function commentHolder(list: ResolvedEntryList): string | null {
   return null;
 }
 
-function titleOf(entry: ListEntry, { kind }: ResolvedEntryList): string {
+function titleOf(entry: ListEntry, { kind }: NamedList): string {
   const parsed = parseEntryList(`## ${entry.section}\n\n${entry.bytes}\n`, kind);
-  return (parsed.success ? parsed.data.entries[0]?.title : undefined) ?? "unreadable title";
+  // in a direction document the section above the entry is an item of its own
+  return (parsed.success ? parsed.data.entries.at(-1)?.title : undefined) ?? "unreadable title";
 }

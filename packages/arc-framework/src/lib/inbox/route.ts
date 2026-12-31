@@ -9,7 +9,11 @@ import { failure } from "./refusals.js";
 import { acceptsEntries } from "./admission.js";
 import { areasIn, unlistedAreaWarnings } from "./area-warnings.js";
 import { runDecision, type InboxDecision } from "./decision.js";
-import { readEntryOptions, type EntryOptions } from "./entry-options.js";
+import { addDecision } from "./direction-add.js";
+import { namesDirection } from "./direction-name.js";
+import { readPlace, refusePlace, type PlaceOptions } from "./direction-place.js";
+import { directionTemplate } from "./direction-template.js";
+import { readEntryOptions, refuseEntryOptions, type EntryOptions } from "./entry-options.js";
 import type { EntryRefusal } from "./left-entry.js";
 import { leftEntryResult } from "./entry-set-result.js";
 import { insertDecision } from "./route-insert.js";
@@ -24,7 +28,9 @@ import { routeStep } from "../store/pre-flip-steps.js";
 /** move form fields, insert form stdin bytes, or a request for the destination section's template */
 export interface RouteEntryInput { entryId?: string; from?: string; expectedVersion?: string; homeVersion?: string; to: string; section?: string; content?: string; template?: boolean;
   /** labels, an opening and a decision to write on the entry */
-  options?: EntryOptions }
+  options?: EntryOptions;
+  /** where a new item goes in a direction document */
+  place?: PlaceOptions }
 /** the registered route result never reports success for a refused batch */
 export const RouteResultSchema = z.discriminatedUnion("state", [
   z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("route"), state: z.enum(["routed", "already-home"]), entryId: z.string(), destination: RoutingListSchema, carried: z.enum(["replaced", "cited"]).optional(),
@@ -54,18 +60,23 @@ function refuseContext({ store, identity }: InboxContext): RouteResult | null {
 }
 
 async function printTemplate(input: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
+  const supplied = [input.entryId, input.from, input.expectedVersion, input.homeVersion, input.content, ...Object.values(input.options ?? {}), ...Object.values(input.place ?? {})].some((value) => value !== undefined);
+  if (namesDirection(input.to)) return printed(directionTemplate(supplied || input.section !== undefined));
   const destination = await resolveEntryList(input.to, context);
   if (destination.status === "refused") return routeRefusal(destination.refusal);
   const admission = acceptsEntries(destination.result);
   if (admission.status === "refused") return routeRefusal(admission.refusal);
-  const supplied = [input.entryId, input.from, input.expectedVersion, input.homeVersion, input.content, ...Object.values(input.options ?? {})].some((value) => value !== undefined);
-  const printed = prepareTemplate({ supplied, ...(input.section === undefined ? {} : { section: input.section }) }, destination.result);
-  return printed.status === "refused" ? routeRefusal(printed.refusal) : { schemaVersion: 1, mode: "route", state: "template", ...printed.result };
+  return printed(prepareTemplate({ supplied, ...(input.section === undefined ? {} : { section: input.section }) }, destination.result));
 }
 
-async function insertEntry({ to, section, content, from, expectedVersion, homeVersion, options = {} }: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
+function printed(template: ReturnType<typeof prepareTemplate>): RouteResult {
+  return template.status === "refused" ? routeRefusal(template.refusal) : { schemaVersion: 1, mode: "route", state: "template", ...template.result };
+}
+
+async function insertEntry({ to, section, content, from, expectedVersion, homeVersion, options = {}, place = {} }: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
   if (from !== undefined || expectedVersion !== undefined || homeVersion !== undefined || !content?.trim()) return routeRefusal(failure("invalid-input", "Insertion needs entry bytes on stdin and no --from, --expected-version or --home-version.", "Use arc route --to <destination> with one entry on stdin.").refusal);
-  const asked = readEntryOptions(options);
+  if (namesDirection(to)) return addItem({ to, content, options, place, section }, context);
+  const unplaced = refusePlace(to, place), asked = unplaced ?? readEntryOptions(options);
   if (asked.status === "refused") return routeRefusal(asked.refusal);
   const settled = await runRoute(insertDecision({ to, content, options: asked.result, ...(section === undefined ? {} : { section }) }, context), context);
   if (settled.status === "refused") return routeRefusal(settled.refusal);
@@ -73,8 +84,17 @@ async function insertEntry({ to, section, content, from, expectedVersion, homeVe
   return routed({ ...settled.result, state: "routed" }, [...settled.result.warnings, ...await unlistedAreaWarnings(areas, context), ...fillingListWarnings(settled.batch)]);
 }
 
-async function moveEntry({ entryId, from, expectedVersion, homeVersion, to, section, options = {} }: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
+async function addItem({ to, content, options = {}, place = {}, section }: RouteEntryInput & { content: string }, context: InboxContext): Promise<RouteResult> {
+  const others = refuseEntryOptions(to, { ...options, section }), asked = others ?? readPlace(place);
+  if (asked.status === "refused") return routeRefusal(asked.refusal);
+  const settled = await runRoute(addDecision({ content, place: asked.result }, context), context);
+  return settled.status === "refused" ? routeRefusal(settled.refusal) : routed({ ...settled.result, state: "routed" }, fillingListWarnings(settled.batch));
+}
+
+async function moveEntry({ entryId, from, expectedVersion, homeVersion, to, section, options = {}, place = {} }: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
   if (from === undefined || expectedVersion === undefined || !/^[0-9a-f]{8}$/u.test(entryId ?? "")) return routeRefusal(failure("invalid-input", "A move requires an entry ID, --from, and --expected-version.", "List the source with arc inbox <list>, then pass the ID and version it reports.").refusal);
+  const unplaced = refusePlace(to, place);
+  if (unplaced !== null) return routeRefusal(unplaced.refusal);
   const request: MoveRequest = { options, list: from, id: entryId ?? "", expectedVersion, to, ...(section === undefined ? {} : { section }),
     ...(homeVersion === undefined ? {} : { homeVersion }) };
   const settled = await runRoute(moveDecision([request], context), context);

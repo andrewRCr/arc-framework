@@ -18,8 +18,10 @@ export const EntryTemplateFieldSchema = z.strictObject({
 /** one templated field and its grammar */
 export type EntryTemplateField = z.infer<typeof EntryTemplateFieldSchema>;
 
-/** the printed template: where it routes, the entry to fill in, and its managed fields */
-export const RouteTemplateSchema = z.strictObject({ destination: RoutingListSchema, template: z.string().min(1), fields: z.array(EntryTemplateFieldSchema) });
+const TEMPLATE = { template: z.string().min(1), fields: z.array(EntryTemplateFieldSchema) };
+/** the printed template: where it routes, the entry to fill in, and its managed fields. a direction document also takes an
+ * outcome, whose shape stands beside the entry's. */
+export const RouteTemplateSchema = z.strictObject({ destination: RoutingListSchema, ...TEMPLATE, outcome: z.strictObject(TEMPLATE).optional() });
 /** a template result's body */
 export type RouteTemplate = z.infer<typeof RouteTemplateSchema>;
 

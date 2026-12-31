@@ -10,7 +10,9 @@ export { NamedUnitSchema, readNamedUnits, type NamedUnit } from "./named-units.j
 export { firstSentence, OPENING_MAX_CHARACTERS, openingSentence, readOpening } from "./opening.js";
 export { areasIn, unlistedAreaWarnings } from "./area-warnings.js";
 export { readAreas, readReviewAfterDays } from "./settings.js";
-export { resolveEntryList, type ResolvedEntryList } from "./lists.js";
+export { isDirection, resolveAnyList, resolveDirection, resolveEntryList, type NamedList, type ResolvedDirection, type ResolvedEntryList } from "./lists.js";
+export { namesDirection, PROJECT_DIRECTION } from "./direction-name.js";
+export { PlaceOptionsSchema, pickPlaceOptions, type PlaceOptions } from "./direction-place.js";
 export { routeEntries, routeEntry, RouteResultSchema, type RouteEntryInput, type RouteResult } from "./route.js";
 export { prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";
 export { latestRoutingReceipt, readRoutingReceipts, readSavedReceipts, latestReceiptFrom, listCoordinate, sameRoutingList, type RoutingCoordinate, type SavedReceipt } from "./receipts.js";
