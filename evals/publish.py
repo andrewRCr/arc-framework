@@ -186,7 +186,9 @@ def _words(value: object) -> str:
 
 
 def _holds(row: dict, column: str, wanted: str) -> bool:
+    """tell whether a cell is the wanted value, or the value of the column that an @ names"""
     value = _cell(row, column)
+    wanted = _words(_cell(row, wanted[1:])) if wanted.startswith("@") else wanted
     return wanted in map(_words, (value or [""]) if isinstance(value, list) else [value])
 
 
@@ -235,7 +237,8 @@ def _narrowed(table: str, rows: list[dict], filters: list[str]) -> list[dict]:
         raise _Problem("a filter is column=value, column!=value or column>number")
     # what can fail on a row comes last, so that the order in which the filters stand makes no difference
     for column, sign, wanted in sorted(parts, key=lambda part: (part[1] == ">", part[0].startswith("checks."))):
-        _known(table, rows, column)
+        for named in (column, wanted[1:]) if wanted.startswith("@") else (column,):
+            _known(table, rows, named)
         if sign == ">":
             rows = [row for row in rows if _number(row, column) > Decimal(wanted)]
         else:

@@ -345,6 +345,12 @@ class FigureTests(AccountTests):
         rounds = [dict(critical=critical, major=major) for critical, major in ((0, 2), (1, 0), (0, 0))]
         self.assertEqual(self.filled("{share rounds critical+major>0 of critical!=}", rounds=rounds), "2 of 3 (67%)")
 
+    def test_two_columns_can_be_compared(self):
+        read = [dict(label=label, second=second) for label, second in (("a", "a"), ("b", "a"), ("b", ""), ("a", "a"))]
+        self.assertEqual(self.filled("{share read second=@label of second!=}", read=read), "2 of 3 (67%)")
+        self.assertEqual(self.filled("{count read second!=@label second!=}", read=read), "1")
+        self.refused("{count? read second=@first}", "read has no column first", read=read)
+
     def test_a_filter_that_matches_nothing_is_refused(self):
         for figure in ("{count stops reply=change}", "{share stops reply=change of left_out=}",
                        "{share stops reply=bare of stage=plan}"):

@@ -328,9 +328,10 @@ python3 -m evals.publish check <result>
 | `{as-is 28 December 2026}`                      | A number that is no figure, as it stands.                      |
 
 A filter is `column=value`, `column!=value` or `column>number`. An empty value matches an empty cell. Put quotes around
-a value with a space. `critical+major>0` adds two columns. `checks.score` is a check inside the `checks` cell. A list
-there counts as its length, and `=` finds a value in it. Any other digit in the account is refused, except in code,
-where a link leads, in a heading's own number such as `2.` and in a list's. A number in words is not caught.
+a value with a space. `critical+major>0` adds two columns, and `second=@reply` matches where the two columns hold the
+same. `checks.score` is a check inside the `checks` cell. A list there counts as its length, and `=` finds a value in
+it. Any other digit in the account is refused, except in code, where a link leads, in a heading's own number such as
+`2.` and in a list's. A number in words is not caught.
 
 One figure never puts together trials that differ in scenario, case, set, agent model, reasoning level or tool version.
 A total over runs comes from `runs`. Only the table form shows two tool versions, with a row for each. A version gives
