@@ -802,9 +802,10 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           added, leaves `portability-known-failures.json`.
 
     - `[ ]` **5.R7.b Run the three files on hosted Windows and macOS**
-        - A `ci.yml` dispatch with `portability_files` naming the three files at 5.R7.a's pushed head: all 44 cases pass
-          on both platforms, and the `local-vitest` cases finish on Windows well under their limits; otherwise the
-          result returns to the amendment gate.
+        - Run `52892915736` at `a804538092` passes all 44 cases on Windows and macOS. On Windows the
+          `local-vitest-related` cases take 23 to 65 s, against 201 to 293 s in 5.6's dispatches, "retains no evidence"
+          among them at 39.8 s under its 196,561 ms limit, and `local-vitest-entry`'s staging case 65 s, against 242 and
+          162 s.
 
 ### `[ ]` **5.R8 Read 5.6's dispatches and move the writers' limit — § 1.8, § 6, § 10 (A17)**
 
