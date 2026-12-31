@@ -2598,6 +2598,12 @@ passing samples raise where they need it (§ 1.8, § 8.2).
 criteria, the first success criterion and § 11's Errand route for profile fixes are unaffected. No ADR disposition: the
 limit-model ADR's decisions stand, and neither change is architectural.
 
+**Grounding audit of 5.R7 and 5.R8**, at `e562439cf2`: a table pair names a case's call or a binding, so the writers'
+limit becomes a named binding; the five-night window moves at the next nightly, so 5.R8.b names the window rather than
+5.5.b's nights. Every other referent holds: `ci.yml`'s `portability_files` input, the three fixtures' staging, the hook
+and no-pass entries, the list's substring match (`matches` in `rule.ts`), `startRefWriter`'s `TimeLimit` parameter and
+default, and the mapping's listing of a file changed since the locating run (`row-mapping.ts`).
+
 ## Store-suite profile
 
 **The ranking** (7.1). Summed from the Windows shard reports of the seven scheduled nightlies `50606616566` to
