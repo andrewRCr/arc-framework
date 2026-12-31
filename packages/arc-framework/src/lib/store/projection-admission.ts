@@ -50,7 +50,7 @@ export const ProjectionAdmissionSchema = z.strictObject({
     claim: SlugSchema.nullable(), marker: marker.nullable(),
     indexedMetadata: z.array(z.strictObject({ path, reference: exactReference })),
     prospectiveMetadata: z.array(z.strictObject({ path, content: z.string().nullable() })) }),
-  input: z.strictObject({ format: z.enum(["sha1", "sha256"]),
+  input: z.strictObject({ format: z.enum(["sha1", "sha256"]), today: z.iso.date(),
     file: z.strictObject({ content: z.string(), stamp: BlobIdSchema.nullable(), mtimeNs: decimal }),
     basis: basis.nullable(), base: z.discriminatedUnion("kind", [
       z.strictObject({ kind: z.literal("stamp"), stamp: BlobIdSchema.nullable() }),

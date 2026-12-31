@@ -1,14 +1,12 @@
 /** Merge projected edits locally when the backend cannot use their selected base. */
-import { mergeEntryText } from "../concurrency/entry-merge.js";
-import { mergeLineText, type MergeTextInput } from "../concurrency/line-merge.js";
 import { stampEntryIds } from "../concurrency/stamp.js";
 import type { EntryListConfig } from "../concurrency/entries.js";
 import type { Store } from "../contract.js";
 import type { RecordReference, RecordVersion } from "../identity.js";
 import type { StoreResult } from "../refusal.js";
 import type { StoreRecord } from "../read.js";
-import { createMarkerRenderer } from "./marker-render.js";
 import { drawCheckoutDifferences } from "./checkout-differences.js";
+import { mergeCheckoutText } from "./checkout-text.js";
 
 /** A local clash's complete drawing and the actual stored record it is stamped against. */
 export interface CheckoutDrawing { readonly content: string; readonly length: number; readonly record: StoreRecord; readonly basesDisagree?: boolean }
@@ -40,16 +38,10 @@ export async function mergeCheckoutBase(input: {
     if (input.random === undefined) throw new Error("An entry merge needs the edit's seeded ID stream");
     incoming = stampEntryIds(input.content, input.grammar, input.random);
   }
-  const args: MergeTextInput = { record: input.reference, base: input.base, baseVersion: input.baseVersion,
+  const { content, clash } = mergeCheckoutText({ record: input.reference, base: input.base, baseVersion: input.baseVersion,
     current: current.result.content, incoming,
     currentLabel: { actor: current.result.version, time: observed },
-    incomingLabel: { actor: input.actor, time: new Date(Number(input.mtimeNs / 1_000_000n)).toISOString() } };
-  const entry = input.grammar === undefined ? mergeLineText(args) : mergeEntryText(args, input.grammar);
-  const merged = entry.conflicts.length === 0 ? entry : mergeLineText(args);
-  if (merged.conflicts.length === 0) return { status: "ok", result: { content: merged.content, version: current.result.version } };
-  const renderer = createMarkerRenderer([merged.content, ...merged.conflicts.flatMap(conflict => [conflict.current.content, conflict.incoming.content])]);
-  const drawn = mergeLineText({ ...args, conflictMarkers: { length: renderer.length,
-    render: set => renderer.renderLines(set, { shows: "checkout" }) } });
-  return { status: "ok", result: { content: merged.content, version: current.result.version,
-    drawing: { record: current.result, content: drawn.content, length: renderer.length } } };
+    incomingLabel: { actor: input.actor, time: new Date(Number(input.mtimeNs / 1_000_000n)).toISOString() } }, input.grammar);
+  return { status: "ok", result: { content, version: current.result.version,
+    ...clash === undefined ? {} : { drawing: { record: current.result, ...clash } } } };
 }

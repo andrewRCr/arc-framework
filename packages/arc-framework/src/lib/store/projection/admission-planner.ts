@@ -64,7 +64,7 @@ async function planFromView(view: ProjectionPreparationView, request: Projection
 
 function preparationContext(store: WriteBackContext["store"], request: ProjectionPreparationRequest,
   registry: Readonly<Record<KindId, KindDefinition>>): WriteBackContext {
-  return { store, registry, memo: createHistoryMemo(store), format: request.input.format, actor: request.editingIdentity,
+  return { store, registry, memo: createHistoryMemo(store), format: request.input.format, actor: request.editingIdentity, today: request.input.today,
     location: { gitDir: "", commonDir: "", stateDir: "", primary: false }, recoveringBase: request.input.recoveringBase,
     readCopy: name => {
       const copy = request.input.retainedBases.find(each => each.name === name);
@@ -87,7 +87,7 @@ async function planAdoption(context: WriteBackContext, request: ProjectionPrepar
   if (invalid) return { status: "refused", refusal: { code: "record-malformed", class: "recoverable", reference,
     rule: "projection.content", condition: invalid.reason, remedy: invalid.remedy } };
   return { status: "ok", result: { mutation: { action: "put", reference, expected: null, content: checked.result.content },
-    prepared: { reference, selectedBase: { kind: "empty" }, stamp: null, takenIn: checked.result.content, retained: null, historicalInputs: [] } } };
+    prepared: { reference, selectedBase: { kind: "empty" }, stamp: null, takenIn: checked.result.takenIn, retained: null, historicalInputs: [] } } };
 }
 
 async function planIndexed(context: WriteBackContext, input: ProjectionPreparationRequest): Promise<StoreResult<PlanBody>> {

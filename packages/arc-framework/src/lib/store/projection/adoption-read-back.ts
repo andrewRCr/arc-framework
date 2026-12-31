@@ -17,14 +17,14 @@ import { heldConflictMarks, unshownConflicts } from "./held-conflicts.js";
 
 /** Record the returned creation basis with prepared content before attempting read-back. */
 export async function recordAdoptionAcceptance(root: ProjectionRootState, index: ProjectionIndex, path: string,
-  accepted: WriteResult, content: string, read: TakeInRead, onFile?: (observation: ProjectionFileWriteObservation) => void): Promise<ProjectionIndex> {
+  accepted: WriteResult, content: { readonly stored: string; readonly takenIn: string }, read: TakeInRead, onFile?: (observation: ProjectionFileWriteObservation) => void): Promise<ProjectionIndex> {
   if (accepted.version === undefined) throw new Error("An accepted content creation returned no version");
   const entry: RecordEntry = { ...(index.entries[path]?.opened === true ? { opened: true as const } : {}), kind: "record", reference: accepted.reference, stat: read.stat, written: read.blob,
-    base: { blob: gitBlobId(content, root.context.format), version: accepted.version }, markers: null, notices: [],
+    base: { blob: gitBlobId(content.stored, root.context.format), version: accepted.version }, markers: null, notices: [],
     unshown: accepted.conflicts, protected: false, changed: true, pending: true, withheld: false, refused: null,
     persisted: null, inProgress: null, copies: [], adoption: { kind: "read-back", read } };
   const pending = await recordPendingWriteBack({ ...root.context, entry, stamp: entry.base.blob,
-    takenIn: content, version: accepted.version });
+    takenIn: content.takenIn, version: accepted.version });
   const recorded = await commitProjectionIndex({ location: root.location, checkout: root.checkout,
     index: withProjectionEntry(index, path, pending), checkpoint: root.context.checkpoint });
   return (await resumeAdoptionReadBack(root, recorded, path, pending, onFile)).index;

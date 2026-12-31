@@ -46,6 +46,7 @@ import { normalizeStubEdit } from "./stub-normalization.js";
 import { observeProjectionEdit } from "./edit-observation.js";
 import { completeWriteBackRecording } from "./write-back-recording.js";
 import { readProjectionLinkBoundary, projectionLinkRemedy } from "./discovery-links.js";
+import { finishEdit, saveDay } from "./finish-edit.js";
 
 const kinds = createKindRegistry(PRODUCTION_REGISTRATIONS);
 
@@ -62,6 +63,8 @@ export interface WriteBackContext {
   readonly registry?: Readonly<Record<KindId, KindDefinition>>;
   readonly readCopy?: (name: string) => Promise<string>;
   readonly now?: () => Date;
+  /** the day of the save, set where the store replays one */
+  readonly today?: string;
   readonly memo?: HistoryMemo;
   readonly verb?: typeof HAND_EDIT_VERBS[number];
   readonly report?: (diagnostic: WriteBackDiagnostic) => void;
@@ -152,8 +155,11 @@ async function prepareReadyContent(context: WriteBackContext, request: TakeInReq
   captured: CapturedWriteBackFile): Promise<PreparedWriteBack> {
   const restored = await restoreIds(context, request, markers.content, base);
   if (restored.status === "refused") return refusedPreparation(request.entry, restored.refusal);
-  const { content: takenIn, random } = restored.result;
-  const merged = await prepareContent(context, request, base, takenIn, file.read, random);
+  const { content: takenIn, edited, random } = restored.result;
+  // a merge would take the items that such a comment hides for removed
+  const unread = refuseUnreadItems(context, request, edited);
+  if (unread !== null) return unread;
+  const merged = await prepareContent(context, request, base, edited, file.read, random);
   if (merged.status === "refused") return refusedPreparation(request.entry, merged.refusal);
   if (merged.result.drawing !== undefined) return clashedPreparation(request, merged.result.drawing, file.read, markers);
   const { content, version } = merged.result;
@@ -183,18 +189,26 @@ type HeldWriteBack = Extract<PreparedWriteBack, { readonly kind: "held" }>;
 type ReadEdit = { readonly kind: "read"; readonly content: string; readonly read: TakeInRead; readonly stamp: string | null } | HeldWriteBack;
 
 async function checkContent(context: WriteBackContext, request: TakeInRequest, base: RecoveredBase, content: string, random?: () => number): Promise<HeldWriteBack | null> {
-  const parser = (context.registry ?? kinds)[request.entry.reference.kind].parser;
-  const parsed = parser?.(content);
-  if (parsed?.success === false) {
-    const mark: RefusedMark = { reason: parsed.error, remedy: { text: `Repair ${request.path} so its record parser accepts the edit, then save again.` } };
-    return { kind: "held", result: { answer: "unparseable", entry: { ...request.entry, refused: mark }, mark } };
-  }
+  const unparseable = refuseUnparseable(context, request, content);
+  if (unparseable !== null) return unparseable;
   const checked = await checkWriteBackEdit({ context, request, base, content, random });
   if (checked.status === "refused") return refusedPreparation(request.entry, checked.refusal);
   const mark = checked.result[0];
   if (mark !== undefined) return { kind: "held", diagnostics: checked.result,
     result: { answer: "refused", entry: { ...request.entry, refused: mark }, mark } };
   return null;
+}
+
+function refuseUnparseable(context: WriteBackContext, request: TakeInRequest, content: string): HeldWriteBack | null {
+  const parsed = (context.registry ?? kinds)[request.entry.reference.kind].parser?.(content);
+  if (parsed?.success !== false) return null;
+  const mark: RefusedMark = { reason: parsed.error, remedy: { text: `Repair ${request.path} so its record parser accepts the edit, then save again.` } };
+  return { kind: "held", result: { answer: "unparseable", entry: { ...request.entry, refused: mark }, mark } };
+}
+
+/** judge an edit of a list whose headings are its items before it merges. any other list's is judged after. */
+function refuseUnreadItems(context: WriteBackContext, request: TakeInRequest, content: string): HeldWriteBack | null {
+  return (context.registry ?? kinds)[request.entry.reference.kind].entry?.shape === "outcomes" ? refuseUnparseable(context, request, content) : null;
 }
 
 async function prepareMarkers(context: WriteBackContext, request: TakeInRequest, content: string, base: RecoveredBase): Promise<StoreResult<MarkerParseResult>> {
@@ -317,14 +331,15 @@ function refusedPreparation(entry: RecordEntry, refusal: StoreRefusal): HeldWrit
 }
 
 async function restoreIds(context: WriteBackContext, request: TakeInRequest, content: string, selected: RecoveredBase): Promise<StoreResult<{
-  content: string; random?: () => number;
+  content: string; edited: string; random?: () => number;
 }>> {
   const grammar = (context.registry ?? kinds)[request.entry.reference.kind].entry;
-  if (grammar === undefined) return { status: "ok", result: { content } };
+  if (grammar === undefined) return { status: "ok", result: { content, edited: content } };
   const base = await readBaseContent(context, request.entry, selected);
-  return base.status === "refused" ? base : { status: "ok", result: restoreWriteBackIds({
-    reference: request.entry.reference, base: base.result, content, grammar,
-  }) };
+  if (base.status === "refused") return base;
+  const restored = restoreWriteBackIds({ reference: request.entry.reference, base: base.result, content, grammar });
+  // what was taken in stays as the file had it, or an editor that was not reloaded would take the day out again
+  return { status: "ok", result: { ...restored, edited: finishEdit(restored.content, base.result, grammar, saveDay(context)) } };
 }
 
 async function currentWritePlacement(store: Store, request: TakeInRequest): Promise<StoreResult<WritePlacement | undefined>> {

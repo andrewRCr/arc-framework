@@ -8,7 +8,7 @@ it("retains a serialized projection request beside its single content mutation",
   const request = { version: 1, mutationIndex: 0, editingIdentity: "test-user", selection: { kind: "unindexed" },
     local: { path: ".arc/user/test-user/WORKING-MEMORY.md", source: "file", layoutActive: "nested",
       viewInFlight: { mode: "mine", pins: [] }, claim: null, marker: null, indexedMetadata: [], prospectiveMetadata: [] },
-    input: { format: "sha1", file: { content, stamp: null, mtimeNs: "0" }, basis: null, base: null,
+    input: { format: "sha1", today: "2026-01-01", file: { content, stamp: null, mtimeNs: "0" }, basis: null, base: null,
       rendering: null, resolution: null, recoveringBase: false, retainedBases: [] },
     prepared: { reference, selectedBase: { kind: "empty" }, stamp: null, takenIn: content, retained: null, historicalInputs: [] } };
   const input = { writes: [{ action: "put", reference, expected: null, content }],

@@ -41,10 +41,10 @@ export async function adoptProjectionFile(root: ProjectionRootState, index: Proj
   await root.context.checkpoint?.();
   const submission = await prepareAdoptedProjectionSubmission(root.context, root.checkout, path, verdict.file, index);
   if (submission.status === "refused") return refuse(root, index, path, gate.stat, markStoreRefusal(submission.refusal, root.context.verb));
-  const content = submission.result.plan.prepared.takenIn;
+  const { mutation, prepared } = submission.result.plan;
   const sent = await submitProjectionBatch(root.context, submission.result.batch);
   if (sent.status === "refused") return refuse(root, index, path, gate.stat, markStoreRefusal(sent.refusal, root.context.verb));
-  return recordAdoptionAcceptance(root, index, path, sent.result, content, verdict.read, onFile);
+  return recordAdoptionAcceptance(root, index, path, sent.result, { stored: mutation.content, takenIn: prepared.takenIn }, verdict.read, onFile);
 }
 
 async function resolveAdoptionReference(root: ProjectionRootState, index: ProjectionIndex, path: string): Promise<

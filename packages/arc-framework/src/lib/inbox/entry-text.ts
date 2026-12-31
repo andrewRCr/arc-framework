@@ -4,16 +4,9 @@ import { ENTRY_CONFIGS, type EntryKind } from "../store/kinds/entry-configs.js";
 import { ENTRY_FIELDS, matchInboxEntryTitle, readEntryField, validEntryFieldValue, writeEntryFields, writeRoutedFrom, type EntryField } from "../store/kinds/entry-fields.js";
 import type { RoutingCoordinate } from "./receipts.js";
 
-const TRAILING_LINE_ENDS = /(?:\r?\n[ \t]*)+$/u;
+export { openCommentAt } from "../store/kinds/entry-fields.js";
 
-/** find a comment that a text opens and never closes, which hides everything after it in its list
- * @param text - an entry's text, one value of it, or a whole list
- * @returns where the comment starts, or null when every comment is closed
- */
-export function openCommentAt(text: string): number | null {
-  const last = [...text.matchAll(/<!--[\s\S]*?(-->|$)/gu)].at(-1);
-  return last === undefined || last[1] === "-->" ? null : last.index;
-}
+const TRAILING_LINE_ENDS = /(?:\r?\n[ \t]*)+$/u;
 
 /** what an entry says about its own past, which a copy of its text does not bring to a new one */
 const OWN_HISTORY: readonly string[] = ["Created", "Captured by", "Reviewed", "Hold"];

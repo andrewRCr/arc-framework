@@ -6,7 +6,7 @@ import type { Store } from "../contract.js";
 import type { StoreResult } from "../refusal.js";
 import type { ProjectionAdmission } from "../projection-admission.js";
 import { resolveBacklogOwnership, type BacklogOwnershipInput } from "./container-ownership.js";
-import { resolveLocatedAdoption } from "./adoption-target.js";
+import { isWorkItemFile, resolveLocatedAdoption } from "./adoption-target.js";
 import type { ProjectionSelectionContext } from "./selection-context.js";
 
 /** Local preparation request before it has produced a ready receipt. */
@@ -20,8 +20,7 @@ export async function selectProjectionAdmissionSubject(store: Store, request: Pr
     claim: local.claim, layoutActive: local.layoutActive, context: { verb: "write-back" }, local };
   const index: BacklogOwnershipInput["index"] = { entries: Object.fromEntries(local.indexedMetadata.map(item =>
     [item.path, { kind: "record" as const, reference: item.reference }])) };
-  const located = identifyArcFileAddress(local.path);
-  if (!local.path.startsWith(".arc/backlog/") || located?.kind === "cohort-document" || located?.kind === "inbox") {
+  if (!isWorkItemFile(local.path)) {
     const resolved = await resolveLocatedAdoption(root, index, local.path);
     return resolved.kind === "reference" ? { status: "ok", result: resolved.reference }
       : selectionRefusal(resolved.mark.reason, resolved.mark.remedy);

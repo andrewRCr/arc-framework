@@ -17,6 +17,7 @@ import { readRetainedBase, TAKEN_IN_FOLDER, RetainedBaseUnavailable } from "./ta
 import { gateRead } from "./read-gate.js";
 import { readProjectionLinkBoundary } from "./discovery-links.js";
 import { projectionAdmissionConflict } from "./preparation-view.js";
+import { saveDay } from "./finish-edit.js";
 import { sameReference } from "../identity.js";
 
 const registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
@@ -46,8 +47,10 @@ export function prepareAdoptedProjectionSubmission(context: WriteBackContext, ch
 }
 
 async function prepareStable(context: WriteBackContext, checkout: string, path: string, source: "file" | "aside",
-  data: Pick<ProjectionPreparationRequest, "selection" | "input">, index?: ProjectionIndex): Promise<ProjectionSubmissionResult> {
+  data: Pick<ProjectionPreparationRequest, "selection"> & { input: Omit<ProjectionPreparationRequest["input"], "today"> }, index?: ProjectionIndex): Promise<ProjectionSubmissionResult> {
   const capture = () => context.captureLocal?.(path, source) ?? captureProjectionLocal({ checkout, path, source, location: context.location, index });
+  // the store replays the save, so the day is settled here and not asked of a clock again
+  const input = { ...data.input, today: saveDay(context) };
   let local = await capture();
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (local.status === "refused") return local;
@@ -55,7 +58,7 @@ async function prepareStable(context: WriteBackContext, checkout: string, path: 
       return { status: "refused", refusal: projectionAdmissionConflict(data.selection.reference,
         "The local index no longer binds this path to the prepared record. Re-read its current projection basis.") };
     }
-    const request: ProjectionPreparationRequest = { version: 1, mutationIndex: 0, ...data,
+    const request: ProjectionPreparationRequest = { version: 1, mutationIndex: 0, selection: data.selection, input,
       editingIdentity: local.result.identity, local: local.result.local };
     const plan = await planProjectionWrite(context.store, request, context.registry ?? registry, context.memo);
     if (plan.status === "refused") return plan;

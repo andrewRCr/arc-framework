@@ -3,6 +3,7 @@ import { createKindRegistry } from "../registry.js";
 import { PRODUCTION_REGISTRATIONS } from "../kinds/registrations.js";
 import { mergeEntryText } from "../concurrency/entry-merge.js";
 import { mergeLineText } from "../concurrency/line-merge.js";
+import { finishEdit, saveDay } from "./finish-edit.js";
 import { stampEntryIds } from "../concurrency/stamp.js";
 import type { StoreResult } from "../refusal.js";
 import type { RefusedMark } from "./index-schema.js";
@@ -36,16 +37,17 @@ export async function checkWriteBackEdit(input: CheckEditInput): Promise<StoreRe
 
 /** Prepare entry identities and judge the complete content of a new non-primary record. */
 export async function prepareAdoptedContent(context: WriteBackContext, reference: RecordReference, supplied: string): Promise<StoreResult<{
-  content: string; refusals: readonly RefusedMark[];
+  content: string; takenIn: string; refusals: readonly RefusedMark[];
 }>> {
   const grammar = (context.registry ?? kinds)[reference.kind].entry;
-  let content = supplied;
+  let takenIn = supplied;
   if (grammar !== undefined) {
-    const restored = restoreWriteBackIds({ reference, base: "", content, grammar });
-    content = stampEntryIds(restored.content, grammar, restored.random);
+    const restored = restoreWriteBackIds({ reference, base: "", content: supplied, grammar });
+    takenIn = stampEntryIds(restored.content, grammar, restored.random);
   }
+  const content = finishEdit(takenIn, "", grammar, saveDay(context));
   const checked = await checkParsedHandEdit(context, reference, content, undefined);
-  return checked.status === "refused" ? checked : { status: "ok", result: { content, refusals: checked.result } };
+  return checked.status === "refused" ? checked : { status: "ok", result: { content, takenIn, refusals: checked.result } };
 }
 
 async function checkParsedHandEdit(context: WriteBackContext, reference: RecordReference, content: string,

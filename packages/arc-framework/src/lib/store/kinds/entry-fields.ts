@@ -388,6 +388,15 @@ function lineOver(source: readonly string[], line: string | undefined): string |
   return line !== undefined && source.at(-1)?.endsWith("\r") ? `${line}\r` : line;
 }
 
+/** find a comment that a text opens and never closes, which hides everything after it in its list
+ * @param text - an entry's text, one value of it, or a whole list
+ * @returns where the comment starts, or null when every comment is closed
+ */
+export function openCommentAt(text: string): number | null {
+  const last = [...text.matchAll(/<!--[\s\S]*?(-->|$)/gu)].at(-1);
+  return last === undefined || last[1] === "-->" ? null : last.index;
+}
+
 /** take the comments out of a text
  * @param text - one or more lines, of which a comment may run on past the end
  * @returns the comments on one line, with the text's own line end when it is a CRLF one, or undefined for none

@@ -272,14 +272,24 @@ passes through the shared renderer, removing closed notices and drawing newly op
 indexed conflict evidence, including retained history for conflicts already closed elsewhere; `marker-parse.ts`
 substitutes untouched stored sides and attaches resolutions to the same content put. Edited standing sides and checkout
 clashes hold the whole file. `marker-entries.ts` restores malformed entries from the selected base by section and
-identity, retaining independent edits and new entries. A partial landing still answers refused, preserves the original
+identity, retaining independent edits and new entries. In a list whose headings are its items, an entry gets its base
+text back where it stands in the file, so the order saved is the one shown there. Malformed controls in a text around
+the items, in a new outcome, or in an item that changed between outcome and entry hold the whole file, since the
+entries below would change their outcome. A partial landing still answers refused, preserves the original
 file and base, and records its sanitized take-in. Aside copies refuse whole before returning to their path.
 `held-conflicts.ts` retains and reports open conflicts the held file cannot show, using the file's repair remedy.
 
 `checkout-merge.ts` merges kept-copy and empty bases, and stale single-writer records, onto the current stored version.
-Entry merges stamp their own repeatable copy and fall back to a clean line merge. The sent content is the merge's,
-while the recorded take-in remains the file's input. Conflicts stay in the checkout, rendered by `mergeLineText` through
-its optional line callback, which preserves the distinction between no lines and one blank line.
+Entry merges stamp their own repeatable copy. The sent content is the merge's, while the recorded take-in remains the
+file's input. `checkout-text.ts` decides what follows a clash, by the list's form. Entry merges fall back to a clean line
+merge, and conflicts left stay in the checkout, rendered by `mergeLineText` through its optional line callback, which
+preserves the distinction between no lines and one blank line. A list whose headings are its items is not merged again:
+each clashing item is drawn with both whole versions, and each clashing text around the items by its differing lines.
+
+`finish-edit.ts` completes an edit of such a list before it merges or is written: its last list goes to the end, and an
+edit that added, moved or removed an item puts the day of the save on the order. The admission request carries that day,
+so the store's replay of the save cannot meet another. The recorded take-in stays without it, or a second save from an
+editor that was never reloaded would take it out again. An edit that its parser refuses is refused before it merges.
 
 `checkout-differences.ts` draws every actual difference of a stampless hold, retaining common file lines and its final
 newline. A final-newline-only difference draws the whole file. `checkout-drawing.ts` installs drawings through the

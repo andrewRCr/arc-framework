@@ -1,66 +1,26 @@
 /** each checkout lays the project's direction document by its own commands, whatever changed it, and by no other's */
-import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "../../../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../../../src/lib/store/default-ports.js";
-import { projectIdentityRecord } from "../../../../src/lib/store/project-identity.js";
-import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../../../../src/lib/store/identity.js";
 import type { Store } from "../../../../src/lib/store/contract.js";
 import { endProjection, startProjection, type ProjectionCommandInput } from "../../../../src/lib/store/projection/engine.js";
 import { commitProjectionIndex, readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { withProjectionEntry } from "../../../../src/lib/store/projection/index-memory.js";
 import { withProjectionLock } from "../../../../src/lib/store/projection/lock.js";
-import { locateProjection } from "../../../../src/lib/store/projection/location.js";
-import { beginProjectionCommand, projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
-import { bindSpawnMaterialization, materializeSpawnedProjection } from "../../../../src/lib/store/projection/spawn-materialization.js";
+import { beginProjectionCommand } from "../../../../src/lib/store/projection/process-state.js";
+import { materializeSpawnedProjection } from "../../../../src/lib/store/projection/spawn-materialization.js";
 import { restoreSyncProjection } from "../../../../src/lib/store/projection/sync-materialization.js";
 import { makeGitExec } from "../../../helpers/integration.js";
-import { configureEngineCheckout } from "../../../helpers/store/projection/engine-fixture.js";
-import { refSyncFixture } from "../../../helpers/store/ref-sync.js";
-import { success, testProvenance } from "../../../helpers/store/suite-tools.js";
+import { command, concern, direction, directionClones, edit, entry, FILE, inbox, INBOX, laid, listing, locate, put, recordPath, REF, text, tip, worktree,
+  type Clones } from "../../../helpers/store/projection/direction-clones.js";
+import { success } from "../../../helpers/store/suite-tools.js";
 
-const REF = "refs/arc/project/direction", FILE = ".arc/backlog/DIRECTION.PROJECT.md", INBOX = ".arc/backlog/INBOX.PROJECT.md";
-const project = OwnerIdentitySchema.parse({ type: "project", name: "project" });
-const direction = recordReferences["project-vector/direction"](project), inbox = recordReferences["project-inbox/inbox"](project);
-const listing = (word: string) => `## Ready by spring\n\n- _Id:_ \`aaaaaaaa\`\n\n### ${word}\n\n- _Work:_ \`shared-inbox\`\n- _Id:_ \`bbbbbbbb\`\n`;
-const concern = (word: string) => `## Inbox\n\n### **${word}**\n- _Created:_ \`2026-01-01\`\n- _Id:_ \`12345678\`\n\nProse\n`;
 /** an edit that a save refuses, since a name of work needs its backticks */
 const refusedEdit = (text: string) => text.replace("`shared-inbox`", "shared-inbox");
 
 afterEach(() => { vi.unstubAllEnvs(); beginProjectionCommand(); });
-
-/** store a record as it should now read, over whatever version stands */
-async function put(store: Store, reference: RecordReference, content: string): Promise<void> {
-  const held = await store.read({ reference });
-  success(await store.write({ action: "put", reference: held.status === "ok" ? held.result.reference : reference, content,
-    expected: held.status === "ok" ? held.result.version : null, provenance: testProvenance }));
-}
-
-type Action = (store: Store, checkout: string) => Promise<void>;
-
-/** run one command in a checkout: its start, what it does, and its end */
-async function command(checkout: string, action?: Action, options: Partial<ProjectionCommandInput> = {}) {
-  const input = { store: createStore(createDefaultStorePorts({ checkoutRoot: checkout, exec: makeGitExec(checkout) })), checkout, ...options };
-  const started = await startProjection(input);
-  expect(started).toMatchObject({ kind: "ready" });
-  bindSpawnMaterialization(input);
-  await action?.(input.store, checkout);
-  await endProjection(input);
-  return { started, diagnostics: projectionProcessState().diagnostics.map(({ path, mark }) => ({ path, reason: mark.reason })) };
-}
-
-type Clones = Awaited<ReturnType<typeof refSyncFixture>>;
-
-async function fixture() {
-  const h = await refSyncFixture();
-  for (const clone of [h.cloneA, h.cloneB]) await configureEngineCheckout(clone);
-  // Without the project's own identity the store refuses every edit of a document the project owns.
-  const identity = projectIdentityRecord(randomUUID());
-  await put(h.a.store, identity.reference, identity.content);
-  return h;
-}
 
 /** the Git processes of a command's start, as the arguments of each */
 async function startProcesses(checkout: string): Promise<string[]> {
@@ -73,29 +33,6 @@ async function startProcesses(checkout: string): Promise<string[]> {
   await endProjection({ store, checkout });
   const events = (await readFile(trace, "utf8")).trim().split("\n").map(line => JSON.parse(line) as { event: string; argv?: string[] });
   return events.filter(({ event }) => event === "start").map(({ argv }) => argv?.join(" ") ?? "").sort();
-}
-
-/** a clone's further worktree, created and first laid by a command in the clone as ARC does it */
-async function worktree(clone: string): Promise<string> {
-  const checkout = join(clone, "linked");
-  await command(clone, async () => {
-    await makeGitExec(clone)("git", ["worktree", "add", "--detach", checkout]);
-    await configureEngineCheckout(checkout);
-    await materializeSpawnedProjection(checkout);
-  });
-  return checkout;
-}
-
-const tip = async (checkout: string) => (await makeGitExec(checkout)("git", ["for-each-ref", "--format=%(objectname)", REF])).stdout.trim();
-const locate = (checkout: string) => locateProjection(checkout, createDefaultStorePorts({ checkoutRoot: checkout, exec: makeGitExec(checkout) }));
-const recordPath = async (checkout: string) => join((await locate(checkout)).stateDir, "direction");
-const text = async (checkout: string, path = FILE) => readFile(join(checkout, path), "utf8").catch(() => null);
-const laid = async (checkout: string) => JSON.parse(await readFile(await recordPath(checkout), "utf8").catch(() => "null")) as { tips: Record<string, string> } | null;
-const edit = async (checkout: string, change: (text: string) => string) => { await writeFile(join(checkout, FILE), change(await text(checkout) ?? "")); };
-async function entry(checkout: string) {
-  const disk = await readProjectionIndex(await locate(checkout), true, { groups: "all" });
-  if (disk.kind !== "index") throw new Error("Expected a usable index");
-  return disk.index.entries[FILE];
 }
 
 /** the file reads as the store does, and the checkout knows that it does */
@@ -116,14 +53,14 @@ async function held(checkout: string) {
 
 describe("a checkout's own command", () => {
   it("lays the document in a checkout with no projection yet", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await put(h.a.store, direction, listing("First"));
     await command(h.cloneA);
     await expectRight(h.cloneA, "First");
   });
 
   it("lays the file of a document whose first item it writes", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA);
     expect([await text(h.cloneA), await laid(h.cloneA)]).toEqual([null, null]);
     await command(h.cloneA, store => put(store, direction, listing("First")));
@@ -131,7 +68,7 @@ describe("a checkout's own command", () => {
   });
 
   it("lays its own change to the document, which leaves the state token as it was", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, store => put(store, direction, listing("First")));
     const before = success(await h.a.store.version());
     await command(h.cloneA, store => put(store, direction, listing("Second")));
@@ -140,7 +77,7 @@ describe("a checkout's own command", () => {
   });
 
   it("lays a change that another checkout made, at its start", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, store => put(store, direction, listing("First")));
     await put(h.a.store, direction, listing("Second"));
     expect(await text(h.cloneA)).toContain("### First\n");
@@ -149,7 +86,7 @@ describe("a checkout's own command", () => {
   });
 
   it("lays the document when a sync brings a change to nothing else", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, store => put(store, direction, listing("First")));
     success(await h.a.store.push());
     success(await h.b.store.pull());
@@ -166,7 +103,7 @@ describe("a checkout's own command", () => {
   });
 
   it("puts back a deleted file before a sync, as it does any other", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, store => put(store, direction, listing("First")));
     await command(h.cloneA, async (store, checkout) => {
       await rm(join(checkout, FILE));
@@ -177,7 +114,7 @@ describe("a checkout's own command", () => {
   });
 
   it("lays the document when it rebuilds the whole projection, over an index or none", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, store => put(store, direction, listing("First")));
     await put(h.a.store, direction, listing("Second"));
     await command(h.cloneA, undefined, { rebuildProjection: true });
@@ -189,7 +126,7 @@ describe("a checkout's own command", () => {
   });
 
   it("lays the same document again after a crash between the index and its record, and changes nothing", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, store => put(store, direction, listing("First")));
     const record = await recordPath(h.cloneA), before = await readFile(record);
     await put(h.a.store, direction, listing("Second"));
@@ -202,7 +139,7 @@ describe("a checkout's own command", () => {
 
   it.each([["missing", async (path: string) => { await rm(path); }], ["unreadable", async (path: string) => { await writeFile(path, "{\"format\":2}"); }]] as const)(
     "lays the document again when its record is %s", async (_state, spoil) => {
-      const h = await fixture();
+      const h = await directionClones();
       await command(h.cloneA, store => put(store, direction, listing("First")));
       const right = await held(h.cloneA);
       await spoil(await recordPath(h.cloneA));
@@ -211,7 +148,7 @@ describe("a checkout's own command", () => {
     });
 
   it("lays the document again when its index lost the entry, as one an older build rebuilt has", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, store => put(store, direction, listing("First")));
     const location = await locate(h.cloneA);
     await withProjectionLock(location, async session => {
@@ -225,7 +162,7 @@ describe("a checkout's own command", () => {
   });
 
   it("removes the file of a document whose ref is gone", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, store => put(store, direction, listing("First")));
     await h.a.git(["update-ref", "-d", REF]);
     await command(h.cloneA);
@@ -236,7 +173,7 @@ describe("a checkout's own command", () => {
   });
 
   it("keeps the document through a change of what the checkout shows", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, store => put(store, direction, listing("First")));
     await makeGitExec(h.cloneA)("git", ["config", "arc.inflightView", "all"]);
     const before = await held(h.cloneA), { started } = await command(h.cloneA);
@@ -245,7 +182,7 @@ describe("a checkout's own command", () => {
   });
 
   it("starts the same Git processes with a document that has not moved as with none", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, store => put(store, inbox, concern("Concern")));
     await command(h.cloneA);
     const without = await startProcesses(h.cloneA);
@@ -257,7 +194,7 @@ describe("a checkout's own command", () => {
   });
 
   it("writes no record of documents in a project that has none", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, store => put(store, inbox, concern("Concern")));
     expect(await readdir((await locate(h.cloneA)).stateDir)).not.toContain("direction");
   });
@@ -316,7 +253,7 @@ describe("words in the file that are not stored", () => {
 
   it.each([...(Object.keys(moves) as Move[]).map(how => [how, "before"] as const), ...withDuring.map(how => [how, "during"] as const)])(
     "are kept when %s, with the edit made %s the command", async (how, when) => {
-      const h = await fixture();
+      const h = await directionClones();
       await command(h.cloneA, store => put(store, direction, listing("First")));
       const shown = await text(h.cloneA) ?? "", edited = refusedEdit(shown);
       const { diagnostics } = await meet(h, how, when, refusedEdit);
@@ -338,7 +275,7 @@ describe("words in the file that are not stored", () => {
 
   it.each(["its ref goes before the command", "its ref goes while the command runs"] as const)(
     "are kept when %s, though a save would take them", async how => {
-      const h = await fixture();
+      const h = await directionClones();
       await command(h.cloneA, store => put(store, direction, listing("First")));
       const saved = async () => { const read = await h.a.store.read({ reference: direction }); return read.status === "ok" ? read.result.content : null; };
       await edit(h.cloneA, shown => `${shown}\n### Saved\n`);
@@ -350,9 +287,34 @@ describe("words in the file that are not stored", () => {
       expect([await text(h.cloneA), await saved()]).toEqual([edited, null]);
     });
 
-  it.each(["with an index", "with no index yet", "while the command that writes the first item runs"] as const)(
+  it("are taken in from a file written by hand where a document then arrives, which keeps both", async () => {
+    const h = await directionClones();
+    await command(h.cloneA, store => put(store, inbox, concern("Concern")));
+    await writeFile(join(h.cloneA, FILE), "## Mine alone\n");
+    await put(h.a.store, direction, listing("First"));
+    expect((await command(h.cloneA)).diagnostics).toEqual([]);
+    const { content } = success(await h.a.store.read({ reference: direction }));
+    for (const heading of ["## Mine alone\n", "### First\n"]) expect([content, await text(h.cloneA)]).toEqual([expect.stringContaining(heading), expect.stringContaining(heading)]);
+    await expectRight(h.cloneA, "First");
+  });
+
+  it("are left where a link stands at the document's path, and the checkout does not say that it laid the document", async () => {
+    const h = await directionClones(), mine = join(h.cloneA, "mine.md");
+    await command(h.cloneA, store => put(store, inbox, concern("Concern")));
+    await writeFile(mine, "## Mine alone\n");
+    await symlink(mine, join(h.cloneA, FILE));
+    await put(h.a.store, direction, listing("First"));
+    await command(h.cloneA);
+    await command(h.cloneA, undefined, { rebuildProjection: true });
+    expect([await readFile(mine, "utf8"), await laid(h.cloneA)]).toEqual(["## Mine alone\n", null]);
+    await rm(join(h.cloneA, FILE));
+    await command(h.cloneA);
+    await expectRight(h.cloneA, "First");
+  });
+
+  it.each(["with no index yet", "while the command that writes the first item runs"] as const)(
     "are kept in a file written by hand where a document then arrives, %s", async when => {
-      const h = await fixture(), written = "## Mine alone\n";
+      const h = await directionClones(), written = "## Mine alone\n";
       const write = () => writeFile(join(h.cloneA, FILE), written);
       if (when !== "with no index yet") await command(h.cloneA, store => put(store, inbox, concern("Concern")));
       else await mkdir(join(h.cloneA, ".arc/backlog"), { recursive: true });
@@ -367,19 +329,17 @@ describe("words in the file that are not stored", () => {
       expect(diagnostics).not.toEqual([]);
       expect(success(await h.a.store.read({ reference: direction })).content).toContain("### First\n");
       // The file is on record as one the store has not taken in, and no laid document stands in the index over it.
-      if (when === "with an index") expect(await entry(h.cloneA)).toMatchObject({ kind: "ownerless", refused: { reason: expect.any(String) } });
       if (when === "with no index yet") expect(await entry(h.cloneA)).toMatchObject({ withheld: true, refused: { reason: expect.any(String) } });
       await command(h.cloneA);
       expect(await text(h.cloneA)).toContain("## Mine alone\n");
       await command(h.cloneA, undefined, { rebuildProjection: true });
       expect(await text(h.cloneA)).toContain("## Mine alone\n");
-      if (when === "with an index") expect(await laid(h.cloneA), "what the checkout says it laid").toBeNull();
     });
 });
 
 describe("another checkout's command", () => {
   async function pair() {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, async store => { await put(store, inbox, concern("Concern")); await put(store, direction, listing("First")); });
     const linked = await worktree(h.cloneA);
     await command(linked);
@@ -407,7 +367,7 @@ describe("another checkout's command", () => {
   });
 
   it("gives no file to a checkout that has none of the document yet, which its own next command does", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, store => put(store, inbox, concern("Concern")));
     const linked = await worktree(h.cloneA);
     await command(linked);
@@ -419,7 +379,7 @@ describe("another checkout's command", () => {
   });
 
   it("leaves the document out of the first lay of a worktree it creates, which its own next command lays", async () => {
-    const h = await fixture();
+    const h = await directionClones();
     await command(h.cloneA, async store => { await put(store, inbox, concern("Concern")); await put(store, direction, listing("First")); });
     const linked = await worktree(h.cloneA);
     expect(await text(linked, INBOX)).toContain("Concern");

@@ -1,7 +1,7 @@
 /** Production entry-list parsing, preserving unknown descriptors and surrounding bytes. */
 import { fieldHeaderSpans, itemFields, maskComments, rejoinEntryList, splitEntryList, type EntryListConfig, type ItemStanding, type ListEntry, type OutcomeListConfig, type SplitEntryList } from "../concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryListKind } from "./entry-configs.js";
-import { entryVersion, fieldLines, invalidEntryFieldValue, matchInboxEntryTitle, readEntryField, readRemovalTrigger, readWorkNames, validEntryFieldValue } from "./entry-fields.js";
+import { entryVersion, fieldLines, invalidEntryFieldValue, matchInboxEntryTitle, readEntryField, readRemovalTrigger, openCommentAt, readWorkNames, validEntryFieldValue } from "./entry-fields.js";
 
 /** A split entry with only its kind's admitted fields decoded. */
 export interface ParsedListEntry extends ListEntry {
@@ -49,8 +49,11 @@ export function parseListText(content: string, config: EntryListConfig): ParseRe
     if (typeof parsed === "string") malformed.push(malformedEntry(part, config, parsed));
     else entries.push(parsed);
   }
+  const refused = malformed.map(entry => `${describeMalformedEntry(entry)}: ${entry.reason}`), unclosed = config.shape === "outcomes" ? unclosedComment(split, config) : undefined;
+  // items hide below such a comment, so what can still be read is not the rest of the document
+  if (unclosed !== undefined) return { success: false, error: [...refused, unclosed].join("; ") };
   if (malformed.length === 0) return { success: true, data: { ...split, entries } };
-  const error = malformed.map(entry => `${describeMalformedEntry(entry)}: ${entry.reason}`).join("; ");
+  const error = refused.join("; ");
   const repeated = repeatedIdentity(split.parts);
   if (repeated !== undefined) return { success: false, error: `${error}; Duplicate entry identity ${repeated}.` };
   return { success: false, error, readable: { ...split, entries, malformed } };
@@ -91,6 +94,16 @@ function repeatedIdentity(parts: SplitEntryList["parts"]): string | undefined {
     seen.add(part.id);
   }
   return undefined;
+}
+
+/** name the item of an outcome list, or the text around its items, that opens a comment and never closes it. it is the last
+ * part of the document, since nothing below such a comment is read. */
+function unclosedComment({ parts }: SplitEntryList, config: OutcomeListConfig): string | undefined {
+  const last = parts.at(-1);
+  if (last === undefined || openCommentAt(last.bytes) === null) return undefined;
+  const place = last.kind === "entry" ? describeMalformedEntry(malformedEntry(last, config, ""))
+    : parts.length === 1 && !maskComments(last.bytes).startsWith("## ") ? "The text above the first item" : `The text under "${config.lastList}"`;
+  return `${place} opens a comment and never closes it, which hides every item below it.`;
 }
 
 function malformedEntry(part: ListEntry, config: EntryListConfig, reason: string): MalformedListEntry {

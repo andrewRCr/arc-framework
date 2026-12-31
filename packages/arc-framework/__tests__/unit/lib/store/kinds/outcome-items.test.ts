@@ -144,3 +144,23 @@ describe("a change of an item's fields", () => {
     expect(splitEntryText([...head, "", ...text].join("\n"), itemFields(DIRECTION_CONFIG))).toEqual({ head: head.join("\n"), text: text.join("\n") });
   });
 });
+
+describe("a comment that is never closed", () => {
+  const NEVER = "opens a comment and never closes it, which hides every item below it.";
+
+  it.each(newlines)("is refused by the item it opens in, and no item is read around it (line end %j)", newline => {
+    const content = "## Goal\n\n- _Id:_ `aaaaaaaa`\n\n### One\n\n- _Id:_ `11111111`\n\n## No outcome\n\n### Last\n".replaceAll("\n", newline);
+    const refused = (from: string, to: string) => parseListText(content.replace(from, to), DIRECTION_CONFIG);
+    expect(refused("### One", "### One <!-- soon")).toEqual({ success: false, error: `Entry "One" (Goal) ${NEVER}` });
+    expect(refused("`11111111`", `\`11111111\`${newline}<!-- soon`)).toEqual({ success: false, error: `Entry 11111111 (Goal) ${NEVER}` });
+    expect(refused("`aaaaaaaa`", `\`aaaaaaaa\`${newline}<!-- one --> two <!-- three`)).toEqual({ success: false, error: `Outcome aaaaaaaa (Goal) ${NEVER}` });
+    expect(refused("## Goal", `<!-- soon${newline}## Goal`)).toEqual({ success: false, error: `The text above the first item ${NEVER}` });
+    expect(refused("## No outcome", `## No outcome${newline}<!-- soon`)).toEqual({ success: false, error: `The text under "No outcome" ${NEVER}` });
+    expect(refused("### One", "### One <!-- soon -->").success).toBe(true);
+  });
+
+  it("is named beside a value that does not fit", () => {
+    expect(parseListText("## Goal\n\n- _By:_ `soon`\n\n### One <!-- soon\n", DIRECTION_CONFIG))
+      .toEqual({ success: false, error: expect.stringMatching(/^Outcome "Goal": .*soon.*; Entry "One" \(Goal\) opens a comment/u) });
+  });
+});

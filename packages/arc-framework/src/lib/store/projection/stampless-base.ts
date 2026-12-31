@@ -1,7 +1,6 @@
 /** Compare every recorded base of a stampless save before allowing its write. */
 import { KIND_REGISTRY } from "../registry.js";
-import { mergeEntryText } from "../concurrency/entry-merge.js";
-import { mergeLineText } from "../concurrency/line-merge.js";
+import { mergeCheckoutText } from "./checkout-text.js";
 import { stampEntryIds } from "../concurrency/stamp.js";
 import type { RecordVersion } from "../identity.js";
 import type { StoreResult } from "../refusal.js";
@@ -13,7 +12,6 @@ import type { RecordEntry } from "./index-schema.js";
 import { readRetainedBase, RetainedBaseUnavailable } from "./taken-in.js";
 import type { TakeInRequest } from "./take-in-port.js";
 import { restoreWriteBackIds } from "./write-back-ids.js";
-import { createMarkerRenderer } from "./marker-render.js";
 
 type HeldBase = Extract<WriteBackBaseDecision, { kind: "held" }>;
 type CopyBase = Extract<RecoveredBase, { kind: "copy" }>;
@@ -144,14 +142,8 @@ function mergeCandidate(context: BaseSelectionContext, request: TakeInRequest, b
     const restored = restoreWriteBackIds({ reference: request.entry.reference, base: prior, content: incoming, grammar });
     incoming = stampEntryIds(restored.content, grammar, restored.random);
   }
-  const input = { base: prior, baseVersion: base.kind === "stored" ? base.version : null, current, incoming,
-    record: request.entry.reference, currentLabel: LABEL, incomingLabel: LABEL };
-  const entry = grammar === undefined ? mergeLineText(input) : mergeEntryText(input, grammar);
-  const merged = entry.conflicts.length === 0 ? entry : mergeLineText(input);
-  if (merged.conflicts.length === 0) return `clean:${merged.content}`;
-  if (base.kind !== "stored") return null;
-  const renderer = createMarkerRenderer([merged.content, ...merged.conflicts.flatMap(conflict => [conflict.current.content, conflict.incoming.content])]);
-  const drawn = mergeLineText({ ...input, conflictMarkers: { length: renderer.length,
-    render: set => renderer.renderLines(set, { shows: "checkout" }) } });
-  return `stored-clash:${drawn.content}`;
+  const { content, clash } = mergeCheckoutText({ base: prior, baseVersion: base.kind === "stored" ? base.version : null, current, incoming,
+    record: request.entry.reference, currentLabel: LABEL, incomingLabel: LABEL }, grammar);
+  if (clash === undefined) return `clean:${content}`;
+  return base.kind === "stored" ? `stored-clash:${clash.content}` : null;
 }

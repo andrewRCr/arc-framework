@@ -1,14 +1,14 @@
 /** Bind a classified adoption target to the exact work item held by its checkout. */
 import { ArcLayoutAddressSchema, identifyArcFileAddress } from "../../layout/index.js";
 import { OwnerIdentitySchema, RecordReferenceSchema, type OwnerIdentity, type RecordReference } from "../identity.js";
-import { classifyStoreAddress } from "../target-classification.js";
+import { classifyStoreAddress, projectDocumentPath } from "../target-classification.js";
 import type { ClassifiedStoreTarget } from "../target-classification.js";
 import type { ProjectionSelectionContext } from "./selection-context.js";
 import type { RefusedMark } from "./index-schema.js";
 import { resolveEstablishedContainer, type BacklogOwnershipInput } from "./container-ownership.js";
 import { readAdoptionClaim } from "./adoption-claim.js";
 import { resolveCohortAdoption } from "./cohort-adoption.js";
-import { resolveProjectInboxAdoption } from "./project-adoption.js";
+import { resolveProjectDocumentAdoption } from "./project-adoption.js";
 import { resolveErrandAdoption } from "./errand-adoption.js";
 import { legacyCompletedErrandMark } from "./errand-layout.js";
 import { ungroupedInFlightMark } from "./ungrouped-in-flight.js";
@@ -20,6 +20,14 @@ import { ungroupedInFlightMark } from "./ungrouped-in-flight.js";
 export type AdoptionReference = { kind: "reference"; reference: RecordReference }
   | { kind: "refused"; mark: RefusedMark; readFailure?: true };
 
+/** tell whether the owner of a file in the backlog is found through a work item's folder, as every file's there is but a
+ * cohort's document and the project's own ones */
+export function isWorkItemFile(path: string): boolean {
+  if (!path.startsWith(".arc/backlog/")) return false;
+  const address = identifyArcFileAddress(path), target = address === null ? null : classifyStoreAddress(address);
+  return address?.kind !== "cohort-document" && (target === null || projectDocumentPath(target.kind) === null);
+}
+
 /** Resolve this checkout's own folder through its marker claim, preserving refusal diagnostics. */
 export async function resolveLocatedAdoption(root: ProjectionSelectionContext, index: BacklogOwnershipInput["index"], path: string): Promise<AdoptionReference> {
   const legacy = ungroupedInFlightMark(path) ?? legacyCompletedErrandMark(path);
@@ -27,7 +35,7 @@ export async function resolveLocatedAdoption(root: ProjectionSelectionContext, i
   const address = identifyArcFileAddress(path, { active: { claim: root.claim, layoutActive: root.layoutActive } });
   if (address?.kind === "cohort-copy" || address?.kind === "cohort-document") return resolveCohortAdoption(root, path, address);
   const target = address === null ? null : classifyStoreAddress(address);
-  if (target?.kind === "project-inbox/inbox") return resolveProjectInboxAdoption(root);
+  if (target !== null && projectDocumentPath(target.kind) !== null) return resolveProjectDocumentAdoption(root, target.kind);
   if (target?.identity !== undefined) return bindReference(target, OwnerIdentitySchema.parse({ type: "person", name: target.identity }));
   if (target?.workItem === undefined) return misplaced(path);
   if (address === null || !("placement" in address)) return misplaced(path);
