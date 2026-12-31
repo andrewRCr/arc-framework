@@ -946,7 +946,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
   success run's reading rules, the table's success-run setting, which the first derivation sets, and the point at which
   the known-failures check starts counting time limits.
 
-### `[ ]` **6.R Print the lists from a run that writes nothing — § 8.1, § 8.7, § 10 (A18)**
+### `[x]` **6.R Print the lists from a run that writes nothing — § 8.1, § 8.7, § 10 (A18)**
 
 - _Goal:_ The script has a run that prints every list § 8.4 names and writes no file, so the inbox drain reads new
   suspects without editing its checkout (A18).
