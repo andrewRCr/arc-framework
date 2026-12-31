@@ -904,14 +904,14 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
   in a part of ARC, and the scores don't tell the plan reviewer's brief from a one-line request. The goal fell with the
   first success criterion (A1), which asks for the same change.
 
-### `[ ]` **5.9 Record the two decisions and update the documents that name the harness — D6.3, D6.4, D6.5**
+### `[x]` **5.9 Record the two decisions and update the documents that name the harness — D6.3, D6.4, D6.5**
 
 - _Goal:_ Someone deciding about evals later finds what was decided, why, and where the harness is, without this
   change's planning documents.
 
 - **Additional Context:** `strategy-adr-methodology.md`
 
-    - `[ ]` **5.9.a Write ADR-056 and ADR-057**
+    - `[x]` **5.9.a Write ADR-056 and ADR-057**
         - Both read `Proposed` until this change's work is complete. ADR-056 names the edition read of each runner that
           was passed over. Inspect AI's source now takes a bearer token, so it is no longer turned down for lacking a
           subscription sign-in outright, only because nothing says that one works.
