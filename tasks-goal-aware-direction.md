@@ -211,16 +211,9 @@ _Mode:_ `slice` through Phase 3 — closes on the project's order kept in its fi
 
 - _Goal:_ Two clones that each changed the document end with one order and both sets of changes, by syncing alone.
 
-- _Context:_ The patterns for `refs/arc/project/*` already publish and fetch this ref. What is new is the sync's merge.
-
-    - Build `test-first` (one behavior at a time):
-        - a document written in one clone is laid in the other after each has synced
-        - two clones that each move a different entry reach the same bytes, and `Order confirmed` reads `unconfirmed`
-        - different edits of one entry store a conflict on the document's own ref, `arc status --conflicts` lists it,
-          and settling it in the file ends it in both clones
-        - two stored items with one ID, or an entry stored without one, make the whole document conflict
-          (`wholeRecordRequired`)
-        - moving the state remote takes the document along
+    - `direction-sync.test.ts` covers it over two clones and a state remote. No source changed: what is fetched and
+      published goes by the ref's pattern, and the sync takes its merge from the list's grammar.
+    - Two items with one ID, or a stored item without one, can only come from another tool, so the test plants them.
 
 ### `[ ]` **2.6 Work beside an older build — D3.5**
 
