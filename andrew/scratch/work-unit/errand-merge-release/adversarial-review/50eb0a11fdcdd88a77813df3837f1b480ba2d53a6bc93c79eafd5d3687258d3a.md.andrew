@@ -1,0 +1,84 @@
+findings:
+  - title: A failed wait can still leave the original word usable after re-entry
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:480 (D11), D7 Results, and Success Criterion 4"
+    evidence: >-
+      `handleReviewChecksAwait` emits the stop at `packages/arc-framework/src/handlers/review.ts:1358`.
+      D7 puts the ending in a separate `ask --at other` call and rediscovers the word from the log on
+      re-entry. `review-probes/fold-2.mjs:83` exercised the shipped checks observer and obtained
+      `failed / stop` followed by `green / complete` at the same head. D11 explicitly leaves the word
+      standing if the session is lost or the ending is refused. Criterion 4 starts after the ending is written.
+    rationale: >-
+      If the session exits between those commands, a green rerun can still lead to an unattended merge
+      on the original word. The new limit describes the reported failure. The spec still leaves the
+      transition non-durable and gives re-entry no way to require the missed ask.
+    fails: "Closure of round-one F2 and completeness."
+
+  - title: Criterion 4 treats wait completion as eligibility to merge on the word
+    severity: minor
+    locus: ".arc/active/current/spec-errand-merge-release.md:718 (Success Criterion 4)"
+    evidence: >-
+      `review-inputs/spec-host-policy-evidence.md:243` runs a wait before the ask and then resolves
+      again. Its lines 251–265 allow the wait to return `settled / complete` for a missing required
+      review while a subsequent merge act still stops if that review is missing. On the post-approval
+      route, D7 and D8 at `.arc/active/current/spec-errand-merge-release.md:330` and `:395` preserve
+      the word through the wait and require an ask when the fresh merge read still finds the review missing.
+    rationale: >-
+      The amended criterion says a completed wait leads back to `merge-given`. Completion only
+      preserves the word at that step. A green-only acceptance case would miss the repaired branch.
+      The criterion needs to cover a completed wait reporting a missing review both when the review
+      arrives before the next read and when it remains missing.
+    fails: "Propagation and completeness of the round-one F3 fix."
+
+  - title: A blocked configured method can leave the host policy fingerprint unchanged
+    severity: minor
+    locus: ".arc/active/current/spec-errand-merge-release.md:336 and :348 (D7 Results)"
+    evidence: >-
+      `packages/arc-framework/src/scripts/integration/errand-merge-composition.ts:241` delegates to
+      the resolver that reads the checkout's `merge.strategy` in
+      `packages/arc-framework/src/scripts/integration/merge-composition.ts:456`.
+      `resolveMergeMethod` fingerprints the allowed methods separately from the configured choice at
+      `packages/arc-framework/src/scripts/review-gate/merge-method.ts:106`.
+      `review-probes/fold-2.mjs:48` changed the choice from allowed `merge` to forbidden `rebase`
+      under the same policy. It got `method-disallowed` with the same fingerprint and `merge` still
+      allowed. Removing `merge` from host policy produced the same reason with a different fingerprint.
+    rationale: >-
+      D7 uses `method-disallowed` to identify the refusal and attributes the repeated ask to `policy`.
+      That misstates a configured-method change in the landing report. The counting rule needs to
+      compare the configured choice and the observed policy with the word's binding.
+    fails: "Behavioral grounding and propagation of the round-one F6 fix."
+
+  - title: The archive cost gate omits history-ref sync and projection replay cases
+    severity: major
+    locus: ".arc/active/current/spec-errand-merge-release.md:655 (Cost), Rollout item 2, and Success Criterion 10"
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/sync-merge.ts:63` and `:107` invoke
+      `readSyncHistoryQuarters` for each moving history ref. That function calls `archiveOwnerTrees`
+      over the quarter before folder decoding at `packages/arc-framework/src/lib/store/ref/sync-history.ts:83`.
+      The probe at `review-probes/fold-2.mjs:113` counted 2, 4, and 8 examinations of the same unrelated
+      log path across one, two, and four captures. Separately, `refreshProjectionRoot` calls
+      `source.changes` at `packages/arc-framework/src/lib/store/projection/refresh.ts:76`.
+      A close selects a retained owner-history window at
+      `packages/arc-framework/src/lib/store/ref/changes-lifecycle.ts:43`.
+      `captureChangeWindow` requests its log blob at `packages/arc-framework/src/lib/store/ref/changes-graph.ts:64`,
+      as the probe at `review-probes/fold-2.mjs:148` confirmed. These paths precede the folder grouping
+      and bypass the saved-view read targeted by `3f4ee1e2` and `f9354e0e` in `review-inputs/INBOX.PROJECT.md:4203`.
+    rationale: >-
+      Sync can revisit an older log once per moving history ref, and a projection replay can load
+      the payload of each log closed in its interval. A test that varies archive size and exercises
+      a divergent quarter can pass without driving either case. Both need explicit coverage for the
+      rollout gate to enforce the stated cost boundary.
+    fails: "Closure of round-one F7, behavioral grounding, and propagation."
+
+withstood:
+  - >-
+    The D4 cross-reference reaches the store's strict batch observation check. The probe returned
+    `version-conflict` for the second give's stale observation, and the write path checks it before
+    publication. Criterion 8 now covers overlapping gives across a commit.
+  - >-
+    D7 and the sibling composition rule agree that `complete` itself preserves the word and hands
+    the decision to the next command.
+  - >-
+    The D8 table renders nine contiguous condition rows with Overlap last.
+
+verdict: "Several fixes still fail the gate at fold scope. Runner independent. Session files loaded none."
