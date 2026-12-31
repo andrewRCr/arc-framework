@@ -50,7 +50,7 @@ import { parseReviewSourceIds, resolveConfiguredLanePolicy } from "./policy/lane
 import { projectReviewPolicyAttempt } from "./policy/review-policy-driver.js";
 import { compareStandingReviewEvidence } from "./runtime/standing-review-comparison.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
-import { errandReviewBranchAtHead as branchAtHead, readErrandDifferenceRoute } from "./runtime/errand-act-closure.js";
+import { errandReviewBranchAtHead as branchAtHead, readErrandDifferenceRoute, readOpenErrandLook } from "./runtime/errand-act-closure.js";
 import { projectStatusClosure, readAcceptedStopStatus, readStatusClosure } from "./status-singleton.js";
 import { producerReviewTerms } from "./runtime/owed-complete-pass.js";
 import type { ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope } from "./policy/review-policy-driver.js";
@@ -814,8 +814,7 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     if (selected.kind === "none") return null;
     if (selected.kind === "blocked") return blockedStatusRead(selected.detail, input);
     errandSelected = true;
-    if (selected.record.state === "awaiting-merge"
-      && !await matchesAwaitingErrandStatus({ ...input, exec, record: selected.record })) {
+    if (selected.record.state === "awaiting-merge" && !await matchesAwaitingErrandStatus({ ...input, exec, record: selected.record })) {
       return blocked("The Errand identity's change request does not match the exact target.");
     }
     if (!await branchAtHead(exec, input.target.headRef, input.remote ?? "origin", input.target.headSha)) {
@@ -842,7 +841,12 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     const intervention = projectErrandHostedAwait(input, repositoryId, selected.record, progress) ?? open;
     if (intervention !== undefined) return intervention;
     const stop = await readErrandAcceptedStopStatus({ ...input, exec, owner: selected.workItem, repositoryId });
-    if (stop !== undefined && grants.additionalPassAuthorization?.basis === undefined) return stop;
+    const stopStands = stop !== undefined && grants.additionalPassAuthorization?.basis === undefined;
+    // an ended stop asks for a review, which may already be running
+    if (stopStands && stop.state !== "review-required") return stop;
+    const look = await readOpenErrandLook({ ...input, exec, owner: selected.workItem, repositoryId, baseTipSha: input.currentBaseOid });
+    if (look !== undefined) return projectStatusClosure(look, { state: "settled", detail: look.remedy }, "errand");
+    if (stopStands) return stop;
     const standing = family.mode === "stored" && selected.workItem !== undefined
       ? await compareStandingReviewEvidence({ ...input, exec, store: input.store, owner: selected.workItem, repositoryId,
         outcomes: family.ports.outcomes, currentHeadSha: input.target.headSha, baseTipSha: input.currentBaseOid, treatmentContext: {} })
@@ -1025,8 +1029,8 @@ async function readUnconfiguredErrandStatus(input: ErrandRoutedObligationInput &
   const { settings } = await readConfigSettings(input.cwd);
   if (settings["branch.protection"] !== "full" || resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length > 0) return undefined;
   const stopComparison = await readAcceptedStopComparison({ ...input, owner, headSha, baseTipSha: input.currentBaseOid });
-  const closure = await readStatusClosure({ ...input, owner, headSha, stopComparison, hasPullRequest: true,
-    ownerAccepted: stopComparison?.acceptedStop.kind === "holds" });
+  const closure = await readStatusClosure({ ...input, owner, headSha, baseTipSha: input.currentBaseOid, stopComparison,
+    hasPullRequest: true, dropsEarlierReads: true, ownerAccepted: stopComparison?.acceptedStop.kind === "holds" });
   const [blocker] = closure.blockers;
   if (blocker === undefined) return undefined;
   const confirm = () => branchAtHead(input.exec, headRef, input.remote ?? "origin", headSha);
@@ -1041,15 +1045,14 @@ async function readErrandAcceptedStopStatus(input: ReviewInvocationInput & {
   currentBaseOid?: string; changeRequestCandidate?: ErrandStatusCandidate; remote?: string;
 }): Promise<RoutedReviewObligation | undefined> {
   if (input.owner === undefined || !input.store.capabilities.stateOffBranch) return undefined;
-  const { target, owner } = input;
-  const stop = await readAcceptedStopComparison({ ...input, owner, headSha: target.headSha,
-    baseTipSha: input.currentBaseOid, baseRef: input.changeRequestCandidate?.baseRefName });
+  const { target, owner } = input, bound = { ...input, owner, headSha: target.headSha, baseTipSha: input.currentBaseOid };
+  const stop = await readAcceptedStopComparison({ ...bound, baseRef: input.changeRequestCandidate?.baseRefName });
   if (stop === undefined) return undefined;
   if (!await branchAtHead(input.exec, target.headRef, input.remote ?? "origin", target.headSha)) {
     return blocked("The Errand identity's branch moved during review status composition.");
   }
   const { acceptedStop, comparison } = stop;
-  if (comparison.kind === "carries") return readAcceptedStopStatus({ ...input, owner, headSha: target.headSha }, stop, "errand");
+  if (comparison.kind === "carries") return readAcceptedStopStatus(bound, stop, "errand");
   return projectErrandComparisonRefusal(comparison, acceptedStop);
 }
 

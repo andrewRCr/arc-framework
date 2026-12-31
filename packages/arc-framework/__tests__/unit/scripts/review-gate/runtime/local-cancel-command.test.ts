@@ -37,7 +37,7 @@ async function fixture() {
     now: local.dependencies.now,
   };
   const result = { status: "complete" as const, disclosure: evaluatorDisclosure(), result: "clean" as const,
-    evaluatorIdentity: state.request.evaluatorIdentity, reviewRunId: "test-run-1", applicabilityId: null, findings: [] };
+    evaluatorIdentity: state.request.evaluatorIdentity, reviewRunId: "test-run-1", targetId: state.targetId, applicabilityId: null, findings: [] };
   const attest = (failLaneWrite = false) => attestLocalReviewCommand({ schemaVersion: 1,
     operationId: state.operationId, result }, {
     ...dependencies,

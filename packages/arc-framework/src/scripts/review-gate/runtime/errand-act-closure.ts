@@ -82,19 +82,23 @@ export async function errandReviewBranchAtHead(exec: GitExec, branch: string, re
   return stdout.trim() === `${headSha}\t${remoteRef}`;
 }
 
-/** read an open look at the exact Errand head even after review is turned off */
+/**
+ * read the look an Errand's merge would name first with review on: one still running at the exact head, or one from any
+ * head whose findings or approved fixes wait. the merge drops a look still running at an earlier head, so it isn't named
+ */
 export async function readOpenErrandLook(input: Invocation & {
   target: { headSha: string; headRef: string }; remote?: string; repositoryId: string; owner?: OwnerIdentity;
+  baseTipSha?: string;
 }): Promise<OpenCodeLook | undefined> {
   if (input.owner === undefined || !input.store.capabilities.stateOffBranch) return undefined;
   const { settings } = await readConfigSettings(input.cwd);
-  if (settings["branch.protection"] !== "full" || resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length > 0) {
+  if (settings["branch.protection"] !== "full" || resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length === 0) {
     return undefined;
   }
   const { headSha, headRef } = input.target;
-  const closure = await readReviewClosure({ ...input, owner: input.owner, readOnly: true,
+  const closure = await readReviewClosure({ ...input, owner: input.owner, readOnly: true, dropsEarlierReads: true,
     expectedHeadSha: headSha, readHead: () => Promise.resolve(headSha) });
-  const open = closure.blockers.filter(isOpenLook).find(look => look.headSha === headSha);
+  const open = closure.blockers.find(isOpenLook);
   const confirm = () => errandReviewBranchAtHead(input.exec, headRef, input.remote ?? "origin", headSha);
   if (open !== undefined && !await (input.reads?.withLiveObjects(confirm) ?? confirm())) {
     throw wrongErrand("The Errand identity's branch moved during review status composition.");

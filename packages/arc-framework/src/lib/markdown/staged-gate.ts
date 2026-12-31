@@ -2,10 +2,11 @@
 
 import type { GitExec } from "../git/index.js";
 import { validateManagedPath, type ManagedPath } from "../kernel/index.js";
-import { isMarkdownPathExcluded, validateMarkdownPath } from "./authority.js";
+import { validateMarkdownPath } from "./authority.js";
 import { isMarkdownConfigurationPath } from "./configuration.js";
 import { CANONICAL_TASK_DESCRIPTOR_FIXTURE } from "./descriptor-worktree.js";
 import { MARKDOWN_DEPENDENCY_PATHS } from "./indexed-dependencies.js";
+import { isMarkdownStylePathExcluded } from "./selection.js";
 
 /** runtime implementation files whose worktree bytes execute during staged certification */
 export const MARKDOWN_RUNTIME_IMPLEMENTATION_PATHS = [
@@ -44,7 +45,7 @@ export function isMarkdownGateTriggerPath(rawPath: string): boolean {
   const path = validateManagedPath(rawPath);
   if (MARKDOWN_GATE_INPUT_SET.has(path) || isMarkdownConfigurationPath(path)) return true;
   if (!path.endsWith(".md")) return false;
-  return !isMarkdownPathExcluded(validateMarkdownPath(path));
+  return !isMarkdownStylePathExcluded(validateMarkdownPath(path));
 }
 
 /** enumerate staged paths without rename compression so both sides of a rename remain visible */

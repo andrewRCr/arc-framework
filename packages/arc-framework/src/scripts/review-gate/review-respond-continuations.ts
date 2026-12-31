@@ -55,21 +55,24 @@ function fixAnswerSupply(questions: readonly ReviewFixQuestion[]) {
     detail: `The Owner's answers for each of ${fixes}: its read and findingId, shippedOutcomeChanged and addsDeferral.` }];
 }
 
-/** a lane request composed whole for the approval, and the pass past the ceiling its ask offers */
+/** a lane request composed whole for the approval, and the complete pass its ask offers */
 export interface OfferedLaneRequest {
   policyRequest: z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
-  ceiling?: { exhaustedPassCount: number; nextPass: number };
+  pass?: { exhaustedPassCount: number; nextPass: number; pastCeiling: boolean };
 }
 
-/** the Owner's grant of the pass past the ceiling, which the lane request and the approval each carry */
-function ceilingSupply({ policyRequest, ceiling }: OfferedLaneRequest, at: string[]) {
-  if (ceiling === undefined) return [];
-  const override = JSON.stringify({ target: policyRequest.target, lane: policyRequest.lane, ...ceiling });
+/** the Owner's choice of the offered pass, which past the ceiling the lane request grants too */
+function passSupply({ policyRequest, pass }: OfferedLaneRequest, at: string[]) {
+  if (pass === undefined) return [];
+  const { pastCeiling, ...counts } = pass;
+  if (!pastCeiling) return [{ path: [...at, "conditionalNextPassAuthorization"],
+    detail: `Only where the Owner takes the complete pass that the ask offers: the Owner as authorizedBy, with ${JSON.stringify(counts)}.` }];
+  const override = JSON.stringify({ target: policyRequest.target, lane: policyRequest.lane, ...counts });
   return [
     { path: [...at, "policyRequest", "ceilingOverride"],
       detail: `Only where the Owner takes the complete pass past the ceiling that the ask offers: ${override}.` },
     { path: [...at, "conditionalNextPassAuthorization"],
-      detail: `Only with that ceilingOverride: the Owner as authorizedBy, with ${JSON.stringify(ceiling)}.` },
+      detail: `Only with that ceilingOverride: the Owner as authorizedBy, with ${JSON.stringify(counts)}.` },
   ];
 }
 
@@ -77,7 +80,7 @@ function ceilingSupply({ policyRequest, ceiling }: OfferedLaneRequest, at: strin
 function laneRequest(offered: OfferedLaneRequest | undefined, at: string[]) {
   return offered === undefined ? { stdin: {}, supply: [{ path: [...at, "policyRequest"],
     detail: "The lane's resolve request, bound to the payload's approvalPolicyBinding." }] }
-    : { stdin: { policyRequest: offered.policyRequest }, supply: ceilingSupply(offered, at) };
+    : { stdin: { policyRequest: offered.policyRequest }, supply: passSupply(offered, at) };
 }
 
 /**
