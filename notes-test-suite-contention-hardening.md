@@ -2637,7 +2637,9 @@ staging 5.R7 removed (A15).
   it were in those dispatches, and its capture `f692bdcf` holds it. The helper and hook stops are 5.R8.b's less the two
   writer stops 5.R8.a moved. No case is too slow, no time limit ended no test, and there is no diagnostic. The 14 rows
   listed as changed files are older runs' rows of cases the head registers under another file or not at all, so none
-  waits on a session edit.
+  waits on a session edit. Two items on its come-down list would undo raises 5.R8.b made from passes in the dispatches
+  it leaves out, which still need them: `base-drift.e2e.test.ts:89:6`, to `derived19462ms`, and
+  `review-older-history.e2e.test.ts`'s `historyTimeout`, to `derived65685ms`.
 - **The listed rows.** Each passing row of the dispatch records its limit, and each was held against it with the margin.
   Two in the `registerCandidateLineageSuite` family, which the script lists by design (§ 8.2), take a class at their
   call by hand: "fails closed on a substituted checkpoint handle", 82.2 s on Windows, from `derived65685ms` to
