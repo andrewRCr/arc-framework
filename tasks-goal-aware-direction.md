@@ -80,6 +80,7 @@ random-merge test passes, and every other entry list merges byte for byte as it 
         - `orderItems` orders one group from the IDs in each document. "The smaller ID first" is asked again for each
           part of a gap that shared items divide.
         - A plain version of the rules, written out in the test, agrees with it on every small merge.
+        - _Amended in:_ 1.R (A1)
 
     - `[x]` **1.4.c Outcomes first, then the entries under each**
         - `outcome-merge.ts` calls it for the outcomes, for each outcome's entries, and for the two groups without one.
@@ -116,6 +117,20 @@ random-merge test passes, and every other entry list merges byte for byte as it 
       heading of the last list, and an empty base beside CRLF copies gave a clash that nobody made.
     - _Outcome:_ A million merges broke no promise: 599,787 with the right base, 249,756 with an older one and 150,457
       with none. In 109,100 of them both copies had changed a text that holds a comment over several lines.
+
+### `[ ]` **1.R Keep both moves beside an entry that one copy removed and the other edited — D2.2**
+
+- _Goal:_ Two moves, one in each copy, both hold when the only unmoved item between them is one that one copy removed
+  and the other's edit kept. This carries A1 into the merge that 1.4 built.
+
+    - `itemsNeitherMoved` fixes such an item by the second step's new rule, and `gapsOfPlaced` places what lands beside
+      a fixed item its copy lacks by the third step's.
+    - Build `test-first` (one behavior at a time):
+        - The named case: one copy removes an entry and moves the one before it, the other edits the removed entry and
+          moves the one after it. Both moves hold, either way round.
+        - An added item beside the place of a fixed item that its copy lacks goes before it.
+        - The plain version of the rules in the unit test gains both, and agrees on every small merge.
+        - The random merges hold the promise in this case too, and enough of them meet it to fail without the rules.
 
 ## **Phase 2:** The project document in the store
 
@@ -766,6 +781,11 @@ the third. A run over this repository's own order then leaves nothing in it that
 
 - `[ ]` The reads this design adds do not grow with finished work at a command's start, in a save, in a sync, in a
   checkout's refresh, in `arc status --project`, at either kind of session start, or in a landing, a rename or a split.
+
+- `[ ]` No random merge loses an item, lets which copy is current decide the items, their order or the confirmation,
+  leaves unmarked an order that differs from both copies, or leaves a date over an order or an item its own copy did not
+  hold. An order differs from a copy when it holds an item that the copy lacks, or has the items they share in another
+  order or under another outcome. A removal alone is no difference.
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
