@@ -1,0 +1,694 @@
+# Task List: Shared-Inbox Model
+
+- **Design:** `spec-shared-inbox-model.md`
+
+---
+
+## **Phase 1:** Checked writes, entry fields and shared reads
+
+_Purpose:_ Settle everything the inbox commands stand on before any command changes: when the store compares what a
+decision was read from, the one way a command goes again or refuses, the entry fields and dates, a removal's record, and
+the two reads that say what is in flight and what is open.
+
+_Mode:_ `layer` — closes on a settled base that every later command uses without changing it.
+
+_Exit criterion:_ A write whose observation is out of date refuses without reading its list's saved versions. The
+runner, the fields, a removal's record and both reads pass their tests against the ref store, and no command's behavior
+has changed yet apart from what an entry keeps when it moves.
+
+### `[x]` **1.1 The store compares observations before it prepares a write — D1.1**
+
+- _Goal:_ A write decided from an out-of-date record refuses for the price of comparing versions, and never reads that
+  list's saved versions first.
+
+- _Outcome:_ Each attempt compares its observations right after it reads its refs (`checkCapturedObservations`), and the
+  comparison inside the write stays. A project record is compared by the registry's identity and metadata, and the whole
+  registry is read only when that metadata cannot be. Hand edits of projected files stay out of the early comparison,
+  because comparing first would change the answer they get today. One that races another write can still read the saved
+  versions.
+
+### `[x]` **1.2 One runner for a decision: check, go again, refuse — D1.1, D1.2**
+
+- _Goal:_ A command goes again when only the records around its entry changed. When the entry itself changed, it leaves
+  the entry alone and gives a code the caller can act on.
+
+    - `[x]` **1.2.a Interleave two sessions at the store's write boundary**
+        - `inbox-race.ts` runs a rival write between a command's check and its write, over the ref store, with or
+          without the observations. `expectObservationsToRefuse` proves that a refusal rests on them.
+          `createInboxHarness` uses the production `Queue` grammar. Under it, two racing sets that each add another
+          member merge, so one race in `queue.test.ts` now adds the same member at two ranks.
+
+    - `[x]` **1.2.b Read, judge and write, up to three times**
+        - `runDecision` in `lib/inbox/decision.ts` is the loop. `attemptDecision` is one attempt without the write, for
+          a start, a link and an abandon, which have a transaction of their own. A third failure gives
+          `version-conflict`.
+
+    - `[x]` **1.2.c Say why an entry was left**
+        - `left-entry.ts` builds each refusal, and `findNamedEntry` finds an entry at the version named or says where it
+          went. Each command adds the checks for `entry-in-flight`, `entry-queued`, `entry-moved` and `kept-gone`.
+
+- _Outcome:_ Each race test of a refusal runs with and without the observations, and fails without them. A list in a
+  store that has no project identity record can no longer be written by a command on this runner, because the store
+  cannot observe it.
+
+### `[x]` **1.3 Entry fields and the two dates — D2.2, D3.1**
+
+- _Goal:_ An entry keeps its labels, who captured it and when, through every move, return and late edit.
+
+    - `[x]` **1.3.a Five fields in the entry grammar**
+        - `ENTRY_FIELDS` and `ENTRY_CONFIGS` gain the five. `Waits on` reads as one joined line with its backticks,
+          only as a bullet, as `Shapes` does. The writer finds a field with the reader's own grammar, so one typed
+          without its bullet or with its value on the next line is replaced and removed.
+
+    - `[x]` **1.3.b Dates and the capturer survive a move**
+        - `movedEntry` in `mover.ts` writes an entry as it stands after a move or an addition. `capturerOf` is the one
+          rule for who is named. `preserveCreated` is gone from the mover. An undated entry that enters an Errand's
+          description now gets `Created` too. A `Created` or `Captured by` that an added text brings stays until 2.2.
+
+    - `[x]` **1.3.c Age counts from the last answer**
+        - `entryDate` in `pending.ts` is the one reading of an entry's date. A date that is not on the calendar, such as
+          2026-02-30, no longer counts.
+
+- _Outcome:_ This repository's own lists read the same as before, 159 project and 61 personal entries with none set
+  aside.
+
+### `[x]` **1.4 A removal's record on its commit — D1.7**
+
+- _Goal:_ A removal's commit says who removed which entry and why, whatever the size of the set or the characters in a
+  title.
+
+- _Outcome:_ `CallerProvenanceSchema` takes `removals`, written as one `Arc-Removals` JSON trailer and read back by
+  `parseStoreCommitProvenance`. The record is in `removal-record.ts`. Its lists are record references, which carry a
+  unit's UID, so a renamed unit still matches. `commitRefTreeOid` sends the message on standard input, and every other
+  verb's message keeps the same bytes.
+
+### `[x]` **1.5 The entry a partial Errand holds in this clone — D1.5**
+
+- _Goal:_ A command run in any worktree can tell which entry a partial Errand holds in this clone, from one small file.
+
+- _Outcome:_ `readPartialErrand` in `lib/inbox/in-flight-entry.ts` returns the open partial Errand with its entry's ID,
+  its entry's title or no entry, or that none is open, or why that cannot be read. It never throws. A separate Git
+  directory can itself be named `.git`, so the folder around it counts as the primary checkout only when it holds
+  `.arc`. Where the real primary checkout has no `.arc`, each read starts Git once and reports the checkout as not
+  found.
+
+### `[x]` **1.6 One read of all open work — D1.9**
+
+- _Goal:_ A rule can ask which open work a name or an ID belongs to, in one read whose cost does not grow with finished
+  work.
+
+- _Outcome:_ The store gains `openWork`, which returns the open items and names each one it could not read.
+  `readOpenWorkInClone` in `lib/inbox/open-work.ts` adds the clone's open partial Errand, and lists an unreadable marker
+  as unread. A name in no item is over only when nothing is unread. A name can match two items, so a caller compares
+  both `name` and `formerNames`. The read takes 15 objects with 2 finished units and 15 with 14.
+
+## **Phase 2:** The entry commands
+
+_Purpose:_ Move, add, edit, split and remove entries under the rule from Phase 1, one at a time or as a set. Each task
+carries the race cases of the command it changes, and the shipped text that names a command it retires. Here and in
+later phases, a task that adds a command or an option also adds its help and its lines in `QUICK-REFERENCE`, in the
+package template and this repository's copy: `command-surface-documentation.test.ts` checks one against the other.
+
+_Mode:_ `slice` through Phase 3 — closes on a triage, captures and Errand starts running together in one clone.
+
+### `[x]` **2.1 A move checks what it was decided from — D1.1, D1.2, D1.5, D1.6, D1.10**
+
+- _Goal:_ A move lands only while its entry is as the mover saw it and may still leave, and an unrelated change to
+  either list never stops it.
+
+    - `[x]` **2.1.a Check both ends of a move**
+        - `moveDecision` in `route-move.ts` observes both lists, the primary record at either end and, for a personal
+          entry, the mover's queue. `prepareEntryMove` no longer guards the primary records. Starts and returns, which
+          carry no observations yet, add that guard themselves (`guardPrimaries`) until Phase 3.
+        - `leaveInFlight` and `readInFlight` in `in-flight-check.ts` hold the in-flight rule for every later command. A
+          marker that cannot be read is a warning beside the move.
+        - An added entry observes only the record that says whether its destination takes entries.
+
+    - `[x]` **2.1.b A late edit names the copy it replaces**
+        - `came-back.ts` decides whether an entry came back after it moved, and what may be done with it. The move, the
+          queue's offer and every later command that takes an entry share it. It reads only the latest receipt from that
+          list, because the next step can lie in another person's inbox.
+        - `arc route` takes `--home-version`. A copy that the caller may not replace is still joined by a new entry that
+          cites it, and needs no version.
+        - No listing marks an entry on a work item's list, so one that came back there moves as any other does.
+        - The author check found that a late edit could write over a copy that a partial Errand holds. `leaveInFlight`
+          now judges that copy too.
+
+    - `[x]` **2.1.c Labels, the opening sentence and the decision in the same move**
+        - `entry-options.ts` reads, checks, writes and compares the options, and `addEntryOptions` declares the flags for
+          any command that takes them.
+        - `list-readback.ts` checks each changed list before the write. `arc route` calls it, not `prepareEntryMove`, so
+          no start or abandon is stopped by it. Added text with lines outside its one entry is now refused.
+        - A repeat of a move within one list is left as `changed-entry`, since the entry there has a new version.
+
+- _Outcome:_ `came-back.ts`, `in-flight-check.ts`, `entry-options.ts` and `list-readback.ts` hold the rules that every
+  later command shares. `prepareEntryMove` no longer guards the primary records, so a write that carries no observations
+  has to call `guardPrimaries` itself.
+
+### `[x]` **2.2 An added entry gets a new ID, and old receipts go — D1.10, D3.5**
+
+- _Goal:_ An added entry can never pass for a copy of another, and the receipts a list keeps are bounded by recent moves
+  and open entries.
+
+    - `[x]` **2.2.a An added entry always gets a new ID**
+        - `readNewEntry` never uses the ID a text brings, even when it is drawn by chance. `entryForDestination` drops
+          the text's `Created`, `Captured by`, `Reviewed` and `Hold`, and dates the entry that day.
+        - An added entry reads and writes no receipt, so adding one works while the receipts cannot be read.
+        - Adding the text of an entry in conflict is no longer refused, since the new entry is another one.
+
+    - `[x]` **2.2.b Each move deletes the receipts nothing needs**
+        - `prepareReceiptRemovals` in `old-receipts.ts` is called once for a whole request, with all its writes. An inbox
+          that cannot be read whole counts as unread open work does: nothing is deleted.
+        - The deletions are not observed, because observing 500 took 16 s. The store always compares a deletion's
+          version, and `decisionWentStale` counts one that went stale.
+        - A start or an abandon that loses a race on a receipt is refused with nothing written, until Phase 3 lets it go
+          again.
+
+- _Outcome:_ The work a move adds grows with the receipts, the entries in both inboxes and the open work, and never with
+  finished units. The first move that finds 500 old receipts takes about 0.2 s longer, and one that finds 2,000 about
+  3 s.
+
+### `[x]` **2.3 Several moves in one request — D1.2, D1.6, D1.10**
+
+- _Goal:_ A triage's moves land in one write, and an entry that changed stays behind without stopping the rest.
+
+- _Outcome:_ `route-place.ts` tries the moves in the order given over a draft of each list (`list-draft.ts`). A move that
+  does not fit is left, and the rest are planned again without it. `routeEntry` is a set of one, and `prepareEntryMove`
+  serves starts, links, returns and added entries. An entry moves at most once in a request. `readCommandFile` is in
+  `handlers/command-file.ts` for every command that takes a file. A repeat beside another move of its entry is judged
+  by what that move leaves (`settleRepeat`), after the author check found one reported as done for a list just emptied.
+
+### `[x]` **2.4 Edit and split an entry where it is — D1.6, D1.10**
+
+- _Goal:_ A person's answer, a correction or the text of a duplicate lands by command, on the entry as it was when they
+  saw it.
+
+    - `[x]` **2.4.a Change an entry's labels**
+        - `edit.ts` decides an edit, and `in-place.ts` holds what an edit and a split both read, judge and write back.
+        - `named-lists.ts`, `entry-request.ts` and `entry-set-result.ts` hold what every command that takes several
+          entries shares. A set reads the receipts once, through the `ReceiptReader` that `findNamedEntry` takes.
+        - An edit that changes nothing is `unchanged` and counts as done. `Cites` cannot be cleared, since a command
+          writes it. A queued entry may be edited, because the queue names it by its ID alone.
+
+    - `[x]` **2.4.b Replace an entry's text, for a merge**
+        - `entry-body.ts` puts the new text under the heading and fields, or names the line that is no text.
+        - A `####` heading counts as text. A comment at the very end is refused, because the list keeps it outside the
+          entry.
+
+    - `[x]` **2.4.c Split an entry in one write**
+        - `split.ts` and `split-parts.ts`. A split needs at least two parts, and each also keeps `Routed from`. A label
+          that a part leaves out is gone.
+        - A queue shows the entry's old title until it is next set, because it keeps its own copy.
+        - After the author check, a new text, a split and a carry each leave an entry whose open comment hides others,
+          as a removal does (`leaveHiding`).
+
+### `[x]` **2.5 Remove an entry with a reason, and find it later — D1.6, D1.7, D1.10**
+
+- _Goal:_ Every removal by command, from any of the three kinds of list, has a reason that the entry's ID finds later.
+
+- _Amended in:_ 2.R (A1)
+
+    - `[x]` **2.5.a Remove with a kind and a reason**
+        - `remove.ts` removes entries from one list on the runner. A request whose kind, reason or `--kept` is malformed
+          refuses whole. An entry already gone is `entry-gone`, with exit code 1.
+        - `folded` without `--kept` is accepted, since the command cannot tell a fold into text from an option left out.
+        - An entry with a comment it never closes is left (`invalid-text`), and a partial Errand's close keeps one too:
+          removing it took the entries that the comment hid. `removePartialOrigin` now takes the Errand's name.
+        - After the author check, the entry that stays is read together with the one removed. Two reads could miss it
+          while it moved between lists.
+
+    - `[x]` **2.5.b Find past removals**
+        - `arc entry removals <id>...` or `--since <date>` runs on a new store read, `pastRemovals`, which searches commit
+          messages in one walk over the refs it covers. Another person's ref is never read. `{ lists: "inboxes", since }`
+          is the limited form for the triage and review reads. It allows one day of clock difference between clones.
+        - What could not be searched is a warning beside the results, and the exit code stays 0. That covers an ended
+          unit whose history is not in this clone, damaged history, and a removal that this build cannot read. Over a
+          planted 4,921 commits a search takes about 37 ms.
+
+    - `[x]` **2.5.c Retire `arc user inbox-remove`**
+        - The command, its handler, schema and help are gone, with `inboxRemoveByIdStep` and the ID form of
+          `removeInboxEntry`. The removal by title, for state kept in checkout files, stays.
+        - Two texts beyond the list named it: `drain-inbox.md`, which now also takes a queued capture off the queue first,
+          and the 0.1.0 notes in `changelog/versions.json`. `draft-design.md` names no removal command.
+
+### `[x]` **2.R A shared entry is not removed in favor of a personal one — D1.7**
+
+- _Goal:_ Someone who reads a shared list can always see the entry that covers a removed one (A1).
+
+- _Outcome:_ `judgeKept` leaves such an entry with `keptPrivate`, before it reads the personal one. The remedy prints the
+  move to the project inbox. The race test of two sessions that each keep the other's entry now uses two shared lists.
+
+## **Phase 3:** The queue and Errand starts
+
+_Purpose:_ Hold a queue set and every Errand command that touches an entry to the same rule, then give triage the one
+read it plans from. The Errand commands share the files that open, link, abandon and close an Errand, so they are
+changed together.
+
+_Exit criterion:_ In one clone, a triage, captures and Errand starts run at the same time under full protection, and
+every entry ends in exactly one place with its text whole. Every case in the design's race table passes, apart from the
+next offer that a close prints and the report of a fold or a merge that stops, which later phases build. The test of a
+refusal fails without the observation wherever the store alone would merge the older write.
+
+### `[x]` **3.1 A queue set refuses a changed queue and settles conflicts by name — D1.3, D1.10**
+
+- _Goal:_ A person's queue is replaced only by someone who saw it as it is, conflicts included.
+
+    - `[x]` **3.1.a Refuse a queue that changed, at the moment of the write**
+        - `replaceQueue` in `queue-set.ts` runs on the runner. Any entry that cannot join gives one refusal,
+          `entries-refused`, with each entry's own code and remedy in `left`.
+        - A member listed under another inbox than the queue has counts as joining. One already there keeps its title and
+          needs no version.
+
+    - `[x]` **3.1.b Show conflicts and settle them by name**
+        - `readQueueConflicts` in `queue-conflicts.ts` lists them, and a start can filter that list by entry. One that
+          cannot be read stops a set even when it is named.
+        - A conflict about a queue that has no record shows only once a set creates the queue. No command removes that
+          record.
+
+    - `[x]` **3.1.c Repair a damaged queue**
+        - The listing's refusal carries the conflicts, and its remedy says to name them.
+        - After the author check, a queue whose comment is never closed counts as damaged, and the repair closes the
+          comment.
+
+### `[x]` **3.2 A full start is held to the entry it was given — D1.1, D1.4, D1.5, D1.10**
+
+- _Goal:_ A start takes the entry that the person or the queue's offer was looking at, or says what changed.
+
+    - `[x]` **3.2.a Plan the entry's part again when a start goes again**
+        - `errand-start-entry.ts` checks the entry and plans its writes, and `writeTransform` in `store-runtime.ts` runs
+          that plan again inside the claim. An ID drawn before the claim goes into every attempt.
+        - A conflict that cannot be read, and so may be about another entry, stays open. A start of a member that is in
+          conflict but no longer in the queue leaves its conflict too.
+        - A landed start warns about a list that is nearly full, which 5.2.b asks for.
+        - After the author check, a start repeated by name alone only resumes, and one that names a version is judged
+          again when another session's Errand of that name got there first (`judgeEntryAgain`).
+
+    - `[x]` **3.2.b Hand on the offer's version, and work the offer out again**
+        - `ErrandOfferSchema` in `offer-reference.ts` is the one shape of an offer. The version is left out for state kept
+          in checkout files.
+        - `readErrandStartRecords` works the offer out from the same readings that the attempt observes.
+        - `run-errand.md` still passes only the offer's key, until 5.5.
+
+    - `[x]` **3.2.c Say why a start was refused, in the command's result**
+        - `errandEntryRefusalFields` in `result-common.ts` makes the fields for any Errand command. A link already returns
+          them, so its refusals are no longer errors.
+        - Refusals about the checkout or the Errand's name keep the shape they had.
+
+### `[x]` **3.3 A partial start checks before it takes the checkout — D1.4, D1.10**
+
+- _Goal:_ Under partial protection a start that has to refuse does so before it takes the checkout, and an Errand that
+  has opened stays open.
+
+- _Outcome:_ `preparePartialErrandStart` judges the entry with a full start's own rules. `dropPartialErrandQueueMember`
+  in `errand-queue-drop.ts` runs on the runner. When the queue cannot be written, the start still succeeds, and its text
+  names the entry to take off.
+
+### `[x]` **3.4 Link, abandon and close follow the same rule — D1.1, D1.3, D1.5, D1.10**
+
+- _Goal:_ Linking, abandoning and closing an Errand each check what they read, and none loses an entry or a late edit.
+
+    - `[x]` **3.4.a Link an entry to an open Errand**
+        - `errand-link-entry.ts` admits the entry, and shares `planErrandCapture` with a start. The planner gets the
+          Errand's record from the transition that writes it.
+        - A repeated link of an entry that the Errand already holds still counts as done, unless it names a version. A
+          damaged queue refuses a link, because the link takes the entry off it.
+        - After the author check, a versioned link is judged again when another session linked first, and every start,
+          link and return reads both of its lists back before it lands (`readBackMove`).
+
+    - `[x]` **3.4.b Return the entries of an abandoned Errand**
+        - `prepareErrandReturn` runs before the checkout is freed, and again inside the write that ends the Errand. An
+          entry with no `Created` gets none.
+        - Both cases of inbound entry `d12a933d` are tested, with real pulls between two clones.
+
+    - `[x]` **3.4.c Close a partial Errand**
+        - `removePartialOrigin` already observed its inbox. Tests now hold that, and a refusal gives its code.
+
+### `[x]` **3.5 What a failed start undoes, keeps and says — D1.4, D1.10**
+
+- _Goal:_ After a failed start a person knows where the entry is and what to do next, and doing it works.
+
+- _Outcome:_ `open-rollback.ts` undoes the claim and `open-recovery-report.ts` words the result. The entry's place is in
+  the result as `entryRecovery`. After a spawned checkout is left behind, the retry it names carries `--isolate`, without
+  which the same Errand does not open again.
+
+### `[x]` **3.6 The triage read — D1.8**
+
+- _Goal:_ A triage plans from one read that says what it needs about each entry, the queue and the units that entries
+  name.
+
+    - `[x]` **3.6.a Entries, the queue and past removals**
+        - `readInboxTriage` in `triage.ts` makes the read, and `divideInbox` in `set-apart.ts` says why an entry of any
+          inbox is set apart. An entry carries every reason that applies.
+        - A damaged queue stops no triage: it comes back refused, and no entry is then called queued. A home whose record
+          cannot be read keeps its entry apart as `unknown`, where the plain listing refuses.
+
+    - `[x]` **3.6.b The units that entries name**
+        - `readNamedUnits` in `named-units.ts` covers every well-formed entry, queued and set-apart ones too. A cohort
+          and a partial Errand have no owner on record, so theirs is `null`.
+
+### `[x]` **3.7 A triage while captures and starts run** — validate exit criterion at segment scope
+
+- _Goal:_ Triage, capture and starting work can go on at the same time in one clone, shown by one run of all three.
+
+- _Outcome:_ The exit criterion holds.
+    - `store-inbox-concurrent-triage.e2e.test.ts` starts nine built CLI commands together in one clone. It ran five
+      times in a row, and each run had a command go again.
+    - Each refusal in the race table fails its test once the observation is taken out, wherever the store alone would
+      merge the older write. The other cases are judged before the write, or the store refuses them by itself.
+    - Following each remedy to its end found three that did not work. All three are fixed.
+    - A started entry that could not be taken off the queue comes off through a queue set. With another conflict open,
+      that set refuses until the conflict is named, as the design has it, and naming it settles it.
+
+## **Phase 4:** What a place means, and choosing from it
+
+_Purpose:_ Make an entry's place, labels and waits say what has been decided about it, and let a person pick work from a
+short view of the project inbox.
+
+_Mode:_ `slice` through Phase 5 — closes on one entry carried from capture through triage, choosing, a start and a
+review.
+
+### `[x]` **4.1 Waits, and what is ready — D2.4**
+
+- _Goal:_ "Can this start?" has the same answer wherever an entry is shown, offered or reviewed.
+
+- _Outcome:_ `readReadiness` and `readWait` in `readiness.ts` give the answer. `shareEntryReadings` in
+  `entry-readings.ts` holds what they read, once for each caller, and takes an Errand to treat as ended. `ready` with a
+  wait means that its wait looks over. A date no calendar has is unknown. The warning also covers a past date, an entry
+  not found and text that cannot be checked. A wait set by saving the projected file is not warned about.
+
+### `[x]` **4.2 The opening sentence, kinds and areas — D2.3**
+
+- _Goal:_ An entry in the project inbox says in its first sentence what goes wrong and for whom, and its labels put it
+  with related work.
+
+    - `[x]` **4.2.a Read the opening sentence**
+        - `openingSentence` in `opening.ts`. A sentence ends at `.`, `!` or `?` before a space, unless the next word starts
+          in lower case. No command calls it before the project inbox view does.
+
+    - `[x]` **4.2.b The project's list of areas**
+        - `schema.ts` has a `text-list` policy, and `unlistedAreaWarnings` in `area-warnings.ts` compares names
+          exactly. A project with no list gets no warning, nor does `arc save` give one. The list goes on one line.
+
+    - `[x]` **4.2.c The template for a project inbox entry**
+        - `entryTemplate` in `route-template.ts`. The personal lists keep the three fields, and their templates do not offer
+          them.
+
+### `[x]` **4.3 The project inbox view — D2.5**
+
+- _Goal:_ A person sees from one screen what is ready, what waits and why, what needs a decision and what cannot start.
+
+    - `[x]` **4.3.a A status for each entry**
+        - `readProjectInbox` in `project-inbox.ts`. `isDueForReview` and `entryAgeDays` in `pending.ts` count from `Reviewed`,
+          else from `Created`. `due` goes by the dates alone, so an entry set apart can be due.
+        - `entry-readings.ts` is now the one reader of open work, for waits, the offer, the triage and the view.
+
+    - `[x]` **4.3.b The printed view**
+        - `inbox-project-text.ts` prints it. A due entry is in full once, under its status, and has one line under "Due
+          for review", so that many due together do not double the view. An area or kind must match exactly.
+
+    - `[x]` **4.3.c Keep it within a second**
+        - The view adds the marker and the configuration file to what the listing read, and open work when an entry waits.
+          In this repository, `arc inbox project` took a median of 0.5 s with 181 entries, over 16 runs.
+
+### `[x]` **4.4 The queue offers only what is ready — D1.10, D2.7**
+
+- _Goal:_ The queue never offers work that cannot start, says why it passed something over, and offers at once what a
+  close has just unblocked.
+
+    - `[x]` **4.4.a Pass over what is not ready**
+        - `inspectMember` in `offer.ts` finds each entry's home among open work, through `shareEntryReadings`.
+
+    - `[x]` **4.4.b Treat the closing Errand as ended**
+        - `close-offer.ts` serves both closes. The result lists finished entries under `finished`, and the close writes
+          no queue.
+        - A partial close settles its entry before it frees the checkout. If freeing it fails, the retry finds the entry
+          already gone and reports it as absent, not as finished.
+
+    - `[x]` **4.4.c Say "queued"**
+        - The term stays in checkout files, in the code that serves them and in result field names.
+
+### `[x]` **4.5 Hold is retired, and the picker lists what waits — D2.1, D2.6**
+
+- _Goal:_ No entry stays out of sight in a personal inbox because someone once said "not now".
+
+    - `[x]` **4.5.a `Hold` no longer hides an entry or reminds about it**
+        - A stored inbox counts a held entry like any other. State kept in checkout files keeps its behavior.
+
+    - `[x]` **4.5.b The picker lists every personal Errand entry**
+        - The pick carries the version it showed to the launch: the agenda takes `--expected-version` with a named entry.
+        - An entry edited after it moved is left out while its new home is open. Where session start has not already
+          found those entries, the picker reads the routing receipts itself, and only when someone opens it.
+
+- _Outcome:_ The notice about a queue change that a pull set aside names the IDs a queue set needs, and following it
+  settles the conflict.
+
+### `[x]` **4.6 The short-list workflow — D2.6**
+
+- _Goal:_ A person picks a session's Errands from five to ten candidates that have just been checked against the code.
+
+    - `[x]` **4.6.a Write `choose-errands.md`**
+        - It stops once, before any write, for the picks and for any removal it recommends.
+
+    - `[x]` **4.6.b Reach it from the Errand picker**
+        - The choice compiles `arc agenda session-init --errand --project-inbox`, whose last step opens the workflow. It
+          carries `isolate`, so a pick started from there still gets its own checkout.
+
+## **Phase 5:** Triage and review
+
+_Purpose:_ Rewrite housekeeping around the decisions that need a person, and add the review that keeps the project inbox
+from filling with entries nobody has decided about. Shipped text is edited in the package and synced to `.arc/`.
+
+_Exit criterion:_ In both protection modes, one entry goes from capture through triage, the queue, a start, an abandon
+and a review, and still has its first `Created`, its `Captured by`, and in `Reviewed` the date of the last answer. A
+triage of a mixed batch moves only what the design lets go ahead and stops once for the rest.
+
+### `[x]` **5.1 The review read — D3.2, D3.3**
+
+- _Goal:_ Housekeeping gets every project entry nobody has answered about for the review period, in the order to take
+  them, and none whose answer could not be carried out.
+
+    - `readProjectReview` in `project-review.ts` shares the view's judgment, the offer's `inspectMember` and the triage's
+      search for removals. No record is read twice.
+    - An entry without a date comes first of all, because time would never move it up. A damaged queue stops no review:
+      every entry stays, with a warning.
+    - The result also gives each entry's place in the order, `not-due` included, and the list's size beside its cap.
+
+### `[x]` **5.2 The reports and the size warning — D3.3, D3.4**
+
+- _Goal:_ Housekeeping can say how the pool is moving, and a list says that it is filling up before a write is refused.
+
+    - `[x]` **5.2.a Four reports with the review**
+        - `readReviewReports` in `review-reports.ts` uses the review's own readings, a new store read, `pastVersion`,
+          and a form of `pastRemovals` that covers the project inbox and open units' lists. One that cannot be made is
+          `null`, with a warning.
+        - An entry that moved elsewhere counts as having left. A parked unit, and one being planned, count as started.
+        - The dates are those of the clones that saved, so a wrong clock shifts what counts as 30 days ago.
+
+    - `[x]` **5.2.b A list nearing its cap says so**
+        - `fillingListWarnings` in `lib/store/filling-lists.ts` reads the sizes from the write's own result, so it adds
+          no read. Every command that writes a list passes it that result, a start, an abandon and a partial close
+          included.
+
+### `[x]` **5.3 Housekeeping asks only for decisions — D2.8, D3.2**
+
+- _Goal:_ A person is asked once in a triage, only about what needs a person, and everything else is carried out and
+  reported.
+
+    - `[x]` **5.3.a Plan a triage from the one read**
+        - A queue that cannot be read hides which entries are queued, so its repair comes before any move.
+
+    - `[x]` **5.3.b Ask once, then carry it out**
+        - A late edit that only adds text is carried without asking. The design names a stop only for one that could drop
+          work already routed.
+        - A fold is always in the ask, a note that adds one line included.
+        - After the author check, entries that need the person are set apart before the automatic moves, not after
+          them.
+
+    - `[x]` **5.3.c Review the project inbox, ten at a time**
+        - The four reports come from the review read itself.
+
+    - `[x]` **5.3.d Say so in the `arc-housekeep` skill**
+        - The skill names both steps and leaves the rest to the workflow.
+
+- _Outcome:_ `inbox-workflow-requests.e2e.test.ts` takes the commands and requests from the workflow's text and runs them
+  against a real store, so a change to either that breaks the other fails there.
+
+### `[x]` **5.4 Routing and planning move an entry before taking its text — D2.8**
+
+- _Goal:_ Nobody can start an entry as an Errand while a plan is taking in its text.
+
+    - `[x]` **5.4.a The routing method**
+        - Removing, changing `_Shapes:_` and splitting each name their command and who may run it. A fold gives its order
+          once, and both drain doors use the triage's stops.
+
+    - `[x]` **5.4.b Planning and activation**
+        - The `generate-tasks` template points to the steps in `create-spec.md`. A capture whose home is undecided again
+          at verification keeps its place and loses its `WU_Target`.
+
+    - `[x]` **5.4.c An Errand or a design unit**
+        - The agent settles four clear answers that match how the entry was filed.
+
+### `[x]` **5.5 The Errand workflow checks an entry before it opens — D1.4, D2.7**
+
+- _Goal:_ No Errand opens on work that is already done, and a session whose start was refused knows its next step.
+
+- _Outcome:_ `run-errand.md` had to stay within the size one read returns, so text in it that repeated or explained other
+  rules went. The Errand a session has already agreed to run next is checked against the code too.
+
+### `[x]` **5.6 Work counts, and the build before this one**
+
+- _Goal:_ The new reads cost nothing that grows with finished work, and a checkout still on the older build keeps
+  working beside this one.
+
+    - `[x]` **5.6.a Count the work of the new reads**
+        - Each of the four does the same work at both sizes, and no recorded row changed. The small project has one
+          finished unit, since a store with none reads one directory fewer.
+        - The test also counts the objects read from Git, which `batch-read.ts` now reports to a listener.
+
+    - `[x]` **5.6.b Run the build before this one against these lists**
+        - Run from the merge base, `c8cdf18f03`, against one store that both builds wrote. It listed, moved and started
+          entries, and its Errands and ours opened each other's.
+        - The five fields: kept as ordinary lines, and `Created` was reset on a move.
+        - A late edit: its text, labels and `Reviewed` replaced the current ones. `Created` kept the current date, which
+          is better than the design's table says.
+        - Removals: it ignored the recorded reason, and its own removal recorded none.
+        - Receipts: it worked with none, and it read those it met.
+
+### `[x]` **5.7 One entry from capture to review** — validate exit criterion at segment scope
+
+- _Goal:_ The whole path works as a person meets it, in both protection modes.
+
+- _Outcome:_ Every scenario holds in both protection modes. The tests take their commands from the workflows' text, so they
+  also hold the text to what the commands do. Two triages and reviews were then walked through by hand, for one person and
+  for three. They found no fault in the commands and two gaps in the text, both closed: how to record a decision about an
+  entry that stays, and how an entry on a backlog unit's list counts as filed.
+
+## **Phase 6:** Shipped text, records and this repository's inbox
+
+_Purpose:_ Bring every remaining text that teaches the old rules into line, record the decisions, and put this
+repository's own entries in the shipped form.
+
+_Mode:_ `replication` — closes on the listed texts, records and entries all changed and checked as one batch.
+
+_Exit criterion:_ A search of the shipped text finds no use of the terms the design retires, every row of the design's
+table of changed text is done, and every entry in this repository's project inbox reads with its opening sentence, kind,
+area and any wait.
+
+### `[x]` **6.1 The strategies, rules and settings that still teach the old places — D2.1**
+
+- _Goal:_ A reader of any shipped text learns the same five places, each defined once.
+
+    - `[x]` **6.1.a Define the places once**
+        - `strategy-session-operations.md` § INBOX.USER holds the table of places, the terms and the labels.
+
+    - `[x]` **6.1.b The project inbox serves every mode except `external`**
+        - After a change to `external`, entries already there stay usable until they are started, moved or declined.
+
+    - `[x]` **6.1.c The capture skill, the reference and the settings**
+        - Both quick references now say that a close gives the same versioned offer as `arc errand next`. The re-triage
+          setting's comment says that its age counts from the last answer.
+
+### `[x]` **6.2 The decision record and its two pointers**
+
+- _Goal:_ A later reader finds in one record what each place means, how entries leave it, and why.
+
+- _Outcome:_ `adr-053-let-an-entrys-place-say-what-was-decided.md`, written `Proposed`, records the eleven decisions the
+  design assigns to it, with the alternatives set aside. It is accepted in the change that merges this work. ADR-037 and
+  ADR-042 each gain a dated amendment naming the clauses it replaces.
+
+### `[x]` **6.3 The storage-coupling register**
+
+- _Goal:_ Later storage work can see each stored shape this change added.
+
+- _Outcome:_ The register gains three rows, for the entry fields, the removals trailer and the receipts, and its open row
+  on moving an entry from an inbox to a design unit's list is closed. All four say that they hold from this unit's merge.
+
+### `[x]` **6.4 This repository's areas and entries — D2.3, D3.6**
+
+- _Goal:_ This repository's own pool works with the shipped view, review and queue.
+
+    - `[x]` **6.4.a Set this repository's areas**
+        - `inbox.areas` holds the nine. The header of `INBOX.PROJECT.md` changes in the same save as its entries.
+
+    - `[x]` **6.4.b Bring every entry to the shipped form, in one save**
+        - All 178 entries now open with a sentence the Owner read first, and 107 carry the earlier date they had kept.
+        - An entry added on an older build before this lands arrives without a sentence. Those get theirs with 6.4.c.
+
+    - `[x]` **6.4.c Hand over to the shipped rules**
+        - The working-memory entry `a84df9d5` is deleted. The maintainers' shared rules hold its text until every
+          checkout has this unit.
+        - Two project inbox entries are queued, each waiting for its date: `8708da93` checks that reviews keep up,
+          from 2027-04-30, and `fe214eaf` checks a triage beside Errand starts and closes, from 2027-01-15.
+        - Done before the reviews rather than just before the merge, since two success criteria rest on it.
+
+### `[x]` **6.5 No old term is left** — validate exit criterion at segment scope
+
+- _Goal:_ Nothing ARC ships still teaches the rules this replaces.
+
+- _Outcome:_ Every row of the design's table is in the text it names. The hits left are the marks of an inbox kept in
+  checkout files, the one question housekeeping asks about entries that still carry `Hold`, the routing method's own
+  `hold`, and the changelog. Four comments that called a queued entry "execute-bound" now say queued.
+
+## **Phase 7:** Verification
+
+### `[x]` **7.1 Complete verification** — load and follow `verify-design-unit.md`
+
+- _Quality gates:_ `arc check gate merge` passed at `0b449d92ab`, the merge with `main`. On the same tree, 72 store
+  suites and the inbox and read-count end-to-end files passed. The Windows and macOS run of the build phases,
+  `52632680816`, passed at `0a2fa30c48`. One store test later timed out on Windows and has a longer limit since
+  `5adc9377e9`, which has not run there. The whole integration, store and end-to-end tiers run on the pull request.
+
+- _Success criteria:_ 17 criteria: all met, three with a deviation (1, 8 and 9). The author walked them again at
+  `0b449d92ab`. An independent evaluator read them at `5a38fec9e8` and the heads before it, and raised no finding that
+  leaves one unmet.
+
+---
+
+## Success Criteria
+
+- `[x]` Every case in the design's race table has a passing test. Where the store alone would merge the older write, the
+  test of a refusal fails without the observation. A command that goes again is shown to have read its lists again, with
+  nothing merged by the store.
+
+- `[x]` In one clone under full protection, a triage, captures and Errand starts run together, and every entry ends in
+  exactly one place with its text whole.
+
+- `[x]` A triage of a mixed batch moves only what the design lets go ahead, and stops once for everything else.
+
+- `[x]` `arc inbox project` shows this repository's pool by area and kind with each entry's status, and a person can
+  pick a session's Errands from it or from a short list without opening an entry.
+
+- `[x]` An entry captured, triaged, queued, started, abandoned and kept at a review still has its first `Created`, its
+  `Captured by`, and in `Reviewed` the date of that last answer, in both protection modes.
+
+- `[x]` A wait on a design unit, a cohort, an Errand, an entry and a date each has the right status before and after it
+  ends. A wait on a partial Errand has it in that Errand's own clone.
+
+- `[x]` A removal from a personal inbox, the project inbox and a design unit's list is each found by the entry's ID,
+  with its reason.
+
+- `[x]` `arc inbox project` stays within 1 s in this repository. No command that `store-cli-counts.e2e.test.ts` covers
+  gains work that grows with finished units, and the view, an offer and a move that need the open-work read do none.
+
+- `[x]` After a move, the inbox groups it wrote to hold no receipt over 30 days old whose entry is closed, and still
+  hold every receipt of an open entry.
+
+- `[x]` No shipped text or prompt teaches the `Hold` flag, retaining an entry in the personal inbox or
+  `arc user inbox-remove`, ties the project inbox to `arc-in-git`, or bars adding a decided entry to it. "Execute-bound"
+  appears only for state kept in checkout files.
+
+- `[x]` The working-memory entry `a84df9d5` is deleted, and the storage-coupling register has the design's rows.
+
+- `[x]` Every entry in this repository's project inbox has an opening sentence, and labels and waits that the shipped
+  reader reads. Each that kept an earlier date has it in `Created`.
+
+- `[x]` The build before this one lists, moves and starts entries from lists this one wrote.
+
+- `[x]` The two outcomes that show only in use are each an entry in the project inbox that waits for a date and is in
+  the maintainer's queue.
+
+- `[x]` All quality gates pass (tests, linting, type checking)
+
+- `[x]` Ready for integration
+
+- `[x]` No removal from a list that others read names a personal entry as the one that stays.
