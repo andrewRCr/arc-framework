@@ -815,7 +815,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendments A15 to A17
 
-    - `[ ]` **5.R8.a Edit the list and move the writers' limit**
+    - `[x]` **5.R8.a Edit the list and move the writers' limit**
         - The eight no-pass entries whose cases passed in both 5.6 dispatches leave `portability-known-failures.json`,
           and the two `store-ref-processes` one-surface entries' `text` shortens to `expected [ { status: 'refused',
           …(1) }`, which both runs' errors contain.
