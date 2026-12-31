@@ -230,3 +230,38 @@ last pass's major findings came from a rule added between passes and from the re
 none in the one-clone rule, the path list, the rule on required checks, the counts or the cost. Accepted with the stop:
 whatever a further complete pass would find, and that the sentences added at the last check, on the draft lock and the
 host's review verdict, were read by no independent reviewer. The specification's review reads the design again.
+
+## The specification's review, while it runs
+
+Kept only until the review ends, then cut to the decisions it settled.
+
+**Pass 1 of 2** read the whole specification and found it not ready for task generation. It returned 17 findings: graded
+4 critical, 12 major and 1 minor by its reviewer, and 1 critical, 11 major and 5 minor once each was checked against
+source. Prompt `ece4d148ce17…`, report `b820ba675981…`, both in the unit's scratch folder under `adversarial-review/`.
+Approved: 16 fixed, 1 declined. All fixes are local corrections but F5's, which is new design.
+
+- F1, fixed (D2): the path matcher escapes `?` too.
+- F2, fixed (D8, D9): every read of changed paths or sizes passes `--ignore-submodules=none`.
+- F3, declined: two encodings of one accented pattern share a terms digest. The loss is one ask that does not come, and
+  the merge still checks paths against the list in force.
+- F4, fixed (D4, D6): one ask gives one word. A repeated `give` returns the word it wrote, or writes nothing at another
+  head.
+- F5, fixed (D7, D4, D13): what a stop does to a word. A result whose next action is `stop` or `request-approval` ends
+  it, whichever command gave the result; a wait or a retry leaves it; a refusal that is one of D8's failures always
+  asks; and what the command stops on first is answered first.
+- F6, fixed (§ Cross-cutting Considerations): the same rules hold whichever of this unit and `host-policy-evidence`
+  lands first.
+- F7, fixed (D4, D7, D11): the log is compared up to the act entry only, and the seconds after it are a stated limit.
+- F8, fixed (D4, D5, D13): a log takes its first entry only while the base branch's copy has the step on.
+- F9, fixed (D7): a result given before the word is found leaves out the count of repeated approvals.
+- F10, fixed (D12): the queue step moves here only by amending the specification with its full rules.
+- F11, fixed (D4): the two ways a chosen further pass is stored before the word, and what happens where it cannot be.
+- F12, fixed (D10): the close entry's pull-request number comes from the request the close confirmed.
+- F13, fixed (Cost, Rollout, criterion 10): the archive growth is an exception to the project's cost rule, and the cost
+  test names three known reads until they are repaired.
+- F14, fixed (criterion 5): the replay's table says which answers gave the word.
+- F15, fixed (D8, D10, D12, criterion 2): no separate Grant condition; nine conditions remain.
+- F16, fixed (D14): ADR-051 is annotated with what the new record replaces, and not superseded.
+- F17, fixed (D5): the figure for how many endings fit is cut.
+
+**Fix check, round 1,** approved with the fixes: running.
