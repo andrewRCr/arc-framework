@@ -885,7 +885,7 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
         - Two leads go to other work: how repairs to plans are made, and the stops for review findings, which seldom
           change what happens.
 
-    - `[ ]` **5.7.c Bring the coverage map up to date**
+    - `[x]` **5.7.c Bring the coverage map up to date**
         - No row changed state. This change's runs all used the full text, and only a run without a passage can move one.
           The map still matches the shipped files.
 
