@@ -682,8 +682,9 @@ the third. A run over this repository's own order then leaves nothing in it that
           ADR-059.
 
     - `[ ]` **6.3.c The storage-coupling register**
-        - `cohort-state-storage.md` gains the five rows that the spec names. The older row about these two documents
-          still expects a role gate or a check at the store. It is rewritten to say what was built.
+        - `cohort-state-storage.md` holds the five rows. The two about older builds tell apart builds with and without
+          `1447410618`, which decides whether such a build refreshes a checkout's other files or fails there.
+        - The older row says that neither document has a role gate or a check at the store.
 
 ### `[ ]` **6.4 This repository's order — D7.4**
 
