@@ -96,7 +96,8 @@ export interface ForwardReceiptLedger {
 
 /** Receipt persistence boundary for advisory local review. */
 export interface ForwardReviewReceiptStore {
-  readReceipts(targetId: string): Promise<ForwardReceiptLedger>;
+  /** read one target's receipts, or every recorded one when no target is named */
+  readReceipts(targetId?: string): Promise<ForwardReceiptLedger>;
   appendReceipt(
     receipt: ReviewReceiptV2,
     expectedLedgerVersion: number,

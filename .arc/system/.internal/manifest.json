@@ -386,7 +386,7 @@
     },
     "system/methods/code-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "53da16b1e9b81b9a33e171b1da17c141d3785234fb1753f043096d1b45a069d5"
+      "pristine_hash": "df2f16359d125f9ce6682fdfc85a866c9f9bcef168a23f2a444ba831872b408b"
     },
     "system/methods/commit-footer.md": {
       "classification": "Configurable",

@@ -123,8 +123,8 @@ export function suppliedValues(d: LandingDriver, script: ReadScript) {
         const outcome = script.local[prepared] ?? "clean";
         prepared += 1;
         reads.push({ operationId: payload.operationId, outcome });
-        supplied[path] = outcome === "clean" ? cleanResult(payload, `read-${String(prepared)}`)
-          : findingsResult(payload, `read-${String(prepared)}`, script.path, script.severity);
+        const runId = `read-${payload.operationId}`;
+        supplied[path] = outcome === "clean" ? cleanResult(payload, runId) : findingsResult(payload, runId, script.path, script.severity);
       } else if (path === "criteria.record") supplied[path] = cleanCriteriaValues();
       else if (path === "criteria.findings") supplied[path] = [];
       else if (/^(?:launch\.)?localCodeReaderUnavailable$/u.test(path)) supplied[path] = script.localCodeReaderUnavailable;
