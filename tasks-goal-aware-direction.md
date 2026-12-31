@@ -483,14 +483,11 @@ changes hold, the delivered entry is gone with its reason recorded, and the land
 
 - _Goal:_ An entry goes on naming the same unit after the unit is renamed.
 
-    - Build `test-first` (one behavior at a time):
-        - each entry that lists the old name exactly takes the new one, and the rest of its line stays
-        - when the old name meant another unit (`readRenameResolution`), an open one or one that shipped later, nothing
-          changes and `advisories` says so
-        - a resumed rename asks that again and finishes the change, also when an older unit of that name has shipped and
-          the renamed one is open
-        - the five states of 4.7.b each leave the rename standing
-        - it makes the same number of this design's own reads with 10 and with 1,000 shipped units
+    - `followRename` puts the new name in with `replaceName`, which the repair of `arc direction check` uses too.
+    - What the old name meant is settled as the rename is prepared (`PreparedStoreRename.resolution`). Asking again
+      after the write can give another answer where a unit in another clone once had that name. A resumed rename does
+      ask again.
+    - Two shipped units with one name count as doubt, whichever of them is renamed.
 
 ### `[ ]` **4.9 A split adds the units its work went to — D6.1, D6.4, D6.5**
 
