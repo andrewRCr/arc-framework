@@ -953,9 +953,11 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 - **Additional Context:** `notes-test-suite-contention-hardening.md` § Amendments A18 and A19
 
-    - `time-limits:derive --lists` takes `--write`'s run options, reads and computes through `computeDerivation` as
-      `--write` does, and prints the same lists without `applyPrepared`'s writes; the script's tests cover a run that
-      would write, an unchanged one and a stopped one, each leaving every file as it was.
+    - `time-limits:derive --lists` takes `--write`'s run options apart from `--first`, reads and computes through
+      `computeDerivation` as `--write` does (`deriveLists` in `derive.ts`), and prints the same lists and the runs read,
+      without `applyPrepared`'s writes or its clean-checkout check; stderr gives the count of files a write would
+      change. The tests hold a run that would write, an unchanged one and a stopped one to `--write`'s lists, each
+      leaving every file as it was.
 
 ### `[x]` **6.6 Read a dispatch's near-limit list and the script's lists** — validate exit criterion at segment scope
 
