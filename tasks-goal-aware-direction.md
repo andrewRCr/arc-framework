@@ -638,23 +638,14 @@ own order in one of them.
   under the person who made it.
 
     - `[ ]` **5.6.a What one version changed**
-        - Build `test-first` (one behavior at a time):
-            - an item added, removed, moved, or changed in its text or one field, with the text before and after
-            - what moved is decided by the longest runs of 1.4.a. When several are equally long, an item counts as moved
-              unless all of them hold it, so two swapped neighbors both show
-            - a removal by command shows its kind and reason
-            - the same text coming back later is a change of its own
+        - `compareDirections` in `changes.ts` works from two texts alone. A change in form only, such as a comment on a
+          field's line, shows the item's whole text before and after.
+        - A version that can't be read as a direction document is listed as one, and the next is compared with the last
+          that can.
 
     - `[ ]` **5.6.b What a sync settled**
-        - A version made from two copies is compared with what the merge gives for them and the version they parted
-          from, or an empty document when there is none. The published copy, which is the version's second parent, is
-          the current one, as it was in the sync (`prepareSyncMerge`, `reconcileSyncRecords`).
-        - Build `test-first` (one behavior at a time):
-            - a sync that only joins two copies reports nothing, also when each copy began the document on its own
-            - one that leaves a conflict open reports nothing, and a later settlement that changes the text is reported
-              once, under the person who made it
-            - one that settled a conflict reports that alone
-            - a save from a stale file reports what it brought, against the version it was written over
+        - `traceDirection` in `history.ts` works out what the merge gives for a sync's two copies, by today's merge
+          rules. A later change to those rules would show in older syncs as a change of their own.
 
     - `[ ]` **5.6.c The command**
         - `arc direction history` covers the document, or one item by ID, newest first, with `--personal` and `--json`.
