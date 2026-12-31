@@ -118,7 +118,7 @@ random-merge test passes, and every other entry list merges byte for byte as it 
     - _Outcome:_ A million merges broke no promise: 599,787 with the right base, 249,756 with an older one and 150,457
       with none. In 109,100 of them both copies had changed a text that holds a comment over several lines.
 
-### `[ ]` **1.R Keep both moves beside an entry that one copy removed and the other edited — D2.2**
+### `[x]` **1.R Keep both moves beside an entry that one copy removed and the other edited — D2.2**
 
 - _Goal:_ Two moves, one in each copy, both hold when the only unmoved item between them is one that one copy removed
   and the other's edit kept. This carries A1 into the merge that 1.4 built.
