@@ -452,6 +452,7 @@ Supplemental context the retired draft carried; the spec holds every binding dec
 - _Approach:_ correct the hang paragraph with the middle destination, drop "not yet confirmed", and read the success
   signal against a nightly that will count timeouts. A listed case that times out in the run meant to prove its fix is
   rerun with its limit raised tenfold on a throwaway branch, so it reaches this unit only with its platform fix proven.
+
 #### `2697995b` Leave a limit a test checks unlifted in the lifted-limit run
 
 - _Folded:_ own-work coverage: § Hosted time limits § Decided, every declared limit takes a class, except a limit a test
@@ -465,6 +466,7 @@ Supplemental context the retired draft carried; the spec holds every binding dec
 - _Approach:_ the lifted-limit run leaves alone a limit a test sets as the behavior it checks, as
   `anchored-sequence.e2e` does. `ci-cross-platform-hardening`'s spec carries the same exception for its own raised-limit
   run.
+
 #### `2b7f645d` Give four evidence-probe Git calls a limit the portability check can name
 
 - _Folded:_ § Hosted time limits § Decided, every declared limit takes a class: the four probe calls take a named class,
