@@ -38,15 +38,19 @@ def usage(**used):
     return dict.fromkeys(KINDS, 0) | used
 
 
+def used(**roles):
+    """name each role's tokens as the table's columns do"""
+    return {f"{role}_{kind}": tokens for role, kinds in roles.items() for kind, tokens in kinds.items()}
+
+
 def trial(repeat=1, checks=None, **changes):
     """give the table's row for a trial, with the cells that a figure can depend on"""
     row = dict(set="first", run="first:shelf/red", scenario="shelf", case="red", version="arc", repeat=repeat,
                agent_model="large", agent_level="medium", judge_model="small", coding_tool_version="2.1",
-               runner_version="0.1", agent_cache_read=90, agent_output=10, judge_output=5, agent_tokens=100, tokens=105,
-               seconds=61.2, stops=2, tool_calls=4, verdict="valid",
+               runner_version="0.1", agent_tokens=100, tokens=105, seconds=61.2, stops=2, tool_calls=4, verdict="valid",
                checks=json.dumps({"score": 3} if checks is None else checks))
-    used = {f"{role}_{kind}": 0 for role in MODELS for kind in KINDS}
-    return dict.fromkeys(publish._COLUMNS["trials"], "") | used | row | changes
+    tokens = used(**dict.fromkeys(MODELS, usage())) | used(agent=dict(cache_read=90, output=10), judge=dict(output=5))
+    return dict.fromkeys(publish._COLUMNS["trials"], "") | tokens | row | changes
 
 
 def run(name="first:shelf/red", **changes):
@@ -103,9 +107,9 @@ class CollectTests(Fixture):
             set="first", run="first:shelf/red", scenario="shelf", case="red", version="arc", repeat="1",
             arc_commit="a" * 40, scenario_commit="c" * 40, agent_model="large", agent_level="medium", person_model="",
             slip_model="", judge_model="small", other_model="", coding_tool_version="2.1", runner_version="0.1",
-            agent_cache_read="90", agent_output="10", agent_new_input="0", judge_output="5", agent_tokens="100",
-            tokens="105", uncounted_tokens="0", seconds="61.2", stops="2", replies="1", tool_calls="2",
-            checks='{"score": 3}', verdict="valid", void_because="", not_recorded="")
+            agent_tokens="100", tokens="105", uncounted_tokens="0", seconds="61.2", stops="2", replies="1",
+            tool_calls="2", checks='{"score": 3}', verdict="valid", void_because="", not_recorded="",
+            **used(agent=dict(cache_read="90", output="10", new_input="0"), judge=dict(output="5")))
         self.assertEqual({key: row[key] for key in expected}, expected)
         self.assertEqual(sum(key.startswith(tuple(f"{role}_{kind}" for role in MODELS for kind in KINDS))
                              for key in row), 24)
@@ -146,7 +150,7 @@ class CollectTests(Fixture):
         self.assertEqual([row["void_because"] for row in rows], ["Reason 1; Reason 2", "The suite never failed"])
         for row, spent in zip(rows, ("200", "100")):
             self.assertEqual((row["verdict"], row["uncounted_tokens"]), ("missing", spent))
-            self.assertEqual({row[key] for key in ("tokens", "agent_output", "seconds", "stops", "checks")}, {""})
+            self.assertEqual({row[key] for key in ("tokens", "agent_cache_read", "seconds", "stops", "checks")}, {""})
             self.assertEqual(row["not_recorded"], "")
 
     def test_two_sessions_make_one_trial(self):
@@ -483,7 +487,7 @@ class PoolingTests(AccountTests):
 
 
 class CostTests(AccountTests):
-    used = dict(agent_cache_read=2000000, agent_output=100000, judge_output=50000)
+    used = used(agent=dict(cache_read=2000000, output=100000), judge=dict(output=50000))
 
     def test_cost_is_at_the_dated_list_price(self):
         trials = [trial(1, **self.used), trial(2, **self.used)]
@@ -522,7 +526,7 @@ class BlockTests(AccountTests):
     figure = "{table trials checks.score scenario=shelf case=red}"
 
     def test_a_block_has_a_row_for_each_version(self):
-        trials = [trial(1, agent_output=100000, stops=1), trial(1, version="plain"),
+        trials = [trial(1, **used(agent=dict(output=100000)), stops=1), trial(1, version="plain"),
                   trial(2, dict(score=1), agent_tokens=1201, tool_calls=9)]
         self.assertEqual(
             unpadded(self.filled(f"Before.\n\n{self.figure}\n\nAfter.\n", trials=trials, prices=PRICES)),
@@ -550,7 +554,7 @@ class BlockTests(AccountTests):
         self.refused(self.figure, "was dropped", prices=PRICES, trials=[trial()], runs=[run(status="dropped")])
 
     def test_what_a_source_did_not_have_is_said(self):
-        trials = [trial(stops="", not_recorded="stops agent_output", agent_output="")]
+        trials = [trial(stops="", not_recorded="stops agent_cache_read", agent_cache_read="")]
         row = unpadded(self.filled(self.figure, trials=trials, prices=PRICES)).splitlines()[2]
         self.assertEqual(row, "| arc | 2.1 | 0.1 | 1 | 3 | 100 (100 to 100) | 61.2 (61.2 to 61.2) | not recorded "
                               "| 4.0 (4 to 4) | not recorded |")
