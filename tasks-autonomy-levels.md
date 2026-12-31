@@ -22,10 +22,10 @@ answers for each state D2.3 names.
   names and two format entries, apart from the two saved-state reads Task 6.6 waits for, and a test that stays in the
   suite shows it.
 
-- _Context:_ The three record kinds are registered on `main`, and the first four archive reads in the spec's §
-  Prerequisites are narrowed, before this task starts. The two saved-state reads (`captureRefViewState`) are narrowed
-  after `shared-inbox-model` lands and do not hold it. Nothing outside a test store writes a grant or a log before Task
-  6.6.
+- _Context:_ The three record kinds are registered on `main`, and four of the archive reads in the spec's §
+  Prerequisites are narrowed there. The two saved-state reads (`captureRefViewState`) are narrowed after
+  `shared-inbox-model` lands and do not hold this task. Nothing outside a test store writes a grant or a log before
+  Task 6.6.
 
     - `[ ]` **1.1.a Seed finished Errands and measure every command the rule names**
         - The fixture sits beside `createProjectionTimingTemplates` and archives one set of Errands and twice as many,
@@ -121,7 +121,9 @@ answers for each state D2.3 names.
       and version (`entryVersion`), and its text.
     - Build `test-first` (one behavior at a time):
         - it round-trips, and an unreadable one is not used
-        - a sync carries it with the giver's personal records, and another identity's read does not find it
+        - a sync carries it with the giver's personal records once they have answered that those publish from this
+          clone (`publicationDecision`), leaves it out until then or where they answered `keep`, and another identity's
+          read does not find it
         - one in conflict is not used until its entry is approved again
         - no checkout has a file for it, and no path is reported as misplaced
 
@@ -406,8 +408,8 @@ rests on a session's word.
 - _Goal:_ A granted run gets every look the review policy owes with no ask, spends no complete pass the person did not
   approve, and makes the pass they chose.
 
-- _Context:_ Review stores a complete pass the person chose inside the ceiling too before this task starts (the spec's §
-  Prerequisites). A run then follows the step review prints, and nothing here repeats that rule.
+- _Context:_ Review stores a complete pass the person chose inside the ceiling too (the spec's § Prerequisites). A run
+  then follows the step review prints, and nothing here repeats that rule.
 
     - The check comes first in `prepareLocalReview` and in the hosted request, before either can replay a look.
       `prepareReviewLaunch` is too late for it: a pending look found again, a launch that carries only a code read and a
@@ -432,7 +434,8 @@ rests on a session's word.
         - a review source that is unavailable or ambiguous breaks out where the choice changes cost, coverage or the
           order of review and publication
         - after an answer that names another complete pass, the next look is that pass in a session that did not hear
-          the answer, and a fix after it takes its usual read
+          the answer, and a fix after it takes its usual read; the same where nothing was fixed, and the command the
+          ask names stored the choice
         - a launch interrupted and retried at the last allowed pass counts once
         - an approved response is repeated after a resume has changed the generation
         - a hosted launch that review refuses to resume stops the run, with no new launch at that head
@@ -557,11 +560,13 @@ stops and goes on again after a review with findings, a suspension and a compact
     - Every command that closes the Errand gives the proposed route of each concern no ask has shown, in the text the
       session relays: the close's `notice` after a merge, and `recommendedPromptText` after a close or an abandon. The
       notices already there go the same way (`cleanTerminalErrandReview`). Each text has a length limit in its schema
-      (`DetailSchema`, `LocusOpaqueTextSchema`), and one over it would fail the result of a merge or a close that has
-      already happened. So what does not fit is given as a count with `arc autonomy show`.
+      (`DetailSchema`, `LocusOpaqueTextSchema`). The merge cuts a longer one without saying so (`fitDetail`), and a
+      longer one after a close or an abandon would fail the result of something that has already happened. So what does
+      not fit is given as a count with `arc autonomy show`.
     - Build `test-first` (one behavior at a time):
-        - a merge by the command, a merge made outside the run and then closed, and a close that changed nothing, whose
-          report says so, each with a concern no ask has shown, and the first with more of them than its `notice` holds
+        - a merge by the command, a merge whose own close stopped and which `arc errand close` then finished, a merge
+          made outside the run and then closed, and a close that changed nothing, whose report says so, each with a
+          concern no ask has shown, and the first with more of them than its `notice` holds
         - an abandon, after which the entry is back in the inbox with no grant and nothing is owed, and whose text gives
           a concern no ask has shown
         - an Errand left as `paused` and as `awaiting-merge` keeps its grant, its log and what is owed
