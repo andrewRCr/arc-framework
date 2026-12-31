@@ -10,13 +10,13 @@
 
 A file saved into a work item's folder becomes a stored record. Checked on 2026-12-31 with a unit's notes file:
 
-- Deleting the file and running `arc save` gives no warning. The record stays, and the file returns when the projection is
-  rebuilt. This is by design, since a missing projected file reads as unedited, but nothing says so.
+- Deleting the file and running `arc save` gives no warning. The record stays, and the file returns when the projection
+  is rebuilt. This is by design, since a missing projected file reads as unedited, but nothing says so.
 - No command removes the record. The nearest way is to blank the file and save, which leaves an empty record behind.
 - `arc save` already refuses a file whose name it does not recognize, so only files with an accepted name get in.
 
-Known cases: a stray file beside `workflow-eval-harness`'s spec that was approved for deletion and cannot be deleted, and
-the kept review prompts that `f251ab68` in `planning-review-records` counts.
+Known cases: a stray file beside `workflow-eval-harness`'s spec that was approved for deletion and cannot be deleted,
+and the kept review prompts that `f251ab68` in `planning-review-records` counts.
 
 ## Scope
 
