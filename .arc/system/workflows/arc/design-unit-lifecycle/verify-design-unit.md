@@ -69,12 +69,14 @@ route-discovered-work:
 
 On confirmation, carry out each outcome; no outcome holds the capture in this design unit. A capture that folds here
 moves into the inbound list first, with `arc route` at its listed version; if that is refused, fold nothing from it and
-list again, or take the binding's step for queued entries when the code is `entry-queued`. A `fold` enters
-[`amend-design`][amend-design] over the entry. When it changes the spec's scope or technical choices, rerun
-[create-spec's alignment checks][create-spec-rerun] before it is saved. Any work it adds returns to the task loop before
-verification resumes. Before removing anything, record each rejection or dismissal, with its reason, in the verification
-record's `_Captures:_` category, save it with `arc save`, and confirm the edit is stored with the `arc status --json`
-check Step 3 describes. Then remove each entry the pass settled here, whether folded, rejected, or dismissed, with
+list again, or take the binding's step for queued entries when the code is `entry-queued`. After the moves, list each
+moved entry again, since a move gives it a new version, and take back to the pass any that no longer says what was
+decided. Every other entry keeps the version it was decided at. A `fold` enters [`amend-design`][amend-design] over the
+entry. When it changes the spec's scope or technical choices, rerun [create-spec's alignment checks][create-spec-rerun]
+before it is saved. Any work it adds returns to the task loop before verification resumes. Before removing anything,
+record each rejection or dismissal, with its reason, in the verification record's `_Captures:_` category, save it with
+`arc save`, and confirm the edit is stored with the `arc status --json` check Step 3 describes. Then remove each entry
+the pass settled here, whether folded, rejected, or dismissed, with
 `arc entry remove <id> --from <personal | list> --expected-version <version> --as <kind> --reason <text>`, taking the ID
 and version from its listed row and the kind and reason from its outcome. An entry that moved elsewhere has already left
 its list. An entry approved as an Errand for later goes where the binding's capture vehicles say, and an inbound entry

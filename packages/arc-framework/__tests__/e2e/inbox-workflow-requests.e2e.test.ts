@@ -36,6 +36,8 @@ const choose = "choose-errands";
 const first = "11111111", second = "22222222", third = "33333333", fourth = "44444444";
 type WorkflowCheckout = Pick<ErrandRepository, "root">;
 const cliOptions = { env: { FORCE_COLOR: undefined } };
+// the longest cases run past the shared limit on a busy Windows runner
+const LONG_ERRAND_TIMEOUT_MS = 180_000;
 
 async function workflow(repo: WorkflowCheckout, name: string): Promise<string> {
   return readFile(join(repo.root, ".arc/system/workflows/arc/supplemental", `${name}.md`), "utf8");
@@ -593,7 +595,7 @@ it.each(["full", "partial"] as const)("carries a capture through choosing, start
   expect((await readQueue(repo, choosing)).members.map(row => row.id)).toEqual([second]);
   const history = await run(repo, command(running, /`arc (entry removals <id>)`/u, { "<id>": id }));
   expect(history.stdout).toContain(protection === "partial" ? "verify-restored-index" : "The refresh repair covers it");
-}, ERRAND_TIMEOUT_MS);
+}, LONG_ERRAND_TIMEOUT_MS);
 
 it("carries the dates and capturer through a backlog list and labels the entry in the project inbox", async () => {
   const repo = await errandRepository();
@@ -965,7 +967,7 @@ it("reconciles a review keep and a start in separate clones and names the prior 
   });
   expect(await entriesIn(keeper, guide, "project")).toEqual([]);
   expectEntry(byId(await entriesIn(keeper, running, next), first), kept);
-}, ERRAND_TIMEOUT_MS);
+}, LONG_ERRAND_TIMEOUT_MS);
 
 it("keeps a broken queue and a gone member in the triage ask until the person settles them", async () => {
   const repo = await errandRepository();

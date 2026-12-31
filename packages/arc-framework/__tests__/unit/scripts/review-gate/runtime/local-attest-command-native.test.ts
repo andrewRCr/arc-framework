@@ -31,7 +31,7 @@ function resultRequest(h: Awaited<ReturnType<typeof nativeLocalReview>>, status:
   return { schemaVersion: 1, operationId: h.state.operationId,
     result: { status, result: status === "complete" ? "clean" : null, evaluatorIdentity: h.state.request.evaluatorIdentity,
       reviewRunId: "native-review", applicabilityId: null, findings: [],
-      ...(status === "complete" ? { disclosure: evaluatorDisclosure() } : {}) } };
+      ...(status === "complete" ? { targetId: h.state.targetId, disclosure: evaluatorDisclosure() } : {}) } };
 }
 
 it("replays the same native attestation after its ended execution is pruned without rewriting the result", async () => {

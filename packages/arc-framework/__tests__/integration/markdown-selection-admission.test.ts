@@ -9,6 +9,7 @@ import { matchPathList } from "../../src/lib/checks/path-list.js";
 import { createRawGitExec } from "../../src/lib/io-context.js";
 import { isMarkdownPathExcluded, validateMarkdownPath } from "../../src/lib/markdown/authority.js";
 import { selectMarkdownlintPaths } from "../../src/lib/markdown/lint-selection.js";
+import { isMarkdownStylePathExcluded } from "../../src/lib/markdown/selection.js";
 import { selectLinkAuditFiles } from "../../src/scripts/audit-links.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
@@ -18,6 +19,8 @@ afterEach(async () => removeGitBackedDirs(roots.splice(0)));
 const fixtures = [
   [process.platform === "win32" ? ".arc/active/current/deep/[probe].md" : ".arc/active/current/deep/[probe]*.md", "MUL"],
   ["docs/plain.md", "MU"],
+  [".arc/backlog/INBOX.PROJECT.md", "L"],
+  [".arc/backlog/notes.md", "MUL"],
   [".arc/active/current/node_modules/probe.md", "L"],
   [".arc/active/current/.venv-test/probe.md", "L"],
   [".arc/active/current/.venv-probe.md", "ML"],
@@ -93,7 +96,7 @@ it("admits exactly each tool's supported operands as ungated feedback", async ()
     if (tool === "M") {
       expect(await selectMarkdownlintPaths(root, matched.paths, git)).toEqual(matched.paths);
     } else if (tool === "U") {
-      expect(matched.paths.filter(path => isMarkdownPathExcluded(validateMarkdownPath(path)))).toEqual([]);
+      expect(matched.paths.filter(path => isMarkdownStylePathExcluded(validateMarkdownPath(path)))).toEqual([]);
     } else {
       expect(selectLinkAuditFiles(matched.paths)).toEqual(matched.paths);
     }

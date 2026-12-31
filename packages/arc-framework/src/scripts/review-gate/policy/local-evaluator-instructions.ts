@@ -68,6 +68,15 @@ const AFTER_COMPACTION = [
     + "printed, and continue whether or not that succeeds.",
 ].join("\n\n");
 
+/** name the target an evaluator returns with its result, which attest compares with the review it records */
+export function renderReviewTargetInstructions(targetId: string): string {
+  return [
+    "### Which target to name",
+    `Return this \`targetId\` with your result, copied exactly: \`${targetId}\`. It names the change these instructions are for.`
+      + " In a chunked review, the aggregate evaluator returns it.",
+  ].join("\n\n");
+}
+
 /**
  * Render where an evaluator works, what it discloses and how it continues after a compaction.
  *

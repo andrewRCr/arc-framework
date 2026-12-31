@@ -157,7 +157,8 @@ person answered about back to them.
   own ID and version.
 - **A new design unit** is created first with `arc stub`, as the method's binding says, and takes its entries by moves
   marked `decided`. It stays even when none arrives.
-- **A fold** moves the entry to the unit's list first. Then work its text into the draft, run `arc check increment`,
+- **A fold** moves the entry to the unit's list first. List it again there, since a move gives it a new version, and
+  plan it again if it no longer says what was decided. Then work its text into the draft, run `arc check increment`,
   save with `arc save`, and confirm that `arc status --json` shows a ready projection with no `files` or `copies` for
   that record, and that the draft holds the text with no unresolved ARC conflict block. Only then remove the entry from
   the unit's list as `folded`.

@@ -9,11 +9,12 @@ import {
   MARKDOWN_SELECTION,
   createMarkdownAuthority,
   enumerateTrackedMarkdownPaths,
-  isMarkdownLintIncluded,
+  isMarkdownStylePathExcluded,
   loadMarkdownAuthority,
   routeMarkdownFormatting,
   resolveMarkdownRepositoryRoot,
   validateExplicitMarkdownPaths,
+  validateMarkdownPath,
   validateMarkdownSelectionConfig,
 } from "../../../src/lib/markdown/index.js";
 import type { Manifest } from "../../../src/lib/types.js";
@@ -141,20 +142,20 @@ describe("Markdown authority", () => {
       });
   });
 
-  it("selects both authority copies for lint and rejects path-policy drift", () => {
+  it("keeps style selection and formatter authority separate and rejects configuration drift", () => {
     const authority = createMarkdownAuthority({
       recipe, listing,
       manifest,
       existingPaths: new Set([".arc/system/rules/DEV-RULES.ARC.md"]),
     });
 
-    expect(isMarkdownLintIncluded(
-      authority.classify("packages/arc-framework/arc/system/rules/DEV-RULES.ARC.md"),
-    )).toBe(true);
-    expect(isMarkdownLintIncluded(authority.classify(".arc/system/rules/DEV-RULES.ARC.md")))
-      .toBe(true);
-    expect(isMarkdownLintIncluded(authority.classify(".arc/completed/2026-q3/example.md")))
+    const inbox = validateMarkdownPath(".arc/backlog/INBOX.PROJECT.md");
+    expect(isMarkdownStylePathExcluded(validateMarkdownPath("packages/arc-framework/arc/system/rules/DEV-RULES.ARC.md")))
       .toBe(false);
+    expect(isMarkdownStylePathExcluded(validateMarkdownPath(".arc/system/rules/DEV-RULES.ARC.md"))).toBe(false);
+    expect(isMarkdownStylePathExcluded(validateMarkdownPath(".arc/completed/2026-q3/example.md"))).toBe(true);
+    expect(isMarkdownStylePathExcluded(inbox)).toBe(true);
+    expect(routeMarkdownFormatting(authority.classify(inbox))).toEqual({ action: "format-direct", writes: [inbox] });
 
     expect(validateMarkdownSelectionConfig({
       ...MARKDOWN_SELECTION,

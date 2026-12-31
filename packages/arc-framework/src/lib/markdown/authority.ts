@@ -340,8 +340,3 @@ export function routeMarkdownFormatting(identity: MarkdownPathIdentity): Markdow
       return { action: "format-direct", writes: [identity.path] };
   }
 }
-
-/** lint includes every current authority copy and excludes only explicit non-corpus identities */
-export function isMarkdownLintIncluded(identity: MarkdownPathIdentity): boolean {
-  return identity.kind !== "excluded";
-}

@@ -55,10 +55,12 @@ route-discovered-work:
 ```
 
 On confirmation, carry out each outcome before activation. Move each listed capture that folds here into the inbound
-list first, with `arc route` at its listed version, and copy nothing from one whose move is refused. A `fold` amends the
-spec and carries what it changes into the task list and its success criteria. A `fold` that changes the spec's scope or
-technical choices also [reruns create-spec's alignment checks][create-spec-rerun] before it is saved. An outcome cannot
-hold a capture in this design unit.
+list first, with `arc route` at its listed version, and copy nothing from one whose move is refused. Then list each
+moved entry again, since a move gives it a new version, and take back to the pass any that no longer says what was
+decided. Every other entry keeps the version it was decided at. A `fold` amends the spec and carries what it changes
+into the task list and its success criteria. A `fold` that changes the spec's scope or technical choices also [reruns
+create-spec's alignment checks][create-spec-rerun] before it is saved. An outcome cannot hold a capture in this design
+unit.
 
 Record each rejection or dismissal and its reason in the `notes-{name}.md` companion, creating it on first need. Record
 the source list, entry ID, and version with each rejection, dismissal, or fold in the notes. Run `arc check increment`

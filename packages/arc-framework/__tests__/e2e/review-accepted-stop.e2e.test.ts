@@ -577,7 +577,7 @@ async function heldPassKey(fixture: Fixture) {
 
 /** approve the look's fix with the pass past the ceiling, and record the fix at its head */
 async function approveLocalFixPass(fixture: Fixture, prepared: Awaited<ReturnType<typeof prepareRead>>, fixedValue: string) {
-  const attested = await attestRead(fixture.review, prepared, "approved-fix-finding", "change.ts");
+  const attested = await attestRead(fixture.review, prepared, `approved-fix-${prepared.operationId}`, "change.ts");
   const source = { kind: "attested-local" as const, receiptRef: attested.payload.receiptRef };
   const ask = readResult(await fixture.respond(withReviewReport({
     schemaVersion: 1, source, proposal: fixProposal([{ findingId: "fix-value", severity: "major" }]),

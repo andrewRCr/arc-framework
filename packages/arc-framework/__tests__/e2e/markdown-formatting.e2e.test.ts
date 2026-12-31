@@ -43,6 +43,25 @@ afterEach(async () => {
 });
 
 describe("format:tables entry point", () => {
+  it("formats an explicitly selected project inbox and its sibling", async () => {
+    fixtureParent = await mkdtemp(join(tmpdir(), "arc-format-tables-inbox-e2e-"));
+    await git(fixtureParent, ["init", "-q"]);
+    await writeAuthorityFixture(fixtureParent);
+    const inbox = ".arc/backlog/INBOX.PROJECT.md";
+    const sibling = ".arc/backlog/notes.md";
+    const original = "| A |\n| - |\n| 表 |\n";
+    await writeFixtureFile(fixtureParent, inbox, original);
+    await writeFixtureFile(fixtureParent, sibling, original);
+    await git(fixtureParent, ["add", "--", inbox, sibling]);
+
+    await execFileAsync(process.execPath, ["--import", tsxLoader, formatTables, inbox, sibling], {
+      cwd: fixtureParent,
+    });
+    const formatted = "| A  |\n| -- |\n| 表 |\n";
+    expect(await readFile(join(fixtureParent, inbox), "utf8")).toBe(formatted);
+    expect(await readFile(join(fixtureParent, sibling), "utf8")).toBe(formatted);
+  });
+
   it.each([
     { mode: "standard", innerWorktree: false },
     { mode: "separate", innerWorktree: false },

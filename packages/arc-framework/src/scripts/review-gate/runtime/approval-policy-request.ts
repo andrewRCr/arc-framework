@@ -19,6 +19,7 @@ import { StandardReviewPolicyCommandRequestSchema } from "../policy/review-polic
 import { responseApproval, type OfferedLaneRequest } from "../review-respond-continuations.js";
 import { createReviewCompositionContext, type ReviewCompositionContext } from "./composition-context.js";
 import type { ReviewInvocationInput } from "./invocation.js";
+import { holdsAnsweredPass } from "./native-extra-pass.js";
 import { requirementTerms } from "./owed-complete-pass.js";
 
 type OfferPayload = Extract<z.infer<typeof RespondEnvelopeSchema>, { state: "awaiting-approval" }>["payload"];
@@ -43,10 +44,9 @@ function policyRepository(input: ReviewInvocationInput, binding: ApprovalPolicyB
 }
 
 /** the request the binding describes, or nothing for a stack member, whose own route composes it */
-async function composeLaneRequest(input: ReviewInvocationInput, binding: ApprovalPolicyBinding, unavailable: boolean) {
+async function composeLaneRequest(input: ReviewInvocationInput, binding: ApprovalPolicyBinding, result: ReviewResult, unavailable: boolean) {
   const context = createReviewCompositionContext(input);
-  const reviewOperationId = binding.finalAttempt.reviewOperationId;
-  const result = await createRepositoryReviewResultReader(context.publisher, input).readResult(reviewOperationId);
+  const { reviewOperationId } = binding.finalAttempt;
   if (result.admission.lineage.kind === "delivery-member") return undefined;
   const sourceId = await producerSource(context, result);
   if (sourceId === undefined) return undefined;
@@ -59,16 +59,23 @@ async function composeLaneRequest(input: ReviewInvocationInput, binding: Approva
     ...(unavailable ? { localCodeReaderUnavailable: true } : {}) });
 }
 
-/** the pass the Owner may grant with the approval: one past the ceiling, where a fix would use it and none is owed already */
-async function offeredCeiling(input: ReviewInvocationInput, payload: OfferPayload): Promise<OfferedLaneRequest["ceiling"]> {
-  if (payload.provisionalPassAssessment.laneOffer?.completePass?.ceilingOverrideRequired !== true
-    || !payload.proposal.dispositionSet.findings.some(finding => finding.disposition === "fix")) return undefined;
+/**
+ * the complete pass the Owner may take with the approval, where a fix would use it and none is owed already.
+ *
+ * within the ceiling the choice is only held for the change, so it is offered where the change can hold one.
+ */
+async function offeredPass(input: ReviewInvocationInput, payload: OfferPayload, result: ReviewResult,
+  policyTarget: OfferedLaneRequest["policyRequest"]["target"]): Promise<OfferedLaneRequest["pass"]> {
+  const completePass = payload.provisionalPassAssessment.laneOffer?.completePass;
+  if (completePass == null || !payload.proposal.dispositionSet.findings.some(finding => finding.disposition === "fix")) return undefined;
   const { completedPasses, finalAttempt } = payload.approvalPolicyBinding;
   const { store, workItem: owner, projectId, family } = createReviewCompositionContext(input);
   if (family.mode === "stored" && owner !== undefined
     && await readHeldAdditionalPass({ store, owner, repositoryId: await projectId() }) !== undefined) return undefined;
   const launched = await family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.(finalAttempt.reviewOperationId);
-  return { exhaustedPassCount: completedPasses, nextPass: launched?.next ?? completedPasses + 1 };
+  const pass = { exhaustedPassCount: completedPasses, nextPass: launched?.next ?? completedPasses + 1 };
+  if (completePass.ceilingOverrideRequired) return { ...pass, pastCeiling: true };
+  return await holdsAnsweredPass(input, result, policyTarget, pass) ? { ...pass, pastCeiling: false } : undefined;
 }
 
 /**
@@ -84,9 +91,12 @@ Promise<unknown> {
   if (result.state !== "awaiting-approval") return result;
   const { payload } = result;
   const proposal = request as Proposal;
-  const policyRequest = await composeLaneRequest(input, payload.approvalPolicyBinding, proposal.localCodeReaderUnavailable === true);
+  const { approvalPolicyBinding: binding } = payload;
+  const read = await createRepositoryReviewResultReader(createReviewCompositionContext(input).publisher, input)
+    .readResult(binding.finalAttempt.reviewOperationId);
+  const policyRequest = await composeLaneRequest(input, binding, read, proposal.localCodeReaderUnavailable === true);
   if (policyRequest === undefined) return result;
-  const ceiling = await offeredCeiling(input, payload);
+  const pass = await offeredPass(input, payload, read, policyRequest.target);
   return { ...result, continuation: responseApproval(proposal, payload.ask, false, payload.postPublicationFixQuestions,
-    { policyRequest, ...(ceiling === undefined ? {} : { ceiling }) }, responseStopOfferReference(payload)) };
+    { policyRequest, ...(pass === undefined ? {} : { pass }) }, responseStopOfferReference(payload)) };
 }

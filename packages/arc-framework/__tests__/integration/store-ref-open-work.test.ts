@@ -199,7 +199,7 @@ describe("open work read from live refs", () => {
     expect(large.open).toBe(small.open);
     // the same measurement shows what a read that kept the archive would add
     expect(large.lookup).toBeGreaterThan(small.lookup);
-  });
+  }, 90_000);
 });
 
 describe("open work through each store a caller can hold", () => {

@@ -4,7 +4,8 @@ import { RefGitLockError, refGitLockRefusal } from "./git-lock.js";
 import { projectRefTreeEntry } from "./entry-path.js";
 import { restartOnVanishedStore } from "./repository.js";
 import type { ReadPlacement } from "../placement.js";
-import { archiveOwnerTrees, isArchiveRef, type ArchivedFolder } from "./archive-read.js";
+import { archiveMetadataObjects, archiveOwnerTrees, isArchiveRef, type ArchivedFolder } from "./archive-read.js";
+import { listedFolderEntries } from "./archive-listing.js";
 import { archiveStateFromCapture, captureArchivedFolders, selectEndedOwners } from "./ended-owners.js";
 import type { ListInput, ListingOutcome, ReadInput, StoreRecord } from "../read.js";
 import { RecordReferenceSchema, sameOwner, sameReference, type RecordReference, type OwnerIdentity, type StateVersion } from "../identity.js";
@@ -219,10 +220,7 @@ async function listCapturedRecords(context: RefBackendContext, input: ListInput)
   if (tips.size === 0) return { status: "ok", result: absentListing(asOf) };
   const trees = await readRefTrees(context, tips);
   const projectFamily = isProjectFamily(input.family);
-  // an owner's listing decodes only its own archive folders, so the rest of each quarter stays unread
-  const owner = input.owner, wanted = [...trees].flatMap(([ref, entries]) => owner && isArchiveRef(ref)
-    ? archiveOwnerTrees(new Map([[ref, entries]]), [owner]).get(ref) ?? [] : entries);
-  const objects = await readBatchObjects(context, [...new Set(wanted.map(({ oid }) => oid)),
+  const objects = await readBatchObjects(context, [...new Set(firstListingObjects(trees, input.owner)),
     ...(projectFamily ? projectIdentityQueries(captured) : [])]);
   const project = projectFamily ? projectListingBinding(capturedRegistry(captured, objects), objects) : undefined;
   if (project && !project.diagnostic) {
@@ -234,7 +232,7 @@ async function listCapturedRecords(context: RefBackendContext, input: ListInput)
     const entries = trees.get(ref);
     return decodeCapturedRef(context, input, ref, entries, objects, undefined, project?.owner);
   });
-  if ([...tips.keys()].some(isArchiveRef)) groups.push(decodeArchivedListing(context, input, archiveStateFromCapture(captured, trees, objects)));
+  if ([...tips.keys()].some(isArchiveRef)) groups.push(await readArchivedListing(context, input, archiveStateFromCapture(captured, trees, objects)));
   const records = groups.flatMap((group) => group.records);
   const diagnostics = groups.flatMap((group) => group.diagnostics);
   if (project?.diagnostic && !diagnostics.some(({ key }) => key === project.diagnostic?.key)) diagnostics.push(project.diagnostic);
@@ -243,6 +241,15 @@ async function listCapturedRecords(context: RefBackendContext, input: ListInput)
     remedy: { text: diagnostics.map((diagnostic) => diagnostic.remedy.text).join(" ") } } };
   const hasExcluded = groups.some(group => group.hasExcluded);
   return { status: "ok", result: liveListingOutcome(input, { records, diagnostics, hasExcluded }, asOf) };
+}
+
+/** the objects a listing reads before it decodes any finished item */
+function firstListingObjects(trees: ReadonlyMap<string, readonly RefTreeEntry[]>, owner: OwnerIdentity | undefined): string[] {
+  const live = [...trees].flatMap(([ref, entries]) => isArchiveRef(ref) ? [] : entries.map(({ oid }) => oid));
+  // folder metadata says which finished items this listing decodes, so the rest of each quarter stays unread
+  const quarters = new Map([...trees].filter(([ref]) => isArchiveRef(ref)));
+  const folders = owner ? archiveOwnerTrees(quarters, [owner]) : quarters;
+  return [...live, ...archiveMetadataObjects(folders.values())];
 }
 
 function liveListingOutcome(input: ListInput, result: DecodedRecords, asOf: StateVersion | undefined): ListingOutcome {
@@ -261,10 +268,19 @@ function selectLiveListingTips(captured: ReadonlyMap<string, string>, input: Lis
     || archives && isArchiveRef(ref)) && listingRefMatches(ref, input, captured)));
 }
 
-function decodeArchivedListing(context: RefBackendContext, input: ListInput, state: RefViewState): DecodedRecords {
+/** select finished items by their metadata, then load and decode only what the listing takes from each folder */
+async function readArchivedListing(context: RefBackendContext, input: ListInput, state: RefViewState): Promise<DecodedRecords> {
   const ended = selectEndedOwners(state, captureArchivedFolders(state, input.family, input.owner ? [input.owner] : undefined));
-  const decoded = ended.folders.map(folder => {
-    const group = decodeCapturedRef(context, input, folder.liveRef, folder.entries, state.objects, folder, undefined, folder.placement);
+  const listed = ended.folders.map(folder => {
+    // a finished item the filter leaves out stays unread, so only a listing that includes it reports damage in its records
+    if (!includesListingPlacement(input, recordPlacement(folder.metadata, folder.placement))) return { ...folder, entries: [] };
+    const home = expandStoredPath(refPrototype(context, folder.liveRef, input.family), { registry: context.registry });
+    return { ...folder, entries: listedFolderEntries(context, input, folder, home) };
+  });
+  const unread = new Set(listed.flatMap(({ entries }) => entries.map(({ oid }) => oid)).filter(oid => !state.objects.has(oid)));
+  const objects = new Map([...state.objects, ...await readBatchObjects(context, [...unread])]);
+  const decoded = listed.map(folder => {
+    const group = decodeCapturedRef(context, input, folder.liveRef, folder.entries, objects, folder, undefined, folder.placement);
     return { ...group, diagnostics: group.diagnostics.map(diagnostic => archivedRecordDiagnostic(folder.ref, folder.root, diagnostic)) };
   });
   return { records: decoded.flatMap(group => group.records), diagnostics: [...ended.diagnostics, ...decoded.flatMap(group => group.diagnostics)],

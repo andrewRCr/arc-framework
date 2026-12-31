@@ -32,14 +32,14 @@ export async function publishLocalReviewReceipt(context: LocalReceiptPublication
   return { ledgerVersion: 0, durableEvidenceRef: reviewOutcomeKey(stored.value) };
 }
 
-/** Read terminal local receipts through the invocation's selected fact source. */
+/** Read terminal local receipts, one target's or every one, through the invocation's selected fact source. */
 export async function readLocalReviewReceipts(context: { receiptStore: Pick<ForwardReviewReceiptStore, "readReceipts">;
-  outcomes?: ReviewOutcomePort; }, targetId: string): Promise<ForwardReceiptLedger> {
+  outcomes?: ReviewOutcomePort; }, targetId?: string): Promise<ForwardReceiptLedger> {
   if (context.outcomes === undefined) return context.receiptStore.readReceipts(targetId);
   const listing = await context.outcomes.list();
   if (listing.status !== "complete") throw listing.refusal === undefined ? new LocalReceiptStoreError(listing.reason) : reviewFactListingError(listing);
   return { ledgerVersion: 0, receipts: listing.records.flatMap(({ value }) =>
-    value.target.targetId === targetId && value.local?.receipt !== undefined ? [value.local.receipt] : []) };
+    (targetId === undefined || value.target.targetId === targetId) && value.local?.receipt !== undefined ? [value.local.receipt] : []) };
 }
 
 /** capture a command's post-receipt target check against the selected native outcome */

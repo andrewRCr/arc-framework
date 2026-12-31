@@ -22,8 +22,10 @@ type Context = Pick<ReviewCompositionContext, "publisher" | "workItem" | "reads"
   cwd: string; exec: GitExec; ports: StoredReviewFamilyPorts; readHead(): Promise<string>;
 };
 
+type PendingContext = Context & { readOnly?: boolean; dropsEarlierReads?: boolean };
+
 /** join clone-local admissions to the immutable launch request identities */
-export async function readPendingCodeLooks(input: Context & { readOnly?: boolean }, repositoryId: string,
+export async function readPendingCodeLooks(input: PendingContext, repositoryId: string,
   looks: readonly Look[], head: string, stoppedLaunches: ReadonlySet<string>): Promise<ReviewClosure> {
   const closure: ReviewClosure = { blockers: [], retired: [] };
   if (looks.length === 0) return closure;
@@ -55,7 +57,7 @@ export async function retireStopPendingLooks(input: Context, repositoryId: strin
   }
 }
 
-async function readPendingLook(input: Context & { readOnly?: boolean }, closure: ReviewClosure, look: Look, head: string,
+async function readPendingLook(input: PendingContext, closure: ReviewClosure, look: Look, head: string,
   stopped: boolean, lane?: Lane): Promise<void> {
   const outcome = lane?.attempt.outcome;
   const cancellation = lane === undefined ? undefined : await lookCancellation(input, lane);
@@ -72,7 +74,8 @@ async function readPendingLook(input: Context & { readOnly?: boolean }, closure:
   }
   if (outcome !== undefined && outcome !== "pending" && outcome !== "ambiguous-delivery") return;
   const cannotEndAttempt = lane === undefined || outcome === "ambiguous-delivery";
-  const retired = cannotEndAttempt ? stopped || look.headSha !== head : input.readOnly !== true && look.headSha !== head && await retire(input, lane);
+  const retired = cannotEndAttempt ? stopped || look.headSha !== head : look.headSha !== head
+    && (input.dropsEarlierReads === true || (input.readOnly !== true && await retire(input, lane)));
   if (retired) closure.retired.push({ launchId: look.launchId, headSha: look.headSha });
   else closure.blockers.push({ launchId: look.launchId, headSha: look.headSha, requestId: look.requestId,
     kind: "code-read-pending", remedy: pendingRemedy(look.kind, lane?.attempt) });
