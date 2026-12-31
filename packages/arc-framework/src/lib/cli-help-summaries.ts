@@ -19,7 +19,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "entry split": "Split an entry into several",
   "entry remove": "Remove entries and record why",
   "entry removals": "Find why entries were removed",
-  "direction": "Show the project's order and where each item stands",
+  "direction": "Show the project's order or your own, and where each item stands",
   "direction check": "Say what a name was, and the edit that repairs it",
   "direction history": "Show what changed in the order, when and by whom",
   "direction confirm": "Confirm the order that a person was shown",

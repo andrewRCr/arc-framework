@@ -34,6 +34,9 @@ function describeList(reference: RecordReference): FillingList | null {
   if (reference.kind === "project-vector/direction") {
     return { name: "The project's direction document", room: "`arc direction` shows its items, `arc direction tidy` removes each entry whose work has all shipped, and `arc entry remove --from project-direction` removes any other." };
   }
+  if (reference.kind === "user-vector/direction") {
+    return { name: "Your own direction document", room: "`arc direction --personal` shows its items, `arc direction tidy` removes each entry whose work has all shipped, and `arc entry remove --from personal-direction` removes any other." };
+  }
   const name = listName(reference);
   return name === null ? null : { name: `The list ${name}`, room: `\`arc inbox ${name}\` lists its entries, \`arc route\` moves one elsewhere, and \`arc entry remove\` removes one.` };
 }

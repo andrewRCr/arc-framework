@@ -1,5 +1,6 @@
 /** `arc direction check`'s result: what the records show about a name, and the edit that repairs it in each entry of the order */
 import { z } from "zod";
+import type { DirectionDocument } from "../inbox/direction-name.js";
 import { withProvenance } from "../inbox/refusals.js";
 import { SlugSchema } from "../kernel/index.js";
 import { maskComments } from "../store/concurrency/entries.js";
@@ -14,7 +15,7 @@ import { readNameRecords } from "./name-records.js";
 import { NameAnswerSchema, type NameAnswer, type NameRepair } from "./name-schema.js";
 import { replaceName } from "./names.js";
 import { readOrder, type PlacedItem } from "./order.js";
-import { readDirection, type DirectionRead, type ReadableDirection } from "./read-direction.js";
+import { readDirection, type DirectionChoice, type DirectionRead, type ReadableDirection } from "./read-direction.js";
 import { renderOrder } from "./render.js";
 import { DirectionSchema } from "./schema.js";
 
@@ -28,8 +29,8 @@ const NamedEntrySchema = z.strictObject({ id: EntryIdSchema.nullable(), version:
 
 const [AbsentSchema, UnreadableSchema] = DirectionSchema.options;
 const head = { schemaVersion: z.literal(1), mode: z.literal("direction-check") };
-/** what a name is or was, beside the order's own part: the entries that name it, or why the order cannot say. or why the
- * records could not be read. */
+/** what a name is or was, beside the part of the order that was asked for: the entries that name it, or why the order cannot
+ * say. or why the records could not be read. */
 export const NameCheckResultSchema = z.discriminatedUnion("state", [
   z.strictObject({ ...head, state: z.literal("answered"), answer: NameAnswerSchema, order: z.discriminatedUnion("kind", [AbsentSchema, UnreadableSchema,
     z.strictObject({ kind: z.literal("readable"), version: z.string().min(1), entries: z.array(NamedEntrySchema) })]) }),
@@ -38,15 +39,16 @@ export const NameCheckResultSchema = z.discriminatedUnion("state", [
 /** one validated result */
 export type NameCheckResult = z.infer<typeof NameCheckResultSchema>;
 
-/** look a name up in the records and in the project's order
+/** look a name up in the records and in one order, the project's or a person's own
  * @param store - the store, as one read session, so that both parts see one state
  * @param name - the name as a `Work` line gives it, which need not stand in the order
+ * @param choice - whose order to look in, which changes nothing of what the records say
  */
-export async function readNameCheck(store: Pick<Store, "list" | "read" | "history">, name: string): Promise<NameCheckResult> {
+export async function readNameCheck(store: Pick<Store, "list" | "read" | "history">, name: string, choice: DirectionChoice): Promise<NameCheckResult> {
   const slug = SlugSchema.safeParse(name);
   if (!slug.success) return refuseNameCheck({ code: "invalid-input", condition: `\`${name}\` is not a name that a design unit can have.`,
     remedy: { text: "Give the name as the `Work` line has it, in lowercase letters, digits and single hyphens." } });
-  const [records, direction] = await Promise.all([readNameRecords(store, slug.data), readDirection(store, { document: "project" })]);
+  const [records, direction] = await Promise.all([readNameRecords(store, slug.data), readDirection(store, choice)]);
   if (records.status === "refused") return refuseNameCheck(withProvenance(records.refusal));
   const answer = answerName(records.result);
   return { schemaVersion: 1, mode: "direction-check", state: "answered", answer, order: findEntries(direction, answer) };
@@ -91,10 +93,12 @@ export function refuseNameCheck({ code, condition, remedy, provenance }: { reado
   return { schemaVersion: 1, mode: "direction-check", state: "refused", code, reason: condition, remedy, ...provenance === undefined ? {} : { provenance } };
 }
 
-/** lay out what a name is or was, then each entry of the order that names it, or one line for why there is none to show */
-export function renderNameCheck({ answer, order }: Answered): string {
-  const entries = order.kind !== "readable" ? [[renderOrder(order)]]
-    : order.entries.length === 0 ? [[`No entry of the project's order names \`${answer.name}\`.`]] : order.entries.map(entryLines);
+/** lay out what a name is or was, then each entry of the order that names it, or one line for why there is none to show
+ * @param document - whose order the check looked in
+ */
+export function renderNameCheck({ answer, order }: Answered, document: DirectionDocument): string {
+  const entries = order.kind !== "readable" ? [[renderOrder(order, { document })]]
+    : order.entries.length === 0 ? [[`No entry of ${document === "personal" ? "your own" : "the project's"} order names \`${answer.name}\`.`]] : order.entries.map(entryLines);
   return [describeNameAnswer(answer), ...entries].map(lines => lines.join("\n")).join("\n\n");
 }
 

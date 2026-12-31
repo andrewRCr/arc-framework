@@ -71,7 +71,7 @@ const KINDS = RemovalKindSchema.options.join(", ");
  */
 export function readEntryRemovals(content: string): InboxOutcome<EntryRemovalRequest[]> {
   const request = readEntryRequest(content, EntryRemoveRequestSchema,
-    `schemaVersion: 1 and an entries array, each entry with id, from and expectedVersion as \`arc inbox <list> --json\` (or \`arc direction --json\` for project-direction) lists them, as (${KINDS}), a reason of one line and at most 300 characters, and kept and keptVersion where another entry stays in its place`);
+    `schemaVersion: 1 and an entries array, each entry with id, from and expectedVersion as \`arc inbox <list> --json\` (or \`arc direction --json\` for project-direction and \`arc direction --personal --json\` for personal-direction) lists them, as (${KINDS}), a reason of one line and at most 300 characters, and kept and keptVersion where another entry stays in its place`);
   return request.status === "refused" ? request : { status: "ok", result: request.result.entries };
 }
 

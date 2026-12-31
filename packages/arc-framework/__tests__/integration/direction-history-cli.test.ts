@@ -1,10 +1,12 @@
 /** the registered command that prints the history of the project's order or of a person's own, over a store in Git */
 import { describe, expect, it, vi } from "vitest";
+import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { DirectionHistoryResultSchema } from "../../src/lib/direction/history-schema.js";
 import { DirectionResultSchema } from "../../src/lib/direction/result.js";
 import type { StoreHandle } from "../../src/lib/store/create.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
-import { directionReference, entryText, outcomeText } from "../helpers/direction-document.js";
+import { directionReference, entryText, outcomeText, ownReference } from "../helpers/direction-document.js";
+import { makeUnit } from "../helpers/store/direction-acts.js";
 import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
 import { moveReadStore } from "../helpers/store/move-read-store.js";
 import { removeLooseObject } from "../helpers/store/ref-plant.js";
@@ -91,6 +93,16 @@ describe("arc direction history", () => {
     const { result } = await history(f);
     expect(result).toMatchObject({ versions: [{ changes: [{ kind: "removed", item: { id: "d0000004" }, before: LAST.trimEnd(), removal: null }] },
       { changes: [{ kind: "removed", item: { id: "a0000001" }, before: LEFT.trimEnd(), removal: { kind: "folded", reason: "It went into Then this" } }] }, {}] });
+  }, 60_000);
+
+  it.each([["the project's order", directionReference, []], ["a person's own", ownReference("test-user"), ["--personal"]]] as const)("says what an entry said that `arc direction tidy` took out of %s, and why", async (_, document, flags) => {
+    const f = await readSessionFixture(), left = entryText("a0000001", "Start here", ["one"], "- _Why here:_ It comes first.\n");
+    await makeUnit(f.store, "one", { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
+    await seed(f, document, `${left}${LAST}`);
+    expect((await readSessionCli(f.root, ["direction", "tidy"])).exitCode ?? 0).toBe(0);
+    const { text, result } = await history(f, ...flags);
+    expect(result).toMatchObject({ versions: [{ author: expect.stringMatching(/^test-user@/u), changes: [{ kind: "removed", item: { id: "a0000001" }, before: left.trimEnd(), removal: { kind: "done", reason: "Shipped: one" } }] }, {}] });
+    expect(text.stdout).toMatch(/Removed entry "Start here" \(a0000001\) from 1[^\n]*\n {4}done: Shipped: one\n[^]*\| - _Why here:_ It comes first\.\n/u);
   }, 60_000);
 
   it("shows an outcome that a command removed, and each of its entries moved to the last list", async () => {

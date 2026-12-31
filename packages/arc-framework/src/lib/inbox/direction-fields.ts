@@ -4,7 +4,7 @@ import { itemFields, maskComments } from "../store/concurrency/entries.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import { changeEntryFields, invalidEntryFieldValue, readEntryField, validEntryFieldValue, type EntryField } from "../store/kinds/entry-fields.js";
 import { parseEntryList, type ParsedListEntry } from "../store/kinds/entry-list.js";
-import { PROJECT_DIRECTION } from "./direction-name.js";
+import { DIRECTION_NAMES, PROJECT_DIRECTION } from "./direction-name.js";
 import type { ItemToPlace } from "./direction-place.js";
 import { withEntryText } from "./entry-body.js";
 import { openCommentAt } from "./entry-text.js";
@@ -41,7 +41,7 @@ export function pickDirectionFields({ work, why, by, doneWhen }: DirectionFields
  */
 export function refuseDirectionFields(list: string, given: DirectionFields): LeftVerdict | null {
   const named = FIELDS.filter(({ key }) => given[key] !== undefined).map(({ flag }) => flag).join(" and ");
-  return named === "" ? null : failure("invalid-input", `${list} does not take ${named}.`, `Leave out ${named}, then retry. Only an item of ${PROJECT_DIRECTION} has the fields Work, Why here, By and Done when.`);
+  return named === "" ? null : failure("invalid-input", `${list} does not take ${named}.`, `Leave out ${named}, then retry. Only an item of ${PROJECT_DIRECTION} or ${DIRECTION_NAMES.personal} has the fields Work, Why here, By and Done when.`);
 }
 
 /** read what a request sets and clears, before the document is

@@ -3,7 +3,7 @@
 import { attemptDecision, DECISION_ATTEMPTS, listRecords, runDecision, type InboxDecision } from "../inbox/decision.js";
 import { planItemEdits, type ReadyItemEdit } from "../inbox/direction-edit.js";
 import { changeItem } from "../inbox/direction-fields.js";
-import type { DirectionName } from "../inbox/direction-name.js";
+import { directionCommand, documentNamed, titleOfDocument, type DirectionName } from "../inbox/direction-name.js";
 import { planItemRemovals } from "../inbox/direction-remove.js";
 import type { EntryRefusal } from "../inbox/left-entry.js";
 import { rowsInList } from "../inbox/listing.js";
@@ -46,8 +46,6 @@ export type OwnChangeOutcome<Result> =
   | { readonly status: "settled"; readonly result: Result; readonly changed: readonly string[]; readonly left: readonly UnchangedItem[];
     readonly notUpdated: string | null; readonly warnings: readonly FillingListWarning[] }
   | { readonly status: "not-updated"; readonly code: string; readonly reason: string; readonly remedy: Remedy; readonly notUpdated: string };
-
-const DOCUMENTS: Readonly<Record<DirectionName, string>> = { "project-direction": "The project's direction document", "personal-direction": "Your own direction document" };
 
 /** change a direction document as ARC, after the act that calls for it. the document is read here, and the decision goes again
  * with its new text when another session writes meanwhile, three times in all. it never throws, so the act stands whatever
@@ -92,10 +90,10 @@ function ownDecision<Result>(own: OwnChange<Result>, context: InboxContext): Inb
   return {
     entries: [], whenLeft: "write-the-rest",
     async read() {
-      const read = await resolveDirection(context);
+      const read = await resolveDirection(own.document, context);
       if (read.status === "refused") return read;
       const list = read.result, rows = rowsInList(list);
-      if (list.saved !== null && list.saved.conflicts.length > 0) return failure("record-conflicted", "A conflict that nobody has settled is stored in it.", howToSettle(list.saved.conflicts));
+      if (list.saved !== null && list.saved.conflicts.length > 0) return failure("record-conflicted", "A conflict that nobody has settled is stored in it.", howToSettle(own.document, list.saved.conflicts));
       if (rows.status === "refused") return rows;
       const parsed = parseEntryList(list.saved?.content ?? "", list.kind);
       return { status: "ok", result: { records: { list, rows: rows.result, items: parsed.success ? parsed.data.entries : [] }, observed: listRecords(list) } };
@@ -140,8 +138,8 @@ function unchanged(id: string, { condition, remedy }: EntryRefusal): UnchangedIt
 
 /** name the commands that show both versions of each conflict. what to do in the file then depends on what clashes, which
  * `arc direction` says beside the item. */
-function howToSettle(conflicts: readonly RecordReference[]): string {
-  return `View both versions: ${conflicts.map(reference => `arc status --conflicts ${formatConflictToken(reference)}`).join("; ")}. \`arc direction\` says how to settle ${conflicts.length === 1 ? "it" : "each"} in the document's file.`;
+function howToSettle(document: DirectionName, conflicts: readonly RecordReference[]): string {
+  return `View both versions: ${conflicts.map(reference => `arc status --conflicts ${formatConflictToken(reference)}`).join("; ")}. \`${directionCommand(documentNamed(document))}\` says how to settle ${conflicts.length === 1 ? "it" : "each"} in the document's file.`;
 }
 
 function notUpdated<Result>(own: OwnChange<Result>, { code, condition, remedy }: InboxRefusal): OwnChangeOutcome<Result> {
@@ -153,11 +151,11 @@ function notUpdated<Result>(own: OwnChange<Result>, { code, condition, remedy }:
 
 /** say in one line that a document was not updated, why, and what to do about it */
 export function describeNotUpdated({ document, reason, remedy }: { readonly document: DirectionName; readonly reason: string; readonly remedy: Remedy }): string {
-  return oneLine(`${DOCUMENTS[document]} was not updated. ${ended(reason)} ${remedy.text}`);
+  return oneLine(`${titleOfDocument(documentNamed(document))} was not updated. ${ended(reason)} ${remedy.text}`);
 }
 
 function sayLeft<Result>({ document, repair }: OwnChange<Result>, left: readonly UnchangedItem[]): string {
-  return oneLine(`${DOCUMENTS[document]} was not updated in full. ${left.map(({ reason, remedy }) => `${ended(reason)} ${remedy.text}`).join(" ")} Then run \`${repair}\`.`);
+  return oneLine(`${titleOfDocument(documentNamed(document))} was not updated in full. ${left.map(({ reason, remedy }) => `${ended(reason)} ${remedy.text}`).join(" ")} Then run \`${repair}\`.`);
 }
 
 /** a refusal from the store can lack its period */

@@ -1,10 +1,11 @@
-/** a landing takes the work it completes out of the project's order, and stands whatever becomes of that */
+/** a landing takes the work it completes out of the project's order and that of the person who acts, and stands whatever becomes of
+ * that */
 import { describe, expect, it } from "vitest";
 import type { Store } from "../../../../src/lib/store/contract.js";
 import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
 import { runArchive } from "../../../../src/lib/work-unit/verbs/archive.js";
-import { directionReference, entryText, outcomeText } from "../../../helpers/direction-document.js";
-import { breakAfterAct, DOCUMENT_STATES, expectSaid, readsAtBothSizes, savedDirection, saveDirection } from "../../../helpers/direction-states.js";
+import { directionReference, entryText, outcomeText, ownReference } from "../../../helpers/direction-document.js";
+import { ACTOR, breakAfterAct, DOCUMENT_STATES, MINE, expectSaid, readsAtBothSizes, savedDirection, saveDirection } from "../../../helpers/direction-states.js";
 import { storeOnlyTransition } from "../../../helpers/store/fence-repository.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
 import { createMemoryRemote } from "../../../helpers/store/sync.js";
@@ -93,11 +94,44 @@ describe("a landing that cannot change the document", () => {
   });
 });
 
+describe("the order of the person who acts", () => {
+  const OWN = entryText("b0000001", "Mine", ["one"]) + entryText("b0000002", "Later", ["two"]), LEFT = entryText("b0000002", "Later", ["two"]);
+
+  it.each(DOCUMENT_STATES)("is changed beside the project's, in a write and with a result of its own, when it is $state", async state => {
+    const p = await project(FIRST + SECOND), store = await state.arrange(p.store, OWN, "b0000001", MINE);
+    expectSaid(state, warningsOf(await p.land("one", store)), REPAIR, "Your own direction document");
+    expect(await p.now()).toBe(SECOND);
+    if (state.state === "readable") {
+      expect(await savedDirection(p.store, MINE)).toBe(LEFT);
+      const [last] = lifecycleSuccess(await p.store.history({ reference: MINE }));
+      expect(last?.provenance).toMatchObject({ verb: "archive", lifecycleAction: "remove", removals: [{ id: "b0000001", kind: "done", reason: "Shipped: one", removedBy: "test-user" }] });
+    } else if (state.state !== "absent") expect(await savedDirection(p.store, MINE)).toContain("Mine");
+  });
+
+  it("does not wait for the project's while that one is in conflict", async () => {
+    const p = await project(), [state] = DOCUMENT_STATES.filter(each => each.state === "in conflict");
+    await state?.arrange(p.store, FIRST, ID);
+    await saveDirection(p.store, () => OWN, MINE);
+    expect(warningsOf(await p.land("one"))).toEqual([expect.stringMatching(/^The project's direction document was not updated\. /u)]);
+    expect([await p.now(), await savedDirection(p.store, MINE)]).toEqual([FIRST, LEFT]);
+  });
+
+  it("is that person's alone, and nothing is said of it or done to it when nobody is known to act", async () => {
+    const p = await project(FIRST), theirs = ownReference("alice");
+    for (const document of [MINE, theirs]) await saveDirection(p.store, () => OWN, document);
+    const unknown = await runArchive({ executor: storeOnlyTransition(p.store, "/repo"), fs: { readdir: async () => [] }, clock: () => new Date("2026-10-14T12:00:00Z") }, { name: "one", prUrl: "https://github.com/o/r/pull/1" });
+    expect(warningsOf(unknown)).toEqual([expect.stringMatching(/^The project's direction document was not updated\. /u)]);
+    expect(await savedDirection(p.store, MINE)).toBe(OWN);
+    expect(warningsOf(await p.land("one"))).toEqual([]);
+    expect([await savedDirection(p.store, MINE), await savedDirection(p.store, theirs)]).toEqual([LEFT, OWN]);
+  });
+});
+
 /** a push's answer as it reads when everything went but the document, whose publication is then reported by itself */
-function leaveOut(pushed: Awaited<ReturnType<Store["push"]>>): Awaited<ReturnType<Store["push"]>> {
+function leaveOut(pushed: Awaited<ReturnType<Store["push"]>>, families: ("project-vector" | "user-vector")[] = ["project-vector"]): Awaited<ReturnType<Store["push"]>> {
   const { publishes, ...result } = lifecycleSuccess(pushed);
-  return { status: "ok", result: { ...result, publishes: [...publishes.filter(({ families }) => !families.includes("project-vector")),
-    { families: ["project-vector"], status: "failed", retryCount: 0, waitedMs: 0, failure: { code: "refused", class: "terminal", message: "rejected", condition: "The document's ref is damaged.", remedy: { text: "Repair the ref, then retry." } } }] } };
+  return { status: "ok", result: { ...result, publishes: [...publishes.filter(each => !each.families.some(family => families.some(name => name === family))),
+    { families, status: "failed", retryCount: 0, waitedMs: 0, failure: { code: "refused", class: "terminal", message: "rejected", condition: "The document's ref is damaged.", remedy: { text: "Repair the ref, then retry." } } }] } };
 }
 
 describe("what a landing publishes", () => {
@@ -120,6 +154,32 @@ describe("what a landing publishes", () => {
     expect(p.sent()).toBe(entryText("a0000003", "Both", ["two", "three"]));
   });
 
+  it("is sent once more in all when both documents changed, and when only the person's own did", async () => {
+    const p = await published(FIRST + entryText("a0000003", "Both", ["two", "three"]));
+    await saveDirection(p.store, () => entryText("b0000001", "Mine", ["one"]) + entryText("b0000002", "Later", ["two"]), MINE);
+    warningsOf(await p.land("one", p.counted()));
+    expect(p.pushes()).toBe(2);
+    warningsOf(await p.land("two", p.counted()));
+    expect(p.pushes()).toBe(4);
+    expect(p.sent()).toBe(await p.now());
+  });
+
+  it.each([[["user-vector"], "Your own direction document was updated, but the change is not published yet."], [["project-vector"], "The project's direction document was updated, but the change is not published yet."],
+    [["project-vector", "user-vector"], "The project's direction document and your own direction document were updated, but the change is not published yet."]] as const)("names each document that was not sent, and no other: %s", async (families, said) => {
+    const p = await published(FIRST);
+    await saveDirection(p.store, () => entryText("b0000001", "Mine", ["one"]), MINE);
+    const warnings = warningsOf(await p.land("one", p.counted(async (push, count) => count === 1 ? push() : leaveOut(await push(), [...families]))));
+    expect(warnings).toEqual([expect.stringContaining(`${said} The document's ref is damaged. Repair the ref, then retry. Then retry the archive to publish it: `)]);
+  });
+
+  it.each([["unanswered", [expect.stringMatching(/^test-user's own records \([^)]*direction[^)]*\) were not sent to origin /u)]], ["keep", []]] as const)("is no failure where the person's own waits for an answer or stays in the clone, which is told once at most: %s", async (reason, said) => {
+    const p = await published(FIRST), held = async (push: () => ReturnType<Store["push"]>, count: number): ReturnType<Store["push"]> => ({ status: "ok", result: { ...lifecycleSuccess(await push()),
+      personalHeld: { identity: ACTOR, families: count === 1 ? ["claims"] : ["claims", "user-vector"], remote: "origin", address: "https://example.com/state.git", reason } } });
+    await saveDirection(p.store, () => entryText("b0000001", "Mine", ["one"]), MINE);
+    expect(warningsOf(await p.land("one", p.counted(held)))).toEqual(said);
+    expect(p.pushes()).toBe(2);
+  });
+
   it.each([["is refused", async (p: Awaited<ReturnType<typeof published>>, push: () => ReturnType<Store["push"]>) => { p.remote.condition = "refusing"; return push(); }, "Remote policy refuses this publish."],
     ["leaves the document alone out", async (_: unknown, push: () => ReturnType<Store["push"]>) => leaveOut(await push()), "The document's ref is damaged."],
     ["fails", () => Promise.reject(new Error("git ended with 128")), "git ended with 128"]] as const)("is warned of when that second time %s, with the archive as its remedy, and the archive sends it later", async (_, second, reason) => {
@@ -137,11 +197,12 @@ describe("what a landing publishes", () => {
   });
 });
 
-it("adds one read of the document and no listing, with 1,000 shipped units as with 10", async () => {
+it.each([["the project's alone", false], ["both documents", true]])("adds one read of each document and no other listing, with 1,000 shipped units as with 10: %s", async (_, isBoth) => {
   const { few, many } = await readsAtBothSizes(async () => {
     const p = await project(CONFIRMED + GOAL + FIRST + SECOND);
+    if (isBoth) await saveDirection(p.store, () => entryText("b0000001", "Mine", ["one"]), MINE);
     return { store: p.store, act: async store => { warningsOf(await p.land("one", store)); expect(await p.now()).toBe(CONFIRMED + GOAL + SECOND); } };
   });
   expect(many).toEqual(few);
-  expect(few.following).toEqual(["list project-vector/direction"]);
+  expect(few.following).toEqual(["list project-vector/direction", "read user-vector/direction"]);
 });

@@ -38,7 +38,10 @@ export type StoreRenameCheckoutMove =
 export interface StoreRenameCheckoutRequest { checkoutPath: string; sourceSlug: string; targetSlug: string }
 /** Store and physical boundaries supplied by the production command adapter. */
 export interface StoreRenameContext {
-  store: Store; cwd: string; exec: GitExec; baseBranch: string; projectId?: () => Promise<string>; locusPorts?: LocusPorts;
+  store: Store; cwd: string; exec: GitExec; baseBranch: string;
+  /** who renames, whose own direction document takes the new name beside the project's. a rename that gives none leaves it out. */
+  identity?: string;
+  projectId?: () => Promise<string>; locusPorts?: LocusPorts;
   renameCheckout?: (request: StoreRenameCheckoutRequest, onPrepared?: (receipt: StoreRenameCheckoutReceipt) => void) => Promise<StoreRenameCheckoutReceipt>;
   /** this rename's recorded checkout move, read once, or `null` when none is outstanding */
   readCheckoutMove?: (request: StoreRenameCheckoutRequest) => Promise<StoreRenameCheckoutMove | null>;
@@ -126,7 +129,7 @@ async function renameSelectedWorkUnit(ctx: StoreRenameContext, params: { operand
     keptBranches: retainedBranchReport(subject.primary, branch).keptBranches };
   const post = await finishRename({ ...ctx, exec, cwd: state.cwd }, branch, params);
   const reference = RecordReferenceSchema.parse({ ...subject.primary.reference, owner: { ...subject.primary.reference.owner, name: target } });
-  const direction = await renameInDirection(ctx.store, subject, target, state.resolution);
+  const direction = await renameInDirection(ctx, subject, target, state.resolution);
   if (post.status === "partial") return { ...post, reason: [post.reason, ...former.advisories, ...direction].join("\n"), reference, report };
   const shape: RenameSubjectShape = subject.primary.placement?.kind === "backlog" ? "stub"
     : subject.primary.placement?.kind === "completed" ? "archived" : state.checkout?.shape ?? (holder === null ? "in-place" : "spawned");
@@ -135,17 +138,17 @@ async function renameSelectedWorkUnit(ctx: StoreRenameContext, params: { operand
     report,
     ...(state.checkout === undefined ? {} : state.checkout.report) };
 }
-/** put the new name into the project's order, and give what the rename's result says of that
+/** put the new name into the direction documents, and give what the rename's result says of that
  * @param known - which unit the old name meant when this rename was written. a resumed one asks it here, because another unit
  *   can have taken the name since.
  */
-async function renameInDirection(store: Store, { primary, operand, originName }: StoreRenameSubject, target: string, known?: RenameReferenceResolution): Promise<readonly string[]> {
+async function renameInDirection({ store, identity }: Pick<StoreRenameContext, "store" | "identity">, { primary, operand, originName }: StoreRenameSubject, target: string, known?: RenameReferenceResolution): Promise<readonly string[]> {
   const { owner } = primary.reference;
   const meaning = known ?? await readRenameResolution(store, primary.reference, originName).then(
     (read): StoredRename["meaning"] => read.status === "ok" ? read.result.resolution : { unread: read.refusal.condition, remedy: read.refusal.remedy },
     (error: unknown) => ({ unread: error instanceof Error ? error.message : String(error) }));
   const { notices } = await followRename({ from: originName, to: target, meaning,
-    repair: `arc rename ${"uid" in owner && owner.uid !== undefined ? owner.uid : quoteShellArgument(operand)} ${target}` }, { store });
+    repair: `arc rename ${"uid" in owner && owner.uid !== undefined ? owner.uid : quoteShellArgument(operand)} ${target}` }, { store, identity });
   return notices;
 }
 function retainedBranchReport(primary: StoreRecord, branch: BranchRename | undefined): RenameReport {

@@ -3,23 +3,24 @@ import { describe, expect, it } from "vitest";
 import { confirmDirection, ConfirmResultSchema } from "../../../../src/lib/direction/confirm.js";
 import { localCalendarDate } from "../../../../src/lib/local-calendar-date.js";
 import type { BatchInput } from "../../../../src/lib/store/write.js";
-import { CONFIRMED, directionNow, directionText, seedDirection } from "../../../helpers/direction-commands.js";
+import { BOTH_DOCUMENTS, CONFIRMED, DIRECTION, directionNow, directionText, seedDirection } from "../../../helpers/direction-commands.js";
 import { FILLING_LINE, padded } from "../../../helpers/filling-lists.js";
 import { createInboxHarness } from "../../../helpers/inbox-harness.js";
 import { assertSchemaAccepts } from "../../../helpers/schema-assertion.js";
 
 const ORDER = "a 1 2 | b 3 | last 4";
 
-async function direction(content?: string) {
-  const h = createInboxHarness(), batches: BatchInput[] = [], document = content === undefined ? undefined : await seedDirection(h, content);
+async function orderNamed(list: (typeof BOTH_DOCUMENTS)[number][0], content?: string) {
+  const h = createInboxHarness(), batches: BatchInput[] = [], document = content === undefined ? undefined : await seedDirection(h, content, list);
   const batch = h.context.store.batch.bind(h.context.store);
   h.context.store.batch = input => { batches.push(input); return batch(input); };
   const confirm = async (expectedVersion = document?.version ?? "v1:0000000000000000", context = h.context) =>
-    assertSchemaAccepts(ConfirmResultSchema, await confirmDirection({ expectedVersion }, context));
-  return { h, batches, document, confirm, now: () => directionNow(h), today: localCalendarDate(h.context.now()) };
+    assertSchemaAccepts(ConfirmResultSchema, await confirmDirection({ document: list === DIRECTION ? "project" : "personal", expectedVersion }, context));
+  return { h, batches, document, confirm, now: () => directionNow(h, list), today: localCalendarDate(h.context.now()) };
 }
 
-describe("a confirmation at the version that was read", () => {
+describe.each(BOTH_DOCUMENTS)("a confirmation of %s at the version that was read", list => {
+  const direction = (content?: string) => orderNamed(list, content);
   it("writes the day on the local calendar and changes no other byte", async () => {
     const text = directionText(ORDER), d = await direction(text), result = await d.confirm();
     expect(result).toEqual({ schemaVersion: 1, mode: "direction-confirm", state: "confirmed", date: d.today, version: expect.stringMatching(/\S/u) });
@@ -49,10 +50,11 @@ describe("a confirmation at the version that was read", () => {
   });
 });
 
-describe("a confirmation that is refused", () => {
+describe.each(BOTH_DOCUMENTS)("a confirmation of %s that is refused", (list, shows) => {
+  const direction = (content?: string) => orderNamed(list, content);
   it("is one for a version that is not the document's now, and it says to read the order again", async () => {
     const text = directionText(ORDER), d = await direction(text), result = await d.confirm("v1:0000000000000000");
-    expect(result).toMatchObject({ mode: "direction-confirm", state: "refused", code: "changed-document", reason: expect.stringContaining("changed"), remedy: { text: expect.stringMatching(/^Read the order again with `arc direction`/u) } });
+    expect(result).toMatchObject({ mode: "direction-confirm", state: "refused", code: "changed-document", reason: expect.stringContaining("changed"), remedy: { text: expect.stringMatching(new RegExp(`^Read the order again with \`${shows}\``, "u")) } });
     // naming the version would invite a confirmation of an order that nobody read
     expect(JSON.stringify(result)).not.toContain(d.document?.version);
     expect([await d.now(), d.batches]).toEqual([text, []]);
@@ -60,7 +62,7 @@ describe("a confirmation that is refused", () => {
 
   it.each([["nobody has written", undefined], ["holds no item", "# Direction\n\n## No outcome\n"]])("is one of an order that %s, and it says how to add an item", async (_, content) => {
     const d = await direction(content);
-    expect(await d.confirm()).toMatchObject({ state: "refused", code: "not-found", remedy: { text: expect.stringContaining("`arc route --to project-direction`") } });
+    expect(await d.confirm()).toMatchObject({ state: "refused", code: "not-found", remedy: { text: expect.stringContaining(`\`arc route --to ${list}\``) } });
     expect(d.batches).toEqual([]);
   });
 
@@ -81,4 +83,10 @@ describe("a confirmation that is refused", () => {
     const store = Object.assign(Object.create(d.h.context.store) as typeof d.h.context.store, { batch: async () => ({ status: "refused", refusal: { code: "namespace-corrupt", class: "terminal", namespace: "project", condition: "It is damaged.", remedy: { text: "Repair it." } } }) });
     expect(await d.confirm(undefined, { ...d.h.context, store })).toMatchObject({ state: "refused", code: "namespace-corrupt", reason: "It is damaged.", remedy: { text: "Repair it." } });
   });
+});
+
+it("changes no order but the one that it is for", async () => {
+  const { h, confirm } = await orderNamed("personal-direction", directionText(ORDER)), shared = (await seedDirection(h, directionText(ORDER))).content;
+  expect(await confirm()).toMatchObject({ state: "confirmed" });
+  expect([await directionNow(h), await directionNow(h, "personal-direction")]).toEqual([shared, shared.replace("`2026-01-15`", `\`${localCalendarDate(h.context.now())}\``)]);
 });

@@ -4,7 +4,8 @@ import { EntryEditResultSchema } from "../../src/lib/inbox/edit.js";
 import { EntryRemovalsResultSchema } from "../../src/lib/inbox/past-removals.js";
 import { EntryRemoveResultSchema } from "../../src/lib/inbox/remove.js";
 import { RouteResultSchema } from "../../src/lib/inbox/route.js";
-import { DIRECTION, directionItem, directionNow, directionText, idOf, orderIn, seedDirection } from "../helpers/direction-commands.js";
+import { DirectionResultSchema } from "../../src/lib/direction/result.js";
+import { DIRECTION, directionItem, directionNow, directionText, idOf, orderIn, PERSONAL_DIRECTION, seedDirection } from "../helpers/direction-commands.js";
 import { CALL_LIMIT } from "../helpers/call-limit.js";
 import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
@@ -64,3 +65,34 @@ it("removes an item by options, says what an outcome left behind, and finds the 
   expect(stdout).toContain(`from ${DIRECTION}\n`);
   expect(stdout).toContain(`  Kept: ${DIRECTION}:${idOf("2")}\n`);
 }, 6 * CALL_LIMIT);
+
+it("does for a person's own order what each flag in it says, and leaves the project's as it was", async () => {
+  const { f, order, arc } = await direction("a 1 2"), mine = directionText("b 3 | c").replace("2026-01-15", "unconfirmed").replace("- _Why here:_ Reason b", "- _By:_ `2026-01-01`");
+  await seedDirection(f.h, mine, PERSONAL_DIRECTION);
+  const show = async () => {
+    const { result } = await arc(["direction", "--personal", "--json"]), shown = assertSchemaAccepts(DirectionResultSchema, result);
+    if (shown.state === "refused" || shown.direction.kind !== "readable") throw new Error(JSON.stringify(shown));
+    return shown.direction;
+  };
+  const flagged = async () => { const { flags, groups } = await show(); return [...flags, ...groups.flatMap(({ outcome }) => outcome?.flags ?? [])]; };
+  /** the command that a flag's text names, with its values filled in */
+  const named = async (code: string, values: Record<string, string>): Promise<string[]> => {
+    const text = (await flagged()).find(flag => flag.code === code)?.remedy.text ?? "", command = /(?:: )arc ((?:entry|direction confirm).*)\.$/u.exec(text)?.[1];
+    if (command === undefined) throw new Error(`${code} names no command: ${text}`);
+    return command.split(" ").map(word => values[word] ?? word);
+  };
+  expect(await arc(await named("order-unconfirmed", { "<version>": (await show()).version }))).toMatchObject({ exitCode: 0 });
+  expect(await arc(await named("by-passed", { "<date>": "2099-01-01" }))).toMatchObject({ exitCode: 0 });
+  expect(await arc(await named("outcome-empty", { "<why>": "Reached" }))).toMatchObject({ exitCode: 0 });
+  expect(await arc(["route", "--to", PERSONAL_DIRECTION, "--under", idOf("b")], "### Mine")).toMatchObject({ exitCode: 0, result: { state: "routed", destination: { list: PERSONAL_DIRECTION } } });
+  expect([await flagged(), orderIn(await directionNow(f.h, PERSONAL_DIRECTION)), await order()]).toEqual([[], "b 3 Mine", "a 1 2"]);
+  expect((await arc(["entry", "removals", idOf("c")])).stdout).toContain(`from ${PERSONAL_DIRECTION}\n`);
+}, 12 * CALL_LIMIT);
+
+it("asks for an ID and version by the command that shows a person's own order, and for the document's name in a request file", async () => {
+  const { arc } = await direction("a 1");
+  for (const args of [["entry", "edit", idOf("1"), "--in", PERSONAL_DIRECTION, "--why", "Now."], ["entry", "remove", idOf("1"), "--from", PERSONAL_DIRECTION]]) {
+    expect(await arc([...args, "--json"])).toMatchObject({ exitCode: 1, result: { code: "invalid-input", remedy: { text: expect.stringContaining("`arc direction --personal --json`") } } });
+  }
+  for (const command of ["edit", "remove"]) expect(await arc(["entry", command, "--file", "-", "--json"], "{}")).toMatchObject({ exitCode: 1, result: { remedy: { text: expect.stringContaining("`arc direction --personal --json`") } } });
+}, 5 * CALL_LIMIT);

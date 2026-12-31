@@ -7,6 +7,7 @@ import { observeRecords } from "../store/record-observations.js";
 import type { StoreRefusal } from "../store/refusal.js";
 import { projectDocumentPath } from "../store/target-classification.js";
 import type { BatchInput, BatchResult, Mutation, RecordObservation } from "../store/write.js";
+import { documentOfKind, titleOfDocument } from "./direction-name.js";
 import type { EntryRefusal, EntryVerdict } from "./left-entry.js";
 import type { NamedList } from "./lists.js";
 import { failure, withProvenance } from "./refusals.js";
@@ -100,8 +101,8 @@ export function decisionWentStale(refusal: StoreRefusal, batch: Pick<BatchInput,
 /** refuse a decision whose last attempt went stale too. a direction document that kept changing is named, since it is what a
  * person goes back to. */
 export function recordsKeptChanging(refusal: StoreRefusal): ReturnType<typeof failure> {
-  const isDirection = refusal.code === "version-conflict" && refusal.records.some(({ kind }) => kind === "project-vector/direction");
-  return failure("version-conflict", isDirection ? `The project's direction document kept changing: each of the ${DECISION_ATTEMPTS} attempts to write this request found it changed again. Nothing was written.`
+  const document = refusal.code === "version-conflict" ? refusal.records.map(({ kind }) => documentOfKind(kind)).find(each => each !== null) : undefined;
+  return failure("version-conflict", document ? `${titleOfDocument(document)} kept changing: each of the ${DECISION_ATTEMPTS} attempts to write this request found it changed again. Nothing was written.`
     : `The records this request was decided from kept changing: all ${DECISION_ATTEMPTS} attempts to write it found them changed again. Nothing was written.`,
     "Run the same request again once the other sessions' writes have finished.", refusal);
 }

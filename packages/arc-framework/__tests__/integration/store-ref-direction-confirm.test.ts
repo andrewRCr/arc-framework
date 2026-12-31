@@ -29,12 +29,12 @@ describe("a confirmation while another session writes", () => {
   it("is refused after one try, and goes through at the version that is read then", async () => {
     await expectObservationsToRefuse(async observations => {
       const h = await direction("a 1 2"), { context, writes } = raced(h, { observations, rival: () => saveList(h.other, h.fixture.reference("project-vector/direction"), () => directionText("a 2 1")) });
-      const result = await confirmDirection({ expectedVersion: h.document.version }, context);
+      const result = await confirmDirection({ document: "project", expectedVersion: h.document.version }, context);
       return { writes, assertRefused: async () => {
         expect(result).toMatchObject({ state: "refused", code: "changed-document", remedy: { text: expect.stringContaining("`arc direction`") } });
         expect(writes).toHaveLength(1);
         expect(await directionNow(h)).toBe(directionText("a 2 1"));
-        expect(await confirmDirection({ expectedVersion: (await readNow(h)).version }, h.context)).toMatchObject({ state: "confirmed" });
+        expect(await confirmDirection({ document: "project", expectedVersion: (await readNow(h)).version }, h.context)).toMatchObject({ state: "confirmed" });
         expect(await directionNow(h)).toBe(directionText("a 2 1").replace(CONFIRMED, `- _Order confirmed:_ \`${localCalendarDate(h.context.now())}\``));
       } };
     });
@@ -43,9 +43,9 @@ describe("a confirmation while another session writes", () => {
   it.each(["before it reads", "between its check and its write"])("brings no entry back that left %s", async when => {
     const h = await direction("a 1 2"), { context } = raced(h, { rival: async () => when.startsWith("between") ? removeByOther(h, "1") : undefined });
     if (when.startsWith("before")) await removeByOther(h, "1");
-    expect(await confirmDirection({ expectedVersion: h.document.version }, context)).toMatchObject({ state: "refused", code: "changed-document" });
+    expect(await confirmDirection({ document: "project", expectedVersion: h.document.version }, context)).toMatchObject({ state: "refused", code: "changed-document" });
     expect(orderIn(await directionNow(h))).toBe("a 2");
-    expect(await confirmDirection({ expectedVersion: (await readNow(h)).version }, h.context)).toMatchObject({ state: "confirmed" });
+    expect(await confirmDirection({ document: "project", expectedVersion: (await readNow(h)).version }, h.context)).toMatchObject({ state: "confirmed" });
     expect(orderIn(await directionNow(h))).toBe("a 2");
   });
 });
@@ -54,7 +54,7 @@ it("dates an order that shows a conflict, and leaves the conflict open", async (
   const h = await direction("a 1 2");
   await fileConflicts(h.fixture.store, directionConflict("one", idOf("1")));
   const before = await readNow(h);
-  expect(await confirmDirection({ expectedVersion: before.version }, h.context)).toMatchObject({ state: "confirmed" });
+  expect(await confirmDirection({ document: "project", expectedVersion: before.version }, h.context)).toMatchObject({ state: "confirmed" });
   expect(await readNow(h)).toMatchObject({ conflicts: before.conflicts, content: expect.stringContaining(`\`${localCalendarDate(h.context.now())}\``) as string });
   expect(before.conflicts).toHaveLength(1);
 });

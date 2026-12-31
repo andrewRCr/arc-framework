@@ -212,11 +212,12 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     summary: COMMAND_SUMMARIES["direction check"],
     examples: [
       ["arc direction check old-name", "See what the records show about a name, and how to repair it"],
+      ["arc direction check old-name --personal", "Give the entries of your own order in place of the project's"],
       ["arc direction check old-name --json", "Read it as JSON, with the edit for each entry"],
     ],
     notes: [
       ["When to use it:", "A Flag: line in arc direction says that a name fits no design unit, fits more than one, or cannot be read. "
-        + "The name need not stand on an entry."],
+        + "The name need not stand on an entry. A flag in your own order gives the command with --personal, which changes nothing of what the records say."],
       ["What it says:", "The unit's current name after a rename, or the units that a split sent its work to. "
         + "Otherwise what else the name is or was: an abandoned unit and when, a cohort and its open units, an Errand, or each open unit that has it with its UID."],
       ["The edit:", "Each entry that names it, with its ID and version, its Work line as it stands and the line to put in its place. "
@@ -234,7 +235,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     ],
     notes: [
       ["What it shows:", "Each version that changed something, with its date and who made it, and each change with the text before and after. "
-        + "An item was added, removed or moved, or its title, a field or its text changed. A removal by arc entry remove shows its kind and reason."],
+        + "An item was added, removed or moved, or its title, a field or its text changed. A removal by arc entry remove shows its kind and reason, and so does one that ARC made because the work had shipped."],
       ["Copies changed apart:", "Each change stands once, under the person who made it. A sync that only joins two copies shows nothing of its own, "
         + "also when it leaves a conflict open."],
       ["What moved:", "Nothing records which of two neighbors that swapped a person moved, so both show as moved."],
@@ -245,12 +246,13 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     summary: COMMAND_SUMMARIES["direction confirm"],
     examples: [
       ["arc direction confirm --expected-version <v>", "Confirm the order at the version that arc direction shows"],
+      ["arc direction confirm --personal --expected-version <v>", "Confirm your own order in place of the project's"],
     ],
     notes: [
       ["What it does:", "It writes today as the day that the order was confirmed and changes nothing else. "
         + "That also answers the question that a merge raises when it marks the order unconfirmed."],
       ["The version:", "A confirmation is only for the order that the person saw. When the document has changed since, it is refused and nothing is written: "
-        + "read the order again with arc direction, then confirm it at the version shown there."],
+        + "read the order again with arc direction, or arc direction --personal for your own, then confirm it at the version shown there."],
     ],
   },
   "direction tidy": {
@@ -260,6 +262,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc direction tidy --json", "Read the result as JSON"],
     ],
     notes: [
+      ["Which orders:", "The project's and your own, each in a write and with a result of its own, so one that cannot be updated does not hold up the other. Nobody else's order is read."],
       ["What goes:", "An entry goes when every design unit it names has shipped. Its removal is recorded as done with those names, and arc entry removals finds it later. "
         + "An outcome never leaves this way, nor does an entry that names no unit."],
       ["What stays:", "Every other entry that names work, each with the reason: a unit that has not shipped, or a name that is in doubt because it fits no unit, fits more than one, or belongs to a record that cannot be read. "
@@ -275,15 +278,16 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc route --to project < entry.md", "Add a new entry"],
       ["arc route --to project --template", "Print the entry's shape there"],
       ["arc route --to project-direction --before 1a2b3c4d < entry.md", "Add to the project's direction"],
+      ["arc route --to personal-direction < entry.md", "Add to the order that you keep for yourself"],
     ],
     notes: [
       ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"from\", \"expectedVersion\", \"to\", ...}]}, and - reads standard input. "
         + "Each entry takes section, homeVersion, kind, area, waitsOn, shapes, opening and decided, as the options of a single move do. "
         + "They move in the order given, and a request adds no new entry. "
         + "Entries that cannot move are named and left, the rest land, and the exit code is then 1."],
-      ["The project's direction:", "Standard input holds one entry under a ### heading or one outcome under a ## heading. "
+      ["A direction document:", "project-direction is the project's order and personal-direction your own, which ARC shows to nobody else. Standard input holds one entry under a ### heading or one outcome under a ## heading. "
         + "An entry goes beside another, last under an outcome, or at the end of the last list, which is also --under none. An outcome goes beside another, or after the last. "
-        + "The place is found in the document as it stands at the write. Move or edit an item that is there with arc entry edit."],
+        + "The place is found in the document as it stands at the write. Move or edit an item that is there with arc entry edit. No entry moves between a direction document and another list."],
     ],
   },
   "entry": { summary: COMMAND_SUMMARIES["entry"], notes: [["Related:", "arc entry edit --help, arc entry split --help, arc entry remove --help, arc entry removals --help"]] },
@@ -302,7 +306,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"in\", \"expectedVersion\", ...}]}, and - reads standard input. "
         + "Each entry takes kind, area, waitsOn, shapes, opening, decided, text and clear, a list of fields. "
         + "Entries that cannot be edited are named and left, the rest land, and the exit code is then 1."],
-      ["The project's direction:", "An item takes --work, --why, --by, --done-when, --clear and --text, and --before, --after or --under to move it. An outcome moves with its entries. "
+      ["A direction document:", "--in project-direction changes the project's order and --in personal-direction your own. An item takes --work, --why, --by, --done-when, --clear and --text, and --before, --after or --under to move it. An outcome moves with its entries. "
         + "The place is found in the document as it stands at the write, and an item whose neighbor is gone stays where it was. "
         + "In a request the options are work, why, by, doneWhen, before, after and under, and the moves apply in the order given."],
     ],
@@ -330,8 +334,8 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
         + "Anyone removes from the project inbox or a backlog design unit's list, and only the owner from any other design unit's list or an Errand's description."],
       ["Several at once:", "The request is {\"schemaVersion\": 1, \"entries\": [{\"id\", \"from\", \"expectedVersion\", \"as\", \"reason\"}]}, with kept and keptVersion where they apply, and - reads standard input. "
         + "All entries come from one list. Those that cannot be removed are named and left, the rest go, and the exit code is then 1."],
-      ["The project's direction:", "--from project-direction removes an entry or an outcome. An outcome's entries move to the end of the last list, and the result says how many. "
-        + "--kept names another item there or an entry of any list but your personal inbox, and no other list's removal names an item there. "
+      ["A direction document:", "--from project-direction or personal-direction removes an entry or an outcome. An outcome's entries move to the end of the last list, and the result says how many. "
+        + "--kept names another item there or an entry of any list. A removal from the project's names nothing in your personal inbox or your own order, since others could not find it, and no other list's removal names an item of either order. "
         + "Use --as folded without --kept in those cases, with a reason in your own words."],
     ],
   },
@@ -342,7 +346,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc entry removals --since 2026-01-01", "List every removal from a date on"],
     ],
     notes: [
-      ["What it covers:", "The project inbox, the project's direction, every design unit's list, and your own personal inbox. "
+      ["What it covers:", "The project inbox, the project's direction, every design unit's list, and your own personal inbox and direction. "
         + "An ID is unique only within one list, so one ID can return several entries.\n"
         + "An entry deleted by hand in its file has no recorded reason. "
         + "Ended design units whose history is not in this clone are named beside the results."],

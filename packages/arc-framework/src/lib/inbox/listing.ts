@@ -5,7 +5,7 @@ import { maskComments } from "../store/concurrency/entries.js";
 import type { StoreRecord } from "../store/read.js";
 import { listInboxEntriesNamingTarget } from "../user-sync/inbox-target.js";
 import { readNamedTargets } from "../store/kinds/entry-fields.js";
-import { memberOf } from "./direction-name.js";
+import { memberOf, readingCommand } from "./direction-name.js";
 import { refuseDirectionListing } from "./direction-refusals.js";
 import { resolveEntryList, failure, isDirection, type NamedList, type ResolvedEntryList } from "./lists.js";
 import { markSurvivors } from "./survivors.js";
@@ -71,15 +71,16 @@ export function rowsInList(list: NamedList, malformed?: MalformedListEntry[]): I
   return rows;
 }
 
-/** what to do about a list that gives no rows, by what is wrong with it, for a direction document and for any other list */
+/** what to do about a list that gives no rows, by what is wrong with it, for a direction document that a command shows and for any
+ * other list */
 const REPAIRS = {
-  unreadable: { direction: "Correct what is named in the document's file and run arc save. Then read the order again with `arc direction` and retry.", other: "Repair the entry list, then list it again." },
-  "no-id": { direction: "Run arc save, which gives each item its ID. Then read the order again with `arc direction` and retry.", other: "Persist the list through its store to stamp entry IDs, then list it again." },
-  "repeated-id": { direction: "`arc direction` shows both items. Take the _Id:_ line off the newer one in the document's file and run arc save, which gives it one of its own. Then retry.", other: "Give each entry a unique _Id:_ before routing it." },
+  unreadable: { direction: (shows: string) => `Correct what is named in the document's file and run arc save. Then read the order again with \`${shows}\` and retry.`, other: "Repair the entry list, then list it again." },
+  "no-id": { direction: (shows: string) => `Run arc save, which gives each item its ID. Then read the order again with \`${shows}\` and retry.`, other: "Persist the list through its store to stamp entry IDs, then list it again." },
+  "repeated-id": { direction: (shows: string) => `\`${shows}\` shows both items. Take the _Id:_ line off the newer one in the document's file and run arc save, which gives it one of its own. Then retry.`, other: "Give each entry a unique _Id:_ before routing it." },
 } as const;
 
 function parseRows(list: NamedList & { saved: StoreRecord }, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
-  const parsed = parseEntryList(list.saved.content, list.kind), repair = (defect: keyof typeof REPAIRS): string => REPAIRS[defect][isDirection(list) ? "direction" : "other"];
+  const parsed = parseEntryList(list.saved.content, list.kind), repair = (defect: keyof typeof REPAIRS): string => isDirection(list) ? REPAIRS[defect].direction(readingCommand(list.selector)) : REPAIRS[defect].other;
   let document: ParsedEntryList;
   if (parsed.success) document = parsed.data;
   else if (malformed !== undefined && parsed.readable !== undefined) {

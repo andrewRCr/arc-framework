@@ -1,10 +1,10 @@
-/** a rename puts the unit's new name into the project's order, and stands whatever becomes of that */
+/** a rename puts the unit's new name into the project's order and that of the person who acts, and stands whatever becomes of that */
 import { describe, expect, it } from "vitest";
 import type { Store } from "../../../../src/lib/store/contract.js";
 import { SlugSchema } from "../../../../src/lib/kernel/index.js";
 import { runStoreRename } from "../../../../src/lib/work-unit/verbs/rename-store.js";
-import { directionReference, entryText, outcomeText } from "../../../helpers/direction-document.js";
-import { breakAfterAct, DOCUMENT_STATES, expectSaid, readsAtBothSizes, savedDirection, saveDirection } from "../../../helpers/direction-states.js";
+import { directionReference, entryText, outcomeText, ownReference } from "../../../helpers/direction-document.js";
+import { ACTOR, breakAfterAct, DOCUMENT_STATES, MINE, expectSaid, readsAtBothSizes, savedDirection, saveDirection } from "../../../helpers/direction-states.js";
 import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
 import { createClashDouble } from "../../../helpers/store/clash-double.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
@@ -17,7 +17,7 @@ const said = (what: string) => expect.stringMatching(new RegExp(`^The project's 
 async function project(content?: string) {
   const h = createLifecycleHarness(), { reference } = await h.seedMeta("source", STUB, BACKLOG), uid = "uid" in reference.owner ? String(reference.owner.uid) : "";
   if (content !== undefined) await saveDirection(h.store, () => content);
-  const rename = (store: Store = h.store) => runStoreRename({ store, cwd: "/repo", exec: scriptGitExec([]).exec, baseBranch: "main" }, { operand: uid, targetSlug: "target" });
+  const rename = (store: Store = h.store, identity?: string) => runStoreRename({ store, cwd: "/repo", exec: scriptGitExec([]).exec, baseBranch: "main", ...identity === undefined ? {} : { identity } }, { operand: uid, targetSlug: "target" });
   /** give a store that finds the old name on this unit and on another open one */
   const clashing = async (): Promise<Store> => {
     const other = await h.seedMeta("other", STUB, BACKLOG), clash = await createClashDouble(h.store, { slug: "source", holders: [reference, other.reference] }).lookup({ kind: "slug", slug: SlugSchema.parse("source") });
@@ -120,12 +120,51 @@ describe("a rename that cannot change the document", () => {
   });
 });
 
-it.each(["fresh", "resumed"])("adds the same reads and no listing with 1,000 shipped units as with 10, %s", async state => {
+describe("the order of the person who acts", () => {
+  const OWN = entryText("b0000001", "Mine", ["source", "last"]), RENAMED = entryText("b0000001", "Mine", ["target", "last"]);
+
+  it.each(DOCUMENT_STATES)("is changed beside the project's, in a write and with a result of its own, when it is $state", async state => {
+    const p = await project(OLD), store = await state.arrange(p.store, OWN, "b0000001", MINE);
+    expectSaid(state, advisoriesOf(await p.rename(store, ACTOR)), p.repair, "Your own direction document");
+    expect(await p.now()).toBe(NEW);
+    if (state.state === "readable") expect(await savedDirection(p.store, MINE)).toBe(RENAMED);
+    else if (state.state !== "absent") expect(await savedDirection(p.store, MINE)).not.toContain("`target`");
+  });
+
+  it("does not wait for the project's while that one is in conflict", async () => {
+    const p = await project(), [state] = DOCUMENT_STATES.filter(each => each.state === "in conflict");
+    await state?.arrange(p.store, OLD, ID);
+    await saveDirection(p.store, () => OWN, MINE);
+    expect(advisoriesOf(await p.rename(undefined, ACTOR))).toEqual([said("A conflict")]);
+    expect([await p.now(), await savedDirection(p.store, MINE)]).toEqual([OLD, RENAMED]);
+  });
+
+  it("is that person's alone, and is left without a word when nobody is known to act", async () => {
+    const p = await project(OLD), theirs = ownReference("alice");
+    for (const document of [MINE, theirs]) await saveDirection(p.store, () => OWN, document);
+    expect(advisoriesOf(await p.rename())).toEqual([]);
+    expect([await p.now(), await savedDirection(p.store, MINE)]).toEqual([NEW, OWN]);
+    expect(advisoriesOf(await p.rename(undefined, ACTOR))).toEqual([]);
+    expect([await savedDirection(p.store, MINE), await savedDirection(p.store, theirs)]).toEqual([RENAMED, OWN]);
+  });
+
+  it("keeps an old name that may mean another unit, and says how to correct each entry of that document", async () => {
+    const p = await project(OTHER);
+    await saveDirection(p.store, () => OWN, MINE);
+    const lines = advisoriesOf(await p.rename(await p.clashing(), ACTOR)).filter(line => line.includes("direction document"));
+    expect(lines).toEqual([expect.stringMatching(/^Your own direction document was not updated\. [^\n]*`source`[^\n]*`arc direction check source --personal`[^\n]*`arc entry edit <id> --in personal-direction --expected-version <version> --work <names>`[^\n]*$/u)]);
+    expect(lines[0]).not.toContain("project-direction");
+    expect(await savedDirection(p.store, MINE)).toBe(OWN);
+  });
+});
+
+it.each([["fresh", false], ["resumed", false], ["fresh", true], ["resumed", true]])("adds the same reads and no other listing with 1,000 shipped units as with 10, %s, with a person's own order: %s", async (state, isBoth) => {
   const { few, many } = await readsAtBothSizes(async () => {
     const p = await project(OLD + OTHER);
-    if (state === "resumed") advisoriesOf(await p.rename(breakAfterAct(p.store, "batch")));
-    return { store: p.store, act: async store => { advisoriesOf(await p.rename(store)); expect(await p.now()).toBe(NEW + OTHER); } };
+    if (isBoth) await saveDirection(p.store, () => entryText("b0000001", "Mine", ["source"]), MINE);
+    if (state === "resumed") advisoriesOf(await p.rename(breakAfterAct(p.store, "batch"), isBoth ? ACTOR : undefined));
+    return { store: p.store, act: async store => { advisoriesOf(await p.rename(store, isBoth ? ACTOR : undefined)); expect(await p.now()).toBe(NEW + OTHER); } };
   });
   expect(many).toEqual(few);
-  expect(few.following).toEqual(["list project-vector/direction"]);
+  expect(few.following).toEqual(["list project-vector/direction", ...isBoth ? ["read user-vector/direction"] : []]);
 });

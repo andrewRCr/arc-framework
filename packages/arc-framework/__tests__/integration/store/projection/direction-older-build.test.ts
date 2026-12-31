@@ -122,7 +122,7 @@ describe("an older build", () => {
 });
 
 describe.each(DOCUMENTS)("an older build beside $whose document", row => {
-  const { document, ref, file, stored, copies } = row, isOwn = document === own;
+  const { document, ref, file, stored, copies } = row;
   /** what it says of a record whose kind it does not have */
   const unknown = `This build has no ${document.kind} record kind.`;
 
@@ -137,9 +137,9 @@ describe.each(DOCUMENTS)("an older build beside $whose document", row => {
     const current = success(await h.a.store.read({ reference: document }));
     expect(current.conflicts).toHaveLength(1);
     success(await h.a.store.batch({ writes: [{ action: "put", reference: current.reference, expected: current.version, content: current.content.replace(/\n### Tidy the help[\s\S]*/u, "") }],
-      provenance: { verb: "entry-remove", lifecycleAction: "remove", ...(isOwn ? {} : { removals: [removalRecord(current.reference, "cccccccc")] }) } }));
+      provenance: { verb: "entry-remove", lifecycleAction: "remove", removals: [removalRecord(current.reference, "cccccccc")] } }));
     const held = await tip(h.cloneA, ref);
-    expect((await git("git", ["log", "-1", "--format=%B", ref])).stdout).toContain(isOwn ? "entry-remove" : "cccccccc");
+    expect((await git("git", ["log", "-1", "--format=%B", ref])).stdout).toContain("cccccccc");
     // the clone as it was before anybody wrote the document, once its first sync has published the rest
     await git("git", ["update-ref", "-d", ref]);
     await everyCommand("older", h.cloneA);

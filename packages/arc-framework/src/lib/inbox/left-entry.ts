@@ -105,11 +105,11 @@ export function keptGone(kept: EntryName, gone: EntryRefusal | null): LeftVerdic
 }
 
 /** leave an entry of a list that others read, when the entry that would stay is one only its owner sees
- * @param kept - the personal entry that was to stay, at the version compared
+ * @param kept - the entry that was to stay, of the personal inbox or the person's own order, at the version compared
  * @param item - the item to remove, when it is one of a direction document: nothing moves the personal entry beside it there
  */
 export function keptPrivate(kept: EntryName & { expectedVersion: string }, item?: EntryName & { expectedVersion: string }): LeftVerdict {
-  if (item !== undefined) return left("kept-private", `${memberOf(item.list)} ${named(item)} cannot be removed in favor of an entry in your personal inbox, where the others who read the document cannot see it.`, asFolded(item));
+  if (item !== undefined) return left("kept-private", `${memberOf(item.list)} ${named(item)} cannot be removed in favor of ${namesDirection(kept.list) ? "an item of your own direction document" : "an entry in your personal inbox"}, where the others who read the document cannot see it.`, asFolded(item));
   return left("kept-private", `Entry ${named(kept)} is in your personal inbox, where the others who read this list cannot see that it covers this entry.`,
     `Move it with \`arc route ${kept.id} --from personal --expected-version ${kept.expectedVersion} --to project\` and name it there as the one that stays, or remove the personal entry instead.`);
 }

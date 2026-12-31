@@ -16,8 +16,8 @@ import { SplitDirectionPreviewSchema, type SplitDirectionPreview } from "../dire
 /** a source unit the cut drops, located and with the reason its stored map records, shown beside what the cut transfers */
 const DecomposeDropSchema = z.strictObject({ sourceId: CanonicalDigestSchema, sourceLocator: CutLocatorSchema, reason: z.string().min(1) });
 
-/** what the split changes in the project's order once it is stored, shown with a preview for information alone. the authority does
- * not cover it, and it is left out when there is nothing to show. */
+/** what the split changes in the direction documents once it is stored, shown with a preview for information alone. the authority
+ * does not cover it, and it is left out when there is nothing to show. */
 const direction = SplitDirectionPreviewSchema.optional();
 
 /** a complete retirement write preview and the authority required to apply it */
@@ -58,7 +58,7 @@ export function reportDecomposeRetirementPreview(plan: DecomposeRetirementPlan):
   });
 }
 
-/** show a preview with what the split changes in the project's order, which its authority is worked out without */
+/** show a preview with what the split changes in the direction documents, which its authority is worked out without */
 export function withDirection<Preview extends DecomposeRetirementPreview | DecomposeExtractionPreview>(preview: Preview, shown: SplitDirectionPreview | null): Preview {
   return shown === null ? preview : { ...preview, direction: shown };
 }

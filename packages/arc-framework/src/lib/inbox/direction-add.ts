@@ -7,7 +7,7 @@ import { parseEntryList } from "../store/kinds/entry-list.js";
 import { entryConflictRefusal } from "./conflicts.js";
 import { listRecords, type InboxDecision } from "./decision.js";
 import { finishDraft, openDraft, putAt } from "./direction-draft.js";
-import { PROJECT_DIRECTION } from "./direction-name.js";
+import type { DirectionName } from "./direction-name.js";
 import { workOutPlace, type AskedPlace, type ItemToPlace } from "./direction-place.js";
 import { openCommentAt } from "./entry-text.js";
 import { rowsInList } from "./listing.js";
@@ -16,23 +16,23 @@ import { listCoordinate, type RoutingCoordinate } from "./receipts.js";
 import { failure } from "./refusals.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 
-/** a new item's text, and the place it is to have, or null for the end */
-export interface AddRequest { content: string; place: AskedPlace | null }
+/** a new item's text, the document it goes in, and the place it is to have there, or null for the end */
+export interface AddRequest { to: DirectionName; content: string; place: AskedPlace | null }
 /** the item as it was added */
 export interface AddedItem { entryId: string; destination: RoutingCoordinate }
 
-const TEMPLATE = `\`arc route --template --to ${PROJECT_DIRECTION}\` prints the shape of each.`;
+const seeTemplate = (list: string): string => `\`arc route --template --to ${list}\` prints the shape of each.`;
 
 /** what an add reads and plans. its item is new, so the request names none, but its place is worked out from the document, so
  * the document is among the records it is decided from.
  * @param request - the item and its place
  * @param context - store, identity and random source
  */
-export function addDecision({ content, place }: AddRequest, context: InboxContext): InboxDecision<never, ResolvedDirection, never, AddedItem> {
+export function addDecision({ to, content, place }: AddRequest, context: InboxContext): InboxDecision<never, ResolvedDirection, never, AddedItem> {
   return {
     entries: [], whenLeft: "write-nothing", judge: entry => entry,
     async read() {
-      const list = await resolveDirection(context);
+      const list = await resolveDirection(to, context);
       return list.status === "refused" ? list : { status: "ok", result: { records: list.result, observed: listRecords(list.result) } };
     },
     async plan(_passed, list) {
@@ -53,10 +53,10 @@ export function addDecision({ content, place }: AddRequest, context: InboxContex
 /** read the one item that a text holds, and draw it an ID. one that the text brings belongs to the item it was copied from. */
 function readNewItem(content: string, { list, taken, newline }: { list: ResolvedDirection; taken: readonly string[]; newline: string }, random: () => number): InboxOutcome<{ id: string; raw: string } & Pick<ItemToPlace, "role">> {
   const text = content.replace(/\r?\n/gu, newline), parsed = parseEntryList(text, list.kind);
-  if (!parsed.success) return failure("invalid-input", parsed.error, `Correct the item, then retry. ${TEMPLATE}`);
+  if (!parsed.success) return failure("invalid-input", parsed.error, `Correct the item, then retry. ${seeTemplate(list.selector)}`);
   const { entries: [item, ...others], parts } = parsed.data;
   if (item === undefined || others.length > 0) return failure("invalid-input", `The text holds ${item === undefined ? "no item" : `${others.length + 1} items`}, and one is added at a time.`,
-    `Give one outcome under a \`##\` heading or one entry under a \`###\` heading, then retry. ${TEMPLATE}`);
+    `Give one outcome under a \`##\` heading or one entry under a \`###\` heading, then retry. ${seeTemplate(list.selector)}`);
   const around = parts.flatMap(part => part.kind === "entry" ? [] : [part.bytes]), open = [item.bytes, ...around].some(part => openCommentAt(part) !== null);
   if (open) return failure("invalid-text", `The text of ${JSON.stringify(item.title)} opens a comment and never closes it, which would hide what follows it.`, "Close the comment with `-->`, or take it out, then retry.");
   if (around.some(part => maskComments(part).trim() !== "")) return failure("invalid-text", `The text has lines above ${JSON.stringify(item.title)}, which would not be kept.`,

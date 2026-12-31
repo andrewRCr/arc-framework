@@ -1,6 +1,6 @@
 /** a direction document as the store holds it, with the conflicts that are open in it, for every display of the order */
 import { parseConflict } from "../inbox/conflicts.js";
-import type { DirectionDocument } from "../inbox/direction-name.js";
+import { DIRECTION_KINDS } from "../inbox/direction-name.js";
 import { failure } from "../inbox/refusals.js";
 import type { InboxOutcome } from "../inbox/types.js";
 import { SlugSchema } from "../kernel/schema/slug.js";
@@ -38,13 +38,10 @@ export function chooseDirection(personal: boolean, identity: string): InboxOutco
     : failure("identity-missing", "Reading your own direction requires a valid ARC identity.", "Configure your ARC identity, then retry.");
 }
 
-/** the kind of each document's record */
-const KINDS = { personal: "user-vector/direction", project: "project-vector/direction" } as const satisfies Record<DirectionDocument, EntryListKind>;
-
 /** where a direction document is stored */
 export function locateDirection(choice: DirectionChoice): RecordReference {
   const owner = choice.document === "project" ? { type: "project", name: "project" } : { type: "person", name: choice.identity };
-  return recordReferences[KINDS[choice.document]](OwnerIdentitySchema.parse(owner));
+  return recordReferences[DIRECTION_KINDS[choice.document]](OwnerIdentitySchema.parse(owner));
 }
 
 /** read a direction document and its open conflicts. it never throws, so that no display stops for how one is stored.
@@ -54,7 +51,7 @@ export function locateDirection(choice: DirectionChoice): RecordReference {
 export async function readDirection(store: Pick<Store, "read">, choice: DirectionChoice): Promise<DirectionRead> {
   try {
     const read = await store.read({ reference: locateDirection(choice) });
-    if (read.status === "ok") return await readRecord(store, read.result, KINDS[choice.document]);
+    if (read.status === "ok") return await readRecord(store, read.result, DIRECTION_KINDS[choice.document]);
     if (read.refusal.code === "not-found") return { kind: "absent" };
     return { kind: "unreadable", reason: read.refusal.condition, remedy: read.refusal.remedy };
   } catch (error) {

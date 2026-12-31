@@ -10,7 +10,7 @@ import { acceptsEntries } from "./admission.js";
 import { areasIn, unlistedAreaWarnings } from "./area-warnings.js";
 import { runDecision, type InboxDecision } from "./decision.js";
 import { addDecision } from "./direction-add.js";
-import { namesDirection } from "./direction-name.js";
+import { namesDirection, type DirectionName } from "./direction-name.js";
 import { readPlace, refusePlace, type PlaceOptions } from "./direction-place.js";
 import { refuseDirectionMove } from "./direction-refusals.js";
 import { directionTemplate } from "./direction-template.js";
@@ -62,7 +62,7 @@ function refuseContext({ store, identity }: InboxContext): RouteResult | null {
 
 async function printTemplate(input: RouteEntryInput, context: InboxContext): Promise<RouteResult> {
   const supplied = [input.entryId, input.from, input.expectedVersion, input.homeVersion, input.content, ...Object.values(input.options ?? {}), ...Object.values(input.place ?? {})].some((value) => value !== undefined);
-  if (namesDirection(input.to)) return printed(directionTemplate(supplied || input.section !== undefined));
+  if (namesDirection(input.to)) return printed(directionTemplate(input.to, supplied || input.section !== undefined));
   const destination = await resolveEntryList(input.to, context);
   if (destination.status === "refused") return routeRefusal(destination.refusal);
   const admission = acceptsEntries(destination.result);
@@ -85,10 +85,10 @@ async function insertEntry({ to, section, content, from, expectedVersion, homeVe
   return routed({ ...settled.result, state: "routed" }, [...settled.result.warnings, ...await unlistedAreaWarnings(areas, context), ...fillingListWarnings(settled.batch)]);
 }
 
-async function addItem({ to, content, options = {}, place = {}, section }: RouteEntryInput & { content: string }, context: InboxContext): Promise<RouteResult> {
-  const others = refuseEntryOptions(to, { ...options, section }), asked = others ?? readPlace(place);
+async function addItem({ to, content, options = {}, place = {}, section }: RouteEntryInput & { to: DirectionName; content: string }, context: InboxContext): Promise<RouteResult> {
+  const others = refuseEntryOptions(to, { ...options, section }), asked = others ?? readPlace(to, place);
   if (asked.status === "refused") return routeRefusal(asked.refusal);
-  const settled = await runRoute(addDecision({ content, place: asked.result }, context), context);
+  const settled = await runRoute(addDecision({ to, content, place: asked.result }, context), context);
   return settled.status === "refused" ? routeRefusal(settled.refusal) : routed({ ...settled.result, state: "routed" }, fillingListWarnings(settled.batch));
 }
 

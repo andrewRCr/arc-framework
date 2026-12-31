@@ -6,9 +6,10 @@ import type { Remedy } from "./refusal.js";
 /**
  * what a search covers, and which removals it returns
  *
- * `all` covers the project inbox, the project's direction document, every design unit's list and the reader's own personal
- * inbox. `inboxes` covers the project inbox and the reader's own, and `live` the project inbox and the list of every design
- * unit that is not archived. both are over a period only, so that their cost stays with what was written in that period.
+ * `all` covers the project inbox, the project's direction document, every design unit's list, and the reader's own personal
+ * inbox and direction document. `inboxes` covers the project inbox and the reader's own, and `live` the project inbox and the
+ * list of every design unit that is not archived. both are over a period only, so that their cost stays with what was written in
+ * that period.
  */
 export type PastRemovalsInput =
   | { readonly lists: "all"; readonly ids: readonly string[] }
@@ -31,7 +32,7 @@ export interface PastRemovals {
   readonly removals: readonly PastRemoval[];
   readonly unitsWithoutHistory: readonly UnitWithoutHistory[];
   readonly unread: readonly UnreadRemovals[];
-  /** false where no identity is configured, so there is no personal inbox to search, and for a search that leaves it out */
+  /** false where no identity is configured, so there is nothing of a person's own to search, and for a search that leaves it out */
   readonly personalSearched: boolean;
 }
 
@@ -46,12 +47,13 @@ export interface RemovalBatch {
  * select the removals a search asked for
  * @param batches - every batch found, in any order, a repeated one included
  * @param input - what was asked for
- * @param identity - the reader, whose own personal inbox is the only one shown
+ * @param identity - the reader, whose own personal inbox and direction document are the only ones shown
  * @returns each removal once, newest first
  */
 export function selectPastRemovals(batches: readonly RemovalBatch[], input: PastRemovalsInput, identity: string | null): PastRemoval[] {
   const covered = ({ list: { kind, owner } }: RemovalRecord): boolean => {
     if (kind === "personal/inbox") return input.lists !== "live" && owner.name === identity;
+    if (kind === "user-vector/direction") return input.lists === "all" && owner.name === identity;
     return kind === "project-inbox/inbox" || input.lists === "all" || (input.lists === "live" && kind !== "project-vector/direction");
   };
   const asked = ({ removal, removedAt }: PastRemoval): boolean => "ids" in input ? input.ids.includes(removal.id) : removedAt >= input.since;

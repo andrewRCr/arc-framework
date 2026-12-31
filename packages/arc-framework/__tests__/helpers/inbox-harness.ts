@@ -12,9 +12,10 @@ import type { ConformanceFixture } from "./store/fixture-contract.js";
 
 /** Independently owned reference store with deterministic move keys and IDs. */
 export function createInboxHarness() {
-  // the fixture's own grammars of these two name other sections, under which the store merges the queue by line and finds no
+  // the fixture's own grammars of these name other sections, under which the store merges the queue by line and finds no
   // item in a direction document
-  return bindInboxHarness(createReferenceFixture({ "personal/errand-queue": ENTRY_CONFIGS["personal/errand-queue"], "project-vector/direction": ENTRY_CONFIGS["project-vector/direction"] },
+  return bindInboxHarness(createReferenceFixture({ "personal/errand-queue": ENTRY_CONFIGS["personal/errand-queue"], "project-vector/direction": ENTRY_CONFIGS["project-vector/direction"],
+    "user-vector/direction": ENTRY_CONFIGS["user-vector/direction"] },
     { "work-item/meta": { parser: META_REGISTRATION.parser ?? null } }));
 }
 /** seed lists, work units and Errands through any fixture's store, with a fixed clock and deterministic keys and IDs */

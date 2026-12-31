@@ -1661,8 +1661,8 @@ const direction = program
     await (await import("./handlers/direction.js")).handleDirection(opts, context);
   }));
 
-/** refuse --personal for a subcommand that does not take it. the command above takes that option wherever it stands, so the
- * subcommand would act on the project's order for a person who asked for their own. */
+/** refuse --personal for the tidy, the one subcommand that does both orders and so has no choice to take. the command above takes
+ * that option wherever it stands, so the tidy would run as if it had not been given. */
 function refusePersonal(): void {
   if (direction.opts<{ personal?: boolean }>().personal === true) program.error("error: unknown option '--personal'", { code: "commander.unknownOption" });
 }
@@ -1670,11 +1670,11 @@ function refusePersonal(): void {
 direction
   .command("check <name>")
   .description("Say what the records show about a name on a Work line, and the edit that repairs it when they give exactly one answer")
+  .option("--personal", "Give the entries of your own order in place of the project's")
   .option("--json", "Emit the typed answer")
-  // the command above has a --json of its own, which takes this one's wherever it stands
+  // the command above has both options of its own, which take this one's wherever they stand
   .action(withInteractionContext({ machineReadable: () => direction.opts<{ json?: boolean }>().json === true }, async (context, name: string) => {
-    refusePersonal();
-    await (await import("./handlers/direction.js")).handleDirectionCheck(name, direction.opts<{ json?: boolean }>(), context);
+    await (await import("./handlers/direction.js")).handleDirectionCheck(name, direction.opts<{ personal?: boolean; json?: boolean }>(), context);
   }));
 
 direction
@@ -1689,18 +1689,18 @@ direction
 
 direction
   .command("confirm")
-  .description("Record today as the day that a person stood behind the order, at the document's version that they were shown")
+  .description("Record today as the day that a person stood behind the project's order or their own, at the document's version that they were shown")
+  .option("--personal", "Confirm your own order in place of the project's")
   .requiredOption("--expected-version <version>", "The document's version as arc direction showed it")
   .option("--json", "Emit the typed result")
-  // the command above has a --json of its own, which takes this one's wherever it stands
+  // the command above has both options of its own, which take this one's wherever they stand
   .action(withInteractionContext({ machineReadable: () => direction.opts<{ json?: boolean }>().json === true }, async (context, { expectedVersion }: { expectedVersion: string }) => {
-    refusePersonal();
-    await (await import("./handlers/direction.js")).handleDirectionConfirm({ ...direction.opts<{ json?: boolean }>(), expectedVersion }, context);
+    await (await import("./handlers/direction.js")).handleDirectionConfirm({ ...direction.opts<{ personal?: boolean; json?: boolean }>(), expectedVersion }, context);
   }));
 
 direction
   .command("tidy")
-  .description("Remove each entry whose every named design unit has shipped, and say why each other entry that names work stays")
+  .description("Remove each entry whose every named design unit has shipped from the project's order and your own, and say why each other entry that names work stays")
   .option("--json", "Emit the typed result")
   // the command above has a --json of its own, which takes this one's wherever it stands
   .action(withInteractionContext({ machineReadable: () => direction.opts<{ json?: boolean }>().json === true }, async (context) => {
@@ -1713,7 +1713,7 @@ const routeCommand = program
   .description("Move a versioned entry, or insert an entry from standard input")
   .option("--from <list>", "Source list for an existing entry")
   .option("--expected-version <version>", "Entry version observed in the source listing")
-  .option("--to <destination>", "Destination inbox or work item, or project-direction for a new item, required without --file")
+  .option("--to <destination>", "Destination inbox or work item, or project-direction or personal-direction for a new item, required without --file")
   .option("--home-version <version>", "Version of the copy at the destination that a late edit replaces")
   .option("--section <name>", "Destination section when its kind has more than one")
   .option("--template", "Print the destination section's entry template and its fields' grammar; writes nothing")
@@ -1730,9 +1730,9 @@ const entryCmd = program.command("entry").description("Work with entries in inbo
 const entryEditCommand = entryCmd
   .command("edit [id]")
   .description("Change an entry where it is, or several from a request file, each only at the version you read")
-  .option("--in <list>", "List that holds the entry: personal, project, project-direction, or a work item")
+  .option("--in <list>", "List that holds the entry: personal, project, project-direction, personal-direction, or a work item")
   .option("--expected-version <version>", "Entry version observed in the listing")
-  .option("--clear <field>", "Drop a field a person sets: Kind, Area, Waits on, Shapes, Remind or WU_Target; or the retired Hold, which a new entry leaves out (repeatable). In project-direction: Work, Why here, By or Done when",
+  .option("--clear <field>", "Drop a field a person sets: Kind, Area, Waits on, Shapes, Remind or WU_Target; or the retired Hold, which a new entry leaves out (repeatable). In project-direction or personal-direction: Work, Why here, By or Done when",
     (value: string, previous: string[]) => [...previous, value], [])
   .option("--text <file>", "Replace everything below the entry's fields with the text in a file or - for stdin")
   .option("--file <file>", "Read a JSON request that names several entries from a file or - for stdin")
@@ -1756,7 +1756,7 @@ entryCmd
 entryCmd
   .command("remove [id]")
   .description("Remove an entry with a kind and a reason, or several of one list from a request file, each only at the version you read")
-  .option("--from <list>", "List that holds the entry: personal, project, project-direction, or a work item")
+  .option("--from <list>", "List that holds the entry: personal, project, project-direction, personal-direction, or a work item")
   .option("--expected-version <version>", "Entry version observed in the listing")
   .option("--as <kind>", "Why it goes: declined, folded, duplicate or done")
   .option("--reason <text>", "The reason, in one line of at most 300 characters")
@@ -1769,7 +1769,7 @@ entryCmd
   }));
 entryCmd
   .command("removals [ids...]")
-  .description("Find why entries were removed, by ID or since a date, in the project inbox, the project's direction, design-unit lists, and your personal inbox")
+  .description("Find why entries were removed, by ID or since a date, in the project inbox, the project's direction, design-unit lists, and your own inbox and direction")
   .option("--since <date>", "Find every removal from this date on (YYYY-MM-DD), in place of IDs")
   .option("--json", "Emit the typed search result")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, ids: string[], opts: { since?: string; json?: boolean }) => {

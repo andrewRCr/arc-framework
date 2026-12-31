@@ -57,7 +57,7 @@ interface EditedEntries { edited: ReadonlyMap<NamedEdit, z.infer<typeof EditedEn
 export function readEntryEdits(content: string): InboxOutcome<EntryEdit[]> {
   const request = readEntryRequest(content, EntryEditRequestSchema,
     "schemaVersion: 1 and an entries array, each entry with id, in and expectedVersion as `arc inbox <list> --json` lists them, and its changes (kind, area, waitsOn, shapes, opening, decided, clear, text)"
-    + ". An item of project-direction is listed by `arc direction --json`, and its changes are work, why, by, doneWhen, clear, text, and one of before, after or under");
+    + ". An item of project-direction is listed by `arc direction --json` and one of personal-direction by `arc direction --personal --json`, and its changes are work, why, by, doneWhen, clear, text, and one of before, after or under");
   return request.status === "refused" ? request : { status: "ok", result: request.result.entries };
 }
 

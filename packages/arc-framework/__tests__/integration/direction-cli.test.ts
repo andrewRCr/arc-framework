@@ -202,9 +202,9 @@ describe("arc direction --personal", () => {
     expect((await whole(f)).result).toMatchObject({ state: "read" });
   });
 
-  it.each([["check", "work-item-one"], ["confirm", "--expected-version", "v1:0"], ["tidy"]])("is refused by arc direction %s, which would act on the project's order", async (...command) => {
+  it("is refused by arc direction tidy, which does both documents", async () => {
     const f = await project(MANY), { stdout: before } = await f.exec("git", ["for-each-ref"]);
-    for (const argv of [["direction", ...command, "--personal"], ["direction", "--personal", ...command]]) {
+    for (const argv of [["direction", "tidy", "--personal"], ["direction", "--personal", "tidy"]]) {
       await expect(readSessionCli(f.root, argv), argv.join(" ")).rejects.toMatchObject({ exitCode: 1, code: "commander.unknownOption", message: "error: unknown option '--personal'" });
     }
     expect((await f.exec("git", ["for-each-ref"])).stdout).toBe(before);

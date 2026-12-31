@@ -1,62 +1,90 @@
-/** how ARC follows an act up in the direction documents once the act is stored: a landing, a rename or a split */
-import { PROJECT_DIRECTION } from "../inbox/direction-name.js";
+/** how ARC follows an act up in the direction documents once the act is stored: a landing, a rename or a split. it changes the
+ * project's and that of the person who acted, each by itself. */
+import { DIRECTION_NAMES, type DirectionName } from "../inbox/direction-name.js";
+import type { InboxContext } from "../inbox/types.js";
+import { SlugSchema } from "../kernel/index.js";
 import type { Store } from "../store/contract.js";
 import type { Remedy } from "../store/refusal.js";
-import type { InboxContext } from "../inbox/types.js";
 import { changeDirection, describeNotUpdated, previewDirection, type OwnChange } from "./own-change.js";
 
 /** the store that holds the act, and who acted */
 export interface ActingContext {
   readonly store: Store;
-  /** each removal records it, so an act that gives none can take no entry out, and says so */
+  /** each removal records it, so an act that gives none can take no entry out, and says so. it is also whose own document the
+   * act changes, so an act that gives none changes the project's alone. */
   readonly identity?: string;
 }
 
-/** what follows an act, the same for every document that the act can change */
+/** what follows an act in one document */
 export interface ActChange<Result> extends Omit<OwnChange<Result>, "document"> {
   /** say why the decision asked for no change although an entry may need one, with what to do about it; null when none does */
   readonly doubt?: (result: Result) => Problem | null;
   /** what a person does in a document that was missed, when the command of `repair` does not do it by itself */
   readonly byHand?: string;
 }
+/** what follows an act in the document of this name, whose own commands each of its sentences has to give */
+export type ActChanges<Result> = (document: DirectionName) => ActChange<Result>;
 
 /** why a document is not updated, or not in full, and what to do about it */
 export interface Problem { readonly reason: string; readonly remedy: Remedy }
 
-/** what became of the documents */
+/** what became of the documents. it is for the person who acted and nobody else: it can name what their own order says, so it
+ * goes in no record. */
 export interface FollowedAct {
   /** what the act's own result has to say, a line for each: a document that was not updated, or one that is filling up */
   readonly notices: readonly string[];
-  /** whether a document was changed, so that there is something new to publish */
-  readonly isChanged: boolean;
+  /** the documents that were changed, so that there is something new to publish */
+  readonly changed: readonly DirectionName[];
 }
 
-/** change the project's direction document after an act. it never throws, so the act's result stands whatever became of the
- * document.
- * @param change - what to decide, the command that repairs what is missed, and what the history calls the act
+/** what an act would do in one document */
+export interface PreviewedAct<Result> {
+  readonly document: DirectionName;
+  /** the decision's own account, null when the document could not be read */
+  readonly result: Result | null;
+  /** the IDs of the entries that would stay as they are although the decision asked for their change */
+  readonly unchanged: ReadonlySet<string>;
+  /** everything that would keep the document from being updated in full */
+  readonly problems: readonly Problem[];
+}
+
+/** change the direction documents after an act, one after the other, so that one which cannot be changed keeps nothing from the
+ * other. it never throws, so the act's result stands whatever became of them.
+ * @param changes - what to decide for each, the command that repairs what is missed, and what the history calls the act
  */
-export async function followAct<Result>(change: ActChange<Result>, acting: ActingContext): Promise<FollowedAct> {
-  const outcome = await changeDirection(...inProject(change, acting)), { notUpdated } = outcome;
-  const missed = notUpdated === null ? [] : [change.byHand === undefined ? notUpdated : `${notUpdated} ${change.byHand}`];
-  if (outcome.status === "not-updated") return { notices: missed, isChanged: false };
-  const doubt = change.doubt?.(outcome.result) ?? null;
-  return { isChanged: outcome.changed.length > 0, notices: [...missed, ...doubt === null ? [] : [describeNotUpdated({ document: PROJECT_DIRECTION, ...doubt })],
-    ...outcome.warnings.map(({ reason }) => reason)] };
+export async function followAct<Result>(changes: ActChanges<Result>, acting: ActingContext): Promise<FollowedAct> {
+  const notices: string[] = [], changed: DirectionName[] = [];
+  for (const document of documentsOf(acting)) {
+    const change = changes(document), outcome = await changeDirection(...inDocument(document, change, acting)), { notUpdated } = outcome;
+    if (notUpdated !== null) notices.push(change.byHand === undefined ? notUpdated : `${notUpdated} ${change.byHand}`);
+    if (outcome.status === "not-updated") continue;
+    const doubt = change.doubt?.(outcome.result) ?? null;
+    notices.push(...doubt === null ? [] : [describeNotUpdated({ document, ...doubt })], ...outcome.warnings.map(({ reason }) => reason));
+    if (outcome.changed.length > 0) changed.push(document);
+  }
+  return { notices, changed };
 }
 
-/** work out what `followAct` would change in the document as it stands now, and write nothing. it never throws either.
- * @returns the decision's own account, null when the document could not be read; the IDs of the entries that would stay as they
- *   are although it asked for their change; and everything that would keep the document from being updated in full
- */
-export async function previewAct<Result>(change: ActChange<Result>, acting: ActingContext): Promise<{ readonly result: Result | null; readonly unchanged: ReadonlySet<string>; readonly problems: readonly Problem[] }> {
-  const outcome = await previewDirection(...inProject(change, acting));
-  if (outcome.status === "not-updated") return { result: null, unchanged: new Set(), problems: [{ reason: outcome.reason, remedy: outcome.remedy }] };
-  const doubt = change.doubt?.(outcome.result) ?? null;
-  return { result: outcome.result, unchanged: new Set(outcome.left.map(({ id }) => id)), problems: [...outcome.left.map(({ reason, remedy }) => ({ reason, remedy })), ...doubt === null ? [] : [doubt]] };
+/** work out what `followAct` would change in each document as it stands now, and write nothing. it never throws either. */
+export async function previewAct<Result>(changes: ActChanges<Result>, acting: ActingContext): Promise<readonly PreviewedAct<Result>[]> {
+  const previews: PreviewedAct<Result>[] = [];
+  for (const document of documentsOf(acting)) {
+    const change = changes(document), outcome = await previewDirection(...inDocument(document, change, acting));
+    if (outcome.status === "not-updated") { previews.push({ document, result: null, unchanged: new Set(), problems: [{ reason: outcome.reason, remedy: outcome.remedy }] }); continue; }
+    const doubt = change.doubt?.(outcome.result) ?? null;
+    previews.push({ document, result: outcome.result, unchanged: new Set(outcome.left.map(({ id }) => id)),
+      problems: [...outcome.left.map(({ reason, remedy }) => ({ reason, remedy })), ...doubt === null ? [] : [doubt]] });
+  }
+  return previews;
 }
 
-function inProject<Result>(change: ActChange<Result>, { store, identity }: ActingContext): [OwnChange<Result>, InboxContext] {
-  return [{ ...change, document: PROJECT_DIRECTION, decide: items => {
+/** the documents that an act changes: the project's, and that of the person who acted. nobody else's is looked for. */
+function documentsOf({ identity }: ActingContext): readonly DirectionName[] {
+  return SlugSchema.safeParse(identity).success ? [DIRECTION_NAMES.project, DIRECTION_NAMES.personal] : [DIRECTION_NAMES.project];
+}
+
+function inDocument<Result>(document: DirectionName, change: ActChange<Result>, { store, identity }: ActingContext): [OwnChange<Result>, InboxContext] {
+  return [{ ...change, document, decide: items => {
     const decided = change.decide(items);
     if (decided.change?.kind === "remove" && identity === undefined) throw new Error("ARC does not know who acted, and a removal records that.");
     return decided;

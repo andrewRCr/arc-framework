@@ -76,7 +76,7 @@ function workOutEntry({ item, place }: PlacedItem, readings: Readings, input: Di
     states.push({ name, state: "state" in reading ? reading.state : null });
   }
   const shipped = states.length > 0 && states.every(({ state }) => state?.kind === "shipped");
-  return { running: states.some(({ state }) => state !== null && isRunning(state)), entry: { ...base, names: states, flags: flagEntry(item, { unsettled, shipped }) } };
+  return { running: states.some(({ state }) => state !== null && isRunning(state)), entry: { ...base, names: states, flags: flagEntry(item, { unsettled, shipped, document: input.name }) } };
 }
 
 function workOutOutcome({ item, place }: PlacedItem, entries: readonly DirectionEntry[], input: DirectionInput): DirectionOutcome {

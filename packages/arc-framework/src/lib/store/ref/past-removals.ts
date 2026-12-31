@@ -1,10 +1,9 @@
 /** the ref store's search for past removals: one walk of the commit messages of the lists it covers */
 import { isCompletedGitFailure, isGitProcessError, type GitProcessError } from "../../git/process-error.js";
 import { parseCommitRemovals } from "../commit-provenance.js";
-import { OwnerIdentitySchema, recordReferences } from "../identity.js";
 import { selectPastRemovals, type PastRemovals, type PastRemovalsInput, type RemovalBatch, type UnreadRemovals } from "../past-removals.js";
+import { personalRefFamily, type PersonalFamily } from "../personal-answer.js";
 import type { StoreResult } from "../refusal.js";
-import { expandStoredPath } from "../stored-path.js";
 import { readBatchObjects, readRefTips } from "./batch-read.js";
 import { matchesFamilyRef } from "./codec.js";
 import type { RefBackendContext } from "./context.js";
@@ -17,7 +16,7 @@ const CLOCK_SLACK_SECONDS = 86_400;
 /**
  * find why entries were removed, from the message of each commit that records a removal
  *
- * the walk is given the refs of the lists it covers and no others, so another person's ref is never read. The names of
+ * the walk is given the refs of the lists it covers and no others, so another person's ref is never read. the names of
  * ended units come from the archive and the registry, which only a search of every list reads.
  * @param context - the operation's context, or a session's, whose captured refs it then reads
  * @param input - which lists, and which IDs or period
@@ -27,9 +26,7 @@ export async function readRefPastRemovals(context: RefBackendContext, input: Pas
   const identity = await context.identity();
   return restartOnVanishedStore(context, async bound => {
     const tips = await readRefTips(bound, { includeHistory: input.lists === "all" });
-    const personal = identity === null ? null : expandStoredPath(
-      recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: identity })), { registry: bound.registry }).ref;
-    const covered = [...tips].filter(([ref]) => ref === personal && input.lists !== "live" || matchesFamilyRef(ref, "project-inbox")
+    const covered = [...tips].filter(([ref]) => coversOwn(input, personalRefFamily(ref, identity)) || matchesFamilyRef(ref, "project-inbox")
       || input.lists === "live" && matchesFamilyRef(ref, "work-item")
       || input.lists === "all" && (matchesFamilyRef(ref, "project-vector") || matchesFamilyRef(ref.replace("refs/arc/history/", "refs/arc/"), "work-item")));
     const walked = await walkRemovalCommits(bound, covered, input.lists === "all" ? undefined : input.since);
@@ -38,6 +35,11 @@ export async function readRefPastRemovals(context: RefBackendContext, input: Pas
     return { status: "ok", result: { removals: selectPastRemovals(recorded.batches, input, identity),
       unitsWithoutHistory: ended.units, unread: [...recorded.unread, ...walked.unread, ...ended.unread], personalSearched: identity !== null && input.lists !== "live" } };
   });
+}
+
+/** whether a search covers the reader's own list that a ref of theirs holds: their inbox, or their direction document */
+function coversOwn({ lists }: PastRemovalsInput, family: PersonalFamily | undefined): boolean {
+  return family === "personal" ? lists !== "live" : family === "user-vector" && lists === "all";
 }
 
 /** one commit whose message carries a removal trailer */

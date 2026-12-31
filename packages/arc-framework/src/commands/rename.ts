@@ -107,7 +107,7 @@ export async function runRenameCommand(
   }
   if (params.settleMove !== undefined) return settleStoreRenameMove(command, params, params.settleMove);
   if (command.store !== undefined && usesOffBranchState(command.store)) return runRename({
-    store: command.store, cwd: command.cwd, exec: command.io.exec, baseBranch: command.baseBranch,
+    store: command.store, cwd: command.cwd, identity: command.identity, exec: command.io.exec, baseBranch: command.baseBranch,
     projectId: command.projectId, locusPorts: command.locusPorts, onPreparedAdvisories: (advisories) => command.onPreparedAdvisories?.(advisories) ?? Promise.resolve(),
     ...storeRenameAdapters(command),
   }, params);

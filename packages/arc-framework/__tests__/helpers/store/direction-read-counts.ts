@@ -17,7 +17,8 @@ import { copyPreparedRepository, PREPARED_REMOTE_PATH, type PreparedRepositoryTe
 import { dispatchRegisteredCli } from "../registered-cli.js";
 import { removeGitBackedDirs } from "../temp-repo.js";
 import { inboxCountSizes } from "./inbox-count-fixture.js";
-import { concern, FILE, inbox, INBOX, put } from "./projection/direction-clones.js";
+import { seedPersonalAnswer } from "./personal-answer.js";
+import { concern, FILE, inbox, INBOX, own, OWN_FILE, put } from "./projection/direction-clones.js";
 import { readGitTrace } from "./read-session-cli.js";
 import { settleTimingCheckouts, TIMING_CURRENT_UNIT } from "./ref-projection-timing-checkouts.js";
 import type { ProjectionTimingCounts } from "./ref-projection-timing.js";
@@ -38,11 +39,14 @@ const settled = [outcomeText("aaaaaaaa", "Ready by spring"), entryText("a0000001
   entryText("a0000003", "Since shipped", ["timing-archive-0000"]), entryText("a0000004", "In doubt")].join("");
 const DOCUMENTS = { settled, contested: `${settled}${entryText("a0000005", "Further work", FURTHER_UNITS)}` };
 
-/** a project at one size, which holds a project inbox beside its order, and another person's clone of it */
+/** a project at one size, which holds a project inbox beside its order, and another clone of it */
 export interface CountedProject {
   readonly root: string;
   readonly order: Order;
+  /** whether the person who works in it keeps an order of their own too */
+  readonly hasOwn: boolean;
   readonly store: Store;
+  readonly clone: string;
   readonly other: Store;
   readonly cleanup: () => Promise<void>;
 }
@@ -55,7 +59,7 @@ const storeAt = (checkoutRoot: string): Store => createRefStore(createDefaultRef
 export async function countedProject(template: PreparedRepositoryTemplate, order: Order): Promise<CountedProject> {
   if (template.shape.kind !== "multi-clone") throw new Error("A counted project needs a state remote and a linked checkout");
   const root = await copyPreparedRepository(template, template.shape), clone = await mkdtemp(join(tmpdir(), "arc-other-clone-"));
-  const store = storeAt(root), other = storeAt(clone), project = { root, order, store, other, cleanup: () => removeGitBackedDirs([root, clone]) };
+  const store = storeAt(root), other = storeAt(clone), project = { root, order, hasOwn: false, store, clone, other, cleanup: () => removeGitBackedDirs([root, clone]) };
   await put(store, inbox, concern("First"));
   for (const name of [TIMING_CURRENT_UNIT, ...FURTHER_UNITS]) {
     await put(store, recordReferences["work-item/task-list"](OwnerIdentitySchema.parse({ type: "work-item", name })), "# Tasks\n\n### `[ ]` **1.a Write it**\n");
@@ -71,6 +75,16 @@ export async function countedProject(template: PreparedRepositoryTemplate, order
   return project;
 }
 
+/** give a project's person an order of their own beside the project's, which both of their clones publish */
+export async function withOwnOrder(project: CountedProject): Promise<CountedProject> {
+  for (const checkout of [project.root, project.clone]) {
+    const git = async (...args: string[]) => (await makeGitExec(checkout)("git", args)).stdout.trim();
+    await seedPersonalAnswer(checkout, await git("rev-parse", "--path-format=absolute", "--git-common-dir"), "andrew", await git("remote", "get-url", "--push", "origin"));
+  }
+  await put(project.store, own, DOCUMENTS.settled);
+  return { ...project, hasOwn: true };
+}
+
 /** publish what a project holds and lay it in every checkout, so that a command finds nothing left to do */
 export async function settleProject({ root, store }: Pick<CountedProject, "root" | "store">): Promise<void> {
   success(await store.push());
@@ -80,9 +94,9 @@ export async function settleProject({ root, store }: Pick<CountedProject, "root"
 /** the checkout of the unit that has one of its own */
 export const unitCheckout = ({ root }: CountedProject): string => timingUnitCheckout(root, TIMING_CURRENT_UNIT);
 
-/** the lists that a change is made to: the project inbox, and the order where there is one */
-const changedLists = ({ order }: CountedProject): readonly { reference: RecordReference; path: string }[] =>
-  [{ reference: inbox, path: INBOX }, ...order === "none" ? [] : [{ reference: directionReference, path: FILE }]];
+/** the lists that a change is made to: the project inbox, and each order that there is */
+const changedLists = ({ order, hasOwn }: CountedProject): readonly { reference: RecordReference; path: string }[] =>
+  [{ reference: inbox, path: INBOX }, ...order === "none" ? [] : [{ reference: directionReference, path: FILE }], ...hasOwn ? [{ reference: own, path: OWN_FILE }] : []];
 /** give a list's first entry another title */
 const retitle = (text: string, title: string): string => text.replace(/(?<=^### (?:\*\*)?)[\w-]+/mu, title);
 

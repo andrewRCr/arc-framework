@@ -8,29 +8,33 @@ import { SlugSchema } from "../../../../src/lib/kernel/index.js";
 import type { Store } from "../../../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../../../src/lib/store/read.js";
 import { RemovalReasonSchema } from "../../../../src/lib/store/removal-record.js";
-import { directionConflict, directionReference, entryText, fileConflicts, outcomeText } from "../../../helpers/direction-document.js";
+import { directionConflict, directionReference, entryText, fileConflicts, outcomeText, ownReference } from "../../../helpers/direction-document.js";
 import { assertSchemaAccepts } from "../../../helpers/schema-assertion.js";
 import { createClashDouble } from "../../../helpers/store/clash-double.js";
 import { lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
 import { createProject, type Standing } from "./project-fixture.js";
 
+const MINE = ownReference("test-user");
 const TOP = "# Direction\n\nA note.\n\n- _Order confirmed:_ `2026-01-15`\n\n";
 
-/** a project with these units, and with an order when its text is given */
-async function project(units: Record<string, Standing>, content?: string) {
+/** a project with these units, and with an order when its text is given, the project's and the person's own */
+async function project(units: Record<string, Standing>, content?: string, own?: string) {
   const p = createProject(), added = new Map<string, StoreRecord>();
   for (const [name, standing] of Object.entries(units)) added.set(name, await p.add(name, standing));
   if (content !== undefined) await p.seed(directionReference, `${TOP}${content}`);
+  if (own !== undefined) await p.seed(MINE, `${TOP}${own}`);
   const context: InboxContext = { store: p.store, identity: "test-user", now: () => new Date("2026-12-30T18:00:00Z") };
   const tidy = async (store: Store = p.store) => assertSchemaAccepts(TidyResultSchema, await tidyDirections({ ...context, store }));
-  /** tidy, and give the project's own result */
-  const only = async (store?: Store) => {
+  /** tidy, and give the result of the project's order beside that of the person's own */
+  const both = async (store?: Store) => {
     const result = await tidy(store);
-    if (result.state === "refused" || result.documents.length !== 1) throw new Error("Expected one document's result");
-    return result.documents[0];
+    if (result.state === "refused") throw new Error(result.reason);
+    expect(result.documents.map(({ document }) => document)).toEqual(["project-direction", "personal-direction"]);
+    return result.documents;
   };
-  return { ...p, context, unit: (name: string) => added.get(name) ?? expect.fail(`No unit ${name}`), tidy, only,
-    now: async () => lifecycleSuccess(await p.store.read({ reference: directionReference })).content.replace(TOP, "") };
+  const only = async (store?: Store) => (await both(store))[0];
+  return { ...p, context, unit: (name: string) => added.get(name) ?? expect.fail(`No unit ${name}`), tidy, both, only,
+    now: async (reference = directionReference) => lifecycleSuccess(await p.store.read({ reference })).content.replace(TOP, "") };
 }
 
 describe("an entry that goes", () => {
@@ -82,6 +86,12 @@ describe("an entry that stays", () => {
     expect(await p.only()).toMatchObject({ removed: [], left: [{ code: "name-unsettled", reason: "`missing` fits no design unit. `open` has not shipped.", remedy: { text: "See what the records show about the name: arc direction check missing.", argv: ["arc", "direction", "check", "missing"] } }] });
   });
 
+  it("is one with such a name in the person's own order too, with the command that looks there", async () => {
+    const p = await project({ one: "shipped" }, entryText("a0000001", "First", ["missing"]), entryText("b0000001", "Mine", ["missing"])), remedies = (await p.both()).map(each => each.state === "tidied" ? each.left[0]?.remedy : null);
+    expect(remedies.map(remedy => remedy?.argv)).toEqual([["arc", "direction", "check", "missing"], ["arc", "direction", "check", "missing", "--personal"]]);
+    expect(remedies[1]?.text).toContain("arc direction check missing --personal.");
+  });
+
   it("is one with a name that a unit gave up in a rename, though a shipped unit had it too", async () => {
     const p = await project({ former: "shipped", current: "building" }, entryText("a0000001", "First", ["former"]));
     p.stored(p.unit("current")).formerSlugs.push(SlugSchema.parse("former"));
@@ -129,7 +139,7 @@ describe("a unit whose record cannot be read", () => {
   ])("holds back every entry when all that is known is $given, and says why", async ({ change, says }) => {
     const text = entryText("a0000001", "First", ["one"]) + entryText("a0000002", "Second", ["open"]), p = await project({ one: "shipped", open: "building" }, text);
     const result = await p.tidy(listing(p.store, change));
-    expect(result).toMatchObject({ documents: [{ removed: [], left: [{ id: "a0000001", code: "units-unread", reason: expect.stringMatching(/cannot be read.*may have/u) }, { id: "a0000002", code: "not-shipped" }] }],
+    expect(result).toMatchObject({ documents: [{ removed: [], left: [{ id: "a0000001", code: "units-unread", reason: expect.stringMatching(/cannot be read.*may have/u) }, { id: "a0000002", code: "not-shipped" }] }, { document: "personal-direction", removed: [], left: [] }],
       warnings: [{ code: "units-unread", reason: expect.stringMatching(says) }] });
     expect(await p.now()).toBe(text);
     expect(await p.only()).toMatchObject({ removed: [{ id: "a0000001" }] });
@@ -146,6 +156,40 @@ describe("a document that is not updated", () => {
 
   it("is absent or empty with nothing to do", async () => {
     for (const content of [undefined, "## No outcome\n"]) expect(await (await project({ one: "shipped" }, content)).only()).toEqual({ document: "project-direction", state: "tidied", removed: [], left: [] });
+  });
+});
+
+describe("a person's own order", () => {
+  const first = entryText("a0000001", "First", ["one"]), second = entryText("a0000002", "Second", ["open"]), mine = entryText("b0000001", "Mine", ["one"]), later = entryText("b0000002", "Later", ["open"]);
+
+  it("is tidied beside the project's, each with a result and a write of its own", async () => {
+    const p = await project({ one: "shipped", open: "building" }, first + second, mine + later);
+    expect(await p.both()).toMatchObject([{ document: "project-direction", removed: [{ id: "a0000001" }], left: [{ id: "a0000002" }] }, { document: "personal-direction", removed: [{ id: "b0000001", title: "Mine", names: ["one"] }], left: [{ id: "b0000002", code: "not-shipped" }] }]);
+    expect([await p.now(), await p.now(MINE)]).toEqual([second, later]);
+    expect(await findEntryRemovals({ ids: ["b0000001"] }, p.context)).toMatchObject({ removals: [{ kind: "done", reason: "Shipped: one", from: { list: "personal-direction" } }] });
+  });
+
+  it.each([{ stuck: "the person's own", at: 1 }, { stuck: "the project's", at: 0 }])("does not wait for the other when $stuck is in conflict, and a second run finishes that one", async ({ at }) => {
+    const p = await project({ one: "shipped" }, first, mine), references = [directionReference, MINE], conflict = directionConflict("item", at === 0 ? "a0000001" : "b0000001", references[at]);
+    await fileConflicts(p.store, conflict);
+    const documents = await p.both(), shows = at === 0 ? "`arc direction`" : "`arc direction --personal`";
+    expect(documents[at]).toMatchObject({ state: "not-updated", code: "record-conflicted", remedy: { text: expect.stringContaining(shows) } });
+    expect(documents[1 - at]).toMatchObject({ state: "tidied", removed: [{ title: at === 0 ? "Mine" : "First" }] });
+    const { reference, version, content } = lifecycleSuccess(await p.store.read({ reference: at === 0 ? directionReference : MINE }));
+    lifecycleSuccess(await p.store.write({ action: "put", reference, expected: version, content, resolves: [conflict.reference], provenance: { verb: "save", lifecycleAction: "edit" } }));
+    const again = await p.both();
+    expect(again[at]).toMatchObject({ state: "tidied", removed: [{ title: at === 0 ? "First" : "Mine" }] });
+    expect(again[1 - at]).toMatchObject({ state: "tidied", removed: [] });
+  });
+
+  it("is left alone when it is another person's", async () => {
+    const p = await project({ one: "shipped" }, first), theirs = ownReference("alice");
+    p.store.environment.identity = "alice";
+    await p.seed(theirs, mine);
+    p.store.environment.identity = "test-user";
+    expect(await p.both()).toMatchObject([{ removed: [{ id: "a0000001" }] }, { document: "personal-direction", removed: [], left: [] }]);
+    p.store.environment.identity = "alice";
+    expect(await p.now(theirs)).toBe(mine);
   });
 });
 

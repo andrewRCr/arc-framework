@@ -50,9 +50,9 @@ async function abandon(f: ConformanceFixture, { reference, version }: StoreRecor
     { action: "remove", reference, expected: version }] }));
 }
 
-/** record the removal of item A on a write to the project's direction document */
-async function removeFromDirection(f: ConformanceFixture): Promise<RemovalRecord> {
-  const { reference, version, content } = await seed(f, f.reference("project-vector/direction")), removal = removalRecord(reference, A);
+/** record the removal of item A on a write to a direction document, the project's when none is given */
+async function removeFromDirection(f: ConformanceFixture, document = f.reference("project-vector/direction")): Promise<RemovalRecord> {
+  const { reference, version, content } = await seed(f, document), removal = removalRecord(reference, A);
   success(await f.store.batch({ writes: [{ action: "put", reference, expected: version, content: `${content}\nAn item left.\n` }],
     provenance: { verb: "entry-remove", lifecycleAction: "remove", removals: [removal] } }));
   return removal;
@@ -164,6 +164,18 @@ describe.each(backends)("past removals in the %s store", (_name, create) => {
     expect(found(await byId(f.store, A))).toEqual([removal]);
     expect(found(await search(f.store, { lists: "all", since })).map(({ id }) => id).sort()).toEqual([A, B]);
     for (const lists of ["inboxes", "live"] as const) expect(found(await search(f.store, { lists, since })).map(({ id }) => id)).toEqual([B]);
+  });
+
+  it("are found in the reader's own direction document by a search of every list alone, and never in another person's", async () => {
+    const f = await create(), personal = await seedList(f, "personal/inbox", [B]), since = new Date(0);
+    await removeEntries(f, personal, [removalRecord(personal.reference, B)]);
+    const removal = await removeFromDirection(f, f.reference("user-vector/direction"));
+    expect(found(await byId(f.store, A))).toEqual([removal]);
+    expect(found(await search(f.store, { lists: "all", since })).map(({ id }) => id).sort()).toEqual([A, B]);
+    expect(found(await search(f.store, { lists: "inboxes", since })).map(({ id }) => id)).toEqual([B]);
+    expect(found(await search(f.store, { lists: "live", since }))).toEqual([]);
+    f.identity("alice");
+    expect(found(await byId(f.store, A, B))).toEqual([]);
   });
 
   it("count a write that left a conflict once", async () => {

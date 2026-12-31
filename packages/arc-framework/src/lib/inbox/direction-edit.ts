@@ -38,18 +38,23 @@ export async function judgeItemEdit<Entry extends AskedItemEdit>(entry: Entry, r
 function readItemEdit({ list, id, edit }: AskedItemEdit): InboxOutcome<ItemChanges & { place: AskedPlace | null }> {
   const others = refuseEntryOptions(list, edit), fields = others ?? readFieldChanges({ list, id }, edit);
   if (fields.status === "refused") return fields;
-  const place = readPlace(edit), { text } = edit;
+  const place = readPlace(list, edit), { text } = edit;
   if (place.status === "refused") return place;
   if (Object.keys(fields.result).length === 0 && text === undefined && place.result === null) return failure("invalid-input", "The edit names no change.",
     "Give a field to set or clear, a new text or a place, or leave the item out of the request.");
   return { status: "ok", result: { fields: fields.result, place: place.result, ...text === undefined ? {} : { text } } };
 }
 
-/** plan the edits of one document as one write. they apply in the order given, so each place is worked out in the order that
- * those before it leave; one that cannot be written leaves only its own item, whole.
+/** plan the edits of each document as one write. those of one document apply in the order given, so each place is worked out in
+ * the order that those before it leave; one that cannot be written leaves only its own item, whole.
  * @param passed - the edits that passed
  */
 export function planItemEdits<Entry>(passed: readonly ReadyItemEdit<Entry>[]): PlannedItemEdits<Entry> {
+  const documents = [...new Set(passed.map(({ list }) => list.selector))].map(name => planDocument(passed.filter(({ list }) => list.selector === name)));
+  return { writes: documents.flatMap(({ writes }) => writes), edited: new Map(documents.flatMap(({ edited }) => [...edited])), left: documents.flatMap(({ left }) => left) };
+}
+
+function planDocument<Entry>(passed: readonly ReadyItemEdit<Entry>[]): PlannedItemEdits<Entry> {
   const [first] = passed, left: LeftEntry<Entry>[] = [], landed = new Map<ReadyItemEdit<Entry>, boolean>();
   if (first === undefined) return { writes: [], edited: new Map(), left };
   let draft = openDraft(first.list), write: Mutation | null = null;

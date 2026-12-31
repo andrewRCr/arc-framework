@@ -32,6 +32,12 @@ describe("a list that is filling up", () => {
         + "Make room before then: `arc direction` shows its items, `arc direction tidy` removes each entry whose work has all shipped, and `arc entry remove --from project-direction` removes any other." }]);
   });
 
+  it("is told so of a person's own direction document too, with the commands that act on that one", () => {
+    const [warning] = fillingListWarnings({ writes: [landed(recordReferences["user-vector/direction"](personal.owner), 900_000)] });
+    expect(warning?.reason).toMatch(/^Your own direction document is 85% full: [^]*`arc direction --personal` shows [^]*`arc direction tidy` [^]*`arc entry remove --from personal-direction` removes any other\.$/u);
+    expect(warning?.reason).not.toContain("project");
+  });
+
   it("goes by the name a command takes for it, which is the UID where a design unit shares the name of a list", () => {
     const inbound = recordReferences["work-item/inbound"];
     expect(filling(landed(personal, full), landed(project, full), landed(inbound(unit("target")), full)).map(({ list }) => list)).toEqual(["personal", "project", "target"]);

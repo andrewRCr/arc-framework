@@ -4,7 +4,7 @@ import { z } from "zod";
 import { EntryIdSchema, RecordReferenceSchema } from "./identity.js";
 
 const LIST_KINDS: ReadonlySet<string> = new Set(["personal/inbox", "project-inbox/inbox", "work-item/inbound", "work-item/description",
-  "project-vector/direction"]);
+  "project-vector/direction", "user-vector/direction"]);
 const EntryListReferenceSchema = RecordReferenceSchema.refine(({ kind }) => LIST_KINDS.has(kind), "Expected a record that holds list entries");
 
 /** why an entry left its list: decided against, moved into other work, covered by another entry, or already resolved */

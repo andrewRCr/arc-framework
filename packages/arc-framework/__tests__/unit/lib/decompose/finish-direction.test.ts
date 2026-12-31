@@ -1,5 +1,5 @@
-/** a finished split puts the units that its work went to into the project's order, shows that before it is approved, and stands
- * whatever becomes of it */
+/** a finished split puts the units that its work went to into the project's order and that of the person who acts, shows that before
+ * it is approved, and stands whatever becomes of it */
 import { describe, expect, it } from "vitest";
 import { acquireDecomposeTerminal } from "../../../../src/lib/decompose/acquire-terminal.js";
 import type { CutMap } from "../../../../src/lib/decompose/cut-map-schema.js";
@@ -13,12 +13,13 @@ import { readWorkUnit } from "../../../../src/lib/store/lifecycle-write.js";
 import { createDefaultLocusPorts } from "../../../../src/lib/work-unit/locus-ports.js";
 import { createDecomposeExtractionFixture } from "../../../fixtures/decompose-extraction.js";
 import { createDecomposeTerminalFixture } from "../../../fixtures/decompose-terminal.js";
-import { directionReference, entryText, outcomeText } from "../../../helpers/direction-document.js";
-import { breakAfterAct, DOCUMENT_STATES, expectSaid, readsAtBothSizes, savedDirection, saveDirection } from "../../../helpers/direction-states.js";
+import { directionReference, entryText, outcomeText, ownReference } from "../../../helpers/direction-document.js";
+import { breakAfterAct, DOCUMENT_STATES, MINE, expectSaid, readsAtBothSizes, savedDirection, saveDirection } from "../../../helpers/direction-states.js";
 import { lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
 
 const ID = "a0000001", REPAIR = "arc direction check origin", COHORT = "It is a cohort's document, which is no design unit.", IDLE = "The map sends no work to it.";
-const NAMED = entryText(ID, "Named", ["first", "origin", "last"]), OTHER = entryText("a0000002", "Other", ["origin-two"]);
+const SHARED = "project-direction", OWN = "personal-direction";
+const NAMED = entryText(ID, "Named", ["first", "origin", "last"]), OTHER = entryText("a0000002", "Other", ["origin-two"]), MINE_NAMED = entryText("b0000001", "Mine", ["origin"]);
 const line = (...names: string[]) => names.map(name => `\`${name}\``).join(", ");
 type Fixture = Awaited<ReturnType<typeof createDecomposeTerminalFixture>> | Awaited<ReturnType<typeof createDecomposeExtractionFixture>>;
 
@@ -79,7 +80,7 @@ describe("the names that a finished split puts into an entry", () => {
     "hold an existing unit that the map names when it got work: %s", async (home, names, notAdded) => {
       const h = await retiring(home);
       await saveDirection(h.store, () => NAMED);
-      expect((await preview(h)).direction).toEqual({ entries: [{ id: ID, title: "Named", before: ["first", "origin", "last"], after: ["first", ...names, "last"] }], notAdded, problems: [] });
+      expect((await preview(h)).direction).toEqual({ entries: [{ document: SHARED, id: ID, title: "Named", before: ["first", "origin", "last"], after: ["first", ...names, "last"] }], notAdded, problems: [] });
       expect(await finish(h)).toEqual([]);
       expect(await savedDirection(h.store)).toBe(NAMED.replace(line("origin"), line(...names)));
     });
@@ -108,7 +109,7 @@ describe("the names that a finished split puts into an entry", () => {
     expect(split).toMatchObject({ units: ["member-a", "member-b"], notAdded: [{ name: "group/child", reason: COHORT }] });
     await saveDirection(h.store, () => NAMED);
     expect(await previewSplit(split, h.ctx.executor)).toMatchObject({ notAdded: [{ name: "group/child", reason: COHORT }] });
-    expect(await followSplit(split, h.ctx.executor)).toEqual({ notices: [], isChanged: true });
+    expect(await followSplit(split, h.ctx.executor)).toEqual({ notices: [], changed: [SHARED] });
     expect(await savedDirection(h.store)).not.toContain("group");
   });
 
@@ -123,10 +124,9 @@ describe("the names that a finished split puts into an entry", () => {
     expect(withNamesake({ ...namesake, placement: { kind: "completed", quarter: "2026-q1" } } as typeof own).isAmbiguous).toBe(false);
     const split = withNamesake(namesake);
     await saveDirection(h.store, () => OTHER);
-    expect(await followSplit(split, h.ctx.executor)).toEqual({ notices: [], isChanged: false });
+    expect(await followSplit(split, h.ctx.executor)).toEqual({ notices: [], changed: [] });
     await saveDirection(h.store, () => NAMED);
-    const { notices, isChanged } = await followSplit(split, h.ctx.executor);
-    expect({ notices, isChanged }).toEqual({ isChanged: false, notices: [expect.stringMatching(/^The project's direction document was not updated\. Another open design unit is named `origin` too[^\n]*`arc direction check origin`[^\n]*`member-a`, `member-b` in place of `origin`[^\n]*$/u)] });
+    expect(await followSplit(split, h.ctx.executor)).toEqual({ changed: [], notices: [expect.stringMatching(/^The project's direction document was not updated\. Another open design unit is named `origin` too[^\n]*`arc direction check origin`[^\n]*`member-a`, `member-b` in place of `origin`[^\n]*$/u)] });
     expect(await savedDirection(h.store)).toBe(NAMED);
     expect(await previewSplit(split, h.ctx.executor)).toMatchObject({ entries: [{ before: ["first", "origin", "last"], after: ["first", "origin", "last"] }], problems: [{ reason: expect.stringContaining("Another open design unit") }] });
   });
@@ -143,7 +143,7 @@ describe.each([["that retires its origin", () => retiring()], ["that keeps its o
     expect(await preview(h)).not.toHaveProperty("direction");
     await saveDirection(h.store, () => NAMED + OTHER + entryText("a0000003", "Third", ["origin"]));
     expect((await preview(h)).direction).toEqual({ notAdded: [], problems: [], entries: [
-      { id: ID, title: "Named", before: ["first", "origin", "last"], after: ["first", ...after, "last"] }, { id: "a0000003", title: "Third", before: ["origin"], after }] });
+      { document: SHARED, id: ID, title: "Named", before: ["first", "origin", "last"], after: ["first", ...after, "last"] }, { document: SHARED, id: "a0000003", title: "Third", before: ["origin"], after }] });
   });
 
   it("is approved for the split alone, whatever the document says and however it changes before the split is made", async () => {
@@ -178,7 +178,7 @@ describe.each([["that retires its origin", () => retiring()], ["that keeps its o
     const h = await prepare();
     await state.arrange(h.store, NAMED, ID);
     const { direction } = await preview(h);
-    expect(direction).toEqual({ entries: [], notAdded: [], problems: [{ reason: expect.any(String), remedy: expect.objectContaining({ text: expect.stringContaining("`arc decompose origin --finish`") }) }] });
+    expect(direction).toEqual({ entries: [], notAdded: [], problems: [{ document: SHARED, reason: expect.any(String), remedy: expect.objectContaining({ text: expect.stringContaining("`arc decompose origin --finish`") }) }] });
     expect(`${direction?.problems[0]?.reason ?? ""} ${direction?.problems[0]?.remedy.text ?? ""}`).toMatch(state.says ?? "");
   });
 
@@ -196,10 +196,46 @@ describe.each([["that retires its origin", () => retiring()], ["that keeps its o
     expect((await preview(h)).direction).toMatchObject({ entries: [], problems: [{ reason: expect.stringContaining("bad object") }] });
   });
 
-  it.each(["preview", "write"] as const)("adds one read of the document and no listing to its %s, with 1,000 shipped units as with 10", async step => {
+  it("shows the entries of each document under its name, and is approved for the split alone however a person's own order changes", async () => {
+    const h = await prepare(), bare = (await preview(h)).applyAuthority;
+    await saveDirection(h.store, () => NAMED);
+    await saveDirection(h.store, () => MINE_NAMED, MINE);
+    const shown = await preview(h);
+    expect(shown.direction).toEqual({ notAdded: [], problems: [], entries: [{ document: SHARED, id: ID, title: "Named", before: ["first", "origin", "last"], after: ["first", ...after, "last"] }, { document: OWN, id: "b0000001", title: "Mine", before: ["origin"], after }] });
+    expect(shown.applyAuthority).toBe(bare);
+    expect(JSON.stringify({ ...shown, direction: null })).not.toMatch(/b0000001|Mine/u);
+    await saveDirection(h.store, () => MINE_NAMED.replace("Mine", "Another"), MINE);
+    expect(await finish(h, h.store, { applyAuthority: bare })).toEqual([]);
+    expect([await savedDirection(h.store), await savedDirection(h.store, MINE)]).toEqual([NAMED, MINE_NAMED.replace("Mine", "Another")].map(text => text.replace(line("origin"), line(...after))));
+  });
+
+  it.each(DOCUMENT_STATES)("changes the project's order with that of the person who acts $state, which has a result of its own", async state => {
+    const h = await prepare();
+    await saveDirection(h.store, () => NAMED);
+    const approved = await preview(h), store = await state.arrange(h.store, MINE_NAMED, "b0000001", MINE), notices = await finish(h, store, approved);
+    expectSaid(state, notices, `${REPAIR} --personal`, "Your own direction document");
+    if (state.says !== null) {
+      expect(notices[0]).toContain("`arc entry edit <id> --in personal-direction --expected-version <version> --work <names>`");
+      expect(notices[0]).not.toMatch(/project-direction|check origin`/u);
+    }
+    expect(await savedDirection(h.store)).toBe(NAMED.replace(line("origin"), line(...after)));
+    if (state.state === "readable") expect(await savedDirection(h.store, MINE)).toBe(MINE_NAMED.replace(line("origin"), line(...after)));
+  });
+
+  it("changes a person's own order while the project's is in conflict, which the preview says of that one alone, and never another person's", async () => {
+    const h = await prepare(), theirs = ownReference("alice"), [state] = DOCUMENT_STATES.filter(each => each.state === "in conflict");
+    await state?.arrange(h.store, NAMED, ID);
+    for (const document of [MINE, theirs]) await saveDirection(h.store, () => MINE_NAMED, document);
+    expect((await preview(h)).direction).toMatchObject({ entries: [{ document: OWN }], problems: [{ document: SHARED }] });
+    expect(await finish(h)).toEqual([expect.stringMatching(/^The project's direction document was not updated\. /u)]);
+    expect([await savedDirection(h.store), await savedDirection(h.store, MINE), await savedDirection(h.store, theirs)]).toEqual([NAMED, MINE_NAMED.replace(line("origin"), line(...after)), MINE_NAMED]);
+  });
+
+  it.each([["preview", false], ["write", false], ["preview", true], ["write", true]] as const)("adds one read of each document and no other listing to its %s, with 1,000 shipped units as with 10, with a person's own order: %s", async (step, isBoth) => {
     const { few, many } = await readsAtBothSizes(async () => {
       const h = await prepare();
       await saveDirection(h.store, () => NAMED);
+      if (isBoth) await saveDirection(h.store, () => MINE_NAMED, MINE);
       return { store: h.store, act: async store => {
         const { applyAuthority } = await preview(h);
         if (step === "write") { expect(await finish(h, store, { applyAuthority })).toEqual([]); return; }
@@ -208,6 +244,6 @@ describe.each([["that retires its origin", () => retiring()], ["that keeps its o
       } };
     });
     expect(many).toEqual(few);
-    expect(few.following).toEqual(["list project-vector/direction"]);
+    expect(few.following).toEqual(["list project-vector/direction", "read user-vector/direction"]);
   });
 });

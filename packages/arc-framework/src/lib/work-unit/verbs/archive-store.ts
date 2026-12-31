@@ -34,6 +34,8 @@ import { archiveRetry } from "../../store/kinds/meta/lifecycle-rules.js";
 import { consumePull, pullOutcomeNotices, renderExplained } from "../../store/pull-consumption.js";
 import { memberCohortReadRefusal } from "../../store/cohort-membership-refusal.js";
 import { followLanding } from "../../direction/after-landing.js";
+import { describeDocument, DIRECTION_KINDS, documentNamed, titleOfDocument, type DirectionName } from "../../inbox/direction-name.js";
+import { familyOf } from "../../store/catalog.js";
 import type { UnitListing } from "../../direction/delivered.js";
 import type { ArchiveContext, ArchiveParams, ArchiveResult } from "./archive.js";
 import { unlandedArchive } from "./archive-landing.js";
@@ -99,11 +101,15 @@ async function settleStoredArchive(checkoutRoot: string, store: Store, primary: 
   const settlement: ArchiveSettlement = { identity, notices: [], visibility: personalVisibility(personalVisibilityRequest) };
   const result = await settleStoredArchiveSteps(checkoutRoot, store, primary, outcome, settlement);
   if (result.status !== "rejected") return result;
-  const reported = [...archivePrUrlWarnings(prUrl, SAVE_PR_URL, EDIT_PR_URL), ...settlement.notices, ...settlement.published ? [settlement.published] : []];
+  const reported = [...archivePrUrlWarnings(prUrl, SAVE_PR_URL, EDIT_PR_URL), ...noticesOf(settlement), ...settlement.published ? [settlement.published] : []];
   return reported.length ? { ...result, reason: `${result.reason} Also reported: ${reported.join(" ")}` } : result;
 }
 
-interface ArchiveSettlement { identity: string | undefined; notices: string[]; published?: string; visibility: ReturnType<typeof personalVisibility> }
+/** what settling an archive has to say. `held` is what the last push said of the person's own records that wait for an answer, since
+ * a later push can hold more of them. */
+interface ArchiveSettlement { identity: string | undefined; notices: string[]; held?: string; published?: string; visibility: ReturnType<typeof personalVisibility> }
+
+function noticesOf({ held, notices }: ArchiveSettlement): string[] { return [...held === undefined ? [] : [held], ...notices]; }
 
 async function settleStoredArchiveSteps(checkoutRoot: string, store: Store, primary: StoreRecord, outcome: Extract<TransitionOutcome, { status: "ok" }>,
   settlement: ArchiveSettlement): Promise<ArchiveResult> {
@@ -117,7 +123,7 @@ async function settleStoredArchiveSteps(checkoutRoot: string, store: Store, prim
       if (plan.writes.length === 0) {
         await settleDirection(store, plan.units, retry, settlement);
         return await reportStoredArchive(checkoutRoot, store, plan.primary, outcome,
-          cohortReferencesFor(plan.cohort), [...archivePrUrlWarnings(plan.prUrl, SAVE_PR_URL, EDIT_PR_URL), ...settlement.notices, ...plan.notices], settlement.published);
+          cohortReferencesFor(plan.cohort), [...archivePrUrlWarnings(plan.prUrl, SAVE_PR_URL, EDIT_PR_URL), ...noticesOf(settlement), ...plan.notices], settlement.published);
       }
       const closeout = await publishCohortCloseout(store, retry, plan, settlement);
       if (closeout !== undefined) return closeout;
@@ -125,20 +131,39 @@ async function settleStoredArchiveSteps(checkoutRoot: string, store: Store, prim
   } catch (error) { return persistedFailure(retry, error instanceof Error ? error.message : String(error)); }
 }
 
-/** take what has now shipped out of the project's order, and publish that. the archive is stored and published by now, so
- * whatever fails here is told beside it. */
+/** take what has now shipped out of the project's order and that of the person who archives, and publish both at once. the archive is
+ * stored and published by now, so whatever fails here is told beside it. */
 async function settleDirection(store: Store, units: UnitListing, retry: string, settlement: ArchiveSettlement): Promise<void> {
-  const { notices, isChanged } = await followLanding(units, { store, identity: settlement.identity });
+  const { notices, changed } = await followLanding(units, { store, identity: settlement.identity });
   settlement.notices.push(...notices);
-  if (!isChanged) return;
+  if (changed.length === 0) return;
   const again: ArchiveSettlement = { ...settlement, notices: [] };
-  const failure = await publishState(store, again, families => families.includes("project-vector"))
-    .catch((error: unknown): PublicationFailure => ({ reason: error instanceof Error ? error.message : String(error) }));
-  if (failure !== undefined) again.notices.push(displayRemoteAddress(`The project's direction document was updated, but the change is not published yet. ${failure.reason} `
-    + `${failure.remedy?.text ?? "Repair the reported condition."} Then retry the archive to publish it: \`arc archive ${retry}\`.`).replace(/\s+/gu, " "));
+  again.notices.push(...await publishDocuments(store, again, changed, retry));
   settlement.published = again.published;
+  settlement.held = again.held;
   // the second push can repeat what the first one said
   settlement.notices.push(...again.notices.filter(notice => !settlement.notices.includes(notice)));
+}
+
+/** push once for every document that a landing changed, and say which of them were not sent. a person's own that waits for an
+ * answer, or that they keep in this clone, is no failure. */
+async function publishDocuments(store: Store, settlement: ArchiveSettlement, changed: readonly DirectionName[], retry: string): Promise<string[]> {
+  const missed = new Map<string, DirectionName[]>(), miss = (document: DirectionName, { reason, remedy }: PublicationFailure): void => {
+    const why = `${reason} ${remedy?.text ?? "Repair the reported condition."}`;
+    missed.set(why, [...missed.get(why) ?? [], document]);
+  };
+  try {
+    const synced = await pushState(store, settlement);
+    for (const document of changed) {
+      const failure = judgePush(synced, families => families.includes(familyOf(DIRECTION_KINDS[documentNamed(document)])));
+      if (failure !== undefined) miss(document, failure);
+    }
+    if (missed.size === 0) settlement.notices.push(...unfinishedMoves(synced));
+  } catch (error) { for (const document of changed) miss(document, { reason: error instanceof Error ? error.message : String(error) }); }
+  return [...missed].map(([why, documents]) => {
+    const named = documents.map(documentNamed).map((document, index) => index === 0 ? titleOfDocument(document) : describeDocument(document)).join(" and ");
+    return displayRemoteAddress(`${named} ${documents.length === 1 ? "was" : "were"} updated, but the change is not published yet. ${why} Then retry the archive to publish it: \`arc archive ${retry}\`.`).replace(/\s+/gu, " ");
+  });
 }
 
 async function prepareStoredCloseout(checkoutRoot: string, store: Store, primary: StoreRecord): Promise<
@@ -201,20 +226,30 @@ interface PublicationFailure { reason: string; remedy?: Remedy; refusal?: StoreR
  * @param concerns - whether the push is made for one of these families, so that their failure counts
  */
 async function publishState(store: Store, settlement: ArchiveSettlement, concerns: (families: readonly string[]) => boolean): Promise<PublicationFailure | undefined> {
+  const synced = await pushState(store, settlement), failure = judgePush(synced, concerns);
+  if (failure === undefined) settlement.notices.push(...unfinishedMoves(synced));
+  return failure;
+}
+
+/** push once, and keep what the push reported whatever it was made for */
+async function pushState(store: Store, settlement: ArchiveSettlement): Promise<StoreResult<PushResult>> {
   const synced = await store.push();
-  if (synced.status === "refused") return { reason: synced.refusal.condition, remedy: synced.refusal.remedy, refusal: synced.refusal };
-  const { destination, personalHeld } = synced.result;
-  if (personalHeld?.reason === "unanswered") {
-    const visibility = await settlement.visibility(personalHeld.address);
-    const message = formatPersonalHeld(personalHeld, visibility);
-    if (!settlement.notices.includes(message)) settlement.notices.push(message);
-  }
+  if (synced.status === "refused") return synced;
+  const { destination, personalHeld, pulls } = synced.result;
+  if (personalHeld?.reason === "unanswered") settlement.held = formatPersonalHeld(personalHeld, await settlement.visibility(personalHeld.address));
   if (destination?.address) settlement.published = `State pushed to ${formatPushDestination(destination)}.`;
-  settlement.notices.push(...pullOutcomeNotices(synced.result.pulls).map(displayRemoteAddress));
-  const held = publicationHold(synced.result, concerns) ?? publicationFailure(synced.result, concerns);
-  if (held) return held;
-  settlement.notices.push(...synced.result.states.flatMap(state => state.status === "move-unfinished" ? [renderExplained([state.condition], state.remedy)] : []));
-  return undefined;
+  settlement.notices.push(...pullOutcomeNotices(pulls).map(displayRemoteAddress));
+  return synced;
+}
+
+/** why a push did not send the families that it is judged for */
+function judgePush(synced: StoreResult<PushResult>, concerns: (families: readonly string[]) => boolean): PublicationFailure | undefined {
+  if (synced.status === "refused") return { reason: synced.refusal.condition, remedy: synced.refusal.remedy, refusal: synced.refusal };
+  return publicationHold(synced.result, concerns) ?? publicationFailure(synced.result, concerns);
+}
+
+function unfinishedMoves(synced: StoreResult<PushResult>): string[] {
+  return synced.status === "refused" ? [] : synced.result.states.flatMap(state => state.status === "move-unfinished" ? [renderExplained([state.condition], state.remedy)] : []);
 }
 
 function publicationFailure(result: PushResult, concerns: (families: readonly string[]) => boolean): PublicationFailure | undefined {

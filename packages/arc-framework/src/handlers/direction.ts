@@ -35,43 +35,46 @@ export async function handleDirection({ personal = false, json }: { personal?: b
  *
  * an answer leaves the exit code at 0, whether or not it offers an edit. records that cannot be read make it 1.
  * @param name - the name as the line gives it
- * @param options - the output mode
+ * @param options - whether to look in the person's own order in place of the project's, and the output mode
  * @param interaction - interaction policy
  * @param ports - optional store and output binding
  */
-export async function handleDirectionCheck(name: string, { json }: { json?: boolean }, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
+export async function handleDirectionCheck(name: string, { personal = false, json }: { personal?: boolean; json?: boolean }, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
   const context = await openInboxRuntime({ name: "direction check" }, json === true, interaction, ports);
   if (context === null) return;
-  const result = NameCheckResultSchema.parse(await finishInboxRead(context, () => readNameCheck(context.store, name), refuseNameCheck)), output = inboxOutput(ports);
+  const choice = chooseDirection(personal, context.identity);
+  const read = () => choice.status === "refused" ? Promise.resolve(refuseNameCheck(choice.refusal)) : readNameCheck(context.store, name, choice.result);
+  const result = NameCheckResultSchema.parse(await finishInboxRead(context, read, refuseNameCheck)), output = inboxOutput(ports);
   output.exit(result.state === "refused" ? 1 : 0);
   if (json) output.stdout(`${JSON.stringify(result)}\n`);
   else if (result.state === "refused") output.stderr(`Error [${result.code}]: ${result.reason} ${result.remedy.text}\n`);
-  else output.stdout(`${renderNameCheck(result)}\n`);
+  else output.stdout(`${renderNameCheck(result, personal ? "personal" : "project")}\n`);
 }
 
 /**
- * record today as the day that a person stood behind the order that they were shown
+ * record today as the day that a person stood behind the order that they were shown, the project's or their own
  *
  * a document that has changed since makes the exit code 1, as every other refusal does, and nothing is written.
- * @param options - the document's version as `arc direction` showed it, and the output mode
+ * @param options - whether it is the person's own order, the document's version as `arc direction` showed it, and the output mode
  * @param interaction - interaction policy
  * @param ports - optional store, clock and output binding
  */
-export async function handleDirectionConfirm({ expectedVersion, json }: { expectedVersion: string; json?: boolean }, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
+export async function handleDirectionConfirm({ personal = false, expectedVersion, json }: { personal?: boolean; expectedVersion: string; json?: boolean }, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
   const context = await openInboxRuntime({ name: "direction confirm" }, json === true, interaction, ports);
   if (context === null) return;
-  const result = ConfirmResultSchema.parse(await confirmDirection({ expectedVersion }, context)), output = inboxOutput(ports);
+  const result = ConfirmResultSchema.parse(await confirmDirection({ document: personal ? "personal" : "project", expectedVersion }, context)), output = inboxOutput(ports);
   output.exit(result.state === "refused" ? 1 : 0);
   if (json) output.stdout(`${JSON.stringify(result)}\n`);
   else if (result.state === "refused") output.stderr(`Error [${result.code}]: ${result.reason} ${result.remedy.text}\n`);
   else {
-    output.stdout(`The project's order is confirmed as of ${result.date}. The document is now at version ${result.version}.\n`);
+    output.stdout(`${personal ? "Your own" : "The project's"} order is confirmed as of ${result.date}. The document is now at version ${result.version}.\n`);
     output.stderr(warningText(result.warnings));
   }
 }
 
 /**
- * take each entry whose work has all shipped out of the project's order, and say why each other entry that names work stays
+ * take each entry whose work has all shipped out of the project's order and the person's own, and say why each other entry that
+ * names work stays
  *
  * a document that was not updated goes to standard error, and makes the exit code 1 as an entry that could not go does.
  * @param options - the output mode

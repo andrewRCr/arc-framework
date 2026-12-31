@@ -1,6 +1,6 @@
 /** `arc direction tidy`: take each delivered entry out of the direction documents, each document by itself */
 import { z } from "zod";
-import { DIRECTION_NAMES, PROJECT_DIRECTION, type DirectionName } from "../inbox/direction-name.js";
+import { DIRECTION_NAMES, documentNamed, type DirectionName } from "../inbox/direction-name.js";
 import { refusedRequest, RefusedRequestSchema } from "../inbox/entry-set-result.js";
 import { failure, withProvenance } from "../inbox/refusals.js";
 import { InboxWarningSchema, type InboxContext, type InboxOutcome, type InboxWarning } from "../inbox/types.js";
@@ -15,8 +15,8 @@ import { changeDirection } from "./own-change.js";
 
 /** the command, which is also what repairs a document that it could not write */
 const COMMAND = "arc direction tidy";
-/** the documents that it tidies, in this order */
-const DOCUMENTS: readonly DirectionName[] = [PROJECT_DIRECTION];
+/** the documents that it tidies, in this order. each is written by itself, so one that cannot be is left for the next run. */
+const DOCUMENTS: readonly DirectionName[] = [DIRECTION_NAMES.project, DIRECTION_NAMES.personal];
 
 const entry = { id: EntryIdSchema, title: z.string() }, document = z.enum(DIRECTION_NAMES);
 /** an entry that names work and stays. `not-removed` is one whose work has all shipped and that could not be taken out. */
@@ -64,7 +64,7 @@ async function listUnits(store: Pick<Store, "list">): Promise<InboxOutcome<UnitL
 }
 
 async function tidyDocument(name: DirectionName, units: UnitListing, context: InboxContext): Promise<{ result: TidiedDocument; warnings: readonly InboxWarning[] }> {
-  const judge = judgeDelivery(units), outcome = await changeDirection({ document: name, repair: COMMAND, verb: "direction-tidy", decide: items => decideDelivered(items, judge) }, context);
+  const judge = judgeDelivery(units, documentNamed(name)), outcome = await changeDirection({ document: name, repair: COMMAND, verb: "direction-tidy", decide: items => decideDelivered(items, judge) }, context);
   if (outcome.status === "not-updated") return { result: { document: name, state: "not-updated", code: outcome.code, reason: outcome.reason, remedy: outcome.remedy }, warnings: [] };
   const { result: { delivered, held }, changed, left, warnings } = outcome;
   const stuck = left.map(({ id, reason, remedy }) => ({ id, title: delivered.find(each => each.id === id)?.title ?? "", code: "not-removed" as const, reason, remedy }));

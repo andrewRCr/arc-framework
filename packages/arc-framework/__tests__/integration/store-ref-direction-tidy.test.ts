@@ -42,7 +42,7 @@ describe("a unit whose record cannot be read", () => {
     const before = await p.now(), result = await p.tidy();
     expect(await p.now()).toBe(before);
     if (result.state === "refused") throw new Error(result.reason);
-    expect(result.documents).toMatchObject([{ removed: [] }]);
+    expect(result.documents).toMatchObject([{ removed: [] }, { document: "personal-direction", removed: [] }]);
     expect(result.documents.flatMap(each => each.state === "tidied" ? each.left.map(({ code }) => code) : [])).toEqual(["units-unread", "units-unread"]);
     expect(result.warnings).toMatchObject([{ code: "units-unread", reason: expect.stringMatching(/refs\/arc\/work\/\S+ cannot be parsed\. Repair /u) as string }]);
   }, 90_000);
@@ -59,7 +59,7 @@ describe("another session that writes meanwhile", () => {
     const p = await project(), other = p.reopen();
     await p.seedMeta("open", { state: "Planning", currentWorkflow: "draft-design" });
     const { store, writes } = raceWrites(p.store, { rival: () => saveList(other, directionReference, content => content.replace("`one`", "`one`, `open`")) });
-    expect(await p.tidy(store)).toMatchObject({ documents: [{ state: "tidied", removed: [{ id: "a0000002" }], left: [{ id: "a0000001", code: "not-shipped" }] }] });
+    expect(await p.tidy(store)).toMatchObject({ documents: [{ state: "tidied", removed: [{ id: "a0000002" }], left: [{ id: "a0000001", code: "not-shipped" }] }, { document: "personal-direction" }] });
     expect(writes).toMatchObject([{ landed: false }, { landed: true, merged: [] }]);
     expect(await p.now()).toBe(`# Direction\n\n${entryText("a0000001", "First", ["one", "open"])}`);
   }, 90_000);
@@ -67,9 +67,9 @@ describe("another session that writes meanwhile", () => {
   it("leaves the document as it is when it changes on every try, and the same command finishes later", async () => {
     const p = await project(), other = p.reopen();
     const { store, writes } = raceWrites(p.store, { on: "every", rival: attempt => saveList(other, directionReference, content => content.replace(/^# Direction.*$/mu, `# Direction ${String(attempt)}`)) });
-    expect(await p.tidy(store)).toMatchObject({ state: "settled", documents: [{ state: "not-updated", code: "version-conflict", reason: expect.stringContaining("nothing was written") as string, remedy: { text: expect.stringContaining("`arc direction tidy`") as string } }] });
+    expect(await p.tidy(store)).toMatchObject({ state: "settled", documents: [{ state: "not-updated", code: "version-conflict", reason: expect.stringContaining("nothing was written") as string, remedy: { text: expect.stringContaining("`arc direction tidy`") as string } }, { document: "personal-direction", state: "tidied" }] });
     expect(writes).toHaveLength(3);
     expect(await p.now()).toContain("Second");
-    expect(await p.tidy()).toMatchObject({ documents: [{ state: "tidied", removed: [{ id: "a0000001" }, { id: "a0000002" }], left: [] }] });
+    expect(await p.tidy()).toMatchObject({ documents: [{ state: "tidied", removed: [{ id: "a0000001" }, { id: "a0000002" }], left: [] }, { document: "personal-direction" }] });
   }, 90_000);
 });

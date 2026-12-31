@@ -3,7 +3,7 @@ import { LAST, OUTCOMES } from "../store/concurrency/outcome-document.js";
 import type { Mutation } from "../store/write.js";
 import type { LeftEntry } from "./decision.js";
 import { finishDraft, openDraft, putAt, takeOut, type DirectionDraft } from "./direction-draft.js";
-import { namesDirection } from "./direction-name.js";
+import { DIRECTION_NAMES, namesDirection } from "./direction-name.js";
 import { groupOf } from "./direction-order.js";
 import { keptDirection, keptPrivate, type EntryName, type EntryVerdict, type LeftVerdict } from "./left-entry.js";
 import type { ResolvedDirection } from "./lists.js";
@@ -36,13 +36,15 @@ function removeItem(draft: DirectionDraft, id: string, behind: readonly string[]
 }
 
 /** refuse an entry that a removal may not name as the one that stays: one that those who read the list cannot see, and an item
- * of a direction document from any other list. the names alone say so, before a list is read.
+ * of a direction document from any other list. a person's own order may name whatever its owner sees. the names alone say so,
+ * before a list is read.
  * @param entry - the entry to remove, at the version its decider saw
  * @param kept - the entry that is to stay
  * @returns the refusal, or null when the removal may name it
  */
 export function refuseKept(entry: EntryName & { expectedVersion: string }, kept: EntryName & { expectedVersion: string }): LeftVerdict | null {
-  if (namesDirection(kept.list)) return namesDirection(entry.list) ? null : keptDirection(entry, kept);
-  if (kept.list !== "personal" || entry.list === "personal") return null;
+  if (namesDirection(kept.list) && !namesDirection(entry.list)) return keptDirection(entry, kept);
+  const isPrivate = kept.list === "personal" || kept.list === DIRECTION_NAMES.personal;
+  if (!isPrivate || entry.list === "personal" || entry.list === DIRECTION_NAMES.personal) return null;
   return keptPrivate(kept, namesDirection(entry.list) ? entry : undefined);
 }

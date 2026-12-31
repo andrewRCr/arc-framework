@@ -5,7 +5,7 @@ import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import { entryVersion } from "../store/kinds/entry-fields.js";
 import { parseEntryList, type ParsedListEntry } from "../store/kinds/entry-list.js";
 import type { Mutation } from "../store/write.js";
-import { memberOf } from "./direction-name.js";
+import { memberOf, readingCommand } from "./direction-name.js";
 import { hasEntryOptions, type EntryOptions } from "./entry-options.js";
 import { openCommentAt } from "./entry-text.js";
 import type { EntryVerdict, LeftVerdict } from "./left-entry.js";
@@ -97,7 +97,7 @@ export function readWritten({ id, section, raw, options }: WrittenEntry, { kind,
 export function refuseHidden(id: string, list: NamedList): LeftVerdict {
   const holder = commentHolder(list);
   if (holder === null) return failure("invalid-text", `Writing ${isDirection(list) ? "item" : "entry"} ${id} would change how the rest of ${list.selector} reads.`,
-    isDirection(list) ? "Read the order as it stands with `arc direction`, correct the text of the item, then retry." : "Leave this entry where it is, and correct its text before you retry.");
+    isDirection(list) ? `Read the order as it stands with \`${readingCommand(list.selector)}\`, correct the text of the item, then retry.` : "Leave this entry where it is, and correct its text before you retry.");
   return failure("invalid-text", `${holder} opens a comment and never closes it, which would hide ${isDirection(list) ? "item" : "entry"} ${id} after it.`,
     "Close that comment in the projected list and run arc save, then retry.");
 }

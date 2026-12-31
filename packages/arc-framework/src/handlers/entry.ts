@@ -203,6 +203,6 @@ function searchWarnings({ unitsWithoutHistory, unread, personalSearched }: Searc
       + ` so removals from ${count === 1 ? "its list" : "their lists"} are not shown: ${unitsWithoutHistory.map(({ name }) => name).join(", ")}.`
       + " Search in a clone that holds it, or fetch refs/arc/history/work/<uid> from the state remote; --json gives each UID."] : [],
     ...unread.map(({ condition, remedy }) => `Warning [removals-unread]: ${condition} ${remedy.text}`),
-    ...personalSearched ? [] : ["Warning [identity-missing]: No ARC identity is configured, so no personal inbox was searched. Configure your identity, then search again."],
+    ...personalSearched ? [] : ["Warning [identity-missing]: No ARC identity is configured, so neither a personal inbox nor a direction document of your own was searched. Configure your identity, then search again."],
   ];
 }

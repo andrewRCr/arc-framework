@@ -7,8 +7,9 @@ import { TransientIdentityRecordSchema } from "../errand/identity-record.js";
 import { OwnerIdentitySchema, recordReferences, sameReference, type RecordReference } from "../store/identity.js";
 import { ConflictRecordSchema } from "../store/conflict.js";
 import type { StoreRecord } from "../store/read.js";
+import { chooseDirection, locateDirection } from "../direction/read-direction.js";
 import type { EntryKind, EntryListKind } from "../store/kinds/entry-configs.js";
-import { namesDirection, PROJECT_DIRECTION } from "./direction-name.js";
+import { describeDocument, DIRECTION_KINDS, documentNamed, documentOfKind, namesDirection, PROJECT_DIRECTION, readingCommand, type DirectionName } from "./direction-name.js";
 import { failure, withProvenance } from "./refusals.js";
 export { failure, withProvenance } from "./refusals.js";
 import { retiredDestination } from "./retirement.js";
@@ -38,23 +39,32 @@ export type NamedList = ResolvedEntryList | ResolvedDirection;
  * @param context - store and current identity
  */
 export async function resolveAnyList(selector: string, context: InboxContext): Promise<InboxOutcome<NamedList>> {
-  return namesDirection(selector) ? resolveDirection(context) : resolveEntryList(selector, context);
+  return namesDirection(selector) ? resolveDirection(selector, context) : resolveEntryList(selector, context);
 }
 
-/** read the project's direction document, which is absent until its first item is written */
-export function resolveDirection(context: InboxContext): Promise<InboxOutcome<ResolvedDirection>> { return projectList(PROJECT_DIRECTION, context); }
+/** read a direction document, which is absent until its first item is written. a person's own is read from its owner's record
+ * alone, so no listing can find another person's.
+ * @param name - the document's name
+ * @param context - store, and the identity whose own document `personal-direction` is
+ */
+export async function resolveDirection(name: DirectionName, context: InboxContext): Promise<InboxOutcome<ResolvedDirection>> {
+  if (name === PROJECT_DIRECTION) return projectList(name, context);
+  const choice = chooseDirection(true, context.identity);
+  return choice.status === "refused" ? choice
+    : readList({ selector: name, reference: locateDirection(choice.result), kind: DIRECTION_KINDS.personal, primary: null, owner: context.identity, state: null, inbox: null }, context);
+}
 
 /** whether a list is a direction document */
-export function isDirection(list: NamedList): list is ResolvedDirection { return list.kind === PROJECT_LISTS[PROJECT_DIRECTION].kind; }
+export function isDirection(list: NamedList): list is ResolvedDirection { return documentOfKind(list.kind) !== null; }
 
 /** resolve and read one list whose entries stand in sections; only a not-found record means an empty list
  * @param selector - reserved inbox name, work-item slug, or generation UID
  * @param context - store and current identity
- * @returns exact records or complete refusal provenance, and `unsupported` for the direction document
+ * @returns exact records or complete refusal provenance, and `unsupported` for a direction document
  */
 export async function resolveEntryList(selector: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
-  if (namesDirection(selector)) return failure("unsupported", `${selector} is the project's direction document, which this command does not take.`,
-    `Read it with \`arc direction\`. Add an item with \`arc route --to ${selector}\`, change or move one with \`arc entry edit --in ${selector}\`, and remove one with \`arc entry remove --from ${selector}\`.`);
+  if (namesDirection(selector)) return failure("unsupported", `${selector} is ${describeDocument(documentNamed(selector))}, which this command does not take.`,
+    `Read it with \`${readingCommand(selector)}\`. Add an item with \`arc route --to ${selector}\`, change or move one with \`arc entry edit --in ${selector}\`, and remove one with \`arc entry remove --from ${selector}\`.`);
   if (selector === "personal") {
     const owner = OwnerIdentitySchema.safeParse({ type: "person", name: context.identity });
     if (!owner.success) return failure("identity-missing", "A valid ARC identity is required.", "Configure your ARC identity, then retry.");
@@ -98,7 +108,7 @@ export async function readPrimaryList(selector: string, value: StoreRecord, cont
   return readList({ selector, reference: recordReferences["work-item/description"](value.reference.owner), kind: "work-item/description", primary: value, owner: fields.owner ?? null, state: fields.state, inbox: null }, context);
 }
 
-async function readList(list: Omit<ResolvedEntryList, "saved">, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
+async function readList<Kind extends EntryListKind>(list: Omit<ResolvedList<Kind>, "saved">, context: InboxContext): Promise<InboxOutcome<ResolvedList<Kind>>> {
   const read = await context.store.read({ reference: list.reference });
   if (read.status === "ok") return { status: "ok", result: { ...list, reference: read.result.reference, saved: read.result } };
   return read.refusal.code === "not-found" ? { status: "ok", result: { ...list, saved: null } } : { status: "refused", refusal: withProvenance(read.refusal) };
@@ -107,7 +117,7 @@ async function readList(list: Omit<ResolvedEntryList, "saved">, context: InboxCo
 /** the lists that a project has one of, by the name that commands give them */
 const PROJECT_LISTS = {
   project: { family: "project-inbox", kind: "project-inbox/inbox", conflicts: "project-inbox/conflict-record", name: "project inbox", inbox: "project" },
-  [PROJECT_DIRECTION]: { family: "project-vector", kind: "project-vector/direction", conflicts: "project-vector/conflict-record", name: "project direction document", inbox: null },
+  [PROJECT_DIRECTION]: { family: "project-vector", kind: DIRECTION_KINDS.project, conflicts: "project-vector/conflict-record", name: "project direction document", inbox: null },
 } as const;
 type ProjectList = keyof typeof PROJECT_LISTS;
 

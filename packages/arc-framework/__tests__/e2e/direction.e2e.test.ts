@@ -5,7 +5,7 @@ import { ConfirmResultSchema } from "../../src/lib/direction/confirm.js";
 import { DirectionResultSchema } from "../../src/lib/direction/result.js";
 import { TidyResultSchema } from "../../src/lib/direction/tidy.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
-import { CONFLICT_VERB, directionConflict, directionReference, entryText, outcomeText, plantDirectionFile } from "../helpers/direction-document.js";
+import { CONFLICT_VERB, directionConflict, directionReference, entryText, outcomeText, ownReference, plantDirectionFile } from "../helpers/direction-document.js";
 import { errandRepository, ERRAND_TIMEOUT_MS, resultJson, type ErrandRepository } from "../helpers/store-errand-fixture.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seedStore } from "../helpers/store/seed-store.js";
@@ -76,7 +76,7 @@ it("prints the whole order with arc direction, and exits 1 only when it cannot b
   }
 }, ERRAND_TIMEOUT_MS);
 
-it("prints a person's own order with --personal, which the commands that act on the project's refuse", async () => {
+it("prints and confirms a person's own order with --personal, which the command that does both documents refuses", async () => {
   const repo = await repository(), own = recordReferences["user-vector/direction"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
   await repo.put(directionReference, CONTENT);
   await repo.put(own, entryText("b0000001", "Learn the store", ["shared-inbox"]));
@@ -84,9 +84,12 @@ it("prints a person's own order with --personal, which the commands that act on 
   expect([exitCode, stdout]).toEqual([0, expect.stringMatching(/^Your direction at version \S+, never confirmed\.\n\n\*\*No outcome yet\*\*\n\n1\. Learn the store · Now · b0000001 \S+\n {3}`shared-inbox` in design · P3\n$/u)]);
   expect(DirectionResultSchema.parse(resultJson(await runArcNoTty(["direction", "--json", "--personal"], repo.root)))).toMatchObject({ direction: { groups: [{ entries: [{ id: "b0000001" }] }] } });
   expect((await runArcNoTty(["status", "--project"], repo.root)).stdout).not.toContain("Learn the store");
-  const { version } = await repo.read(own), refused = await runArcNoTty(["direction", "confirm", "--expected-version", version, "--personal"], repo.root);
+  const { version } = await repo.read(own), refused = await runArcNoTty(["direction", "tidy", "--personal"], repo.root);
   expect(refused).toMatchObject({ exitCode: 1, stdout: "", stderr: expect.stringContaining("error: unknown option '--personal'") });
   expect((await repo.read(own)).version).toBe(version);
+  const confirmed = await runArcNoTty(["direction", "confirm", "--expected-version", version, "--personal"], repo.root);
+  expect(confirmed).toMatchObject({ exitCode: 0, stdout: `Your own order is confirmed as of ${localCalendarDate(new Date())}. The document is now at version ${(await repo.read(own)).version}.\n` });
+  expect((await repo.read(directionReference)).content).toBe(CONTENT);
 }, ERRAND_TIMEOUT_MS);
 
 it("checks one name with arc direction check, which takes its --json before or after the name", async () => {
@@ -99,6 +102,9 @@ it("checks one name with arc direction check, which takes its --json before or a
     expect(NameCheckResultSchema.parse(resultJson(await runArcNoTty(["direction", "check", ...args], repo.root)))).toMatchObject({ answer: { kind: "unknown" }, order: { entries: [{ id: "a0000001" }] } });
   }
   expect(none).toMatchObject({ exitCode: 1, stderr: expect.stringContaining("missing required argument 'name'") as string });
+  await repo.put(ownReference("test-user"), entryText("b0000001", "Mine", ["gone"]));
+  for (const args of [["direction", "check", "gone", "--personal"], ["direction", "--personal", "check", "gone"]]) expect((await runArcNoTty(args, repo.root)).stdout).toMatch(/\n\n1\. Mine · b0000001 \S+\n {3}- _Work:_ `gone`\n$/u);
+  expect(await runArcNoTty(["direction", "check", "gone"], repo.root)).toEqual(text);
 }, ERRAND_TIMEOUT_MS);
 
 it("confirms the order that arc direction showed, once, and needs its version", async () => {
@@ -119,15 +125,17 @@ it("takes out what has shipped with arc direction tidy, records why, and leaves 
   await repo.put(directionReference, CONTENT + gone + stays);
   expect((await arc("direction")).stdout).toContain("Flag: All of its work has shipped. Remove every entry whose work has all shipped: arc direction tidy.");
   expect(await arc("direction", "tidy")).toMatchObject({ exitCode: 0, stderr: "", stdout: ["Removed 1 entry from project-direction, whose work has all shipped:", "- a0000003 The first part: `first-part`", "Left 2 entries in place:",
-    "- a0000001 A shared inbox: `shared-inbox` has not shipped.", "- a0000004 Both parts: `shared-inbox` has not shipped.", ""].join("\n") });
+    "- a0000001 A shared inbox: `shared-inbox` has not shipped.", "- a0000004 Both parts: `shared-inbox` has not shipped.", "Removed nothing from personal-direction.", ""].join("\n") });
   expect((await repo.read(directionReference)).content).toBe(CONTENT + stays);
   expect(resultJson(await arc("entry", "removals", "a0000003", "--json"))).toMatchObject({ removals: [{ title: "The first part", kind: "done", reason: "Shipped: first-part", removedBy: "test-user", from: { list: "project-direction" } }] });
-  expect(TidyResultSchema.parse(resultJson(await arc("direction", "tidy", "--json")))).toMatchObject({ documents: [{ state: "tidied", removed: [], left: { length: 2 } }] });
+  expect(TidyResultSchema.parse(resultJson(await arc("direction", "tidy", "--json")))).toMatchObject({ documents: [{ document: "project-direction", state: "tidied", removed: [], left: { length: 2 } }, { document: "personal-direction", state: "tidied", removed: [], left: [] }] });
   await repo.put(directionReference, CONTENT + gone, (await repo.read(directionReference)).version);
+  await repo.put(ownReference("test-user"), gone + stays);
   await seedStore(repo.root, user, [directionConflict("one", "a0000001")], CONFLICT_VERB);
   const disputed = await arc("direction", "tidy");
-  expect(disputed).toMatchObject({ exitCode: 1, stdout: "", stderr: expect.stringMatching(/^Error \[record-conflicted\]: [^\n]*arc status --conflicts project-vector\/project\/project\/one[^\n]*Then run `arc direction tidy`\.\n$/u) as string });
-  expect((await repo.read(directionReference)).content).toBe(CONTENT + gone);
+  expect(disputed).toMatchObject({ exitCode: 1, stdout: expect.stringMatching(/^Removed 1 entry from personal-direction, whose work has all shipped:\n- a0000003 The first part: `first-part`\nLeft 1 entry in place:\n[^\n]+\n$/u) as string,
+    stderr: expect.stringMatching(/^Error \[record-conflicted\]: [^\n]*arc status --conflicts project-vector\/project\/project\/one[^\n]*Then run `arc direction tidy`\.\n$/u) as string });
+  expect([(await repo.read(directionReference)).content, (await repo.read(ownReference("test-user"))).content]).toEqual([CONTENT + gone, stays]);
 }, ERRAND_TIMEOUT_MS);
 
 it("follows a rename and a landing with the order, and says so when it cannot", async () => {
@@ -135,14 +143,18 @@ it("follows a rename and a landing with the order, and says so when it cannot", 
   await seedStore(repo.root, SlugSchema.parse("test-user"), ["shared-inbox", "tidy-help"].map(name => ({ reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name })),
     content: makeMetaFixture(name, { state: "Active", owner: "test-user" }), placement: { kind: "active" as const } })));
   await repo.put(directionReference, entryText("a0000001", "A shared inbox", ["shared-inbox"]) + later);
+  await repo.put(ownReference("test-user"), entryText("b0000001", "Mine", ["shared-inbox"]) + later);
+  const mine = async (): Promise<string> => (await repo.read(ownReference("test-user"))).content;
   const run = async (...args: string[]) => { const ran = await runArcNoTty(args, repo.root); const said = `${ran.stdout}${ran.stderr}`; expect(ran.exitCode, said).toBe(0); return said; };
   expect(await run("rename", "shared-inbox", "team-inbox")).not.toContain("direction document");
   expect((await repo.read(directionReference)).content).toBe(entryText("a0000001", "A shared inbox", ["team-inbox"]) + later);
+  expect(await mine()).toBe(entryText("b0000001", "Mine", ["team-inbox"]) + later);
   expect(await run("archive", "team-inbox", "--yes")).not.toContain("direction document");
   const { version, content } = await repo.read(directionReference);
-  expect(content).toBe(later);
+  expect([content, await mine()]).toEqual([later, later]);
   await repo.put(directionReference, content.replace("Tidy", "Settle"), version);
   await seedStore(repo.root, SlugSchema.parse("test-user"), [directionConflict("one", "a0000002")], CONFLICT_VERB);
   expect(await run("rename", "tidy-help", "clear-help")).toMatch(/The project's direction document was not updated\. A conflict[^]*arc rename \S+\s+clear-help/u);
+  expect(await mine()).toBe(later.replace("tidy-help", "clear-help"));
   expect(await run("archive", "clear-help", "--yes")).toMatch(/The project's direction document was not updated\. A conflict[^]*arc direction tidy/u);
 }, 2 * ERRAND_TIMEOUT_MS);

@@ -8,8 +8,13 @@ import { splitEntryList } from "../../src/lib/store/concurrency/entries.js";
 import type { ConformanceFixture } from "./store/fixture-contract.js";
 import { seed } from "./store/suite-tools.js";
 
-/** the document's name in commands */
+/** the name of the project's document in commands */
 export const DIRECTION = "project-direction";
+/** the name of a person's own document in commands */
+export const PERSONAL_DIRECTION = "personal-direction";
+/** both documents by name, each with the command that shows it, for the tests of what holds for either */
+export const BOTH_DOCUMENTS = [[DIRECTION, "arc direction"], [PERSONAL_DIRECTION, "arc direction --personal"]] as const;
+type Document = (typeof BOTH_DOCUMENTS)[number][0];
 /** the line that says when the order was confirmed, as every seeded document has it */
 export const CONFIRMED = "- _Order confirmed:_ `2026-01-15`";
 /** the text above the first item of a seeded document */
@@ -48,21 +53,21 @@ export function orderIn(content: string): string {
   return groups.join(" | ");
 }
 
-/** store a direction document */
-export function seedDirection(h: { fixture: ConformanceFixture }, content: string): Promise<StoreRecord> {
-  return seed(h.fixture, h.fixture.reference("project-vector/direction"), content);
+/** store a direction document, the project's or that of the person who runs the commands */
+export function seedDirection(h: { fixture: ConformanceFixture }, content: string, document: Document = DIRECTION): Promise<StoreRecord> {
+  return seed(h.fixture, h.fixture.reference(document === DIRECTION ? "project-vector/direction" : "user-vector/direction"), content);
 }
 
 /** the document's text as it is stored now */
-export async function directionNow({ context }: { context: InboxContext }): Promise<string> {
-  const list = await resolveAnyList(DIRECTION, context);
+export async function directionNow({ context }: { context: InboxContext }, document: Document = DIRECTION): Promise<string> {
+  const list = await resolveAnyList(document, context);
   if (list.status === "refused" || list.result.saved === null) throw new Error("No direction document is stored");
   return list.result.saved.content;
 }
 
 /** one item as the document holds it now */
-export async function directionItem(context: InboxContext, name: string): Promise<InboxRow> {
-  const list = await resolveAnyList(DIRECTION, context);
+export async function directionItem(context: InboxContext, name: string, document: Document = DIRECTION): Promise<InboxRow> {
+  const list = await resolveAnyList(document, context);
   if (list.status === "refused") throw new Error(list.refusal.condition);
   const rows = rowsInList(list.result), id = name.length === 1 ? idOf(name) : name;
   const row = rows.status === "ok" ? rows.result.find(each => each.id === id) : undefined;

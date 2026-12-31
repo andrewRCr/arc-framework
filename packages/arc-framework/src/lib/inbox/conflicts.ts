@@ -4,6 +4,7 @@ import type { StoreRecord } from "../store/read.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
 import { familyOf } from "../store/catalog.js";
 import { KindIdSchema, sameReference, type RecordReference } from "../store/identity.js";
+import { directionCommand, documentOfKind } from "./direction-name.js";
 import type { NamedList } from "./lists.js";
 
 /** inspect entry-specific or document-wide conflicts without hiding an unavailable conflict record
@@ -49,8 +50,9 @@ export function conflictReasons(conflicts: readonly RecordConflict[], id: string
 export async function entryConflictRefusal(list: Pick<NamedList, "reference" | "saved"> | null, id: string | undefined, context: InboxContext): Promise<Extract<InboxOutcome<never>, { status: "refused" }> | null> {
   if (list === null) return null;
   const reason = await entryConflictReason(list.saved, id, context, list.reference);
+  const document = list.saved === null ? null : documentOfKind(list.reference.kind);
   return reason === null ? null : { status: "refused", refusal: { code: "entry-conflicted", condition: reason,
-    remedy: { text: list.saved !== null && list.reference.kind === "project-vector/direction" ? "`arc direction` says beside each conflict how to view both versions and how to settle it in the document's file. Do that, then retry this entry command."
+    remedy: { text: document !== null ? `\`${directionCommand(document)}\` says beside each conflict how to view both versions and how to settle it in the document's file. Do that, then retry this entry command.`
       : "Resolve the named conflicts or repair their evidence as described in the condition, then retry this entry command." } } };
 }
 async function absentConflictReason(reference: RecordReference, id: string | undefined, context: InboxContext): Promise<string | null> {

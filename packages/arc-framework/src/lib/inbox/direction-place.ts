@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { LAST, OUTCOMES } from "../store/concurrency/outcome-document.js";
 import { EntryIdSchema } from "../store/identity.js";
-import { namesDirection } from "./direction-name.js";
+import { namesDirection, readingCommand } from "./direction-name.js";
 import { groupOf, type DirectionOrder, type ItemPlace } from "./direction-order.js";
 import type { EntryVerdict, LeftVerdict } from "./left-entry.js";
 import { failure } from "./refusals.js";
@@ -26,10 +26,11 @@ export function pickPlaceOptions({ before, after, under }: PlaceOptions): PlaceO
 }
 
 /** read which place a request names, before any document is
+ * @param list - the document's name
  * @param given - the options as the caller gave them
  * @returns the place, null when none is named, or `invalid-input` for two at once and for what cannot be an ID
  */
-export function readPlace(given: PlaceOptions): InboxOutcome<AskedPlace | null> {
+export function readPlace(list: string, given: PlaceOptions): InboxOutcome<AskedPlace | null> {
   const [named, ...others] = Object.entries(pickPlaceOptions(given));
   if (named === undefined) return { status: "ok", result: null };
   const [option, value] = named;
@@ -37,7 +38,7 @@ export function readPlace(given: PlaceOptions): InboxOutcome<AskedPlace | null> 
     "Name one place, then retry.");
   if (option === "under" && value === "none") return { status: "ok", result: { kind: "last-list" } };
   if (!EntryIdSchema.safeParse(value).success) return failure("invalid-input", `--${option} names ${JSON.stringify(value)}, which is not an item's ID.`,
-    `Give an ID of eight hex digits as \`arc direction\` shows it${option === "under" ? ", or none for the last list" : ""}, then retry.`);
+    `Give an ID of eight hex digits as \`${readingCommand(list)}\` shows it${option === "under" ? ", or none for the last list" : ""}, then retry.`);
   return { status: "ok", result: option === "under" ? { kind: "under", outcome: value } : { kind: "beside", side: option === "before" ? "before" : "after", id: value } };
 }
 
@@ -66,7 +67,7 @@ export function workOutPlace(asked: AskedPlace | null, item: ItemToPlace, order:
   const neighbor = asked.kind === "under" ? asked.outcome : asked.id, group = groupOf(order, neighbor);
   if (neighbor === item.id) return refuseMisfit(`${list}:${neighbor} cannot be its own place.`, "Name another item");
   if (group === undefined) return failure("place-gone", `${list}:${neighbor}, which names the place, is not in the document as it stands.`,
-    "Read the order as it stands with `arc direction`, then retry with an item that is there.");
+    `Read the order as it stands with \`${readingCommand(list)}\`, then retry with an item that is there.`);
   if (asked.kind === "beside") return placeBeside(asked, item, { group, others: (order.get(group) ?? []).filter(id => id !== item.id) }, list);
   return group === OUTCOMES ? placed(neighbor) : refuseMisfit(`${list}:${neighbor} is an entry, and nothing stands under an entry.`, "Name an outcome, or none for the last list");
 }

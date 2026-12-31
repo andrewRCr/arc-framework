@@ -1,5 +1,5 @@
 /** what ARC can detect as wrong in an order, each with the command or the edit that puts it right */
-import { DIRECTION_NAMES, directionCommand, PROJECT_DIRECTION, type DirectionDocument } from "../inbox/direction-name.js";
+import { DIRECTION_NAMES, directionCommand, nameCheckCommand, PROJECT_DIRECTION, type DirectionDocument } from "../inbox/direction-name.js";
 import { formatConflictToken } from "../status/conflict-token.js";
 import type { RecordReference } from "../store/identity.js";
 import type { ParsedListEntry } from "../store/kinds/entry-list.js";
@@ -23,11 +23,14 @@ export function flagOutcome(item: ParsedListEntry, { entries, today, document = 
 
 /** flag what is wrong with an entry
  * @param item - the entry, not in conflict
- * @param setting - the names it gives that settle on no unit, and whether it names units and all of them have shipped
+ * @param setting - the names it gives that settle on no unit, whether it names units and all of them have shipped, and which
+ *   document holds it, the project's when that is left out
  */
-export function flagEntry(item: ParsedListEntry, { unsettled, shipped }: { readonly unsettled: ReadonlyMap<string, UnsettledName>; readonly shipped: boolean }): Flag[] {
-  const names = [...unsettled].map(([name, reason]): Flag => ({ code: `name-${reason}`, about: { kind: "name", name },
-    remedy: { text: `See what the records show about the name: arc direction check ${name}.`, argv: ["arc", "direction", "check", name] } }));
+export function flagEntry(item: ParsedListEntry, { unsettled, shipped, document = "project" }: { readonly unsettled: ReadonlyMap<string, UnsettledName>; readonly shipped: boolean; readonly document?: DirectionDocument }): Flag[] {
+  const names = [...unsettled].map(([name, reason]): Flag => {
+    const check = nameCheckCommand(document, name);
+    return { code: `name-${reason}`, about: { kind: "name", name }, remedy: { text: `See what the records show about the name: ${check}.`, argv: check.split(" ") } };
+  });
   const fields = [...new Set((item.misplaced ?? []).map(({ field }) => field))]
     .map(field => flagItem("outcome-field-on-entry", item, `Put \`${field}\` on an outcome. It does nothing on an entry.`));
   return [...shipped ? [flagItem("all-shipped", item, "Remove every entry whose work has all shipped: arc direction tidy.", ["arc", "direction", "tidy"])] : [],

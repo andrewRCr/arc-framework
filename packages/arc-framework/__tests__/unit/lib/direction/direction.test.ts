@@ -173,7 +173,7 @@ describe("a person's own order", () => {
     expect(own.flags.map(({ code, remedy }) => [code, remedy.text])).toEqual([["order-unconfirmed",
       "Read the order with arc direction --personal, then confirm it: arc direction confirm --personal --expected-version <version>."]]);
     expect(own.outcomes[0]?.flags.map(({ remedy }) => remedy.text)).toEqual([expect.stringMatching(/ arc entry edit aaaaaaaa --in personal-direction --expected-version /u)]);
-    expect(own.entries[0]?.flags.map(({ remedy }) => remedy.argv)).toEqual([["arc", "direction", "check", "gone"]]);
+    expect(own.entries[0]?.flags.map(({ remedy }) => remedy)).toEqual([{ text: "See what the records show about the name: arc direction check gone --personal.", argv: ["arc", "direction", "check", "gone", "--personal"] }]);
     // the project's order is where a unit that runs in no entry is a gap
     expect(own.unnamed).toEqual({ running: [{ name: "running", flags: [] }], ready: 1 });
     expect((await readable(outcome("aaaaaaaa"), { name: "personal" })).outcomes[0]?.flags[0]?.remedy.text).toContain("arc entry remove aaaaaaaa --from personal-direction ");

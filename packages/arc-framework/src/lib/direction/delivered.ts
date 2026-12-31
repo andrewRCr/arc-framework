@@ -1,4 +1,5 @@
 /** which entries of a direction document are delivered: every design unit that the entry names has shipped, beyond a doubt */
+import type { DirectionDocument } from "../inbox/direction-name.js";
 import type { ParsedListEntry } from "../store/kinds/entry-list.js";
 import type { LifecycleIndexOutcome } from "../store/lifecycle-index.js";
 import type { StandingLifecycleSelection } from "../store/lifecycle-standing.js";
@@ -35,11 +36,12 @@ export function decideDelivered(items: readonly ParsedListEntry[], judge: (item:
   return { result: { delivered, held }, change: delivered.length === 0 ? null : { kind: "remove", entries: delivered.map(({ id, names }) => ({ id, reason: shippedReason(names) })) } };
 }
 
-/** judge entries by the project's units. every name must fit a unit that has shipped, and while a unit of unknown name cannot be
- * read no name is certain, because an older unit of the same name can have shipped.
+/** judge the entries of a document by the project's units. every name must fit a unit that has shipped, and while a unit of
+ * unknown name cannot be read no name is certain, because an older unit of the same name can have shipped.
  * @param units - the listing, which is read no further
+ * @param document - which document the entries are in, for the command that looks an unsettled name up there
  */
-export function judgeDelivery(units: UnitListing): (item: ParsedListEntry) => Delivery {
+export function judgeDelivery(units: UnitListing, document: DirectionDocument): (item: ParsedListEntry) => Delivery {
   const match = matchNames(units.standing), isUnread = findUnread(units).length > 0;
   return item => {
     const names = [...new Set(item.work ?? [])], unsettled = new Map<string, UnsettledName>(), open: string[] = [];
@@ -49,14 +51,14 @@ export function judgeDelivery(units: UnitListing): (item: ParsedListEntry) => De
       if (typeof unit === "string") unsettled.set(name, unit);
       else if (!hasShipped(unit)) open.push(`\`${name}\` has not shipped.`);
     }
-    if (unsettled.size > 0) return heldByNames(item, unsettled, open);
+    if (unsettled.size > 0) return heldByNames(item, { unsettled, open, document });
     if (open.length > 0) return { kind: "held", code: "not-shipped", reason: open.join(" ") };
     return isUnread ? { kind: "held", code: "units-unread", reason: "All of its work reads as shipped, but a design unit whose record cannot be read may have one of its names." } : { kind: "delivered", names };
   };
 }
 
-function heldByNames(item: ParsedListEntry, unsettled: ReadonlyMap<string, UnsettledName>, open: readonly string[]): Delivery {
-  const flags = flagEntry(item, { unsettled, shipped: false }).filter(({ about }) => about.kind === "name"), [first, ...others] = flags;
+function heldByNames(item: ParsedListEntry, { unsettled, open, document }: { readonly unsettled: ReadonlyMap<string, UnsettledName>; readonly open: readonly string[]; readonly document: DirectionDocument }): Delivery {
+  const flags = flagEntry(item, { unsettled, shipped: false, document }).filter(({ about }) => about.kind === "name"), [first, ...others] = flags;
   return { kind: "held", code: "name-unsettled", reason: [...flags.map(describeFlag), ...open].join(" "),
     remedy: { text: flags.map(({ remedy }) => remedy.text).join(" "), ...first?.remedy.argv === undefined || others.length > 0 ? {} : { argv: first.remedy.argv } } };
 }

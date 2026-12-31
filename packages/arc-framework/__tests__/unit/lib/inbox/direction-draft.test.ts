@@ -4,13 +4,13 @@ import { finishDraft, openDraft, putAt, rewriteItem, takeOut, type DirectionDraf
 import { resolveDirection, type ResolvedDirection } from "../../../../src/lib/inbox/lists.js";
 import { LAST } from "../../../../src/lib/store/concurrency/outcome-document.js";
 import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
-import { directionText, idOf, itemText, orderIn, seedDirection } from "../../../helpers/direction-commands.js";
+import { DIRECTION, directionText, idOf, itemText, orderIn, seedDirection } from "../../../helpers/direction-commands.js";
 import { createInboxHarness } from "../../../helpers/inbox-harness.js";
 
 async function draftOf(order: string): Promise<DirectionDraft> {
   const h = createInboxHarness();
   await seedDirection(h, directionText(order));
-  const list = await resolveDirection(h.context);
+  const list = await resolveDirection(DIRECTION, h.context);
   if (list.status === "refused") throw new Error(list.refusal.condition);
   return openDraft(list.result);
 }

@@ -7,7 +7,7 @@ import { DirectionResultSchema } from "../../src/lib/direction/result.js";
 import { localCalendarDate } from "../../src/lib/local-calendar-date.js";
 import type { StoreHandle } from "../../src/lib/store/create.js";
 import { renderMetaFile } from "../../src/lib/store/kinds/meta/writers.js";
-import { directionReference, entryText, outcomeText } from "../helpers/direction-document.js";
+import { directionReference, entryText, outcomeText, ownReference } from "../helpers/direction-document.js";
 import { assertSchemaAccepts } from "../helpers/schema-assertion.js";
 import { nameFixture, saveOn, splitFixture, uidOf, type NameFixture } from "../helpers/store/direction-names.js";
 import { moveReadStore } from "../helpers/store/move-read-store.js";
@@ -61,6 +61,31 @@ describe("a name with one answer", () => {
     const edited = entries.reduce((content, { work }) => content.replace(`${work.before}\n`, `${work.after ?? ""}\n`), document.content);
     success(await h.store.write({ action: "put", reference: directionReference, expected: document.version, content: edited, provenance: { verb: "save", lifecycleAction: "edit" } }));
     expect(await order()).toMatchObject({ direction: { groups: [{ entries: [{ flags: [] }, { flags: [] }, { flags: [] }] }] } });
+  }, 120_000);
+
+  it("gives an edit that settles the flag in a person's own order, from the command that the flag names", async () => {
+    const h = await nameFixture();
+    await h.seedMeta("before");
+    await h.rename("before", "after");
+    const f = await project(h, ["before"]), arc = async (...args: string[]): Promise<unknown> => {
+      const { exitCode, stdout, stderr } = await readSessionCli(f.root, [...args, "--json"]);
+      expect(exitCode ?? 0, `arc ${args.join(" ")}\n${stdout}${stderr}`).toBe(0);
+      return JSON.parse(stdout);
+    };
+    await h.seed(ownReference("test-user"), entryText("b0000001", "Mine", ["origin", "before"]));
+    const flags = async () => {
+      const own = assertSchemaAccepts(DirectionResultSchema, await arc("direction", "--personal"));
+      return own.state === "refused" || own.direction.kind !== "readable" ? expect.fail("Expected an order") : own.direction.groups.flatMap(({ entries }) => entries.flatMap(entry => entry.flags));
+    };
+    const [flag] = await flags();
+    expect(flag).toMatchObject({ code: "name-unmatched", remedy: { argv: ["arc", "direction", "check", "before", "--personal"] } });
+    const checked = assertSchemaAccepts(NameCheckResultSchema, await arc(...flag?.remedy.argv?.slice(1) ?? []));
+    if (checked.state === "refused" || checked.order.kind !== "readable") throw new Error("Expected an answer");
+    const [entry] = checked.order.entries, shared = success(await h.store.read({ reference: directionReference }));
+    expect(checked.order.entries).toMatchObject([{ id: "b0000001", work: { after: "- _Work:_ `origin`, `after`" } }]);
+    await arc("entry", "edit", entry?.id ?? "", "--in", "personal-direction", "--expected-version", entry?.version ?? "", "--work", entry?.work.after?.replace("- _Work:_ ", "") ?? "");
+    expect(await flags()).toEqual([]);
+    expect(success(await h.store.read({ reference: directionReference })).version).toBe(shared.version);
   }, 120_000);
 
   it("puts every unit that a split sent work to in the place of the one it retired", async () => {
