@@ -7,6 +7,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { note } from "@clack/prompts";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 import { useInRepoStore, withoutInRepoStore } from "../../helpers/in-repo-store-override.js";
 
@@ -146,6 +147,23 @@ describe("handleErrandCheck", () => {
         .toMatchObject({ reachable: true, overlaps: [overlap] });
     });
     expect(process.exitCode).toBeUndefined();
+  });
+
+  it("names known overlap owners in the advisory and leaves unattributed entries alone", async () => {
+    const path = "docs/shared.md";
+    mockRunStoreErrandOverlap.mockResolvedValueOnce({
+      result: { overlaps: [
+        { workItem: "known", owner: "alice", matchedPaths: [path] },
+        { workItem: "unattributed", matchedPaths: [path] },
+      ] },
+      warnings: [], reachable: true,
+    });
+    await withoutInRepoStore(async () => handleErrandCheck({ target: [path] }));
+    const call = vi.mocked(note).mock.calls[0];
+    expect(call?.[0]?.split("\n")).toEqual([
+      "known (owner alice)  touches  docs/shared.md  (remote-only)",
+      "unattributed  touches  docs/shared.md  (remote-only)",
+    ]);
   });
 
   it("resolves the first execute-bound capture without opening it", async () => {

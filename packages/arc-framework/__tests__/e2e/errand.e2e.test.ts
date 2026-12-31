@@ -917,7 +917,7 @@ describe("arc errand open", () => {
       const primaryCheck = JSON.parse(fromPrimary.stdout.trim()) as { overlaps: Array<{ worktreePath?: string }> };
       // The store names the work item whose checkout holds the path.
       expect(primaryCheck.overlaps).toEqual([{
-        branch, worktreePath: errandCheckout, matchedPaths: ["docs/x.md"], workItem: "overlapping-errand",
+        branch, worktreePath: errandCheckout, matchedPaths: ["docs/x.md"], workItem: "overlapping-errand", owner: "test-user",
       }]);
 
       const fromErrand = await runArc(["errand", "check", "--target", "docs/x.md", "--json"], errandCheckout);

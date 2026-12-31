@@ -54,11 +54,12 @@ async function stateOverlap(store: Store, entries: readonly StoreInFlightEntry[]
     }
     reference = lookup.result.reference;
   }
-  const owner = reference.owner;
-  const entry = entries.find((item) => item.kind === "work-unit" && owner.type === "work-item" && owner.uid !== undefined
-    ? item.uid === owner.uid : entryName(item) === owner.name);
+  const targetOwner = reference.owner;
+  const entry = entries.find((item) => item.kind === "work-unit" && targetOwner.type === "work-item" && targetOwner.uid !== undefined
+    ? item.uid === targetOwner.uid : entryName(item) === targetOwner.name);
   if (entry === undefined) return null;
-  return { workItem: entryName(entry), ...(entry.branch === undefined ? {} : { branch: entry.branch }),
+  return { workItem: entryName(entry), ...(entry.owner === undefined ? {} : { owner: entry.owner }),
+    ...(entry.branch === undefined ? {} : { branch: entry.branch }),
     ...(entry.worktreePath === undefined ? {} : { worktreePath: entry.worktreePath }), remoteOnly: entry.remoteOnly, matchedPaths: [path] };
 }
 function entryName(entry: StoreInFlightEntry): string { return entry.kind === "work-unit" ? entry.name : entry.slug; }

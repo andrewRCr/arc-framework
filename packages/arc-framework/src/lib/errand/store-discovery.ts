@@ -12,7 +12,8 @@ export type StoreIdentityAcquisition =
   | { kind: "absent"; asOf?: StateVersion }
   | { kind: "error"; message: string }
   | { kind: "complete"; records: readonly StoreRecord[]; identities: readonly LocusIdentityV1[];
-      decoded: ReadonlyMap<string, TransientIdentityRecord>; diagnostics: readonly ListingDiagnostic[]; missed: boolean; asOf?: StateVersion };
+      decoded: ReadonlyMap<string, TransientIdentityRecord>; decodedByRecord: ReadonlyMap<StoreRecord, TransientIdentityRecord>;
+      diagnostics: readonly ListingDiagnostic[]; missed: boolean; asOf?: StateVersion };
 /** what stopped an acquisition: the store's own refusal, or a listing it could not read */
 export type StoreIdentityAcquisitionFailure =
   | { kind: "refused"; refusal: StoreRefusal }
@@ -44,7 +45,9 @@ async function acquire(store: Store, inputs: Parameters<Store["list"]>[0][], err
   const anchor = await store.version();
   if (anchor.status === "refused") return failed({ kind: "refused", refusal: anchor.refusal });
   const records: StoreRecord[] = [], diagnostics: ListingDiagnostic[] = [], identities: LocusIdentityV1[] = [];
-  const decoded = new Map<string, TransientIdentityRecord>(); let missed = false, present = false;
+  const decoded = new Map<string, TransientIdentityRecord>();
+  const decodedByRecord = new Map<StoreRecord, TransientIdentityRecord>();
+  let missed = false, present = false;
   for (const input of inputs) {
     const listing = await store.list({ ...input, asOf: anchor.result });
     if (listing.status === "refused") return failed({ kind: "refused", refusal: listing.refusal });
@@ -56,10 +59,13 @@ async function acquire(store: Store, inputs: Parameters<Store["list"]>[0][], err
       const projected = projectRecord(saved, errands);
       diagnostics.push(...projected.diagnostics);
       if (projected.record === undefined) { missed = true; continue; }
-      records.push(saved); decoded.set(projected.record.slug, projected.record); identities.push(projectLocusIdentity(projected.record));
+      records.push(saved);
+      decoded.set(projected.record.slug, projected.record);
+      decodedByRecord.set(saved, projected.record);
+      identities.push(projectLocusIdentity(projected.record));
     }
   }
-  return { acquisition: present ? { kind: "complete", records, decoded, identities, diagnostics, missed, asOf: anchor.result }
+  return { acquisition: present ? { kind: "complete", records, decoded, decodedByRecord, identities, diagnostics, missed, asOf: anchor.result }
     : { kind: "absent", asOf: anchor.result } };
 }
 

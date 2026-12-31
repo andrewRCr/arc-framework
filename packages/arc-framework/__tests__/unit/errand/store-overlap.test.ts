@@ -9,7 +9,7 @@ import { deriveStoreInFlight } from "../../../src/lib/git/in-flight-store.js";
 import { createLifecycleHarness } from "../../helpers/store/lifecycle-harness.js";
 import { DerivedLocusFrameSchema } from "../../../src/lib/locus/derived-schema.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
-import { recordReferences } from "../../../src/lib/store/identity.js";
+import { OwnerIdentitySchema, recordReferences } from "../../../src/lib/store/identity.js";
 import type { StoreRecord } from "../../../src/lib/store/read.js";
 import { ProjectionIndexSchema } from "../../../src/lib/store/projection/index-schema.js";
 import { gitBlobId } from "../../../src/lib/store/projection/blob-id.js";
@@ -46,7 +46,7 @@ it("reports another owner's planning work in team mode and suppresses entry-list
   expect(mine.entries).toMatchObject([{ kind: "work-unit", name: "caller" }]);
   const result = await runStoreErrandOverlap({ ...options, baseBranch: "main", readFrame: async () => callerFrame,
     targetPaths: [".arc/active/meta-other.md", ".arc/user/alice/INBOX.USER.md", ".arc/backlog/INBOX.PROJECT.md", ".arc/user/alice/WORKING-MEMORY.md"] });
-  expect(result.result).toEqual({ overlaps: [{ workItem: "other", remoteOnly: false, matchedPaths: [".arc/active/meta-other.md"] }] });
+  expect(result.result).toEqual({ overlaps: [{ workItem: "other", owner: "bob", remoteOnly: false, matchedPaths: [".arc/active/meta-other.md"] }] });
 });
 it("reports the initiating design unit's state and code when checking a new Errand", async () => {
   const h = createLifecycleHarness(); const caller = await h.seedMeta("caller");
@@ -62,7 +62,7 @@ it("reports the initiating design unit's state and code when checking a new Erra
   ]);
   expect((await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd: "/caller", identity: "alice", baseBranch: "main", projectId: async () => "project",
     readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }), targetPaths: [statePath, codePath] })).result).toEqual({
-    overlaps: [{ workItem: "caller", worktreePath: "/caller", remoteOnly: false, matchedPaths: [codePath, statePath] }],
+    overlaps: [{ workItem: "caller", owner: "test-user", worktreePath: "/caller", remoteOnly: false, matchedPaths: [codePath, statePath] }],
   });
 });
 
@@ -81,7 +81,7 @@ it.each(["file", "primary"])("retains ownership established by the indexed %s de
   const result = await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd, identity: "alice",
     baseBranch: "main", projectId: async () => "project",
     readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: boundWorkUnitSubject(caller).uid }, cwd), targetPaths: [path] });
-  expect(result.result).toEqual({ overlaps: [{ workItem: "alpha", remoteOnly: false, matchedPaths: [path] }] });
+  expect(result.result).toEqual({ overlaps: [{ workItem: "alpha", owner: "test-user", remoteOnly: false, matchedPaths: [path] }] });
 });
 
 it("reports an unusable index instead of guessing an indexed path's owner, then resumes after index repair", async () => {
@@ -97,7 +97,7 @@ it("reports an unusable index instead of guessing an indexed path's owner, then 
   expect(refused.result).toMatchObject({ overlaps: [], notes: [expect.stringMatching(/index.*unreadable/iu)] });
   expect(refused.result.notes?.join("\n")).toMatch(/repair.*retry/iu);
   const repaired = await runStoreErrandOverlap({ ...options, readIndex: async () => ({ kind: "index", index: indexedRecord(path, companion) }) });
-  expect(repaired.result).toEqual({ overlaps: [{ workItem: "alpha", remoteOnly: false, matchedPaths: [path] }] });
+  expect(repaired.result).toEqual({ overlaps: [{ workItem: "alpha", owner: "test-user", remoteOnly: false, matchedPaths: [path] }] });
 });
 
 it("reports a target partition whose bytes no longer match as an unreadable index, then finds the overlap once restored", async () => {
@@ -122,7 +122,7 @@ it("reports a target partition whose bytes no longer match as an unreadable inde
   expect(refused.result).toMatchObject({ overlaps: [], notes: [expect.stringMatching(/index.*unreadable/iu)] });
   expect(refused.result.notes?.join("\n")).toMatch(/repair.*retry/iu);
   await writeFile(partition, bytes);
-  expect((await run()).result).toEqual({ overlaps: [{ workItem: "alpha", remoteOnly: false, matchedPaths: [path] }] });
+  expect((await run()).result).toEqual({ overlaps: [{ workItem: "alpha", owner: "test-user", remoteOnly: false, matchedPaths: [path] }] });
 });
 
 it("reports missing backlog ownership with a stub remedy instead of probing it as code", async () => {
@@ -139,7 +139,6 @@ it("reports missing backlog ownership with a stub remedy instead of probing it a
 
 it("excludes an Errand caller by its exact marker claim instead of the checkout's branch", async () => {
   const h = createLifecycleHarness();
-  const { OwnerIdentitySchema, recordReferences } = await import("../../../src/lib/store/identity.js");
   const claimId = "c".repeat(32);
   await h.seed(recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: "fix-it" })), JSON.stringify({ version: 3, slug: "fix-it", claimId,
     createdAt: "2026-10-15T00:00:00Z", updatedAt: "2026-10-15T00:00:00Z", kind: "errand", purpose: "errand", intent: "Fix", branch: "chore/fix-it", owner: "alice",
@@ -150,12 +149,57 @@ it("excludes an Errand caller by its exact marker claim instead of the checkout'
     readFrame: async () => own, targetPaths: [".arc/active/meta-fix-it.md"] })).result).toEqual({ overlaps: [] });
 });
 
+it.each(["caller first", "caller last"] as const)("reports the other same-slug Errand with the %s in the inventory", async order => {
+  const h = createLifecycleHarness();
+  const caller = { uid: "abcdef01-2345-4678-9abc-def012345678", claimId: "a".repeat(32), branch: "chore/shared-abcdef01", owner: "alice", path: "/caller" };
+  const other = { uid: "abcdef02-2345-4678-9abc-def012345678", claimId: "b".repeat(32), branch: "chore/shared-abcdef02", owner: "bob", path: "/other" };
+  const slug = "shared";
+  const seed = (harness: typeof h, entry: typeof caller) => {
+    const owner = OwnerIdentitySchema.parse({ type: "work-item", name: slug, uid: entry.uid });
+    return harness.seed(recordReferences["work-item/record"](owner), JSON.stringify({
+      version: 3, slug, claimId: entry.claimId, createdAt: "2026-10-15T00:00:00Z", updatedAt: "2026-10-15T00:00:00Z",
+      kind: "errand", purpose: "errand", intent: "Fix", branch: entry.branch, owner: entry.owner,
+      origin: "description", originEntry: null, state: "open", savedHead: null, changeRequest: null,
+    }), { kind: "active" }, { branches: [{ repository: "project", ref: entry.branch, linkedAs: "created", excluded: [] }] });
+  };
+  // independent writers can each create the slug before either sees the other generation
+  const ownRecord = await seed(h, caller);
+  const otherRecord = await seed(createLifecycleHarness(), other);
+  const list = h.store.list.bind(h.store);
+  h.store.list = async input => {
+    const result = await list(input);
+    if (input.kind === "work-item/record" && result.status === "ok" && result.result.status === "complete") {
+      const records = order === "caller first" ? [ownRecord, otherRecord] : [otherRecord, ownRecord];
+      return { ...result, result: { ...result.result, records } };
+    }
+    return result;
+  };
+  const own = frame({ kind: "errand", key: slug, claimId: caller.claimId }, caller.path);
+  const foreign = frame({ kind: "errand", key: slug, claimId: other.claimId }, other.path);
+  const path = "src/shared.ts";
+  const fake = scriptGitExec([
+    { match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] },
+    { match: ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], responses: [{ failure: { exitCode: 1 } }] },
+    { match: { prefix: ["rev-parse", "--verify"] }, responses: [{ stdout: "a".repeat(40) }] },
+    { match: { prefix: ["diff"] }, responses: [{ stdout: "" }] },
+    { match: ["status", "--porcelain", "-z", "--no-renames", "--", path],
+      responses: [call => ({ stdout: call.options?.cwd === other.path ? ` M ${path}\0` : "" })] },
+  ]);
+  const result = await runStoreErrandOverlap({
+    store: h.store, exec: fake.exec, cwd: caller.path, identity: caller.owner, baseBranch: "main", projectId: async () => "project",
+    readFrame: async () => ({ ...own, roster: [...own.roster, ...foreign.roster] }), targetPaths: [path],
+  });
+  expect(result.result.overlaps).toMatchObject([
+    { workItem: slug, owner: other.owner, branch: other.branch, worktreePath: other.path, matchedPaths: [path] },
+  ]);
+});
+
 it("keeps live in-flight work when the caller holds its completed namesake", async () => {
   const h = await workUnitHoldersFixture(), current = await claimFrame(h.store, h.oldPath);
   const result = await runStoreErrandOverlap({ store: h.store, exec: h.exec, cwd: h.oldPath,
     identity: "test-user", baseBranch: "main", projectId: async () => "project",
     readFrame: async () => current, targetPaths: [".arc/active/meta-demo.md"] });
-  expect(result.result.overlaps).toEqual([{ workItem: "demo", remoteOnly: false, matchedPaths: [".arc/active/meta-demo.md"] }]);
+  expect(result.result.overlaps).toEqual([{ workItem: "demo", owner: "test-user", remoteOnly: false, matchedPaths: [".arc/active/meta-demo.md"] }]);
 });
 
 it("classifies the checkout's own companion using its flat layout before checking foreign work", async () => {
@@ -183,7 +227,7 @@ it("classifies the checkout's own companion using its flat layout before checkin
     baseBranch: "main", projectId: async () => "project", readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: subject.uid }, cwd),
     targetPaths: [own, other] });
   expect(result.result).toEqual({ overlaps: [
-    { workItem: "caller", worktreePath: cwd, remoteOnly: false, matchedPaths: [own] },
-    { workItem: "x-caller", remoteOnly: false, matchedPaths: [other] },
+    { workItem: "caller", owner: "test-user", worktreePath: cwd, remoteOnly: false, matchedPaths: [own] },
+    { workItem: "x-caller", owner: "test-user", remoteOnly: false, matchedPaths: [other] },
   ] });
 });

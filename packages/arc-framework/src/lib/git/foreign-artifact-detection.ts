@@ -44,6 +44,8 @@ export interface OverlapCandidateEntry {
   branch?: string;
   /** Stable work-item handle supplied by the store derivation. */
   workItem?: string;
+  /** known owner of the in-flight work item */
+  owner?: string;
   /** Content-derived WU name from the in-flight roster; absent for legacy/local roster callers. */
   name?: string;
   /** Local worktree path; absent for remote-only and unoccupied-local entries. */
@@ -95,6 +97,8 @@ export interface ForeignArtifactOverlap {
   branch?: string;
   /** Stable work-item handle supplied by the store derivation. */
   workItem?: string;
+  /** known owner of the overlapping work item */
+  owner?: string;
   /** The WU's worktree path; absent when no checkout currently owns the branch. */
   worktreePath?: string;
   /** False when the worktree-less diff ran against an unoccupied local branch. */
@@ -292,6 +296,7 @@ export async function detectForeignArtifactOverlap(
     if (matched.length > 0) {
       overlaps.push({
         ...candidateIdentity(entry),
+        ...(entry.owner === undefined ? {} : { owner: entry.owner }),
         ...(entry.worktreePath !== undefined ? { worktreePath: entry.worktreePath } : {}),
         ...(entry.remoteOnly !== undefined ? { remoteOnly: entry.remoteOnly } : {}),
         matchedPaths: matched,
@@ -436,6 +441,7 @@ export function projectInFlightToOverlapRoster(entries: readonly (InFlightEntry 
     const location = {
       ...(entry.branch === undefined ? {} : { branch: entry.remoteOnly ? `origin/${entry.branch}` : entry.branch }),
       ...(includeWorkItem ? { workItem: entry.kind === "work-unit" ? entry.name : entry.slug } : {}),
+      ...("owner" in entry && entry.owner !== undefined ? { owner: entry.owner } : {}),
       ...(entry.worktreePath !== undefined ? { worktreePath: entry.worktreePath } : {}),
       ...(entry.worktreePath === undefined && !entry.remoteOnly ? { remoteOnly: false } : {}),
     };
