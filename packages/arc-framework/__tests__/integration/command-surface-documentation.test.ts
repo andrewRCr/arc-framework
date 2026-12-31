@@ -38,9 +38,8 @@ const DORMANT_EMITTED_COMMANDS = [
   "lib/work-unit/verbs/archive.ts:255: arc user close",
 ];
 
-// A flag on the project's order names these before they are registered. Remove each entry with its command's registration.
+// A flag on the project's order names this before it is registered. Remove it with its command's registration.
 const AWAITED_EMITTED_COMMANDS = [
-  "lib/direction/flags.ts:31: arc direction check",
   "lib/direction/flags.ts:34: arc direction tidy",
 ];
 

@@ -17,10 +17,11 @@ import { EntryEditResultSchema } from "../lib/inbox/edit.js";
 import { EntrySplitResultSchema } from "../lib/inbox/split.js";
 import { EntryRemoveResultSchema } from "../lib/inbox/remove.js";
 import { EntryRemovalsResultSchema } from "../lib/inbox/past-removals.js";
+import { NameCheckResultSchema } from "../lib/direction/name-check.js";
 import { DirectionResultSchema } from "../lib/direction/result.js";
 import { requireArcProjectRoot } from "./shared.js";
 
-type InboxRuntimeCommand = { name: "inbox"; list: string; target?: string; read?: "triage" | "review" } | { name: "route" | "errand queue" | "errand queue set" | "entry edit" | "entry split" | "entry remove" | "entry removals" | "direction" };
+type InboxRuntimeCommand = { name: "inbox"; list: string; target?: string; read?: "triage" | "review" } | { name: "route" | "errand queue" | "errand queue set" | "entry edit" | "entry split" | "entry remove" | "entry removals" | "direction" | "direction check" };
 
 /** Output is injectable without changing the command's runtime result. */
 export interface InboxOutput { stdout(text: string): void; stderr(text: string): void; exit(code: number): void }
@@ -56,7 +57,7 @@ export async function openInboxRuntime(command: InboxRuntimeCommand, json: boole
   const storePorts = createDefaultStorePorts({ checkoutRoot: cwd, exec });
   let identity: Slug | null = null;
   // only a read session takes the identity resolved here; other commands resolve it at each operation
-  const handle = ports.store === undefined && (command.name === "inbox" || command.name === "direction")
+  const handle = ports.store === undefined && ["inbox", "direction", "direction check"].includes(command.name)
     ? createStoreHandle({ ...storePorts, identity: () => Promise.resolve(identity) }) : undefined;
   const store = ports.store ?? handle?.store ?? createStore(storePorts);
   if (!store.capabilities.stateOffBranch) {
@@ -101,6 +102,7 @@ function dormantResult(command: InboxRuntimeCommand, fields: Record<string, unkn
     case "entry remove": return EntryRemoveResultSchema.parse({ ...fields, mode: "entry-remove" });
     case "entry removals": return EntryRemovalsResultSchema.parse({ ...fields, mode: "entry-removals" });
     case "direction": return DirectionResultSchema.parse({ ...fields, mode: "direction" });
+    case "direction check": return NameCheckResultSchema.parse({ ...fields, mode: "direction-check" });
     case "errand queue":
     case "errand queue set": return ErrandQueueResultSchema.parse({ ...fields, mode: "errand-queue" });
   }

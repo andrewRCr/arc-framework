@@ -1650,12 +1650,21 @@ program
     await (await import("./handlers/inbox.js")).handleInbox(list, opts, context);
   }));
 
-program
+const direction = program
   .command("direction")
   .description("Show the project's order, and where the work that each of its items names stands")
   .option("--json", "Emit the typed order")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true }, async (context, opts: { json?: boolean }) => {
     await (await import("./handlers/direction.js")).handleDirection(opts, context);
+  }));
+
+direction
+  .command("check <name>")
+  .description("Say what the records show about a name on a Work line, and the edit that repairs it when they give exactly one answer")
+  .option("--json", "Emit the typed answer")
+  // the command above has a --json of its own, which takes this one's wherever it stands
+  .action(withInteractionContext({ machineReadable: () => direction.opts<{ json?: boolean }>().json === true }, async (context, name: string) => {
+    await (await import("./handlers/direction.js")).handleDirectionCheck(name, direction.opts<{ json?: boolean }>(), context);
   }));
 
 const routeCommand = program

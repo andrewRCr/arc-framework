@@ -1,5 +1,6 @@
 /** CLI boundary for the project's order */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
+import { readNameCheck, refuseNameCheck, renderNameCheck, NameCheckResultSchema } from "../lib/direction/name-check.js";
 import { renderWholeDirection } from "../lib/direction/render.js";
 import { DirectionResultSchema, readDirectionResult, refuseDirection } from "../lib/direction/result.js";
 import { finishInboxRead, inboxOutput, openInboxRuntime, type InboxHandlerPorts } from "./inbox-runtime.js";
@@ -21,4 +22,23 @@ export async function handleDirection({ json }: { json?: boolean }, interaction?
   if (json) output.stdout(`${JSON.stringify(result)}\n`);
   else if (result.state === "refused") output.stderr(`Error [${result.code}]: ${result.reason} ${result.remedy.text}\n`);
   else output.stdout(`${renderWholeDirection(result.direction)}\n`);
+}
+
+/**
+ * say what the records show about a name on a `Work` line, and the edit that repairs it in each entry
+ *
+ * an answer leaves the exit code at 0, whether or not it offers an edit. records that cannot be read make it 1.
+ * @param name - the name as the line gives it
+ * @param options - the output mode
+ * @param interaction - interaction policy
+ * @param ports - optional store and output binding
+ */
+export async function handleDirectionCheck(name: string, { json }: { json?: boolean }, interaction?: InteractionContext, ports: InboxHandlerPorts = {}): Promise<void> {
+  const context = await openInboxRuntime({ name: "direction check" }, json === true, interaction, ports);
+  if (context === null) return;
+  const result = NameCheckResultSchema.parse(await finishInboxRead(context, () => readNameCheck(context.store, name), refuseNameCheck)), output = inboxOutput(ports);
+  output.exit(result.state === "refused" ? 1 : 0);
+  if (json) output.stdout(`${JSON.stringify(result)}\n`);
+  else if (result.state === "refused") output.stderr(`Error [${result.code}]: ${result.reason} ${result.remedy.text}\n`);
+  else output.stdout(`${renderNameCheck(result)}\n`);
 }

@@ -206,6 +206,22 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["Exit code:", "1 when the order cannot be read, with the repair. An order that nobody has written is no error."],
     ],
   },
+  "direction check": {
+    summary: COMMAND_SUMMARIES["direction check"],
+    examples: [
+      ["arc direction check old-name", "See what the records show about a name, and how to repair it"],
+      ["arc direction check old-name --json", "Read it as JSON, with the edit for each entry"],
+    ],
+    notes: [
+      ["When to use it:", "A Flag: line in arc direction says that a name fits no design unit, fits more than one, or cannot be read. "
+        + "The name need not stand on an entry."],
+      ["What it says:", "The unit's current name after a rename, or the units that a split sent its work to. "
+        + "Otherwise what else the name is or was: an abandoned unit and when, a cohort and its open units, an Errand, or each open unit that has it with its UID."],
+      ["The edit:", "Each entry that names it, with its ID and version, its Work line as it stands and the line to put in its place. "
+        + "There is an edit only when the records give exactly one answer. Otherwise it says what they show and what may be missing. It changes nothing itself."],
+      ["Exit code:", "0 whenever it can answer, also when it offers no edit or the order cannot be read. 1 when the records cannot be read, with the repair."],
+    ],
+  },
   "route": {
     summary: COMMAND_SUMMARIES["route"],
     examples: [

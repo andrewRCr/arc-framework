@@ -16,6 +16,7 @@ const pages = [
   { path: ["entry", "remove"], examples: ["arc entry remove 1a2b3c4d --from personal --expected-version <v>", "--as declined --reason", "arc entry remove --file removals.json --json"], notes: ["--kept and --kept-version", "All entries come from one list", "one in your personal inbox that waits in your Errand queue"] },
   { path: ["entry", "removals"], examples: ["arc entry removals 1a2b3c4d", "arc entry removals --since 2026-01-01"], notes: ["your own personal inbox", "deleted by hand"] },
   { path: ["direction"], examples: ["arc direction", "arc direction --json"], notes: ["A Flag: line says what is wrong", "arc status --project opens with the same order", "30 days old"] },
+  { path: ["direction", "check"], examples: ["arc direction check old-name", "arc direction check old-name --json"], notes: ["The name need not stand on an entry", "only when the records give exactly one answer", "It changes nothing itself"] },
   { path: ["errand", "next"], examples: ["arc errand next --json"], notes: ["without opening it"] },
   { path: ["sync"], examples: ["arc sync --dry-run", "arc sync"], notes: ["Pull and publish ARC state", "planned store and branch actions"] },
   { path: ["review", "resolve"], examples: ["arc review resolve --schema", "arc review resolve request.json", "cat request.json | arc review resolve -"], notes: ["valid request", "actual review target"] },

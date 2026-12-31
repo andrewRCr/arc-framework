@@ -10,6 +10,7 @@ import { EntryEditResultSchema } from "../../src/lib/inbox/edit.js";
 import { EntrySplitResultSchema } from "../../src/lib/inbox/split.js";
 import { EntryRemoveResultSchema } from "../../src/lib/inbox/remove.js";
 import { EntryRemovalsResultSchema } from "../../src/lib/inbox/past-removals.js";
+import { NameCheckResultSchema } from "../../src/lib/direction/name-check.js";
 import { DirectionResultSchema } from "../../src/lib/direction/result.js";
 import { HandoffWriteResultSchema } from "../../src/lib/handoff/write-schema.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
@@ -39,6 +40,7 @@ describe("dormant store command registrations", () => {
     { args: ["entry", "remove", "12345678", "--from", "personal", "--expected-version", "v1:1234567890abcdef", "--as", "declined", "--reason", "Not worth it", "--json"], serving: entryRemoveStep(), schema: EntryRemoveResultSchema },
     { args: ["entry", "removals", "12345678", "--json"], serving: entryRemovalsStep(), schema: EntryRemovalsResultSchema },
     { args: ["direction", "--json"], serving: directionStep(), schema: DirectionResultSchema },
+    { args: ["direction", "check", "old-name", "--json"], serving: directionStep(), schema: NameCheckResultSchema },
     { args: ["locus", "release"], serving: "arc park", schema: undefined },
     { args: ["locus", "release", "example"], serving: "arc teardown", schema: undefined },
     { args: ["errand", "queue", "--json"], serving: errandQueueStep("read"), schema: ErrandQueueResultSchema },

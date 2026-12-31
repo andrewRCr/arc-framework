@@ -1,5 +1,6 @@
 /** the built commands show the project's order for each way that its document can be stored, and stop for none of them */
 import { expect, it } from "vitest";
+import { NameCheckResultSchema } from "../../src/lib/direction/name-check.js";
 import { DirectionResultSchema } from "../../src/lib/direction/result.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { CONFLICT_VERB, directionConflict, directionReference, entryText, outcomeText, plantDirectionFile } from "../helpers/direction-document.js";
@@ -70,4 +71,16 @@ it("prints the whole order with arc direction, and exits 1 only when it cannot b
     expect.soft(exitCode === 0 ? printed.stdout : printed.stderr, state).toMatch(text);
     expect.soft(DirectionResultSchema.parse(resultJson(await runArcNoTty(["direction", "--json"], repo.root), exitCode)), state).toMatchObject(result);
   }
+}, ERRAND_TIMEOUT_MS);
+
+it("checks one name with arc direction check, which takes its --json before or after the name", async () => {
+  const repo = await repository();
+  await repo.put(directionReference, `${outcomeText("aaaaaaaa", "Ready by spring")}${entryText("a0000001", "A shared inbox", ["gone"])}`);
+  const text = await runArcNoTty(["direction", "check", "gone"], repo.root), none = await runArcNoTty(["direction", "check"], repo.root);
+  expect(text.exitCode, text.stderr).toBe(0);
+  expect(text.stdout).toMatch(/^No record in this clone carries the name `gone`\.\nNo repair follows from the records\.\n\n1\. A shared inbox · a0000001 \S+\n {3}- _Work:_ `gone`\n$/u);
+  for (const args of [["gone", "--json"], ["--json", "gone"]]) {
+    expect(NameCheckResultSchema.parse(resultJson(await runArcNoTty(["direction", "check", ...args], repo.root)))).toMatchObject({ answer: { kind: "unknown" }, order: { entries: [{ id: "a0000001" }] } });
+  }
+  expect(none).toMatchObject({ exitCode: 1, stderr: expect.stringContaining("missing required argument 'name'") as string });
 }, ERRAND_TIMEOUT_MS);

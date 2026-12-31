@@ -86,6 +86,7 @@ describe("a name with no repair", () => {
   it("says that nothing carries an unknown name", () => {
     expect(answer([])).toEqual({ kind: "unknown", name: "asked", gaps: [], repair: null });
     expect(words([])).toContain("No record in this clone carries the name `asked`.");
+    expect(words([], [gap])).toContain("No record that could be read carries the name `asked`.");
   });
 
   it("leaves a name alone that means one unit as it stands, and lists what else had it", () => {

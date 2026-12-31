@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createKindRegistry } from "../../../src/lib/store/registry.js";
 import { PRODUCTION_REGISTRATIONS } from "../../../src/lib/store/kinds/registrations.js";
-import { createRefFixture } from "./ref-fixture.js";
+import { createRefFixture, type RefConformanceFixture } from "./ref-fixture.js";
 import { success } from "./suite-tools.js";
 import { makeGitExec } from "../integration.js";
 import { runHandlerAt } from "../handler.js";
@@ -11,6 +11,11 @@ import { dispatchRegisteredCli } from "../registered-cli.js";
 
 export async function readSessionFixture() {
   const fixture = await createRefFixture(createKindRegistry(PRODUCTION_REGISTRATIONS));
+  return { ...fixture, ...await configureCommands(fixture) };
+}
+
+/** make a store's repository one that the registered commands run in */
+export async function configureCommands(fixture: Pick<RefConformanceFixture, "root" | "store" | "reference" | "content">) {
   const exec = makeGitExec(fixture.root);
   await exec("git", ["config", "arc.identity", "test-user"]);
   await mkdir(join(fixture.root, ".arc/system"), { recursive: true });
@@ -22,7 +27,7 @@ export async function readSessionFixture() {
   const identity = fixture.content(reference);
   success(await fixture.store.write({ action: "put", reference, expected: null,
     content: identity, provenance: { verb: "seed", lifecycleAction: "create" } }));
-  return { ...fixture, exec, projectId: JSON.parse(identity).projectId as string };
+  return { exec, projectId: JSON.parse(identity).projectId as string };
 }
 
 interface ReadSessionInvocation {

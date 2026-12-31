@@ -19,7 +19,8 @@ type NameStore = Pick<Store, "list" | "read" | "history">;
  * it reads every design unit, Errand and lineage record, finished ones included, so call it only on request.
  * @param store - the store, best as one read session, so that every part sees the same state
  * @param name - the name as an entry's `Work` line gives it
- * @returns what has the name or ever had it, with what could not be read, or the refusal of a store that cannot be listed
+ * @returns what has the name or ever had it, with what could not be read, or the refusal of a store that cannot be listed or
+ *   holds no design unit's record that can be read
  */
 export async function readNameRecords(store: NameStore, name: Slug): Promise<StoreResult<NameRecords>> {
   const [metas, errands, lineages] = await Promise.all([listKind(store, "work-item/meta"), listKind(store, "work-item/record"), listKind(store, "lineage/transition")]);
@@ -46,6 +47,9 @@ interface Listed { readonly records: readonly StoreRecord[]; readonly diagnostic
 async function listKind(store: NameStore, kind: Extract<KindId, "work-item/meta" | "work-item/record" | "lineage/transition">): Promise<StoreResult<Listed>> {
   const listed = await store.list({ family: kind === "lineage/transition" ? "lineage" : "work-item", kind });
   if (listed.status === "refused") return listed;
+  // any of those units may have the name, so nothing can be said of it
+  if (listed.result.status === "unreadable" && kind === "work-item/meta") return { status: "refused", refusal: { code: "namespace-corrupt", class: "terminal",
+    namespace: "work-item", ...gapFrom(listed.result) } };
   if (listed.result.status !== "complete") return { status: "ok", result: { records: [], diagnostics: [],
     gaps: listed.result.status === "unreadable" ? [gapFrom(listed.result)] : [] } };
   const { records, diagnostics, missed } = listed.result;

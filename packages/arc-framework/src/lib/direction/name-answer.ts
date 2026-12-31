@@ -50,7 +50,7 @@ export function describeNameAnswer(answer: NameAnswer): string[] {
 function describeFinding(answer: Exclude<NameAnswer, { kind: "one-unit" }>): string[] {
   const { name } = answer, asked = quoted(name);
   switch (answer.kind) {
-    case "unknown": return [`No record in this clone carries the name ${asked}.`];
+    case "unknown": return [`No record ${answer.gaps.length === 0 ? "in this clone" : "that could be read"} carries the name ${asked}.`];
     case "several-open": return listHolders(`More than one open design unit has or had the name ${asked}:`, [...answer.units, ...answer.others], name);
     case "undecided": return listHolders(`The records do not settle which design unit ${asked} means. It is, or was:`, answer.holders, name);
     case "cohort": return [`${asked} is ${describeHolder(answer.cohort, name)}`];
