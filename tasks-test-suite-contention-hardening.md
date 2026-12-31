@@ -788,7 +788,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
     - The ten intermittent captures' `_Known failures:_` and `_Approach:_` lines say the capture alone holds the case
       until the check counts time limits, whose change takes their entries.
 
-### `[ ]` **5.R7 Keep a fixture's linked dependencies out of what it stages — § Non-Goals (A15)**
+### `[x]` **5.R7 Keep a fixture's linked dependencies out of what it stages — § Non-Goals (A15)**
 
 - _Goal:_ The fixtures in `local-vitest-related.test.ts`, `local-vitest-entry.test.ts` and `markdown-file-lint.test.ts`
   keep their `node_modules` junction out of what they stage, so on Windows their cases time their own work, and the
@@ -801,7 +801,7 @@ see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
           the line #1628 adds to `markdown-file-lint.test.ts`, and `markdown-file-lint`'s Windows hook entry, which 4.6
           added, leaves `portability-known-failures.json`.
 
-    - `[ ]` **5.R7.b Run the three files on hosted Windows and macOS**
+    - `[x]` **5.R7.b Run the three files on hosted Windows and macOS**
         - Run `52892915736` at `a804538092` passes all 44 cases on Windows and macOS. On Windows the
           `local-vitest-related` cases take 23 to 65 s, against 201 to 293 s in 5.6's dispatches, "retains no evidence"
           among them at 39.8 s under its 196,561 ms limit, and `local-vitest-entry`'s staging case 65 s, against 242 and
