@@ -94,7 +94,7 @@ it("replays an attested native operation as terminal without releasing its mater
   const h = await nativeLocalReview();
   onTestFinished(h.cleanup);
   expect(await attestLocalReviewCommand({ schemaVersion: 1, operationId: h.state.operationId, result: { status: "complete", disclosure: evaluatorDisclosure(),
-    result: "clean", evaluatorIdentity: h.state.request.evaluatorIdentity, reviewRunId: "native-review", applicabilityId: null,
+    result: "clean", evaluatorIdentity: h.state.request.evaluatorIdentity, reviewRunId: "native-review", targetId: h.state.targetId, applicabilityId: null,
     findings: [] } }, attestDependencies(h))).toMatchObject({ state: "attested-current" });
   const stored = await h.outcomes.read(h.state.operationId);
   const { ports, released } = dependencies(h);
@@ -135,7 +135,7 @@ it("keeps a receipt recorded by a mark-blind attester after cancellation was int
   const decisions = createReviewDecisionPort(h.store, h.primary.reference.owner);
   await decisions.create(localCancellationDecision(h.state, h.prepared.dependencies.now()));
   const attestation = { ...request(h), result: { status: "complete", disclosure: evaluatorDisclosure(),
-    result: "clean", evaluatorIdentity: h.state.request.evaluatorIdentity, reviewRunId: "older-writer",
+    result: "clean", evaluatorIdentity: h.state.request.evaluatorIdentity, reviewRunId: "older-writer", targetId: h.state.targetId,
     applicabilityId: null, findings: [] } };
   await expect(attestLocalReviewCommand(attestation, attestDependencies(h))).resolves.toMatchObject({ state: "attested-current" });
   await expect(attestLocalReviewCommand(attestation, { ...attestDependencies(h), decisions }))

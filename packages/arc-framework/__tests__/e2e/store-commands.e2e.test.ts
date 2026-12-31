@@ -71,7 +71,7 @@ it("requires own-state without a terminal and applies its explicit answer in JSO
   const result = await runArcNoTty(["store", "remote", "origin", "push", "--json"], cwd);
   expect(result.exitCode).toBe(1);
   expect(JSON.parse(result.stdout)).toMatchObject({ status: "confirmation-needed", repository: "https://example.invalid/project-state.git",
-    condition: expect.stringContaining("everything"), remedy: { argv: ["arc", "store", "remote", "origin", "push", "--own-state"] } });
+    condition: expect.stringContaining("project state pulled from that repository"), remedy: { argv: ["arc", "store", "remote", "origin", "push", "--own-state"] } });
   expect(await git(cwd, ["config", "--local", "--null", "--list"])).toBe(before);
   const accepted = await runArcNoTty(["store", "remote", "origin", "push", "--own-state", "--json"], cwd);
   expect(accepted.exitCode, JSON.stringify(accepted)).toBe(0);

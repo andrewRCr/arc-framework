@@ -444,18 +444,23 @@ arc save
 # Pull state from the state remote, publish this clone's state, then push the branch
 arc sync
 
-# Inspect or set the state remote's roles; --own-state publishes everything this clone's store holds
+# Show or set this clone's answer about publishing your own records; keep holds them in this clone
+arc store personal [publish|keep] [--to <address>]
+
+# Inspect or set the state remote's roles; --own-state picks this remote for the clone's project state
 arc store remote [remote] [role] [--own-state]
 
-# Move state to another remote or backing URL
-arc store migrate --to <remote-or-url> [--trial]
+# Move state to another remote or a changed backing URL; --personal publish confirms the copy where no one can be asked
+arc store migrate --to <remote-or-url> [--personal publish] [--trial]
+arc store remote backing push [--personal publish]
 
 # Inspect a conflict. --discard keeps the current state and removes the retained alternative at <uid> <kind> <id>.
 arc store conflict <uid> <kind> <id> [--discard]
 ```
 
 Your personal records, `scratch/` included, are stored under your identity beside the project's state: `arc save`
-persists edits, and `arc sync` publishes them with the project's state to its state remote.
+persists edits. An interactive `arc sync` asks before it first publishes them to the state remote's address, then
+publishes them with the project's state. Until you answer, it publishes the project's state and names what it left out.
 
 ### Release Wrappers
 

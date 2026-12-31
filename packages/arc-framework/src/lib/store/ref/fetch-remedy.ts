@@ -6,6 +6,8 @@ import type { RefBackendContext } from "./context.js";
 import type { RefDesignation, RefRemoteDesignation } from "./designation.js";
 import { EffectiveTransportError, multiplePushAddresses, readNamedTransport, resolveTransport } from "./effective-transport.js";
 import { refFetchArgs, refFetchNegotiation, refFetchTarget, refPushTarget } from "./fetch-target.js";
+import { normalizePersonalAddress, personalRefFamily, readPersonalAnswer } from "../personal-answer.js";
+import { personalPushAddress } from "./personal-publication.js";
 import { readSyncRefs } from "./sync-graph.js";
 
 /** Keep every command in the selected store repository and protect later local or remote changes. */
@@ -31,10 +33,30 @@ export async function refFetchRewriteRemedy(context: RefBackendContext, remote: 
     const restore = `Take theirs (restore the missing local ref):\n${fetch}\n${take}`;
     return { text: history.success && held.has(history.data) ? restore + merge : restore };
   }
+  const takeAndMerge = `Take theirs (discard this ref's local changes):\n${fetch}\n${take}` + merge;
+  if (!await canKeepOurs(context, remote, designation, ref)) return { text: takeAndMerge };
   const keep = await severalPushAddresses(context, remote)
     ?? command(["push", `--force-with-lease=${ref}:${observed}`, "--", await refPushTarget(context, remote, designation), `${local}:${ref}`]);
-  return { text: `Keep ours (discard the remote rewrite):\n${keep}\nTake theirs (discard this ref's local changes):\n${fetch}\n${take}`
-    + merge };
+  return { text: `Keep ours (discard the remote rewrite):\n${keep}\n${takeAndMerge}` };
+}
+
+/** whether the person's own answer, where the ref is theirs, lets a push of it be offered */
+async function canKeepOurs(context: RefBackendContext, remote: RefRemoteDesignation, designation: RefDesignation, ref: string): Promise<boolean> {
+  const identity = await context.identity();
+  if (!identity || !personalRefFamily(ref, identity)) return true;
+  const commonDir = context.repository?.commonDir;
+  const answer = commonDir && await readPersonalAnswer(context.fs, commonDir, identity);
+  if (!answer || answer.answer !== "publish") return false;
+  try {
+    const address = await personalPushAddress(context, remote);
+    // several addresses get their own explanation in place of a command
+    return typeof address !== "string" || normalizePersonalAddress(address, context.checkoutRoot) === answer.address;
+  } catch (error) {
+    if (!(error instanceof EffectiveTransportError)) throw error;
+    // an address Git can't read matches no answer. a command that would have needed it reports the failure here
+    await refPushTarget(context, remote, designation);
+    return false;
+  }
 }
 
 /** why no push command is offered while a remote has several push addresses, since Git would send to each of them */

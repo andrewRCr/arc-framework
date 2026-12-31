@@ -275,10 +275,17 @@ storeCmd.command("conflict").description("Inspect a retained work-item conflict 
     async (_context, uid: string, kind: string, id: string, options: import("./commands/store-conflict.js").StoreConflictOptions) => {
       await (await import("./commands/store-conflict.js")).handleStoreConflict(uid, kind, id, options);
     }));
+storeCmd.command("personal").description("Show or answer for personal state publication")
+  .argument("[choice]", "publish or keep")
+  .option("--to <address>", "Require the current state push address to match")
+  .action(async (choice: string | undefined, options: { to?: string }) => {
+    await (await import("./commands/store-personal.js")).handleStorePersonal(choice, options);
+  });
 storeCmd.command("migrate").description("Move stored state or finish a recorded move")
   .option("--to <remote-or-url>", "Move state to a remote or backing URL")
   .option("--trial", "Build and report the move without landing it")
   .option("--leave-source", "Finish leaving the recorded source")
+  .option("--personal <choice>", "Use publish to confirm copying published personal records")
   .option("--json", "Emit the move report or refusal as JSON")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true },
     async (context, options: import("./commands/store-migrate.js").StoreMigrateOptions) => {
@@ -286,7 +293,8 @@ storeCmd.command("migrate").description("Move stored state or finish a recorded 
     }));
 storeCmd.command("remote").description("Show or set this clone's ref store remote roles")
   .argument("[remote]", "Remote name").argument("[role]", "push, read, or off")
-  .option("--own-state", "Publish everything this clone's store holds on the selected remote")
+  .option("--own-state", "Select the remote for this clone's project state")
+  .option("--personal <choice>", "Use publish to confirm copying published personal records")
   .option("--json", "Emit the store result as JSON")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true },
     async (context, remote: string | undefined, role: string | undefined, options: import("./commands/store-remote.js").StoreRemoteOptions) => {

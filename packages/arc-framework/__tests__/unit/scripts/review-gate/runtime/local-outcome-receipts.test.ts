@@ -79,7 +79,7 @@ it("returns an outcome-backed owner-bound reference from the native attestation 
   const state = h.state;
   const result = await attestLocalReviewCommand({ schemaVersion: 1, operationId: state.operationId,
     result: { status: "complete", disclosure: evaluatorDisclosure(), result: "clean", evaluatorIdentity: state.request.evaluatorIdentity,
-      reviewRunId: "command-review", applicabilityId: null, findings: [] } }, {
+      reviewRunId: "command-review", targetId: state.targetId, applicabilityId: null, findings: [] } }, {
     ...{ outcomes: h.outcomes },
     bindSourceReference: source => bindReviewSourceReference({ ...source,
       repositoryId: state.repositoryId, workItem: h.primary.reference.owner }),

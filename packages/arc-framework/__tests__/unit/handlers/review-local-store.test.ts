@@ -155,6 +155,10 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
   const publisher = new RepositoryGitCommonStatePublisher(checkout.exec, checkout.cwd);
   const operations = { readOperation: (operationId: string) => createReviewCompositionContext({ ...checkout,
     workItem: parseNativeReviewOperationReference(references.get(operationId) ?? "").workItem }).family.ports.inFlight.readOperation(operationId) };
+  const targetOf = async (operationId: string) => {
+    const { state } = await operations.readOperation(operationId);
+    return state?.kind === "local-review" ? state.targetId : undefined;
+  };
   const removeSavedOwner = async (operationId: string) => {
     const owner = parseNativeReviewOperationReference(references.get(operationId) ?? "").workItem;
     if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected the admitted UID");
@@ -191,9 +195,10 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
     return JSON.parse(output) as unknown;
   }, setIdentity: (identity: string) => { activeIdentity = identity; }, attest: async (operationId: string, override?: ContinuationOverride, completion?: LocalReviewEvaluatorResult) => {
     let output = "";
+    const targetId = completion?.status === "complete" ? await targetOf(operationId) : undefined;
     await handleReviewLocalAttest("-", { resolveRoot: () => checkout.cwd,
       readText: async () => JSON.stringify({ schemaVersion: 1, operationId, operationRef: referenceFor(operationId, override), result: completion?.status === "complete"
-        ? { ...completion, disclosure: evaluatorDisclosure() }
+        ? { ...completion, targetId, disclosure: evaluatorDisclosure() }
         : completion ?? { status: "partial", result: null, evaluatorIdentity: "fresh-reviewer", reviewRunId: "test-run", applicabilityId: null, findings: [] } }),
       write: text => { output += text; }, setExitCode: () => {} },
     undefined, { ...checkout, store: override?.store ?? checkout.store, workItem: override?.workItem, projectId: createProjectIdentityReader(checkout.store) });

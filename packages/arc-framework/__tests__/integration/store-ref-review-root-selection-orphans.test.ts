@@ -37,7 +37,7 @@ it.each(cases)("refuses $fault and resumes after exact forward restoration ($lay
     }) : saved.filter(entry => !removed.includes(entry.path));
   // Malformed selector content is the selector's to restore; a newer stored format keeps its own remedy.
   const selectorRemedy = fault === "malformed-selector" ? { remedy: { text: expect.stringContaining("Restore the exact selector content") } }
-    : fault === "newer-selector-format" ? { remedy: { text: expect.stringMatching(/merge base|rebuild/u) } } : {};
+    : fault === "newer-selector-format" ? { remedy: { text: expect.stringMatching(/update this checkout's ARC CLI/u) } } : {};
   const corrupt = await plantRef(f.b.root, home.ref, damaged, { parents: [parent], gitDir: f.b.gitDir });
   for (const read of [() => f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId),
     () => f.nativeB.evidence.listDispositionRecords(), () => f.nativeB.responses.read(f.outcome.attemptId, "authority"),

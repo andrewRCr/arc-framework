@@ -723,6 +723,7 @@ export async function completeLocalReviewThroughHandlers(
         result: result === "failed" ? null : result,
         evaluatorIdentity: "fresh-reviewer",
         reviewRunId: `run-${prepared.payload.operationId}`,
+        targetId: prepared.payload.target.targetId,
         applicabilityId: null,
         findings: result === "findings"
           ? findings ?? [{

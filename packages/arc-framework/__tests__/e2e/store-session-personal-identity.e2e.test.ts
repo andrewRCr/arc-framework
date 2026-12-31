@@ -5,6 +5,7 @@ import { expect, it, onTestFinished } from "vitest";
 
 import { cleanupTempDir, git, runArcNoTty } from "./helpers.js";
 import { addBareRemote } from "../helpers/integration.js";
+import { seedPersonalAnswer } from "../helpers/store/personal-answer.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { codeRefs, expectExit, fixtureStore, personalRecords, scratchRepo, SESSION_COMMAND_TIMEOUT_MS,
   sessionIdentity, sessionRepo, stored } from "../helpers/store-session-personal-fixture.js";
@@ -66,6 +67,7 @@ it.each([
   const designation = ["store", "remote", "origin", "push", "--json"];
   expectExit(designation, await runArcNoTty(designation, publisher));
   const published = await seedCapture(publisher);
+  await seedPersonalAnswer(publisher, join(publisher, ".git"), chosen, origin);
   const pushed = stored(await published.store.push());
   expect(pushed.publishes, JSON.stringify(pushed)).toContainEqual(expect.objectContaining({ status: "pushed" }));
 

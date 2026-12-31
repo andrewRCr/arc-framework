@@ -1,11 +1,13 @@
 /** Canonical syntax and interaction declarations for explicit ref-store commands. */
 
+import { StorePersonalInputSchema } from "../lib/store/personal-command.js";
 import { z } from "zod";
 import { StoreConflictInputSchema, StoreMigrateInputSchema, StoreRemoteInputSchema } from "../lib/store/commands.js";
 import { declareCliOptionSite, declareInteractionSite, type CommandInputDeclaration } from "../lib/command-input/declaration.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
 import { storeOwnStatePromptSite } from "./store-remote.js";
 import { storeFollowPromptSite } from "./store-migrate.js";
+import { backingPersonalPromptSite, migratePersonalPromptSite } from "./store-personal-move.js";
 
 /** CLI migration inputs retain the engine's validated fields and add output selection. */
 export const StoreMigrateCommandInputSchema = StoreMigrateInputSchema.extend({ json: z.boolean().optional() });
@@ -27,11 +29,12 @@ export const storeCommandInputRegistrations = [
   { commandPath: "store conflict", schema: StoreConflictCommandInputSchema, schemaFields: {
     "operand.uid": "uid", "operand.kind": "kind", "operand.id": "id", "option.discard": "discard", "option.json": "json",
   } },
+  { commandPath: "store personal", schema: StorePersonalInputSchema, schemaFields: { "operand.choice": "choice", "option.to": "to" } },
   { commandPath: "store migrate", schema: StoreMigrateCommandInputSchema, schemaFields: {
-    "option.to": "to", "option.trial": "trial", "option.leave-source": "leaveSource", "option.json": "json",
+    "option.to": "to", "option.trial": "trial", "option.leave-source": "leaveSource", "option.personal": "personal", "option.json": "json",
   } },
   { commandPath: "store remote", schema: StoreRemoteCommandInputSchema, schemaFields: {
-    "operand.remote": "remote", "operand.role": "role", "option.own-state": "ownState", "option.json": "json",
+    "operand.remote": "remote", "operand.role": "role", "option.own-state": "ownState", "option.personal": "personal", "option.json": "json",
   } },
 ] as const satisfies readonly CommandInputRegistration[];
 
@@ -40,8 +43,8 @@ export const storeCommandInputPolicyDeclarations: readonly CommandInputDeclarati
   commandPath, aliases: [], sites: [declareCliOptionSite("json", {
     acquisition: "machine-mode", schemaOwnership: "owned", schemaField: "json", cancellation: "not-applicable",
     automation: { noInput: "same", flags: ["--json"], acceptedSyntax: [] }, mutationBoundary: "output selection", subprocess: "none",
-  }), ...commandPath === "store remote" ? [storeOwnStatePromptSite] : [],
-  ...commandPath === "store migrate" ? [storeFollowPromptSite] : []],
+  }), ...commandPath === "store remote" ? [storeOwnStatePromptSite, backingPersonalPromptSite] : [],
+  ...commandPath === "store migrate" ? [storeFollowPromptSite, migratePersonalPromptSite] : []],
 })), { commandPath: "store repair-review-roots", aliases: [], sites: [declareInteractionSite(
   { file: "commands/store-review-root-repair.ts", kind: "explicit-stdin", callee: "process.stdin", occurrence: 1 },
   { acquisition: "explicit-stdin", schemaOwnership: "none", cancellation: "not-applicable",

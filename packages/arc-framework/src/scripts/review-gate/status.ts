@@ -311,7 +311,8 @@ export const RoutedReviewObligationSchema = z.union([
   z.strictObject({ state: z.literal("blocked"), scope: z.literal("singleton").optional(),
     detail: z.string().min(1), publicationRemedy: SpineRemedySchema }),
   z.strictObject({ state: z.literal("blocked"), scope: z.literal("errand"),
-    detail: z.string().min(1), openLook: OpenCodeLookSchema }),
+    detail: z.string().min(1), openLook: OpenCodeLookSchema,
+    comparison: ReviewComparisonSchema.optional(), acceptedStop: StandingAcceptedStopSchema.optional() }),
   z.strictObject({
     state: z.enum(["settled", "review-required", "blocked"]),
     detail: z.string().min(1),

@@ -19,7 +19,7 @@ import {
   LocalReviewSourcePayloadSchema,
   type LocalReviewSourcePayload,
 } from "./local-review-payload.js";
-import { renderLocalEvaluatorInstructions } from "../policy/local-evaluator-instructions.js";
+import { renderLocalEvaluatorInstructions, renderReviewTargetInstructions } from "../policy/local-evaluator-instructions.js";
 import type { LocalReviewGuidance } from "../policy/local-review-guidance.js";
 import type { FixedFindingPointer } from "./fixed-finding-pointers.js";
 import { orderedReviewDifference, type OrderedReviewInput } from "../../../lib/git/review-read-input.js";
@@ -32,8 +32,17 @@ export interface LocalReviewPreparation {
   reviewRoot: string;
 }
 
+/**
+ * give an evaluator one review's saved instructions and the target its result names. the target is added here rather than
+ * saved, so preparing a pending review again also supplies it for one saved by an earlier version
+ */
+export function describeLocalReview(input: OrderedReviewInput | undefined,
+  state: Pick<LocalReviewState, "reviewerInstructions" | "targetId">): string {
+  return [describeOrderedLocalReview(input, state.reviewerInstructions), renderReviewTargetInstructions(state.targetId)].join("\n\n");
+}
+
 /** describe the exact source scope supplied with a comparison-ordered read */
-export function describeOrderedLocalReview(input: OrderedReviewInput | undefined, instructions: string): string {
+function describeOrderedLocalReview(input: OrderedReviewInput | undefined, instructions: string): string {
   if (input === undefined) return instructions;
   const difference = orderedReviewDifference(input);
   const [from, to] = difference.trees;
