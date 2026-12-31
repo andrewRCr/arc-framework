@@ -667,7 +667,7 @@ own order in one of them.
     - `[ ]` **5.4.c What two documents cost**
         - The counts of 3.8 and of 4.7 to 4.9 hold with a personal document beside the project's.
 
-### `[ ]` **5.5 Read what each version was made from — D7.2**
+### `[x]` **5.5 Read what each version was made from — D7.2**
 
 - _Goal:_ A reader of a record's history can say which versions each one was made from, and where two copies parted.
 
