@@ -180,6 +180,38 @@ describe("the project's direction document", () => {
     });
   });
 
-  it.todo("merges a stale write item by item when another write changed other items");
-  it.todo("stores a conflict on the document's own ref when both writes changed one item");
+  describe("a write from an older version of it", () => {
+    /** the document with the last list's item first under the outcome, and a reason for the outcome */
+    const reordered = (content: string) => {
+      const at = content.indexOf("### A shared inbox"), last = content.indexOf("## No outcome"), item = content.slice(content.indexOf("### Tidy the help"));
+      return `${content.slice(0, at)}- _Why here:_ The deadline.\n\n${item.trimEnd()}\n\n${content.slice(at, last)}## No outcome\n`;
+    };
+
+    it("merges item by item, so a move, an edit of the item that moved and an edit of its outcome all hold", async () => {
+      const f = await fixture(), { reference } = f.document;
+      success(await f.store.write(update(f, f.document, reordered(f.document.content))));
+      const written = success(await f.store.write(update(f, f.document, f.document.content.replace("### Tidy the help", "### Tidy the command help"))));
+      const stored = success(await f.store.read({ reference }));
+      expect(written).toMatchObject({ version: stored.version, conflicts: [] });
+      expect(stored).toMatchObject({ conflicts: [], content: reordered(f.document.content).replace("### Tidy the help", "### Tidy the command help") });
+      expect(titles(stored).map(({ title }) => title)).toEqual(["Ready by spring", "Tidy the command help", "A shared inbox"]);
+    });
+
+    it("stores a conflict on the document's own ref when both writes changed one item, and keeps what else each changed", async () => {
+      const f = await fixture(), { reference, content } = f.document, item = titles(f.document)[2];
+      success(await f.store.write(update(f, f.document, reordered(content).replace("### Tidy the help", "### Tidy the command help"))));
+      const written = success(await f.store.write(update(f, f.document, content.replace("### Tidy the help", "### Tidy all help").replace("`shared-inbox`", "`shared-inbox-model`"))));
+      const stored = success(await f.store.read({ reference })), [conflict] = stored.conflicts;
+      if (conflict === undefined) throw new Error("Expected a stored conflict");
+      expect(written).toMatchObject({ version: stored.version, conflicts: [conflict] });
+      expect(stored.content).toBe(reordered(content).replace("### Tidy the help", "### Tidy the command help").replace("`shared-inbox`", "`shared-inbox-model`"));
+      expect(conflict).toMatchObject({ kind: "project-vector/conflict-record", owner: reference.owner });
+      expect(JSON.parse(success(await f.store.read({ reference: conflict })).content)).toMatchObject({ record: reference, location: { kind: "entry", id: item?.id },
+        current: { content: expect.stringContaining("### Tidy the command help\n") }, incoming: { content: expect.stringContaining("### Tidy all help\n") } });
+      expect(await f.lines("for-each-ref", "--format=%(refname)", "refs/arc/project/")).toEqual([REF, "refs/arc/project/registry"]);
+      const settled = success(await f.store.write({ ...update(f, stored, stored.content.replace("### Tidy the command help", "### Tidy every help")), resolves: [conflict] }));
+      expect(settled.conflicts).toEqual([]);
+      expect(success(await f.store.read({ reference }))).toMatchObject({ conflicts: [], content: expect.stringContaining("### Tidy every help\n") });
+    });
+  });
 });

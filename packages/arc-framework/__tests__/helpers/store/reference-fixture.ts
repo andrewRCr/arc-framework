@@ -20,7 +20,7 @@ export const referenceDeclarations: FixtureDeclarations = {
   liveListingStateVersion: true,
   syncFamilies: FAMILY_IDS,
   identitySyncFamilies: FAMILY_IDS.filter((family) => FAMILY_REGISTRY[family].scope === "identity"),
-  entryShapes: Object.fromEntries(["work-item/description", "work-item/inbound", "personal/errand-queue", "project-vector/direction"].map((kind) => [kind, { shape: "heading", sections: ["Entries"] }])),
+  entryShapes: Object.fromEntries(["work-item/description", "work-item/inbound", "personal/errand-queue"].map((kind) => [kind, { shape: "heading", sections: ["Entries"] }])),
   familyExclusions: Object.fromEntries(FAMILY_IDS.map((family) => [family, { items: {
     5: "Memory has one atomic substrate; only the in-repo backend refuses a cross-substrate batch.",
     8: "Memory state versions cover every record in the namespace.",
