@@ -75,6 +75,9 @@ export interface ArchiveContext {
   clock: Clock;
   /** request port for the archive publication notice */
   personalVisibilityRequest?: PersonalVisibilityRequest;
+  /** who archives, recorded with each entry that the landing takes out of the project's order. an archive that gives none leaves
+   * the entry there, and says so. */
+  identity?: string;
 }
 
 /** The operational inputs an `archive` supplies. */

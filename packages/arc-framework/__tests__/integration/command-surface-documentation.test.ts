@@ -35,7 +35,7 @@ const DORMANT_EMITTED_COMMANDS = [
   "handlers/lifecycle.ts:1538: arc user close",
   "lib/user-surface-migration.ts:111: arc user status",
   "lib/work-unit/lifecycle-executor.ts:778: arc user close",
-  "lib/work-unit/verbs/archive.ts:255: arc user close",
+  "lib/work-unit/verbs/archive.ts:258: arc user close",
 ];
 
 const BOUNDARY_ACTION_SOURCE = "scripts/review-gate/policy/integration-boundary-locus-shared.ts";

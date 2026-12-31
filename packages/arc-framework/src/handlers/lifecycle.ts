@@ -1519,7 +1519,7 @@ export async function handleArchive(
 
   const { executor } = await buildExecutor(base);
   const result = await runArchive(
-    { executor, fs: { readdir: (path) => readdir(path) }, clock: () => new Date() },
+    { executor, fs: { readdir: (path) => readdir(path) }, clock: () => new Date(), identity: base.identity },
     { ...selected, prUrl: input.prUrl, completed: input.completed, confirmLanding: input.yes !== true },
   );
   if (result.status === "rejected") {

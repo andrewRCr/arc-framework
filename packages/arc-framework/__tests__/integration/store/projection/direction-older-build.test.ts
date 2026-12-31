@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RecordReference } from "../../../../src/lib/store/identity.js";
 import { KIND_REGISTRY } from "../../../../src/lib/store/registry.js";
 import { makeGitExec } from "../../../helpers/integration.js";
+import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
+import { entryText } from "../../../helpers/direction-document.js";
+import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { ADDED_KINDS, arc, cloneHelpers, loadOlder, type Build } from "../../../helpers/store/older-build.js";
 import { concern, direction, edit, entry, FILE, inbox, INBOX, laid, locate, REF, text, tip } from "../../../helpers/store/projection/direction-clones.js";
 import { removalRecord } from "../../../helpers/store/removal-writes.js";
@@ -38,6 +41,12 @@ async function beside() {
   await command(linked);
   expect(await entry(linked)).toMatchObject({ kind: "record", pending: false });
   return { h, linked, command, put };
+}
+
+/** start a design unit in a clone */
+async function start({ h }: Pick<Awaited<ReturnType<typeof project>>, "h">, name: string): Promise<void> {
+  success(await h.a.store.write({ action: "put", reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name })), expected: null,
+    content: makeMetaFixture(name, { state: "Active", owner: "andrew" }), placement: { kind: "active" }, provenance: { verb: "start", lifecycleAction: "activate" } }));
 }
 
 /** the same, where the other checkout holds an edit of the document that cannot be stored */
@@ -168,6 +177,19 @@ describe("an older build", () => {
     // the edit is still there for this build to store
     expect(await arc("this", h.cloneA, "save", "--json")).toMatchObject({ exitCode: 0, stderr: "" });
     expect((await makeGitExec(h.cloneA)("git", ["show", `${REF}:DIRECTION.PROJECT.md`])).stdout).toContain(changed.trimEnd());
+  });
+
+  it("lands a unit and leaves its entry flagged, until a landing by this build takes that out with its own", async () => {
+    const p = await project(), { h, put } = p, entries = [entryText("a0000001", "First", ["one"]), entryText("a0000002", "Second", ["two"]), entryText("a0000003", "Third", ["later"])];
+    for (const name of ["one", "two"]) await start(p, name);
+    await put(h.a.store, direction, entries.join(""));
+    expect(await arc("older", h.cloneA, "archive", "one", "--yes")).toMatchObject({ exitCode: 0 });
+    expect(success(await h.a.store.read({ reference: direction })).content).toBe(entries.join(""));
+    expect((await arc("this", h.cloneA, "direction")).stdout).toMatch(/1\. First[^\n]*\n {3}`one` shipped\n {3}Flag: All of its work has shipped\./u);
+    expect(await arc("this", h.cloneA, "archive", "two", "--yes")).toMatchObject({ exitCode: 0 });
+    expect(success(await h.a.store.read({ reference: direction })).content).toBe(entries[2]);
+    expect(await text(h.cloneA)).toMatch(/### Third/u);
+    expect(await text(h.cloneA)).not.toMatch(/### (?:First|Second)/u);
   });
 
   describe("from before a build could report a record kind that it does not have", () => {

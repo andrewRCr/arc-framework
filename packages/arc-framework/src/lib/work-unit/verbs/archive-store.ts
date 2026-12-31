@@ -5,7 +5,7 @@ import { formatPushDestination, type PushResult, type SyncState } from "../../st
 import { projectPull } from "../../store/operational-sync-bindings.js";
 import { displayRemoteAddress } from "../../store/remote-address.js";
 import { formatPersonalHeld } from "../../store/personal-report.js";
-import { personalVisibility, type PersonalVisibilityRequest } from "../../store/personal-visibility.js";
+import { personalVisibility } from "../../store/personal-visibility.js";
 import type { Store } from "../../store/contract.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../kernel/index.js";
 import { ParsedMetaRecordSchema } from "../../active/meta-schema.js";
@@ -33,6 +33,8 @@ import { observeOpenCohorts, observeCohortHoldings, describeCohortHoldings, coho
 import { archiveRetry } from "../../store/kinds/meta/lifecycle-rules.js";
 import { consumePull, pullOutcomeNotices, renderExplained } from "../../store/pull-consumption.js";
 import { memberCohortReadRefusal } from "../../store/cohort-membership-refusal.js";
+import { followLanding } from "../../direction/after-landing.js";
+import type { UnitListing } from "../../direction/delivered.js";
 import type { ArchiveContext, ArchiveParams, ArchiveResult } from "./archive.js";
 import { unlandedArchive } from "./archive-landing.js";
 
@@ -53,7 +55,7 @@ export async function runStoreArchive(ctx: ArchiveContext & { executor: ArchiveC
   }
   const meta = parsed.data;
   if (primary.placement?.kind === "completed" && meta.state === "Shipped" && meta.currentWorkflow === null) {
-    return settleStoredArchive(ctx.executor.cwd, store, primary, completedOutcome(), meta.prUrl, ctx.personalVisibilityRequest);
+    return settleStoredArchive(ctx.executor.cwd, store, primary, completedOutcome(), meta.prUrl, ctx);
   }
   const date = ctx.clock(), quarter = ArchiveQuarterSchema.parse(`${date.getFullYear()}-q${Math.floor(date.getMonth() / 3) + 1}`);
   const inventory = await readArchiveInventory(ctx.executor.cwd, store, primary);
@@ -75,7 +77,7 @@ export async function runStoreArchive(ctx: ArchiveContext & { executor: ArchiveC
   if (outcome.status !== "ok") return { status: "rejected", reason: outcome.message,
     ...("refusal" in outcome && outcome.refusal !== undefined ? { refusal: outcome.refusal } : {}),
     ...("remedy" in outcome && outcome.remedy !== undefined ? { remedy: outcome.remedy } : {}) };
-  return settleStoredArchive(ctx.executor.cwd, store, primary, outcome, facts.prUrl, ctx.personalVisibilityRequest);
+  return settleStoredArchive(ctx.executor.cwd, store, primary, outcome, facts.prUrl, ctx);
 }
 
 /** the complete inventory an archive writes from, with its subject in it */
@@ -93,15 +95,15 @@ async function readArchiveInventory(checkoutRoot: string, store: Store, primary:
 
 // Settlement notices become archive warnings or accompany a rejection after the archive persisted.
 async function settleStoredArchive(checkoutRoot: string, store: Store, primary: StoreRecord,
-  outcome: Extract<TransitionOutcome, { status: "ok" }>, prUrl: string | null, request?: PersonalVisibilityRequest): Promise<ArchiveResult> {
-  const settlement: ArchiveSettlement = { notices: [], visibility: personalVisibility(request) };
+  outcome: Extract<TransitionOutcome, { status: "ok" }>, prUrl: string | null, { identity, personalVisibilityRequest }: Pick<ArchiveContext, "identity" | "personalVisibilityRequest">): Promise<ArchiveResult> {
+  const settlement: ArchiveSettlement = { identity, notices: [], visibility: personalVisibility(personalVisibilityRequest) };
   const result = await settleStoredArchiveSteps(checkoutRoot, store, primary, outcome, settlement);
   if (result.status !== "rejected") return result;
   const reported = [...archivePrUrlWarnings(prUrl, SAVE_PR_URL, EDIT_PR_URL), ...settlement.notices, ...settlement.published ? [settlement.published] : []];
   return reported.length ? { ...result, reason: `${result.reason} Also reported: ${reported.join(" ")}` } : result;
 }
 
-interface ArchiveSettlement { notices: string[]; published?: string; visibility: ReturnType<typeof personalVisibility> }
+interface ArchiveSettlement { identity: string | undefined; notices: string[]; published?: string; visibility: ReturnType<typeof personalVisibility> }
 
 async function settleStoredArchiveSteps(checkoutRoot: string, store: Store, primary: StoreRecord, outcome: Extract<TransitionOutcome, { status: "ok" }>,
   settlement: ArchiveSettlement): Promise<ArchiveResult> {
@@ -112,16 +114,35 @@ async function settleStoredArchiveSteps(checkoutRoot: string, store: Store, prim
     for (;;) {
       const plan = await prepareStoredCloseout(checkoutRoot, store, primary);
       if (plan.status === "rejected") return plan;
-      if (plan.writes.length === 0) return await reportStoredArchive(checkoutRoot, store, plan.primary, outcome,
-        cohortReferencesFor(plan.cohort), [...archivePrUrlWarnings(plan.prUrl, SAVE_PR_URL, EDIT_PR_URL), ...settlement.notices, ...plan.notices], settlement.published);
+      if (plan.writes.length === 0) {
+        await settleDirection(store, plan.units, retry, settlement);
+        return await reportStoredArchive(checkoutRoot, store, plan.primary, outcome,
+          cohortReferencesFor(plan.cohort), [...archivePrUrlWarnings(plan.prUrl, SAVE_PR_URL, EDIT_PR_URL), ...settlement.notices, ...plan.notices], settlement.published);
+      }
       const closeout = await publishCohortCloseout(store, retry, plan, settlement);
       if (closeout !== undefined) return closeout;
     }
   } catch (error) { return persistedFailure(retry, error instanceof Error ? error.message : String(error)); }
 }
 
+/** take what has now shipped out of the project's order, and publish that. the archive is stored and published by now, so
+ * whatever fails here is told beside it. */
+async function settleDirection(store: Store, units: UnitListing, retry: string, settlement: ArchiveSettlement): Promise<void> {
+  const { notices, isChanged } = await followLanding(units, { store, identity: settlement.identity });
+  settlement.notices.push(...notices);
+  if (!isChanged) return;
+  const again: ArchiveSettlement = { ...settlement, notices: [] };
+  const failure = await publishState(store, again, families => families.includes("project-vector"))
+    .catch((error: unknown): PublicationFailure => ({ reason: error instanceof Error ? error.message : String(error) }));
+  if (failure !== undefined) again.notices.push(displayRemoteAddress(`The project's direction document was updated, but the change is not published yet. ${failure.reason} `
+    + `${failure.remedy?.text ?? "Repair the reported condition."} Then retry the archive to publish it: \`arc archive ${retry}\`.`).replace(/\s+/gu, " "));
+  settlement.published = again.published;
+  // the second push can repeat what the first one said
+  settlement.notices.push(...again.notices.filter(notice => !settlement.notices.includes(notice)));
+}
+
 async function prepareStoredCloseout(checkoutRoot: string, store: Store, primary: StoreRecord): Promise<
-  { status: "ready"; primary: StoreRecord; cohort: string | null; prUrl: string | null } & PreparedArchiveCohorts | Extract<ArchiveResult, { status: "rejected" }>> {
+  { status: "ready"; primary: StoreRecord; cohort: string | null; prUrl: string | null; units: UnitListing } & PreparedArchiveCohorts | Extract<ArchiveResult, { status: "rejected" }>> {
   const retry = retryOperand(primary.reference.owner);
   const current = await store.read({ reference: primary.reference });
   if (current.status === "refused") return reportFailure(retry, current.refusal);
@@ -132,7 +153,7 @@ async function prepareStoredCloseout(checkoutRoot: string, store: Store, primary
   requireCompleteInventory(store, view.result.listing);
   const cohorts = await prepareArchiveCohorts(store, current.result, archiveMemberCandidates(view.result.entries), placement.quarter, false);
   return cohorts.status === "rejected" ? persistedFailure(retry, cohorts.reason, cohorts.remedy, cohorts.refusal)
-    : { ...cohorts, primary: current.result, cohort: meta.cohort, prUrl: meta.prUrl };
+    : { ...cohorts, primary: current.result, cohort: meta.cohort, prUrl: meta.prUrl, units: view.result };
 }
 
 type ArchiveMemberCandidate = CohortHoldingCandidate & Pick<LifecycleEntry, "version">;
@@ -169,8 +190,19 @@ function archiveProvenance(primary: StoreRecord, completed: readonly StoreRecord
 }
 
 async function publishArchive(store: Store, retry: string, settlement: ArchiveSettlement): Promise<Extract<ArchiveResult, { status: "rejected" }> | undefined> {
+  const failure = await publishState(store, settlement, archiveFamilies);
+  return failure === undefined ? undefined : persistedFailure(retry, failure.reason, failure.remedy, failure.refusal);
+}
+
+/** why stored state was not published */
+interface PublicationFailure { reason: string; remedy?: Remedy; refusal?: StoreRefusal }
+
+/** push once, keeping what the push reported for the archive's result
+ * @param concerns - whether the push is made for one of these families, so that their failure counts
+ */
+async function publishState(store: Store, settlement: ArchiveSettlement, concerns: (families: readonly string[]) => boolean): Promise<PublicationFailure | undefined> {
   const synced = await store.push();
-  if (synced.status === "refused") return reportFailure(retry, synced.refusal);
+  if (synced.status === "refused") return { reason: synced.refusal.condition, remedy: synced.refusal.remedy, refusal: synced.refusal };
   const { destination, personalHeld } = synced.result;
   if (personalHeld?.reason === "unanswered") {
     const visibility = await settlement.visibility(personalHeld.address);
@@ -179,18 +211,18 @@ async function publishArchive(store: Store, retry: string, settlement: ArchiveSe
   }
   if (destination?.address) settlement.published = `State pushed to ${formatPushDestination(destination)}.`;
   settlement.notices.push(...pullOutcomeNotices(synced.result.pulls).map(displayRemoteAddress));
-  const held = archivePublicationHold(retry, synced.result) ?? archivePublicationFailure(retry, synced.result);
+  const held = publicationHold(synced.result, concerns) ?? publicationFailure(synced.result, concerns);
   if (held) return held;
   settlement.notices.push(...synced.result.states.flatMap(state => state.status === "move-unfinished" ? [renderExplained([state.condition], state.remedy)] : []));
   return undefined;
 }
 
-function archivePublicationFailure(retry: string, result: PushResult): Extract<ArchiveResult, { status: "rejected" }> | undefined {
+function publicationFailure(result: PushResult, concerns: (families: readonly string[]) => boolean): PublicationFailure | undefined {
   const prefix = failedPushPrefix(result);
   for (const publication of result.publishes) {
-    if (!archiveFamilies(publication.families)) continue;
-    if (publication.status === "failed") return persistedFailure(retry, prefix + publication.failure.condition, publication.failure.remedy);
-    if ("condition" in publication) return persistedFailure(retry, prefix + publication.condition, publication.remedy);
+    if (!concerns(publication.families)) continue;
+    if (publication.status === "failed") return { reason: prefix + publication.failure.condition, remedy: publication.failure.remedy };
+    if ("condition" in publication) return { reason: prefix + publication.condition, remedy: publication.remedy };
   }
   return undefined;
 }
@@ -201,25 +233,24 @@ function failedPushPrefix({ destination }: PushResult): string {
 
 function archiveFamilies(families: readonly string[]): boolean { return families.includes("work-item") || families.includes("cohort"); }
 
-function archivePublicationHold(retry: string, result: PushResult): Extract<ArchiveResult, { status: "rejected" }> | undefined {
+function publicationHold(result: PushResult, concerns: (families: readonly string[]) => boolean): PublicationFailure | undefined {
   for (const pull of result.pulls) {
-    if (pull.status === "failed" && pull.role !== "read") return persistedFailure(retry, failedPushPrefix(result) + pull.failure.condition, pull.failure.remedy);
+    if (pull.status === "failed" && pull.role !== "read") return { reason: failedPushPrefix(result) + pull.failure.condition, remedy: pull.failure.remedy };
   }
-  const state = result.states.find((entry) => entry.status === "no-identity" && archiveFamilies(entry.families));
-  if (state?.status === "no-identity") return persistedFailure(retry, "Archive publication lacks its required identity.", state.remedy);
+  const state = result.states.find((entry) => entry.status === "no-identity" && concerns(entry.families));
+  if (state?.status === "no-identity") return { reason: "Archive publication lacks its required identity.", remedy: state.remedy };
   for (const stopped of result.states) {
     if (stopped.status === "no-remote" || stopped.status === "no-identity") continue;
     if (stopped.status === "move-unfinished" && allowsArchiveCleanupAdvisory(result)) continue;
-    return archiveStateFailure(retry, stopped, result);
+    return stoppedStateFailure(stopped, result);
   }
   return undefined;
 }
 
-function archiveStateFailure(retry: string, stopped: Exclude<SyncState, { status: "no-remote" }>,
-  result: PushResult): Extract<ArchiveResult, { status: "rejected" }> {
+function stoppedStateFailure(stopped: Exclude<SyncState, { status: "no-remote" }>, result: PushResult): PublicationFailure {
   const question = stopped.status === "designation-needed" ? consumePull(projectPull(result)).designationNotice : undefined;
-  return question ? persistedFailure(retry, question) : persistedFailure(retry, "condition" in stopped ? stopped.condition
-    : "Archive publication requires the reported remote setting to be repaired.", stopped.remedy);
+  return question ? { reason: question } : { reason: "condition" in stopped ? stopped.condition
+    : "Archive publication requires the reported remote setting to be repaired.", remedy: stopped.remedy };
 }
 
 /** Cleanup is advisory when no remote is used or archive publication is reported separately. */
