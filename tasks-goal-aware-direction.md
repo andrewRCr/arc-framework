@@ -713,7 +713,7 @@ the third. A run over this repository's own order then leaves nothing in it that
     - `renderOrder` puts a blank line between entries, in `arc direction` and in `arc status --project`. Read whole, the
       order ran together without one.
 
-### `[ ]` **6.5 Housekeeping over both documents** — validate exit criterion at segment scope
+### `[x]` **6.5 Housekeeping over both documents** — validate exit criterion at segment scope
 
 - _Goal:_ The segment's exit criterion holds in a prepared copy, and then on this repository's own order.
 
