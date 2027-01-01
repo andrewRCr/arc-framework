@@ -2,11 +2,13 @@
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { wholeGrant } from "../../../fixtures/autonomy-grant.js";
 import { createErrandAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { seed, success, testProvenance, update } from "../../../helpers/store/suite-tools.js";
 import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
 import { RecordReferenceSchema, recordReferences, sameReference } from "../../../../src/lib/store/identity.js";
+import { writeAutonomyGrant } from "../../../../src/lib/store/kinds/autonomy/index.js";
 import type { RecordParser } from "../../../../src/lib/store/registry.js";
 import { startProjection, endProjection } from "../../../../src/lib/store/projection/engine.js";
 import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
@@ -25,7 +27,7 @@ async function fixture(unreadable: typeof grant | typeof description) {
   const h = await createErrandAdoptionFixture({ own: false, parsers: { [unreadable]: parser } });
   directories.push(h.f.root);
   const inbound = await seed(h.f, recordReferences["work-item/inbound"](h.primary.reference.owner), "## Inbound\n\nA kept handoff.\n");
-  await seed(h.f, RecordReferenceSchema.parse({ kind: grant, owner: h.primary.reference.owner }), "{}");
+  await seed(h.f, RecordReferenceSchema.parse({ kind: grant, owner: h.primary.reference.owner }), writeAutonomyGrant(wholeGrant()));
   await rm(join(h.projected.location.stateDir, "index"));
   const command = { checkout: h.f.root, store: h.f.store };
   const refresh = async () => {
