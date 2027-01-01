@@ -303,10 +303,11 @@ no request is printed or nothing merges, and the result's next action says what 
    batch).
 7. Release the draft lock and send the merge, pinned to the head and the method, as today.
 
-A run that starts over because the base moved goes through steps 5 and 6 again. If the log changed between step 2 and
-the act entry, the store refuses that entry with `version-conflict`. Nothing merges, and the result says to run the step
-again. Nothing compares the log after the act entry, so an ending written while the merge is being sent does not stop it
-(D11).
+Where the base moves while the merge is being sent, the command puts the draft lock back and answers with a retry, as it
+does today (`reobserveErrandAfterBaseMove`). The next run starts at step 1, so it checks the conditions against the new
+base and writes an act entry of its own. If the log changed between step 2 and the act entry, the store refuses that
+entry with `version-conflict`. Nothing merges, and the result says to run the step again. Nothing compares the log after
+the act entry, so an ending written while the merge is being sent does not stop it (D11).
 
 **A log is read whole** only where all of these hold:
 
@@ -326,7 +327,7 @@ wait for.
 
 | State and next action                  | When                                                               | What follows                                                                                                                                                                                                          |
 | -------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `approval-needed` / `request-approval` | no word stands, a condition failed, or the clone has a read source | It names each failed condition or, where no word stands, which of D6's rules failed. A failed check or a changed method keeps today's `invalidated` state. Its step is `ask --at other`, then the path without a word |
+| `approval-needed` / `request-approval` | no word stands, a condition failed, or the clone has a read source | It names each failed condition or, where no word stands, which of D6's rules failed. A changed method keeps today's `invalidated` state. Its step is `ask --at other`, then the path without a word                   |
 | `conditions-unread` / `retry`          | something could not be read, and nothing read with it failed       | It names each unread condition and its repair. The word stands, no ask comes, and its step is this request again                                                                                                      |
 
 - **What the command stops on first is answered first.** A log that was not read whole comes before anything else, since
@@ -338,9 +339,10 @@ wait for.
   wait for checks (`arc review checks await`) or the merge gave it, except a `stop` whose own step merges the base in. A
   failed check found by the wait is one. A result that waits, retries or completes brings no ask and writes no ending,
   whatever it reports, since the merge reads every condition again.
-- **A refusal that is one of D8's failures always asks.** Today's command answers one of them with a retry: a method the
-  host no longer allows (`method-disallowed`), which it reports as `operation-failed / retry` like a method it could not
-  read. For this request it answers `approval-needed` and names the Method condition.
+- **A refusal that is one of D8's failures always asks.** Where the command answers one of them with a retry or a stop,
+  as it may for a failed check, a missing required review, a review that asks for changes or a method the host no longer
+  allows, it answers this request with `approval-needed` and names the condition. That holds at every read of the host,
+  those made after the draft lock is lifted or the merge is refused included.
 - **Every other state today's command can answer keeps its meaning.** `review-closure-open`, `awaiting-checks` and
   `host-pending` are halts already: the word stands and no ask comes. A step that repeats the merge repeats the
   `given-ahead` request.
@@ -430,10 +432,8 @@ passes.
 `arc errand check` keeps its output and its lack of a fetch. Both go through the same reader, so a repair to one reaches
 the other.
 
-**The repairs this rests on.** Four faults in today's overlap read are being repaired as the Errand
-`errand-overlap-coverage`: other owners' work is dropped in team mode, quoted paths never match, a missing identity
-reads as clean, and the unit a session came from is left out. The step is not switched on until they have landed. If
-they have not landed when this read is built, they are built with it.
+**What it starts from.** The overlap read already covers other owners' work in team mode, separates paths by NUL, refuses
+a missing identity and includes the unit a session came from (#1697).
 
 ### D10. The record of the merge
 
@@ -462,10 +462,10 @@ ending:
 {"type":"close","landed":{"repository":"…","pullRequest":1,"head":"…","mergeCommit":"…"}}
 ```
 
-The command that closes the Errand writes it before it retires the claim (`closeFullProtectionErrand`), whether that is
-`arc errand merge` or `arc errand close`. A close that runs again and finds the entry writes no second one. If the write
-is refused, the claim is not retired, and the landing is reported with the close still to finish, as a failed close is
-today (`merged / retry`).
+The command that closes the Errand (`closeFullProtectionErrand`) writes it in the batch that retires the claim, so
+neither is stored without the other, whether that is `arc errand merge` or `arc errand close`. A close that runs again
+and finds the entry writes no second one. If the write is refused, the claim is not retired, and the landing is reported
+with the close still to finish, as a failed close is today (`merged / retry`).
 
 `pullRequest` is the number of the request the close already confirmed: the approved target in `arc errand merge`, or
 the pull request the host's answer matched in `arc errand close` (`classifyExactCoordinates`). Neither route passes it
@@ -673,8 +673,8 @@ message from another session gives no word, as it gives no approval today.
   one set and for twice as many. It covers a refresh after one more close, a full rebuild, and a sync of two copies that
   have each closed several Errands. A read that loads more log content as finished Errands are added, or whose work
   grows faster than their number, is named in the test with its repair, and the test fails on one it does not name. The
-  step is not switched on while the test names one. Two are known today, project inbox `f9354e0e` and `3f4ee1e2`, and
-  their repairs are not this design's.
+  step is not switched on while the test names one. One is known today, project inbox `3f4ee1e2`, and its repair is not
+  this design's.
 
 **The merge path's other change.** `host-policy-evidence` changes the same files. Neither design depends on the other,
 and whichever lands second is fitted to what it finds:
@@ -699,9 +699,9 @@ that a merge was never sent.
 **Rollout.**
 
 1. This change lands with the step off. No project's behavior changes.
-2. A later change turns it on in this repository, once: the tests of Success Criteria 5 to 7 have passed; the overlap
-   repairs have landed (the Errand `errand-overlap-coverage`); and the cost test passes with no read named. Until then
-   the project manager reruns the replay weekly as merges are added, and this design builds nothing for that.
+2. A later change turns it on in this repository, once the tests of Success Criteria 5 to 7 have passed and the cost
+   test passes with no read named. Until then the project manager reruns the replay weekly as merges are added, and this
+   design builds nothing for that.
 3. That change names this repository's list, the one the replay used:
    `[*src/lib/store/*, *hooks*, *lock*, *migrat*, *schema*, *.github/workflows*, *DEV-RULES*, *release/*, *arc-checks*]`.
 4. The default, the switch and the starting limit are looked at again with the count of the first 30 merges where a word
