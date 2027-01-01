@@ -19,8 +19,7 @@ the harness runs them itself.
 
 "The unit's runs folder" below is where the first trials' scripts and records are kept, outside the repository. A task
 starts from the script it names there and leaves that script's machine paths, memory wrapper and game check behind.
-`notes-workflow-eval-harness.md` § What planning the tasks found holds the facts about ARC and this repository that the
-build will meet.
+`notes-workflow-eval-harness.md` § Facts about ARC and this repository holds what the build will meet.
 
 ### `[x]` **1.1 Lay out `evals/` and lock the runner's whole tool set — D3.1, D3.2**
 
@@ -340,8 +339,8 @@ _Mode:_ `replication` through Phase 4 — closes when every scenario, screen job
 has its files.
 
 _Design decisions:_ A mark, rule, scorer or key is fixed by the commit that follows the person's review, and that review
-checks its row in the spec's D1.3 table. Each scenario here starts from the first batch's rule (D1.5) and
-`notes-workflow-eval-harness.md` § Starting text for the scenarios' rules. Each scorer is tried on made-up endings,
+checks its row in the spec's D1.3 table. Each scenario here starts from the first batch's rule (D1.5) and avoids the
+faults in `notes-workflow-eval-harness.md` § Faults the rules had to avoid. Each scorer is tried on made-up endings,
 right and wrong, one of them a case the mark's author did not have in mind, and a kept trial scored again gives the same
 outcome.
 
