@@ -1206,6 +1206,22 @@
   `packages/arc-framework/__tests__/unit/scripts/review-gate/hosts/github/host-review.test.ts`
 - _Captured during:_ the second complete review of `host-policy-evidence`
 
+### `[ ]` **Stop a sync's push from starting Git processes for every finished item**
+
+- _Created:_ `2027-01-01`
+- _Id:_ `510a46a6`
+
+- _Observation:_ An `arc sync` that has an open work item to push starts two `git log` processes for each finished item
+  the clone holds: 187 Git processes at 6 finished items and 199 at 12, measured on 2027-01-01 at `72ee05ac8b`. The cost
+  grows with the project's history, which the project's cost rule forbids adding to. `readPendingRefEnds` in
+  `sync-lifecycle.ts` walks every finished folder and reads that item's history by itself (`lifecycleBatches`), and the
+  push runs it once for each of its two captures (`push-listing.ts`).
+- _Approach:_ Read the batches of all the finished items in one history walk, or pass over an item whose history ref
+  already matches the published one. Share one reading between the two captures. `store-finished-errand-counts.e2e.test.ts`,
+  once it lands, holds the count at two for each finished item, and it then drops to none.
+- _Files:_ `packages/arc-framework/src/lib/store/ref/sync-lifecycle.ts`, `packages/arc-framework/src/lib/store/ref/push-listing.ts`
+- _Captured during:_ measuring what finished autonomy records cost, in `autonomy-levels`
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
