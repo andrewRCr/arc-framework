@@ -5211,3 +5211,24 @@ so the repairs get no close look of their own before the last allowed review is 
   and leaves the pass held; the complete pass then runs at the fixed head; a request that names complete coverage
   combines them; each result names its read.
 - _Captured during:_ `goal-aware-direction`'s second review round.
+
+### `[ ]` **Catch a test-selection refusal locally when a source file uses its own location**
+
+- _Kind:_ `Improve`
+- _Area:_ `Tests and CI`
+- _Created:_ `2027-01-01`
+- _Captured by:_ `andrew`
+- _Id:_ `451cd152`
+
+A developer who makes a source file find something from its own location learns only on the pull request that the tool
+that picks tests by what a change reaches refuses it.
+
+- _Observation:_ `vitest-reach.ts` refuses a module that uses `import.meta` or `__dirname` without naming a file, unless
+  the module is declared under `locating` in `__tests__/reach/*.json`. On #1699 a new `createRequire(import.meta.url)`
+  in `yaml-text-update.ts` passed every local check, then failed nine checks on GitHub for that one cause: the store
+  suites, two integration shards, and lint and type checks. Locally, `test:store` is `ci_only`, and
+  `test:retirement-release` runs only when its own listed inputs change, which leave out most of `src/`.
+- _Approach:_ run only the tool's refusal check, without the tests it would pick, when a file under
+  `packages/arc-framework/src/` changes, at the increment or the push. Measure it first: it builds the import graph. A
+  lint rule for an undeclared use may cost less.
+- _Captured during:_ the `session-start-speed` Errand (#1699).
