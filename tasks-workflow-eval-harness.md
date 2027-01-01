@@ -935,6 +935,27 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
 
 ### `[ ]` **6.1 Complete verification** — load and follow `verify-design-unit.md`
 
+- _Quality gates:_ at `11e60adfb8`, `main` merged through `166bc2e746`: `arc check gate merge` passed, and so did
+  `arc check new-head` from the commit before. The harness's own 466 tests, which are outside the declared checks, all
+  passed, `evals.publish check` accepts the published account, and the coverage map checks clean. Nothing ran on Windows
+  or macOS, where the harness doesn't run.
+- _Success criteria:_ 21 criteria: 20 met, eight of them with a named difference, and 1 superseded (A1). The author walked
+  them all at `35f7b14e10` and checked the evidence for each again at `a106e1287f`. Independent reads covered all 21 at the
+  first of these, and after each round of fixes those that the fixes concerned.
+    - 2: the design conversation's rule was set aside after its run.
+    - 4: the commit setting's rule is undecided, since the old records lack the order it asks about.
+    - 7: the trial whose machine was compared also asked the npm registry once, and was refused.
+    - 8: six trials of plain agents have no ARC build, so their rows name the commit of the scenario's files.
+    - 9: the command names the loaded files without a row when it runs, and its list can be short of a file.
+    - 10: one count's exclusions are only those met on the way to its sample.
+    - 11: numbers and comparisons written in words are a person's statements, and the check doesn't catch one.
+    - 14: the first session that followed the README's steps got stuck twice, and a second one followed the mended steps
+      without a gap.
+- _Code review:_ two complete passes by an independent reviewer in chunks, with a seam read each: 25 serious findings in the
+  first and five in the second. Fixed in `c4fe9e05c1`, `fb8401be64`, `e54b4d14ee`, `a106e1287f` and `11e60adfb8`. Independent
+  readers checked each round of fixes but the last, which is two lines of wording. Review then ended on an accepted stop,
+  with no third complete pass, so no complete pass came back clean.
+
 ---
 
 ## Success Criteria
