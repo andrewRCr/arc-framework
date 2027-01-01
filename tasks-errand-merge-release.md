@@ -29,7 +29,7 @@ cost test names every read that grows with finished logs.
   an ending. `appendToErrandLog` takes the observation. The store accepts no write to a log that holds a malformed entry,
   so neither an ask nor a withdrawal can add an ending there, and a merge on such a log halts.
 
-### `[ ]` **1.2 Decide from a log alone whether a word stands — D6**
+### `[x]` **1.2 Decide from a log alone whether a word stands — D6**
 
 - _Goal:_ One rule, over a log and the merge being considered, says whether a word stands and, where none does, which
   part of the rule failed.
