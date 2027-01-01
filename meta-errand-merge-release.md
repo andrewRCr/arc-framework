@@ -19,7 +19,7 @@
 
 - **Next Action:** generate-tasks — settle any inbound entries, then write the task list from `spec-errand-merge-release.md`
 
-- **State at Handoff:** `b5cf23c7958397732eb55eb2bf2d9f29915bda5e`
+- **State at Handoff:** `4502abc188dd6616715649533956943ff428a513`
 - **Commit at Handoff:** `a0045fc2d282f916710db52d8474132cb4511ca5`
 
 - **PR URL:** [none]
@@ -50,8 +50,9 @@ _Written 2026-12-31._
   #1683 and may be named.
 - **The ADR number is 055.** It is reserved for this unit. `npm run -s lint:adr -- next` prints one past the highest
   number in use, so it skips that gap. Fetch and check that 055 is still free when the file is written.
-- **Base:** this checkout is detached at `a0045fc2d2`. `main` has since gained #1691 to #1694 and #1657, and every
-  existing code name the spec cites still resolved at `be87eef158`. Read the code at the current `main` for the task
+- **Base:** this checkout is detached at `a0045fc2d2`. `main` has since gained #1657, #1691 to #1694, #1697 and #1698.
+  Every existing code name the spec cites still resolved at `be87eef158`; the last two change the overlap read and the
+  saved-state reads, so check D9 and the cost section's claims again. Read the code at the current `main` for the task
   list, which means moving this checkout first.
 - **Write the tasks for the merge path as `host-policy-evidence` leaves it.** Its branch is built and in verification,
   and it reshapes `errand-merge.ts`, `errand-act-closure.ts` and the checks reader that this unit extends. Its session
@@ -59,8 +60,16 @@ _Written 2026-12-31._
 - **`autonomy-levels`' session was sent five passages of its spec to bring in line with this one:** the one-clone rule,
   how the queue step can move here, the fields of the shared `act` and `close` entries, the conditions, and the cost
   rule. It replies only if one conflicts with something it has settled. No reply had come at handoff.
-- **Still to land before the step is switched on, none of it holding the build:** the Errand `errand-overlap-coverage`,
-  and project inbox `f9354e0e` and `3f4ee1e2`. The project manager's session says when each does.
+- **One thing is left to land before the step is switched on, and it doesn't hold the build:** project inbox `3f4ee1e2`.
+  The project manager's session says when it does. The overlap repairs landed as #1697 and project inbox `f9354e0e` as
+  #1698.
+- **Three passages of the spec are out of date because of those two, and changing them needs approval:** D9's "The
+  repairs this rests on", which still has them under way and may be built here; the cost section's "Two are known
+  today", which should name `3f4ee1e2` alone; and Rollout item 2's wait for the overlap repairs. Propose them together
+  at the first approval.
+- **For the cost test's task:** two callers still load whole archives (`captureRefViewState` with `archivedRecords`): a
+  check before a write that lists or looks up records (`createRefWriteViews`), and `cohort-coordinates.ts`. Find out
+  whether a log write, the act entry or the close reaches either one. If so, the cost test covers it.
 - **Dates:** the build start estimate is 01-05. It is to be confirmed or changed with the project manager's session by
   the evening of 01-04, once the task list is written. No review is shortened to reach a date.
 - **Evidence kept outside ARC:** the replay's raw output and each review look's report and probes are in this unit's run
