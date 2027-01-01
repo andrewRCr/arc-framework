@@ -202,3 +202,20 @@
 - _What the plan reviews showed:_ on two more plans, at three trials a side, the known faults found don't tell the brief
   from the line. As written, the brief's reviews hold 39 findings and the line's 74, for about the same tokens.
 - _Captured during:_ a review of the first unit's amended plan, 2026-12-30.
+
+### `[ ]` **Try a plan reviewer's brief that reports more, beside today's brief and the one-line request**
+
+- _Shapes:_ `Scope, "Scenarios seeded from session records", and which jobs come first.`
+- _Created:_ `2026-12-31`
+- _Id:_ `9525d576`
+
+- _Observation:_ the first unit checked what its plan reviews had reported outside the key. On both plans at least half
+  of the one-line request's extra problems hold (16 of 30 and 15 of 23), and its reviews raise more that hold than the
+  brief's do (28 against 15, and 18 against 4, over three reviews each). So the brief leaves out faults worth having. On
+  the first plan that rests on two verdicts. The line also raises more that don't hold. The account and its table are in
+  `evals/results/first-results/`, on the branch `feat/workflow-eval-harness` until it lands.
+- _Approach:_ a third version in the case of entry `9a6f43c7`: the brief, changed so that it reports more. Nothing yet
+  says what in the brief holds its reports back. It asks for long evidence, for what withstood the review and for the
+  rubric item that each finding fails, and it warns against making findings up. Score what each version reports outside
+  the key from the start, since a score of known faults alone didn't tell the two apart.
+- _Captured during:_ publishing the first results of `workflow-eval-harness`.
