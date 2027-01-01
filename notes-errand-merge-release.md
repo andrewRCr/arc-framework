@@ -300,4 +300,32 @@ Changed with them: the overlap repairs are cited as the Errand `errand-overlap-c
 merged, so neither is still named as something the step waits for. D4 now names the member that carries review's command
 for a pass chosen where every finding was declined.
 
-**Pass 2 of 2,** approved with those fixes: running.
+**Pass 2 of 2** read the whole specification again and found it not ready for task generation. It returned 13 findings:
+graded 1 critical, 10 major and 2 minor by its reviewer, and 3 major and 10 minor once each was checked against source.
+Prompt `44bf1b37b838…`, report `36c8483c6fbc…`, in the same folder. Approved: 10 fixed, 3 declined, every fix a local
+correction.
+
+- F1, fixed (D2, D8, criterion 2): the Settings condition also fails where the plan fetched a base branch that is not
+  the word's.
+- F2, declined: a path that starts with a colon is read as a Git pattern, so the overlap read can miss it. It takes a
+  file named that way, changed by two work items at once.
+- F3, fixed (D9, criterion 7): untracked files are listed whatever Git's settings say, and an edit that an index mark
+  hides counts.
+- F4, declined: the host's review verdict names no base. It takes a retarget in the seconds one command runs, a gap
+  today's merge has too.
+- F5, declined: a pull request's own run could stand in for a required check. It takes a change to the branch's rules in
+  the seconds one command runs.
+- F6, fixed (D11): an account that may bypass the repository's rules can merge past an open conversation, until
+  `host-policy-evidence` lands. This repository lets no account bypass them.
+- F7, fixed (D7): a log that cannot be read whole still leads to the merge step, which halts with the repair.
+- F8, fixed (criterion 3): the same request merges only after a repair that asks the person nothing and leaves the head
+  as it was.
+- F9, fixed (Cost, criterion 10): a sync's rereading of archived names, once for each item closed elsewhere, is
+  accepted as it stands. The archive's cost had come up in four looks, so this was put as a decision.
+- F10, fixed (Rollout): switching the step on, not the first merge, waits for the repair to how review records a result.
+- F11, fixed (D2): a line limit that is not a whole number of at least 1 leaves the step off.
+- F12, fixed (Rollout): the replay's weekly rerun is back.
+- F13, fixed (D7): the exit code can be 0 for a stop.
+
+**Fix check after pass 2, round 1,** approved with those fixes: running. The review ends there if it finds nothing
+critical or major, with no third full pass.
