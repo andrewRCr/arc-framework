@@ -40,6 +40,7 @@
       ]
     },
     { "module": "packages/arc-framework/src/lib/version.ts", "finds": ["packages/arc-framework/package.json"] },
+    { "module": "packages/arc-framework/src/lib/yaml-text-update.ts", "finds": [] },
     { "module": "packages/arc-framework/src/lib/change-facts.ts", "finds": [] },
     { "module": "packages/arc-framework/src/scripts/build-compiler.ts", "finds": [] },
     { "module": "packages/arc-framework/src/cli.ts", "finds": [] },
