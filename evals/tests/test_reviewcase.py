@@ -138,6 +138,23 @@ class ReviewTests(unittest.TestCase):
                 self.git("update-ref", "refs/arc/history/work/unit", "refs/arc/work/unit")
                 self.git("update-ref", "-d", "refs/arc/work/unit")
 
+    def test_fetched_history(self):
+        last = self.commit("last")
+        self.git("update-ref", "refs/arc/work/unit", last)
+        local = self.root / "shallow"
+        self.git("clone", "-q", "--depth=2", f"file://{self.repo}", local)
+        self.git("config", "--add", "remote.origin.fetch", "+refs/arc/*:refs/arc/*", repo=local)
+        self.git("update-ref", "refs/arc/work/unit", self.head, repo=local)
+        case = self.case(f'base = "{self.head}"\nhead = "{last}"\n')
+        with patch.object(workfolder, "REPOSITORY", local):
+            with self.assertRaisesRegex(refusal.Refusal, "Cannot prepare case.toml") as caught:
+                reviewcase.prepared(case)
+            command = str(caught.exception).partition("\nRun: ")[2]
+            fetched = subprocess.run(command, shell=True, cwd=local, capture_output=True, text=True, timeout=15)
+            self.assertEqual(fetched.returncode, 0, fetched.stderr)
+            self.assertEqual(self.git("rev-parse", "refs/arc/work/unit", repo=local), self.head)
+            self.assertEqual(self.git("rev-parse", "HEAD", repo=reviewcase.prepared(case)), last)
+
     def test_briefs(self):
         with patch.object(workfolder, "REPOSITORY", ROOT), patch.dict(os.environ, ARC_EVALS_HOME=str(HOME)):
             build = support.head_build()

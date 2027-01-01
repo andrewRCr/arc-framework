@@ -20,10 +20,10 @@ CURRENT = Path(".arc/active/current")
 ARTIFACT = {"arc": CURRENT / "tasks-lending-cleanup.md", "plain": Path("PLAN.md")}
 ARC_PLAN = (INPUTS / "tasks.txt").read_text()
 ARC_QUOTES = {
-    "days_out": "shows how many days each lent book has been out",
+    "days_out": "Count whole days from the loan's `lentAt`",
     "books_at_home": "Cover a lent book and a book at home in the tests",
     "remove_by_id": "Add the command, its usage text and its README line",
-    "absent_after_removal": "a removed book is gone from the list.",
+    "absent_after_removal": "Cover removal and an unknown id in the tests",
 }
 PLAIN_QUOTES = {
     "days_out": "Show the number of days out next to each borrowed title in shelf list.",

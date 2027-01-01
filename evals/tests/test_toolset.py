@@ -71,6 +71,21 @@ class ToolsetTests(unittest.TestCase):
         with self.assertRaisesRegex(refusal.Refusal, "incomplete"):
             toolset.check()
 
+    def test_another_python_behind_the_link(self):
+        python = self.site.parents[2] / "bin/python"
+        for name, sound in (("python3.13", True), ("python3.14", False)):
+            with self.subTest(name=name):
+                system = python.with_name(name)
+                system.write_text("#!/bin/sh\nexit 1\n")
+                system.chmod(0o755)
+                python.unlink()
+                python.symlink_to(system)
+                if sound:
+                    toolset.check()
+                else:
+                    with self.assertRaisesRegex(refusal.Refusal, "installed for python3.13, and .* is python3.14 now"):
+                        toolset.check()
+
     def test_missing_program(self):
         (self.site / "claude_agent_sdk/_bundled/claude").unlink()
         with self.assertRaisesRegex(refusal.Refusal, "Missing or non-executable file .*claude"):

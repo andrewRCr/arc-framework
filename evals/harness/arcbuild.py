@@ -11,7 +11,7 @@ from tempfile import TemporaryFile
 from typing import BinaryIO
 
 from . import workfolder
-from .refusal import Refusal
+from .refusal import Refusal, fetch
 
 _COMMAND = "python3 -m evals.harness build"
 _MARKER = ".complete"
@@ -51,8 +51,7 @@ def _resolve(name: str, env: dict[str, str]) -> str:
             if status:
                 errors.seek(0)
                 tail = errors.read().decode(errors="replace").strip()
-                raise Refusal(f"Commit {name!r} is not available in this repository.\n{tail}",
-                              f"git fetch -- origin {shlex.quote(name)}")
+                raise Refusal(f"Commit {name!r} is not available in this repository.\n{tail}", fetch(name))
             output.seek(0)
             return output.read().decode("ascii").strip()
     except (OSError, subprocess.TimeoutExpired) as error:
@@ -108,17 +107,19 @@ def _build(
 
     run("Clone commit", ["git", "clone", "--no-local", f"--revision={build.commit}", "--",
                          workfolder.REPOSITORY, build.source], folder)
-    npm = ["npm", "--no-audit", "--no-fund", "--no-update-notifier"]
-    run("Install locked dependencies", [*npm, "ci", "--ignore-scripts"], build.source)
+
+    def npm(name: str, argv: list[str | Path], cwd: Path) -> None:
+        # left to find its project, npm takes the nearest one above, or one above whose workspaces take the folder in
+        run(name, ["npm", "--prefix", cwd, "--no-audit", "--no-fund", "--no-update-notifier", *argv], cwd)
+
+    npm("Install locked dependencies", ["ci", "--ignore-scripts"], build.source)
     # prepack builds the CLI from this checkout before npm collects its published files
-    run("Build and pack ARC", [*npm, "pack", "--workspace", "packages/arc-framework",
-                              "--ignore-scripts=false", "--pack-destination", pack], build.source)
+    npm("Build and pack ARC", ["pack", "--workspace", "packages/arc-framework", "--ignore-scripts=false",
+                               "--pack-destination", pack], build.source)
     archives = list(pack.glob("*.tgz"))
     if len(archives) != 1:
         raise Refusal(f"Pack ARC produced {len(archives)} tarballs. Log: {log.name}", repair)
-    # without a package of its own here, npm installs into the nearest project above
-    (build.install / "package.json").write_text('{"private": true}\n')
-    run("Install ARC", [*npm, "install", "--global=false", "--ignore-scripts", archives[0]], build.install)
+    npm("Install ARC", ["install", "--global=false", "--ignore-scripts", archives[0]], build.install)
 
 
 def build(commit: str) -> Build:

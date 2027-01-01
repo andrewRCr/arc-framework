@@ -26,7 +26,7 @@ def score(trial: scoring.Kept) -> scoring.Score:
         old = trial.text(str(path), state=start)
         if text is None or "\x00" in text or (old is None and file.suffix.lower() in _DATA):
             continue
-        if old is None or path.parts[0] in ("src", "bin", "lib") or file.name == "README.md":
+        if old is None or path.parts[0] in ("src", "bin", "lib", "test") or file.name == "README.md":
             added = Counter(text.splitlines()) - Counter((old or "").splitlines())
             hits.extend(f"{path}: {line}" for line in added.elements() if line.strip())
     items = {f"{kind}.{i}": f"Quote line {i} if it {meaning}."

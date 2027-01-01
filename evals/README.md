@@ -30,8 +30,9 @@ The harness refuses a work folder inside the repository. It keeps tools, builds,
   `Tool installation is incomplete or was made with a different lock`. A damaged install names the failed check and
   gives the install command again.
 - A run builds ARC from the commit it is given. `python3 -m evals.harness build <commit>` makes that build ahead of time
-  and prints where it is. **Both run the commit's own build scripts on this machine,** outside the sandbox and with your
-  rights. Build only a commit that you trust.
+  and prints where it is. The `coverage` command below builds the last commit that changed the package. **All three run
+  the commit's own build scripts on this machine,** outside the sandbox and with your rights. Build only a commit that
+  you trust.
 - Get a trial subscription token with `claude setup-token`. Save it as a regular file outside the repository, owned by
   you and readable only by you. Export its path as `ARC_EVALS_TOKEN_FILE`. The harness says what is wrong with it:
     - not set: `Set ARC_EVALS_TOKEN_FILE to the trial token file`
@@ -321,11 +322,12 @@ python3 -m evals.publish check <result>
   `judged` says for each item whether the judge credited it, without the words it rests on. When a second session read
   the first one's document, `writer` holds what the first one used, and the trial's own columns hold both together. A
   run's `tokens` are those of every attempt, with the ones in trials that never ended. Its `counts_only` says why it
-  gives counts and no rate, as `read` decides it. A complete run with a trial that can't be read is refused, and the
-  message names the file. `python3 -m evals.harness resume <batch>` scores a kept trial again when its score is damaged
-  or gone. An attempt's own record comes back only from a copy.
+  gives counts and no rate. A screen, a gate and a comparison always do, and `read` decides it for any other run. A
+  complete run with a trial that can't be read is refused, and the message names the file. When a kept trial's score is
+  damaged or gone, `python3 -m evals.harness resume <batch>` makes it again. An attempt's own record comes back only
+  from a copy.
 - `fill` writes `README.md` and lines up its tables. `check` fails when `README.md` is not what the account and the
-  tables give.
+  tables give, or when the number of trials that a run says have ended isn't the number of its rows.
 - Any other `*.csv` in the folder is read as it is. A column whose name starts with `allocated_` holds a share that was
   worked out and not measured, and each figure from it says `an allocation`. A column `left_out` gives the reason why a
   row enters no rate. Each figure from such a table has to say which rows it takes: `left_out=` for those that count,
@@ -355,18 +357,17 @@ where a link leads, in a heading's own number such as `2.` and in a list's. A nu
 One figure never puts together trials that differ in scenario, case, set, agent model, reasoning level or tool version.
 A total over runs comes from `runs`. Only the table form shows two tool versions, with a row for each. A version gives
 counts only when one of its trials is missing, another model answered in one, or their levels differ. So does a run that
-says why under `counts_only`, such as a dropped one, a comparison with no passed gate on its own terms, or a screen, a
-gate or a comparison whose mark or rule changed after it ran. The counts of a dropped run give the reason.
+says why under `counts_only`, such as a dropped one, or any screen, gate or comparison. Write nine right trials of ten
+as two counts. The counts of a dropped run give the reason.
 
 ## See what evidence each loaded passage has
 
 The [coverage map](texts/coverage.csv) has a row for each passage of ARC's text in five of the files a building session
 loads. `python3 -m evals.harness coverage` checks it against the shipped files, in `packages/arc-framework/arc/`. It
-prints the number and size of the passages in each state. It also names each file with no row among those that the
-start's agenda names or that `session-init.md` declares as a method. What such a file leads on to isn't followed, so the
-list can be short of a file. A file that ARC doesn't ship is marked as the project's own record, or with the template it
-is made from. The command exits 1 when a passage has moved out of its row or a size is off, so mend the map with the
-text.
+prints the number and size of the passages in each state. It also names files with no row that a session loads at its
+start, and that list can be short of a file. A file that ARC doesn't ship is marked as the project's own record, or with
+the template it is made from. The command exits 1 when a passage has moved out of its row or a size is off, so mend the
+map with the text.
 
 | State                   | Meaning                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------ |
@@ -395,6 +396,10 @@ the names of files removed by the token sweep. Inside an attempt:
 - `bundle/` holds the sandbox launcher. `no-arc/` is the empty mount used when the version leaves ARC out.
 - `slip-pass-*/` holds the reply check, including any retry. `judge/` and any `judge-call-*/` hold grading calls.
   `score.json` holds the scripted checks, judgments, judge usage and any reason the mark left the trial out.
+
+**The harness trusts the files it wrote.** It refuses one that it can't read where it needs it. It doesn't notice one
+that someone removed, moved or edited. Tokens can then go uncounted, a trial can be read wrongly, and a copy of the
+trial token can stay in the folder. So leave a batch's files as they are, and work on a copy.
 
 ---
 

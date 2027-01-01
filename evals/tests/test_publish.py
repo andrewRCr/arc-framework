@@ -130,20 +130,26 @@ class CollectTests(Fixture):
 
     def test_a_run_says_why_it_can_only_be_counted(self):
         rule = {"rule": "evals/scenarios/screen-rule.md"}
-        for name, changes in (("first", {}), ("second", dict(kind="comparison", gate="nowhere:shelf/red")),
-                              ("third", dict(kind="gate", documents=rule))):
-            for folder in self.batch(name, ("arc", 1), **changes):
-                self.attempt(folder)
-        self.collect("first", "second", "third")
-        sound, without_gate, with_another_rule = (run["counts_only"] for run in self.rows("runs"))
-        self.assertEqual(sound, "")
-        self.assertIn("gate", without_gate)
-        self.assertEqual(with_another_rule, "its rule changed after it ran")
-        (self.result / "account.txt").write_text("{sum trials stops set=first}")
-        publish.fill(self.result)
-        (self.result / "account.txt").write_text("{count trials set=second}, {sum trials stops set=second}")
-        with self.assertRaisesRegex(Refusal, r"\{sum .*second:shelf/red can only be counted .*gate"):
-            publish.fill(self.result)
+        other = {"readers": {"plain": ["reader", "SPEC.md"]}, "documents": rule}
+        for name, changes, reason in (
+                ("a", {}, ""), ("b", other, "its rule changed after it ran"),
+                ("c", dict(status="dropped", reason="The key was wrong."), "the run was dropped"),
+                *((kind, {"kind": kind}, f"a {kind} is published as counts")
+                  for kind in ("screen", "gate", "comparison"))):
+            with self.subTest(run=name):
+                for folder in self.batch(name, ("arc", 1), **changes):
+                    self.attempt(folder)
+                self.collect(name)
+                [said] = (run["counts_only"] for run in self.rows("runs") if run["set"] == name)
+                self.assertEqual(said, reason)
+                (self.result / "account.txt").write_text(f"{{count trials set={name}}}")
+                publish.fill(self.result)
+                (self.result / "account.txt").write_text(f"{{share trials stops=2 of set={name}}}")
+                if reason:
+                    with self.assertRaisesRegex(Refusal, rf"{name}:shelf/red can only be counted \({reason}\)"):
+                        publish.fill(self.result)
+                else:
+                    publish.fill(self.result)
 
     def test_a_complete_run_that_lost_a_trial_is_refused(self):
         for name, damaged, text in (("first", "score.json", "{"), ("second", "attempt.json", "{"),
@@ -681,6 +687,24 @@ class CommandTests(AccountTests):
                 self.assertEqual(code, 2)
                 self.assertRegex(said, "README.md is not what account.txt and the tables give\nRun: .* fill ")
                 self.assertEqual(readme.read_text() if text else readme.exists(), text or False)
+
+    def test_a_lost_row_fails_the_check(self):
+        for folder in self.batch("first", ("arc", 1), ("arc", 2)):
+            self.attempt(folder)
+        self.collect("first")
+        self.write("Two trials were run.\n")
+        publish.fill(self.result)
+        self.assertEqual(self.run_main("check", str(self.result)), (0, ""))
+        for table, said in (("trials", "has 1 rows in trials.csv, and runs.csv says that 2 ended"),
+                            ("runs", "has 2 rows in trials.csv, and runs.csv says that none ended")):
+            with self.subTest(table=table):
+                path = self.result / f"{table}.csv"
+                whole = path.read_text()
+                path.write_text(whole[:whole.rstrip("\n").rindex("\n") + 1])
+                code, problem = self.run_main("check", str(self.result))
+                self.assertEqual(code, 2)
+                self.assertRegex(problem, f"first:shelf/red {said}")
+                path.write_text(whole)
 
     def test_a_name_stands_for_a_folder_of_results(self):
         with patch.object(workfolder, "REPOSITORY", self.root):

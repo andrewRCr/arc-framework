@@ -15,6 +15,7 @@ source = [
   "packages/arc-framework/src/commands", "packages/arc-framework/src/handlers",
   "packages/arc-framework/src/lib/load-set",
   "packages/arc-framework/src/lib/work-unit/verbs",
+  "packages/arc-framework/templates/user/WORKING-MEMORY.md",
 ]
 [versions.draft]
 opening_file = "evals/scenarios/spec/reader.txt"

@@ -6,6 +6,7 @@ import re
 import shlex
 import sys
 import tomllib
+from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import fields
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -185,7 +186,9 @@ def collect(folder: Path, names: Sequence[str]) -> None:
                               f"python3 -m evals.harness show {name}")
             own = [plan for plan in plans if plan.run == key]
             trials += [_trial(name, run, plan) for plan in own if _ended(name, run, plan)]
-            runs.append(_run(name, run, own, batch.counts_only(root, data, key)))
+            # a rate would say more than a screen, a gate or a comparison is read for, whatever came out
+            runs.append(_run(name, run, own, f"a {kind} is published as counts" if (kind := run.get("kind"))
+                             else batch.counts_only(root, data, key)))
     folder.mkdir(parents=True, exist_ok=True)
     _replace(folder / "trials.csv", trials, names)
     _replace(folder / "runs.csv", runs, names)
@@ -494,7 +497,13 @@ def fill(folder: Path) -> None:
 
 
 def check(folder: Path) -> None:
-    """refuse a README.md that its account and its tables do not give"""
+    """refuse a README.md that its account and its tables do not give, and tables that lost a trial or a run"""
+    rows = {name: _table(path) for name in ("trials", "runs") if (path := folder / f"{name}.csv").exists()}
+    trials = Counter((row["set"], row["run"]) for row in rows.get("trials", ()))
+    ended = {(run["set"], run["name"]): run["ended"] for run in rows.get("runs", ())}
+    if lost := [f"{run[1]} has {trials[run]} rows in trials.csv, and runs.csv says that {ended.get(run, 'none')} ended"
+                for run in sorted({*trials, *ended}) if str(trials[run]) != ended.get(run)]:
+        raise Refusal("\n".join(lost), f"${{EDITOR:-vi}} {shlex.quote(str(folder / 'trials.csv'))}")
     readme = folder / "README.md"
     if not readme.exists() or readme.read_text(encoding="utf-8") != _filled(folder):
         raise Refusal("README.md is not what account.txt and the tables give",

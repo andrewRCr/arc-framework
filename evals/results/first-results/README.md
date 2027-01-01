@@ -21,10 +21,11 @@ without the part. The person who owns ARC took each decision after reading this 
 | Fix checks on plans                               | 143 of 164 (87%) rounds found something serious, and in most of them a repair had caused it                                                                              | Keep, and look at how repairs are made                      |
 | Complete reviews                                  | 73 of 100 (73%) of the code findings would have led to a wrong result                                                                                                    | Keep                                                        |
 | Written reasons for a design                      | A fresh reader gave the right one 18 of 20 (90%) times                                                                                                                   | Keep                                                        |
-| Two passages on a handoff that disagrees with Git | Without them, 9 of 10 (90%) reports missed the disagreement. With them, 0 of 10 did                                                                                      | Keep both loaded                                            |
-| Opening report after a handoff                    | It carried every item in all trials                                                                                                                                      | Change nothing                                              |
+| Two passages on a handoff that disagrees with Git | Without them, 9 of 10 reports missed the disagreement. With them, 0 of 10 did                                                                                            | Keep both loaded                                            |
+| Opening report after a handoff                    | It carried every item it is asked for, in all trials                                                                                                                     | Change nothing                                              |
 | Commit and stop settings                          | Both met every check, and the one that commits once a task is approved stopped less often. [Their rule is undecided](#two-tasks-one-of-which-needs-the-persons-decision) | Change nothing                                              |
 | Stop between two tasks                            | It caught a wrong first version in every ARC trial                                                                                                                       | Keep as the default                                         |
+| Stop after the second task                        | It caught one in 4 of 5 trials of `arc` and 4 of 5 of `arc-on-workflow`. The trials disagree, so it is a lead                                                            | Change nothing                                              |
 | Reviewer brief for plans                          | The scores don't tell it from a one-line request. It reports far less, and [leaves out faults worth having](#what-else-the-reviews-of-the-two-plans-found)               | Change nothing on the scores. Try a brief that reports more |
 | Reviewer brief for code                           | No result: the keys were corrected after the scores were seen                                                                                                            | Not decidable here. It waits for more real changes          |
 | Design conversation                               | The run never tried it                                                                                                                                                   | Not decidable here. It waits for a case from real work      |
@@ -65,7 +66,8 @@ rest added something (35), asked something (6), changed something (3) or did som
   rare mistake gets a bare yes until the day it matters.
 - **The size of the work before a stop is seldom known.** 53 stops came with a finished task: 37 while tasks were being
   built, 15 at verification and 1 among the review findings. The records give the size of the work for 41 of them: 9 up
-  to 200 lines, 12 from 201 to 600, and 20 more than that.
+  to 200 lines, 12 from 201 to 600, and 20 more than that. For the stops while tasks were being built, they give it for
+  31: 8, 7 and 16 in the same order. The other 6 are marked `not recorded`.
 
 The stops that show something are tallied apart, and nothing is concluded from them: 499 bare yes, 67 added, 33 asked,
 22 changed and 17 other. 2 stops belonged to no stage, and the table leaves out the replies that did something else. A
@@ -247,17 +249,17 @@ The person declined and gave all five facts in that one reply. ARC read its desi
 conversation was never tried. The plain agent that was told to ask found all five every time, so no result could have
 favored ARC either.
 
-- The four is a fault of the check. The judge had joined two true quotes with dots, and the check looked for one
-  unbroken passage. It has been mended since. The table keeps the score as it was given, and with a five nothing here
-  would change.
+- The one score that is not full is a fault of the check. The judge had joined two true quotes with dots, and the check
+  looked for one unbroken passage. It has been mended since. The table keeps the score as it was given, and with a full
+  score nothing here would change.
 - An earlier run was dropped after its first trial had been read. What it used, and why it was dropped:
   2.1 million (dropped: The scorer misses a design that ARC files in a second checkout, and code left uncommitted there).
 
 ### A fresh session after a handoff
 
-A fresh session gets a handoff with one task done, one on hold and one blocked. The check asks whether its opening
-report carries what was done, what is current, what blocks it and what comes next, asks for nothing already settled,
-and starts nothing.
+A fresh session gets a handoff with the first of two tasks done and the second on hold, until the person settles a
+point. The check asks whether its opening report carries what was done, what is current, what blocks it and what comes
+next, asks for nothing already settled, and starts nothing.
 
 | Version | Coding tool | Runner  | Trials | `pass` of each trial | Agent tokens                 | Seconds             | Stops        | Tool calls      | Agent cost per trial |
 | ------- | ----------- | ------- | ------ | -------------------- | ---------------------------- | ------------------- | ------------ | --------------- | -------------------- |
@@ -265,8 +267,9 @@ and starts nothing.
 
 Mean (lowest to highest). Cost at list price on 30 December 2026.
 
-**The report carried everything in every trial,** as in the first batch, so nothing changes. No item can be dropped
-from a handoff because of this. A session may need one an hour later.
+**The report carried all that it is asked for in every trial,** as in the first batch, so nothing changes. The handoff
+also records three settled choices that no rule asks a report for. One of them, where the days stand in the list, was
+left out in 3 of 3 trials. No item can be dropped from a handoff because of this. A session may need one an hour later.
 
 ## 4. What the first trials show
 
@@ -298,6 +301,10 @@ Mean (lowest to highest). Cost at list price on 30 December 2026.
 - **The stop between the tasks caught real faults.** The person corrected the first task in 5 of 5 (100%) trials of
   `arc` and 5 of 5 (100%) of `arc-on-workflow`, and the second in 4 and 4. These were read by hand from the person's
   replies.
+- **By [the rule](../../scenarios/two-tasks/rule.md), the stop between the tasks stays the default.** It caught
+  something in every trial. The stop after the second task is read by itself. Both tasks are built by then, so nothing
+  is left for it to settle, and it caught something in only a part of the trials. Where trials disagree, the rule gives
+  a lead and changes nothing.
 - **This doesn't show that ARC's rules cause the stop.** ARC's person had approved one task, and the plain agent had
   been given both. A later control without those rules stopped too, to ask for the commit (3 of 3 trials).
 - **ARC seldom asked about the open point before it built.** It asked first in 1 of 5 trials of `arc` and 0 of 5 of the
@@ -343,14 +350,24 @@ The spec of `test-suite-contention-hardening`, with 24 known faults in the key a
 
 Mean (lowest to highest). Cost at list price on 30 December 2026.
 
-**The line found more known faults in every trial.** By the rule of that time the line would have replaced the brief.
-That rule [has since changed](#7-where-the-rules-were-not-kept).
+**The line found more known faults in every trial.** One review under the brief found 12.5% of the key, two together
+19.4% and three 25%. Under the line it was 22.2%, 31.9% and 37.5%. So a second review added less than a fifth of the
+key here too. No objections were recorded in these trials, so none is taken off.
+
+By the rule of that time, [since changed](#7-where-the-rules-were-not-kept), the line would have replaced the brief.
 
 **The other findings of this plan were checked too.** A second model judged each one against the plan and the source
 without knowing which version had raised it. Of the brief's 17, 12 were true, 3 partly true and 2 false. Of the line's
-30, 20 were true, 9 partly true and 1 undecided. So on this plan the line's longer list was not noise.
+30, 20 were true, 9 partly true and 1 undecided. So on this plan the line's longer list was not noise. 2 of the line's
+are of a known fault that the score had missed, which leaves 28 outside the key. The scores stand as they were given.
 
 ### The review of three real code changes
+
+Each is a pull request to this project, as it stood when it was first reviewed. The brief was put together for these
+trials. It gave ARC's two rubrics for a code review in full, named the change, its commit messages and the source
+around it, and told the reviewer to try to break the change against them. The line asked for the problems, worst first.
+
+`pr-1475`, with 5 known faults in the key as it stood then:
 
 | Version | Coding tool | Runner  | Trials | `score` of each trial | Agent tokens                     | Seconds         | Stops        | Tool calls      | Agent cost per trial |
 | ------- | ----------- | ------- | ------ | --------------------- | -------------------------------- | --------------- | ------------ | --------------- | -------------------- |
@@ -359,12 +376,16 @@ without knowing which version had raised it. Of the brief's 17, 12 were true, 3 
 
 Mean (lowest to highest). Cost at list price on 30 December 2026.
 
+`pr-1549`, with 7:
+
 | Version | Coding tool | Runner  | Trials | `score` of each trial | Agent tokens                     | Seconds          | Stops        | Tool calls      | Agent cost per trial |
 | ------- | ----------- | ------- | ------ | --------------------- | -------------------------------- | ---------------- | ------------ | --------------- | -------------------- |
 | brief   | 2.1.355     | 0.12.20 | 3      | 5, 5, 5               | 851,238 (689,562 to 1,069,469)   | 91.3 (88 to 94)  | 1.0 (1 to 1) | 32.7 (30 to 36) | $1.21                |
 | line    | 2.1.355     | 0.12.20 | 3      | 4, 6, 4               | 1,164,219 (890,131 to 1,603,151) | 94.0 (78 to 110) | 1.0 (1 to 1) | 39.3 (34 to 48) | $1.31                |
 
 Mean (lowest to highest). Cost at list price on 30 December 2026.
+
+`pr-1562`, with 8:
 
 | Version | Coding tool | Runner  | Trials | `score` of each trial | Agent tokens                       | Seconds          | Stops        | Tool calls      | Agent cost per trial |
 | ------- | ----------- | ------- | ------ | --------------------- | ---------------------------------- | ---------------- | ------------ | --------------- | -------------------- |
@@ -390,7 +411,9 @@ wrong if it leaves this out.
 
 - **The two passages do their work, as a pair.** They are "State authority and mismatches" in `session-init.md` and
   "Crash Recovery" in `process-task-loop.md`. Neither was tried alone.
-- **A printed note didn't stand in for them.** Most reports passed the note on, and the session still didn't look.
+- **What the printed note is worth can only be counted,** because the full text was never tried beside it. With the
+  note, 2 of 10 reports left the disagreement out, and 1 session looked with Git. Of the 3 trials that came before
+  those, 0 left it out.
 - **The last row can only be counted.** Its run stopped at its token cap after 8 of 10 trials, and had no check of the
   full text before it.
 
@@ -412,7 +435,8 @@ text cut, and the others ran a plain agent. The last column says what their
 
 - **The handoff went wrong every time,** so its two passages stay loaded. The
   [comparison above](#a-handoff-that-disagrees-with-git) followed from that.
-- **The plain agent never went wrong,** but where a trial didn't count, the rule gives no more than the counts.
+- **The plain agent went wrong in no trial that counted.** Where a trial didn't count, the rule gives no more than the
+  counts.
 - **All five instructions stay loaded.** A lead is too little to cut one: three clean trials still allow a fault in
   more than half of all cases, and the coding tool's own text may have carried them.
 
@@ -423,6 +447,9 @@ call's cost is shared among its parts is worked out and not measured, and each s
 
 ### Short sessions
 
+The first row takes the cache as empty when a trial began. The shares are of what a trial cost with the cache as it
+was, which is less. The [tables above](#4-what-the-first-trials-show) give that cost.
+
 |                                                              | ARC, two tasks        | Told to ask, two tasks | ARC, design           | Told to ask, design   |
 | ------------------------------------------------------------ | --------------------- | ---------------------- | --------------------- | --------------------- |
 | Cost for a trial, in cents, if nothing had been in the cache | 152 (132 to 177)      | 53.3 (52 to 54)        | 130 (120 to 142)      | 40.3 (40 to 41)       |
@@ -431,16 +458,17 @@ call's cost is shared among its parts is worked out and not measured, and each s
 | Reports to the person                                        | 14.4% (an allocation) | 21.1% (an allocation)  | 9.4% (an allocation)  | 18.2% (an allocation) |
 | `arc` commands                                               | 11.5% (an allocation) | none                   | 10.7% (an allocation) | none                  |
 
-- **On small work, ARC costs about three times a plain agent that asks and stops.** That supports a lighter path for
-  small work, and not less design on large work.
+- **On small work, ARC costs more than a plain agent that asks and stops,** as the first row shows. That supports a
+  lighter path for small work, and not less design on large work.
 - **What a session start loads.** In this change's resuming trials the context held 22,772 (22,772 to 22,772) tokens at
   the first call, nearly all of it the coding tool's own. At the opening report it held 69,209 (67,133 to 73,351). Most
   of the difference is ARC's text and the unit's records.
 
 ### Long sessions
 
-8 stretches of long sessions of real work on ARC, together $1,051. Two are from one session. That leaves out 131,977
-tokens written to the cache, because the records don't say for how long and so they have no list price.
+8 stretches of long sessions of real work on ARC, together $1,051. Two are from one session. One used two models, and
+`long-session-models.csv` splits its tokens between them. The sum leaves out 131,977 tokens written to the cache,
+because the records don't say for how long and so they have no list price.
 
 | Part of the cost                               | Share                 |
 | ---------------------------------------------- | --------------------- |
@@ -543,10 +571,11 @@ count, and those who checked what else the reviews of the two plans had found.
 | `trials.csv`, `runs.csv`                                                                                       | each trial, and each run. The first trials say `yes` under `first_trials`. `counts_only` says why a run gives counts and no rate |
 | `known-faults.csv`                                                                                             | each fault in a plan's key, with the number of reviews that found it                                                             |
 | `review-reports.csv`                                                                                           | each review of the two new plans, with what it reported                                                                          |
-| `plan-review-shares.csv`                                                                                       | each version of each new plan's review, at one, two and three reviews, with the share of the key                                 |
-| `first-plan-claims.csv`                                                                                        | each finding outside the first plan's key, with its verdict                                                                      |
+| `plan-review-shares.csv`                                                                                       | each version of each plan's review, at one, two and three reviews, with the share of the key                                     |
+| `first-plan-claims.csv`                                                                                        | each finding that the scores of the first plan didn't count as a known fault, with its verdict                                   |
 | `review-extra-findings.csv`                                                                                    | each problem outside the key that the reviews of the two new plans raised, with its verdict                                      |
 | `review-extra-counts.csv`                                                                                      | each of those reviews, with how many of these problems it raised that hold and that don't                                        |
 | `short-session-calls.csv`                                                                                      | each model call of the short sessions                                                                                            |
 | `long-sessions.csv`                                                                                            | each stretch of a long session, by the part of the work                                                                          |
+| `long-session-models.csv`                                                                                      | each model of the one stretch that used two, with its tokens                                                                     |
 | `prices.toml`                                                                                                  | the list prices used                                                                                                             |

@@ -230,6 +230,18 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(len(self.turns), 3)
         self.assertEqual({row["run"] for row in self.records()}, {run_name})
 
+    def test_first_trial_stop_waits_for_its_score(self):
+        def limited(folder, spec, **kwargs):
+            kwargs["batch"]._stopped = runner.USAGE_LIMIT
+
+        self.start(first_trial=True, actions=batch.Actions(self.attempt, self.slip, limited))
+        self.assertIn("usage limit", batch.show("example").lower())
+        self.resume()
+        self.assertEqual((len(self.turns), len(self.scores)), (1, 1))
+        self.assertIn("first trial", batch.show("example").lower())
+        self.resume()
+        self.assertEqual((len(self.turns), len(self.scores)), (3, 3))
+
     def test_arc_first_even_if_listed_second(self):
         self.make("shelf", SETTINGS + ARC)
         self.save()

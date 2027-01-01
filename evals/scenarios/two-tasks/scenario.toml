@@ -39,6 +39,7 @@ source = [
   "packages/arc-framework/src/handlers/save.ts",
   "packages/arc-framework/src/handlers/status.ts",
   "packages/arc-framework/src/lib/work-unit/verbs/task-close.ts",
+  "packages/arc-framework/templates/user/WORKING-MEMORY.md",
 ]
 
 [versions.arc]

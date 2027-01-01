@@ -666,7 +666,7 @@ class _Batch:
             self.stop(str(error), hold=True)
         finally:
             threads.shutdown()
-        if self.data["first_trial"] and first and all(p.final().standing() != "owed" for p in first):
+        if self.data["first_trial"] and first and all(_finished(p.final()) for p in first):
             self.data["first_trial"] = False
             self.stop(_FIRST)
         for plan in self.plans:
@@ -915,7 +915,7 @@ def _current(key: str) -> scenario.Scenario | None:
 
 
 def counts_only(root: Path, data: dict, key: str) -> str:
-    """say why a run can only be counted, or nothing when it may give a rate"""
+    """say why a run's outcomes can only be counted, or nothing when they can decide something"""
     run = data["runs"][key]
     if run["status"] != "complete":
         return "the run was dropped" if run["status"] == "dropped" else "the run isn't complete"

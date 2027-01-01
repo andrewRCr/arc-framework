@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import prepare, workfolder
-from .refusal import Refusal
+from .refusal import Refusal, fetch
 
 _ENV = dict(PATH=os.environ.get("PATH", os.defpath), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
             GIT_NO_REPLACE_OBJECTS="1", GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0")
@@ -86,7 +86,7 @@ def blob(repo: Path, commit: str, path: str) -> bytes:
     try:
         return _git(repo, "cat-file", "blob", f"{commit}:{path}")
     except subprocess.CalledProcessError as error:
-        raise Refusal(f"Missing {path} at {commit}", f"git fetch --no-tags origin {commit}") from error
+        raise Refusal(f"Missing {path} at {commit}", fetch(commit)) from error
 
 
 def _commit(repo: Path, oid: str) -> None:
@@ -95,7 +95,7 @@ def _commit(repo: Path, oid: str) -> None:
             return
     except subprocess.CalledProcessError:
         pass
-    raise Refusal(f"Missing case commit {oid}", f"git fetch --no-tags origin {oid}")
+    raise Refusal(f"Missing case commit {oid}", fetch(oid))
 
 
 def _document(repo: Path, kind: str, doc: dict) -> bytes:
@@ -117,10 +117,9 @@ def _document(repo: Path, kind: str, doc: dict) -> bytes:
                 continue
             if hashlib.sha256(text).hexdigest() == doc["sha256"]:
                 return text
-    # a fetch into refs/arc would change the records that ARC itself works from, also by a clone's own fetch rules
+    # a fetch into refs/arc would change the records that ARC itself works from
     raise Refusal(f"Saved version of {path} for {uid} with SHA-256 {doc['sha256']} is unavailable",
-                  " || ".join(f"git fetch --no-tags --no-filter --refmap= origin refs/arc/{name}:refs/evals/{name}"
-                              for name in names))
+                  " || ".join(fetch(f"refs/arc/{name}:refs/evals/{name}", options=("--no-filter",)) for name in names))
 
 
 def prepared(case: Case) -> Path:
@@ -168,6 +167,6 @@ def prepared(case: Case) -> Path:
                     raise
     except (OSError, subprocess.SubprocessError) as error:
         detail = error.stderr.decode(errors="replace").strip() if getattr(error, "stderr", None) else error
-        repair = "git fetch --unshallow origin || git fetch --no-tags --no-filter origin " + " ".join(roots)
+        repair = " || ".join(fetch(*roots, options=(option,)) for option in ("--unshallow", "--no-filter"))
         raise Refusal(f"Cannot prepare {case.file.name} at {', '.join(roots)}: {detail}", repair) from error
     return project

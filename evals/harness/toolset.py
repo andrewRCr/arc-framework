@@ -69,6 +69,10 @@ def _inspect(folder: Path, lock: bytes, digest: str) -> Toolset:
             raise Refusal(f"Missing or non-executable file {path}", INSTALL)
     if not proxy.is_file():
         raise Refusal(f"Missing proxy {proxy}", INSTALL)
+    # an update of the system can put another Python behind the link, and that one doesn't look in this folder
+    found = python.resolve().name
+    if found.startswith("python3.") and found != site.parent.name:
+        raise Refusal(f"The tools are installed for {site.parent.name}, and {python} is {found} now", INSTALL)
     version_file = program.with_suffix(".version")
     version = version_file.read_text().split()
     if not version:

@@ -93,6 +93,13 @@ class HandoffComparisonTests(unittest.TestCase):
                 self.assertEqual(commands - set(listed), set())
                 self.assertEqual([path for path in listed if not (workfolder.REPOSITORY / path).exists()], [])
 
+    def test_source_holds_the_template_of_the_working_memory(self):
+        template = "packages/arc-framework/templates/user/WORKING-MEMORY.md"
+        folders = [path.parent for path in (workfolder.REPOSITORY / "evals/scenarios").glob("*/scenario.toml")]
+        specs = [spec for spec in map(scenario.load, folders) if any(v.arc for v in spec.versions.values())]
+        self.assertGreater(len(specs), 8)
+        self.assertEqual([spec.folder.name for spec in specs if template not in spec.source], [])
+
     def test_unequal_versions_are_refused(self):
         source = workfolder.REPOSITORY / "evals/scenarios" / PAIR / "scenario.toml"
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))

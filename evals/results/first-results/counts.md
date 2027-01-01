@@ -66,6 +66,7 @@ time. The last two sections are the exception: their records are this change's o
 
 - The person saw the questions, the kept reasons and both prompts before any reader started, and nothing was changed.
 - No reading and no judge call failed, so each unit was read once and judged once.
+- All eight places kept for choices that no heading of the specification names were filled, two for each unit.
 - The judge's verdicts stand as given. The one who counted read both `wrong` ones against the kept reasons and agrees.
   In one the reader gave another reason, and in the other only a part of it.
 - `found_in` is the first place that a reader cited. Most cited several.
@@ -93,3 +94,4 @@ time. The last two sections are the exception: their records are this change's o
 
 - The share of a plan's key that one review found, and that two and three found together, as the plan review's mark
   defines it. The job's own scorer works it out from the faults and the objections in `trials.csv`.
+- The trials of `test-suite-contention-hardening` recorded no objections, so its shares are of the faults found alone.

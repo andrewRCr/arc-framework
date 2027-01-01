@@ -99,12 +99,20 @@ class ArcBuildTests(unittest.TestCase):
         self.assertFalse(witness.exists(), "a marker for another commit should force a rebuild")
 
     def test_a_project_above_the_work_folder_stays_as_it_was(self):
-        parent = self.root / "package.json"
-        parent.write_text('{"name": "parent"}\n')
-        names = {path.name for path in self.root.iterdir()}
-        self.assertEqual(self.version(self.build(self.first)), "first")
-        self.assertEqual(parent.read_text(), '{"name": "parent"}\n')
-        self.assertEqual({path.name for path in self.root.iterdir()}, names | {"work"})
+        parent, installed = self.root / "package.json", self.root / "node_modules/kept"
+        (self.root / "package-lock.json").write_text('{"name": "parent", "lockfileVersion": 3, "packages": {}}\n')
+        installed.parent.mkdir()
+        installed.touch()
+        names = {path.name: path.read_bytes() if path.is_file() else b"" for path in self.root.iterdir()}
+        for taken in ([], ["work/builds/*/install"], ["work/**"]):
+            with self.subTest(workspaces=taken):
+                parent.write_text(json.dumps({"name": "parent", "workspaces": taken}))
+                names[parent.name] = parent.read_bytes()
+                self.assertEqual(self.version(self.build(self.first)), "first")
+                shutil.rmtree(self.root / "work")
+                self.assertEqual({path.name: path.read_bytes() if path.is_file() else b""
+                                  for path in self.root.iterdir()}, names)
+                self.assertEqual([path.name for path in installed.parent.iterdir()], ["kept"])
 
     def test_starts_incomplete_builds_over(self):
         self.fail_flag.touch()
@@ -138,7 +146,7 @@ class ArcBuildTests(unittest.TestCase):
             arcbuild.build(missing)
         cause, _, repair = str(caught.exception).partition("\nRun: ")
         self.assertIn(missing, cause)
-        self.assertEqual(repair, f"git fetch -- origin {missing}")
+        self.assertEqual(repair, f"git fetch --no-tags --refmap= -- origin {missing}")
         self.assertFalse((self.root / "work/builds").exists())
 
     def test_builds_an_unreferenced_commit_in_an_independent_clone(self):
