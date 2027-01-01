@@ -268,15 +268,14 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
   the merge given ahead needs the complete read as well, and whichever is built first builds it for both.
 
     - `[ ]` **2.6.a Read the whole overlap, and say when it is not whole**
-        - The read covers every other in-flight work item, at every tip this clone can see and in its uncommitted work,
-          on one observation, and loses no path. It answers clean, overlap or incomplete, and names what it could not
-          show. `arc errand check` goes through the same reader and keeps its output.
-        - It fetches only where its caller asks. A boundary does not, and the merge given ahead does.
-        - Build `test-first` (one behavior at a time):
-            - an overlap at a local tip, at a remote tip that is ahead and in uncommitted work, and each kind of path that
-              a read can lose
-            - a fetched branch that no record names, and parked work, do not count as unsettled, while a record that
-              could not be read leaves the read incomplete
+        - `readInFlightOverlap` (`lib/errand/store-overlap.ts`) reads every other work item in flight at each tip this
+          clone holds and in its checkouts, and answers clean, overlap, incomplete or unavailable with what it could not
+          show. Only an answer during which no ref, record or checkout moved counts as whole. `arc errand check` reads
+          paths through the same code and prints the same for the same findings, and now finds overlaps it missed.
+        - It fetches only where asked. A failed fetch is a field beside the answer, so a caller that fetches has to check
+          both. A caller whose store handle answers from one captured state also passes `live`.
+        - The check stays silent on two doubts that only the whole read reports: a remote copy that can't be read, and
+          hidden edits that can't be read.
 
     - `[ ]` **2.6.b Break out once for each overlap at a boundary**
         - Each boundary makes the read over the paths the change touches.
