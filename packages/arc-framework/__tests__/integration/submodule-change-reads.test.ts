@@ -39,7 +39,7 @@ const HIDING = [
 
 /** a repository whose base pins a submodule, on a branch that has not changed yet */
 async function repository({ entry, config }: (typeof HIDING)[number]) {
-  const cwd = await createTempRepoCore({ prefix: "arc-submodule-reads-" });
+  const cwd = await createTempRepoCore({ prefix: "arc-submodule-reads-", objectFormat: "sha1" });
   onTestFinished(() => removeGitBackedDir(cwd));
   const exec = makeGitExec(cwd);
   const git = async (...args: string[]) => (await exec("git", args)).stdout.trim();
@@ -136,16 +136,28 @@ describe.each(HIDING)("a submodule change hidden by $setting", hiding => {
     const publish = vi.fn();
     const ready = { locus: "publication-ready", headSha: base } as Parameters<typeof publishWithDesignCopy>[1];
     await pin("2");
-    expect(await publishWithDesignCopy({ cwd, exec, workUnit: "example" }, ready, copy, publish)).toMatchObject({
+    const stopped = await publishWithDesignCopy({ cwd, exec, workUnit: "example" }, ready, copy, publish);
+    expect(stopped).toMatchObject({
       status: "rejected", reason: `The index holds staged changes beyond the design copy: ${component}.` });
     expect(publish).not.toHaveBeenCalled();
     expect(await git("rev-parse", "HEAD")).toBe(base);
+    // a stash leaves a submodule staged, so the stop also names the command that clears it
+    expect(stopped).toMatchObject({ remedy: { text: expect.stringContaining("`git restore --staged -- <path>`") } });
+    await git("restore", "--staged", "--", component);
+    expect(await publishWithDesignCopy({ cwd, exec, workUnit: "example" }, ready, copy, publish))
+      .toMatchObject({ status: "commit-required" });
   }, caseLimitMs);
 
   it("counts as a delivery correction's own change", async () => {
     const { cwd, exec, pin, commit, base } = await repository(hiding);
     await pin("2");
-    expect(await readDeliveryAuthoredPaths(exec, cwd, base, await commit("move the submodule"))).toEqual([component]);
+    const moved = await commit("move the submodule");
+    expect(await readDeliveryAuthoredPaths(exec, cwd, base, moved)).toEqual([component]);
+    // a finding names the old path, so a correction that renames it lists both
+    await exec("git", ["update-index", "--force-remove", component]);
+    await exec("git", ["update-index", "--add", "--cacheinfo", `160000,${pinned("2")},vendor/renamed`]);
+    expect(await readDeliveryAuthoredPaths(exec, cwd, moved, await commit("rename the submodule")))
+      .toEqual([component, "vendor/renamed"]);
   }, caseLimitMs);
 
   it("stays hidden where checks are selected from uncommitted files", async () => {
