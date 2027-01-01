@@ -1176,6 +1176,24 @@
   writing `node_modules` to `.git/info/exclude` after `git init`.
 - _Captured during:_ `test-suite-contention-hardening`, reading the derived limits' whole-suite runs (Task 5.6), 2026-12-30.
 
+### `[ ]` **Send the repository's names as plain text in the GitHub review read**
+
+- _Created:_ `2027-01-01`
+- _Id:_ `c33654e7`
+
+- _Observation:_ The read of a pull request's reviews in `hosts/github/host-review.ts` passes `owner` and `name` to
+  `gh api graphql` with `-F`, which turns a value such as `2048`, `true` or `null` into a number, a boolean or an empty
+  value. A repository or owner named that way can't have its reviews read, and every retry fails the same way. The open
+  thread read and the branch rules read already send both with `--raw-field`. `main` has the same problem.
+- _Approach:_ Change the two arguments to `--raw-field`, leaving `number` as it is. The delivery tests pin the request as
+  sent, so change the matching line in `__tests__/helpers/stacked-delivery-github.ts` and the expectation in
+  `host-review.test.ts` too. Start it after `host-policy-evidence` lands, since that unit's tenth criterion has the
+  delivery tests pass unchanged.
+- _Files:_ `packages/arc-framework/src/scripts/review-gate/hosts/github/host-review.ts`,
+  `packages/arc-framework/__tests__/helpers/stacked-delivery-github.ts`,
+  `packages/arc-framework/__tests__/unit/scripts/review-gate/hosts/github/host-review.test.ts`
+- _Captured during:_ the second complete review of `host-policy-evidence`
+
 ## Work Unit
 
 ### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
