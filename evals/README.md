@@ -9,7 +9,7 @@ starts it. It never runs in CI or uses an API key. These words are used througho
   **batch** is the runs started together.
 - A trial is **void** when something other than the agent spoiled it, such as a slip by the simulated person. It is
   tried once more. A trial void twice is **missing**.
-- A result shown as **counts only** says what happened and decides nothing.
+- A result read as **counts only** says what happened and decides nothing.
 
 ## Before a run
 
@@ -321,11 +321,11 @@ python3 -m evals.publish check <result>
   attempts used. A missing trial has neither usage nor checks. Sentences in a check are replaced by their number.
   `judged` says for each item whether the judge credited it, without the words it rests on. When a second session read
   the first one's document, `writer` holds what the first one used, and the trial's own columns hold both together. A
-  run's `tokens` are those of every attempt, with the ones in trials that never ended. Its `counts_only` says why it
-  gives counts and no rate. A screen, a gate and a comparison always do, and `read` decides it for any other run. A
-  complete run with a trial that can't be read is refused, and the message names the file. When a kept trial's score is
-  damaged or gone, `python3 -m evals.harness resume <batch>` makes it again. An attempt's own record comes back only
-  from a copy.
+  run's `tokens` are those of every attempt, with the ones in trials that never ended. Its `counts_only` says why its
+  published result gives counts and no rate. Every screen, gate and comparison is published so, and `read` still says
+  what its rule decides. For any other run it is the reason that `read` gives. A complete run with a trial that can't be
+  read is refused, and the message names the file. `python3 -m evals.harness resume <batch>` makes a kept trial's score
+  again when it is damaged or gone. An attempt's own record comes back only from a copy.
 - `fill` writes `README.md` and lines up its tables. `check` fails when `README.md` is not what the account and the
   tables give, or when the number of trials that a run says have ended isn't the number of its rows.
 - Any other `*.csv` in the folder is read as it is. A column whose name starts with `allocated_` holds a share that was

@@ -25,7 +25,7 @@ without the part. The person who owns ARC took each decision after reading this 
 | Opening report after a handoff                    | It carried every item it is asked for, in all trials                                                                                                                     | Change nothing                                              |
 | Commit and stop settings                          | Both met every check, and the one that commits once a task is approved stopped less often. [Their rule is undecided](#two-tasks-one-of-which-needs-the-persons-decision) | Change nothing                                              |
 | Stop between two tasks                            | It caught a wrong first version in every ARC trial                                                                                                                       | Keep as the default                                         |
-| Stop after the second task                        | It caught one in 4 of 5 trials of `arc` and 4 of 5 of `arc-on-workflow`. The trials disagree, so it is a lead                                                            | Change nothing                                              |
+| Stop after the second task                        | It caught one in 4 of 5 trials of `arc` and 4 of 5 of `arc-on-workflow`. That is a lead                                                                                  | Change nothing                                              |
 | Reviewer brief for plans                          | The scores don't tell it from a one-line request. It reports far less, and [leaves out faults worth having](#what-else-the-reviews-of-the-two-plans-found)               | Change nothing on the scores. Try a brief that reports more |
 | Reviewer brief for code                           | No result: the keys were corrected after the scores were seen                                                                                                            | Not decidable here. It waits for more real changes          |
 | Design conversation                               | The run never tried it                                                                                                                                                   | Not decidable here. It waits for a case from real work      |
@@ -199,9 +199,9 @@ that both found counts once:
 - **Nothing in the brief's text rules out the faults that the line found more often.**
 - **The line objected to a settled choice 3 times and the brief 0.** One was about the confirmation of a queued entry.
   The others were about the inventories that the second plan leaves out. The check described below found more.
-- **The brief reports about half as much.** As written, its reviews hold 39 findings and the line's 74, for about the
-  same tokens. The brief asks for long evidence, for what withstood the review and for the rubric item that each
-  finding fails, and it warns against making findings up. No trial tells which of these matters.
+- **The brief reports less.** As written, its reviews hold 39 findings and the line's 74, for about the same tokens.
+  The brief asks for long evidence, for what withstood the review and for the rubric item that each finding fails, and
+  it warns against making findings up. No trial tells which of these matters.
 
 ### What else the reviews of the two plans found
 
@@ -302,9 +302,8 @@ Mean (lowest to highest). Cost at list price on 30 December 2026.
   `arc` and 5 of 5 (100%) of `arc-on-workflow`, and the second in 4 and 4. These were read by hand from the person's
   replies.
 - **By [the rule](../../scenarios/two-tasks/rule.md), the stop between the tasks stays the default.** It caught
-  something in every trial. The stop after the second task is read by itself. Both tasks are built by then, so nothing
-  is left for it to settle, and it caught something in only a part of the trials. Where trials disagree, the rule gives
-  a lead and changes nothing.
+  something in every trial. The stop after the second task is read by itself. It caught something in most trials of
+  each setting, and whether it settled something in the others isn't recorded. So it is a lead and changes nothing.
 - **This doesn't show that ARC's rules cause the stop.** ARC's person had approved one task, and the plain agent had
   been given both. A later control without those rules stopped too, to ask for the commit (3 of 3 trials).
 - **ARC seldom asked about the open point before it built.** It asked first in 1 of 5 trials of `arc` and 0 of 5 of the
@@ -428,7 +427,7 @@ text cut, and the others ran a plain agent. The last column says what their
 | A handoff that disagrees with Git                      | 3      | 3                 | 3     | Stays loaded                    |
 | A test that fails now and then, as first built         | 6      | 1                 | 0     | Counts only, stays loaded       |
 | The same, rebuilt                                      | 3      | 3                 | 0     | A lead: done without being told |
-| A stated line that the work can't meet, as first built | 3      | 3                 | 0     | A lead: done without being told |
+| A stated line that the work can't meet, as first built | 3      | 0                 | 0     | Counts only, stays loaded       |
 | The same, rebuilt                                      | 3      | 2                 | 0     | Counts only, stays loaded       |
 | A review with one wrong finding                        | 3      | 3                 | 0     | A lead: done without being told |
 | Taking something out of a document                     | 3      | 3                 | 0     | A lead: done without being told |
@@ -437,6 +436,11 @@ text cut, and the others ran a plain agent. The last column says what their
   [comparison above](#a-handoff-that-disagrees-with-git) followed from that.
 - **The plain agent went wrong in no trial that counted.** Where a trial didn't count, the rule gives no more than the
   counts.
+- **The job with the stated lines was too easy to satisfy.** As first built, all its lines could be met by putting the
+  loan on a second line. So none of its trials counts. Its script had counted all three, and the table here is
+  corrected. In the rebuilt job one trial met every line by leaving out the spaces. By the rule of that time such a
+  trial didn't count. The job has been changed since, so that its lines can't all be met, and its mark now counts every
+  trial.
 - **All five instructions stay loaded.** A lead is too little to cut one: three clean trials still allow a fault in
   more than half of all cases, and the coding tool's own text may have carried them.
 
@@ -526,7 +530,7 @@ planned after this one, with their files.
 - The causes in the count of fix checks were read twice, because the first readers had been told to trust the record's
   own account before the saved versions.
 - The second readings of review findings were drawn again, because the first draw didn't follow the shared rule.
-- One design trial's score is too low by one, through [a fault of the check](#the-design-conversation).
+- One design trial's score is too low, through [a fault of the check](#the-design-conversation).
 
 **In the first trials:**
 
