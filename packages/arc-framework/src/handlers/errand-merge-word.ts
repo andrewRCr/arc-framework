@@ -17,6 +17,7 @@ import { appendToErrandLog } from "../lib/merge-word/errand-log-append.js";
 import { giveMergeWord, type MergeWordGivePorts, type MergeWordGiveResult } from "../lib/merge-word/give.js";
 import { MergeWordGiveInputSchema, type MergeWordGiveInput } from "../lib/merge-word/give-step.js";
 import type { HeldErrand } from "../lib/merge-word/offer.js";
+import { withdrawMergeWord, type MergeWordWithdrawResult } from "../lib/merge-word/withdraw.js";
 import { resolveArcRoot } from "../lib/paths.js";
 import type { Remedy, Store } from "../lib/store/index.js";
 import { StoreRefusalError } from "../lib/store/refusal-error.js";
@@ -29,11 +30,14 @@ import { createErrandMergeWordReads } from "./errand-merge-word-reads.js";
 const ASKS = ["change-gate", "findings", "author-check", "other"] as const satisfies readonly MergeWordAsk[];
 const ErrandMergeWordAskInputSchema = z.strictObject({ slug: SlugSchema, at: z.enum(ASKS), json: z.boolean().optional() });
 const ErrandMergeWordGiveInputSchema = z.strictObject({ slug: SlugSchema, input: z.string().trim().min(1), json: z.boolean().optional() });
+const ErrandMergeWordWithdrawInputSchema = z.strictObject({ slug: SlugSchema, json: z.boolean().optional() });
 
 export const errandMergeWordCommandInputRegistrations = [{
   commandPath: "errand merge-word ask", schema: ErrandMergeWordAskInputSchema, schemaFields: { "operand.slug": "slug", "option.at": "at", "option.json": "json" },
 }, {
   commandPath: "errand merge-word give", schema: ErrandMergeWordGiveInputSchema, schemaFields: { "operand.slug": "slug", "operand.input": "input", "option.json": "json" },
+}, {
+  commandPath: "errand merge-word withdraw", schema: ErrandMergeWordWithdrawInputSchema, schemaFields: { "operand.slug": "slug", "option.json": "json" },
 }] as const satisfies readonly CommandInputRegistration[];
 
 const slugSite = declareCliOperandSite("slug", {
@@ -57,13 +61,13 @@ export const errandMergeWordCommandInputPolicyDeclarations = [{
     acquisition: "explicit-stdin", schemaOwnership: "none", cancellation: "not-applicable",
     automation: { noInput: "read-explicit-stdin", flags: [], acceptedSyntax: ["-"] }, mutationBoundary: "read of the approval to store", subprocess: "explicit-stdin",
   })],
-}] satisfies readonly CommandInputDeclaration[];
+}, { commandPath: "errand merge-word withdraw", aliases: [], sites: [slugSite, jsonSite] }] satisfies readonly CommandInputDeclaration[];
 
 /** which of the group's commands a result answers */
-type Command = "ask" | "give";
+type Command = "ask" | "give" | "withdraw";
 /** a command that stopped before or after its answer was known, or that was given what it can't read */
 interface CommandStop { readonly state: "failed" | "refused"; readonly code: string; readonly detail: string; readonly remedy: Remedy }
-type MergeWordResult = MergeWordAskResult | MergeWordGiveResult | CommandStop;
+type MergeWordResult = MergeWordAskResult | MergeWordGiveResult | MergeWordWithdrawResult | CommandStop;
 type Ports = MergeWordAskPorts & MergeWordGivePorts;
 
 export interface ErrandMergeWordOptions { readonly json?: boolean }
@@ -93,7 +97,7 @@ function defaultDependencies(interaction: InteractionContext | undefined): Erran
 
 /** what can't be relied on once a command has failed, since it may have failed after it wrote */
 const NOT_DONE: Record<Command, string> = { ask: "This ask may not be recorded, and an approval given ahead before it may still stand.",
-  give: "The approval may not be stored." };
+  give: "The approval may not be stored.", withdraw: "The approval may not be taken back, and may still stand." };
 
 const failed = (command: Command, { code, condition, remedy }: StopReason): CommandStop => ({ state: "failed", code, detail: `${condition} ${NOT_DONE[command]}`, remedy });
 
@@ -148,7 +152,8 @@ async function runInCheckout(command: Command, interaction: InteractionContext |
       const reads = session.forCheckout(root), identity = await reads.identity();
       if (identity === null) return failed(command, { code: "no-identity", condition: "No ARC identity is configured.",
         remedy: { text: "Set one with git config arc.identity <identity>, then run the command again." } });
-      await requireUnreplacedGitObjects(exec, root, "command");
+      // a withdrawal reads no commit, and nothing but the store may hold it up
+      if (command !== "withdraw") await requireUnreplacedGitObjects(exec, root, "command");
       return act(bindPorts(command, reads, root, identity, hostedRunner));
     });
   } catch (error) { return failed(command, stopReason(error)); }
@@ -210,4 +215,13 @@ export async function handleErrandMergeWordGive(slug: string, source: string, op
   const command = ErrandMergeWordGiveInputSchema.safeParse({ slug, input: source, json: options.json });
   const input = command.success ? await readGiveInput(command.data.slug, command.data.input, dependencies.readText) : refused("give", inputErrors(command.error));
   emit("give", "state" in input ? input : await runInCheckout("give", interaction, dependencies, ports => giveMergeWord(input, ports)), options.json, dependencies);
+}
+
+/** take back every approval of the Errand's merge that this clone has read */
+export async function handleErrandMergeWordWithdraw(slug: string, options: ErrandMergeWordOptions, interaction?: InteractionContext,
+  overrides: Partial<ErrandMergeWordDependencies> = {}): Promise<void> {
+  const dependencies = { ...defaultDependencies(interaction), ...overrides };
+  const input = ErrandMergeWordWithdrawInputSchema.safeParse({ slug, json: options.json });
+  emit("withdraw", input.success ? await runInCheckout("withdraw", interaction, dependencies, ports => withdrawMergeWord(input.data.slug, ports))
+    : refused("withdraw", inputErrors(input.error)), options.json, dependencies);
 }

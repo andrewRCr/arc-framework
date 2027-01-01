@@ -29,6 +29,9 @@ holds those entries and their one parser. This folder reads and writes the log f
   approval: a second run gives the first back at the same head, and writes nothing at a later one. It writes only
   against the log it checked, so of two runs that overlap one is refused. It stores nothing that would count for
   nothing, such as an approval whose list misses an ending.
+- `withdraw.ts` takes back every approval this clone has read, by adding an ending. It says where a merge was already
+  sent on an approval and may still land, and where another copy of the repository may hold the approval that was meant.
+  It reads the settings only for a log that holds nothing to end yet.
 - `offer-text.ts` is the text a person is shown with an offer. It speaks of the merge, and never of how the approval is
   kept.
 - `command-lines.ts` holds the commands' lines as a step or a repair prints them.

@@ -987,6 +987,17 @@ errandMergeWord
     },
   ));
 
+errandMergeWord
+  .command("withdraw <slug>")
+  .description("Take back every merge approval given ahead for an Errand, and say whether a merge already sent may still land")
+  .option("--json", RESULT_JSON_HELP)
+  .action(withInteractionContext(
+    { machineReadable: (opts) => opts.json === true },
+    async (context, slug: string, opts: ErrandMergeWordOptions) => {
+      await (await import("./handlers/errand-merge-word.js")).handleErrandMergeWordWithdraw(slug, opts, context);
+    },
+  ));
+
 errand
   .command("close <slug>")
   .description("Complete an Errand by slug or UID and release its checkout occupancy. With the ref store and partial "

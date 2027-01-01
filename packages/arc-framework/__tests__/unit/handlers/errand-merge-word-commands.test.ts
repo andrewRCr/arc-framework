@@ -1,7 +1,8 @@
 /** the boundary of the commands that write an Errand's log: what they refuse, how they exit, and how each answer reads */
 import { describe, expect, it } from "vitest";
-import { formatErrandMergeWordResult, handleErrandMergeWordAsk, handleErrandMergeWordGive, type ErrandMergeWordDependencies } from "../../../src/handlers/errand-merge-word.js";
+import { formatErrandMergeWordResult, handleErrandMergeWordAsk, handleErrandMergeWordGive, handleErrandMergeWordWithdraw, type ErrandMergeWordDependencies } from "../../../src/handlers/errand-merge-word.js";
 import type { MergeWordGiveResult } from "../../../src/lib/merge-word/give.js";
+import type { MergeWordWithdrawResult } from "../../../src/lib/merge-word/withdraw.js";
 import { spineRemedy } from "../../../src/scripts/integration/spine-refusal.js";
 import { askAboutErrand, type MergeWordAskResult } from "../../../src/lib/merge-word/ask.js";
 import { MERGE_ENTRIES } from "../../fixtures/merge-word-log.js";
@@ -90,5 +91,24 @@ describe("arc errand merge-word give", () => {
     const continuation = spineRemedy("It changed.", "Run the same step again", ["arc", "errand", "merge-word", "give", SLUG, "-", "--json"], input);
     expect(read({ state: "not-written", code: "log-changed", reason: "It changed.", continuation })).toEqual({ stream: "stdout", exitCode: 0,
       text: `not-written: It changed.\nRemedy: Run the same step again.\nRun: printf '%s\\n' '${JSON.stringify(input)}' | arc errand merge-word give ${SLUG} - --json` });
+  });
+});
+
+describe("arc errand merge-word withdraw", () => {
+  it("refuses a slug that is none before it looks for the project", async () => {
+    const { answer, exitCodes } = await run(over => handleErrandMergeWordWithdraw("Tidy Imports", { json: true }, undefined, over));
+    expect(answer).toMatchObject({ mode: "errand-merge-word-withdraw", state: "refused", detail: expect.stringMatching(/^slug: /u) });
+    expect(exitCodes).toEqual([64]);
+  });
+  it("fails where a read fails, and does not say that the approval is taken back", async () => {
+    const { answer, exitCodes } = await run(over => handleErrandMergeWordWithdraw(SLUG, { json: true }, undefined, over), { resolveRoot: () => "/nowhere" });
+    expect(answer).toMatchObject({ state: "failed", detail: "Git was called. The approval may not be taken back, and may still stand." });
+    expect(exitCodes).toEqual([1]);
+  });
+  it("reads each answer as what it says to the person", () => {
+    const read = (result: MergeWordWithdrawResult) => formatErrandMergeWordResult("withdraw", result, false);
+    expect(read({ state: "withdrawn", ending: "aaaaaaaa", mayStillLand: "no", heldElsewhere: false, detail: "It is taken back." })).toEqual({ stream: "stdout", exitCode: 0, text: "withdrawn: It is taken back." });
+    expect(read({ state: "nothing-to-withdraw", code: "step-off", detail: "There is nothing to take back." })).toEqual({ stream: "stdout", exitCode: 0, text: "nothing-to-withdraw: There is nothing to take back." });
+    expect(read({ state: "ending-not-stored", code: "lock-held", detail: "The approval is not taken back.", earlierApproval: "stands", remedy })).toMatchObject({ stream: "stderr", exitCode: 1 });
   });
 });

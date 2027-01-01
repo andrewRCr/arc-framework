@@ -2,7 +2,7 @@
 import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { handleErrandMergeWordAsk, handleErrandMergeWordGive } from "../../src/handlers/errand-merge-word.js";
+import { handleErrandMergeWordAsk, handleErrandMergeWordGive, handleErrandMergeWordWithdraw } from "../../src/handlers/errand-merge-word.js";
 import type { MergeWordGiveInput } from "../../src/lib/merge-word/give-step.js";
 import { readErrandLog } from "../../src/lib/merge-word/errand-log-read.js";
 import type { LoggedEntry } from "../../src/lib/store/kinds/autonomy-log/index.js";
@@ -87,6 +87,15 @@ describe("arc errand merge-word ask", () => {
   });
 });
 
+/** turn the step off on the base branch, as a merge there would, and take that copy into this clone */
+async function turnOff({ git, write, commit }: Checkout): Promise<void> {
+  await git("switch", "main");
+  await write(CONFIG, `${COMMON}merge.given_ahead: false\n`);
+  await commit();
+  await git("push", "origin", "main");
+  await git("switch", BRANCH);
+}
+
 describe("arc errand merge-word give", () => {
   /** an ask that offered the approval, and the input its step carries */
   async function offered(checkout: Checkout, at = "change-gate"): Promise<MergeWordGiveInput> {
@@ -155,12 +164,36 @@ describe("arc errand merge-word give", () => {
     expect((await give(checkout, { ...input, claim: { slug: SLUG, claimId: "cd".repeat(16), branch: BRANCH } })).answer).toMatchObject({ state: "not-written", code: "claim-not-held" });
     await ask(checkout, "other");
     expect((await give(checkout, input)).answer).toMatchObject({ state: "not-written", code: "unlisted-ending" });
-    await checkout.git("switch", "main");
-    await checkout.write(CONFIG, `${COMMON}merge.given_ahead: false\n`);
-    await checkout.commit();
-    await checkout.git("push", "origin", "main");
-    await checkout.git("switch", BRANCH);
+    await turnOff(checkout);
     expect((await give(checkout, input)).answer).toMatchObject({ state: "not-written", code: "step-off" });
     expect(await words(checkout)).toEqual([]);
+  });
+});
+
+describe("arc errand merge-word withdraw", () => {
+  const withdraw = (checkout: Checkout) => runMergeWord(checkout, over => handleErrandMergeWordWithdraw(SLUG, { json: true }, undefined, over));
+  it("ends the stored approval with the step on and since turned off, asks no host and fetches nothing", async () => {
+    for (const since of [async () => {}, turnOff]) {
+      const checkout = await errandCheckout(), clone = await cloneOf(checkout.cwd);
+      await checkout.seedLog(errandLog(["11111111", { ...MERGE_ENTRIES.ending, clone }], ["22222222", { ...MERGE_ENTRIES.word, clone, endings: ["11111111"] }]));
+      await since(checkout);
+      const { answer, exitCode, hostCalls, remoteCalls } = await withdraw(checkout);
+      expect([exitCode, hostCalls, remoteCalls]).toEqual([0, [], []]);
+      expect(answer).toMatchObject({ schemaVersion: 1, mode: "errand-merge-word-withdraw", state: "withdrawn", mayStillLand: "no", heldElsewhere: false });
+      expect((await held(checkout)).at(-1)).toEqual({ ...MERGE_ENTRIES.ending, clone, id: answer.ending });
+      expect(await checkout.heldLog()).toMatch(/### \*\*Merge approval taken back, /u);
+    }
+  });
+  it("writes nothing and says there is nothing to take back where the step is off and there is no log", async () => {
+    const checkout = await errandCheckout(`${COMMON}merge.given_ahead: false\n`), refs = await checkout.git("for-each-ref");
+    expect(await withdraw(checkout)).toMatchObject({ exitCode: 0, hostCalls: [], remoteCalls: [], answer: { state: "nothing-to-withdraw", code: "step-off" } });
+    expect(await checkout.git("for-each-ref")).toBe(refs);
+  });
+  it("is not held up by objects that Git replaces, since it reads no commit", async () => {
+    const checkout = await errandCheckout(), head = await checkout.git("rev-parse", "HEAD");
+    await checkout.write("src/new.ts", "1\n");
+    await checkout.commit();
+    await checkout.git("replace", head, "HEAD");
+    expect((await withdraw(checkout)).answer).toMatchObject({ state: "withdrawn", heldElsewhere: true });
   });
 });
