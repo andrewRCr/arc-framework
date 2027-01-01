@@ -21,7 +21,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A25
+## The amendments, A1 to A26
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -333,6 +333,26 @@ holds its build or its merge now, apart from the first step for D3.11.
   does not reach it, so the cost test has a case of its own for it. It was there before, and was missed because the
   archive reads were listed from what listings and refreshes do.
 
+### A26. Rules of a grant that had not reached some existing code
+
+The last full review found no wrong decision. It found places where a rule stated here met a command, a record or an
+ask that the spec or the list had not named.
+
+- **Only a start moves a grant.** A link shares the start's code, and built as written it would have given an open
+  Errand the entry's approval.
+- **A generation is never saved where a later call compares it.** The saved base conflict holds the whole merge
+  request, so a grant ended at that very stop would have left the continuation refused. Review's stored policy request
+  had the same fault (pass 1, F19), and the rule is now stated once.
+- **Every logged ask shows the level and the range.** Only the boundaries built them, and the next report starts after
+  the last answered ask, so commits shown at a findings ask might never have been shown as a range.
+- **A changed entry offered at a close is approved as a queued entry,** before its Errand opens. An approval of the
+  open Errand cannot exist yet, since the claim is drawn at the open. Starting it without a run withdraws the old
+  approval first, so no second question follows.
+- **Losing full protection suspends a grant,** as a lowered ceiling does.
+- **Cut: each entry type's schema reaches `main` before any build writes one.** The two trial Errands write entries
+  before this unit lands, so the rule and the trials could not both hold. A build that does not know an entry releases
+  nothing on that log, which is what the rule was for.
+
 ## What was cut from the first aim
 
 The aim is one durable autonomy level for each work item. These 35 things were in it, or followed from it, and are not
@@ -572,10 +592,19 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   to that command; and a claim about today's settings is cut to what the code shows. Two are left, since each takes a
   setting changed in the middle of a run: F2, a findings report that names a commit and push the new setting then holds,
   and F3, a push printed before that change.
-- **Pass 3 of 3** reads the spec and the list as they stand at A25, against `e3114431c6`. It is a complete pass and the
-  last under the limit. It waited for the overlap read's repairs, so that it reads the text that will be built. Until
-  its findings are settled the unit stays in `generate-tasks` and `arc finalize generate-tasks` waits, since that marks
-  the unit ready to activate. The list is approved once more after the pass.
+- **Pass 3 of 3:** 5 major and 6 minor, read at A25 against `e3114431c6`. 8 are fixed: F1, F3, F4 and F6 to F10 (A26;
+  F3 adds the ceiling to the list `arc config validate` reports from, and F9 splits one line of the list's criteria).
+  Each is a local correction. Of the major ones, F6, F7 and F10 were gaps in text that earlier looks had read, F1 came
+  from A20, and F4 from A22.
+- **Left from pass 3,** each for a contrived trigger with a small loss: F2, an automatic start that takes the second
+  entry when another session makes the first one ready inside that command; F5, a close that records a fork's request,
+  which needs the same commit merged from the fork alone; F11, a file name that starts or ends with a space, which the
+  first boundary still catches. F5 is the third full pass to raise forks. The case that matters is publication's, and
+  Task 3.3 has it.
+- **What follows.** One fix check of these edits is approved. If it finds nothing major, the review ends there without
+  a fourth full pass, and the list comes back for its approval. Until then the unit stays in `generate-tasks` and `arc
+  finalize generate-tasks` waits. What that leaves unread: a fourth pass would probably find a few more gaps of this
+  kind, where the plan meets existing code. The build works in that code, with its own tests and code review.
 - **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
   `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
   `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
@@ -592,4 +621,6 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
   `82cd7b4953304b82e16394bc670b07ba4b1b7a8353d14374e4f575d8b0190b6d.md` and report
   `120e48eec8b8c92d70a88458f105fac785e3713c143849357236a2dc342d77ab.md`; round 3's prompt
   `0db8ac22dfbac9deff31428b99f9146aafdd6cebc16c4241a805db37e696fce1.md` and report
-  `81ea2b9fcdb12176a9d382a92f48d86ef82ea7eac16382cbce665fda330ceaa4.md`.
+  `81ea2b9fcdb12176a9d382a92f48d86ef82ea7eac16382cbce665fda330ceaa4.md`; pass 3's prompt
+  `b63b3600ff0547def6a02ab87b11b6355ebceec99fbbbd1042704a32bf4f8ea3.md` and report
+  `ec962b63e0109920f61211e499624e123918620646767bbaf6cd7b951bd715c2.md`.
