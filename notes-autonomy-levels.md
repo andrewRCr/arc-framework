@@ -6,8 +6,9 @@ what was tried and failed, the risks accepted, and what the sibling units still 
 ## Conditions still in force
 
 - **The spec and the task list were checked against `review-orchestration-right-sizing`'s code,** which has landed
-  (`c8cdf18f03`), and on 2026-12-31 against everything `main` took after it, up to `e3114431c6` (A21, A22, A25). The
-  build waits only for the last full review and the person's approval of the list.
+  (`c8cdf18f03`), and on 2026-12-31 against everything `main` took after it, up to `e3114431c6` (A21, A22, A25). Only
+  Task 5.5 still waits, for `errand-merge-release`'s first step. Its `_Note:_` says what stays unbuilt if that step
+  never lands.
 - **Before the first build task, the Owner is asked once how the build runs,** in the session that will do it: whether
   everything up to verification goes under deferred review, with a commit for each task, and `main` merged in when a
   task needs it and it merges cleanly. The project manager's brief for this unit, § When you start building, holds the
@@ -21,7 +22,7 @@ what was tried and failed, the risks accepted, and what the sibling units still 
   Coordination). The sign for a lost wait cannot be counted today, since nothing records a `prepare` that answers for a
   look already pending.
 
-## The amendments, A1 to A28
+## The amendments, A1 to A29
 
 They fit the spec to `review-orchestration-right-sizing`'s code. Every decision was read against that code, which was
 not run. Every code name the spec cites still exists there, and the decisions no amendment names hold as written. What
@@ -373,6 +374,12 @@ next look found another. A28 leaves one place for each.
   command fail wherever the grant still stood: the session may add only what a result names, and that result can name
   nothing (`SpineRemedySchema`).
 
+### A29. A recovery stop that cannot be logged
+
+A28 lets the answer to such a stop count as it does today, while criterion 35 says that every ask of a run is logged.
+Verification would have been held to both. A criterion is never edited, so criterion 41 names the one exception and D2.5
+points to it.
+
 ## What was cut from the first aim
 
 The aim is one durable autonomy level for each work item. These 35 things were in it, or followed from it, and are not
@@ -442,6 +449,13 @@ others.
   the host cannot be read, and another stops it for the person when a result is uncertain. Four looks found a case where
   both applied, since each repair changed one and left the other. The run now halts until the host can be read, and
   stops only if the result is still uncertain then.
+- **A rule for each text that makes a commit or a push.** Every look found another such text, or another exception. D3.6
+  states one rule for all of a run's commits and pushes, and names the few outside it (A18).
+- **Starting a later span after the commit that was approved.** Nothing records which commit that was when the commit
+  fails and a handoff saves the work. A later span starts at the head the last answered stop recorded, so an approved
+  commit shows once more.
+- **Listing what does not end a merge given ahead.** Each look found a case the list left open, or one where it
+  disagreed with the conditions. D3.11 lists everything that ends it, and nothing else does.
 
 ## Options set aside
 
@@ -456,7 +470,7 @@ others.
 - **Moving the merge given with a queue's approval to `errand-review-release`,** which would have let no granted Errand
   merge without an ask until that unit lands. Ending it at any stop closed the same gaps and keeps it for a run that
   never stops.
-- **A third complete look at the amended spec.** See § Risks accepted.
+- **A third complete look at the amended spec, and a fourth at the task list.** See § Risks accepted.
 
 ## Risks accepted
 
@@ -484,6 +498,30 @@ The spec states four limits of its own (D2.11) and one for older builds. These a
 - **Faults the review did not find.** Both complete looks at the amended spec found serious ones, and no third was made.
   What the last check left was small, and no independent reader has read the two repairs made after it: D3.9's uncertain
   result, and the way on from a merge given ahead that was ruled out.
+
+The review of the task list left these. Each takes an unlikely case, and none loses saved work.
+
+- **A fork's change request, in two places Task 3.3 does not cover.** A second lookup, by commit, could find one after
+  the first had missed it. And a close could record the number of a fork's request that was merged from the very same
+  commit. Publication is the case that matters, and Task 3.3 checks it.
+- **Two sessions or two machines that act in the same moment.** A start without a run can pick up an approval the person
+  has just given on another machine. An approval withdrawn on one machine and given again on another can read as gone. So
+  can one dropped and then given again, which takes a second approval. An automatic start can take the second entry as
+  the first becomes ready. A promotion can miss a reversal that arrives while it runs, which the log still shows.
+- **A setting changed in the middle of a run.** A findings report can name a commit and a push that the new setting then
+  holds, which costs one more question. A push printed before the change can still go out, of the Errand's own branch.
+- **A mistyped or empty ceiling.** A mistyped one also stops the overlap check, as any mistyped setting does. An empty
+  one passes `arc config validate` while runs are refused, and the refusal names the setting.
+- **A note that no ask shows.** It takes a run moved without being left, and a note the first clone had not synced. The
+  note stays in the log.
+- **Extremes of size and shape.** About 500 log entries of the longest length keep an Errand from closing until its log
+  is shortened. A folder path thousands of characters long makes a close report an error after it has finished. A file
+  name with a space at its edge has its overlap raised at the first boundary and not at the launch. A clone that cannot
+  fetch the base and never has shows no range at that stop.
+- **Faults the list's review did not find.** Each of its three complete looks found serious ones, and the last found
+  five. A fourth would probably find a few more places where the plan meets code it does not name. The build works in
+  that code, with its own tests and review. No independent reader has read the last two repairs: Task 5.3's tests for a
+  queue that is reordered or edited just before a start, and criterion 41.
 
 ## What the sibling units still need
 
@@ -513,8 +551,8 @@ One fault is open in other work and is no prerequisite: a sync that pushes a reo
 A19, A20 and A23 hold what that unit's settled spec asks of this one. One thing stays open between them.
 
 - **A change to D2.5's wording goes to that unit's session.** Its spec builds on how a log entry states its type, and
-  on the form of a merge's `act` and `close` entries. If this unit's last full review changes either, its session is
-  told then.
+  on the form of a merge's `act` and `close` entries. This unit's review changed neither. If the build changes one, its
+  session is told then.
 
 Its spec settles the fields of `merge-word`, the names of its settings, the reader of the base branch's copy and the
 function that checks the conditions. Task 5.5 uses all four.
@@ -572,92 +610,3 @@ The spec's limits (D2.11) say what would close each. These units narrow one with
 - **The two units folded into it.** `errand-autonomous-advance` (`f1934491-a788-4243-ac1a-b479fd8fb27e`) and
   `lifecycle-advancement-provenance` (`586e784b-fefd-40b3-a3ec-b83f891187ed`) were abandoned after their text was
   placed. Each is readable under `refs/arc/history/work/<UID>`, in the commit before the abandon.
-
-## The task list's review, while it runs
-
-- **Pass 1 of 3:** 1 critical, 20 major and 6 minor. 26 are fixed. F4, a second lookup that also ignores forks, is left,
-  since the first search would have to miss a fork's request that the second then finds.
-- **Two causes behind most of them:** rules the spec states that the list left out (F1, F15 to F18, F21 to F25, F27),
-  and claims about the code that were wrong or thin (F2, F3, F7, F8, F10, F11, F13, F19, F20).
-- **Fix check, round 1:** 9 major and 5 minor, all fixed. Most came from repairs that restated what ARC already decides,
-  or that fixed one place and missed another. F7 became A16. F4 put D2.1's sentence back: a build without the new kinds
-  gives an Errand's grant and log no file.
-- **Fix check, round 2:** 3 major and 5 minor, all fixed. Three points had drawn a major finding in every look, so each
-  was settled by a rule already there: a run's first span starts where review starts the change, a recovery stop is
-  logged like any other ask, and a concern no ask showed goes in the text a close already relays. Going back to design
-  for them was offered and declined.
-- **Fix check, round 3:** 7 minor. Three are fixed: a claim about review's record, a sentence on the merge given ahead
-  after a recovery stop, and the close in `session-handoff`. One was held in project inbox `eaf24b5e`, which has
-  landed. Three are left, since each takes several unlikely conditions at once: a first span in a clone with no usable
-  base, an automatic start that meets a start by name of the same entry under the same slug, and a closing text whose
-  folder path fills it.
-- **Pass 2 of 3:** 3 major and 15 minor. 12 are fixed. The major ones were gaps in the first text: where a run's later
-  stretches start, a comparison with a reviewer's name that no record holds (A17), and a merge given ahead that the ask
-  itself would have ended. The commit and push of an approved fix go ahead on the answer that approved them, which takes
-  back what pass 1's F16 had made of them.
-- **Left from pass 2,** each for an unlikely trigger with a small loss: F1, two clones drawing one random entry ID; F4,
-  the second lookup again; F5, a late note that no ask shows after a move without leaving; F9, a mistyped ceiling that
-  also stops the overlap check, as any mistyped setting does; F11, a log of about 500 full-length entries; F12, an entry
-  dropped in one clone and approved again in another, which takes a second approval.
-- **Fix check, round 1 since pass 2:** 1 major and 8 minor. 8 are fixed. The major one was A17's cut, which two tasks
-  and a line of D3.5 still contradicted. Two rules had kept drawing findings, so each was cut back to one statement. A
-  later span starts at the head that the last answered stop recorded, and an approved commit shows once more. D3.6
-  states one rule for every commit and push of a run, in place of a rule for each text that makes one. F3 is left: a
-  reversal written by another session inside the seconds a promotion takes.
-- **Fix check, round 2 since pass 2:** 1 major and 5 minor, all fixed, and all in text that round 1 added. The major one
-  was a sentence that let a failed check both end a merge given ahead and leave it standing. The rule for commits and
-  pushes had drawn a finding for the fourth time, so the condition behind every exception went (A18).
-- **Fix check, round 3 since pass 2:** 5 minor. Three are fixed: D3.11 now lists everything that ends a merge given
-  ahead, in place of what does not, since that rule had drawn a finding in four looks; D3.6 leaves what `arc sync` sends
-  to that command; and a claim about today's settings is cut to what the code shows. Two are left, since each takes a
-  setting changed in the middle of a run: F2, a findings report that names a commit and push the new setting then holds,
-  and F3, a push printed before that change.
-- **Pass 3 of 3:** 5 major and 6 minor, read at A25 against `e3114431c6`. 8 are fixed: F1, F3, F4 and F6 to F10 (A26;
-  F3 adds the ceiling to the list `arc config validate` reports from, and F9 splits one line of the list's criteria).
-  Each is a local correction. Of the major ones, F6, F7 and F10 were gaps in text that earlier looks had read, F1 came
-  from A20, and F4 from A22.
-- **Left from pass 3,** each for a contrived trigger with a small loss: F2, an automatic start that takes the second
-  entry when another session makes the first one ready inside that command; F5, a close that records a fork's request,
-  which needs the same commit merged from the fork alone; F11, a file name that starts or ends with a space, which the
-  first boundary still catches. F5 is the third full pass to raise forks. The case that matters is publication's, and
-  Task 3.3 has it.
-- **Fix check, round 1 since pass 3:** 2 major and 5 minor. 4 are fixed (A27): F4, F5, F6 and F7. Both major ones were
-  repairs of pass 3 that fixed the named case and missed its neighbors. F7 was the third look to find a stale
-  generation, after pass 1's F19 and pass 3's F10. D2.4's rule already covered it, so the task now follows that rule
-  and the rule is unchanged.
-- **Left from that check:** F1, `errand-merge-release`'s rule that `main` reads an entry type before a build writes it,
-  which is about that unit's own commands; F2, a quoted empty ceiling, which passes validation while runs are refused
-  with the setting named; F3, a new approval that arrives from a second machine between the two commands of a start
-  without a run.
-- **Fix check, round 2 since pass 3:** 4 major and 1 minor, all fixed by three cuts (A28). F1, F2 and F5 came from
-  round 1's own repairs; F3 and F4 are older gaps that those left open. Each of the three causes had then been found in
-  at least three looks. Going back to design for them was offered and declined, since each cut leaves one place that
-  decides and no decision changes.
-- **What follows.** One more fix check, of these cuts alone, is approved. The review ends after it, without a fourth
-  full pass, unless it shows that a decision is wrong, and the list comes back for its approval. Until then the unit
-  stays in `generate-tasks` and `arc finalize generate-tasks` waits. What ending there leaves unread: a fourth pass
-  would probably find a few more gaps of this kind, where the plan meets existing code. The build works in that code,
-  with its own tests and code review.
-- **Kept files,** in this unit's scratch folder under `adversarial-review/`: pass 1's prompt
-  `f6d4a6480143fa9c1e98e055959f1c0c37c179e0f906446d7f8427abfc0a3602.md` and report
-  `7e7598055228021d2ecf3d82536fb50cf25bb5fbd06bafb10f4ddfea7359fc2f.md`; round 1's prompt
-  `cee78c3adad8303b6ff8c6c7d474a5e9592cff496bf52384aa30925be92dbbba.md` and report
-  `60ce409caf41882b4a593a04231e31e6479bbac06d64ceb4099c42716bad364c.md`; round 2's prompt
-  `da428863b526ea08bec406f8640ce27a8933598860d785772f044153f4176fee.md` and report
-  `f196ae7c28dbde5b7963a1425bde88b8cf2310df1053f9de6c852ada2684928c.md`; round 3's prompt
-  `6429460fe19b8393a68ca814b772dba85d08ce4c01d8a15e6881eb7823295505.md` and report
-  `99a1ba9a062e522365ddd9c7b2925eb1838698acbedf30ff996abb829676b244.md`; pass 2's prompt
-  `0abc590e75701921e16a723c08ac0bed9a561deeeb52152a99a559fdf11ecb12.md` and report
-  `3311d3eec41ce5f468da38396ceb69690f85a710b749a3bf68f59bbdd612a89c.md`; its round 1's prompt
-  `92cd234a97e3533f1cb14e2a9b00182ada3e9e463e2af7aba5335f380599e092.md` and report
-  `357d58127eb2558631d5c13cc5a71ef34ca412b926643ff92874a73d00c68752.md`; round 2's prompt
-  `82cd7b4953304b82e16394bc670b07ba4b1b7a8353d14374e4f575d8b0190b6d.md` and report
-  `120e48eec8b8c92d70a88458f105fac785e3713c143849357236a2dc342d77ab.md`; round 3's prompt
-  `0db8ac22dfbac9deff31428b99f9146aafdd6cebc16c4241a805db37e696fce1.md` and report
-  `81ea2b9fcdb12176a9d382a92f48d86ef82ea7eac16382cbce665fda330ceaa4.md`; pass 3's prompt
-  `b63b3600ff0547def6a02ab87b11b6355ebceec99fbbbd1042704a32bf4f8ea3.md` and report
-  `ec962b63e0109920f61211e499624e123918620646767bbaf6cd7b951bd715c2.md`; its round 1's prompt
-  `f28de05aa90f59663c0e9b66d7cf203a3e69ed4814aeb17a1e856171ce9e7943.md` and report
-  `812e4e4800a857b608202858f06ca3d6e3f047d2e29a9b4e6c8faa265cbe72ee.md`; round 2's prompt
-  `86604dd6297c64710b904302746a34386ca5c94e5f0a2a82d80693f1bb23bb3c.md` and report
-  `19c5dcf5f307bebf65794d300f05f29ef4405188cd96aeea6fe5a456106fe82e.md`.
