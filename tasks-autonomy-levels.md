@@ -116,7 +116,7 @@ answers for each state D2.3 names.
         - a log that holds only answers is no sign of a grant
         - a change to the grant and its entry land in one batch, and neither lands alone
 
-### `[ ]` **1.4 Store a grant for a queue entry in the giver's records — D2.1, D3.4**
+### `[x]` **1.4 Store a grant for a queue entry in the giver's records — D2.1, D3.4**
 
 - _Goal:_ A person's approval of an entry waits in that person's own records, with the entry's text as it was approved,
   and no one else's start can use it.
