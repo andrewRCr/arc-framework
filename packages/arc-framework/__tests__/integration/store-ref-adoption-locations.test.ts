@@ -158,3 +158,31 @@ it("adopts a new inbound list into an Errand through its exact ready checkout cl
   if (disk.kind !== "index") throw new Error("Missing Errand adoption index");
   expect(disk.index.entries[path]).toMatchObject({ kind: "record", reference, pending: false, refused: null });
 });
+
+it("adopts an owner's new inbound list into an Errand another checkout holds", async () => {
+  const { f, primary, folder, projected } = await createErrandAdoptionFixture({ own: false });
+  expect(folder).toBe(".arc/active/in-flight/errands/alpha");
+  const path = `${folder}/inbound-alpha.md`, content = `## Inbound\n\n${entry("12345678", "Concern", "Additional Errand input")}\n`;
+  await writeFile(join(f.root, path), content);
+  await startProjection({ store: f.store, checkout: f.root });
+  const reference = recordReferences["work-item/inbound"](primary.reference.owner);
+  expect(await f.store.read({ reference })).toMatchObject({ status: "ok", result: { reference, content } });
+  const disk = await readProjectionIndex(projected.location, true, { groups: "all" });
+  if (disk.kind !== "index") throw new Error("Missing Errand adoption index");
+  expect(disk.index.entries[path]).toMatchObject({ kind: "record", reference, pending: false, refused: null });
+});
+
+it("keeps another person's new inbound list out of an Errand they do not own", async () => {
+  const { f, primary, folder, projected } = await createErrandAdoptionFixture({ own: false, owner: "bob" });
+  const path = `${folder}/inbound-alpha.md`, content = `## Inbound\n\n${entry("12345678", "Concern", "Additional Errand input")}\n`;
+  await writeFile(join(f.root, path), content);
+  const before = success(await f.store.version());
+  await startProjection({ store: f.store, checkout: f.root });
+  const held = await readProjectionIndex(projected.location, true, { groups: "all" });
+  if (held.kind !== "index") throw new Error("Missing refused index");
+  expect(held.index.entries[path]).toMatchObject({ kind: "ownerless", refused: { reason: expect.stringContaining("bob") } });
+  expect(success(await f.store.version())).toBe(before);
+  expect(await readFile(join(f.root, path), "utf8")).toBe(content);
+  expect(await f.store.read({ reference: recordReferences["work-item/inbound"](primary.reference.owner) }))
+    .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+});

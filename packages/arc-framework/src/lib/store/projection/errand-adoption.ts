@@ -1,4 +1,4 @@
-/** Bind an unindexed Errand description to its exact role and lifecycle coordinates. */
+/** bind an unindexed Errand description or inbound list to its exact role and lifecycle coordinates */
 import { resolveArcPath, type ArcLayoutAddress } from "../../layout/index.js";
 import { ErrandReadPlacementSchema } from "../placement.js";
 import type { StoreRecord } from "../read.js";
@@ -8,23 +8,23 @@ import { readArchivedOwners } from "./archived-owners.js";
 import { completedErrandAddress } from "./errand-layout.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 
-type ErrandAddress = Extract<ArcLayoutAddress, { kind: "errand-description" }>;
+type ErrandAddress = Extract<ArcLayoutAddress, { kind: "errand-description" | "work-unit-inbound" }>;
 
-/** Completed Errands select by quarter and slug; active descriptions retain their projected location. */
+/** completed Errands select by quarter and slug; an active one's files retain their projected location */
 export async function resolveErrandAdoption(root: ProjectionSelectionContext, path: string, address: ErrandAddress): Promise<AdoptionReference> {
   if (address.placement.kind === "completed") {
     const listed = await readArchivedOwners(root.store, "work-item/record");
     if (listed.kind === "refused") return listed;
     const matching = listed.records.filter(record => matchesErrand(record, path, address));
     const only = matching.length === 1 ? matching[0] : undefined;
-    return only === undefined ? missingErrand(path) : bindDescription(only);
+    return only === undefined ? missingErrand(path) : bindFile(only, address);
   }
   const found = await root.store.lookup({ kind: "slug", slug: address.slug });
   if (found.status === "refused") return found.refusal.code === "not-found" ? missingErrand(path)
     : { kind: "refused", mark: markStoreRefusal(found.refusal) };
   const read = await root.store.read({ reference: found.result.reference });
   if (read.status === "refused") return { kind: "refused", mark: markStoreRefusal(read.refusal) };
-  return matchesErrand(read.result, path, address) ? bindDescription(read.result) : missingErrand(path);
+  return matchesErrand(read.result, path, address) ? bindFile(read.result, address) : missingErrand(path);
 }
 
 function matchesErrand(record: StoreRecord, path: string, address: ErrandAddress): boolean {
@@ -35,8 +35,9 @@ function matchesErrand(record: StoreRecord, path: string, address: ErrandAddress
   return canonical !== null && resolveArcPath(canonical) === path;
 }
 
-function bindDescription(record: StoreRecord): AdoptionReference {
-  return { kind: "reference", reference: { ...record.reference, kind: "work-item/description" } };
+function bindFile(record: StoreRecord, address: ErrandAddress): AdoptionReference {
+  const kind = address.kind === "work-unit-inbound" ? "work-item/inbound" : "work-item/description";
+  return { kind: "reference", reference: { ...record.reference, kind } };
 }
 
 function missingErrand(path: string): Extract<AdoptionReference, { kind: "refused" }> {

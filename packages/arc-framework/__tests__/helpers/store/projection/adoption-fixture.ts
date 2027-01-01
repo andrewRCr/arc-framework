@@ -45,14 +45,15 @@ export async function createAdoptionFixture(input: {
 }
 
 /** Project an active Errand through its exact ready claim and its description's real address. */
-export async function createErrandAdoptionFixture(input: { completed?: boolean; own?: boolean; unindexed?: boolean; legacyCompleted?: boolean } = {}) {
+export async function createErrandAdoptionFixture(input: { completed?: boolean; own?: boolean; unindexed?: boolean; legacyCompleted?: boolean;
+  owner?: string } = {}) {
   const registry = createKindRegistry(PRODUCTION_REGISTRATIONS), f = await createRefFixture(registry);
   f.identity("andrew");
   const claimId = "a".repeat(32), slug = SlugSchema.parse("alpha");
   const primary = await seed(f, recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: slug })),
     JSON.stringify(TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand", slug, claimId,
       createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z", intent: "A bounded correction", branch: "chore/alpha",
-      owner: "andrew", origin: "description", originEntry: null, state: "open", savedHead: null, changeRequest: null })),
+      owner: input.owner ?? "andrew", origin: "description", originEntry: null, state: "open", savedHead: null, changeRequest: null })),
     input.completed ? { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } : { kind: "active" });
   const description = await seed(f, recordReferences["work-item/description"](primary.reference.owner), "## Description\n\n");
   await configureEngineCheckout(f.root);

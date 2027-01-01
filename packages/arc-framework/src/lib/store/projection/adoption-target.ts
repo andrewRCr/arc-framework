@@ -31,10 +31,12 @@ export async function resolveLocatedAdoption(root: ProjectionSelectionContext, i
   if (target?.identity !== undefined) return bindReference(target, OwnerIdentitySchema.parse({ type: "person", name: target.identity }));
   if (target?.workItem === undefined) return misplaced(path);
   if (address === null || !("placement" in address)) return misplaced(path);
-  const own = address.placement.kind === "active" && address.placement.scope.kind === "project"
-    && address.placement.scope.location?.kind === "own";
-  if (own) return resolveCurrentReference(root, target);
-  if (address.kind === "errand-description") return resolveErrandAdoption(root, path, address);
+  const location = address.placement.kind === "active" && address.placement.scope.kind === "project"
+    ? address.placement.scope.location : undefined;
+  if (location?.kind === "own") return resolveCurrentReference(root, target);
+  if (address.kind === "errand-description" || (address.kind === "work-unit-inbound" && location?.item === "errand")) {
+    return resolveErrandAdoption(root, path, address);
+  }
   const container = ArcLayoutAddressSchema.parse({ kind: "work-unit-container", slug: target.workItem, placement: address.placement });
   if (container.kind !== "work-unit-container") return misplaced(path);
   const established = await resolveEstablishedContainer({ checkout: root.checkout, store: root.store,
