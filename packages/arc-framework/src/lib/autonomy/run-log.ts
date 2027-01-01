@@ -24,7 +24,6 @@ export interface RunLogInput {
 
 /** a run's log as it was read, which a write is made over */
 export interface OpenRunLog {
-  readonly outcome: "open";
   readonly errand: HeldErrand;
   readonly standing: ReadAutonomyStanding;
   /** what the log says, as far as this build can read it */
@@ -43,10 +42,18 @@ type MovedOn = "moved-on";
  * @returns what the attempt gave, or why nothing was written. a failure of Git or of a file is thrown
  */
 export async function withRunLog<Done>(input: RunLogInput, attempt: (open: OpenRunLog, input: RunLogInput) => Promise<Done | MovedOn>): Promise<Done | RunRefusal> {
+  return withRun<Done>(input, async (open, bound) => await refuseWrite(open, bound) ?? attempt(open, bound));
+}
+
+/**
+ * read the same and decide in the same way, for a caller that also answers where nobody may write. it asks `refuseWrite`
+ * before it writes
+ */
+export async function withRun<Done>(input: RunLogInput, attempt: (open: OpenRunLog, input: RunLogInput) => Promise<Done | MovedOn | RunRefusal>): Promise<Done | RunRefusal> {
   const bound: RunLogInput = { ...input, exec: (command, args, options) => input.exec(command, args, { ...options, cwd: input.checkoutRoot }) };
   for (const last of [false, true]) {
     const open = await openRunLog(bound);
-    if (open.outcome === "refused") return open;
+    if ("outcome" in open) return open;
     const done = await attempt(open, bound);
     if (done !== "moved-on") return done;
     if (last) return refuseChanged(open.errand);
@@ -54,15 +61,28 @@ export async function withRunLog<Done>(input: RunLogInput, attempt: (open: OpenR
   throw new Error("Each attempt either ends or is the last");
 }
 
-/** the one check of who may write: the clone that a standing grant names, or any clone once the run has ended */
 async function openRunLog(input: RunLogInput): Promise<OpenRunLog | RunRefusal> {
   const errand = await readErrandInHand(input);
   if (errand.status === "none") return errand.because === "other-owner" ? refuse(errand.because, errand.condition, "Only the Errand's owner writes to its run's log.") : refuseWithoutErrand(errand);
-  const { slug } = errand.record, read = await readAutonomyStanding({ ...input, owner: errand.owner });
+  const read = await readAutonomyStanding({ ...input, owner: errand.owner });
   if (read.status === "refused") return refuseForStore(read.refusal, errand);
-  const standing = read.result, { owed, run, records } = standing, facts = knownFacts(owed);
+  const standing = read.result;
+  return { errand, standing, facts: knownFacts(standing.owed), text: standing.records.log?.content ?? null };
+}
+
+/** whether an Errand has ever had a grant. an answer or an act in its log is no sign of one */
+export function everHadGrant({ facts, standing: { records } }: Pick<OpenRunLog, "facts" | "standing">): boolean {
   // a grant lands with its entry, so where the log shows none but a record stands, the entry is one this build can't read
-  if (!facts.showsGrant && records.grant.status === "none") return refuse("no-grant", `Errand ${slug} has never had a grant, so it keeps no log of a run, and nothing was written.`,
+  return facts.showsGrant || records.grant.status !== "none";
+}
+
+/**
+ * the one check of who may write: the clone that a standing grant names, or any clone once the run has ended
+ * @returns why this clone may not, or null where it may
+ */
+export async function refuseWrite(open: OpenRunLog, input: Pick<RunLogInput, "checkoutRoot" | "exec">): Promise<RunRefusal | null> {
+  const { errand, standing } = open, { run } = standing, { slug } = errand.record;
+  if (!everHadGrant(open)) return refuse("no-grant", `Errand ${slug} has never had a grant, so it keeps no log of a run, and nothing was written.`,
     "Go on at the stops it has. To ask for a run, use arc autonomy set merge-ready.", errand);
   // only the record says which clone runs it. an entry this build can't read keeps no note and no answer out
   const unreadable = standing.state === "unreadable" ? refuseUnreadable(standing, errand) : null;
@@ -71,7 +91,7 @@ async function openRunLog(input: RunLogInput): Promise<OpenRunLog | RunRefusal> 
     const { settings } = await readConfigSettings(input.checkoutRoot);
     return refuseElsewhere(errand, run.clone, { exec: input.exec, baseBranch: settings["branch.base"] });
   }
-  return { outcome: "open", errand, standing, facts, text: records.log?.content ?? null };
+  return null;
 }
 
 /**
@@ -96,7 +116,7 @@ export function refuseTooLong(condition: string, texts: Texts, errand: HeldErran
  * @param action - what the caller is doing, for the record's history
  */
 export async function writeRunLog({ store }: RunLogInput, { errand, standing: { records } }: OpenRunLog, { log, grant = null }: { readonly log: string; readonly grant?: AutonomyGrant | null },
-  action: "note" | "answer"): Promise<"written" | MovedOn | RunRefusal> {
+  action: "note" | "answer" | "boundary"): Promise<"written" | MovedOn | RunRefusal> {
   const written = await replaceAutonomyGrant(store, errand.owner, { grant, log, standing: records }, { verb: `autonomy-${action}`, lifecycleAction: action });
   return written.status === "refused" ? refuseForStore(written.refusal, errand) : written.status;
 }

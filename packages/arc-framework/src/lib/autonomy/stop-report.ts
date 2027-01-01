@@ -226,7 +226,7 @@ function renderList(title: string, items: readonly string[]): Part {
 }
 
 /** enough of a commit's ID to find it by */
-function shorten(commit: string): string { return commit.slice(0, 12); }
+export function shorten(commit: string): string { return commit.slice(0, 12); }
 
 /** show a character that prints as nothing, or changes how the rest prints, by its number */
 function showHidden(value: string): string {
@@ -243,7 +243,7 @@ function asSentence(value: string): string {
 }
 
 /** set a name or a commit's subject apart as a code span, which no backtick of its own can end */
-function asCode(value: string): string {
+export function asCode(value: string): string {
   const text = showHidden(value), fence = "`".repeat(longestBackticks(text) + 1), pad = /^[` ]|[` ]$/u.test(text) ? " " : "";
   return `${fence}${pad}${text}${pad}${fence}`;
 }

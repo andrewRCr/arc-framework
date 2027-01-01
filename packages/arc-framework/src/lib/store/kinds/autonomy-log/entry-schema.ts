@@ -56,8 +56,8 @@ const act = <Kind extends string, Target extends z.ZodType>(kind: Kind, target: 
   ({ type: z.literal("act"), kind: z.literal(kind), namedBy: text, target });
 const generation = EntryIdSchema;
 const ActSchema = z.union([
-  // the commit is not made yet, so the one it goes on top of names it
-  z.strictObject({ ...act("commit", z.strictObject({ parent: LocusGitOidSchema })), generation }),
+  // the commit is not made yet, so the one it goes on top of names it. a provisional decision's own commit names that decision too
+  z.strictObject({ ...act("commit", z.strictObject({ parent: LocusGitOidSchema })), generation, decision: EntryIdSchema.optional() }),
   // the change request can have no number yet, and a later call that finds it open has to name the same target
   z.strictObject({ ...act("publish", z.strictObject({ repository, base: baseBranch, head: LocusGitOidSchema })), generation }),
   z.strictObject({ ...act("review", z.strictObject({ launch: z.uuid() })), generation }),

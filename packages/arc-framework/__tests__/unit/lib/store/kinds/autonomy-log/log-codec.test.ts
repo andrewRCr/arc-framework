@@ -18,7 +18,7 @@ function objectsIn(value: Json, path: readonly string[] = []): { path: readonly 
   return [{ path, at: value }, ...Object.entries(value).flatMap(([member, held]) => objectsIn(held, [...path, member]))];
 }
 /** the members an entry may go without, by the path to each */
-const MAY_LACK: Record<string, readonly string[]> = { reversalMade: ["reverses"], overlap: ["overlap", "recommendation"], approve: ["completePass"], mergeByGrant: ["evidence"] };
+const MAY_LACK: Record<string, readonly string[]> = { reversalMade: ["reverses"], overlap: ["overlap", "recommendation"], approve: ["completePass"], mergeByGrant: ["evidence"], decisionCommit: ["decision"] };
 const FORMS = Object.entries(ENTRIES) as [keyof typeof ENTRIES, AutonomyEntry][];
 
 describe("an entry of an autonomy log", () => {
@@ -80,7 +80,7 @@ describe("an entry this build does not know", () => {
     gate: { head: "main" }, overlap: { overlap: { workItem: "Sort Exports", path: "src/order.ts" } }, goOn: { surprise: "" }, end: { grant: "the grant" },
     review: { target: { launch: "the last one" } }, baseMerge: { movement: "none" }, mergeAsk: { request: { ...ENTRIES.mergeAsk.request, method: "fast-forward" } },
     mergeAnswered: { target: { ...ENTRIES.mergeAnswered.target, pullRequest: 0 } }, publish: { target: { ...ENTRIES.publish.target, repository: "project" } },
-    mergeByWord: { evidence: { ...ENTRIES.mergeByWord.evidence, paths: -1 } }, moved: { clone: "the laptop" }, closeUnchanged: { proof: "clean" },
+    mergeByWord: { evidence: { ...ENTRIES.mergeByWord.evidence, paths: -1 } }, decisionCommit: { decision: "the order of groups" }, moved: { clone: "the laptop" }, closeUnchanged: { proof: "clean" },
   } satisfies Partial<Record<keyof typeof ENTRIES, object>>))("is one with a value its member never takes, in the form of: %s", (name, value) => {
     expect(parseAutonomyLog(storing({ ...ENTRIES[name as keyof typeof ENTRIES], ...value }))).toEqual(notKnown);
   });

@@ -36,8 +36,7 @@ export async function readRunSummary({ store, checkoutRoot, exec, identity }: Ru
     if (read.status === "refused") return composeRunSummary({ unread: read.refusal });
     // most Errands have no run, and pay nothing more for that
     if (!showsRun(read.result)) return null;
-    const here: GitExec = (command, args, options) => exec(command, args, { ...options, cwd: checkoutRoot });
-    return composeRunSummary({ standing: read.result, settings: await readLevelFacts({ checkoutRoot, exec: here }, read.result.state) });
+    return composeRunSummary({ standing: read.result, settings: await readLevelFacts({ checkoutRoot, exec }, read.result.state) });
   } catch (error) {
     return composeRunSummary({ unread: { condition: caughtErrorMessage(error), remedy: { text: "Put that right, then run the same command again." } } });
   }

@@ -4,6 +4,7 @@ export const PRODUCTION_SCHEMA_IDS = [
   "active-session-init",
   "approved-disposition-record",
   "approved-disposition-set",
+  "autonomy-boundary-request",
   "autonomy-break-out-request",
   "autonomy-note-request",
   "base-branch-sync",

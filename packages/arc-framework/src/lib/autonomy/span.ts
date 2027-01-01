@@ -147,8 +147,8 @@ async function readCommits(exec: GitExec, input: AutonomySpanInput, from: string
   return { commits: list(kept), merged: { base, baseCommits: found.length - kept.length } };
 }
 
-/** read what a commit made now could hold. the two lists go by Git's own account, past a person's settings for it */
-async function readUncommitted(exec: GitExec): Promise<AutonomySpan["uncommitted"]> {
+/** read what a commit made now could hold, in the checkout that Git is bound to. the two lists go by Git's own account, past a person's settings for it */
+export async function readUncommitted(exec: GitExec): Promise<AutonomySpan["uncommitted"]> {
   const { stdout } = await exec("git", ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], { preserveOutput: true });
   const entries = stdout.split("\0").filter(entry => entry !== ""), pathsOf = (isNew: boolean): string[] =>
     entries.filter(entry => entry.startsWith("??") === isNew).map(entry => entry.slice(3));

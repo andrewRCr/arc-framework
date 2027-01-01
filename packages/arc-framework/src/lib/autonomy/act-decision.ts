@@ -3,6 +3,7 @@ import { GRANT_ACTS, type AutonomyGrant, type StoredAutonomyGrant } from "../sto
 import { parseAutonomyLog, type AutonomyAnswer, type AutonomyEntry, type AutonomyStop, type LoggedEntry } from "../store/kinds/autonomy-log/index.js";
 import type { Remedy, StoreRefusal } from "../store/refusal.js";
 import { unreadRecordRemedy } from "../store/unread-record-remedy.js";
+import { approvesCommit, type LineCommit } from "./commit-approval.js";
 import { decideAutonomyRelease, type LevelRuleFacts, type RELEASE_COMMANDS_ALWAYS_ON, type SettingHold } from "./level-rule.js";
 import type { AutonomyLogFacts } from "./log-reading.js";
 import { BRING_THE_RUN_HERE } from "./run-refusal.js";
@@ -46,6 +47,8 @@ export interface ActRefusal {
   readonly remedy: Remedy;
   /** the command of the boundary to ask, which gives the person's question or the generation */
   readonly boundary: readonly string[];
+  /** set where the grant or the log changed after the act was checked, so that it can be decided again from what they say now */
+  readonly changed?: true;
 }
 
 /** what an act is settled from, all of it read at once */
@@ -144,10 +147,11 @@ function refuseUnusable(act: AutonomyAct, standing: Exclude<AutonomyStanding, { 
  * refuse an act that the grant does not hand over, or that its level or a setting holds. a person's approval of the act's
  * own stop lets it past a setting of theirs, and past nothing else
  * @param settings - the ceiling and the two settings, as read for this act
+ * @param line - for a commit, the commits behind it that an approval given on an earlier head could reach over
  * @returns the refusal, or null where the act is released
  */
 export function refuseByGrant({ act }: ActRequest, { grant, approval }: Extract<SettledAct, { outcome: "under-grant" }>, log: string | null,
-  settings: Omit<LevelRuleFacts, "level">, alwaysOn: typeof RELEASE_COMMANDS_ALWAYS_ON): ActRefusal | null {
+  settings: Omit<LevelRuleFacts, "level">, alwaysOn: typeof RELEASE_COMMANDS_ALWAYS_ON, line: readonly LineCommit[] = []): ActRefusal | null {
   // a commit and a base merge are part of every run, so no grant lists them
   const listed = GRANT_ACTS.find(kind => kind === act.kind);
   if (listed !== undefined && !grant.acts.includes(listed)) return refuseAct(act, "act-not-listed", `The grant hands over ${grant.acts.join(" and ")}, and not ${listed}.`,
@@ -156,17 +160,19 @@ export function refuseByGrant({ act }: ActRequest, { grant, approval }: Extract<
   if (decision.state === "released") return null;
   if (decision.state === "never") return refuseAct(act, "never-released", `No level releases a ${act.kind}.`, { text: "Ask the boundary, which asks the person for it." });
   if (decision.by === "level") return refuseAct(act, "held", `The level ${decision.level} holds this ${act.kind}.`, { text: "Ask the boundary, which asks the person for it." });
-  const approved = decision.setting !== "autonomy.ceiling" && (approval !== null || isApproved(log, act));
+  const approved = decision.setting !== "autonomy.ceiling" && (approval !== null || isApproved(log, act, line));
   return approved ? null : refuseAct(act, "held", `${describeHold(decision)}, which holds this ${act.kind}.`,
     { text: "Ask the boundary, which asks the person for it. Once its stop is answered with approve, retry." });
 }
 
-function isApproved(log: string | null, act: AutonomyAct): boolean {
+function isApproved(log: string | null, act: AutonomyAct, line: readonly LineCommit[]): boolean {
+  if (act.kind === "commit") return approvesCommit(log, act.target.parent, line);
   const approved = new Set(parseAutonomyLog(log).entries.flatMap(entry => entry.type === "answer" && entry.choice === "approve" ? [entry.to] : []));
   return findOwnStops(log, act).some(({ id }) => approved.has(id));
 }
 
-function describeHold(hold: SettingHold): string {
+/** say what a setting holds an act by, as a clause with no period */
+export function describeHold(hold: SettingHold): string {
   if (hold.cause === "chosen") return `${hold.setting} is ${hold.value}`;
   return hold.cause === "unset" ? `${hold.setting} is not set` : hold.reason;
 }

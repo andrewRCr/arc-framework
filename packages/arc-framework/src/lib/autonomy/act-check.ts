@@ -1,16 +1,15 @@
 /** the one step every acting command takes: check an act against the grant and the log, then log it over the two as they were checked */
-import { readAutonomyCeiling } from "../config/autonomy-ceiling.js";
-import { readCommitInterlockChoice, readPushInterlockChoice } from "../config/resolved-settings.js";
-import type { GitExec } from "../git/exec.js";
 import type { Store } from "../store/contract.js";
 import type { CallerProvenance } from "../store/links.js";
 import { replaceAutonomyGrant, type StandingGrantRecords } from "../store/kinds/autonomy/index.js";
 import { addAutonomyEntry, type AutonomyEntry } from "../store/kinds/autonomy-log/index.js";
 import type { StoreRefusal } from "../store/refusal.js";
 import { refuseAct, refuseByGrant, settleAct, type ActRefusal, type ActRequest, type AutonomyAct, type CommitApproval, type LoggedAct, type ReviewAct,
-  type ReviewLaunchId } from "./act-decision.js";
+  type ReviewLaunchId, type SettledAct } from "./act-decision.js";
+import { readCommitLine } from "./commit-approval.js";
+import { readLevelFacts } from "./level-facts.js";
 import { RELEASE_COMMANDS_ALWAYS_ON, type LevelRuleFacts } from "./level-rule.js";
-import { readAutonomyStanding, type AutonomyStandingInput } from "./read-standing.js";
+import { readAutonomyStanding, type AutonomyStandingInput, type ReadAutonomyStanding } from "./read-standing.js";
 
 const checkedAct: unique symbol = Symbol("CheckedAct");
 
@@ -57,19 +56,29 @@ export interface ActEntryTarget {
 export async function checkAutonomyAct<Act extends AutonomyAct>(input: AutonomyStandingInput, request: ActRequest<Act>, alwaysOn = RELEASE_COMMANDS_ALWAYS_ON):
 Promise<ActAdmission<Act> | ActRefusal> {
   const read = await readAutonomyStanding(input);
-  if (read.status === "refused") return refuseForStore(request, read.refusal);
-  const standing = read.result, { records } = standing, log = records.log?.content ?? null;
+  return read.status === "refused" ? refuseForStore(request, read.refusal) : checkReadAct(input, request, { standing: read.result }, alwaysOn);
+}
+
+/**
+ * check an act by a standing that its caller has read, for a caller that answers from the same read. the admission is
+ * bound to that read's records, so a change since then still keeps its entry out
+ * @param read.settings - the ceiling and the two settings, where the caller has read them too
+ */
+export async function checkReadAct<Act extends AutonomyAct>(input: AutonomyStandingInput, request: ActRequest<Act>,
+  { standing, settings }: { readonly standing: ReadAutonomyStanding; readonly settings?: Omit<LevelRuleFacts, "level"> }, alwaysOn = RELEASE_COMMANDS_ALWAYS_ON): Promise<ActAdmission<Act> | ActRefusal> {
+  const { records } = standing, log = records.log?.content ?? null;
   const settled = settleAct(request, { standing, grant: records.grant, log }, alwaysOn);
   if (settled.outcome === "refused") return settled;
-  const refusal = settled.outcome === "under-grant" ? refuseByGrant(request, settled, log, await readSettings(input), alwaysOn) : null;
+  const refusal = settled.outcome === "under-grant" ? await refuseUnderGrant(input, request, settled, { log, settings: settings ?? await readLevelFacts(input, standing.state), alwaysOn }) : null;
   return refusal ?? { outcome: "admitted", released: settled.outcome === "under-grant" ? { by: "grant", generation: settled.generation } : { by: "person" },
     [checkedAct]: { input, request, alwaysOn, records, log, approval: settled.approval } };
 }
 
-async function readSettings({ checkoutRoot, exec }: AutonomyStandingInput): Promise<Omit<LevelRuleFacts, "level">> {
-  const here: GitExec = (command, args, options) => exec(command, args, { ...options, cwd: checkoutRoot });
-  const [ceiling, commitInterlock, pushInterlock] = await Promise.all([readAutonomyCeiling(checkoutRoot), readCommitInterlockChoice(here), readPushInterlockChoice(here)]);
-  return { ceiling, commitInterlock, pushInterlock };
+/** ask the rule, and where it holds a commit, ask again with the commits that an approval given on an earlier head could reach over */
+async function refuseUnderGrant(input: AutonomyStandingInput, request: ActRequest, settled: Extract<SettledAct, { outcome: "under-grant" }>,
+  { log, settings, alwaysOn }: { readonly log: string | null; readonly settings: Omit<LevelRuleFacts, "level">; readonly alwaysOn: typeof RELEASE_COMMANDS_ALWAYS_ON }): Promise<ActRefusal | null> {
+  const { act } = request, refusal = refuseByGrant(request, settled, log, settings, alwaysOn);
+  return refusal?.reason === "held" && act.kind === "commit" ? refuseByGrant(request, settled, log, settings, alwaysOn, await readCommitLine(input, log, act.target.parent)) : refusal;
 }
 
 /**
@@ -98,8 +107,8 @@ export async function enterAutonomyAct(entering: ActToEnter, { store, provenance
   if (written.status === "written") return { outcome: "entered", ...entered };
   if (written.status === "refused") return refuseForStore(request, written.refusal);
   const again = await checkAutonomyAct<AutonomyAct>({ ...input, store }, request, alwaysOn);
-  return again.outcome === "refused" ? again : refuseAct(act, "records-changed", "The grant or its log changed between the check of this act and its entry, so no entry was written.",
-    { text: "Run the same command again, which checks the act against them as they are now." });
+  return { ...again.outcome === "refused" ? again : refuseAct(act, "records-changed", "The grant or its log changed between the check of this act and its entry, so no entry was written.",
+    { text: "Run the same command again, which checks the act against them as they are now." }), changed: true };
 }
 
 /** the act as the log holds it. its kind is always the one that was checked */

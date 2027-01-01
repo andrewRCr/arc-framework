@@ -390,6 +390,18 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc autonomy show tidy-imports", "Show that of a work item by its slug or UID, a finished one too"],
     ],
   },
+  "autonomy boundary": {
+    summary: COMMAND_SUMMARIES["autonomy boundary"],
+    purpose: "Learn whether the run may commit, publish or merge now. It answers continue with the command to run, or stop or break-out with the text a person has to answer.",
+    examples: [
+      ["arc autonomy boundary commit", "Ask before a commit, with nothing to hand over"],
+      ["arc autonomy boundary commit checks.json", "Ask with the checks' results and the changed behavior for the person to see"],
+      ["arc autonomy boundary publish - < request.json", "Ask before a publication, with review's act-ready result"],
+      ["arc autonomy boundary merge --schema", "Print the form of the request"],
+    ],
+    notes: [["Input and output:", "Give the request as a JSON file, as - for stdin, or not at all. --schema prints its form. It holds only what ARC can't read for itself: checks, changed and result. publish and merge each take the whole act-ready result that arc review resolve gave for that act. "
+      + "Relay the text for the person whole and unchanged, and record their answer with arc autonomy answer. --json keeps that text apart from what you do next. A stop is an answer too, so it exits with 0."]],
+  },
   "errand next": {
     summary: COMMAND_SUMMARIES["errand next"],
     examples: [["arc errand next --json", "Inspect the next eligible queued entry"]],

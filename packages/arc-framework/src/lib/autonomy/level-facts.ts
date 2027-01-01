@@ -6,10 +6,11 @@ import type { LevelRuleFacts } from "./level-rule.js";
 import type { GrantState } from "./standing.js";
 
 /**
- * read the ceiling and the two settings beside the level that the grant gives
+ * read the ceiling and the two settings beside the level that the grant gives. each setting is the one this checkout has
  * @param state - what has become of the grant. one that stands gives its level, also while it can't be used
  */
 export async function readLevelFacts({ checkoutRoot, exec }: { checkoutRoot: string; exec: GitExec }, state: GrantState["state"]): Promise<LevelRuleFacts> {
-  const [ceiling, commitInterlock, pushInterlock] = await Promise.all([readAutonomyCeiling(checkoutRoot), readCommitInterlockChoice(exec), readPushInterlockChoice(exec)]);
+  const here: GitExec = (command, args, options) => exec(command, args, { ...options, cwd: checkoutRoot });
+  const [ceiling, commitInterlock, pushInterlock] = await Promise.all([readAutonomyCeiling(checkoutRoot), readCommitInterlockChoice(here), readPushInterlockChoice(here)]);
   return { level: state === "none" ? "task" : "merge-ready", ceiling, commitInterlock, pushInterlock };
 }

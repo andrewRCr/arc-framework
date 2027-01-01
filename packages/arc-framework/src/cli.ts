@@ -35,6 +35,7 @@ import type { JoinOptions } from "./handlers/join.js";
 import type { StartOptions } from "./handlers/start.js";
 import type { AutonomySetOptions } from "./handlers/autonomy.js";
 import type { AutonomyAnswerOptions, AutonomyNoteOptions, AutonomyShowOptions } from "./handlers/autonomy-log.js";
+import type { AutonomyBoundaryOptions } from "./handlers/autonomy-boundary.js";
 import type {
   ErrandCheckOptions,
   ErrandNextOptions,
@@ -1060,6 +1061,18 @@ autonomy
     { machineReadable: (opts) => opts.json === true },
     async (context, workItem: string | undefined, opts: AutonomyShowOptions) => {
       await (await import("./handlers/autonomy-log.js")).handleAutonomyShow(workItem, opts, context);
+    },
+  ));
+
+autonomy
+  .command("boundary <boundary> [input]")
+  .description("Ask whether this checkout's run may go on now (boundary: commit, publish or merge; input: one JSON request file, or - for stdin)")
+  .option("--schema", "Print the request schema; use without request input")
+  .option("--json", "Emit one JSON result")
+  .action(withInteractionContext(
+    { machineReadable: (opts) => opts.json === true },
+    async (context, boundary: string, input: string | undefined, opts: AutonomyBoundaryOptions) => {
+      await (await import("./handlers/autonomy-boundary.js")).handleAutonomyBoundary(boundary, input, opts, context);
     },
   ));
 

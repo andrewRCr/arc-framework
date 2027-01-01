@@ -1,6 +1,7 @@
 /** the `arc autonomy` commands that write and show a run's log: each reads its input, calls the library and prints one result */
 import { z } from "zod";
 import { answerOnRun, type AnswerRefusal, type AnswerResult } from "../lib/autonomy/answer.js";
+import type { AutonomyBoundaryResult } from "../lib/autonomy/boundary-result.js";
 import type { HeldErrand } from "../lib/autonomy/errand-in-hand.js";
 import { describeAutonomyLevel } from "../lib/autonomy/level-rule.js";
 import { kindOf } from "../lib/autonomy/log-entries.js";
@@ -61,12 +62,16 @@ export const autonomyLogCommandInputRegistrations = [
   { commandPath: "autonomy show", schema: AutonomyShowInputSchema, schemaFields: { "operand.work-item": "workItem", "option.json": "json" } },
 ] as const satisfies readonly CommandInputRegistration[];
 
-const owned = { schemaOwnership: "owned", cancellation: "not-applicable", subprocess: "none" } as const;
-const jsonSite = declareCliOptionSite("json", { ...owned, acquisition: "machine-mode", schemaField: "json",
+/** what every site of these commands shares */
+export const owned = { schemaOwnership: "owned", cancellation: "not-applicable", subprocess: "none" } as const;
+/** how `--json` is declared */
+export const jsonSite = declareCliOptionSite("json", { ...owned, acquisition: "machine-mode", schemaField: "json",
   automation: { noInput: "same", flags: ["--json"], acceptedSyntax: [] }, mutationBoundary: "output selection" });
-const optionSite = (name: string, schemaField: string, syntax: string, mutationBoundary: string) => declareCliOptionSite(name, { ...owned, acquisition: "optional", schemaField,
+/** declare an option that can be left out */
+export const optionSite = (name: string, schemaField: string, syntax: string, mutationBoundary: string) => declareCliOptionSite(name, { ...owned, acquisition: "optional", schemaField,
   automation: { noInput: "preserve-absent", flags: [syntax], acceptedSyntax: [syntax] }, mutationBoundary });
-const operandSite = (name: string, schemaField: string, mutationBoundary: string) => declareCliOperandSite(name, { ...owned, acquisition: "parser-required", schemaField,
+/** declare an operand that has to be there */
+export const operandSite = (name: string, schemaField: string, mutationBoundary: string) => declareCliOperandSite(name, { ...owned, acquisition: "parser-required", schemaField,
   automation: { noInput: "require-explicit", flags: [], acceptedSyntax: [`<${name}>`] }, mutationBoundary });
 /** how each of these commands takes its input where nobody is there to ask */
 export const autonomyLogCommandInputPolicyDeclarations = [
@@ -88,12 +93,14 @@ export const autonomyLogCommandInputPolicyDeclarations = [
   ] },
 ] satisfies readonly CommandInputDeclaration[];
 
-const NO_ERRAND = { subject: null, checkoutPath: null, generation: null } as const;
+/** the members that name an Errand, for a result that has none */
+export const NO_ERRAND = { subject: null, checkoutPath: null, generation: null } as const;
 type Stage = "input" | "identity" | "handler";
-type Fault = { readonly fault: Stage; readonly message: string } | { readonly fault: "refused"; readonly reason: string; readonly condition: string; readonly remedy: Remedy };
+/** what went wrong before the library was asked: where, or what refused */
+export type Fault = { readonly fault: Stage; readonly message: string } | { readonly fault: "refused"; readonly reason: string; readonly condition: string; readonly remedy: Remedy };
 
 /** open the run's log for a write, or say what stands in the way before any Errand is looked for */
-async function openInput(root: string, context: InteractionContext | undefined): Promise<RunLogInput | Fault> {
+export async function openInput(root: string, context: InteractionContext | undefined): Promise<RunLogInput | Fault> {
   if (await preCutoverBuildSealed(root)) return { fault: "refused", reason: "store-imported", condition: "This build of ARC can no longer change this checkout's state.", remedy: { text: new StoreImportedError().message } };
   const { exec } = createUserIOContext(context?.subprocess), identity = await resolveIdentity({ exec });
   if (!identity) return { fault: "identity", message: "No identity resolved. Set arc.identity, then retry." };
@@ -114,7 +121,8 @@ export async function handleAutonomyNote(input: string | undefined, options: Aut
   emitNote(await logNote(root, file, breakOut === true, context).catch((error: unknown) => noteFault({ fault: "handler", message: caughtErrorMessage(error) })), json);
 }
 
-function printRequestSchema(id: string): void {
+/** print a request's registered schema as JSON */
+export function printRequestSchema(id: string): void {
   const registered = lookupKernelSchema(createProductionSchemaRegistry(), id);
   if (registered.status !== "found") throw new Error(`The request schema ${id} is not registered`);
   process.stdout.write(`${JSON.stringify({ rootId: registered.schema.$id, schemas: { [id]: registered.schema } })}\n`);
@@ -208,16 +216,20 @@ function projectRecord({ workItem, level, standing, grantText, otherVersions, lo
       entries: log.map(({ id, at, entry, grant: of, text }) => ({ id, at, entry: entry === null ? null : { ...entry }, ...of === undefined ? {} : { grant: of }, ...entry === null ? { text } : {} })) } };
 }
 
-const printed = (waiting: readonly WaitingEntry[]) => waiting.map(({ entry, about, recommendation, answers }) => ({ entry, about, ...recommendation === undefined ? {} : { recommendation }, answers: answers.map(({ choice, command }) => ({ choice, command: [...command] })) }));
+/** what waits for an answer, as a result holds it */
+export const printed = (waiting: readonly WaitingEntry[]) => waiting.map(({ entry, about, recommendation, answers }) => ({ entry, about, ...recommendation === undefined ? {} : { recommendation }, answers: answers.map(({ choice, command }) => ({ choice, command: [...command] })) }));
 
-function heldErrandOf({ record: { slug, claimId } }: HeldErrand, checkoutPath: string) {
+/** the members that name the Errand a checkout holds */
+export function heldErrandOf({ record: { slug, claimId } }: HeldErrand, checkoutPath: string) {
   return { subject: { kind: "errand" as const, slug, claimId }, checkoutPath, generation: `errand-v1/${slug}/${claimId}` };
 }
-function errandOf(errand: HeldErrand | null, checkoutPath: string) { return errand === null ? NO_ERRAND : heldErrandOf(errand, checkoutPath); }
+/** the same, where there may be none */
+export function errandOf(errand: HeldErrand | null, checkoutPath: string) { return errand === null ? NO_ERRAND : heldErrandOf(errand, checkoutPath); }
 
 function noteFault(fault: Fault): AutonomyNoteResult { return { operation: "autonomy-note", ...NO_ERRAND, ...describeFault("autonomy-note", fault) }; }
 function answerFault(fault: Fault): AutonomyAnswerResult { return { operation: "autonomy-answer", ...NO_ERRAND, ...describeFault("autonomy-answer", fault) }; }
-function describeFault<Operation extends string>(operation: Operation, fault: Fault) {
+/** a fault as the members of a result */
+export function describeFault<Operation extends string>(operation: Operation, fault: Fault) {
   if (fault.fault === "refused") { const { fault: outcome, ...refusal } = fault; return { outcome, ...refusal }; }
   const code: `locus.${Operation}.${Stage}` = `locus.${operation}.${fault.fault}`;
   return { outcome: "error" as const, error: { code, message: fault.message } };
@@ -244,17 +256,23 @@ function readWritten({ report, continuation, recorded: { entries, grant } }: Pic
   return [
     ...report === "" ? [] : [`For the person, whole and unchanged:\n\n${report}`],
     ...continuation === null ? [] : [[`For this session: ${continuation.text}`, ...readWaiting(continuation.waiting)].join("\n")],
-    `Recorded: ${entries.map(({ id, type, kind }) => `${id} (${type}: ${kind})`).join(", ")}${grant === null ? "" : `, and the grant ${grant.id} now has the generation ${grant.generation}`}`,
+    readRecorded({ entries, grant }),
   ].join("\n\n");
 }
 
-function readWaiting(waiting: readonly { readonly entry: string; readonly about: string; readonly recommendation?: string | undefined; readonly answers: readonly { readonly command: string[] }[] }[]): string[] {
+/** what was written, in words */
+export function readRecorded({ entries, grant }: Extract<AutonomyNoteResult, { outcome: "noted" }>["recorded"]): string {
+  return `Recorded: ${entries.map(({ id, type, kind }) => `${id} (${type}: ${kind})`).join(", ")}${grant === null ? "" : `, and the grant ${grant.id} now has the generation ${grant.generation}`}`;
+}
+
+/** what waits for an answer, in words, with the command for each answer */
+export function readWaiting(waiting: readonly { readonly entry: string; readonly about: string; readonly recommendation?: string | undefined; readonly answers: readonly { readonly command: string[] }[] }[]): string[] {
   return waiting.flatMap(({ entry, about, recommendation, answers }) => [`- ${entry}: ${about.replace(/\s+/gu, " ")}`,
     ...recommendation === undefined ? [] : [`  Recommended: ${recommendation.replace(/\s+/gu, " ")}`], ...answers.map(({ command }) => `  ${commandLine({ argv: command })}`)]);
 }
 
 /** print one result: its JSON, or what is read in its place. only one that did what was asked exits with 0 */
-function print(result: AutonomyNoteResult | AutonomyAnswerResult | AutonomyShowResult, json: boolean, reading: string | null, more: readonly string[] = []): void {
+export function print(result: AutonomyNoteResult | AutonomyAnswerResult | AutonomyShowResult | AutonomyBoundaryResult, json: boolean, reading: string | null, more: readonly string[] = []): void {
   const failure = result.outcome === "refused" ? `${result.condition} ${result.remedy.text}` : result.outcome === "error" ? `${result.error.message} Correct this, then retry.` : "";
   (json || reading !== null ? process.stdout : process.stderr).write(`${json ? JSON.stringify(result) : reading ?? [failure, ...more].join("\n")}\n`);
   process.exitCode = reading === null ? 1 : 0;

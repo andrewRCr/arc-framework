@@ -40,6 +40,7 @@ export const ENTRIES = {
   resume: { type: "answer", to: "4d5e6f7a", choice: "resume", ...answer },
   end: { type: "answer", to: "4d5e6f7a", choice: "end", ...answer, grant: GRANT },
   commit: { type: "act", kind: "commit", ...act, target: { parent: commit("a") } },
+  decisionCommit: { type: "act", kind: "commit", ...act, target: { parent: commit("a") }, decision: "3c4d5e6f" },
   publish: { type: "act", kind: "publish", ...act, target: { repository: "example/project", base: "main", head: commit("a") } },
   review: { type: "act", kind: "review", ...act, target: { launch: "00000000-0000-4000-8000-000000000002" } },
   baseMerge: { type: "act", kind: "base-merge", ...act, target: { baseCommit: commit("d"), head: commit("a") }, movement: "disjoint" },

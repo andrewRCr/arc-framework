@@ -12,6 +12,7 @@ import { storeCommandInputPolicyDeclarations as refStoreCommandInputPolicyDeclar
   storeCommandInputRegistrations as refStoreCommandInputRegistrations } from "./commands/store-input.js";
 import { activeCommandInputPolicyDeclarations } from "./handlers/active.js";
 import { autonomyCommandInputPolicyDeclarations, autonomyCommandInputRegistrations } from "./handlers/autonomy.js";
+import { autonomyBoundaryCommandInputPolicyDeclarations, autonomyBoundaryCommandInputRegistrations } from "./handlers/autonomy-boundary.js";
 import { autonomyLogCommandInputPolicyDeclarations, autonomyLogCommandInputRegistrations } from "./handlers/autonomy-log.js";
 import { baseCommandInputPolicyDeclarations, baseCommandInputRegistrations } from "./handlers/base.js";
 import {
@@ -127,6 +128,7 @@ export const commandInputRegistrations = [
   ...errandCommandInputRegistrations,
   ...autonomyCommandInputRegistrations,
   ...autonomyLogCommandInputRegistrations,
+  ...autonomyBoundaryCommandInputRegistrations,
   errandMergeCommandInputRegistration,
   ...locusCommandInputRegistrations,
   ...deliveryCommandInputRegistrations,
@@ -168,6 +170,7 @@ export const commandInputPolicyDeclarations = [
   ...errandCommandInputPolicyDeclarations,
   ...autonomyCommandInputPolicyDeclarations,
   ...autonomyLogCommandInputPolicyDeclarations,
+  ...autonomyBoundaryCommandInputPolicyDeclarations,
   ...errandMergeCommandInputPolicyDeclarations,
   ...initCommandInputPolicyDeclarations,
   ...installationCommandInputPolicyDeclarations,

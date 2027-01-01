@@ -17,7 +17,8 @@ export function composeBreakOut({ reason, recommendation, overlap }: BreakOutSto
     question: `${asks} ${afterYes(state)} You can also ask for something else, or end the run.` });
 }
 
-function afterYes(state: GrantState["state"]): string {
+/** say where a yes leads, by what has become of the grant, for every ask that leaves the grant as it is */
+export function afterYes(state: GrantState["state"]): string {
   if (state === "in-force") return "On a yes the run goes on under the same grant, to the merge ask.";
   if (state === "none") return "On a yes the work goes on, at the stops it has with no grant.";
   return "The grant itself waits for your answer too, so nothing is released by a yes to this alone.";

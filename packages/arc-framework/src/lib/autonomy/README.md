@@ -92,6 +92,22 @@ whole ask of a break-out from its entry in the log, so any session can put it ag
 `log-entries.ts` lists the log with what this build can't read in its place, and `show-text.ts` puts it all into words.
 A new term in `terms.ts` does not compile until it has words there too.
 
+`boundary.ts` answers a session at `commit`, `publish` and `merge`: go on, stop for a person, or break out. It asks the
+log first, then the grant, then the one check every acting command makes, and nothing of the host. A stop is composed
+before it is logged and logged before it is returned. Where a record changed before its write, all of it is read and
+answered again.
+
+`boundary-ask.ts` composes a stop's text from its entry in the log, so that any session can put it again. What only the
+first call knew, such as the checks, is in the text only where a call brings it. A new kind of stop needs its question
+there.
+
+`commit-approval.ts` says how far a person's yes to a held commit reaches. It goes from the head its stop shows over
+each confirmed decision's own commit, which the log's act names, and then over the change's one commit. The boundary,
+the act check and the ask all read it. A repeated call on one head names the same decision again.
+
+`boundary-cover.ts` says which answers cover a publication or a merge where no grant releases it. What the log can't say
+is asked again. A look's answer is one of those, since the log keeps an ask's reason and not what it released.
+
 `run-summary.ts` puts a run in short: the level with what is held, the grant's state where it can't be used, and what
 is owed, as text and as the same facts in data. It is pure. Session start, recovery and `arc status` all print what it
 gives, and it gives nothing where no grant stands and nothing is owed. The first two add `REQUIRED_RUN_READ` below it. A

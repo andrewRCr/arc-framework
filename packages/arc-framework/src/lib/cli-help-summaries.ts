@@ -89,6 +89,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "autonomy note": "Log what a run did or has to ask about",
   "autonomy answer": "Record what the person said to a stop or a decision",
   "autonomy show": "Show a run's level, grant, plan and log",
+  "autonomy boundary": "Ask whether a run may commit, publish or merge now",
   "base": "Manage the local integration base",
   "base drift": "Analyze drift from the fetched integration base",
   "base merge": "Merge a checkpointed base revision",
