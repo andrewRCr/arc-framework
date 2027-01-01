@@ -709,8 +709,8 @@ describe("trusted review-gate workflows", () => {
     expect(gate).toMatch(softWrappedPattern(/checkpoint\s+now\s+owns\s+Candidate\s+applicability,[\s\S]*review\s+status/u));
     expect(gate).toContain("`base-moved / rerun-checkpoint`");
     expect(gate.match(/arc review checks await --for-merge/gu)).toHaveLength(1);
-    expect(gate).toMatch(softWrappedProse("If the sole finding is an unfinished check, use Step 2's"));
-    expect(gate).toMatch(softWrappedProse("as where one is all that a `composition-unavailable` stop names"));
+    expect(gate).toMatch(softWrappedProse("If unfinished checks are the only findings, use Step 2's"));
+    expect(gate).toMatch(softWrappedProse("as where they are all that a `composition-unavailable` stop names"));
     expect(gate).toMatch(softWrappedProse("On a singleton, if the change it names is undone"));
     expect(gate).toMatch(softWrappedProse("Obtain Owner direction before you dismiss a review that requested changes"));
     expect(gate).toMatch(softWrappedProse("keeps the checkpoint and draft lock"));

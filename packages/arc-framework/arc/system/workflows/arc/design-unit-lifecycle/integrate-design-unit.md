@@ -325,8 +325,8 @@ missing. Finish an open review, from Step 2's status where the text only names a
 1's push. Compose missing notes by Steps 4–6, which never archives. Do that also where `reviewFacts.landingFixes` lists
 a fix the notes do not cover yet. Then restart this step.
 
-On a singleton, clear the printed `host-rules-unmet` findings and run the checkpoint again. If the sole finding is an
-unfinished check, use Step 2's `arc review checks await --for-merge` wait first, as where one is all that a
+On a singleton, clear the printed `host-rules-unmet` findings and run the checkpoint again. If unfinished checks are the
+only findings, use Step 2's `arc review checks await --for-merge` wait first, as where they are all that a
 `composition-unavailable` stop names. Obtain Owner direction before you dismiss a review that requested changes, request
 another review from its author, or settle a thread that is not ARC's own. The finding's `blockingReviews` holds each
 review for the dismissal request under `ready / request-approval` below. On `host-pending`, run the checkpoint again.
