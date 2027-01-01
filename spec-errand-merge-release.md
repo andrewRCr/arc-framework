@@ -345,7 +345,8 @@ wait for.
   as it may for a failed check, a missing required review or a review that asks for changes, it answers this request
   with `approval-needed` and names the condition. That holds at every read of the host, those made after the draft lock
   is lifted or the merge is refused included. A method the host no longer allows is found by the first read of the next
-  run where it changed during this one.
+  run where it changed during this one. Where the lock cannot be put back, that result comes before the ask, as today
+  (`relock`): its step locks the pull request and runs this request again, which reads every condition afresh.
 - **Every other state today's command can answer keeps its meaning.** `review-closure-open`, `awaiting-checks` and
   `host-pending` are halts already: the word stands and no ask comes. A step that repeats the merge repeats the
   `given-ahead` request.
