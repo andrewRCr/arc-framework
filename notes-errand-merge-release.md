@@ -55,20 +55,20 @@ the act and close entries and their parser.
 
 Four more choices, each with what was measured. A word names no pull request, since what lands does not depend on which
 request carries it, and it changes nothing about how the request is identified. Today's merge path identifies it in
-three places (`checkActTarget`, `liveTarget`, `readMerged`), which disagree when a closed request sits beside the open
-one, so the design states the outcome alone: where identification fails, nothing merges on the word and the word stands.
-The disagreement is there under today's ask too, and is project inbox entry `14115948`. A word from a findings ask needs
-no witness of its own: the merge's review condition goes by review's closure (the word's binding, below). Naming a
-record for each path was tried first and was faulted in three looks running, since six archived hosted sets with no fix
-hold receipts and no performance record. The checks condition is two reads, that the host requires a check on the base
-branch and that every required check passed, because a green result can come from optional runs where none is required;
-a repository that requires none is outside the step, and this one requires `ci-ok`, which passed on all 37 merges the
-replay passes. Size is what `resolveChangeStats` counts from the merge base. Describing the count in words left two
-readings of a copied file, since a copy of an unchanged 451-line file counts 451 lines or none by the copy detection
-used, so the design names the function. Its count equals the host's on all 70 replayed merges, which gives the replay's
-verdict at 400 lines on each, and counting against the base branch's tip differs on 12. It reads a committed range, so
-the offer at a change gate counts some other way, and the merge's count decides. An older build lays no file for an
-Errand's log, so no word can be written there by hand.
+three places (`checkActPullRequest`, `liveTarget`, `readMerged`), which disagree when a closed request sits beside the
+open one, so the design states the outcome alone: where identification fails, nothing merges on the word and the word
+stands. The disagreement is there under today's ask too, and is project inbox entry `14115948`. A word from a findings
+ask needs no witness of its own: the merge's review condition goes by review's closure (the word's binding, below).
+Naming a record for each path was tried first and was faulted in three looks running, since six archived hosted sets
+with no fix hold receipts and no performance record. The checks condition is two reads, that the host requires a check
+on the base branch and that every required check passed, because a green result can come from optional runs where none
+is required; a repository that requires none is outside the step, and this one requires `ci-ok`, which passed on all 37
+merges the replay passes. Size is what `resolveChangeStats` counts from the merge base. Describing the count in words
+left two readings of a copied file, since a copy of an unchanged 451-line file counts 451 lines or none by the copy
+detection used, so the design names the function. Its count equals the host's on all 70 replayed merges, which gives the
+replay's verdict at 400 lines on each, and counting against the base branch's tip differs on 12. It reads a committed
+range. An offer counts the working tree instead, at every ask, and the merge's count decides. An older build lays no
+file for an Errand's log, so no word can be written there by hand.
 
 Two more. What `autonomy-levels`' spec says of this unit is stated as a rule, that every passage restating this unit's
 asks, conditions or record follows this design, because a list of passages missed one in three reviews running. That
@@ -188,15 +188,17 @@ on all 70 merges, and none holds a copy.
   still missing fails the condition, and so does one that asks for changes (`hostReviewStatus`). A halt with the word
   standing, for a required review not yet given, was added and then cut. Where the draft lock is on, a host asks for its
   review only when the request leaves draft (ADR-031), and the lock is released only as the merge runs, so the halt
-  would wait for a review that nothing can request. Today's merge ask is where a person can release the request for that
-  review (`run-errand`, its integration interlock). The cost is a stated limit: where a host requires a review, a word
-  will seldom reach a merge. Rejected: a word that also releases the lock, which gives it a second authority and leaves
-  the request unlocked through review; and dropping the condition, since today's merge does not read the host's review
-  requirement and an actor allowed past the base branch's rules could land past it.
+  would wait for a review that nothing has requested. Where a required review is missing, the merge act offers the
+  release on its own, for the person to direct (`releaseOnly`). The cost is a stated limit: where a host requires a
+  review, a word will seldom reach a merge. Rejected: a word that also releases the lock, which gives it a second
+  authority and leaves the request unlocked through review; and dropping the condition, since today's merge answers a
+  missing review and keeps the approval, and nobody has looked at the request since the word was given.
 - **A word never releases the draft lock.** So nothing the host starts at the release arrives on a word: its request for
   a required review, and a required check that a project starts only once the request leaves draft, which this
-  repository's CI file names as a choice some projects make. Such a check never reports while the word waits, and its
-  halt does not clear by waiting. The person takes the word back, and today's merge ask offers the release. Rejected:
+  repository's CI file names as a choice some projects make. Such a check does not report while the request is a draft.
+  The wait then ends with the step to take, marking the pull request ready on GitHub (`describeHold`). It is a wait and
+  no stop, so no ending is written and the word stands. The merge takes a request that is already out of draft
+  (`releaseMergeLock` answers `no-lock`, which `sendErrandMerge` accepts). The cost is that one step by hand. Rejected:
   having the merge command tell a check that will never start from one that is slow, which the host does not show. This
   project runs its checks on drafts.
 - **A further pass chosen in the same answer is stored before the word.** Inside the ceiling review once kept no record
@@ -394,7 +396,9 @@ size and word. 37 pass, 24 stop on a path, 2 on size and 7 on the word.
 - **The approved head has no test yet.** Nothing fails today if `arc errand merge` stops sending it (project inbox
   `de1305cb`), so Success Criterion 1's test may be the first.
 - **Errands for Success Criterion 6.** 22 finished Errands hold review launches: #1666, #1668 to #1673, #1675, and #1677
-  to #1690. A local source reviewed 21 of them, the hosted one reviewed #1666, and 17 had findings.
+  to #1690. A local source reviewed 21 of them, the hosted one reviewed #1666, and 17 had findings. Their review records
+  are in this repository's archive, `refs/arc/archive/2026-q4`. A plain clone does not fetch it, so the second reader's
+  copy has to be given it. Each is read at the head it merged, which is its merge commit's second parent.
 - **A close that runs later.** A merge that landed without its close finishing is closed by `arc errand close`
   (`closeApart`), which is one of the two routes that write the close entry.
 - **The last read of the host comes after the draft lock is lifted.** `host-policy-evidence` lands first in the merge
@@ -463,3 +467,28 @@ settled instead. Prompt `0ef32249`, report `25c29146`. No fourth round: both fix
 
 - **F1, F2** (minor, one cause): a failed condition asks until the draft lock is lifted, and today's results stand after
   that, in D7, D11, Tasks 4.3 and 5.1 and the build note.
+
+**Pass 2 of 2, independent.** 11 findings, all confirmed at source: 2 major and 9 minor. 8 are fixed and 3 declined, and
+no fix is new design. Prompt `580097d8`, report `09657a9c`. One fix check of these fixes follows, and the review ends
+there.
+
+- **F7** (major, one cause with F10 and F11): D10 and Task 4.5 say what each of the two closing commands answers when
+  its write is refused.
+- **F10** (major): D11 and these notes say how a check that starts only on a ready request is cleared, and Task 4.2
+  tests a request a person already marked ready.
+- **F1** (minor): Task 3.4 keeps the newer of two check readings.
+- **F2** (minor): D7 says again that a method forbidden during a run gets today's retry.
+- **F4** (minor): Task 3.6 and these notes name the archive that holds the trial's review records.
+- **F5** (minor): D3 and Task 2.1 describe one read for all three asks.
+- **F6** (minor): only this design's reads use the submodule option.
+- **F11** (minor): the digest's exception, a function's present name, and when a failed check stops today's merge.
+- **F3** (minor, declined): a file name that is not valid text can hide an overlap. Both items would have to change that
+  file, and the other meets the change when it next takes in the base.
+- **F8** (minor, declined): the case declined as F6 in round 1, unchanged.
+- **F9** (minor, declined): a restarted session, in a checkout where an uncommitted edit turned the step off, does not
+  know that a word was offered. D11's limit on an ask the log does not show covers it.
+
+Corrections made while the fixes were checked against the code: F10 reached Task 5.3.a, which names a wait that ends
+with a check unfinished as no occasion for an ending, and two sentences in the specification on a review that nothing
+has requested; F11's digest exception reached D2; F2's exception reached the specification's section on
+`host-policy-evidence`; F5 reached D8's sentence on D3's read and the notes' sentence on how an offer counts.
