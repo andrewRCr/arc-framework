@@ -85,3 +85,9 @@ change outside a design unit.
   required checks. CI on the base is the backstop.
 - A failure can hide a simultaneous change to something the approval covers. The next attempt compares the approval
   with the live state before it sends a merge. The first attempt can cost one extra retry.
+
+**Amendment (2027-01-01):** [ADR-055](adr-055-let-an-errands-merge-be-approved-ahead.md) lets a person approve an
+Errand's merge before it is ready. For such an approval it replaces what this record says about when an approval stays
+in force. A host policy that changed but still permits the chosen method, a failed check and a missing required review
+each bring the merge question again, since nobody has looked at the pull request since the approval was given. An
+approval given at the merge ask still follows this record.
