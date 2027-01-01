@@ -230,7 +230,7 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
   throws fails. The caller passes whether a review source is configured, which the merge command does not read, and
   the store's live handle for the overlap read.
 
-### `[ ]` **3.5 Give the recorded merges the replay's verdicts — D8**
+### `[x]` **3.5 Give the recorded merges the replay's verdicts — D8**
 
 - _Goal:_ The built conditions decide the 70 recorded merges as the replay did, so the evidence the step rests on is
   about this code.
