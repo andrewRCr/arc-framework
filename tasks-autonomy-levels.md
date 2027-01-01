@@ -205,6 +205,8 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
           makes, and it returns what goes above that ask: the level, what is owed and that a merge given ahead has
           ended. Task 2.5.d adds the span's range. `--break-out` returns the composed ask, and takes an overlap's work
           item and path, so the same match is known later (Task 2.6).
+        - `composeAboveAsk` gives all of that but the ended merge, which has no member there yet. Changed behavior that
+          the session supplies is refused where it leaves a code fence open, since that would hide the rest.
         - Build `test-first` (one behavior at a time):
             - each kind of note, and the level and the owed decisions that a logged ask returns
             - a provisional decision records what was undecided, chosen and set aside, and its commit or its files
@@ -258,27 +260,14 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
         - _Retired in:_ Phase 4
 
     - `[ ]` **2.5.d Compose the stop report and the span's range**
-        - The report follows D2.7's order. It gives the span's first and last commits and a command that shows the
-          span, from `arc.diffCommand` where that is set. What `arc autonomy note` returns for an ask that no boundary
-          makes takes its range, its commits and its uncommitted work from the same code.
-        - Where the grant names no starting commit, its first span starts where review starts the change
-          (`resolveObservedReviewDiffBase`), after a fetch of the base branch (`observeReviewBaseTip`). Where the fetch
-          fails, the report says so and uses the base this clone last fetched (`readLocalReviewBaseTip`). Nothing is
-          stored for it.
-        - A later span starts at the head the last answered stop was shown at, which that stop's entry records (D2.7).
-        - Neither an entry's time nor its place in the log says which answered stop came last. It is the one whose head
-          is nearest the current head in the branch's history.
-        - Build `test-first` (one behavior at a time):
-            - a span with uncommitted work shows it apart, with the names of new files
-            - a second report in another session starts at the head the last answered stop recorded: one after a
-              findings ask shows the fix that was approved there, and one after a held commit shows that commit
-            - a run whose base was updated during its start shows none of the base's commits, also in a second clone
-              whose base is behind, and one whose base cannot be fetched says so
-            - a span with a base merge inside lists its commits in place of one diff
-            - a span with both
-            - the part above a findings ask, for each of those three spans, with the level and above the report that
-              review prints word for word (`renderFindingsReport`)
-            - clean checks are one line and routine completions a count, and every report names the level
+        - `readAutonomySpan` (`lib/autonomy/span.ts`) gives the span as data, and `stop-report.ts` turns it, the log and the
+          caller's own facts into text: `composeStopReport` for a whole stop, and `composeAboveAsk` for what goes above an
+          ask composed elsewhere. The owed decisions lead and the one question comes last, as in the merge ask and
+          review's findings report.
+        - Where a merge brought other commits in, the report lists the branch's own and prints a `git log` command that
+          shows each alone. A start that can't be found is said in the report, so the ask still goes out.
+        - A log entry does not say which stop showed it. The report leaves out what came before the last answered stop
+          only where the log shows that one clone alone wrote it, and otherwise shows everything again and says so.
 
 ### `[ ]` **2.6 Raise the break-outs the CLI can see — D1.3, D3.9**
 
