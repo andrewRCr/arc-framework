@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { ENTRIES, strangeEntry } from "../fixtures/autonomy-log.js";
 import { BRANCH, CLAIM, errandToRaise, type Client, type ErrandToRaise } from "../helpers/store/errand-to-raise.js";
-import { CLONE_IDS, newerBuild, newerGrant, put } from "../helpers/store/shared-errand.js";
+import { CLONE_IDS, newerBuild, newerGrant, put, TWO_CLONES_MS } from "../helpers/store/shared-errand.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { planGrantCarry } from "../../src/lib/autonomy/carry.js";
 import { runDerivedLocusStateProbe } from "../../src/handlers/derived-locus-state-probe.js";
@@ -67,7 +67,7 @@ function saidBy(result: Awaited<ReturnType<ErrandToLeave["open"]>>): string {
 }
 const moves = async (errand: ErrandToRaise, client: Client) => (await errand.entries(client)).filter(entry => entry.type === "change" && entry.kind === "moved");
 
-describe("an Errand left in one clone and resumed in the other", () => {
+describe("an Errand left in one clone and resumed in the other", { timeout: TWO_CLONES_MS }, () => {
   it("takes its grant along in the resume's own batch, with the whole log and the stop still owed", async () => {
     const errand = await errandToLeave(), { h: { a, b }, given } = errand;
     await errand.add(a, "aaaaaaaa", ENTRIES.breakOut);
@@ -171,7 +171,7 @@ describe("an Errand left in one clone and resumed in the other", () => {
   });
 });
 
-describe("a resume that fails once its batch has landed", () => {
+describe("a resume that fails once its batch has landed", { timeout: TWO_CLONES_MS }, () => {
   /** resume in the second clone with a checkout that Git can't write, so that the resume is undone */
   async function failedResume() {
     const errand = await errandToLeave(), { h: { a, b } } = errand, lock = join(b.root, ".git/index.lock");
@@ -209,7 +209,7 @@ describe("a resume that fails once its batch has landed", () => {
   });
 });
 
-it("takes the grant along over what the log holds by then, where an entry reaches it just before the batch", async () => {
+it("takes the grant along over what the log holds by then, where an entry reaches it just before the batch", { timeout: TWO_CLONES_MS }, async () => {
   const errand = await errandToLeave(), { h: { a, b } } = errand;
   await errand.leave(a);
   await errand.sync(a, b);

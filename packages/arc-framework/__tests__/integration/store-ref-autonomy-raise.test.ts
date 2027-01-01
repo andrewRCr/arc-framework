@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ENTRIES, strangeEntry } from "../fixtures/autonomy-log.js";
 import { wholeGrant } from "../fixtures/autonomy-grant.js";
 import { asked, BRANCH, CLAIM, errandToRaise, hold, PLAN, type ErrandToRaise } from "../helpers/store/errand-to-raise.js";
-import { CLONE_IDS, configure, descriptionOf, errandRecord, machineIdFile, newerBuild, newerGrant, put } from "../helpers/store/shared-errand.js";
+import { CLONE_IDS, configure, descriptionOf, errandRecord, machineIdFile, newerBuild, newerGrant, put, TWO_CLONES_MS } from "../helpers/store/shared-errand.js";
 import { success } from "../helpers/store/suite-tools.js";
 import type { RaiseInput } from "../../src/lib/autonomy/raise.js";
 import { GRANT_TERMS } from "../../src/lib/autonomy/terms.js";
@@ -137,7 +137,7 @@ describe("a run given over what already stands", () => {
   });
 });
 
-describe("one clone's answer and another's change", () => {
+describe("one clone's answer and another's change", { timeout: TWO_CLONES_MS }, () => {
   /** take the first clone's changes to the second */
   const sync = async ({ h }: ErrandToRaise): Promise<void> => { success(await h.a.store.push()); success(await h.b.store.pull()); };
   /** the second clone's store, which hears of a change after its text was read and before its write */

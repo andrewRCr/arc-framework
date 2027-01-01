@@ -7,7 +7,7 @@ import { answerTo, AT, drawing, ENTRIES, GRANT, HOSTILE_TEXT, logOf, strangeEntr
 import { wholeGrant } from "../fixtures/autonomy-grant.js";
 import { configureEngineCheckout } from "../helpers/store/projection/engine-fixture.js";
 import type { RefSyncFixture } from "../helpers/store/ref-sync.js";
-import { descriptionOf, put, sharedErrand } from "../helpers/store/shared-errand.js";
+import { descriptionOf, put, sharedErrand, TWO_CLONES_MS } from "../helpers/store/shared-errand.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { readAutonomyLog } from "../../src/lib/autonomy/log-reading.js";
 import { recordReferences, type Store } from "../../src/lib/store/index.js";
@@ -51,7 +51,7 @@ async function sharedLog() {
 }
 const [FIRST, SECOND, THIRD, FOURTH, FIFTH, SIXTH] = ["11111111", "22222222", "33333333", "44444444", "55555555", "66666666"] as const;
 
-describe("a log that two clones add to", () => {
+describe("a log that two clones add to", { timeout: TWO_CLONES_MS }, () => {
   it("keeps each entry whole, one of the greatest length that holds the text of another among them", async () => {
     const { h, add, sync } = await sharedLog(), room = MAX_AUTONOMY_ENTRY_CHARS - (logOf([FIRST, answerTo(SECOND, "go-on", HOSTILE_TEXT)]).length - "## Log\n\n\n".length);
     const longest = answerTo(SECOND, "go-on", HOSTILE_TEXT + "x".repeat(room)), over = answerTo(SECOND, "go-on", `${HOSTILE_TEXT}${"x".repeat(room + 1)}`);

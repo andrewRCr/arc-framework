@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { refSyncFixture, type RefSyncFixture } from "./ref-sync.js";
 import { success } from "./suite-tools.js";
+import { CALL_LIMIT } from "../call-limit.js";
 import { wholeGrant } from "../../fixtures/autonomy-grant.js";
 import { serializeTransientIdentityRecord, TransientIdentityRecordSchema } from "../../../src/lib/errand/identity-record.js";
 import { createRefStore } from "../../../src/lib/store/create.js";
@@ -35,6 +36,9 @@ const SETTINGS = { "branch.base": "main", "branch.protection": "full", "review.s
 export const ADDRESS = "https://github.com/example/project.git";
 /** the ID each of the two clones keeps for itself */
 export const CLONE_IDS = ["00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b"] as const;
+
+/** the limit of a case that changes two real clones and syncs them, which starts many git processes, and windows starts each one slowly */
+export const TWO_CLONES_MS = 2 * CALL_LIMIT;
 
 /** where a checkout keeps the project's settings */
 export const configPath = (root: string): string => join(root, ".arc/system/arc-config.yml");

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { answerTo, ENTRIES, strangeEntry } from "../fixtures/autonomy-log.js";
 import { errandToRaise } from "../helpers/store/errand-to-raise.js";
 import { GIVEN, hearing, runErrand, watchBatches, type Client, type RunErrand } from "../helpers/store/run-errand.js";
-import { CLONE_IDS, configure, descriptionOf, newerBuild, newerGrant, put } from "../helpers/store/shared-errand.js";
+import { CLONE_IDS, configure, descriptionOf, newerBuild, newerGrant, put, TWO_CLONES_MS } from "../helpers/store/shared-errand.js";
 import { answerOnRun, type AnswerResult, type PersonAnswer } from "../../src/lib/autonomy/answer.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { MAX_AUTONOMY_ENTRY_CHARS, type AutonomyEntry } from "../../src/lib/store/kinds/autonomy-log/index.js";
@@ -232,7 +232,7 @@ describe("a suspension's stop that outlives the grant it was about", () => {
   });
 });
 
-describe("an answer that ends the run", () => {
+describe("an answer that ends the run", { timeout: TWO_CLONES_MS }, () => {
   it("ends the grant in the same batch, and leaves what else is owed", async () => {
     const errand = await asked(ENTRIES.breakOut), { a, grant } = errand;
     await errand.add(a, OTHER, ENTRIES.provisional);
@@ -274,7 +274,7 @@ describe("an answer that ends the run", () => {
   });
 });
 
-describe("who may answer", () => {
+describe("who may answer", { timeout: TWO_CLONES_MS }, () => {
   it("is not a clone that the standing grant does not name, and each once the run has ended, where both answers stand", async () => {
     const errand = await asked(ENTRIES.breakOut), { h: { a, b }, grant } = errand;
     await errand.share();

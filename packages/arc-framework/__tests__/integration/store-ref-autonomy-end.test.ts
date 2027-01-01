@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import { ENTRIES, strangeEntry } from "../fixtures/autonomy-log.js";
 import { asked, errandToRaise, hold, type Client, type ErrandToRaise } from "../helpers/store/errand-to-raise.js";
-import { CLONE_IDS, configure, configPath, errandRecord, machineIdFile, newerBuild, newerGrant, put } from "../helpers/store/shared-errand.js";
+import { CLONE_IDS, configure, configPath, errandRecord, machineIdFile, newerBuild, newerGrant, put, TWO_CLONES_MS } from "../helpers/store/shared-errand.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { resolveWorktreeMarkerPath } from "../../src/lib/git/worktree-marker.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
@@ -112,7 +112,7 @@ describe("an end that loses a race", () => {
   });
 });
 
-describe.each([["first", 0], ["second", 1]] as const)("a run ended from the clone it does not run in, the %s one syncing first", (_order, leader) => {
+describe.each([["first", 0], ["second", 1]] as const)("a run ended from the clone it does not run in, the %s one syncing first", { timeout: TWO_CLONES_MS }, (_order, leader) => {
   const order = ({ h: { a, b } }: ErrandToRaise): [Client, Client] => leader === 0 ? [a, b] : [b, a];
   it("is ended in the log alone, and takes hold in the clone that runs it once a sync has carried it", async () => {
     const errand = await errandToRaise(), { h: { a, b } } = errand;
@@ -158,7 +158,7 @@ async function twoGrants(leader: 0 | 1) {
   return { ...errand, given, runs, other, visible: given[run.here ? 0 : 1], kept: given[run.here ? 1 : 0] };
 }
 
-describe("two versions of a grant that a sync left", () => {
+describe("two versions of a grant that a sync left", { timeout: TWO_CLONES_MS }, () => {
   const settled = [{ conflicts: [] }, { conflicts: [] }];
   it.each([["the clone the visible one names", 0, "runs"], ["the other clone", 1, "other"]] as const)("are settled by an end in %s, which logs the end of both", async (_where, leader, where) => {
     const errand = await twoGrants(leader), client = errand[where], rest = where === "runs" ? errand.other : errand.runs;

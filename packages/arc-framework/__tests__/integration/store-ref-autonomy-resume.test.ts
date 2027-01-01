@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ENTRIES, strangeEntry } from "../fixtures/autonomy-log.js";
 import { asked, BRANCH, errandToRaise, PLAN, type Client, type ErrandToRaise } from "../helpers/store/errand-to-raise.js";
-import { CLONE_IDS, configure, descriptionOf, newerBuild, newerGrant, put } from "../helpers/store/shared-errand.js";
+import { CLONE_IDS, configure, descriptionOf, newerBuild, newerGrant, put, TWO_CLONES_MS } from "../helpers/store/shared-errand.js";
 import { readErrandInHand } from "../../src/lib/autonomy/errand-in-hand.js";
 import type { RaiseInput, RaiseResult } from "../../src/lib/autonomy/raise.js";
 import { resumeErrandGrant, type PersonsWords } from "../../src/lib/autonomy/resume.js";
@@ -147,7 +147,7 @@ async function follow({ exec }: Client, refused: RaiseResult): Promise<string[]>
   return steps;
 }
 
-describe("a run in another clone", () => {
+describe("a run in another clone", { timeout: TWO_CLONES_MS }, () => {
   it("takes no raise and no resume here, and names that clone and how the run comes here", async () => {
     const errand = await errandToRaise(), { h: { a, b } } = errand;
     await errand.share();
@@ -225,7 +225,7 @@ describe("a run in another clone", () => {
   });
 });
 
-describe.each([["first", 0], ["second", 1]] as const)("a run moved without leaving the first clone, the %s one syncing first", (_order, leader) => {
+describe.each([["first", 0], ["second", 1]] as const)("a run moved without leaving the first clone, the %s one syncing first", { timeout: TWO_CLONES_MS }, (_order, leader) => {
   const order = ({ h: { a, b } }: ErrandToRaise): [Client, Client] => leader === 0 ? [a, b] : [b, a];
   it("keeps what the first clone had not synced, owes its stop an answer, and never brings the old grant back", async () => {
     const errand = await errandToRaise(), { h: { a, b } } = errand;

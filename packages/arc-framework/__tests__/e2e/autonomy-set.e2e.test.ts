@@ -61,7 +61,8 @@ async function cloneProject({ root, remote, git }: ErrandRepository, address: st
 
 it("gives a run only on an answer to the text it printed, and replaces it only on another", async () => {
   const { repo, checkout } = await runnableErrand();
-  const plan = join(repo.root, ".git", "plan.md");
+  // the command it prints quotes a path that holds a backslash
+  const plan = join(repo.root, ".git", "plan.md").replaceAll("\\", "/");
   await writeFile(plan, PLAN);
   const set = ["merge-ready", "--plan"], ask = setting(checkout);
   const { owner } = (await repo.read(primaryReference("tidy-imports"))).reference;
