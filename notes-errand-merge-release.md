@@ -2,9 +2,9 @@
 
 ## How the word is recorded, and why
 
-The draft's first design held the word as a field on the Errand's own record and followed a chain of commits from the
-first word's head to the head that would merge. A review of that draft showed the record side was under-designed, and
-five decisions replaced it.
+The first design held the word as a field on the Errand's own record and followed a chain of commits from the first
+word's head to the head that would merge. A review of it showed the record side was under-designed, and five decisions
+replaced it.
 
 - **The word lives in the work item's autonomy log,** one entry for each word and one for each ending. A field on the
   Errand's record was ruled out on three counts: a competing write to a single-writer record can displace a withdrawal,
@@ -32,15 +32,15 @@ requests outside the 70, so the binding decisions move no verdict. Writing an en
 70 to an ask: four asks to approve a further review pass or its route, which an Errand's review no longer makes, and one
 question of the session's own. 37 of the 70 merge with no ask, and 41 as review runs today.
 
-Three costs that grow with finished Errands are known by their project inbox entries: the reads that load every file of
-every finished item (`725e88ea` and `f9354e0e`), and the archive read that scans a quarter once for each folder
-(`3f4ee1e2`), which about fifteen callers reach. The list kept growing by one, so the draft states the project's cost
-rule and lets the build's test decide what breaks it, and the step is switched on only when that test finds nothing but
-the names themselves. That is a condition for switching on and not for building: the step ships switched off and writes
-no log until then.
+Two costs that grow with finished Errands are known by their project inbox entries: the reads that load the whole saved
+state (`captureRefViewState`; `f9354e0e`), and the archive read that scans a quarter once for each folder
+(`archivedFolders`; `3f4ee1e2`), which about fifteen callers reach. A third, a listing by kind (`listCapturedRecords`),
+has been narrowed. The list kept growing by one, so the specification states the project's cost rule and lets the cost
+test decide what breaks it. That is a condition for switching on and not for building: the step ships switched off and
+writes no log until then.
 
 The merge's record is the one `autonomy-levels` already gives a merge given ahead: the act entry written as the merge is
-admitted, naming the word and holding the evidence, and the close entry that names it once the landing is confirmed. So
+admitted, naming the word and holding the evidence, and the close entry that names the landing once it is confirmed. So
 a merge made this way adds no second record to the archive, and this unit's entry type covers a word and its ending
 alone. Two shapes of this unit's own were tried and dropped. An ending written at admission needed an exception for a
 retry of the same merge, and then a rule for which later ending barred the retry. An entry of this unit's type for each
@@ -48,14 +48,14 @@ admission left nothing to say which one landed after a retry or a merge made on 
 merge write two entries at each admission. An admission ends nothing: every run reads the log for an ending and checks
 every condition afresh. After a retry, or a merge made on the host, nothing ARC reads shows which admission led to the
 landing: the close is handed the same target and landing commit either way (`closeMergedGeneration`). So the close names
-the landing and every act entry for that request and head, attributes it to none, and the draft states that as a limit.
-A rule that attributes the landing was set aside, since it would claim more than the record can back. Whichever of the
-two units lands first builds the act and close entries and their parser.
+the landing, attributes it to no act entry, and the specification states that as a limit. A rule that attributes the
+landing was set aside, since it would claim more than the record can back. Whichever of the two units lands first builds
+the act and close entries and their parser.
 
 Four more choices, each with what was measured. A word names no pull request, since what lands does not depend on which
 request carries it, and it changes nothing about how the request is identified. Today's merge path identifies it in
 three places (`checkActTarget`, `liveTarget`, `readMerged`), which disagree when a closed request sits beside the open
-one, so the draft states the outcome alone: where identification fails, nothing merges on the word and the word stands.
+one, so the design states the outcome alone: where identification fails, nothing merges on the word and the word stands.
 The disagreement is there under today's ask too, and is project inbox entry `14115948`. A word from a findings ask needs
 no witness of its own: the merge's review condition goes by review's closure (the word's binding, below). Naming a
 record for each path was tried first and was faulted in three looks running, since six archived hosted sets with no fix
@@ -64,20 +64,18 @@ branch and that every required check passed, because a green result can come fro
 a repository that requires none is outside the step, and this one requires `ci-ok`, which passed on all 37 merges the
 replay passes. Size is what `resolveChangeStats` counts from the merge base. Describing the count in words left two
 readings of a copied file, since a copy of an unchanged 451-line file counts 451 lines or none by the copy detection
-used, so the draft names the function. Its count equals the host's on all 70 replayed merges, which gives the replay's
+used, so the design names the function. Its count equals the host's on all 70 replayed merges, which gives the replay's
 verdict at 400 lines on each, and counting against the base branch's tip differs on 12. It reads a committed range, so
 the offer at a change gate counts some other way, and the merge's count decides. An older build lays no file for an
 Errand's log, so no word can be written there by hand.
 
-Two more. What `autonomy-levels`' spec must change is stated as a rule, that every passage restating this unit's asks,
-conditions or record follows the draft, because a list of passages missed one in three reviews running. Known today, for
-the inbound entry that unit gets when the draft is approved: the new entry type (D2.5); the three asks (D2.7, D3.11, §
-Prerequisites); an act entry that names a word and holds the merge's evidence (D2.4, D2.5); what the close names
-(D3.12); and that spec's own list of this unit's conditions (§ Prerequisites, D2.8), which predates the two reads for
-checks, the size count and the host's merge policy being shown. And the merge command halts on a log entry whose type or
-fields its build does not know. The log's kind manages no fields, so today's parser checks an entry's ID alone
-(`parseEntryList`), and a build from between the two units' landings would otherwise merge on a word after a later build
-gave the Errand a grant. Stating that as a limit was the alternative; halting costs one refusal with a remedy.
+Two more. What `autonomy-levels`' spec says of this unit is stated as a rule, that every passage restating this unit's
+asks, conditions or record follows this design, because a list of passages missed one in three reviews running. That
+spec has been amended to follow it: how an entry states its type (its A19), and the fields of the act and close entries
+with the one switch for both steps (its A20). And the merge command halts on a log entry whose type or fields its build
+does not know. The log's kind manages no fields, so today's parser checks an entry's ID alone (`parseEntryList`), and a
+build from between the two units' landings would otherwise merge on a word after a later build gave the Errand a grant.
+Stating that as a limit was the alternative; halting costs one refusal with a remedy.
 
 ## The word's binding, as three reviews settled it
 
@@ -149,13 +147,13 @@ from Gitea's advisory and Gerrit's classifier.
   Turning the step on takes the switch and a named list of paths, an empty one included: with the switch alone, three
   builders could exclude nothing, wait for a list, or ship one, and paths stopped 24 of the 70 replayed merges. No list
   ships, since the replay's is this project's own.
-- **Review's own closure is the read, and the draft adds no review rule.** The condition goes by the closure every act
+- **Review's own closure is the read, and the design adds no review rule.** The condition goes by the closure every act
   reads (`readActReviewClosure`) and asks three things a missing refusal cannot show: review is on, a complete pass is
   credited as covering the head, and no accepted stop stands in place of one. Rejected: a second read by review's
   stored-outcome rule (`reviewOutcomeIsSettled`), which asks more of a response than the closure does: that the approval
   is the current one, that a fix's record matches its look, and that hosted findings have their receipts. No act calls
   that rule. It also reads a fix set withdrawn at an accepted stop as unsettled for good, where the closure lets the
-  merge go once a later pass replaces the stop. Each form in which the draft restated review's rules was faulted at the
+  merge go once a later pass replaces the stop. Each form in which the design restated review's rules was faulted at the
   next look, seven looks running: a description of the closure, a test by two of its fields, and five requirements of
   its own. So it restates none, and which looks count, what settles a response and what a further pass owes stay
   review's. What the cut gives up: a merge on a word can land while a hosted look's replies are unrecorded, as a merge
@@ -183,34 +181,31 @@ list that stops at 100 of its 172 files; read from Git, that merge touches a nam
 So the paths stop 24 and size 2 more, and the total of 37 is unchanged. Both readers of changed paths give the same set
 on all 70 merges, and none holds a copy.
 
-## The host's review, the draft lock, and what switch-on waits for
+## The host's review, the draft lock, and a further review pass
 
 - **The host's review passes only on a clear verdict, and a failure brings the ask.** A review the host requires that is
   still missing fails the condition, and so does one that asks for changes (`hostReviewStatus`). A halt with the word
   standing, for a required review not yet given, was added and then cut. Where the draft lock is on, a host asks for its
   review only when the request leaves draft (ADR-031), and the lock is released only as the merge runs, so the halt
   would wait for a review that nothing can request. Today's merge ask is where a person can release the request for that
-  review (`run-errand`, its integration interlock). The cost is stated in the draft: where a host requires a review, a
-  word will seldom reach a merge. Rejected: a word that also releases the lock, which gives it a second authority and
-  leaves the request unlocked through review; and dropping the condition, since today's merge does not read the host's
-  review requirement and an actor allowed past the base branch's rules could land past it.
+  review (`run-errand`, its integration interlock). The cost is a stated limit: where a host requires a review, a word
+  will seldom reach a merge. Rejected: a word that also releases the lock, which gives it a second authority and leaves
+  the request unlocked through review; and dropping the condition, since today's merge does not read the host's review
+  requirement and an actor allowed past the base branch's rules could land past it.
 - **A word never releases the draft lock.** So nothing the host starts at the release arrives on a word: its request for
   a required review, and a required check that a project starts only once the request leaves draft, which this
   repository's CI file names as a choice some projects make. Such a check never reports while the word waits, and its
   halt does not clear by waiting. The person takes the word back, and today's merge ask offers the release. Rejected:
   having the merge command tell a check that will never start from one that is slow, which the host does not show. This
   project runs its checks on drafts.
-- **Switch-on waits for review to store a pass chosen inside the ceiling.** Where a findings ask offers another complete
-  pass inside the ceiling, review keeps no record that the person chose it (`spec-autonomy-levels.md`, § Prerequisites).
-  A word given in the same answer could then outlast the pass if the session ended before launching it. Past the ceiling
-  the choice is stored (`settleHoldingPass`) and holds a merge through review's closure (`heldPassClosure`), so storing
-  it inside the ceiling too closes the gap with nothing built here, and the review condition's four things stay as they
-  are. The fix is built as #1687. For an Errand under full branch protection it stores the choice with the approval
-  where the answer approves a fix, and by a command the session runs where every finding was declined; so the session
-  stores a chosen pass before it writes the word. It stores none for a stack member or where the store keeps no state
-  off the branch, and neither can carry a word to a merge. Rejected: a rule that an answer choosing a further pass gives
-  no word, which this unit would carry only until review's fix lands; and stating the gap as a limit, since the loss is
-  a merge without a review pass the person asked for.
+- **A further pass chosen in the same answer is stored before the word.** Inside the ceiling review once kept no record
+  that the person chose another complete pass, so a word given in the same answer could have outlasted the pass if the
+  session ended before launching it. #1687 closed that, with nothing built here: for an Errand under full branch
+  protection review stores the choice with the approval where the answer approves a fix, and by a command the session
+  runs where every finding was declined. A stored choice holds a merge through review's closure (`heldPassClosure`). It
+  stores none for a stack member or where the store keeps no state off the branch, and neither can carry a word to a
+  merge. Rejected: a rule that an answer choosing a further pass gives no word; and stating the gap as a limit, since
+  the loss is a merge without a review pass the person asked for.
 - **`autonomy-levels` builds the check that a log shows a grant, in either order.** Its own merge rule needs the check
   (`spec-autonomy-levels.md`, D2.4). A build of this unit that lands first halts on a grant entry as on any entry it
   does not know.
@@ -275,3 +270,34 @@ finding, and the second found problems in text the first had read, so another mi
 every correction left was a sentence or two, the step ships switched off, and the replay, the trial on later Errands and
 the cost test all have to pass before anything merges on a word. No independent reader has read the last three sentences
 changed: in D2, criterion 3 and criterion 10.
+
+## The evidence behind the numbers
+
+- **The replay.** It covers 72 merge asks over 70 pull requests, made from 2026-12-02 to 2026-12-23. It takes the word
+  as given at every ask that could give it, each at the head its answer left, since no recorded merge holds one. Of the
+  seven that pass the path and size rules and still need an ask, one had an answer other than yes at an earlier ask, one
+  a correction committed with no ask, and five an ask that gives no word after their last one. Four of those five asked
+  to approve a further review pass or its route. For review it reads the clean last look recorded at the merged head,
+  which stands in for review's own answer: those merges predate the launches a credited look needs
+  (`readLaunchStartingPoint`).
+- **Why a word may be given again at a later ask.** Among archived Errands whose first look ended from 2026-12-02 to
+  2026-12-24, 71 of 82 first looks by a local source had findings, against 9 of 119 by the hosted one. The author check
+  adds a round of its own: 29 Errands merged from 2026-12-02 to 2026-12-29 carry a fix commit from it. Ending the word
+  for good at any stop, as the queue step does, would leave it seldom reaching a merge.
+- **How often a base merge costs the ask.** 11 of 172 landings from 2026-12-01 to the end of that month's design work
+  ended in a clean base merge.
+- **What would reopen a cut.** The project manager counts the first 30 merges where a word could have been given
+  (capture `41e9d70b`), and the count decides two things: whether one answer for a list of merges is built, and whether
+  any ask outside the three should give a word. None of the 37 merges that pass met a base conflict.
+
+## For the build
+
+- **The path list needs a setting type of its own.** The base branch now has one for a list of free text
+  (`textListField`), but its default is `[]`, so an absent list could not be told from an empty one, and it refuses a
+  name that holds a bracket, as a path may. Its reader of names (`textListNames`) may still serve.
+- **The approved head has no test yet.** Nothing fails today if `arc errand merge` stops sending it (project inbox
+  `de1305cb`), so Success Criterion 1's test may be the first.
+- **Errands for Success Criterion 6.** 22 finished Errands hold review launches: #1666, #1668 to #1673, #1675, and #1677
+  to #1690. A local source reviewed 21 of them, the hosted one reviewed #1666, and 17 had findings.
+- **A close that runs later.** A merge that landed without its close finishing is closed by `arc errand close`
+  (`closeApart`), which is one of the two routes that write the close entry.
