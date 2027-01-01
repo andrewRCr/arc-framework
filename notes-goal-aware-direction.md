@@ -58,7 +58,8 @@ The spec states it (§ D6). The choices behind it, with what was set aside:
 - **Any other text that names open work holds an entry** (A7). ARC reads a field only in the forms it knows, and a line
   in any other form was passed over without a word. Seventeen ordinary ways to write a second `Work` line each lost the
   entry. Reading more forms does not end that list, so the check stands where ARC decides to remove. None of the 51
-  entries of this repository's order had such text when the rule was made.
+  entries of this repository's order had such text when the rule was made. The check finds a name by the rule that names
+  are built by, words joined by single hyphens, since three reviews each found one more way to write beside it.
 
 - **The second look reads shipped units too** (A8). For a day the design said that this look reads open units only, so that
   it never costs more as work finishes. ARC then decided from what the first listing said of the shipped units, and a
