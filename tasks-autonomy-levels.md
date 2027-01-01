@@ -19,8 +19,8 @@ answers for each state D2.3 names.
 ### `[ ]` **1.1 Measure what a finished grant and log cost every ordinary command — D2.10**
 
 - _Goal:_ No command that the project's cost rule names reads more of a finished Errand's grant and log than two file
-  names and two format entries, apart from the two saved-state reads Task 6.6 waits for, and a test that stays in the
-  suite shows it.
+  names and two format entries, listed as often as D2.10 allows a sync to, apart from the two saved-state reads Task
+  6.6 waits for, and a test that stays in the suite shows it.
 
 - _Context:_ The three record kinds are registered on `main`, and four of the archive reads in the spec's §
   Prerequisites are narrowed there. The two saved-state reads (`captureRefViewState`) are narrowed apart from this unit
@@ -36,6 +36,13 @@ answers for each state D2.3 names.
           owner listing reach the second saved-state read (`desiredProjectionPaths`). The sync is measured with one
           finished Errand's history changed in both clones and with one archive quarter moved in both, as
           `store-ref-archive-read-bounds.test.ts` prepares them. Each case checks that it took its path.
+        - A second sync case has items that were closed in the other clone since the last sync, with one such close and
+          with ten, at both sizes. What the grants and logs add to it is names, format entries and folder metadata
+          alone. It opens no grant or log, and starts no Git process that it does not start without them.
+        - Time that sync once with ten closes, with the grants and logs and without, on an archive of at least 300
+          finished items, which is about what this project's fourth quarter of 2026 held. The times go in the
+          completion report, and no test holds them. Where the difference is more than about 50 ms, stop for the Owner
+          before the growth is accepted.
         - A command that changes something runs with `warmUp: false` on fresh state, since the helper otherwise runs it
           once before it measures. Each such case also checks that its write and the refresh happened.
         - Measure one log write as well, with two other checkouts and with four. Like any store write it starts a
@@ -48,8 +55,8 @@ answers for each state D2.3 names.
           Errand's grant or log, apart from what the two saved-state reads load.
 
     - `[ ]` **1.1.b Remove whatever grows with finished Errands**
-        - Each growth past two names and two format entries for one Errand is removed in this task, except in the two
-          saved-state reads. No approval takes the place of that.
+        - Each growth past what D2.10 accepts is removed in this task, except in the two saved-state reads. No approval
+          takes the place of that.
         - The test lists those two as its only known growth and fails once either stops growing, so the exception cannot
           outlast its cause.
         - A fixed rise in an exact row of `storeLatencyBounds` goes to the Owner with both counts and the reason, before
