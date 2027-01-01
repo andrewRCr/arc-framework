@@ -84,37 +84,13 @@ answers for each state D2.3 names.
 - _Goal:_ Any session reads from one list what happened to a run and what the person still owes an answer to, whatever
   has become of the grant.
 
-    - The entry types are D2.5's. Each has a strict schema, and the reader takes the entry's one JSON object through
-      the schema its `type` names. `merge-word` gets its schema with the first step of the merge given ahead. Until
-      then it is a type this build does not know.
-    - The kind's registration stays as it is, so the store checks an entry's ID alone. Entries take their IDs from
-      `drawEntryId` and merge by `mergeEntryText`, as an Errand's description does.
-    - Where the first step of the merge given ahead landed first, it built the parser, the act and close entries of a
-      merge in the form D2.5 gives, and the halt on an unknown entry. This task then extends them, in the same module
-      (D4.5).
-    - One reader in `lib/autonomy/` returns every unanswered stop in one fixed order, the provisional decisions still
-      owed, the reversals and what was done about each, and whether the log's `change` entries show that the Errand ever
-      had a grant.
-    - Build `test-first` (one behavior at a time):
-        - each entry type round-trips, one over 2,000 characters as stored is refused, and an entry already written is
-          never changed
-        - an unknown type, an unknown member, a missing one and an entry with no object each read as an entry this
-          build does not know, and another entry can still be added to that log and synced
-        - an act entry names a generation or a merge word, and one with both or with neither reads as an entry this
-          build does not know
-        - a merge's act entry and its close entry take D2.5's form, and evidence with a member missing or one too many
-          reads as an entry this build does not know, while the act entry of a merge the person answered for holds none
-        - entries added in two clones all survive the merge
-        - a stop is owed until an answer names it, and a provisional decision until it is confirmed or reversed
-        - stops left open in two clones are both owed after the merge, and an answer to one leaves the other
-        - two answers to one question both stand, an end among them ends the grant, and a reversal among them is carried
-          out
-        - entries with their times shuffled give the same reading
-        - an answer whose text holds an entry's heading and ID, a section heading, a rule and an unclosed comment stays
-          text inside its entry, and the entry after it is still read
-        - no checkout has a file for the log, and a write to it marks no file as changed
-        - a log that holds only answers is no sign of a grant
-        - a change to the grant and its entry land in one batch, and neither lands alone
+- _Outcome:_ `kinds/autonomy-log/` holds a strict schema for each entry type, and `addAutonomyEntry` adds one entry and
+  changes no byte already there. An entry's time is in its title, which no rule reads. `readAutonomyLog`
+  (`lib/autonomy/log-reading.ts`) gives every unanswered stop, the decisions still owed, each reversal with what was done
+  about it, the grants the log ends and whether the Errand ever had one. Each list goes by the entries' IDs, since an
+  entry's place in the log depends on when each clone synced. Where the log holds an entry this build does not know, a
+  caller has to handle that before it can read anything else. An `end` names the grant it ends, and a base merge's act
+  entry says whether it met an overlap.
 
 ### `[x]` **1.4 Store a grant for a queue entry in the giver's records — D2.1, D3.4**
 
@@ -248,6 +224,8 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
     - Resuming a left Errand writes the new clone into the grant in the resume's own batch. `transitionStoreErrand`
       gives a resume no other write today, neither one passed to it nor one planned inside it (`transitionStorage`). It
       gains two, the grant and its log entry.
+    - A resume that answers a suspension logs the change, which names the suspension, and the answer to the stop it was
+      shown in, since only an answer settles a stop.
     - Moving a run that was not left is a raise asked for as a move, in the clone that takes it over. Its confirmation
       names both clones.
     - `arc errand open` re-enters the Errand there first. It looks only for a local branch, and otherwise starts a new
@@ -339,6 +317,8 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
           fails, the report says so and uses the base this clone last fetched (`readLocalReviewBaseTip`). Nothing is
           stored for it.
         - A later span starts at the head the last answered stop was shown at, which that stop's entry records (D2.7).
+        - Neither an entry's time nor its place in the log says which answered stop came last. It is the one whose head is
+          nearest the current head in the branch's history.
         - Build `test-first` (one behavior at a time):
             - a span with uncommitted work shows it apart, with the names of new files
             - a second report in another session starts at the head the last answered stop recorded: one after a
@@ -565,6 +545,8 @@ stops and goes on again after a review with findings, a suspension and a compact
       D2.5's form. Its `pullRequest` is the number of the request the close already confirmed, which
       `ConfirmedCloseLanding` does not pass on today. An Errand with no grant gets a close entry too where its log
       holds a merge word or an ending.
+    - The landing's merge commit can be absent (`ConfirmedCloseLanding.mergeCommitSha`), and the close entry of a merge
+      needs one. The store's close refuses already where the host reports none.
     - Every command that closes the Errand gives the proposed route of each concern no ask has shown, in the text the
       session relays: the close's `notice` after a merge, and `recommendedPromptText` after a close or an abandon. The
       notices already there go the same way (`cleanTerminalErrandReview`). Each text has a length limit in its schema
