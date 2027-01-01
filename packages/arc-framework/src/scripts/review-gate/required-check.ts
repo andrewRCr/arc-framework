@@ -29,3 +29,11 @@ export const RequiredCheckSchema = z.strictObject({
 });
 /** one check's name and state, with the pull request's own run that reported it */
 export type RequiredCheck = z.infer<typeof RequiredCheckSchema>;
+
+/**
+ * a check as it is read from the host. on a required check that passed, `succeeded` says whether the host calls its
+ * result a success, which it does not for a skipped or neutral one. it is absent on the pull request's own run, which
+ * no branch requires, and on a delivery member's checks, whose rows are read without the runs that would show which
+ * count. no result prints it, so it stays out of the check's schema.
+ */
+export type RequiredCheckRead = RequiredCheck & { succeeded?: boolean };

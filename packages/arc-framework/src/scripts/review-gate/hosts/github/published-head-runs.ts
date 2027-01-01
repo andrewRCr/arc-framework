@@ -1,7 +1,7 @@
 /** GitHub Actions runs that verify an exact pull-request head. */
 import { z } from "zod";
 import { runGhRead, type HostedProcessRunner } from "../../hosted/gh-process.js";
-import type { RequiredCheck, RequiredChecksObservationInput } from "../../checks-await.js";
+import type { RequiredCheck, RequiredCheckRead, RequiredChecksObservationInput } from "../../checks-await.js";
 
 const Id = z.number().int().positive();
 const RunSchema = z.object({
@@ -82,7 +82,10 @@ function witnessForRun(target: RequiredChecksObservationInput, run: WorkflowRun)
     ...(baseSha !== undefined && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(baseSha) ? { baseSha } : {}) };
 }
 
-/** project the pull request's own newest run of each workflow when the required rollup has no names */
+/**
+ * project the pull request's own newest run of each workflow when the required rollup has no names. no branch requires
+ * these, so none says whether it succeeded, and a caller that needs a required check's success never finds it here.
+ */
 export function projectPublishedHeadRuns(target: RequiredChecksObservationInput, runs: PublishedHeadRuns): RequiredCheck[] {
   return [...runs.own.values()].map(run => ({
     name: run.name ?? `Workflow ${run.workflow_id}`,
@@ -91,7 +94,8 @@ export function projectPublishedHeadRuns(target: RequiredChecksObservationInput,
   }));
 }
 
-interface CheckRow extends RequiredCheck { runId: string | null; jobId: string | null; actionsLink: boolean }
+/** one row the host lists for a check, with the actions run and job it links to */
+export interface CheckRow extends RequiredCheck { succeeded: boolean; runId: string | null; jobId: string | null; actionsLink: boolean }
 
 async function readAttemptJobs(runner: HostedProcessRunner, repository: string, run: WorkflowRun,
   signal: AbortSignal): Promise<Set<string>> {
@@ -117,26 +121,30 @@ function newestAttemptJobs(context: RowContext, run: WorkflowRun): Promise<Set<s
 }
 
 /** the state a row counts toward its check, or null for a hand dispatch's row or one a newer run or attempt replaced */
-async function countRow(row: CheckRow, context: RowContext): Promise<RequiredCheck | null> {
-  const { name, state, runId, jobId, actionsLink } = row;
+async function countRow(row: CheckRow, context: RowContext): Promise<RequiredCheckRead | null> {
+  const { name, state, succeeded, runId, jobId, actionsLink } = row;
   // a row whose actions run the head's listing cannot identify holds its check pending rather than count unseen work
-  if (runId === null) return { name, state: actionsLink ? "pending" : state };
+  if (runId === null) return actionsLink ? { name, state: "pending" } : { name, state, succeeded };
   const runs = await context.runs();
   const run = runs.byId.get(Number(runId));
   if (run === undefined) return { name, state: "pending" };
   if (run.event === "workflow_dispatch" || runs.newest.get(workflowTrigger(run)) !== run) return null;
   if (run.run_attempt > 1 && (jobId === null || !(await newestAttemptJobs(context, run)).has(jobId))) return null;
   const { target } = context;
-  return { name, state, ...(ownsRun(run, target) ? { witness: witnessForRun(target, run) } : {}) };
+  return { name, state, succeeded, ...(ownsRun(run, target) ? { witness: witnessForRun(target, run) } : {}) };
 }
 
-/** a check is failed when a counting row failed, pending while one is unfinished or none is left, and green otherwise */
-function reduceCheck(name: string, counting: readonly RequiredCheck[]): RequiredCheck {
+/**
+ * a check is failed when a counting row failed, pending while one is unfinished or none is left, and green otherwise. a
+ * green one succeeded when any counting row did, since the host counts a skipped or neutral row as passed beside it.
+ */
+function reduceCheck(name: string, counting: readonly RequiredCheckRead[]): RequiredCheckRead {
   const state = counting.some(check => check.state === "failed") ? "failed"
     : counting.length === 0 || counting.some(check => check.state === "pending") ? "pending" : "green";
   // the witness names the pull request's own run only where that run reported the check's state
   const witness = counting.find(check => check.state === state && check.witness !== undefined)?.witness;
-  return { name, state, ...(witness === undefined ? {} : { witness }) };
+  return { name, state, ...(witness === undefined ? {} : { witness }),
+    ...(state === "green" ? { succeeded: counting.some(check => check.succeeded === true) } : {}) };
 }
 
 /**
@@ -148,7 +156,7 @@ export async function countPublishedRequiredChecks(input: {
   rows: readonly CheckRow[];
   runner: HostedProcessRunner;
   signal: AbortSignal;
-}): Promise<RequiredCheck[]> {
+}): Promise<RequiredCheckRead[]> {
   const { target, rows, runner, signal } = input;
   // the head's runs are read once, and only when a row links to an actions run
   let runs: Promise<PublishedHeadRuns> | undefined;
@@ -156,5 +164,5 @@ export async function countPublishedRequiredChecks(input: {
     runs: () => runs ??= readPublishedHeadRuns(runner, target, signal) };
   const counted = await Promise.all(rows.map(row => countRow(row, context)));
   return [...new Set(rows.map(({ name }) => name))].map(name => reduceCheck(name,
-    counted.filter((check): check is RequiredCheck => check !== null && check.name === name)));
+    counted.filter((check): check is RequiredCheckRead => check !== null && check.name === name)));
 }

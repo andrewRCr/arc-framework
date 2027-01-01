@@ -39,7 +39,7 @@ it("counts a required check that runs only on push", async () => {
   const host = publishedCheckHost({ rows: () => [lintRow(152, 124)], runs: () => [pushRun()] });
   await expect(observe(host)).resolves.toEqual({
     schemaVersion: 1, mode: "review-checks-observe", ...publishedTarget,
-    state: "green", nextAction: "complete", checks: [{ name: "Lint", state: "green" }],
+    state: "green", nextAction: "complete", checks: [{ name: "Lint", state: "green" }], succeeded: ["Lint"],
   });
 });
 
@@ -73,6 +73,37 @@ it.each([
   await expect(observe(host)).resolves.toMatchObject({ state, checks: [{ name: "Lint", state }] });
 });
 
+const successRow = (run: number, job: number) => lintRow(run, job);
+const skippedRow = (run: number, job: number) => ({ ...lintRow(run, job), state: "SKIPPED", bucket: "skipping" });
+const neutralRow = (run: number, job: number) => ({ ...lintRow(run, job), state: "NEUTRAL", bucket: null });
+
+it.each([
+  ["successful", successRow(151, 123), ["Lint"]],
+  ["skipped", skippedRow(151, 123), []],
+  ["neutral", neutralRow(151, 123), []],
+] as const)("reads a %s check as passed, and as a success only where the host calls it one", async (_label, row, succeeded) => {
+  const host = publishedCheckHost({ rows: () => [row], runs: () => [pullRequestRun()] });
+  await expect(observe(host)).resolves.toMatchObject({ state: "green", checks: [{ name: "Lint", state: "green" }], succeeded });
+});
+
+it("reads a check as a success where one of its counting rows is skipped and another succeeded", async () => {
+  const host = publishedCheckHost({
+    rows: () => [skippedRow(151, 123), successRow(152, 124)], runs: () => [pullRequestRun(), pushRun()],
+  });
+  await expect(observe(host)).resolves.toMatchObject({ state: "green", checks: [{ name: "Lint", state: "green" }], succeeded: ["Lint"] });
+});
+
+it.each([
+  ["a run that a newer one replaced", [successRow(150, 120), skippedRow(151, 123)],
+    [pullRequestRun({ id: 150, run_number: 7 }), pullRequestRun()]],
+  ["an attempt that a newer one replaced", [successRow(151, 120), skippedRow(151, 123)], [pullRequestRun({ run_attempt: 2 })]],
+  ["a run started by hand", [successRow(153, 125), skippedRow(151, 123)],
+    [pullRequestRun({ id: 153, run_number: 10, event: "workflow_dispatch", pull_requests: [] }), pullRequestRun()]],
+] as const)("reads a check its current run skipped as no success beside a successful row from %s", async (_label, rows, runs) => {
+  const host = publishedCheckHost({ rows: () => [...rows], runs: () => [...runs], attemptJobs: [123] });
+  await expect(observe(host)).resolves.toMatchObject({ state: "green", checks: [{ name: "Lint", state: "green" }], succeeded: [] });
+});
+
 it("counts required rows outside GitHub Actions by the same rule", async () => {
   const row = (bucket: "pass" | "fail", build: number) => ({
     name: "Lint", state: buckets[bucket], bucket, link: `https://ci.example.com/build/${build}`,
@@ -84,6 +115,12 @@ it("counts required rows outside GitHub Actions by the same rule", async () => {
 it("uses the pull request's own workflow run when the required rollup is empty", async () => {
   const host = publishedCheckHost({ runs: () => [pullRequestRun()] });
   await expect(observe(host)).resolves.toMatchObject({ state: "green", checks: [{ name: "CI", witness }] });
+});
+
+it("never reads the pull request's own successful run as a required check's success", async () => {
+  const reading = await observe(publishedCheckHost({ runs: () => [pullRequestRun()] }));
+  expect(reading).toMatchObject({ state: "green", checks: [{ name: "CI", state: "green" }] });
+  expect(reading).not.toHaveProperty("succeeded");
 });
 
 it("waits once for a first report and accepts the second read", async () => {

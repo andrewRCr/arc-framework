@@ -8,6 +8,7 @@ import {
   HEAD_CHECKS_UNREPORTED_NOTE,
   observeRequiredChecks,
   type RequiredCheck,
+  type RequiredCheckRead,
   type RequiredChecksPort,
 } from "../../../../src/scripts/review-gate/checks-await.js";
 import type { BoundedWaitClock } from "../../../../src/scripts/review-gate/bounded-wait.js";
@@ -19,7 +20,7 @@ function clock(): BoundedWaitClock {
   return { now: () => now, sleep: async (milliseconds) => { now += milliseconds; } };
 }
 
-function port(checks: RequiredCheck[]): RequiredChecksPort {
+function port(checks: RequiredCheckRead[]): RequiredChecksPort {
   return {
     resolveRepository: async () => "owner/repo",
     readHead: async () => headSha,
@@ -334,6 +335,19 @@ describe("required-checks await", () => {
       timeoutMs: 2_000,
       pollIntervalMs: 500,
     }, { port: port([...checks]), clock: clock() })).resolves.toMatchObject({ state, nextAction });
+  });
+
+  it.each([
+    ["green", []],
+    ["failed", [{ name: "test", state: "failed" }]],
+    ["pending", [{ name: "test", state: "pending" }]],
+  ] as const)("prints a %s result's passing check without whether the host calls it a success", async (state, others) => {
+    const result = await awaitRequiredChecks({
+      repository: "owner/repo", pullRequest: 42, headSha, timeoutMs: 500, pollIntervalMs: 500,
+    }, { port: port([{ name: "build", state: "green", succeeded: true }, ...others]), clock: clock() });
+    expect(result).toMatchObject({ mode: "review-checks-await", state });
+    expect(result).toHaveProperty("checks", [{ name: "build", state: "green" }, ...others]);
+    expect(result).not.toHaveProperty("succeeded");
   });
 
   it.each([

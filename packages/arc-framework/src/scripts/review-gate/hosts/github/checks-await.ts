@@ -1,8 +1,8 @@
 /** GitHub required-check observations for one pull request. */
 
 import { runGhRead, type HostedProcessRunner } from "../../hosted/gh-process.js";
-import { countPublishedRequiredChecks, projectPublishedHeadRuns, readPublishedHeadRuns } from "./published-head-runs.js";
-import type { RequiredCheck, RequiredChecksPort } from "../../checks-await.js";
+import { countPublishedRequiredChecks, projectPublishedHeadRuns, readPublishedHeadRuns, type CheckRow } from "./published-head-runs.js";
+import type { RequiredCheck, RequiredCheckRead, RequiredChecksPort } from "../../checks-await.js";
 import { GitObjectIdSchema } from "../../core/gate-contract-v2-schema.js";
 
 function parse(text: string, path: string): unknown {
@@ -255,9 +255,9 @@ export function startGhRequiredStatusPolicyRead(
 }
 
 function mergeConfiguredChecks(
-  observed: readonly RequiredCheck[],
+  observed: readonly RequiredCheckRead[],
   configuredContexts: readonly string[],
-): RequiredCheck[] {
+): RequiredCheckRead[] {
   const result = [...observed];
   const observedNames = new Set(observed.map(({ name }) => name));
   for (const context of configuredContexts) {
@@ -303,7 +303,7 @@ async function readCheckRows(
   pullRequest: number,
   signal: AbortSignal,
   requiredOnly: boolean,
-): Promise<Array<RequiredCheck & { runId: string | null; jobId: string | null; actionsLink: boolean }>> {
+): Promise<CheckRow[]> {
   const result = await runGhRead(runner, `gh pr checks ${repository}#${pullRequest} (${requiredOnly ? "required" : "observed"})`, [
     "pr", "checks", String(pullRequest), "--repo", repository,
     ...(requiredOnly ? ["--required"] : []),
@@ -323,6 +323,7 @@ async function readCheckRows(
     return {
       name: check.name,
       state: checkState(check.bucket, check.state, `${path}[${index}]`),
+      succeeded: check.state === "SUCCESS",
       runId: binding?.runId ?? null,
       jobId: binding?.jobId ?? null,
       actionsLink: typeof check.link === "string" && /^https:\/\/github\.com\/[^/]+\/[^/]+\/actions\/runs\//iu.test(check.link),
@@ -381,7 +382,7 @@ export function createGhRequiredChecksPort(runner: HostedProcessRunner, publishe
     }));
   }
 
-  async function readRequiredChecks(repository: string, pullRequest: number, signal: AbortSignal): Promise<RequiredCheck[]> {
+  async function readRequiredChecks(repository: string, pullRequest: number, signal: AbortSignal): Promise<RequiredCheckRead[]> {
     const rows = await readCheckRows(runner, repository, pullRequest, signal, true);
     const target = publishedHead === undefined ? null : { repository, pullRequest, headSha: publishedHead };
     const checks = target === null

@@ -13,11 +13,11 @@ import { ReviewCommandDiagnosticSchema } from "./core/review-command-diagnostic.
 import { ReviewContinuationSchema } from "./core/review-continuation.js";
 import { HostHoldFindingSchema } from "./host-hold-finding.js";
 import { HostMergeVerdictSchema } from "./host-merge-verdict.js";
-import { RequiredCheckSchema, RequiredChecksObservationInputSchema, type RequiredCheck, type RequiredChecksObservationInput }
-  from "./required-check.js";
+import { RequiredCheckSchema, RequiredChecksObservationInputSchema, type RequiredCheck, type RequiredCheckRead,
+  type RequiredChecksObservationInput } from "./required-check.js";
 
 export { RequiredCheckSchema, RequiredChecksObservationInputSchema };
-export type { RequiredCheck, RequiredChecksObservationInput };
+export type { RequiredCheck, RequiredCheckRead, RequiredChecksObservationInput };
 
 export const ChecksAwaitInputSchema = RequiredChecksObservationInputSchema.extend({
   timeoutMs: z.number().int().positive().max(AWAIT_TIMEOUT_LIMIT_MS),
@@ -33,7 +33,7 @@ export interface RequiredChecksPort {
   emptyRollupRequiresReport?: true;
   resolveRepository(signal: AbortSignal): Promise<string>;
   readHead(repository: string, pullRequest: number, signal: AbortSignal): Promise<string>;
-  readRequiredChecks(repository: string, pullRequest: number, signal: AbortSignal): Promise<RequiredCheck[]>;
+  readRequiredChecks(repository: string, pullRequest: number, signal: AbortSignal): Promise<RequiredCheckRead[]>;
   readObservedChecks(repository: string, pullRequest: number, signal: AbortSignal): Promise<RequiredCheck[]>;
 }
 
@@ -90,7 +90,14 @@ export const RequiredChecksObservationResultSchema = z.union([
     checks: z.tuple([]),
     detail: z.string().min(1),
   }),
-  z.strictObject({ ...ChecksObservationBaseShape, state: z.literal("green"), nextAction: z.literal("complete"), checks: z.array(RequiredCheckSchema) }),
+  z.strictObject({
+    ...ChecksObservationBaseShape,
+    state: z.literal("green"),
+    nextAction: z.literal("complete"),
+    checks: z.array(RequiredCheckSchema),
+    /** the required checks the host calls a success; absent where the read cannot say, as with the pull request's own runs */
+    succeeded: z.array(z.string().trim().min(1)).optional(),
+  }),
   z.strictObject({ ...ChecksObservationBaseShape, state: z.literal("failed"), nextAction: z.literal("stop"), checks: z.array(RequiredCheckSchema) }),
   z.strictObject({
     ...ChecksObservationBaseShape,
@@ -147,6 +154,12 @@ export async function observeRequiredChecks(input: RequiredChecksObservationInpu
   return noteUnreportedHead(await observeRequiredChecksOnce(input, dependencies));
 }
 
+/** name the checks the host calls a success, or nothing where the read says it of none either way */
+function nameSucceeded(read: readonly RequiredCheckRead[]): { succeeded?: string[] } {
+  if (read.every(({ succeeded }) => succeeded === undefined)) return {};
+  return { succeeded: read.filter(({ succeeded }) => succeeded === true).map(({ name }) => name) };
+}
+
 async function observeRequiredChecksOnce(
   input: RequiredChecksObservationInput,
   dependencies: RequiredChecksObservationDependencies,
@@ -181,11 +194,13 @@ async function observeRequiredChecksOnce(
       return { ...base(), state: "stale-target", nextAction: "stop", actualHeadSha };
     }
     dependencies.signal.throwIfAborted();
-    checks = await dependencies.port.readRequiredChecks(
+    const read = await dependencies.port.readRequiredChecks(
       repository,
       input.pullRequest,
       dependencies.signal,
     );
+    // results print these checks as they are, so each keeps only what a result may show
+    checks = read.map(({ name, state, witness }) => ({ name, state, ...(witness === undefined ? {} : { witness }) }));
     const headAfterRequiredChecks = await readMovedHead();
     if (headAfterRequiredChecks !== null) {
       return { ...base(), state: "stale-target", nextAction: "stop", actualHeadSha: headAfterRequiredChecks };
@@ -197,7 +212,7 @@ async function observeRequiredChecksOnce(
         : { ...base(), state: "not-required", nextAction: "complete", checks: [] };
     }
     if (status === "green") {
-      return { ...base(), state: "green", nextAction: "complete", checks };
+      return { ...base(), state: "green", nextAction: "complete", checks, ...nameSucceeded(read) };
     }
     if (status === "failed") {
       return { ...base(), state: "failed", nextAction: "stop", checks };
@@ -363,6 +378,12 @@ function withAwaitTiming(
   }
   if (observation.state === "unavailable") {
     return ChecksAwaitResultSchema.parse({ ...projected, elapsedMs });
+  }
+  if (observation.state === "green") {
+    // which checks succeeded is for a caller that holds the observation, and a wait prints its checks alone
+    const { succeeded: _succeeded, ...printed } = observation;
+    void _succeeded;
+    return ChecksAwaitResultSchema.parse({ ...printed, mode: projected.mode });
   }
   return ChecksAwaitResultSchema.parse(projected);
 }
