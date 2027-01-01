@@ -69,15 +69,15 @@ conversation's one full run never reached the part it tests, so its rule was set
 case too. The plan reviewer's brief did no better on the scores than a one-line request and left out faults worth
 having. It stays as it is, and a brief that reports more is to be tried in the same later unit.
 
-**Evidence.** Verification at `11e60adfb8`, with `main` merged in through `166bc2e746`: of 21 criteria, 20 are met and one is
-superseded by A1. Eight are met with a named difference. The harness's 466 tests pass at that commit. They are outside
-the declared checks. Every figure in the account was also worked out by separate code. The harness runs on Linux only,
-and nothing was run on Windows or macOS.
+**Evidence.** Verification at `11e60adfb8`, with `main` merged in through `166bc2e746`: of 21 criteria, 20 are met and
+one is superseded by A1. Eight are met with a named difference. The harness's 466 tests pass at that commit. They are
+outside the declared checks. Every figure in the account was also worked out by separate code. The harness runs on
+Linux only, and nothing was run on Windows or macOS.
 
 **Review.** It ended on an accepted stop after two complete code reviews. The first found 25 serious problems and the
 second five. They were fixed or settled, and fresh readers checked the fixes, except for two lines of wording. So no
-complete review has come back clean, and the criteria marks are the author's own for the last commit. Known limits stay:
-the harness trusts the files it wrote, so it refuses one it can't read and doesn't notice one that was removed or edited.
-Numbers written in words in the account aren't checked against its tables.
+complete review has come back clean, and the criteria marks are the author's own for the last commit. Known limits
+stay: the harness trusts the files it wrote, so it refuses one it can't read and doesn't notice one that was removed
+or edited. Numbers written in words in the account aren't checked against its tables.
 
 ---
