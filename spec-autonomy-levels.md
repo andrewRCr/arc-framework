@@ -107,26 +107,26 @@ Each item is a contract another change ships. This design builds against the con
   review resolve` makes the merge command's own decision. A base merge that the change needs, and its checks, then come
   before the ask, and the result carries the base merge's command. Until it lands, the ask comes first, as today: a base
   merge found after it makes a new head, and the person is asked again.
-- **An overlap read that can say what it could not see.** Today's read drops other owners' work in team mode
-  (`keepOwner`), never matches a path Git quotes (`committedMatches`, `readUncommittedPaths`), and answers a missing
-  identity with an empty overlap list and a note (`handleErrandCheck`). Those three are repaired before this design is
-  built. A read counts as complete when it shows, for every other in-flight work item, at every tip this clone can see
-  for it, a path read that loses nothing, all on one observation. Uncommitted work is read in full: untracked files
-  whatever Git's own settings say, and edits that an index mark hides (`readHiddenEdits`; A23). In flight means that
-  this clone's store holds an active record of it (`deriveStoreInFlight`; A20). Work in the backlog is not read, parked
-  work included, and a fetched branch that no record names is neither read nor a failure (`addResidue`). So the read
-  shows nothing of work that another machine has not pushed, or whose branch it pushed before the sync that publishes
-  its record. A run neither stops nor asks over that work, which meets the change when it next takes in the base. If no
-  change has settled how the read reports that it is complete when this design is built, this design does, since D3.9
-  and D3.10 depend on it.
+- **An overlap read that can say what it could not see.** The read that `arc errand check` makes has been repaired
+  (A25). It covers every owner's work and the design unit a session came from. It reads each path whole, a rename at
+  both ends, and lists untracked files whatever Git's own settings say. It answers a missing identity as `unavailable`
+  (`runStoreErrandOverlap`, `handleErrandCheck`). It does not yet say that it is complete. It reads one tip for each
+  item, where a local branch and its remote copy can differ, and passes over edits that an index mark hides
+  (`readHiddenEdits`). A read counts as complete when it shows, for every other in-flight work item, at every tip this
+  clone can see for it, a path read that loses nothing, uncommitted work included, all on one observation. In flight
+  means that this clone's store holds an active record of it (`deriveStoreInFlight`; A20). Work in the backlog is not
+  read, parked work included, and a fetched branch that no record names is neither read nor a failure (`addResidue`).
+  So the read shows nothing of work that another machine has not pushed, or whose branch it pushed before the sync that
+  publishes its record. A run neither stops nor asks over that work, which meets the change when it next takes in the
+  base. The first step of the merge given ahead needs the complete read too, and whichever is built first builds it for
+  both.
 - **Archive reads bounded to one subject.** No command that the project's cost rule names reads archived records it
-  does not need. Four reads that did now take folder metadata and the records they need: a sync that moves a history
-  ref (`readSyncHistoryQuarters`), a divergent merge of an archive quarter (`mergeArchiveTree`), a projection refresh
-  after a close (`scanEndRefs`), and a listing by kind (`listCapturedRecords`). Two still load the whole saved state
-  (`captureRefViewState`): a full rebuild of the projection, and a refresh where the checkout's view is `cohort` or its
-  owner listing came back incomplete. D2.10's measurement finds any other. This design is built without waiting for
-  those two (A22). Until both are narrowed, no grant or log is written outside a test store and this design does not
-  merge.
+  does not need. Six reads that did now take folder metadata and the records they need: a sync that moves a history ref
+  (`readSyncHistoryQuarters`), a divergent merge of an archive quarter (`mergeArchiveTree`), a projection refresh after
+  a close (`scanEndRefs`), a listing by kind (`listCapturedRecords`), a listing of a saved state
+  (`readArchivedListing`), and a full rebuild of the projection, which leaves every finished grant and log unread
+  (`listedWorkItemKinds`). They have landed (A25). D2.10 names one more that is known, and its measurement finds any
+  other.
 - **An always-on commit command** (`interlock-release-refinement`). `arc release commit` and `arc release push` become
   always on, their opt-in goes, and the commit command refuses a commit that waits on a person until the call carries
   their answer. The commit command also reads the grant and logs the commit (D2.4). Until each of the two commands is
@@ -816,10 +816,11 @@ The archive reads that would still meet them are the prerequisites' to narrow.
 and a log, and measures every command the rule names with those records and without them, for one set of Errands and
 for twice as many, a refresh after one more close and a full rebuild included. It counts the processes started and the
 objects and bytes read, since a fixed number of processes can hide a growing read. Whatever grows with the number of
-finished Errands is removed in that task, except the two saved-state reads the prerequisites name, which the
-measurement lists as its only known growth. Both are gone, and the measurement passes with no exception, before a grant
-is written outside a test store. No approval takes the place of that. A fixed rise in an exact row of
-`storeLatencyBounds` takes the person's approval, with both counts and the reason.
+finished Errands, beyond the one exception below, is removed in that task and before a grant is written outside a test
+store. No approval takes the place of that. One such read is known today. A write check that looks up another work item
+by its name loads every finished item's records, as a save that adds a dependency does (`checkMetaDependsOn`,
+`createRefWriteViews`; A25). A fixed rise in an exact row of `storeLatencyBounds` takes the person's approval, with
+both counts and the reason.
 
 **What remains is one accepted exception to the rule, and the only one:** two file names and two format entries for
 each finished Errand, in the listings and folder metadata those commands already read. That is about 250 bytes each, or
@@ -1715,5 +1716,8 @@ None blocks the build. Each is implementation detail this design leaves open.
   verify-design-unit.
 - **A24** — 2026-12-31 — design: a sync may list a finished Errand's file names more than once. _Supersedes:_ D2.10.
   _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A25** — 2026-12-31 — spec-depth: the overlap and archive reads have landed, and what each still leaves.
+  _Supersedes:_ § Prerequisites; D2.10. _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending →
+  verify-design-unit.
 
 ---
