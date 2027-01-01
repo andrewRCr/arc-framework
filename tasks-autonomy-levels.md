@@ -317,8 +317,8 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
           fails, the report says so and uses the base this clone last fetched (`readLocalReviewBaseTip`). Nothing is
           stored for it.
         - A later span starts at the head the last answered stop was shown at, which that stop's entry records (D2.7).
-        - Neither an entry's time nor its place in the log says which answered stop came last. It is the one whose head is
-          nearest the current head in the branch's history.
+        - Neither an entry's time nor its place in the log says which answered stop came last. It is the one whose head
+          is nearest the current head in the branch's history.
         - Build `test-first` (one behavior at a time):
             - a span with uncommitted work shows it apart, with the names of new files
             - a second report in another session starts at the head the last answered stop recorded: one after a
