@@ -19,12 +19,11 @@ answers for each state D2.3 names.
 ### `[ ]` **1.1 Measure what a finished grant and log cost every ordinary command — D2.10**
 
 - _Goal:_ No command that the project's cost rule names reads more of a finished Errand's grant and log than two file
-  names and two format entries, listed as often as D2.10 allows a sync to, apart from the two saved-state reads Task
-  6.6 waits for, and a test that stays in the suite shows it.
+  names and two format entries, listed as often as D2.10 allows a sync to, and a test that stays in the suite shows it.
 
-- _Context:_ The three record kinds are registered on `main`, and four of the archive reads in the spec's §
-  Prerequisites are narrowed there. The two saved-state reads (`captureRefViewState`) are narrowed apart from this unit
-  and do not hold this task. Nothing outside a test store writes a grant or a log before Task 6.6.
+- _Context:_ The three record kinds are registered on `main`, and the archive reads in the spec's § Prerequisites are
+  narrowed there. A full rebuild already leaves both kinds unread (`store-ref-archive-listing-bounds.test.ts`). Nothing
+  outside a test store writes a grant or a log before Task 6.6.
 
     - `[ ]` **1.1.a Seed finished Errands and measure every command the rule names**
         - The fixture sits beside `createProjectionTimingTemplates` and archives one set of Errands and twice as many,
@@ -32,10 +31,14 @@ answers for each state D2.3 names.
         - Measure session start, `arc status`, `arc agenda`, `arc locus`, `arc inbox`, `arc save`, `arc sync`, a
           projection refresh after one more close, and a full rebuild. `store-cli-counts.e2e.test.ts` covers the first
           five only.
-        - The refresh is measured in the default view and in the `cohort` view, since only that view and an incomplete
-          owner listing reach the second saved-state read (`desiredProjectionPaths`). The sync is measured with one
-          finished Errand's history changed in both clones and with one archive quarter moved in both, as
-          `store-ref-archive-read-bounds.test.ts` prepares them. Each case checks that it took its path.
+        - The refresh is measured in the default view and in the `cohort` view, which lists other units' work by a
+          route of its own (`desiredProjectionPaths`). The sync is measured with one finished Errand's history changed
+          in both clones and with one archive quarter moved in both, as `store-ref-archive-read-bounds.test.ts`
+          prepares them. Each case checks that it took its path.
+        - The save is measured with an ordinary edit, with one that adds a dependency to a design unit's meta and with
+          one that pauses a unit until another ends, and the sync also with such an edit to merge. Each of these looks
+          another work item up by name, which loads every finished item's records today (`checkMetaDependsOn`,
+          `createRefWriteViews`).
         - A second sync case has items that were closed in the other clone since the last sync, with one such close and
           with ten, at both sizes. What the grants and logs add to it is names, format entries and folder metadata
           alone. It opens no grant or log, and starts no Git process that it does not start without them.
@@ -52,13 +55,13 @@ answers for each state D2.3 names.
         - Count the Git processes ARC starts, which `measureStoreCli` reports without the ones Git starts itself, and
           the objects and bytes read. `objectReadChannel` (`lib/store/diagnostics.ts`) reports today only how many
           objects a batch read. It gains each object's name and size, so the test also shows that none is a finished
-          Errand's grant or log, apart from what the two saved-state reads load.
+          Errand's grant or log.
 
     - `[ ]` **1.1.b Remove whatever grows with finished Errands**
-        - Each growth past what D2.10 accepts is removed in this task, except in the two saved-state reads. No approval
-          takes the place of that.
-        - The test lists those two as its only known growth and fails once either stops growing, so the exception cannot
-          outlast its cause.
+        - Each growth past what D2.10 accepts is removed in this task, the lookup in a write check among them. No
+          approval takes the place of that. Where that repair would be larger than this task should carry, the project
+          manager is told before it is built. A cohort's close loads the same records (`preparedCohortParents`), and
+          the rule does not name that command.
         - A fixed rise in an exact row of `storeLatencyBounds` goes to the Owner with both counts and the reason, before
           the row changes.
         - The test compares the two sizes, so it fails when a later change brings a growing read back.
@@ -367,9 +370,10 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
 - _Goal:_ A path another work item touches stops a granted run once, and what the read could not see is never taken as
   no overlap.
 
-- _Note:_ The spec's § Prerequisites has today's overlap read repaired first. If no change has settled by then how the
-  read reports that it is complete, this task does: a path read that loses nothing, for every other in-flight work item,
-  at every tip this clone can see, on one observation.
+- _Note:_ The spec's § Prerequisites says what today's overlap read covers and what it leaves out. The first step of
+  the merge given ahead needs the complete read as well. If it has not built it by then, this task does: a path read
+  that loses nothing, for every other in-flight work item, at every tip this clone can see and in its uncommitted work,
+  on one observation.
 
     - Each boundary makes the read `arc errand check` makes (`runStoreErrandOverlap`), over the paths the change
       touches.
@@ -927,8 +931,7 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
 
 - _Context:_ The project manager supplies the two queue entries. Each Errand still brings its merge to the person.
 
-    - Before either run writes a grant, both saved-state reads are narrowed on `main` and merged into this branch, and
-      Task 1.1's measurement passes with its exception removed.
+    - Before either run writes a grant, Task 1.1's measurement passes on this branch with `main` merged in.
     - Read each log back with `arc autonomy show`, and record any stop that carried no decision.
 
 ### `[ ]` **6.7 Check every file the sweep names** — validate exit criterion at segment scope
