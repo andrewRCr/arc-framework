@@ -5246,3 +5246,26 @@ Someone who moves a project's stored state to another remote sees the details of
 - _Not here:_ a notice about a conflict in the runner's own record, such as the one `arc status --project --fetch`
   prints. The fetch filed it, and its owner has to hear about it.
 - _Captured during:_ `goal-aware-direction`'s criteria review.
+
+### `[ ]` **Let a stop end the criteria read of a finding's fix after that fix is launched**
+
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+- _Created:_ `2026-12-31`
+- _Captured by:_ `andrew`
+- _Reviewed:_ `2026-12-31`
+- _Id:_ `84b00854`
+
+Someone who accepts a stop after a criteria finding's fix was launched still can't land the change until the fix's
+criteria read has run, even though the stop names that fix.
+
+- _Observation:_ accepted before the launch, a stop that names the fix ends its read: the launch records the read as
+  skipped. Accepted after the launch, the stop is recorded as `owner-accepted`, but `arc review pre-publication` keeps the
+  `criteria-read-unfinished` and `criteria-fix-read-owed` blockers. Their remedies only say to run the read.
+  Reproduced end to end on `be87eef158`, on a published singleton design unit.
+- _Approach:_ treat the read as ended whichever came first, as a fix that no finding asked for is treated once
+  `stop-covers-unasked-fix-read` lands. That Errand adds one shared test for a read a stop ended
+  (`isCriteriaReadStopped` in `scripts/review-gate/runtime/review-launch-amendment.ts`), which skips any launch that
+  reads a finding's fix. The criteria fix's own blocker in `review-closure.ts` needs the same answer. A read that has
+  returned findings still needs its answers, and a stop given for something else must not end it.
+- _Captured during:_ `stop-covers-unasked-fix-read`.
