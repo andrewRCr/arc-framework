@@ -158,9 +158,9 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
 - _Goal:_ A person can always end a run, a run left in one clone goes on in another with its whole log, and nothing
   brings an ended or replaced grant back.
 
-- _Outcome:_ `arc autonomy set` ends a run from any clone (`lib/autonomy/end.ts`), lets a suspended one go on under the same
-  grant (`resume.ts`), and takes one over from another clone with `--move`, which is a raise. `arc errand open` carries the
-  grant of a left Errand to the clone that resumes it (`carry.ts`), and so do `promote` and `materialize`.
+- _Outcome:_ `arc autonomy set` ends a run from any clone (`lib/autonomy/end.ts`), lets a suspended one go on under the
+  same grant (`resume.ts`), and takes one over from another clone with `--move`, which is a raise. `arc errand open`
+  carries the grant of a left Errand to the clone that resumes it (`carry.ts`), and so do `promote` and `materialize`.
     - A new grant keeps the `spanStart` of the one stored for the same claim, standing or ended. So the next report still
       shows each commit that nobody has been shown, whichever run or clone made it.
     - The refusal in another clone shows where the Errand is already open on its branch, so it prints a Git command that
@@ -487,7 +487,7 @@ stops and goes on again after a review with findings, a suspension and a compact
       (`acquireLifecycleRecords`). A grant that only a newer build can read must not hold them up once the promotion has
       ended it.
     - A promote that resumes a left Errand can fail to take its grant along, and its result does not say so, as an open's
-      and a materialize's do (`resumeWithGrant`). After a promote the grant stays stored with no end in the log.
+      and a materialize's do (`resumeWithGrant`).
     - Build `test-first` (one behavior at a time):
         - a promotion refused with a decision owed, then made after its answer
         - one answer that reverses a decision and asks for the promotion gives no promotion, also where that session
