@@ -89,8 +89,8 @@ cost test names every read that grows with finished logs.
     - `[ ]` **1.3.b Read them at a commit, with a digest of what was shown**
         - One reader takes a commit and returns on, off with the reason, or unread. It reads the file from Git at that
           commit and never from the checkout. A commit with no settings file reads as off, as its absence does today.
-        - The terms digest is `canonicalDigest` over the parsed list and the limit, so spacing and quotes change nothing
-          and any change to either does.
+        - The terms digest is `canonicalDigest` over the parsed list and the limit, so spacing and quotes change
+          nothing. Any other change to either does, but for two Unicode spellings of one text, which share a digest.
         - The path match is `matchesGlob` from `change-facts.ts`, exported, with `?` escaped as well. Its callers' own
           lists hold none.
         - Build `test-first` (one behavior at a time):
@@ -164,8 +164,9 @@ same run writes no log.
       second, before any host call.
     - The base branch's copy is read at the clone's remote-tracking ref, with no fetch. A read source is found through
       `readRefDesignation` and `statePublisher`.
-    - Work not yet committed is read as the working tree against the merge base with the base branch: tracked changes,
-      and untracked files that Git does not ignore, each counted as added lines. It hides no changed submodule.
+    - One read of the change serves all three asks: the working tree against the merge base of the Errand's branch and
+      the base branch. It takes in tracked changes, committed or not, and untracked files that Git does not ignore, each
+      counted as added lines. It hides no changed submodule.
     - Build `test-first` (one behavior at a time):
         - each of the seven stops the offer alone, with its own reason, and nothing after it is read
         - with the step off nothing is fetched and the host is not called
@@ -173,6 +174,7 @@ same run writes no log.
           publisher is not
         - a log that holds another clone's entry, an unknown one or an open conflict is offered none
         - an untracked file over the limit, or in a named path, stops the offer, and an ignored one does not
+        - at a later ask, a change already committed that is over the limit or in a named path stops the offer
         - a host that cannot be read stops the offer with that reason
 
 ### `[ ]` **2.2 Write an ending before each ask, and offer the word with it — D4**
@@ -257,12 +259,14 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
     - Both take the merge base of the head and the base commit that the final plan read. Two merge bases, or none, fail
       both conditions.
     - Paths come from `readChangedPaths` in `lib/reach-check.ts`. Two other functions have that name, in
-      `checkout-work.ts` and `base-overlap.ts`. Size comes from `resolveChangeStats`. Both gain
-      `--ignore-submodules=none`, and the paths are read with their output kept whole, since the executor otherwise
-      trims it.
+      `checkout-work.ts` and `base-overlap.ts`. Size comes from `resolveChangeStats`. Each gains an option for
+      `--ignore-submodules=none` that only these reads use, since review counts with one and the check that picks test
+      suites reads with the other. The paths are read with their output kept whole, since the executor otherwise trims
+      it.
     - Build `test-first` (one behavior at a time):
         - a rename counts at both ends, and the unchanged source of a copy does not count
-        - a changed submodule is seen under `diff.ignoreSubmodules=all`, by each function
+        - a changed submodule is seen under `diff.ignoreSubmodules=all`, by each function, and without the option each
+          gives the answer it gives today
         - a deleted file in a named path fails the paths, and a path that starts or ends with a space is read as it is
         - a binary file counts as a path and as no lines, and a count that is not known fails the size
 
@@ -326,8 +330,8 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
       (`readGhRequiredStatusPolicy`), the host's review (`readHostReview`) and the overlap read.
     - Three of those facts are dropped today, and have to be passed on. The final plan gains the name of the branch it
       fetched, since two branches can sit at one commit (`composeErrandFinalPlan`). The resolved method keeps its policy
-      fingerprint (`resolveApprovedMethod`), and the check read is kept after the host has been asked
-      (`stopOnHostAnswer`).
+      fingerprint (`resolveApprovedMethod`). The check read is kept after the host has been asked (`stopOnHostAnswer`),
+      and it is the newer one where that step read the checks again (`explainHold`, `mostRecentChecks`).
     - **Checks go by ARC's own read, and never by the host's answer.** Where a branch names a required check and the
       host allows the merge, the merge command goes ahead with a note even where ARC reads that check as failed or
       unfinished (`weighUnsettledChecks`).
@@ -345,6 +349,8 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
         - Host review fails for a missing review and for one that asks for changes
         - through the merge's own reads, a fetched branch of another name at the same commit fails Settings, and a
           changed policy with the method unchanged fails Method
+        - where the checks are read again while the host is asked, Checks goes by the newer reading, so a check that
+          succeeded at the first and is skipped at the second fails it
 
 ### `[ ]` **3.5 Give the recorded merges the replay's verdicts — D8**
 
@@ -370,7 +376,9 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
   did not build them.
 
     - Take at least ten of the 22 finished Errands that hold a review launch since #1664, most reviewed by a local
-      source and at least three with findings. The notes' § For the build lists them.
+      source and at least three with findings. The notes' § For the build lists them and names the archive that holds
+      their review records. A plain clone does not have it, so the second reader's copy is given it. Each Errand is read
+      at the head it merged.
     - Run Paths, Size and Review as Task 3.4 reads them, with this repository's list from the spec's Rollout and 400
       lines. Word and Settings are left out, since no finished Errand holds a word or the settings. Tasks 1.2, 3.4 and
       3.5 test them. Where the closure reader cannot open an archived Errand, restore it in a disposable clone, never in
@@ -451,6 +459,7 @@ entry and one close entry, and a run with each condition failed or unread in tur
           conditions at the new base and leaves a second act entry
         - a moved base that has to be merged in first gives today's step for that, with the lock back on
         - an act entry the store refuses for any other reason sends nothing
+        - a pull request a person already marked ready merges on the word, with no lock left to lift
 
 ### `[ ]` **4.3 Ask where a condition failed, and halt where one could not be read — D7**
 
@@ -515,7 +524,8 @@ entry and one close entry, and a run with each condition failed or unread in tur
         - a close run again finds the entry and writes no second one
         - a close that fails after the Errand is marked as awaiting its merge leaves no close entry, and the run that
           finishes it leaves one
-        - a refused write leaves the claim in place, and the landing is reported as `merged / retry`
+        - a refused write leaves the claim in place: `arc errand merge` then reports the landing as `merged / retry`,
+          and `arc errand close` gives the refusal or error it gives today
         - an Errand closed with nothing changed writes none
         - the archived log holds the close entry
 
@@ -586,8 +596,9 @@ within its limit with no limit raised, and the decision record reads Accepted.
     - `[ ]` **5.3.a `run-errand.md`**
         - It gains the rule to run `ask` before any ask about the Errand and before showing a result that stops for the
           person, where the checkout's `merge.given_ahead` is `true` or this Errand has been offered the word. It names
-          the exceptions: a stop that only holds a commit or a push for the person, which D4 leaves out, and a stop
-          whose own step merges the base in, which D7 leaves out.
+          the exceptions: a stop that only holds a commit or a push for the person, which D4 leaves out; a stop whose
+          own step merges the base in, which D7 leaves out; and a wait that ends with a check unfinished, which D7
+          counts as a wait although the session shows its step and stops.
         - It gains `act-ready / merge-given`, which goes past the interlock to the wait, and `approval-needed`.
         - That rule covers the findings ask and the author check's ask too. Each of the three shows `offerText`
           unchanged and takes `yes, and merge` as the answer that leads to `give`.
