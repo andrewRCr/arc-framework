@@ -351,9 +351,9 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
 - _Goal:_ The built conditions decide the 70 recorded merges as the replay did, so the evidence the step rests on is
   about this code.
 
-    - The committed table has one row for each merge: its merge commit; its asks in order, each with its kind, the head
-      its answer left and whether that answer gave the word; and the verdict expected, with what stops it. It holds
-      nothing anyone said.
+    - The committed table has one row for each merge: its merge commit; its asks in order, each with its kind as the
+      notes name it, the head its answer left and whether that answer gave the word; and the verdict expected, with what
+      stops it. It holds nothing anyone said.
     - The rows are in `notes-errand-merge-release.md` § The replay's 70 merges, which says how to read them. They are
       copied from there before the test first runs, and never rebuilt from the totals.
     - The test builds a log from a row's asks and reads the word through Task 1.2's rule, and the paths and size through
@@ -371,14 +371,11 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
 
     - Take at least ten of the 22 finished Errands that hold a review launch since #1664, most reviewed by a local
       source and at least three with findings. The notes' § For the build lists them.
-    - Run Word, Settings, Paths, Size and Review as Task 3.4 reads them. Where the closure reader cannot open an
-      archived Errand, restore it in a disposable clone, never in this one.
-    - No record holds a real word or the settings, so both readings take what the replay assumed: the step on, with this
-      repository's list from the spec's Rollout and 400 lines, and a word given at each ask that could give one, at the
-      head its answer left. The asks are read from the stored findings answers and the branch's commits. An ask that no
-      record shows, such as the author check's, is counted by neither reading, and a commit that no recorded answer
-      accounts for leaves a head with no word. The notes state that limit beside the result.
-    - A fresh reader gets the same Errands, those assumptions, the spec's D6 and D8 and the records, and none of this
+    - Run Paths, Size and Review as Task 3.4 reads them, with this repository's list from the spec's Rollout and 400
+      lines. Word and Settings are left out, since no finished Errand holds a word or the settings. Tasks 1.2, 3.4 and
+      3.5 test them. Where the closure reader cannot open an archived Errand, restore it in a disposable clone, never in
+      this one.
+    - A fresh reader gets the same Errands, the list and the limit, the spec's D8 and the records, and none of this
       run's answers.
     - Record the set, both readings and each difference in the notes, and check each merge that passes here or in Task
       3.5 for a later fault traced to it. Where a difference is the code's, its fix gets a revision task of its own in
@@ -464,8 +461,7 @@ entry and one close entry, and a run with each condition failed or unread in tur
       `host-policy-evidence`'s path as `host-rules-unmet`, with a retry or a stop, and here each asks. So does each of
       them in the host's second answer, read once the lock is lifted (`stopOnHostAnswer`), and in the one read after the
       host refuses the merge (`describeRefusedErrandMerge`), with the lock put back first. Where the lock cannot be put
-      back, that result comes before the ask, as today (`relock`). Its step locks the pull request and repeats this
-      request, which reads every condition afresh.
+      back, today's result and step come first (`relock`), with this request in that step.
     - Every other state keeps its meaning. `review-closure-open`, `awaiting-checks` and `host-pending` are halts that
       repeat this request, and `invalidated` takes the ask step.
     - From the word on, `approvalAskedAgain` counts what no longer matches it, the policy fingerprint included, which
@@ -479,8 +475,8 @@ entry and one close entry, and a run with each condition failed or unread in tur
           the halt
         - a failed check, a missing review and one that asks for changes, each first seen after the lock is lifted or
           after the host refuses the merge, give the ask, with the lock back on
-        - where the lock cannot be put back after one of them, the result is today's retry, its step carries this
-          request, and the next run asks if the condition still fails
+        - where the lock cannot be put back after one of them, the result and step are today's, with this request in the
+          step
         - open threads, a pending host and an open review closure leave the word standing and repeat this request
         - a base to merge in first prints today's step with the completed request, and that step cannot send a merge
         - each halt's request merges once its repair is made
