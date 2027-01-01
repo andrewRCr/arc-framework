@@ -5197,3 +5197,37 @@ review is refused.
   `packages/arc-framework`
 
 - _Captured during:_ `unrecorded-test-files-first`'s review of its second commit, 2026-12-26.
+
+### `[ ]` **Run the fix check before a complete review that is already approved**
+
+- _Created:_ `2027-01-01`
+- _Captured by:_ `andrew`
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+- _Id:_ `08a7435c`
+
+When fixes and another complete review are approved together, ARC skips the fix check and sets up the complete review,
+so the repairs get no close look of their own before the last allowed review is spent.
+
+- _Observation:_ `review-model` § Passes and fix checks says a following complete pass never replaces a fix check, but
+  `code-review` § Coverage selection takes the bounded read "unless a complete pass is owed, held or chosen", and the
+  code follows that. With a pass held and no coverage named, `local-prepare-composition.ts` selects complete coverage.
+  `closureStep` in `review-resolve-continuations.ts` names the held pass first too, and nothing prints the fix check's
+  scope. Four sessions in 13 hours expected the fix check, named its evaluator, and bound the complete review to that
+  evaluator instead. `prepare`'s result doesn't say which read it set up.
+- _Rule:_ while a fix's read is owed, it runs first, and the held pass stays held until it has concluded. The two are
+  combined only when the request names complete coverage, which a session does only where the approved ask said so. The
+  ask may recommend combining when every fix in the round is minor and local. It recommends a separate check for a fix
+  of a critical or major finding, and for any fix that changes behavior, authority, stored data or a contract, whatever
+  its finding's grade.
+- _Approach:_ with a fix's read owed and no coverage named, have `prepare` select that read. Have the closure's printed
+  step name it first, with its scope, and the held pass after it. Have the result say what was set up, such as
+  "complete pass 2 of 2, which also reads the fixes". Replace the sentence in `code-review`, and apply the rule in
+  `review-model` § Convergence and permission to a design unit's and an Errand's code review as well. No stored record
+  changes.
+- _Keep:_ a fix the comparison carries owes no read, so the held pass is next. Where no local reader can run, a fix's
+  read is already a complete hosted pass. An accepted stop can still decline either one.
+- _Tests:_ on a design unit and an Errand, a request that names no coverage after the approval sets up the fix check
+  and leaves the pass held; the complete pass then runs at the fixed head; a request that names complete coverage
+  combines them; each result names its read.
+- _Captured during:_ `goal-aware-direction`'s second review round.
