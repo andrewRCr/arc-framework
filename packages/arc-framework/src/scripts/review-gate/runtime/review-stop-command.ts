@@ -238,9 +238,9 @@ function unaskedFixTerms({ fixes, unaskedFixes = [] }: AcceptedStopOffer): strin
   const marks = fixes.length === 0 ? "The author's marks are still owed at the head that lands."
     : "It names a finding's fix too, so the author's earlier marks stand unconfirmed for all of them.";
   return `The stop also ends a criteria read asked for only because of ${unaskedFixes.join(", ")}, so no reader confirms the criteria after `
-    + `that. ${marks} A criteria read owed for another reason stays owed: the unit's first, one for a changed design or criterion, or one `
-    + "for a fix this stop doesn't name. If the read has already returned, record its result before accepting, since ARC cannot tell it "
-    + "from one that never ran.";
+    + `that. ${marks} A criteria read owed for another reason stays owed: the unit's first, one for a changed design or criterion that the `
+    + "author has not marked again, or one for a fix this stop doesn't name. If the read has already returned, record its result before "
+    + "accepting, since ARC cannot tell it from one that never ran.";
 }
 
 /** bind the observed stop coordinates and exact fix terms for acceptance */

@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
+import { AcceptedReviewRiskSchema, describeAcceptedReviewRisk } from "../../src/lib/store/kinds/review/decision/accepted-stop-schema.js";
 import { criteriaFinding, withReviewReport } from "../fixtures/review-report-input.js";
 import { cleanCriteriaValues, cleanResult, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { fullErrand } from "../helpers/landing-errand.js";
@@ -79,6 +80,7 @@ it.each(["before", "after"] as const)("ends the criteria read of a fix the stop 
   const offered = await offer(d, { unaskedFixes: [fixId] });
   const { fixTerms } = offered.disclosure as { fixTerms: string };
   expect(offered).toMatchObject({ state: "offered", disclosure: { fixTerms: expect.stringContaining(`only because of ${fixId}`) } });
+  expect(fixTerms).toContain("one for a changed design or criterion that the author has not marked again");
   if (order === "before") {
     const reading = await d.cli(["review", "stop", "-"], { schemaVersion: 1, action: "offer", terms: { fixes: [], withdrawals: [], unaskedFixes: [fixId] } });
     expect(reading.stdout).toContain(fixTerms);
@@ -88,7 +90,9 @@ it.each(["before", "after"] as const)("ends the criteria read of a fix the stop 
     expect(unanswered).toMatchObject({ error: { message: expect.stringContaining(fixId) },
       remedy: { text: expect.stringContaining("judgment.postPublicationFixes") } });
   }
-  await accept(d, [fixId]);
+  const { acceptedRisk } = (await accept(d, [fixId]))?.payload as { acceptedRisk: unknown };
+  // it says what was accepted, since the read may have finished all the same
+  expect(describeAcceptedReviewRisk(AcceptedReviewRiskSchema.parse(acceptedRisk))).toContain(`This stop waives the criteria read of these fixes — ${fixId}.`);
   if (order === "before") {
     const launch = await launchFor(d, [fixId]);
     expect(launch).toMatchObject({ skippedReads: expect.arrayContaining([{ read: "criteria", reason: "owner-accepted" }]) });

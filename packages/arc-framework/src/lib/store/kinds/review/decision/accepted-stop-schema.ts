@@ -78,7 +78,7 @@ export function describeAcceptedReviewRisk(risk: AcceptedReviewRisk): string {
     `Owner accepted review risk. ${risk.reason}`,
     ...(risk.criteriaMarks !== undefined && criteria.length === 0 ? ["Criteria marks are retained as accepted unconfirmed."] : []),
     ...(criteria.length === 0 ? [] : [`Criteria accepted unconfirmed — ${criteria.join(", ")}.`]),
-    ...(risk.unaskedFixes === undefined ? [] : [`Fixes accepted without a criteria read — ${risk.unaskedFixes.join(", ")}.`]),
+    ...(risk.unaskedFixes === undefined ? [] : [`This stop waives the criteria read of these fixes — ${risk.unaskedFixes.join(", ")}.`]),
     ...(withdrawn.length === 0 ? [] : [`Withdrawn fixes — ${withdrawn.join(", ")}.`]),
     "Later hosted findings stay on the pull request, outside this review. Another complete pass is available.",
   ].join("\n");
