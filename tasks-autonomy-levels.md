@@ -124,7 +124,7 @@ answers for each state D2.3 names.
   and whether this clone runs the grant. The boundaries, the acting commands, session start, recovery, status and
   `arc autonomy show` all call it, and none reads the records another way.
 
-    - `[ ]` **1.6.a Compare the coordinates and rank the states**
+    - `[x]` **1.6.a Compare the coordinates and rank the states**
         - `readAutonomyStanding` (`lib/autonomy/read-standing.ts`) gives the state, the changed coordinates, whether this
           clone runs the grant, what is owed, and the stored records with their versions. Its `release` holds the
           generation an act can run under, and is null wherever the grant releases nothing in this clone. Each
