@@ -89,7 +89,7 @@ Three settings join `merge.strategy` in `arc-config.yml` and in `ARC_CONFIG_FIEL
 - **Absent and empty differ.** `parseArcConfig` drops a bare empty value, so an unnamed list is a missing key. A list
   counts as named only in the bracket form that `review.standard_sources` uses. Any other value leaves the step off, and
   `arc config validate` reports it. The same holds for a line limit that is set to anything but a whole number of at
-  least 1.
+  least 1, as `positiveSafeIntegerField` reads one.
 - **A pattern is matched against the whole path from the repository root,** with `/` separators and in its exact case.
   `*` stands for any run of characters, `/` and a leading dot included, and nothing else is special. A pattern cannot
   hold a comma. The function reused is `matchesGlob` in `change-facts.ts`, with `?` escaped as well: today it leaves
@@ -718,8 +718,8 @@ that a merge was never sent.
    tested both ways: a method that changed, and one the host no longer allows. Settings is also tested with
    `branch.base` naming a branch that is not the word's.
 3. For each unread case in D7 and D8, the result is a halt that names the repair, the merge is not sent, and no ending
-   is written. After a repair that asks the person nothing and leaves the head as it was, the same request merges. A
-   repair that needs an ask ends the word (D4).
+   is written. Once the repair is made, the same request merges where the word still stands (D6) and every condition
+   passes. A repair that needs an ask ends the word (D4).
 4. A `given-ahead` request with no standing word never sends a merge. The cases cover: no word; a word for another head,
    branch or base; an ending the word does not list, written before the word or after it; a word or ending of another
    clone or of a second identity in the same directory; a listed ending that is missing; a log that shows a grant, once
@@ -743,8 +743,7 @@ that a merge was never sent.
    uncommitted work over the limit or in a named path.
 9. With the step off, an Errand run from its gate to its merge writes no log, even where `withdraw` is run, and makes no
    fetch and no host call that it does not make today.
-10. The cost test that § Cross-cutting Considerations describes passes. Beyond one file name and one format entry for
-    each finished Errand, which a sync may read again as that section accepts, it finds growth only in a read it names.
+10. The cost test that § Cross-cutting Considerations describes passes.
 11. Every file an agent loads stays within `read-budget.json` with no limit raised, and a search of the shipped text
     finds no statement that a merge always takes its own ask. The new ADR reads Accepted, and ADR-051 points to it.
 
