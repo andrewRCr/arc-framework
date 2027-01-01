@@ -1426,3 +1426,19 @@
 - _Neighbors:_ `merge-queue-landing` (which checks run on a queued merge), `test-cost-budgets` (who acts on a breach).
 - _Timing:_ after the first public release.
 - _Captured during:_ a comparison of merge-queue practice with this repository's checks, 2026-12-30.
+
+### `[ ]` **Make repairs to a reviewed plan break less**
+
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-31`
+- _Id:_ `b3fa3d6e`
+
+- _Observation:_ in 164 checks of the repairs made after a plan review, 143 (87%) found something critical or major, and
+  in 129 (79%) a repair had caused it. Saved versions of the plan show that in 105 of the 129, and the other 24 rest on
+  the record's own account. Later checks found something as often as first ones, so repairing again doesn't settle it.
+  The table and its method are in `evals/results/first-results/`, on the branch `feat/workflow-eval-harness` until it
+  lands.
+- _Approach:_ look at how a repair to a plan is written, before how it is checked: what a repair reads first, and whether
+  it follows a changed statement to every other place that says the same. The project inbox's `5eadcec5` covers which
+  findings to fix and when to stop, and not this. The count doesn't say that a fix check is worth its cost.
+- _Captured during:_ publishing the first results of `workflow-eval-harness`.
