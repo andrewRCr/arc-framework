@@ -1,0 +1,181 @@
+findings:
+  - title: The 70-merge replay has no recoverable source for its expected rows
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:327–341, Task 3.5
+    evidence: >-
+      notes-errand-merge-release.md:171–183 and 279–285 give the date range, aggregate verdicts, the assumption about giving a word, and one identified correction for #1586. They do not identify the 70 merges or their ordered asks. A first-parent Git query on HEAD^2 found 187 pull-request merges in that date range. Git confirms the 172 changed paths for #1586, but carries no record of the five intervening asks or the earlier non-yes answer described in the notes. This clone has no refs/arc records or supplied replay table.
+    rationale: >-
+      A builder cannot derive the specified table from the available inputs. Choosing rows and constructing asks to reproduce the totals would make the expected verdicts circular. Supply the privacy-preserving replay rows or identify a reproducible source for the selection, asks, answer heads and independent expected verdicts before this task.
+    fails: Unexposed assumptions and source-grounding of external facts. Success Criterion 5 cannot be reproduced from the supplied evidence.
+
+  - title: The independent trial has neither a record source nor a defined basis for evaluating Word and Settings
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:343–354 and 608–610, Task 3.6
+    evidence: >-
+      notes-errand-merge-release.md:303–304 names 22 pull requests. I checked the first-parent .arc/system/arc-config.yml at all 22 merge commits. None contains given_ahead. The specification says no build writes words yet. This clone has no archived ARC refs. Task 3.6 asks both readers to evaluate Word and Settings, although Task 3.4 expressly leaves Word to its caller. The assumption in notes:279–285 describes the earlier replay alone.
+    rationale: >-
+      Reading the historical settings and logs literally leaves every case ineligible. Inventing enabled settings and answers independently can produce different verdicts from identical records. Identify how to obtain the archived review records, define the historical and assumed inputs shared by both readers, and explicitly check later faults among passing merges from both Tasks 3.5 and 3.6.
+    fails: Unexposed assumptions, masked design decisions and missing acceptance criteria. Success Criterion 6 requires a meaningful independent comparison and a fault check across both populations.
+
+  - title: The cost counters cannot detect the known quadratic archive scan
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:103–136, Tasks 1.4.a and 1.4.b
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/archive-read.ts:77–112 enumerates folder roots and filters the entire entries array for each root at line 97. This happens before the decode event. ref/sync-lifecycle.ts:87–97 passes complete quarter trees into that operation during sync. ref/batch-read.ts:99–102 reports physical object reads. __tests__/helpers/store/measure-cli.ts:92–114 collects Git starts and subscribed events. Adding object names and sizes does not count those in-memory scans.
+    rationale: >-
+      Replacing the repeated filtering with a single indexed pass can leave every specified counter unchanged. The proposed test therefore cannot fail when this named growth disappears, or detect another scan with the same I/O. Add a measure of entries examined at the relevant operations, a fixture that grows a populated quarter, and controls demonstrating that the classification detects both addition and removal of superlinear work.
+    fails: Test strategy gaps and missing acceptance criteria. The proposed evidence cannot establish the growth rule in Success Criterion 10.
+
+  - title: An ordinary save fixture can miss an existing route that loads every finished log
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:108–136, Task 1.4
+    evidence: >-
+      packages/arc-framework/src/lib/store/kinds/meta/reference-rules.ts:15–33 calls after.lookup for an added dependency or a new work-unit wait. ref/write-views.ts:35–65 takes an unscoped capture with archivedRecords enabled for lookup. ref/view-state.ts:28–36 and 99–101 then requests every archived entry's object. The sibling review-context/autonomy-levels/tasks-autonomy-levels.md:31–48 explicitly exercises these save variants and a sync carrying such an edit. Task 1.4 names save and sync without these variants.
+    rationale: >-
+      An ordinary content edit can pass without exercising this known consumer of the added log blobs. Require the dependency and pause edits, the corresponding sync case, and assertions that each lookup actually ran. Otherwise the test can report no named growth while a documented command path still loads finished log content.
+    fails: Source-grounding propagation and test strategy gaps under the project's Cost at scale rule and Success Criterion 10.
+
+  - title: Phase 1 requires cost measurements of production writes that later phases have yet to build
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:116–127, 192–205, 393–409 and 462–477
+    evidence: >-
+      Task 1.4 requires a word append, an act append and a close writing its close entry. Tasks 2.3, 4.2 and 4.5 introduce those production paths. packages/arc-framework/src/lib/errand/close-runtime.ts:114–144 and 187–212 performs separate retention and retirement operations. store-runtime.ts:82 and 116–119 obtains a fresh store basis for transitions. A synthetic entry append does not exercise that composition.
+    rationale: >-
+      The builder must either implement later behavior early or measure substitutes whose costs need never be checked against the eventual commands. Separate the initial store measurements from the production measurements and assign the latter to the tasks that introduce each write, with a final comparison before verification.
+    fails: Ordering and dependency risks. The Phase 1 exit criterion relies on outputs of later phases.
+
+  - title: The public given-ahead request reaches today's merge effect before its admission guards exist
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:366–441, Tasks 4.1–4.3
+    evidence: >-
+      Task 4.1 exposes the request, completes it from the word and runs today's sequence. Task 4.2 first installs the conditions and observed act write. Task 4.3 first adds the refusal states and preserves the original request in retries. packages/arc-framework/src/scripts/integration/errand-merge.ts:723–747 and 768–782 reaches releaseLock and the merge directly. Lines 604–615 and 463–470 also derive the approval count from a completed request, including failure boundaries. The closed result schema begins at line 134.
+    rationale: >-
+      At the end of 4.1 a valid word can reach the existing effect without the new conditions. The same task already expects pre-word refusals and count omission whose representation is deferred to 4.3. Build the original request and refusal contracts first and keep public dispatch unable to send until admission and safe retries are installed. Include the direct close retry and the follow-up command embedded by merge-lock-refusal.ts:46–48 alongside exactRetry.
+    fails: Ordering and dependency risks and interface contracts. The prescribed increments do not independently enforce D7's authority boundary.
+
+  - title: The final plan and resolved method discard evidence the shared conditions must consume
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:303–320 and 398–405, Tasks 3.4 and 4.2
+    evidence: >-
+      packages/arc-framework/src/scripts/integration/errand-merge-composition.ts:252–291 passes the checkout's branch.base to runBaseDrift separately from refreshing the pull request. composeErrandFinalPlan at lines 58–95 returns the target and base OID without the fetched branch name. errand-merge.ts:238–253 has no such field. resolveApprovedMethod at lines 638–655 returns only the method, and lines 737–747 pass the check observation directly to stopOnHostAnswer and retain only its stop or note.
+    rationale: >-
+      The function cannot obtain all the promised facts from those existing return values. In particular, two branch names can point at the same commit, and the pull request's base name proves nothing about which branch the plan fetched. Specify the evidence passed from the actual plan, method resolution and check observation through admission. Exercise different branch names at the same OID and a changed fingerprint with an unchanged method through the real composition.
+    fails: Interface contracts and source-grounding propagation. Success Criterion 2 depends on comparing the branch actually fetched and the policy actually observed.
+
+  - title: A late method prohibition is indistinguishable from a retryable host hold in the existing result
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:416–438, Task 4.3
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/host-merge-reading.ts:136–143 returns retry with empty findings, unread and otherRules when the branch disallows the method. Only detail states the cause. Lines 200–210 and 220–245 can take that branch following a changed host verdict. integration/errand-merge-host.ts:45–70 maps retry to host-pending or reduces a refusal through explainRefusal. integration/merge-host.ts:142–157 retains evidence and explanatory text. Task 4.3 explicitly retains host-pending as a halt.
+    rationale: >-
+      Mapping the named check and review findings still leaves a newly prohibited method on the retry path, contrary to D7:343–346. Carry a typed prohibition through both late host reads before reducing their answers, distinguish it from unread rules and other retries, and test the actual host reader after release and after refusal. Include the existing lock-recovery failure path when specifying which remedy takes precedence.
+    fails: Source-grounding propagation and interface contracts. A governed host reread loses the distinction needed to ask for approval.
+
+  - title: The condition aggregation rules omit the required early halt for an unfinished check
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:303–325 and 429–434, Tasks 3.4 and 4.3
+    evidence: >-
+      spec-errand-merge-release.md:334–337 requires a running check to halt before paths, size or overlap are read. packages/arc-framework/src/scripts/review-gate/host-merge-reading.ts:147–154 allows an unfinished named check through when the host allows the merge. Task 3.4 puts Checks in the shared condition evaluation. Task 4.3 says a failure and an unread condition read together give the ask.
+    rationale: >-
+      A builder evaluating all eight conditions together will ask when a required check is pending and a path is excluded. D7 requires a halt first, preserving the word. Specify the short circuit at the check observation and test that no path, size or overlap reader runs in that case. A subsequent settled attempt should then find the excluded path.
+    fails: Ordering and dependency risks and test strategy gaps. The isolated cases do not prove D7's first-stop precedence.
+
+  - title: The duplicate-check success rule can count a superseded or manually dispatched run
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:285–296, Task 3.3
+    evidence: >-
+      packages/arc-framework/src/scripts/review-gate/hosts/github/published-check-observation.ts:15–23 selects the published-head reader for an ordinary Errand. hosts/github/checks-await.ts:384–393 routes it through countPublishedRequiredChecks. published-head-runs.ts:119–159 removes manual dispatches, older runs and superseded attempts before reducing rows by name. Task 3.3 says a skipped row and a successful row of one name read as a success without restricting that rule to counting rows.
+    rationale: >-
+      Aggregating success by name before filtering lets an obsolete success supply the only machine result for a currently skipped check. Require success among the retained rows of a passing required check. Test a current skip beside each excluded success and alongside a current success through the published-head port.
+    fails: Test strategy gaps on shared code and source-grounding propagation. The proposed duplicate case does not establish D8's required successful execution.
+
+  - title: An already-landed merge still needs the close runtime's ordinary store pulls
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:376–389, Task 4.1
+    evidence: >-
+      packages/arc-framework/src/scripts/integration/errand-merge.ts:725–727 routes a confirmed landing to mergedResult. src/handlers/errand-merge-close.ts:50–53 and 73–78 supplies pullAfterLanding to the close. src/lib/errand/close-runtime.ts:235–241 reads the runtime record, and store-runtime.ts:60–61 and 116–119 consumes a pull and can refuse the read. Retirement also calls readBasis.
+    rationale: >-
+      The assertion that a landing is closed with no pull needed conflates skipping admission with completing an active claim's close. An implementation satisfying it literally would have to bypass existing close synchronization. Require no admission pull or word evaluation, retain normal close pulls, and cover a failed close pull returning the confirmed landing with retry and no second merge.
+    fails: Source-grounding behavior check and test strategy gaps. The task asserts an outcome the current close path cannot guarantee.
+
+  - title: Base movement does not unconditionally return the retry described by Task 4.2
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:400–408, Task 4.2
+    evidence: >-
+      packages/arc-framework/src/scripts/integration/merge-composition.ts:524–534 sends only the head and method. errand-merge.ts:837–849 accepts a confirmed landing directly. A refusal with a changed base reaches reobserveErrandAfterBaseMove at lines 877 and 904–907, which re-enters runErrandMerge with observeAfterBaseMove set. Lines 725–736 can return a landing, invalidation, reconciliation or closure refusal before the retry. __tests__/unit/scripts/integration/errand-merge.test.ts:1091–1140 exercises a refused send whose reobservation can proceed.
+    rationale: >-
+      The task treats that particular path as the general existing behavior. Define the given-ahead result for a detected move after refusal, including whether to retain the internal reobservation and how it interacts with the single admission pull. Test a moved base requiring reconciliation and preserve a confirmed landing. The accepted limitation in notes:216–220 remains relevant.
+    fails: Source-grounding behavior check and masked design decisions. The stated retry contract overlooks existing branches and re-entry.
+
+  - title: Passing close companions through the complete close operation can record a landing before retirement
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:462–477, Task 4.5
+    evidence: >-
+      packages/arc-framework/src/lib/errand/close-locus.ts:238–294 retains the target, cleans up refs, then retires. close-runtime.ts:114–144 and 187–212 uses the shared options for both an await-merge transition and retirement. store-runtime.ts:95–99 clears companions only on resume. Lines 191–205 include them in both update and retire batches when present. The transaction obtains a new pull basis at lines 82 and 116–119.
+    rationale: >-
+      Supplying companionWrites at the named outer close boundary can store the close entry on retention even if cleanup later fails. Computing the companion before the final pull can also miss a newly visible log. Bind its preparation to the retirement transition after that transition's pull. Test an interruption after successful retention and a retry from awaiting-merge, checking the live and archived logs.
+    fails: Interface contracts and test strategy gaps. D10 requires the close entry and retirement to be atomic on both close routes.
+
+  - title: The workflow's universal ask rule omits the explicit manual commit and push exceptions
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:540–548, Task 5.3.a
+    evidence: >-
+      spec-errand-merge-release.md:160–162 expressly excludes commit and push releases from ask. Task 5.3.a says to run it before any ask and names only the base-merge exception. packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:173–186, 308 and 345 has taskCommit and workflowPush release sites. arc/reference/strategies/arc/strategy-integration.md:177 distinguishes manual releases from review decisions.
+    rationale: >-
+      A manual commit release between offer and give adds an unlisted ending. A manual push release after give ends the word. Both paths lose an approval D4 preserves. State the two exceptions in the workflow task and exercise the sequence under manual release routing.
+    fails: Source-grounding propagation and scope ambiguity. The shipped instruction would change the meaning of existing release interlocks.
+
+  - title: A resumed session has no specified way to discover an earlier offer when the checkout switch is off
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:169–190, 443–460 and 540–546
+    evidence: >-
+      Task 5.3.a conditions ask on the checkout switch or a previous offer. packages/arc-framework/src/lib/store/registry.ts:103 and 141 registers the autonomy log as unlaid. projection/desired-paths.ts:164 excludes it from checkout projection. Task 4.4 reads the log at merge-act time. Tasks 2.2–2.4 supply no earlier read-only indication of prior use to a resumed session.
+    rationale: >-
+      After a restart with the checkout switch off, a session can reach a findings question before the merge act without knowing that an existing word requires an ending. The authoritative base copy can still be enabled. Specify an observable signal at Errand resumption or before the question that preserves the ordinary off-path cost, and test the restart through the later ask.
+    fails: Unexposed assumptions and interface contracts. D4 and D13 require the rule to survive prior use even when the checkout setting changes.
+
+  - title: The printed give input cannot identify which ask supplied the word's title
+    severity: minor
+    locus: .arc/active/current/tasks-errand-merge-release.md:174–183 and 197–205, Tasks 2.2 and 2.3
+    evidence: >-
+      The complete printed input lists the claim, base, method, fingerprint, digest and all ending IDs. spec-errand-merge-release.md:220–233 requires a title identifying the originating ask, gives endings no ask-kind member, and disallows deriving chronology from entry positions. Task 2.3 adds only the current head and clone ID.
+    rationale: >-
+      Two asks of different kinds can produce indistinguishable input apart from the ending IDs. Specify the originating ask kind or identify its own ending for display purposes, independent of list ordering. Include the D5 offer-time size check with that title and the newly allocated ending, so an oversized word is refused before an offer is shown.
+    fails: Interface contracts and missing acceptance criteria. The writer's display input and the offer-time boundary are underspecified.
+
+  - title: The corrective instruction in the independent trial points back into already completed parents
+    severity: minor
+    locus: .arc/active/current/tasks-errand-merge-release.md:353–354, Task 3.6
+    evidence: >-
+      Task 3.6 directs a code difference to be fixed in the task that built it. .arc/reference/strategies/arc/strategy-task-list-formatting.md:252–270 makes a completed parent terminal and assigns later corrective work to a separate revision parent.
+    rationale: >-
+      Tasks 1.2 and 3.1–3.4 will already be complete when the comparison runs. Direct a discovered correction to the applicable revision parent and require the affected comparison to be rerun.
+    fails: Ordering and dependency risks under the prescribed task-list format.
+
+  - title: The ADR instruction confuses a changed policy with a stored ending
+    severity: minor
+    locus: .arc/active/current/tasks-errand-merge-release.md:510–515, Task 5.1
+    evidence: >-
+      Task 5.1 says the one difference from ADR-054 is that a word ends when allowed methods change. spec-errand-merge-release.md:261–262 and 338–352 says the merge writes no ending and the session writes one before showing an ask. Notes:234–236 expressly retains the word if that step never runs. .arc/reference/adr/adr-054-use-the-host-merge-verdict.md:46–55 also preserves ordinary approval through a failed check or missing review, which D7 treats differently on a word.
+    rationale: >-
+      The proposed decision record would promise automatic loss of authority on a policy change and omit other materially different refusal behavior. Describe the failed condition, the resulting ask and the separate stored ending, including the interruption limit.
+    fails: Source-grounding behavior check and scope ambiguity in the decision record required by Success Criterion 11.
+
+  - title: The digest guarantee and two upstream descriptions of the existing merge path are overstated
+    severity: minor
+    locus: .arc/active/current/tasks-errand-merge-release.md:93–94 and spec-errand-merge-release.md:27–29, 290
+    evidence: >-
+      packages/arc-framework/src/lib/kernel/canonical/canonical-json.ts:45–58 and 154–155 normalizes strings to NFC before digesting. Notes:254–256 already accepts the equivalent accented encodings. The specification says the current merge refuses failed required checks, although src/scripts/review-gate/host-merge-reading.ts:147–154 can proceed with a note. Its checkActTarget reference is checkActPullRequest in runtime/errand-act-closure.ts:50 and 255.
+    rationale: >-
+      Qualify the digest guarantee by canonical equivalence and update the two existing-path descriptions. Task 3.4 already acknowledges the failed-check exception, so these corrections do not require a new merge policy.
+    fails: Source-grounding behavior and named-actor checks. These are inaccurate descriptions with the substantive direction recoverable elsewhere.
+
+withstood:
+  - The observed-write requirement for give and admission is grounded. src/lib/store/ref/write-current.ts:48–57 can merge a stale ordinary write, while record-observations.ts:17–38 and ref/write-checks.ts:49–62 compare versions and conflict references before publishing the batch.
+  - The distinction between the raw store pull and its operational projection holds. src/lib/store/sync.ts retains states and per-remote outcomes, while operational-sync.ts and pull-consumption.ts permit outcomes that cannot establish a whole log under D7.
+  - The Review condition uses the existing credited complete pass and separately checks configured sources. src/scripts/review-gate/runtime/review-closure.ts:450–485 supports both distinctions, including the absence of owed-pass blockers when review is off.
+  - The historical #1586 correction is reproducible from Git. The merge-base-to-head comparison at 7113bd1c9c yields 172 paths and includes excluded schema and hook paths.
+  - The close routes already possess the confirmed pull-request number identified by D10. The proposed propagation through ConfirmedCloseLanding and ChangeRequestLifecycleEvidence can use that evidence without another host lookup.
+  - The reported shipped-text budget pressure is real. The inspected code-review.md, run-errand.md and DEV-RULES.ARC.md measure 39,000, 38,943 and 38,484 bytes respectively against the 39,000-byte ceiling.
+
+verdict: "Andrew, no. The complete task list and upstream chain at full task-audit depth and artifact grounding scope cannot be executed as written to establish all eleven Success Criteria. Runner independent. Session files loaded none."
