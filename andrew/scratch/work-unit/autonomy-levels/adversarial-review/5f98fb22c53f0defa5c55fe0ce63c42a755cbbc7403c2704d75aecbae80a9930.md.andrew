@@ -1,0 +1,95 @@
+findings:
+  - id: F1
+    title: A fresh approval can grant a start the person accepted without a run
+    severity: major
+    locus: "Spec D3.5:987–1001 and Tasks 5.1, 5.2.a, 5.3:727–734"
+    evidence: >-
+      Traced `prepareHandlerErrandAdoption` in packages/arc-framework/src/handlers/errand-entry-storage.ts:34–49.
+      The open pulls before its first entry read. `readErrandStartRecords` and `findNamedEntry`
+      in packages/arc-framework/src/lib/inbox/errand-start-entry.ts:108–132 and named-entry.ts:23–31
+      bind the offer to the queue head key and entry version. Probed `checkRecordObservations` in
+      review-probes/fold-probes.mjs. It protects the approval version or absence the current operation observed.
+    rationale: >-
+      The repair waits for `set task --entries` and then uses an ordinary accepted open. A new approval for
+      the same entry and version, written or pulled after withdrawal but before the open's first read, is
+      eligible to transfer under Task 5.2.a. The restored-setting cases can pass while this race persists.
+      Bind the no-run choice through admission and exercise that interleaving.
+    fails: "Closure and completeness of round-two F1 at the withdrawal-to-open boundary."
+
+  - id: F2
+    title: The spec and task test disagree on whether a reorder triggers an ask
+    severity: major
+    locus: "Spec D3.5:981–998 and Task 5.3:743–747"
+    evidence: >-
+      Probed `resolveQueueExecutionOffer`, `readErrandStartRecords` and `judgeErrandStartEntry` in
+      review-probes/fold-probes.mjs. Reversing two ready entries refused the old open with `offer-changed`.
+      The fresh offer named the new first entry at its existing version and passed both guards.
+      `selectQueueExecutionOffer` uses that member's version in packages/arc-framework/src/lib/inbox/offer.ts:40–52.
+      The current remedy asks for acceptance of a replacement offer in
+      packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:94–99.
+    rationale: >-
+      With two unchanged entries, matching approvals and settings that allow a run, D3.5 rereads the offer
+      after the reorder and starts the newly first approved entry directly. The changed Task 5.3 test requires
+      the start from the fresh offer to ask and explain what changed. Give reorder and edit separate expectations.
+    fails: "New failure in the changed Task 5.3 test for round-two F1 and F5."
+
+  - id: F3
+    title: A queued grant can be absent and still have an unresolved approval conflict
+    severity: major
+    locus: "Spec D3.5:981–998 and Task 5.3:727–734,749–751"
+    evidence: >-
+      Traced `chooseRecord` in packages/arc-framework/src/lib/store/ref/sync-records.ts:50–65,96–110.
+      A single-writer clash can keep a published deletion and retain a sibling conflict with the incoming
+      renewal. `readBoundRecord` in packages/arc-framework/src/lib/store/ref/read.ts:84–109 takes the
+      absence path before attaching conflicts. Probed the case with `WholeRecordConflictSchema`,
+      `entryConflictRefusal` and `checkRecordObservations` in review-probes/fold-probes.mjs. The absence
+      observation passes with the sibling conflict present, and the separate conflict listing finds it.
+    rationale: >-
+      A point read sends this case down the gone path, which rereads the offer and gives today's ordinary
+      start. The conflict path owes the renewal or withdrawal question and settles the conflict. The offer
+      and open both need to distinguish clean absence from an absent grant with a retained conflict.
+      Exercise that shape in the new conflict test.
+    fails: "Propagation and completeness of the conflict and gone correction to round-two F1 and F5."
+
+  - id: F4
+    title: The recovery fallback still conflicts with the settled logging criterion
+    severity: major
+    locus: "Spec D2.5:622–627, D2.9:797–803, D4.2:1271–1274 and criterion 35. Tasks 6.2.c–d and 1058–1064."
+    evidence: >-
+      Traced `handleRecoverAudit` in packages/arc-framework/src/handlers/recover.ts:120–136,158–176.
+      `seed-locus-unresolved` returns before an exact recovery checkout is bound. Probed
+      `resolveRecoverySeedPath` with an orphaned seed path in review-probes/fold-probes.mjs.
+      The shipped packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-recover.md:27–46
+      allows a fresh Owner acknowledgement of the disclosed stop to authorize a fresh session or named continuation.
+      The fold preserves the effect of that answer when the stop cannot be logged. The probe also confirmed
+      that the success criteria are byte-identical across both specification copies.
+    rationale: >-
+      The unresolved checkout can belong to a granted Errand. Task 6.2.d now tests continuation without
+      a stop record, while criterion 35 and its task-list check still require that record and its answer
+      for every ask. Carry the exception into the log rule and append a successor criterion with a
+      matching task-list check.
+    fails: "Propagation and completeness of round-two F3 and F4."
+
+withstood:
+  - >-
+    Round-two F2. Probed the shipped `SpineRemedySchema` and `ReviewContinuationSchema` in
+    review-probes/fold-probes.mjs. The after-push remedy envelope accepts generation-free input with
+    no `supply`, and the subsequent review continuation can carry the generation in its stdin envelope.
+    Traced `bindConflictResume`, `continueConflict` and `planErrandConflictReview` in
+    packages/arc-framework/src/scripts/integration/errand-base-reconcile.ts and errand-base-review.ts.
+    The saved conflict binds the merge facts. The local and hosted review launches have their own request
+    boundary. Task 3.4 specifies coverage for a standing, resumed and ended grant and for the review check.
+  - >-
+    Round-two F5. Probed `readConfigSettings` from two roots with different protection in
+    review-probes/fold-probes.mjs. Traced `closeFullProtectionErrand` and `runErrandOpenHandler` in
+    packages/arc-framework/src/handlers/errand.ts and `restorationCheckout` in
+    packages/arc-framework/src/lib/errand/terminal-authority.ts:197–204. The offer supplies the entry
+    and the workflow opens from the restoration checkout. Keeping the setting decision in that open
+    resolves the checkout mismatch.
+  - >-
+    Round-two F4. Probed the universal load set and the three shipped byte counts in
+    review-probes/fold-probes.mjs. Traced the findings round into the successor approval in
+    packages/arc-framework/arc/system/methods/review-response.md:90–115. The common rule reaches
+    the successor ask through the session's rules while preserving the method's exact reply binding.
+
+verdict: "No. The queued-start and recovery repairs leave conflicting or incomplete requirements. Fold scope at e3114431c6, independent runner, no session files loaded."
