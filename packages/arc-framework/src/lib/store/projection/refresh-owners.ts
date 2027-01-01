@@ -182,7 +182,8 @@ export async function loadFormerProjectionOwner(input: ProjectionRefreshPlanInpu
   }
   const old = read.result;
   const own = old.placement?.kind === "active" && isClaimedProjectionOwner(input.index.projectedUnder, old.reference.owner) ? old.reference.owner : null;
-  const path = projectionRecordPath(input.root, old, [old], own, { kind: "selected", references: [old.reference], missingPins: [] });
+  const path = projectionRecordPath(input.root, old, [old], own, { kind: "selected", references: [old.reference], missingPins: [] },
+    at => input.index.entries[at] !== undefined);
   if (path !== null) loadProjectionPathGroup(input.index.entries, path);
   return true;
 }

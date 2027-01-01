@@ -252,16 +252,18 @@ composition rather than inheriting the prior authorization.
 
 Disjoint protected-base movement proceeds without a reconcile commit when Git feasibility is exact and the configured
 host policy admits the current head into the named target. A host test merge that covers the exact head on an earlier
-base still admits that head: exact Git feasibility already answers the conflict question the host has yet to
-recompute, so integration does not wait for it. Overlapping movement enters one typed base reconcile and
-then a fresh checkpoint and approval. Complete exact-coordinate evidence may offer local repair before final host
-admission when Git proves only generated conflicts and the host reports non-mergeability, or when the host test merge
-covers the exact head but a stale base, and the head lacks the requested current base. Repair grants no merge authority:
-fresh host admission, any read owed, and exact-head approval still follow. Unknown movement, substantive conflict, and
-other unresolved or refused host admission stop. A substantive conflict is then resolved by hand on the terms of the
-review-increment invariant in [Development Rules]. Strict current-base requirements come only from authoritative
-host-policy evidence, never distance or provider guesswork. On a singleton the checkpoint then reads the host's verdict,
-and offers no approval for a merge the host would refuse.
+base still admits that head: exact Git feasibility already answers the conflict question the host has yet to recompute,
+so integration does not wait for it. Movement also counts as disjoint when a project check vouches for every file both
+sides changed and passes on the result Git makes of them ([Quality Gates] § Let a check settle a file both sides
+change). Overlapping movement enters one typed base reconcile and then a fresh checkpoint and approval. Complete
+exact-coordinate evidence may offer local repair before final host admission when Git proves only generated conflicts
+and the host reports non-mergeability, or when the host test merge covers the exact head but a stale base, and the head
+lacks the requested current base. Repair grants no merge authority: fresh host admission, any read owed, and exact-head
+approval still follow. Unknown movement, substantive conflict, and other unresolved or refused host admission stop. A
+substantive conflict is then resolved by hand on the terms of the review-increment invariant in [Development Rules].
+Strict current-base requirements come only from authoritative host-policy evidence, never distance or provider
+guesswork. On a singleton the checkpoint then reads the host's verdict, and offers no approval for a merge the host
+would refuse.
 
 Authorization binds the exact head and change request into the named target ref, not a base object ID. The approval
 surface discloses the last observed base and the residual race between observation and merge. Required-check

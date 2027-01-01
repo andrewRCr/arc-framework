@@ -131,7 +131,7 @@ else { console.error("Unexpected host invocation:", ...args); process.exitCode =
 }
 
 async function reviewedErrand(awaitingMerge = false, outcome: "clean" | "terminal-failure" = "clean",
-  sources = outcome === "clean" ? "codex-pr" : "delegated-agent", seedReview = true) {
+  sources = outcome === "clean" ? "codex-pr" : "delegated-agent", seedReview = true, settlesShared?: boolean) {
   const { sibling: cwd, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const bin = await mkdtemp(join(tmpdir(), "arc-carried-errand-"));
@@ -148,12 +148,23 @@ async function reviewedErrand(awaitingMerge = false, outcome: "clean" | "termina
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");
+  if (settlesShared !== undefined) {
+    // the check needs both sides' lines, so it passes only on the combined result
+    await writeFile(join(cwd, ".arc", "system", "arc-checks.yml"), `checks:
+  sums:
+    command: [git, grep, --cached, -q, --all-match, -e, one, -e, three, --, sums.txt]
+    gate: commit
+    reads_index: true
+${settlesShared ? "    settles_overlap: [sums.txt]\n" : ""}`);
+    await writeFile(join(cwd, "sums.txt"), "alpha\n\nbeta\n\ngamma\n");
+  }
   await git("add", ".");
   await git("commit", "-m", "Configure review");
   await git("push", "origin", "HEAD:main");
   const base = await git("rev-parse", "refs/remotes/origin/main");
   await writeFile(join(cwd, "change.ts"), "export const value = true;\n");
-  await git("add", "change.ts");
+  if (settlesShared !== undefined) await writeFile(join(cwd, "sums.txt"), "one\n\nbeta\n\ngamma\n");
+  await git("add", ".");
   await git("commit", "-m", "Prepare the change");
   const adopted = await git("rev-parse", "HEAD");
   await writeFile(join(cwd, "other.ts"), "export const other = true;\n");
@@ -504,6 +515,20 @@ it.each(["json", "text"] as const)("discloses the accepted risk in an Errand mer
     expect(merged.stdout).toMatch(/later hosted findings.*outside this review.*another complete pass/isu);
     expect(merged.stdout).not.toMatch(/clean review/iu);
   }
+}, testTimeout);
+
+it.each([
+  ["lands", true, { state: "merged", nextAction: "complete" }],
+  ["reconciles the base", false, { state: "reconcile-base" }],
+] as const)("%s when both sides changed one file (a check vouches for it: %s)", async (_outcome, settles, expected) => {
+  const fixture = await reviewedErrand(true, "clean", undefined, true, settles);
+  await fixture.git("switch", "--detach", fixture.base);
+  await writeFile(join(fixture.cwd, "sums.txt"), "alpha\n\nbeta\n\nthree\n");
+  await fixture.git("commit", "-am", "Change the shared file on the base");
+  await fixture.git("push", "origin", "HEAD:main");
+  await fixture.git("switch", branch);
+  const result = await fixture.invoke(["errand", "merge", slug, "--json"], await approvedMerge(fixture), { ARC_TEST_HOST_MERGE: "1" });
+  expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject(expected);
 }, testTimeout);
 
 it("orders a read when the base drops adopted content after the Errand merge was planned", async () => {

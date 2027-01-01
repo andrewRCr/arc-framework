@@ -23,7 +23,7 @@ export function composeBaseDriftRegister(
   const limitation = integrationLimitation(integration);
   if (overlap.status === "available" && overlap.substantivePaths.length > 0) {
     const paths = sample(overlap.substantivePaths);
-    const qualifier = limitation === null ? "" : ` ${limitation}`;
+    const qualifier = [overlap.unsettledDetail, limitation].filter(Boolean).map((detail) => ` ${detail}`).join("");
     return {
       kind: "attention",
       text: `Base \`${base}\` changed ${behind} commit(s) with substantive overlap: ${paths}. `
@@ -54,10 +54,12 @@ export function composeBaseDriftRegister(
         + `Movement is ${movement}. ${checkpoint}`,
     };
   }
+  const settled = (overlap.settledPaths ?? []).map(({ path, check }) =>
+    `Both sides changed \`${path}\`: Git combines them, and \`${check}\` passes on the result. `).join("");
   if (limitation !== null) {
     return {
       kind: "degraded",
-      text: `Base \`${base}\` is ${behind} commit(s) ahead. ${limitation} `
+      text: `Base \`${base}\` is ${behind} commit(s) ahead. ${settled}${limitation} `
         + `Movement is ${movement}. ${checkpoint}`,
     };
   }
@@ -70,7 +72,7 @@ export function composeBaseDriftRegister(
     }.`;
   return {
     kind: "calm",
-    text: `Base \`${base}\`: ${summary} ${regenerable} Movement is ${movement}. ${checkpoint}`,
+    text: `Base \`${base}\`: ${summary} ${regenerable} ${settled}Movement is ${movement}. ${checkpoint}`,
   };
 }
 

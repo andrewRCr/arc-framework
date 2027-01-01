@@ -9,7 +9,7 @@ import {
 } from "../../../src/lib/git/base-distance.js";
 import type { GitExec } from "../../../src/lib/git/exec.js";
 import { makeGitProcessError, scriptGitExec, type GitExecCall } from "../../helpers/git-exec-fake.js";
-import { BaseDriftResultSchema } from "../../../src/lib/git/base-drift-types.js";
+import { BaseDriftResultSchema, type OverlapSettlement, type OverlapSettler } from "../../../src/lib/git/base-drift-types.js";
 import { MATERIALIZING_FETCH_TIMEOUT_MS } from "../../../src/lib/git/worktree-sync.js";
 
 const BASE_OID = "b".repeat(40);
@@ -127,6 +127,19 @@ describe("snapshot-driven base distance", () => {
       headOid: HEAD_OID,
       remoteEvidence: "exact",
     });
+  });
+
+  it("runs no check from an advisory reading", async () => {
+    const settleOverlap = vi.fn<OverlapSettler>();
+    await expect(analyzeBaseDistanceSnapshot({
+      exec: gitMock({ distance: "1\t1\n" }).exec,
+      baseBranch: "main",
+      snapshot: { kind: "available", scope: "exact", tips: { main: BASE_OID } },
+      objectAvailability: { kind: "complete", commits: { [BASE_OID]: true } },
+      history: { kind: "complete" },
+      settleOverlap,
+    })).resolves.toMatchObject({ movement: "overlapping", overlap: { substantivePaths: ["shared.ts"] } });
+    expect(settleOverlap).not.toHaveBeenCalled();
   });
 
   it("preserves reconciliation evidence against the advertised base OID", async () => {
@@ -397,6 +410,29 @@ describe("base drift raw-distance boundary", () => {
       movement: "overlapping",
       overlap: { status: "available", substantivePaths: ["shared.ts"] },
     });
+  });
+
+  it.each([
+    [{ status: "settled", settled: [{ path: "shared.ts", check: "sums" }] }, "disjoint",
+      { status: "available", substantivePaths: [], regenerablePaths: [], settledPaths: [{ path: "shared.ts", check: "sums" }] }],
+    [{ status: "unsettled", detail: "The check did not pass." }, "overlapping",
+      { status: "available", substantivePaths: ["shared.ts"], regenerablePaths: [], unsettledDetail: "The check did not pass." }],
+    [{ status: "not-covered" }, "overlapping",
+      { status: "available", substantivePaths: ["shared.ts"], regenerablePaths: [] }],
+  ] as const)("asks what became of the shared files and reads %o as %s movement", async (settlement, movement, overlap) => {
+    const settleOverlap = vi.fn<OverlapSettler>(() => Promise.resolve(structuredClone(settlement) as OverlapSettlement));
+    const result = await runBaseDrift({ exec: gitMock({ distance: "1\t1\n" }).exec, baseBranch: "main", mode: "authoritative", settleOverlap });
+    expect({ movement: result.movement, overlap: result.overlap }).toEqual({ movement, overlap });
+    expect(settleOverlap.mock.calls).toEqual([[{ baseOid: BASE_OID, headOid: HEAD_OID, paths: ["shared.ts"] }]]);
+    assertSchemaAccepts(BaseDriftResultSchema, result);
+  });
+
+  it("runs no check for shared files that never counted", async () => {
+    const settleOverlap = vi.fn<OverlapSettler>();
+    const result = await runBaseDrift({ exec: gitMock({ distance: "1\t1\n" }).exec, baseBranch: "main", mode: "authoritative",
+      settleOverlap, classifyReconciliation: () => "regenerable" });
+    expect(result.movement).toBe("disjoint");
+    expect(settleOverlap).not.toHaveBeenCalled();
   });
 
   it("classifies a history leaving more than one base as unknown movement", async () => {
