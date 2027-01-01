@@ -868,16 +868,11 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
   results do not show.
 
     - `[ ]` **5.7.a Write the account in `evals/results/`**
-        - It holds everything the spec's D6.1 lists for the first results: the first trials with the wider boundary they
-          ran under, this change's runs with any that was dropped, the five counts, where the cost sits, and every
-          departure from a rule. Ties, losses, cost and time stand beside wins.
-        - It leads with the counts. It says why the design result decides nothing, and which jobs are built and not run
-          and what each waits for (A1).
-        - Among the departures it lists two rules changed after a result against ARC was known, the design conversation's
-          and the reviewer brief's, and says that no trial called for the second (A1).
-        - It says plainly that nothing here tests verification, preparation or integration, says what a second review
-          pass is worth, or says what a handoff can leave out. It says as plainly that nothing yet checks ARC's behavior
-          from release to release, or shows whether a planning stage is needed or worth its cost on real work (A1).
+        - `evals/results/first-results/README.md` is filled from `account.txt` by `evals/publish.py`, with every figure
+          worked out from the tables beside it. It leads with the counts, and says for each built job that wasn't run
+          what it waits for.
+        - Its departures include the two rules changed after a result against ARC was known, and the check of 5.7.d,
+          which ran earlier than its rule asks and cost over twice its price.
 
     - `[x]` **5.7.b Take a decision for each part**
         - Nine parts are kept or left as they are. The reviewer's brief for code, the design conversation, the spec, the
@@ -890,11 +885,11 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
           The map still matches the shipped files.
 
     - `[ ]` **5.7.d Check whether the plan reviews' findings outside the key are true**
-        - The two reviewer requests differ most in how much they report. The rules are in
-          `evals/measures/review-extra-findings.md`, and the result goes into the account.
-        - The findings come to 65 items. The items, their order and the ones read twice were fixed before any verdict.
-          Two of the six readings are done. Each cost more than twice what the first plan's check did, so the rest waits
-          for a higher cap.
+        - The result is a case for trying a reviewer brief that reports more. On both plans at least half of what the
+          one-line request added holds, and its reviews raise more that does. On the first plan that rests on two
+          verdicts. The brief itself isn't changed here, and the trial goes to `workflow-eval-coverage`.
+        - Of 65 problems, seven were left out as known faults or settled choices. The scores had missed those, and with
+          them counted would still not tell the brief from the line.
 
 ### `[x]` **5.8 Make the change a published result calls for — D6.2**
 
