@@ -50,4 +50,29 @@
 - `zz-lint-probe.md`, beside the spec, is a stray old copy of the retired draft. It is no input to the build. The Owner
   approved deleting it, and no command does that yet (capture `500576ea`).
 
+## Completion Notes
+
+**Delivered.** A harness in `evals/` that runs a job with a real model inside a sandbox, under any commit of ARC, and
+scores what happened. With it come eight jobs that each test a part of ARC, the jobs that test loaded text, six review
+cases with audited answer keys, and five counts from session and review records. The first results are published with
+the tables behind every figure. ADR-056 and ADR-057 record how ARC is evaluated and how loaded text is judged, and three
+passages of `strategy-procedure-evolution.md` and an entry in `TECHNICAL-OVERVIEW.md` follow them. Nothing in `evals/`
+ships, no `arc` command depends on it, and no text of ARC changed because of a result. The change is about 21,800 lines
+in 214 files.
+
+**Deviations.** Amendment A1 replaced the first success criterion, which asked for a part of ARC to be changed or cut
+because of a result. A job on a small practice project can show that a part is broken, but not that it can go, so a
+result may now call for a fix and never for a cut. The same amendment moved four runs to `workflow-eval-coverage`, which
+needs cases from finished work for them: the review of three code changes, the spec from a draft, the task list from a
+spec, and the two wrong first versions. Their jobs are built, and the last three were rehearsed. The design
+conversation's one full run never reached the part it tests, so its rule was set aside and that job waits for a real
+case too. The plan reviewer's brief did no better on the scores than a one-line request and left out faults worth
+having. It stays as it is, and a brief that reports more is to be tried in the same later unit.
+
+**Evidence.** Verification at `35f7b14e10`, with `main` merged in through `166bc2e746`: of 21 criteria, 20 are met and
+one is superseded by A1. Five are met with a named difference. The harness's 409 tests passed on the merged tree, from
+which the verified head differs only in two ADR status lines. They are outside the declared checks. Every figure in the
+account was also worked out by separate code, with no difference. The harness runs on Linux only, and nothing was run on
+Windows or macOS.
+
 ---
