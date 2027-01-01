@@ -61,43 +61,20 @@ cost test names every read that grows with finished logs.
 - _Goal:_ A test that stays in the suite shows what finished Errands with a log add to every command the project's cost
   rule names, and fails on any growing read that it does not name with its repair.
 
-- _Context:_ The step may not be switched on while the test names a read, but this change can land with one named. One
-  is known. A check before a write that looks another work item up by name loads every finished item's records
-  (`createRefWriteViews`), which `autonomy-levels`' Task 1.1 is to repair. By reading, neither an append to a log nor an
-  Errand's close reaches that lookup or the other caller that loads whole archives (`cohort-coordinates.ts`). The test
-  settles that.
-
-- _Note:_ `autonomy-levels`' Task 1.1 measures the same commands for a grant and a log. Whichever lands second adds its
-  record to this fixture instead of building another.
-
     - `[ ]` **1.4.a Seed finished Errands and measure each command**
-        - The fixture sits beside `createProjectionTimingTemplates` and archives one set of Errands and twice as many,
-          all in one archive quarter, each with a log that holds two endings, a word, an act entry and a close entry,
-          and again with no log. Task 1.1's module writes the entries.
-        - Measure session start, `arc status`, `arc agenda`, `arc locus`, `arc inbox`, `arc save`, `arc sync`, a refresh
-          after one more close, in the default view and in the `cohort` view, and a full rebuild.
-          `store-cli-counts.e2e.test.ts` covers the first five.
-        - The save is measured with an ordinary edit, with one that adds a dependency to a design unit's meta and with
-          one that pauses a unit until another ends. The last two look a name up (`checkMetaDependsOn`).
-        - The sync has two copies that each closed several Errands since the last one, as
-          `store-ref-archive-read-bounds.test.ts` prepares them. It is measured again where both copies changed one work
-          item and the edit that comes in adds a dependency, since a sync checks only an item that both changed
-          (`prepareSyncMerge`).
-        - Measure an append to a log through Task 1.1's write. Tasks 2.5 and 4.6 add the commands that write one, as
-          they are built.
-        - Count the Git processes, and the objects and bytes read. `objectReadChannel` reports only how many objects a
-          batch read, so it gains each object's name and size.
-        - A command that changes something runs on fresh state (`warmUp: false`), and its case checks that the write
-          happened. Every case that is there for one read checks that the read ran.
+        - `store-finished-errand-counts.e2e.test.ts` runs each command over 6 and 12 finished Errands in one quarter,
+          with logs and without. `store-finished-errand-log-write.test.ts` measures an append and a close at the
+          store. The fixture and its helpers are `autonomy-levels`' own with the grant left out, so its record joins
+          them. A command that writes a log takes one row in `changeCases`. `objectReadChannel` gives each object's
+          name and size.
 
     - `[ ]` **1.4.b Hold each growing read to its name**
-        - A growing read is one that loads more log content as finished Errands are added, or whose work grows faster
-          than their number. The test lists each by name with its repair, and fails on one it does not list and on a
-          listed one that no longer grows.
-        - Two growths are accepted and not listed: one file name and one format entry for each finished Errand, and a
-          sync that lists those names again (`readSyncHistoryQuarters`).
-        - Where a log write, or the close once Task 4.6 adds it, turns out to load whole archives, name it here and say
-          so in the completion report, since its repair then joins what the switch waits for.
+        - The one growing read is `createRefWriteViews`. It is wider than planned: any edit to a unit's own task list
+          or metadata makes it, since a check looks up the checkout's claim. Session start and `arc status` make it
+          too where such an edit is still unsent, and the test holds session start to it. Neither an append nor a
+          close loads another finished item, so nothing joins what the switch waits for.
+        - A refresh lists every finished name four more times for each Errand closed since the last one, in `arc
+          status` as well as in `arc sync`. It does so without logs too and opens none, so it is not listed.
 
 ## **Phase 2:** Giving a word and taking it back
 
