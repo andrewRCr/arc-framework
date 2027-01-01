@@ -50,6 +50,18 @@ export function olderCandidate(owner: OwnerIdentity, attestedBy: string, baseRev
   return { reference, content, candidateId: attestation.candidateId, candidateSubjectDigest: subject.subjectDigest };
 }
 
+/** what a test changes in the host's answers, each of which stays as it always was where it is left out */
+export interface HostControls {
+  /** the state of `CI`, which the base branch then requires by a rule of its own */
+  check?: "SUCCESS" | "SKIPPED" | "PENDING";
+  /** the merge methods the repository allows */
+  methods?: readonly ("merge" | "rebase" | "squash")[];
+  /** the command lines that the host refuses to answer, as a pattern */
+  refuses?: string;
+}
+/** one thing the host was sent that changes the pull request, a merge with the head and the method it named */
+export type SentToHost = { act: "ready" | "draft" } | { act: "merge"; head?: string; method?: string };
+
 /**
  * install a GitHub double whose pull request and merge read real remote refs. its rollup names a passing check until
  * `reportRuns` sets the pull request's own runs, after which no required status check is configured or reported.
@@ -83,6 +95,13 @@ const pr = { number: ${pull}, url, state: merged ? "MERGED" : closed ? "CLOSED" 
 const asked = args[args.indexOf("--json") + 1]?.split(",") ?? [];
 if (asked.includes("mergeCommit")) Object.assign(pr, { mergeCommit: merged ? { oid: merged } : null, reviewDecision: "" });
 const print = value => console.log(JSON.stringify(value));
+const controlsFile = ${JSON.stringify(join(bin, "controls.json"))};
+const controls = fs.existsSync(controlsFile) ? JSON.parse(fs.readFileSync(controlsFile, "utf8")) : {};
+const allows = (method, usual) => controls.methods?.includes(method) ?? usual;
+const requiredCheck = controls.check === undefined ? [] : [{ type: "required_status_checks",
+  parameters: { required_status_checks: [{ context: "CI" }], strict_required_status_checks_policy: false } }];
+const send = value => fs.appendFileSync(${JSON.stringify(join(bin, "sent"))}, JSON.stringify(value) + "\\n");
+const field = name => args.find(arg => arg.startsWith(name + "="))?.slice(name.length + 1);
 const stackTip = ${JSON.stringify(stackTip ?? null)};
 const holdFile = ${JSON.stringify(join(bin, "hold.json"))};
 const hold = fs.existsSync(holdFile) ? JSON.parse(fs.readFileSync(holdFile, "utf8")) : null;
@@ -92,13 +111,19 @@ const runs = fs.existsSync(runsFile) ? JSON.parse(fs.readFileSync(runsFile, "utf
   conclusion: "success", head_sha: head, repository: { id: 49, full_name: repository },
   pull_requests: [{ number: ${pull}, head: { sha: head }, base: { repo: { id: 49 } } }], ...run,
 })) : null;
-if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
+if (controls.refuses !== undefined && new RegExp(controls.refuses, "u").test(args.join(" "))) {
+  console.error("gh: Resource not accessible by personal access token (HTTP 403)");
+  process.exitCode = 1;
+}
+else if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
 else if (command === "pr ready" && args.includes("--undo") && process.env.ARC_TEST_HOST_REFUSE_HOLD === "1") {
   console.error("gh: Converting to a draft failed (HTTP 502)");
   process.exitCode = 1;
 }
 else if (command === "pr ready") {
-  const draft = args.includes("--undo"), next = draft ? hold : hold?.onReady ?? hold;
+  const draft = args.includes("--undo");
+  send({ act: draft ? "draft" : "ready" });
+  const next = draft ? hold : hold?.onReady ?? hold;
   if (next) fs.writeFileSync(holdFile, JSON.stringify({ ...next, pull: { ...next.pull, draft } }));
 }
 else if (command === "pr close") fs.writeFileSync(${JSON.stringify(join(bin, "closed"))}, "");
@@ -109,7 +134,8 @@ else if (command === "pr list") {
   print(matches ? [asked.includes("isCrossRepository") ? { ...pr, isCrossRepository: false } : pr] : []);
 }
 else if (command === "pr view") print(hasPr ? { ...pr, isCrossRepository: false } : {});
-else if (command === "pr checks" && runs === null) print([{ name: "CI", state: "SUCCESS", bucket: "pass", link: "" }]);
+else if (command === "pr checks" && runs === null) print([{ name: "CI", state: controls.check ?? "SUCCESS",
+  bucket: { SKIPPED: "skipping", PENDING: "pending" }[controls.check] ?? "pass", link: "" }]);
 else if (command === "pr checks" && args.includes("--required")) {
   console.error("no required checks reported on the '" + branch + "' branch");
   process.exitCode = 1;
@@ -118,7 +144,8 @@ else if (command === "pr checks") print(runs.map(run => ({ name: run.name, state
   ? run.conclusion.toUpperCase() : "IN_PROGRESS", bucket: run.status !== "completed" ? "pending"
   : run.conclusion === "success" ? "pass" : "fail",
   link: "https://github.com/" + repository + "/actions/runs/" + run.id + "/job/" + (run.id + 1000) })));
-else if (command === "api repos/" + repository) print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
+else if (command === "api repos/" + repository) print({ allow_merge_commit: allows("merge", true),
+  allow_squash_merge: allows("squash", false), allow_rebase_merge: allows("rebase", false) });
 else if (command === "api repos/" + repository + "/branches/main") print({ protected: false });
 else if (command === "api repos/" + repository + "/commits/" + testMerge) print({ parents: [{ sha: base }, { sha: head }] });
 else if (command === "api repos/" + repository + "/pulls/${pull}") print({ number: ${pull}, state: merged || closed ? "closed" : "open",
@@ -134,13 +161,15 @@ else if (command === "api graphql" && args.includes("branch=main")) print(${JSON
 else if (hold && command === "api graphql" && args.some(arg => arg.includes("reviewThreads"))) print(hold.threads);
 else if (hold && command === "api graphql" && args.some(arg => arg.includes("reviewDecision"))) print(hold.review);
 else if (stackTip && command === "api graphql") print({ data: { repository: { pullRequest: { reviewDecision: null } } } });
-else if (hold && command === "api --paginate" && args.includes("repos/" + repository + "/rules/branches/main?per_page=100")) print(hold.rulesets);
+else if (hold && command === "api --paginate" && args.includes("repos/" + repository + "/rules/branches/main?per_page=100"))
+  print(hold.rulesets.map(rules => [...rules, ...requiredCheck]));
 else if (command === "api --paginate" && args.includes("repos/" + repository + "/rules/branches/main?per_page=100"))
-  print(process.env.ARC_TEST_BRANCH_LINEAR_HISTORY === "1" ? [[{ type: "required_linear_history" }]] : [[]]);
+  print(process.env.ARC_TEST_BRANCH_LINEAR_HISTORY === "1" ? [[{ type: "required_linear_history" }, ...requiredCheck]] : [requiredCheck]);
 else if (command === "api --paginate") print(runs !== null && args.some(arg => arg.includes("/actions/runs?"))
   ? [{ workflow_runs: runs }] : [[]]);
 else if (command === "api repos/" + repository + "/pulls/${pull}/merge") {
   fs.appendFileSync(attempts, base + "\\n");
+  send({ act: "merge", head: field("sha"), method: field("merge_method") });
   const nextBase = process.env.ARC_TEST_HOST_ADVANCE_BASE;
   if (nextBase) git("update-ref", "refs/heads/main", nextBase, base);
   if (nextBase || process.env.ARC_TEST_HOST_REFUSAL === "1") {
@@ -170,6 +199,10 @@ else { console.error("Unexpected host invocation:", ...args); process.exitCode =
     hold: (hold: MergeHold, onReady?: MergeHold) => writeFile(join(bin, "hold.json"),
       JSON.stringify({ ...heldMerge(hold), ...(onReady === undefined ? {} : { onReady: heldMerge(onReady) }) })),
     close: () => writeFile(join(bin, "closed"), ""),
+    /** change what the host answers, until the next call replaces every change */
+    control: (controls: HostControls) => writeFile(join(bin, "controls.json"), JSON.stringify(controls)),
+    /** each release and return of the draft and each merge the host was sent, whether it took it or not, in order */
+    sent: () => readFile(join(bin, "sent"), "utf8").then(value => value.trim().split("\n").map(line => JSON.parse(line) as SentToHost), () => []),
     attempts: () => readFile(join(bin, "merge-attempts"), "utf8").then(value => value.trim().split("\n"), () => []),
     merges: () => readFile(join(bin, "merge-calls"), "utf8").then(value => value.trim().split("\n"), () => []),
     env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`, GIT_TERMINAL_PROMPT: "0", FORCE_COLOR: undefined },

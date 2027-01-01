@@ -24,6 +24,7 @@ import {
 import {
   expectNamesAlone, finishedSets, measureFinishedSets, stateReads, type ExpectedReads, type GrowingRead, type StateReads,
 } from "../helpers/store/finished-errand-reads.js";
+import { atHost, holdErrandToLand, holdLandedErrand, landedLog, landing, mergeRequest } from "../helpers/store/landing-errand-fixture.js";
 import { measureStoreCli, type MeasuredStoreCli } from "../helpers/store/measure-cli.js";
 import { copyProjectionTimingRepository } from "../helpers/store/ref-projection-timing.js";
 import { TIMING_CURRENT_UNIT, timingLinkedUnits } from "../helpers/store/ref-projection-timing-checkouts.js";
@@ -64,6 +65,10 @@ interface CountCase {
   args: readonly string[];
   expected?: ExpectedReads;
   prepare?: (copy: Copy) => Promise<void>;
+  /** what the command finds in its environment, such as a stand-in for the host */
+  env?: (root: string) => NodeJS.ProcessEnv;
+  /** run it in the primary checkout, where the current unit's is the usual one */
+  inPrimary?: true;
   applied?: ProjectionStartApplied;
   /** show that the command took the path the case is about, and that its write and the refresh after it happened */
   check: (copy: Copy, run: MeasuredStoreCli) => Promise<void>;
@@ -287,6 +292,16 @@ const changeCases: readonly CountCase[] = [
       const { word } = JSON.parse(run.stdout) as { readonly word?: string };
       expect(await givenLog(copy)).toMatchObject([{ entry: "ending" }, { entry: "word", id: word, branch: `chore/${givenAhead}` }]);
     } },
+  // the log the merge stands on is the landing Errand's own, and its archived copy is none of the finished ones these count
+  { label: "arc errand merge on an approval given ahead, with its entries", args: ["errand", "merge", landing, mergeRequest, "--json"], env: atHost, inPrimary: true,
+    prepare: async copy => { await holdErrandToLand(copy); await settle(copy); },
+    check: async (copy, run) => {
+      expect(JSON.parse(run.stdout), run.stdout).toMatchObject({ state: "merged", close: { state: "closed", outcome: "applied" } });
+      expect(await landedLog(copy.own)).toEqual(["ending", "word", "act", "close"]);
+    } },
+  { label: "arc errand close of a landed Errand that holds a log", args: ["errand", "close", landing, "--json"], env: atHost, inPrimary: true,
+    prepare: async copy => { await holdLandedErrand(copy); await settle(copy); },
+    check: async copy => { expect(await landedLog(copy.own)).toEqual(["ending", "word", "close"]); } },
 ];
 
 function requireStart(run: MeasuredStoreCli, applied: ProjectionStartApplied): void {
@@ -332,13 +347,13 @@ describe.skipIf(process.platform !== "linux").sequential("finished Errands with 
   });
 
   // a label given as an object's member is cut off in the test's name
-  it.each(changeCases.map(each => [each.label, each] as const))("%s", async (_, { args, expected, prepare, applied = "none", check }) => {
+  it.each(changeCases.map(each => [each.label, each] as const))("%s", async (_, { args, expected, prepare, env, inPrimary, applied = "none", check }) => {
     const linked = timingLinkedUnits(fixture?.owners ?? [], fixture?.counts.linkedCheckouts ?? 0).map(({ reference }) => reference.owner.name);
     expectNamesAlone(await measureFinishedSets(async set => {
-      const copy = await copyOf(set);
+      const built = await copyOf(set), copy = inPrimary === true ? { ...built, cwd: built.root } : built;
       try {
         await prepare?.(copy);
-        const run = await measureStoreCli(args, { cwd: copy.cwd, channels, timeout: CLI_RUN_TIMEOUT_MS, warmUp: false });
+        const run = await measureStoreCli(args, { cwd: copy.cwd, channels, timeout: CLI_RUN_TIMEOUT_MS, warmUp: false, env: env?.(copy.root) });
         requireStart(run, applied);
         await check(copy, run);
         // only a command that writes refreshes the other checkouts

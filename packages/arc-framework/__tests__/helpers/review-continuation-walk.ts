@@ -4,6 +4,7 @@ import { delimiter, join } from "node:path";
 import { expect } from "vitest";
 import type { z } from "zod";
 import { armNextActions, armStates, commandResultArms } from "../../src/scripts/review-gate/core/review-continuation.js";
+import { heldMerge } from "./github-branch-rules.js";
 import { readResult } from "./review-closure-e2e.js";
 import { expectReading, withResultJson } from "./review-result-reading.js";
 import { readCommandResult } from "../../src/handlers/command-result-reading.js";
@@ -16,8 +17,8 @@ export type Continuation = { argv: string[]; stdin?: unknown; supply?: Supply[];
 type Printed = Record<string, unknown> & { state?: string; status?: string; nextAction?: unknown; continuation?: Continuation };
 
 /**
- * install a GitHub double in front of the scenario host that opens its pull request. the scenario host keeps no draft
- * state, so an opened request reads as ready for review.
+ * install a GitHub double in front of the scenario host that opens its pull request. a request opened as a draft is held
+ * as one until it is marked ready, and any other reads as ready for review.
  */
 export async function installOpeningHost(directory: string, scenario: { directory: string; pullUrl: string; env: { PATH: string } }) {
   await mkdir(directory, { recursive: true });
@@ -32,7 +33,9 @@ const forward = () => {
     process.exit(error.status ?? 1);
   }
 };
+const hold = ${JSON.stringify(join(scenario.directory, "hold.json"))};
 if (args[0] === "pr" && args[1] === "create") {
+  if (args.includes("--draft")) fs.writeFileSync(hold, ${JSON.stringify(JSON.stringify(heldMerge({ pull: { draft: true } })))});
   fs.writeFileSync(${JSON.stringify(join(scenario.directory, "open"))}, "");
   console.log(${JSON.stringify(scenario.pullUrl)});
 } else if (args[0] === "pr" && args[1] === "view") {
@@ -40,7 +43,8 @@ if (args[0] === "pr" && args[1] === "create") {
   const value = JSON.parse(forward());
   const at = args.indexOf("--json");
   const fields = at < 0 ? null : String(args[at + 1] ?? "").split(",");
-  const answer = Object.keys(value).length === 0 ? value : { ...value, isDraft: false };
+  const answer = Object.keys(value).length === 0 ? value : { ...value,
+    isDraft: fs.existsSync(hold) && JSON.parse(fs.readFileSync(hold, "utf8")).pull.draft === true };
   console.log(JSON.stringify(fields === null ? answer : Object.fromEntries(Object.entries(answer).filter(([key]) => fields.includes(key)))));
 } else require(${JSON.stringify(join(scenario.directory, "gh"))});
 `;

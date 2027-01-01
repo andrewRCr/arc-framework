@@ -263,7 +263,10 @@ describe("the landing review tests' reach", () => {
     ["where a local read starts", "src/lib/git/local-read-starting-point.ts"],
     ["how review results read", "src/handlers/command-result-reading.ts"],
     ["the base merge command", "src/handlers/base.ts"],
-    ["the cases", "__tests__/helpers/landing-review-matrix-cases.ts"],
+    ["how an approval given ahead is stored", "src/lib/merge-word/errand-log-append.ts"],
+    ["the log that holds it", "src/lib/store/kinds/autonomy-log/log-codec.ts"],
+    ["the settings that let a merge be given ahead", "src/lib/merge-given-ahead/settings.ts"],
+    ["the change such a merge may hold", "src/lib/merge-given-ahead/change-range.ts"],
     ["a helper the cases import", "__tests__/helpers/landing-driver.ts"],
     ["the tier's setup", "__tests__/e2e/global-setup.ts"],
     ["the Git settings every test runs with", "__tests__/fixtures/git/global.gitconfig"],
@@ -274,6 +277,15 @@ describe("the landing review tests' reach", () => {
     const { suites, total } = await landing(changed);
     expect(total).toBeGreaterThan(0);
     expect(suites).toHaveLength(total);
+  });
+
+  it.each([
+    ["the cases", "__tests__/helpers/landing-review-matrix-cases.ts", /landing-review-(?:errand|singleton)-/u],
+    ["the run of a merge approved ahead", "__tests__/helpers/given-ahead-landing.ts", /landing-review-given-ahead/u],
+  ])("takes the files that import it, and only those, for a change to %s", async (_, changed, importing) => {
+    const { suites } = await landing(changed), { suites: every } = await landing("__tests__/helpers/landing-driver.ts");
+    expect(suites).not.toEqual([]);
+    expect(suites).toEqual(every.filter(suite => importing.test(suite)));
   });
 
   it.each([
