@@ -1,0 +1,70 @@
+findings:
+  - title: The ordinary merge ask remains blocked after the word ends
+    severity: major
+    locus: .arc/active/current/spec-errand-merge-release.md:348–358 and .arc/active/current/tasks-errand-merge-release.md:491–500
+    evidence: >-
+      D7 sends a pre-release failure through `ask --at other` and then promises that the merge act answers
+      `request-approval`. Task 4.4 also preserves the act's existing response to a host hold.
+      In `packages/arc-framework/src/scripts/review-gate/runtime/errand-merge-act.ts:121–136,157–168`,
+      `answerErrandMergeAct` returned `merge-not-ready / stop` for a persistent failed check and for a missing
+      required review. The missing review supplied a release-only command. The act reached `act-ready` after
+      the hold cleared.
+    rationale: >-
+      An ending changes the log. The host hold can persist. One implementation could issue the ordinary merge
+      ask immediately to satisfy D7, while another could preserve the host hold and offer its remedy as Task 4.4
+      requires. The task needs to distinguish reporting the failed condition and ending the word from asking
+      for ordinary merge approval once the act is ready.
+    fails: behavioral grounding, propagation and completeness
+
+  - title: The shipped invalidation retry can skip the ending for a given-ahead request
+    severity: major
+    locus: .arc/active/current/tasks-errand-merge-release.md:592–602 and spec D7 at .arc/active/current/spec-errand-merge-release.md:356–358
+    evidence: >-
+      #1704 added an explicit instruction to resend the same request after the invalidating change is undone
+      in `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md:433–434`.
+      Task 5.3.a adds `approval-needed` and the general ending rule. The existing invalidation branch still
+      directs a same-request retry. The `mergeErrand` probe returned `invalidated / request-approval` with a
+      changed method, then sent the same request after the method was restored. D7 retains that result state
+      for a changed method but gives it `ask --at other` as its step.
+    rationale: >-
+      A session can follow the specific retry instruction before showing an ask or running the printed ending.
+      The restored method can then pass while the original word still stands. The workflow task needs to make
+      the given-ahead ending take precedence over the restored-binding retry.
+    fails: propagation and completeness, new failure
+
+  - title: D7 overstates how the landed merge path reports method changes
+    severity: minor
+    locus: .arc/active/current/spec-errand-merge-release.md:352–355,362–367
+    evidence: >-
+      In `packages/arc-framework/src/scripts/review-gate/host-merge-reading.ts:136–154,172–190,240–245`,
+      `retryForBranchRules` can produce the retry when a branch-rule read discovers the restriction. With an
+      allowed verdict and green checks, the probe returned `proceed` without consulting the rules. The pending-check
+      control consulted them and retried. Separately, `errandMethodChanges` already counts a `method-disallowed`
+      result as a method change in `packages/arc-framework/src/scripts/integration/merge-approval-measure.ts:194–219`.
+      The probe returned `value: 1` with `changed: ["method"]`.
+    rationale: >-
+      D7 describes `host-pending` as the outcome of a method restriction arising during the run, although discovery
+      depends on which read the run reaches. It also describes the existing method count as missing. These claims
+      can lead the build to add an extra policy read or reimplement a count the landed path already supplies.
+    fails: behavioral grounding, propagation and completeness
+
+  - title: The build notes give an already-ready pull request a second host verdict read
+    severity: minor
+    locus: .arc/active/current/notes-errand-merge-release.md:406–409
+    evidence: >-
+      `sendErrandMerge` in `packages/arc-framework/src/scripts/integration/errand-merge.ts:768–784`
+      reads the verdict again only when `releaseLock` returns `released`. The probe recorded two verdict reads
+      on that path and one when `releaseLock` returned `no-lock`, the already-ready case in Task 4.2.
+    rationale: >-
+      The notes describe the second read as part of the merge sequence generally. A builder using that account
+      could add a host call to the already-ready route while believing it preserves the landed sequence.
+    fails: behavioral grounding
+
+withstood:
+  - The wait exception now keys on `pending / await`. A wait with both a failed check and an unfinished check returned `failed / stop`.
+  - Task 3.4 now keeps the check observation the host step used. The empty-reread probe confirmed that `mostRecentChecks` can retain the initial observation.
+  - Task 3.6 requires one recorded input set before either reader starts. Git verified all 22 merge second parents. The clone lacks `refs/arc/archive/2026-q4`, so the archived review records could not be verified here.
+  - The close probe returned `refused` for a typed retirement refusal and `error` for a thrown failure. `mergedResult` projects a blocked close as `merged / retry`.
+  - The #1705 probe measured 96, 192 and 384 archive path reads for 16, 32 and 64 folders. ADR-051 already points to ADR-054 for Errand merge approval.
+
+verdict: The changes do not fully hold at fold scope against main at 6e13bd474a. Runner independent. Session files loaded none.
