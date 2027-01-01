@@ -56,32 +56,15 @@ cost test names every read that grows with finished logs.
   large it may be, and every clone reads the same answer.
 
     - `[ ]` **1.3.a Add the three settings and their checks**
-        - `merge.given_ahead`, `merge.given_ahead_excluded_paths` and `merge.given_ahead_max_lines` join
-          `ARC_CONFIG_FIELDS`, the package's `arc-config.yml` and `arc config validate`, which lists its keys by hand
-          (`VALIDATION_DOMAIN_ORDER`, `OPTIONAL_INTEGER_KEYS`). The switch is a boolean field and the limit a positive
-          whole number with a default of 400.
-        - The path list needs a field of its own. `textListField` defaults to `[]`, which would hide an unnamed list,
-          and it refuses a bracket, which a path may hold.
-        - The shipped comment shows the list with quotes around the whole value. ARC's reader strips them, and without
-          them a list that starts with `*` is not valid YAML for any other tool that reads the file.
-        - Build `test-first` (one behavior at a time):
-            - an absent list, a bare empty value and `[]` read as not named, not named and named with no paths
-            - a quoted list reads as the same list without quotes
-            - a value in any other form, and a limit that is no whole number of at least 1, leave the step off, and
-              `arc config validate` reports each
+        - The three settings are in `ARC_CONFIG_FIELDS`, both settings files and `arc config validate`, and ship off. The
+          path list is a field of its own (`pathListField`), whose default is the empty string, for a list nobody named.
+          It also refuses two bracketed forms that would turn the step on with a pattern that names no path: quotes or
+          backticks around one pattern, and a note after the list that ends in a bracket.
 
     - `[ ]` **1.3.b Read them at a commit, with a digest of what was shown**
-        - One reader takes a commit and returns on, off with the reason, or unread. It reads the file from Git at that
-          commit and never from the checkout. A commit with no settings file reads as off, as its absence does today.
-        - The terms digest is `canonicalDigest` over the parsed list and the limit, so spacing and quotes change
-          nothing. Any other change to either does, but for two Unicode spellings of one text, which share a digest.
-        - The path match is `matchesGlob` from `change-facts.ts`, exported, with `?` escaped as well. Its callers' own
-          lists hold none.
-        - Build `test-first` (one behavior at a time):
-            - a checkout whose own copy differs from the commit's does not change the answer
-            - a commit this clone does not hold reads as unread
-            - `*` crosses `/` and a leading dot, case counts, a literal `?`, `[` and `.` match only themselves, and a
-              path is matched whole
+        - `readGivenAheadSettings` in `src/lib/merge-given-ahead/settings.ts` takes a commit and gives on, off or unread. It
+          fetches nothing, and a file that is not UTF-8 is unread. The folder knows nothing of a stored word, since both
+          ways to give a merge ahead use it. `matchesGlob` is exported and escapes `?`.
 
 ### `[ ]` **1.4 Measure what a finished log costs every ordinary command — Cross-cutting: Cost**
 
