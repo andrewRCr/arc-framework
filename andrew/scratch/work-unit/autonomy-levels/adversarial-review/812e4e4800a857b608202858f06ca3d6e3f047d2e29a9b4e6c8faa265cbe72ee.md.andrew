@@ -1,0 +1,135 @@
+findings:
+  - id: F1
+    title: The upstream reader-first rule still covers the shared log
+    severity: major
+    locus: 'Spec D4.5, Task 6.6, and errand-merge-release D5 and D10'
+    evidence: >-
+      Traced. D4.5:1368–1372 assigns the shared parser and merge act and close schemas to whichever unit lands first.
+      The settled .arc/active/in-flight/design-units/errand-merge-release/spec-errand-merge-release.md:235–242 says the
+      parser serves both units and the base branch must read an entry type before any build writes it. D10:439–474
+      shares the close shape. Tasks 4.3:578–587 and 6.6:946–957 write a close in a live trial before this branch lands.
+      At e3114431c6, packages/arc-framework/src/lib/store/kinds/entry-configs.ts:13 and entry-list.ts:26–43,93–109
+      handle list structure and IDs. Task 1.3 supplies the payload schema.
+    rationale: >-
+      If autonomy lands first, both trials can use the branch build throughout and still write a shared close type
+      the base build cannot interpret. The deletion leaves two readings of the prerequisite. D5 governs both
+      writers of the shared log, or it governs the first step's writes alone. The contracts need to agree on which
+      reading governs the live trials.
+    fails: 'Propagation and completeness for pass 3 F1.'
+  - id: F2
+    title: A quoted empty ceiling validates as the default while the live reader returns an empty value
+    severity: major
+    locus: 'Task 1.5, spec D1.5 and D2.3'
+    evidence: >-
+      Probed in review-probes/fold-probes.mjs with the proposed enum descriptor and in-memory file and schema inputs.
+      An unrecognized token produces a renderDomain error. A quoted empty value instead produces a pass with the
+      default merge-ready, while readConfigSettings returns an empty string without a warning. Traced
+      packages/arc-framework/src/lib/config/schema.ts:63–74,384–400, lib/config/index.ts:117–144,
+      lib/config/status-reader.ts:32–37,122–146 and commands/config/validate.ts:173–181,328–332. The enum helper
+      accepts quoted empty, so readActiveLayout at lib/store/checkout-layout.ts:69–80 accepts it too.
+    rationale: >-
+      The validator reports that merge-ready applies. A standing reader built to admit only the two named values
+      can suspend a live grant on the empty string. Settle whether this spelling selects the default or withholds
+      grants, then make validation and the live decision agree.
+    fails: 'Closure and behavioral grounding for pass 3 F3.'
+  - id: F3
+    title: The start-without-a-run answer can still consume a new grant
+    severity: major
+    locus: 'Spec D3.5, Tasks 5.2.a–b and 5.3'
+    evidence: >-
+      Probed the pull-before-preparation order of prepareHandlerErrandAdoption in review-probes/fold-probes.mjs.
+      Traced packages/arc-framework/src/handlers/errand-entry-storage.ts:34–49,
+      lib/inbox/errand-start-entry.ts:108–118,158–183 and lib/errand/open-input.ts:19–39. Today's offer guard binds
+      the selected key and entry version. Task 5.3:727–729 withdraws the grant in one command and opens in a second.
+      Under Task 5.2.a:674–691, a grant already present at the open's first read can transfer. A new grant can be
+      written or pulled in before that read while the queue order, key and text version stay the same. Task
+      5.3:724–726 also directs the accepted offer to Task 5.2.b, whose unchanged test requires a new confirmation on
+      a mismatching open.
+    rationale: >-
+      The open needs to carry the person's choice to start without a run through admission and retry. One
+      implementation can consume a newly visible approval. Another can follow 5.2.b and show a second confirmation.
+      The one-question tests need to distinguish this path from an ordinary named open.
+    fails: 'Closure and new failure for pass 3 F6.'
+  - id: F4
+    title: The close offer promises a renewed run even when a raise is forbidden
+    severity: major
+    locus: 'Spec D2.6 and D3.5, Task 5.3'
+    evidence: >-
+      Traced. D3.5:963–967 distinguishes matching terms from the protection and ceiling checks. D3.5:979–986 and
+      Task 5.3:720–729 offer both starts when an approval no longer matches and say that a yes yields a matching
+      grant. D3.1:886–888 and Task 2.2.b:257–258 forbid a raise under partial protection or a task ceiling.
+      The shipped selectQueueExecutionOffer in packages/arc-framework/src/lib/inbox/offer.ts:40–52,65–81 checks queue
+      eligibility independently of protection. The public open selects partial mode in handlers/errand.ts:521–539,
+      and handlers/errand-entry-storage.ts:43–50 admits a partial inbox start.
+    rationale: >-
+      A queued approval can become unusable while the entry remains eligible to start. Under a task ceiling,
+      the stated yes path must refuse the renewal the offer promised. The offer needs a condition for whether
+      a new grant can be given and a defined start path when today's stops are the only choice.
+    fails: 'Completeness for pass 3 F6, including its interaction with F8.'
+  - id: F5
+    title: The note prelude reaches findings asks while other callers only log their asks
+    severity: major
+    locus: 'Spec D2.5, D2.7 and D4.2, Tasks 2.5.d and 6.2.a–d'
+    evidence: >-
+      Traced. Task 2.5.d:354–372 supplies the shared range and tests findings. Task 6.2.b:883–886 explicitly relays
+      the return from note. The held pushes and recovery stop in 6.2.a and 6.2.c gain logging, and 6.2.d checks the
+      order of recovery logging. The handoff push is a separate site in
+      packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-handoff.template.md:124–154.
+      The stopped recovery flow presents the audit reasons and its own question in session-recover.md:27–55.
+      Both routes are independent of the findings presentation in
+      packages/arc-framework/arc/system/methods/code-review.md:329–340.
+    rationale: >-
+      These callers can satisfy their logging checks while showing the original ask without its level, range or
+      uncommitted work. Answering that stop advances the next span's start under D2.7, so the skipped work may never
+      be shown. The shared prelude needs a relay at these call sites and a check of the displayed ask.
+    fails: 'Propagation and completeness for pass 3 F7.'
+  - id: F6
+    title: The merge handoff gives conflicting ownership to the change-gate exclusion
+    severity: minor
+    locus: 'Task 5.5 note and Success Criteria > 26 and > 30'
+    evidence: >-
+      Probed identifyCriteria and bindReviewLaunchCriteria in review-probes/fold-probes.mjs with an in-memory Markdown
+      tree for the flat list. The new 39/40 rows occupy distinct loci at Success Criteria > 30 and > 31. The second
+      criterion 35 row remains at Success Criteria > 26 and contains both the transferable queue-merge condition and
+      the exclusion of a merge word at the change gate. The binder in
+      packages/arc-framework/src/scripts/review-gate/runtime/review-launch-criteria.ts:119–132 takes one mark per
+      locus. Task 5.5:767–770 moves row 26 and retains the grant check. Row 30 retains the exclusion at every ask,
+      including the change gate.
+    rationale: >-
+      The split provides an independent mark for the retained check. The handoff still includes one copy of that
+      check in the row to defer, assigning the same obligation to both units. Limit the transferred mark to the
+      work that moves.
+    fails: 'Propagation and completeness for pass 3 F9.'
+  - id: F7
+    title: The after-push continuation can take its generation from an earlier answer
+    severity: major
+    locus: 'Spec D2.4 and D2.6, Tasks 3.4 and 6.2.a'
+    evidence: >-
+      Probed retry and conflictResume in review-probes/fold-probes.mjs with the proposed outer field. A changed or
+      omitted generation preserves the saved identity comparison, while the after-conflict-push input copies the
+      earlier generation. Traced packages/arc-framework/src/scripts/integration/errand-base-reconcile.ts:65–70,165–187,219–230
+      and errand-base-review.ts:136–151. The older value can cross a separate push ask required by Task 6.2.a:872–873.
+      Its answer can end the grant under D2.6:670–675, while Task 3.4:490–493 sources both continuations from the
+      break-out answer.
+    rationale: >-
+      If the later push answer ends the grant, the continuation still carries the old generation and Task 3.1
+      refuses it. Specify how the latest answer refreshes or removes authority on the continuation while its
+      conflict coordinates stay fixed, and test the change between the two calls.
+    fails: 'Propagation and completeness for pass 3 F10.'
+
+withstood:
+  - >-
+    Traced both callers of planErrandCapture in packages/arc-framework/src/lib/inbox/errand-start-entry.ts:48–70
+    and errand-link-entry.ts:24–44. Task 5.2.a separates transfer at start from linking to an already-open Errand
+    and exercises both grant states on the link path.
+  - >-
+    Traced the live protection comparison against readConfigSettings and resolveErrandActClosure in
+    packages/arc-framework/src/scripts/review-gate/runtime/errand-act-closure.ts:184–193. D2.3 and Task 1.6.a
+    specify suspension when full protection is lost and keep the logged suspension through restoration until the
+    person resumes the grant.
+  - >-
+    Compared both kept versions and matched both after copies to the active artifacts. The specification's settled
+    criteria are unchanged. The two task-list marks for criteria 39 and 40 separate act evidence from retained
+    close and offer evidence.
+
+verdict: 'No. The repairs leave unresolved behavior at queue starts, stop presentation, validation, conflict continuation and the shared-log rollout. Fold scope at e3114431c6, independent runner, no session files loaded.'
