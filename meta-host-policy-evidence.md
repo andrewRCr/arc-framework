@@ -1,8 +1,8 @@
 # Metadata: host-policy-evidence
 
-| **State** | **Owner** | **Branch**                  | **Class** | **Priority** |
-| --------- | --------- | --------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `feat/host-policy-evidence` | `Heavy`   | `P1`         |
+| **State**     | **Owner** | **Branch**                  | **Class** | **Priority** |
+| ------------- | --------- | --------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `feat/host-policy-evidence` | `Heavy`   | `P1`         |
 
 - **Cohort:** `review-protocol-alignment`
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-host-policy-evidence.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `integrate-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** process-task-loop — Task 1.1: Pin what a delivery reads and returns
+- **Next Action:** Check the reviews against the base again, then push the published head and open or resume its change request.
 
 - **State at Handoff:** `e3c998376bc4d9d327de697e48124f60ce0d51ae`
 - **Commit at Handoff:** `a072d7b51f23f0b1c1939c504eff38c0633885e9`
