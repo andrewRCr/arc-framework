@@ -32,16 +32,15 @@ import { hasHeadBoundLaterReads } from "../policy/review-source-eligibility.js";
 import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
 import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
-import type { ReviewScopeMode } from "../core/review-primitives.js";
 import { createReviewCompositionContext } from "./composition-context.js";
 import { cancelledPassApproval, freshApprovalRoute, type CancelledPassApproval } from "./cancelled-pass-approval.js";
 
 /** what can follow the cancelled read of a held pass: one retry on the approved terms, or a fresh approval's review */
 export interface CancelledHeldRetry {
   retryOfLaunchId?: string;
-  /** the approval allows one retry, and this cancel ended it */
+  /** the approval allows one retry, and it was cancelled too */
   retried?: true;
-  freshApproval?: { scopeMode: ReviewScopeMode; additionalPassAuthorization: CancelledPassApproval };
+  freshApproval?: { additionalPassAuthorization: CancelledPassApproval };
 }
 
 /** locate the cancelled dispatch's held pass launch, including after cancellation prunes the live operation */
@@ -67,20 +66,19 @@ export async function readCancelledHeldRetry(input: ReviewInvocationInput, opera
   }
 }
 
-/** read the terms a fresh approval takes now, and whether the cancelled read was already the approval's one retry */
+/** read the terms a fresh approval takes now, and whether the approval's one retry was also cancelled */
 async function readFreshApproval(input: ReviewInvocationInput & { store: Store; owner: OwnerIdentity }, outcome: ReviewOutcome):
 Promise<Pick<CancelledHeldRetry, "retried" | "freshApproval">> {
   const facts = createReviewCompositionContext(input).family.ports.inFlight.nativeFacts;
   const progress = await facts?.readLaunchedPassProgress?.();
   const listing = await facts?.outcomes.list();
-  if (facts === undefined || progress === undefined || outcome.local === undefined || listing?.status !== "complete") return {};
-  const earlier = listing.records.map(({ value }) => value).filter(value => value.lane === outcome.lane
-    && value.logicalPass === outcome.logicalPass && value.retryGeneration < outcome.retryGeneration);
-  const cancelled = await Promise.all(earlier.map(value => cancelledLocalOutcome(facts.decisions, value)));
+  if (facts === undefined || listing?.status !== "complete") return {};
+  const others = listing.records.map(({ value }) => value).filter(value => value.lane === outcome.lane
+    && value.logicalPass === outcome.logicalPass && value.retryGeneration !== outcome.retryGeneration);
+  const cancelled = await Promise.all(others.map(value => cancelledLocalOutcome(facts.decisions, value)));
   const { headSha } = await readReviewLaunchHead(input);
-  return { ...cancelled.includes(true) && { retried: true }, freshApproval: { scopeMode: outcome.local.scopeMode,
-    additionalPassAuthorization: { headSha, basis: { kind: "producer", producerId: outcome.attemptId },
-      completedPasses: progress.completedPasses, nextPass: progress.next } } };
+  return { ...cancelled.includes(true) && { retried: true },
+    freshApproval: { additionalPassAuthorization: cancelledPassApproval(headSha, outcome.attemptId, progress) } };
 }
 
 type LocalCodeRead = Extract<ReviewLaunchCodeRead, { kind: "local" }>;
@@ -351,7 +349,7 @@ export async function localLaunchProgress(input: {
   }
   const facts = input.dependencies.operationStore.nativeFacts;
   const approvalAfter: ApprovalAfterCancel = async operationId =>
-    cancelledPassApproval(target.headSha, operationId, claims, await facts?.readLaunchedPassProgress?.());
+    cancelledPassApproval(target.headSha, operationId, await facts?.readLaunchedPassProgress?.());
   const retry = await readRetryOfLaunch(input.request, launches, owner, facts, approvalAfter);
   if (reused === undefined) await requireCancelledApprovalRetry(input.request, launches, owner, facts, retry, approvalAfter);
   const allocation = reused ?? (retry === undefined ? allocateFreshReviewPass(claims)

@@ -497,6 +497,9 @@ it("replaces a cancelled held pass on a fresh approval once each read it launche
   const second = await cancel(retried.payload);
   expect(second).not.toHaveProperty("retry");
   expect(second.continuation).toMatchObject({ awaits: "owner-decision", stdin: approval(retried.payload.operationId) });
+  const repeated = await cancel(prepared);
+  expect(repeated).not.toHaveProperty("retry");
+  expect(repeated.continuation).toMatchObject({ awaits: "owner-decision", stdin: approval(prepared.operationId) });
 
   const replaced = LocalPrepareCommandEnvelopeSchema.parse(await prepare(second.continuation.stdin, "another-independent-reviewer"));
   if (replaced.state !== "ready") throw new Error(JSON.stringify(replaced));
@@ -505,6 +508,28 @@ it("replaces a cancelled held pass on a fresh approval once each read it launche
   await invoke(handleReviewLocalAttest, { ...localReviewResult(replaced.payload, "replacing-pass", []), operationRef: replaced.payload.operationRef });
   expect(await invoke(handleReviewResolve, { ...responsePolicyRequestFixture({ headSha }), completedPasses: 0, attempts: [] }, h.native, null))
     .toMatchObject({ closure: { blockers: [] } });
+}, 60_000);
+
+it("replaces a cancelled first pass held after a stop on the approval it prints, at a scope of its own", async () => {
+  const { h, invoke, request, launch, target: { headSha } } = await launchableLocalReview();
+  const offer = ReviewStopCommandEnvelopeSchema.parse(await invoke(handleReviewStop, { schemaVersion: 1, action: "offer" }));
+  if (offer.state !== "offered") throw new Error("Expected a stop offer");
+  const stop = await invoke(handleReviewStop, { schemaVersion: 1, action: "accept", offerReference: offer.payload.offerReference,
+    judgment: { mode: "owner-accepted", covers: "The code read.", reason: "Proceed." } }) as { payload: { reference: { key: string } } };
+  const prepare = (stdin: object | undefined, evaluatorIdentity = request.evaluatorIdentity, scope = {}) => invoke(handleReviewLocalPrepare,
+    { ...request, launch: { ...launch, criteriaReaderUnavailable: true, ...scope }, coverageAdmission: { requestedCoverage: "complete" }, ...stdin,
+      evaluatorIdentity }, h.native, null);
+  const approval = (basis: object) => ({ policyJudgment: { additionalPassAuthorization: { headSha, basis, completedPasses: 0, nextPass: 1 } } });
+  const held = LocalPrepareCommandEnvelopeSchema.parse(await prepare(approval({ kind: "accepted-stop", decisionKey: stop.payload.reference.key })));
+  if (held.state !== "ready") throw new Error(JSON.stringify(held));
+  const { operationId, operationRef } = held.payload;
+  const cancelled = await invoke(handleReviewLocalCancel, { schemaVersion: 1, operationId, operationRef }) as unknown as {
+    continuation: { stdin: object }; retry?: { stdin: object } };
+  const fresh = approval({ kind: "producer", producerId: operationId });
+  expect(cancelled.retry).toMatchObject({ stdin: fresh });
+  expect(await prepare(cancelled.continuation.stdin, "another-independent-reviewer")).toMatchObject({
+    error: { message: expect.stringContaining(JSON.stringify(fresh)) } });
+  expect(await prepare(cancelled.retry?.stdin, "another-independent-reviewer", { scope: "chunked" })).toMatchObject({ state: "ready" });
 }, 60_000);
 
 it("retires a receipt whose last check saw a move and confirms it if resumed at its original head", async () => {
