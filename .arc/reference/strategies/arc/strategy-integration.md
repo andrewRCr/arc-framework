@@ -150,7 +150,7 @@ dispositions and what follows the fixes.
 - a design question is open, a base conflict with more than one defensible resolution included;
 - a gate is red with no in-scope fix;
 - a fix grows past what was approved; or
-- one cause has drawn findings in three consecutive looks.
+- one cause has drawn findings in three consecutive looks, or one after a cut-back.
 
 **An owed read stops the act it comes before.** On a singleton or an Errand a reviewable difference can appear late:
 the base moves after the merge was approved, at a head nobody touched. The merge command then refuses, names the read,

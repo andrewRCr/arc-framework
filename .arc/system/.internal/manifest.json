@@ -74,7 +74,7 @@
     },
     "reference/strategies/arc/strategy-integration.md": {
       "classification": "Framework",
-      "pristine_hash": "51b7f1bcf18fbed7fc2d2634f6c6bc48b9137bcac3aac2499d3374aeef58b42f"
+      "pristine_hash": "e69fe00c7d0908d24201fb2506931aebf4faaf1acf9e9040217836cb9f661011"
     },
     "reference/strategies/arc/strategy-interlock-release-wrappers.md": {
       "classification": "Framework",
@@ -338,7 +338,7 @@
     },
     "system/methods/adversarial-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "75c52257fc76ab79f3a5dfb1b8b1cfd79e188dc1a629753337752fdc1e9a092f"
+      "pristine_hash": "43aa32b8faad5d927fe48bf1f0b41893fa7373c8e1adfced0b8178313fbaa174"
     },
     "system/methods/assess-boundary-fit.md": {
       "classification": "Configurable",
@@ -442,7 +442,7 @@
     },
     "system/methods/review-model.md": {
       "classification": "Configurable",
-      "pristine_hash": "6c1ba4bc3faa492b9fcaf5ab9c2a2012627ff7be0073c8eeee796bda03af6ea5"
+      "pristine_hash": "9d3037900d67b76e2c2dac885a892d09fc392316d76751d94b39af070fe47aed"
     },
     "system/methods/review-response.md": {
       "classification": "Configurable",

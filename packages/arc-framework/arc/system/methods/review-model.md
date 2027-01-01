@@ -132,12 +132,13 @@ by its named complete-pass admission. A fix check neither spends nor inherits it
 Recommend a fix check, and another round, whenever the last look's approved fixes include a material one. Decline it
 only on the fixes' own merits, such as an accepted re-entry or pending rewrite that will supersede them; a following
 pass, approved or under the cap, is never a reason to decline. Minor-only fixes converge the look and end fix checking,
-unless they were approved at the `full` verification scope, which marks behavioral, authority, contract, materially
-interacting, or uncertain changes. A finding's grade need not match its repair's risk, so such a look offers a fix check
-of its repairs. Recommend that check where no complete pass will follow, because the ceiling is reached or the Owner has
-set a stop; otherwise weigh it beside the coming complete pass. Where the subject requires a successor after any fix,
-run the look that its policy names. Converge the rounds before launching the successor pass. § Successor passes decides
-whether a complete pass follows, and a complete pass never replaces a fix check that material fixes require.
+unless one is a cut-back (§ Successor passes) or they were approved at the `full` verification scope, which marks
+behavioral, authority, contract, materially interacting, or uncertain changes. A finding's grade need not match its
+repair's risk, so such a look offers a fix check of its repairs. Recommend that check where no complete pass will
+follow, because the ceiling is reached or the Owner has set a stop; otherwise weigh it beside the coming complete pass.
+Where the subject requires a successor after any fix, run the look that its policy names. Converge the rounds before
+launching the successor pass. § Successor passes decides whether a complete pass follows, and a complete pass never
+replaces a fix check that material fixes require.
 
 ### Successor passes
 
@@ -163,7 +164,8 @@ not wait for a complete pass to come back clean. Two recommendations end the rep
 
 - **A cut-back** removes over-specified text, never capability. Reworking a design is not narrowing it. Dropping
   behavior the work's purpose names is a separate scope decision: put it to the Owner as one, and say where that
-  behavior goes. What look follows is decided as after any other fix.
+  behavior goes. Whether another complete pass follows is decided as after any other fix, and § Convergence and
+  permission covers its fix check.
 - **A finding that only adds one more member to a list** a stated rule governs is fixed by naming the rule as what
   decides membership, or by completing the list from a search for everything the rule covers. Recommend stopping there,
   since each further round finds one more member.
@@ -253,14 +255,16 @@ consecutive or not.
 
 - Approving a repair does not restart the count. Only the Owner's explicit decision on the cause does; in a code review
   the approval records each restarted cause in `restartCauses`.
+- **A cause that draws a finding again after a cut-back stops at that finding,** although the decision to cut restarted
+  its count. The commands don't list this stop, so watch for it yourself.
 - The commands count a code review's causes by `cause` key and list one that reaches three in the look's ask. A fix's
   read that does not draw the cause leaves its count standing, and a complete pass without it ends it.
 - Count for yourself what has no key: a planning review, a criteria read, and the earlier instances of a cause you
   recognize late.
 
 At the stop, recommend cutting over-specified text back to what the code does, or putting the design question underneath
-to the Owner, and not another repair. It stops repairs of that cause, not the review: § Successor passes says which look
-follows a cut-back.
+to the Owner, and not another repair. After a cut-back, recommend only the design question. It stops repairs of that
+cause, not the review: § Successor passes says which look follows a cut-back.
 
 ---
 

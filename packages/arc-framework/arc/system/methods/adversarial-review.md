@@ -488,8 +488,9 @@ checks the previous round's repairs and the rules they rest on, runs only with O
 there is no round cap. The primary recommends, and the Owner decides:
 
 - First round: recommend the fix check whenever the pass's approved fixes include a verified material finding,
-  whatever follows. Recommend declining only on the fixes' own merits: minor-only repairs, or an accepted re-entry or
-  pending rewrite that will supersede them. Propose the fix check and the successor decision together as separate asks.
+  whatever follows. Recommend declining only on the fixes' own merits: minor-only repairs, except where [review-model §
+  Convergence and permission][review-model] recommends their check, or an accepted re-entry or pending rewrite that will
+  supersede them. Propose the fix check and the successor decision together as separate asks.
 - Later rounds: recommend another round whenever the last round's approved fixes include a verified material finding;
   recommend stopping only on those same merits, or where the round only found the next missing member of a list a stated
   rule governs. Fix that by naming the rule as what decides membership, or by completing the list from a search for
