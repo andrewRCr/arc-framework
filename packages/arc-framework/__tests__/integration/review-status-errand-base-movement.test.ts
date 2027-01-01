@@ -678,6 +678,8 @@ describe("Errand review carry across an approved base merge", () => {
     await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
     const reconciled = await fixture.reconcile();
     expect(await fixture.status(undefined, reconciled)).toMatchObject({ routedObligation: { state: "settled" } });
+    expect(await fixture.status(undefined, reconciled, { source: "delegated-agent" })).toMatchObject({ routedObligation: {
+      state: "settled", detail: expect.stringContaining("`codex-pr` did this review, and naming `delegated-agent` does not reopen it.") } });
     const prior = await standardProgress(fixture.root, fixture.target.headSha);
     const producer = prior.status === "recorded" ? prior.attempts.at(-1)?.attemptId : undefined;
     expect(producer).toBeDefined();

@@ -1181,6 +1181,7 @@ describe("hosted reservation discharge", () => {
     if (onlyLaunched) expect(result).toMatchObject({ discharged: false, nextSource: "coderabbit-pr" });
     else expect(result).toEqual({
       discharged: true,
+      settledBy: "coderabbit-pr",
       detail: "Hosted source `coderabbit-pr` through contribution applicability with no verified material findings.",
       nextSource: null,
     });
@@ -1366,6 +1367,7 @@ describe("hosted reservation discharge", () => {
 
     expect(result).toEqual({
       discharged: true,
+      settledBy: "coderabbit-pr",
       detail: "Hosted source `coderabbit-pr` converged with no verified material findings.",
       nextSource: null,
     });
@@ -2294,6 +2296,7 @@ describe("hosted reservation discharge", () => {
 
     expect(result).toEqual({
       discharged: true,
+      settledBy: "coderabbit-pr",
       detail: terminalOutcome === "clean"
         ? "Hosted source `coderabbit-pr` through contribution applicability."
         : "Hosted source `coderabbit-pr` through contribution applicability with no verified material findings.",

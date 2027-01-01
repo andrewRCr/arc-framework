@@ -1,5 +1,6 @@
 /** Positive Errand identity and exact-head lane progress for review status. */
 
+import { settledReviewDetail } from "./status-judgment.js";
 import { attemptsObligationLevel, boundObligationLevel, type ObligationLevelBind } from "./status-obligation-level.js";
 import { sameOwner } from "../../lib/store/identity.js";
 import { matchingOrdinaryErrand, projectErrandHostedAwait, readFirstErrandStatus, readStoredStatusErrandSelection,
@@ -612,10 +613,9 @@ async function readUnreviewedErrandHead(input: ErrandHostedLaunchRoute & {
       cwd: input.cwd, exec: input.exec, rawExec: input.rawExec, publisher: input.publisher, store, resultReader,
       repositoryId, errand, target, pullRequest: input.pullRequest, completedPasses,
       completePasses: countCompleteLogicalPasses(owner.attempts), prior: historical, result,
-      currentBaseOid: input.currentBaseOid, currentBaseRef: input.currentBaseRef, baseMovement: input.baseMovement,
-      proofKind,
+      currentBaseOid: input.currentBaseOid, currentBaseRef: input.currentBaseRef, baseMovement: input.baseMovement, proofKind,
     });
-    if (carried !== null) return carried;
+    if (carried !== null) return { ...carried, detail: settledReviewDetail(carried.detail, historical.sourceId, input.sourceId) };
   }
   return nextErrandPassObligation({
     invocation: input.invocation, localCodeReaderUnavailable: input.localCodeReaderUnavailable,
@@ -1011,8 +1011,8 @@ async function readClaimedErrandObligation(options: ErrandRoutedObligationInput)
     }
     if (policy.state === "ready" && policy.nextAction === "local-prepare") return errandLocalReviewObligation(detail);
     return policy.state === "pass-complete"
-      ? { state: "settled", detail: "The exact Errand standard-review lane is settled by verified convergence.",
-        ...(comparison?.kind === "carries" ? { comparison } : {}) }
+      ? { state: "settled", ...(comparison?.kind === "carries" ? { comparison } : {}), detail: settledReviewDetail(
+        "The exact Errand standard-review lane is settled by verified convergence.", terminal.sourceId, input.sourceId) }
       : { state: "review-required", detail };
   } catch (error) {
     if (errandSelected && error instanceof FrontlineReviewWorkError) error.vehicle ??= "Errand";

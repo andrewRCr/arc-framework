@@ -158,3 +158,24 @@ it.each(([undefined, "complete", "incremental"] as const).flatMap(coverage =>
     expect(result.remedy.text).toContain("coverageAdmission");
     expect(result.remedy.text).toContain("local prepare");
   });
+
+it("leaves the named source out of what settles the review, and says who did it", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "arc-singleton-named-source-")); roots.push(cwd);
+  const reads: unknown[] = [];
+  const readDischarge = Object.assign(async (input: unknown) => {
+    reads.push(input);
+    return { discharged: true, settledBy: "delegated-agent", nextSource: null, detail: "Standard source `delegated-agent`." };
+  }, { confirmIncrementalApplicability: async () => "unavailable" as const,
+    confirmCurrentIncrementalApplicability: async () => "unavailable" as const });
+  const read = async (sourceId?: string) => composePublishedSingletonReview({ cwd, ...await boundWorkItem(),
+    exec: async () => { throw new Error("A settled review needs no Git evidence."); },
+    settings: (await readConfigSettings(cwd)).settings, reservation, record, workUnit: "example",
+    recordVersion: canonicalDigest({ version: 1 }), baseRevision: "a".repeat(40), target: handle.target,
+    statusRoute: { kind: "target", target }, readDischarge, ...(sourceId === undefined ? {} : { judgment: { sourceId } }) });
+  const settled = { state: "settled", detail: "Standard source `delegated-agent`." };
+  expect([await read(), await read("delegated-agent")]).toEqual([settled, settled]);
+  expect(await read("codex-pr")).toEqual({ state: "settled", detail: expect.stringMatching(
+    /^Standard source `delegated-agent`\. `delegated-agent` did this review, and naming `codex-pr`.*`--additional-pass`\.$/u) });
+  expect(reads).toHaveLength(3);
+  for (const input of reads) expect(input).not.toHaveProperty("invocation");
+});

@@ -145,6 +145,7 @@ export async function composePublishedSingletonReview(options: PublishedSingleto
   if (coverageRefusal !== null) return coverageRefusal;
   return composeSingletonReviewObligation({
     statusRoute: input.statusRoute,
+    namedSource: input.judgment?.sourceId,
     discharge,
     applicabilityContext,
     ...(request === undefined ? {} : { request }),
@@ -163,8 +164,6 @@ async function readSingletonStatusDischarge(options: PublishedSingletonInput) {
     approvedHead: target.headSha,
     changeRequest: { repository: target.repository, pullRequest: target.pullRequest },
     candidate: input.record,
-    ...(input.judgment?.sourceId === undefined ? {}
-      : { invocation: { mode: "force" as const, sourceId: input.judgment.sourceId } }),
   };
   const discharge = await readDischarge(dischargeInput);
   input.judgment = await composeNativePublishedStatusGrants({ ...input, requestedCoverage: discharge.requestCoverage });
@@ -303,7 +302,7 @@ async function readReservedHeadStatus(input: Parameters<typeof readHeadBoundSing
       baseRevision: base.base }, discharge, dischargeInput)
     : undefined;
   const obligation = composeSingletonReviewObligation({
-    statusRoute: input.statusRoute, discharge, request,
+    statusRoute: input.statusRoute, namedSource: input.judgment?.sourceId, discharge, request,
     owedRead,
     publication: { workUnitId: boundary.workUnit, ownerUid: boundary.ownerUid, headSha: boundary.headSha },
   });

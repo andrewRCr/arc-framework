@@ -44,7 +44,7 @@ type NativeDeliveryReviewRepository = ReviewRepositoryHarness & {
 /** Seed a published stack, a native Candidate and reservation, and optionally base rename history. */
 export async function createNativeDeliveryReviewRepository(
   firstBranch = "member-1", sourceId = "delegated-agent", maxPasses?: number,
-  { trackTransitionRecord = true }: { trackTransitionRecord?: boolean } = {},
+  { trackTransitionRecord = true, sources = [sourceId] }: { trackTransitionRecord?: boolean; sources?: readonly [string, ...string[]] } = {},
 ): Promise<NativeDeliveryReviewRepository> {
   const branches = [firstBranch, "member-2"];
   const h = await createReviewRepositoryHarness();
@@ -52,7 +52,7 @@ export async function createNativeDeliveryReviewRepository(
   const { cwd, exec: realExec } = h.native;
   const git = async (...args: string[]) => (await realExec("git", args, { cwd })).stdout.trim();
   await mkdir(join(cwd, ".arc/system"), { recursive: true });
-  await writeFile(join(cwd, ".arc/system/arc-config.yml"), `branch.base: main\nreview.standard_sources: [${sourceId}]\n`
+  await writeFile(join(cwd, ".arc/system/arc-config.yml"), `branch.base: main\nreview.standard_sources: [${sources.join(", ")}]\n`
     + (maxPasses === undefined ? "" : `review.standard_max_passes: ${maxPasses}\n`));
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await git("add", ".");
@@ -96,7 +96,7 @@ export async function createNativeDeliveryReviewRepository(
   const publishedState = await new RepositoryDeliveryStateStore(publisher).publish(plan.planId, state, 0);
   if (publishedState.status !== "ok") throw new Error(publishedState.reason);
   const obligation = projectStandardReviewObligation(resolveReviewRouting({}).decision);
-  const reservation = createStandardReviewReservation({ candidateId: attestation.candidateId, sourceId,
+  const reservation = createStandardReviewReservation({ candidateId: attestation.candidateId, sourceId: sources[0], sources: [...sources],
     target: { kind: "delivery", repository: "owner/repo", workUnitId: "example", planId: plan.planId }, obligation });
   const boundary = projectPublicationBoundary({ workUnit: "example", branch: "member-2", candidateId: attestation.candidateId,
     candidateSubjectDigest: collected.target.subject.subjectDigest, reservation, changeRequest: null, readinessBinding: null }, 2);

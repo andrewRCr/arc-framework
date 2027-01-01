@@ -18,7 +18,7 @@ import type { OwnerIdentity } from "../../lib/store/identity.js";
 import { additionalPassBasis, sameAdditionalPassBasis } from "./policy/review-additional-pass.js";
 import type { ReviewInvocationContext } from "./runtime/invocation.js";
 import type { ReviewSubjectResolution } from "./core/review-subject.js";
-import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
+import { settledReviewDetail, settledStackDetail, type ReviewStatusPolicyJudgment } from "./status-judgment.js";
 import { PublishedContinuePrePublicationActionSchema } from "./policy/integration-boundary-locus-shared.js";
 import type { UnreservedReviewObligation } from "./status-unreserved-obligation.js";
 import { refineObligationLevel, ReviewStatusObligationLevelSchema, stateObligationLevel, type BoundObligationLevel }
@@ -689,7 +689,8 @@ interface SingletonReviewRequest {
 /** Preserve the typed review intervention projected for one ordinary change-request target. */
 export function composeSingletonReviewObligation(input: {
   readonly statusRoute?: ReviewStatusRoute;
-  readonly discharge: ReviewDischargeIntervention & { readonly discharged: boolean };
+  readonly namedSource?: string;
+  readonly discharge: ReviewDischargeIntervention & { readonly discharged: boolean; readonly settledBy?: string };
   readonly applicabilityContext?: ReviewApplicabilityContext;
   readonly publication?: { workUnitId: string; ownerUid: string; headSha: string };
   readonly request?: SingletonReviewRequest;
@@ -698,7 +699,7 @@ export function composeSingletonReviewObligation(input: {
   if (input.discharge.discharged) {
     return RoutedReviewObligationSchema.parse({
       state: "settled",
-      detail: input.discharge.detail,
+      detail: settledReviewDetail(input.discharge.detail, input.discharge.settledBy, input.namedSource),
     });
   }
   const intervention = composeReviewDischargeIntervention(input.discharge, input.applicabilityContext);
@@ -789,6 +790,7 @@ export function composeDeliveryReviewObligation(input: {
   }[];
   discharges: readonly {
     discharged: boolean;
+    settledBy?: string;
     detail: string;
     nextSource: string | null;
     terminalPolicyState?: ReviewResolveEnvelope["state"];
@@ -856,7 +858,8 @@ export function composeDeliveryReviewObligation(input: {
       }),
       vehicle: target.vehicle,
       state: discharge.discharged ? "discharged" as const : "outstanding" as const,
-      detail: discharge.detail,
+      detail: discharge.discharged
+        ? settledReviewDetail(discharge.detail, discharge.settledBy, input.requestInvocation?.sourceId, true) : discharge.detail,
       progress: {
         completedPasses: discharge.completedPasses,
         completePasses: discharge.completePasses,
@@ -869,7 +872,8 @@ export function composeDeliveryReviewObligation(input: {
   if (firstOutstandingIndex < 0) {
     return RoutedReviewObligationSchema.parse({
       state: "settled",
-      detail: "Every retained delivery-member review is discharged.",
+      detail: settledStackDetail("Every retained delivery-member review is discharged.", input.targets.map(({ pullRequest }, index) =>
+        ({ pullRequest, settledBy: effectiveDischarges[index]?.settledBy })), input.requestInvocation?.sourceId),
       conjunction: { kind: "delivery", status: "discharged", members },
     });
   }

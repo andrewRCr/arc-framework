@@ -34,6 +34,8 @@ import { LocalAttestCommandEnvelopeSchema, LocalPrepareCommandEnvelopeSchema, Lo
 import { ReviewResolvePrintedEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-continuations.js";
 import { ChangeRequestResolvePrintedResultSchema } from "../../src/scripts/review-gate/change-request-continuations.js";
 import { createProductionSchemaRegistry } from "../../src/production-schema-registry.js";
+import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
+import { RepositoryDeliveryStateStore } from "../../src/lib/delivery/local-stores.js";
 
 async function invokeLocal(h: Awaited<ReturnType<typeof fixture>>,
   handler: typeof handleReviewLocalPrepare | typeof handleReviewLocalResume | typeof handleReviewLocalAttest, request: unknown,
@@ -61,8 +63,8 @@ async function completeMember(h: Awaited<ReturnType<typeof fixture>>, runId: str
   return prepared.payload.operationId;
 }
 
-async function fixture(errand = false, targetMember = 0, source = "delegated-agent", maxPasses?: number) {
-  const h = await createNativeDeliveryReviewRepository(errand ? "chore/repair" : "member-1", source, maxPasses);
+async function fixture(errand = false, targetMember = 0, source = "delegated-agent", maxPasses?: number, sources?: readonly [string, ...string[]]) {
+  const h = await createNativeDeliveryReviewRepository(errand ? "chore/repair" : "member-1", source, maxPasses, { sources });
   if (errand) {
     const record = TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand", slug: "repair",
       claimId: "1".repeat(32), intent: "Repair one issue", owner: "andrew", origin: "description", originEntry: null,
@@ -81,7 +83,7 @@ async function fixture(errand = false, targetMember = 0, source = "delegated-age
   if (resolved.state !== "open") throw new Error(JSON.stringify(resolved));
   expect(resolved).toHaveProperty("continuation");
   expect(createProductionSchemaRegistry().get("review-change-request-resolve-result")?.parse(printed)).toEqual(printed);
-  const status = async (workItem?: OwnerIdentity, grants: { ceilingOverride?: string; additionalPass?: string } = {}, member = targetMember) => {
+  const status = async (workItem?: OwnerIdentity, grants: { ceilingOverride?: string; additionalPass?: string; source?: string } = {}, member = targetMember) => {
     let output = "";
     await handleReviewStatus({ target: JSON.stringify({ ...resolved.targetRef, headRef: h.branches[member], headSha: h.heads[member] }),
       source, coverage: "complete", ...grants }, undefined,
@@ -513,4 +515,44 @@ it("records and replays a native member terminus and discharges it through defau
   if (candidate === null || !("status" in candidate) || candidate.status !== "current") throw new Error(JSON.stringify(candidate));
   const checkpoint = await dependencies.composeDelivery({ workUnit: "example", candidate, baseRevision });
   expect(checkpoint, JSON.stringify(checkpoint)).toMatchObject({ status: "ready" });
+}, 60_000);
+
+// the same content under new commits, as a rebase onto an unchanged base leaves it
+async function rewordStack(h: Awaited<ReturnType<typeof fixture>>, state: typeof h.state, revision: number) {
+  const target = state.target?.coordinates;
+  if (!target) throw new Error("Missing delivery base");
+  let base = target.head;
+  const members = [];
+  for (const [index, member] of state.members.entries()) {
+    const tree = await h.git("rev-parse", `${h.heads[index]}^{tree}`);
+    const head = await h.git("commit-tree", tree, "-p", base, "-m", `Reword member ${index + 1}`);
+    await h.git("update-ref", `refs/heads/${h.branches[index]}`, head);
+    await h.git("push", "--force", "origin", h.branches[index]!);
+    members.push({ ...member, coordinates: { base, head, tree } });
+    h.heads[index] = head;
+    base = head;
+  }
+  const published = await new RepositoryDeliveryStateStore(new RepositoryGitCommonStatePublisher(h.realExec, h.cwd))
+    .publish(h.plan.planId, { ...state, members }, revision);
+  if (published.status !== "ok") throw new Error(published.reason);
+}
+
+it("keeps a stack's settled reviews settled whichever source is named, and sends the named one to the review owed", async () => {
+  const h = await fixture(false, 0, "delegated-agent", undefined, ["codex-pr", "delegated-agent"]);
+  await completeMember(h, "named-member-one");
+  await rewordStack(h, h.state, h.stateRevision);
+  const second = { ...h.policyTarget, pullRequest: 42, headSha: h.heads[1] };
+  expect(await h.status(undefined, { source: "codex-pr" }, 1)).toMatchObject({ nextAction: "review-hosted-request",
+    action: { provider: "codex-pr", target: second } });
+  const first = await h.status(undefined, { source: "codex-pr" });
+  expect(first, JSON.stringify(first)).toMatchObject({ state: "member-discharged", selectedMember: {
+    detail: expect.stringContaining("`delegated-agent` did this review, and naming `codex-pr` does not reopen it.") } });
+
+  await completeMember(h, "named-member-two", 1);
+  for (const member of [0, 1]) {
+    expect(await h.status(undefined, { source: "codex-pr" }, member)).toMatchObject({ state: "settled",
+      routedObligation: { detail: expect.stringContaining("`codex-pr` did not review #41, #42, and naming it does not reopen a settled review.") } });
+    expect(await h.status(undefined, {}, member)).toMatchObject({ state: "settled",
+      routedObligation: { detail: "Every retained delivery-member review is discharged." } });
+  }
 }, 60_000);
