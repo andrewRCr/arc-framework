@@ -57,8 +57,8 @@ scores what happened. With it come eight jobs that each test a part of ARC, the 
 cases with audited answer keys, and five counts from session and review records. The first results are published with
 the tables behind every figure. ADR-056 and ADR-057 record how ARC is evaluated and how loaded text is judged, and three
 passages of `strategy-procedure-evolution.md` and an entry in `TECHNICAL-OVERVIEW.md` follow them. Nothing in `evals/`
-ships, no `arc` command depends on it, and no text of ARC changed because of a result. The change is about 21,800 lines
-in 214 files.
+ships, no `arc` command depends on it, and no text of ARC changed because of a result. The change is about 23,300 lines
+in 218 files.
 
 **Deviations.** Amendment A1 replaced the first success criterion, which asked for a part of ARC to be changed or cut
 because of a result. A job on a small practice project can show that a part is broken, but not that it can go, so a
@@ -69,10 +69,15 @@ conversation's one full run never reached the part it tests, so its rule was set
 case too. The plan reviewer's brief did no better on the scores than a one-line request and left out faults worth
 having. It stays as it is, and a brief that reports more is to be tried in the same later unit.
 
-**Evidence.** Verification at `35f7b14e10`, with `main` merged in through `166bc2e746`: of 21 criteria, 20 are met and
-one is superseded by A1. Five are met with a named difference. The harness's 409 tests passed on the merged tree, from
-which the verified head differs only in two ADR status lines. They are outside the declared checks. Every figure in the
-account was also worked out by separate code, with no difference. The harness runs on Linux only, and nothing was run on
-Windows or macOS.
+**Evidence.** Verification at `11e60adfb8`, with `main` merged in through `166bc2e746`: of 21 criteria, 20 are met and one is
+superseded by A1. Eight are met with a named difference. The harness's 466 tests pass at that commit. They are outside
+the declared checks. Every figure in the account was also worked out by separate code. The harness runs on Linux only,
+and nothing was run on Windows or macOS.
+
+**Review.** It ended on an accepted stop after two complete code reviews. The first found 25 serious problems and the
+second five. They were fixed or settled, and fresh readers checked the fixes, except for two lines of wording. So no
+complete review has come back clean, and the criteria marks are the author's own for the last commit. Known limits stay:
+the harness trusts the files it wrote, so it refuses one it can't read and doesn't notice one that was removed or edited.
+Numbers written in words in the account aren't checked against its tables.
 
 ---
