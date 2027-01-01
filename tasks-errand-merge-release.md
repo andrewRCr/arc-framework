@@ -458,10 +458,9 @@ entry and one close entry, and a run with each condition failed or unread in tur
   repair something and run the same step again.
 
     - Today's refusals are sorted by D8. A failed check, a missing review and one that asks for changes come back from
-      `host-policy-evidence`'s path as `host-rules-unmet`, with a retry or a stop, and here each asks. So does each of
-      them in the host's second answer, read once the lock is lifted (`stopOnHostAnswer`), and in the one read after the
-      host refuses the merge (`describeRefusedErrandMerge`), with the lock put back first. Where the lock cannot be put
-      back, today's result and step come first (`relock`), with this request in that step.
+      `host-policy-evidence`'s path as `host-rules-unmet`, with a retry or a stop, and here each asks. That holds until
+      the draft lock is lifted. From then on today's results stand, with this request in their step (`stopOnHostAnswer`,
+      `describeRefusedErrandMerge`, `relock`), and the next run reads every condition again.
     - Every other state keeps its meaning. `review-closure-open`, `awaiting-checks` and `host-pending` are halts that
       repeat this request, and `invalidated` takes the ask step.
     - From the word on, `approvalAskedAgain` counts what no longer matches it, the policy fingerprint included, which
@@ -473,10 +472,8 @@ entry and one close entry, and a run with each condition failed or unread in tur
           running that the host lets by included
         - a required check that ARC reads as failed while the host allows the merge gives the ask, and an unfinished one
           the halt
-        - a failed check, a missing review and one that asks for changes, each first seen after the lock is lifted or
-          after the host refuses the merge, give the ask, with the lock back on
-        - where the lock cannot be put back after one of them, the result and step are today's, with this request in the
-          step
+        - a check that first fails after the lock is lifted gives today's result with this request in its step, and the
+          next run asks where it still fails
         - open threads, a pending host and an open review closure leave the word standing and repeat this request
         - a base to merge in first prints today's step with the completed request, and that step cannot send a merge
         - each halt's request merges once its repair is made
@@ -559,8 +556,8 @@ within its limit with no limit raised, and the decision record reads Accepted.
     - Its content is D14's, both ways to give a merge ahead included, with D11's limits and the cost it accepts.
     - It builds on ADR-054, which says what a merge approval covers and when it ends. State where a word differs. A host
       policy that changed and still allows the method, a failed check and a missing required review each bring the ask
-      again, where an approval given at the merge ask stays in force, since nobody has looked since the word was given.
-      None of them ends the word by itself: the ending stored before that ask does.
+      again when the merge checks its conditions, where an approval given at the merge ask stays in force, since nobody
+      has looked since the word was given. None of them ends the word by itself: the ending stored before that ask does.
     - ADR-051 gains a dated annotation that points to it and names what it replaces for an Errand.
 
 ### `[ ]` **5.2 State the exception in the rules every session loads — D13, D14**
