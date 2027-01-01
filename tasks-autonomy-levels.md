@@ -95,10 +95,6 @@ answers for each state D2.3 names.
 - _Goal:_ Every later surface asks one function and gets one answer: no grant, in force, suspended and by what, in
   conflict, unreadable, or running in another clone.
 
-- _Shape:_ `readAutonomyStanding` returns the standing, the generation, the changed coordinates, what is owed (Task 1.3)
-  and whether this clone runs the grant. The boundaries, the acting commands, session start, recovery, status and
-  `arc autonomy show` all call it, and none reads the records another way.
-
     - `[x]` **1.6.a Compare the coordinates and rank the states**
         - `readAutonomyStanding` (`lib/autonomy/read-standing.ts`) gives the state, the changed coordinates, whether this
           clone runs the grant, what is owed, and the stored records with their versions. Its `release` holds the
@@ -109,13 +105,15 @@ answers for each state D2.3 names.
           unchanged, and the commands that get the request from the host compare it (Tasks 3.3 and 4.2).
 
     - `[ ]` **1.6.b Carry a grant and its log through a sync, a conflict and the archive**
-        - Two test clones write, sync in either order, conflict on a grant (`reconcileSyncRecords`), discard the
-          conflict (`runRefConflict`) and close the Errand. After each sync both clones read the same standing, changed
-          coordinates and owed answers, and only the clone the grant names reads that it runs the Errand.
-        - An entry grant that only a newer build can read leaves every later refresh unfinished, a full rebuild included,
-          once a personal document is removed. The projection lists the giver's whole personal family, and one record it
-          cannot read makes that listing incomplete (`readProjectionInventory`, `planMissingRecord`). It is to ask for
-          the personal kinds it lays and no others, as it does for a work item (`listedWorkItemKinds`).
+        - Two clones read the same state, changed coordinates and owed answers after every sync, in either order, and only
+          the one the grant names can act. The close keeps the claim ID, so a finished Errand's grant reads as none
+          because its claim is no longer live, unless the log ended it first.
+        - A projection lists only the personal kinds it lays or draws conflicts from, as it does for a work item
+          (`projectedKinds`), and a refresh replays no others. So a grant for a queue entry that only a newer build can
+          read holds up neither a refresh nor a full rebuild.
+
+- _Outcome:_ The boundaries, the acting commands, session start, recovery, status and `arc autonomy show` all ask
+  `readAutonomyStanding`, and none reads the records another way.
 
 ## **Phase 2:** The verbs and the boundary
 
