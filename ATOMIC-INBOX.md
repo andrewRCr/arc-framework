@@ -5236,3 +5236,22 @@ Someone who writes a new inbound list in an Errand's own checkout has it saved w
   `adoption-target.ts`), and change the test that expects it to be adopted. Correct `strategy-state-storage.md`, which
   says an Errand's inbound entries are editable by its owner. Keep any stored list readable (ADR-047).
 - _Captured during:_ the `errand-inbound-adoption` Errand.
+
+### `[ ]` **Keep an edit that is made again after another save put the earlier text back**
+
+- _Kind:_ `Fix`
+- _Area:_ `Storage and sync`
+- _Created:_ `2027-01-01`
+- _Captured by:_ `andrew`
+- _Id:_ `0aee2718`
+
+Someone who makes an edit again, after another save put the earlier text back, loses it without a message when they save.
+
+- _Observation:_ a person saves an edit to a projected file. Another save puts the earlier bytes back exactly, and the
+  file is laid out again. The person makes the same edit in the reloaded file and saves. ARC takes that for the text it
+  already took in, so the edit leaves neither the store nor the file changed, and nothing says so. The take-in record is
+  kept under the installed stamp, which the file has again once its earlier bytes are back. The same happens in every
+  projected list. Reproduced with the project inbox on 2027-01-01.
+- _Approach:_ decide it with the entry on a save from an editor that didn't reload (`b96cb483`), since both come from
+  what a stamp can tell. One way is to forget a take-in record when the file is laid out again with other content.
+- _Captured during:_ the fixes of a review of `goal-aware-direction`.
