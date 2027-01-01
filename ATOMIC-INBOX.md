@@ -5189,3 +5189,30 @@ steps trust.
   step rest on the replacement. Cheaper, and worth weighing beside it: have `attest` take the report itself and refuse a
   result whose finding count disagrees with the report's.
 - _Captured during:_ `worktree-failure-reason`'s review (pull request #1695)
+
+### `[ ]` **Keep a timed-out test from changing the program path the next one uses**
+
+- _Created:_ `2027-01-01`
+- _Captured by:_ `andrew`
+- _Kind:_ `Fix`
+- _Area:_ `Tests and CI`
+- _Waits on:_ `test-suite-contention-hardening`, which adds the pattern and changes these files
+- _Id:_ `8e8a8d55`
+
+A test cut at its time limit can finish during the next test and take away the fake programs that one relies on, so a
+nightly goes red for a test with nothing wrong.
+
+- _Observation:_ six integration test files set `process.env.PATH` by hand and restore it in a `finally`:
+  `review-status-errand-base-movement`, `integration-review-project-identity`, `review-project-identity`,
+  `restricted-git-path`, `store-clash-text` and `store-publication-reuse`. Vitest can't stop a test's body at its limit,
+  so the restore can run while the next test in the file is using its own path. In the nightly run 53118404051 on
+  Windows, "reports the comparison after overlapping-substantive base movement" was cut at 30 s, and the next test
+  reached the real `gh`, which failed for lack of a token. The cause was read in the code, not reproduced.
+- _Approach:_ give each change of `PATH`, and what depends on it, one turn of `runWithPath` in
+  `__tests__/helpers/process-path.ts` with the test's abort signal, as `test-suite-contention-hardening` does in the
+  files its design names. `integration-review-project-identity` and `review-project-identity` also change the working
+  folder by hand, which `runInProcessAt` in `__tests__/helpers/handler.ts` handles. The two queues don't order against
+  each other, so a test that changes both needs one of them for both. Leave a file as it is where no later test in it
+  reads the setting, and say so. Prove it with a test that holds one body past its end while the next one runs.
+- _Scope:_ tests only.
+- _Captured during:_ the nightly read of run 53118404051.
