@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { AcceptedStopOfferSchema, type AcceptedStopOffer } from
+import { AcceptedStopOfferSchema, type AcceptedStopOffer, type AcceptedStopTerms } from
   "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import { SpineRemedySchema, type SpineRemedy } from "../../integration/spine-refusal.js";
 import type { OfferedReviewStop, ResponseStopPreview } from "./review-stop-command-schema.js";
@@ -55,11 +55,11 @@ export function responseStopOfferReference({ stopOffer, stopPreview }: {
 }
 
 /** the offer command for the given terms, as the remedy of a reference the accept cannot use */
-export function offerStopAgain(invariant: string, terms?: Pick<AcceptedStopOffer, "fixes" | "withdrawals" | "heldPass">):
-SpineRemedy {
+export function offerStopAgain(invariant: string, terms?: AcceptedStopTerms): SpineRemedy {
   const stdin = { schemaVersion: 1, action: "offer",
     ...(terms === undefined ? {} : { terms: { fixes: terms.fixes, withdrawals: terms.withdrawals,
-      ...(terms.heldPass === undefined ? {} : { heldPass: terms.heldPass }) } }) };
+      ...(terms.heldPass === undefined ? {} : { heldPass: terms.heldPass }),
+      ...(terms.unaskedFixes === undefined ? {} : { unaskedFixes: terms.unaskedFixes }) } }) };
   return SpineRemedySchema.parse({ invariant, text: "Offer the stop again, then obtain the Owner's acceptance of the new offer "
     + "with its offerReference.", argv: [...STOP_ARGV], stdin });
 }

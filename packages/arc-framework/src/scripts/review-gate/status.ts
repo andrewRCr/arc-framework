@@ -8,7 +8,9 @@ import { projectDeliveryTerminusOffer, type DeliveryTerminusOfferBinding } from 
 import { singletonNeedsLocalPrepare, SingletonLocalPrepareActionSchema, projectSingletonLocalPrepareAction } from "./singleton-local-prepare-action.js";
 import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
 import { projectHostedIncrementalRefusal, projectReviewDriverRefusal, ReviewDriverRefusalReasonSchema, ReviewDriverRefusalSchema } from "./status-driver-refusal.js";
-import { carryReviewStatusRetry, reviewStatusRouteArgv, routeDischargeCoverageOffer, type ReviewStatusRoute } from "./status-route.js";
+import { carryReviewStatusRetry, reviewStatusRetryRemedy, reviewStatusRouteArgv, routeDischargeCoverageOffer, type ReviewStatusRoute } from "./status-route.js";
+import type { BranchRules } from "./branch-rules.js";
+import { reviewStatusCheckBlock } from "./status-check-gate.js";
 import { z } from "zod";
 import { createLiveReviewDecisionPort } from "../../lib/store/kinds/review/decision/access.js";
 import { reviewFactListingError } from "../../lib/store/kinds/review/fact-access.js";
@@ -1365,6 +1367,8 @@ export interface ReviewStatusObservation {
   localRead?: { readonly headSha: string; readonly required: boolean };
   requiredChecksDetail?: string;
   requiredChecks: RequiredCheckStatus;
+  /** whether the target branch names a required check, when rules were read */
+  requiredStatusCheck?: BranchRules["requiredStatusCheck"];
   hostReview?: HostReviewStatus;
   routedObligation: RoutedReviewObligation | UnreservedReviewObligation;
   /** the level the review terms read for this head set, where they owe review */
@@ -1851,21 +1855,9 @@ function composeObservedReviewStatus(request: z.output<typeof ReviewStatusTarget
     }
     return { ...base, state: "review-required", nextAction: "run-review" };
   }
-  if (base.requiredChecks === "pending") {
-    return { ...base, state: "checks-pending", nextAction: "rerun-checkpoint" };
-  }
-  if (base.requiredChecks === "failed" || base.requiredChecks === "unavailable") {
-    return {
-      ...base,
-      state: "blocked",
-      nextAction: "stop",
-      reason: base.requiredChecks === "failed" ? "checks-failed" : "status-unavailable",
-      detail: base.requiredChecks === "failed"
-        ? "One or more required checks failed."
-        : "Required-check status is unavailable.",
-      remedy: reviewStatusRetryRemedy(request.target),
-    };
-  }
+  const checkBlock = reviewStatusCheckBlock(base.requiredChecks,
+    conjunction === undefined ? observation.requiredStatusCheck : undefined, request);
+  if (checkBlock !== undefined) return { ...base, ...checkBlock };
   return { ...base, state: "settled", nextAction: "continue-reconcile",
     ...settledContinuation(observation.singletonWorkUnitId, conjunction !== undefined) };
 }
@@ -1883,15 +1875,6 @@ function blockedObligationRemedy(target: z.infer<typeof ChangeRequestTargetRefSc
   if ("publicationRemedy" in obligation) return obligation.publicationRemedy;
   return workUnitId !== undefined && "closureBlocker" in obligation && obligation.closureBlocker.kind === "criteria-read-unfinished"
     ? criteriaRecordRemedy(workUnitId, obligation.closureBlocker) : reviewStatusRetryRemedy(target, obligation.detail);
-}
-
-/** the status command again for one exact target, once its reported condition is met */
-function reviewStatusRetryRemedy(target: z.infer<typeof ChangeRequestTargetRefSchema>, condition?: string): SpineRemedy {
-  return spineRemedy(
-    "Review status must be recomposed from an exact current target.",
-    condition === undefined ? "Resolve the reported condition, then re-run" : `${condition} After addressing it, re-run`,
-    ["arc", "review", "status", "--target", JSON.stringify(target)],
-  );
 }
 
 /**

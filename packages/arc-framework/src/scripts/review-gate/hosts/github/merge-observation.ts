@@ -11,10 +11,11 @@ import {
 } from "../../change-request.js";
 import type { HostedProcessRunner } from "../../hosted/gh-process.js";
 import { GitObjectIdSchema } from "../../core/gate-contract-v2-schema.js";
+import { RECOMPUTATION_PAUSE_MS } from "../../host-merge-verdict.js";
 import { readGhRequiredStatusPolicy } from "./checks-await.js";
 
-const MAX_PULL_READS = 3;
-const RECOMPUTATION_PAUSE_MS = 2_000;
+/** maximum pull request reads while GitHub computes mergeability */
+export const MAX_PULL_READS = 3;
 
 function parse(text: string, path: string): unknown {
   try {

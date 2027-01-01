@@ -29,7 +29,7 @@ import { observeReviewBaseTip } from "../scripts/review-gate/hosts/local/reposit
 import { resolveMergeLock } from "../scripts/review-gate/merge-lock.js";
 import { StandardReviewPolicyCommandRequestSchema } from "../scripts/review-gate/policy/review-policy-driver.js";
 import { ReviewCommandReads } from "../scripts/review-gate/runtime/command-reads.js";
-import { requireErrandActReview, resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
+import { requireErrandActReview, resolveErrandPushAct } from "../scripts/review-gate/runtime/errand-act-closure.js";
 import { createReviewInvocationResolver, resolveReviewInvocation, type ReviewInvocationContext } from "../scripts/review-gate/runtime/invocation.js";
 import { readReviewLaunchHead } from "../scripts/review-gate/runtime/review-launch-source.js";
 import { readSingletonLandingClosure } from "../scripts/review-gate/runtime/review-closure.js";
@@ -142,8 +142,7 @@ async function readVehicle(bound: Bound, input: ChangeRequestOpenCliInput, reque
 }
 
 async function readErrandClosure(bound: Bound, request: ErrandRequest): Promise<ChangeRequestOpenClosure> {
-  const result = await resolveErrandActClosure({ ...bound, ...resolveReviewInvocation(bound, request) },
-    { ...request, errandAct: "push" }, "push");
+  const result = await resolveErrandPushAct({ ...bound, ...resolveReviewInvocation(bound, request) }, { ...request, errandAct: "push" });
   const blocker = result.closure.blockers[0];
   if (result.state === "closure-open" || blocker !== undefined) {
     return { kind: "open", closure: result.closure, remedy: blocker?.remedy ?? "Finish the review the closure names." };

@@ -2,6 +2,7 @@
 import { expect, it, vi } from "vitest";
 import { deliveryStackPlanFixture } from "../../fixtures/delivery-plan.js";
 import { deliveryStateFixture } from "../../fixtures/delivery-state.js";
+import { makeGitProcessError } from "../../helpers/git-exec-fake.js";
 import { canonicalDigest } from "../../../src/lib/kernel/index.js";
 import { DeliveryExecutionResultSchema } from "../../../src/handlers/delivery-execution.js";
 import { driveDeliveryReviewFixContinuation, type DeliveryReviewFixDriveDispatchAction } from "../../../src/lib/delivery/review-fix-driver.js";
@@ -31,5 +32,16 @@ it("accepts a native review-fix drive whose boundary carry wrote no tracked path
   expect(result).toMatchObject({ status: "refused", effectLog: [
     { kind: "dispatch", actionKind: "delivery-review-fix-acknowledge", resultStatus: "acknowledged" },
     { kind: "boundary-carry", ...carry }] });
+  expect(DeliveryExecutionResultSchema.parse(result)).toEqual(result);
+});
+
+it.each([
+  ["a review-fix checkout", "candidate-pair-create-gate-failed", (message: string) => message],
+  ["a conflict checkout", "resolution-workspace-unavailable", (message: string) =>
+    `ARC preserved the exact conflict state but could not prepare its detached workspace: create-failed (${message}).`],
+])("accepts the longest message Git can give about %s", (_checkout, reason, detail) => {
+  const { message } = makeGitProcessError({ command: "git", args: ["worktree", "add"], exitCode: 128, stderr: "long path ".repeat(500) });
+  expect(message.length).toBeGreaterThan(1_000);
+  const result = { status: "refused", reason, detail: detail(message) };
   expect(DeliveryExecutionResultSchema.parse(result)).toEqual(result);
 });

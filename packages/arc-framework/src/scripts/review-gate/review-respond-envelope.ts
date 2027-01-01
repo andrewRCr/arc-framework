@@ -9,7 +9,7 @@ import { LocalPrepareRequestSchema } from "./runtime/local-prepare-request.js";
 
 import { CriteriaResponseProposalSchema, EarlierCodePassSchema, ReviewAdversarialRecordPayloadSchema } from "./core/adversarial-record-schema.js";
 import { ReviewResponseAskSchema } from "./core/review-response-ask.js";
-import { OfferedReviewStopSchema, ResponseOfferedReviewStopSchema, ResponseStopPreviewSchema, StopUnconfirmedCriteriaSchema } from "./core/review-stop-command-schema.js";
+import { OfferedReviewStopSchema, ResponseStopPreviewSchema, StopUnconfirmedCriteriaSchema } from "./core/review-stop-command-schema.js";
 import { ReviewFixAnswerSchema, ReviewFixQuestionSchema } from "./core/review-report-inputs.js";
 import { ReviewPassBudgetSchema } from "./core/review-pass.js";
 import { ReviewResponseLaneOfferSchema } from "./core/provisional-pass-assessment.js";
@@ -57,7 +57,7 @@ export const RespondCriteriaEnvelopeSchema = z.union([
     closure: ReviewProposalClosureSchema.optional(),
     earlierCodePasses: z.array(EarlierCodePassSchema).min(1).optional(),
     refusedHostedCompletion: RefusedHostedCompletionSchema.optional(),
-    stopOffer: ResponseOfferedReviewStopSchema.optional(),
+    stopOffer: OfferedReviewStopSchema.optional(),
     stopPreview: ResponseStopPreviewSchema.optional(),
     stopUnconfirmedCriteria: StopUnconfirmedCriteriaSchema.optional(),
     stopUnavailable: z.strictObject({ condition: z.string().min(1), remedy: RemedySchema }).optional(),

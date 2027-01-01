@@ -81,8 +81,18 @@ export function archivedFolders(family: FamilyId, ref: string, entries: readonly
   if (familyRoot !== "work-item" && familyRoot !== "cohort") return { folders, diagnostics };
   const quarter = ArchiveQuarterSchema.parse(ref.split("/").at(-1));
   diagnostics.push(...archiveRootDiagnostics(ref, entries, saved));
-  for (const root of new Set(entries.map(({ path }) => path.slice(0, path.indexOf("/") + 1)).filter(Boolean))) {
-    const decoded = decodeArchiveFolder({ family: familyRoot, ref, quarter, saved }, root, entries, objects);
+  const membersByRoot = new Map<string, RefTreeEntry[]>();
+  for (const entry of entries) {
+    const path = entry.path;
+    const slash = path.indexOf("/");
+    if (slash < 0) continue;
+    const root = path.slice(0, slash + 1);
+    const members = membersByRoot.get(root);
+    if (members) members.push(entry);
+    else membersByRoot.set(root, [entry]);
+  }
+  for (const [root, members] of membersByRoot) {
+    const decoded = decodeArchiveFolder({ family: familyRoot, ref, quarter, saved }, root, members, objects);
     if (!decoded) continue;
     if ("kind" in decoded) diagnostics.push(decoded); else folders.push(decoded);
   }
@@ -92,9 +102,8 @@ export function archivedFolders(family: FamilyId, ref: string, entries: readonly
 export interface ArchiveFolderScope { family: "work-item" | "cohort"; ref: string; quarter: ReturnType<typeof ArchiveQuarterSchema.parse>; saved: boolean }
 
 function decodeArchiveFolder(scope: ArchiveFolderScope, root: string,
-  entries: readonly RefTreeEntry[], objects: ReadonlyMap<string, BatchObject | null>): ArchivedFolder | CapturedRefDiagnostic | undefined {
+  members: readonly RefTreeEntry[], objects: ReadonlyMap<string, BatchObject | null>): ArchivedFolder | CapturedRefDiagnostic | undefined {
   const { ref, saved } = scope;
-  const members = entries.filter(({ path }) => path.startsWith(root));
   const candidates = members.filter(({ path }) => isArchiveMetadataName(path.slice(root.length)));
   if (candidates.length > 1) return ambiguousFolderMetadata(ref, root, candidates, saved);
   const entry = candidates[0];

@@ -279,10 +279,38 @@ describe("trusted review-gate workflows", () => {
   it("runs only the jobs a narrowed dispatch asks for, and none that records its commit as tested", async () => {
     const full = ["build", "classify", "e2e", "integration", "landing", "lint-typecheck", "merge-test-durations", "portability", "setup", "store", "unit"];
     expect(await dispatchedJobs({})).toEqual(full);
-    expect(await dispatchedJobs({ run_portability_pair: true })).toEqual(expect.arrayContaining([...full, "portability-cross-platform"]));
     expect(await dispatchedJobs({ portability_files: "packages/arc-framework/__tests__/unit/config.test.ts" }))
       .toEqual(["classify", "portability-cross-platform", "setup"]);
     expect(await dispatchedJobs({ portability_timing_only: true })).toEqual(["classify", "portability-timing", "setup"]);
+  });
+
+  it.each<{ inputs: Record<string, boolean>; jobs: string[] }>([
+    { inputs: { run_portability_pair: true }, jobs: ["classify", "portability-cross-platform", "portability-timing", "setup"] },
+    {
+      inputs: { run_portability_pair: true, run_git_floor: true },
+      jobs: ["build", "classify", "git-floor-integration", "git-floor-store", "portability-cross-platform", "portability-timing", "setup"],
+    },
+  ])("runs just the requested portability and Git floor jobs for $inputs", async ({ inputs, jobs }) => {
+    expect(await dispatchedJobs(inputs)).toEqual(jobs);
+  });
+
+  it("uses full store selection and enables Linux portability bursts for plain dispatches", async () => {
+    const workflow = await read("ci.yml");
+    const { env: workflowEnv } = load(workflow) as { env?: Record<string, string> };
+    const store = jobValue(workflow, "store");
+    const storeSteps = store.steps as { id?: string; env?: Record<string, string> }[];
+    const portabilitySteps = jobValue(workflow, "portability").steps as typeof storeSteps;
+    const storeEnv = storeSteps.find((step) => step.id === "test")?.env;
+    expect(storeEnv).toMatchObject({
+      ARC_STORE_CHECK: "${{ github.event_name != 'pull_request' && (inputs.store_per_change && 'every' || 'full') || '' }}",
+    });
+    for (const env of [workflowEnv, store.env, storeEnv]) {
+      expect(env ?? {}).not.toHaveProperty("ARC_STORE_BURSTS");
+    }
+    expect(portabilitySteps.find((step) => step.id === "test")?.env).toMatchObject({
+      ARC_PORTABILITY_FORM: "${{ github.event_name == 'pull_request' && 'pull-request' || '' }}",
+      ARC_STORE_BURSTS: "${{ github.event_name == 'workflow_dispatch' && '1' || '' }}",
+    });
   });
 
   it("measures the timing suites first on a VM of their own on each platform, after logging its load", async () => {
@@ -412,12 +440,12 @@ describe("trusted review-gate workflows", () => {
     expect(focused).toEqual([{ id: "arc-contracts", if: "${{ needs.classify.outputs.weight == 'light' }}",
       run: "node --import tsx scripts/run-ci-checks.mjs run lint-typecheck arc-contracts" }]);
 
-    const unitCondition = "${{ !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && " +
+    const unitCondition = "${{ !inputs.run_portability_pair && !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && " +
       "needs.classify.result == 'success' && " +
       "needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || " +
       "github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && needs.setup.result == 'success' }}";
     expect(jobValue(workflow, "unit").if).toBe(unitCondition);
-    const broadSuiteCondition = "${{ !cancelled() && needs.setup.result == 'success' && needs.build.result == 'success' && " +
+    const broadSuiteCondition = "${{ !inputs.run_portability_pair && !cancelled() && needs.setup.result == 'success' && needs.build.result == 'success' && " +
       "((github.event_name == 'pull_request' && " +
       "needs.classify.outputs.weight != 'light') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}";
     const integrationTarget = "needs.classify.outputs.integration_target == 'true'";
@@ -438,7 +466,8 @@ describe("trusted review-gate workflows", () => {
       "needs.classify.outputs.weight != 'light')",
       `(needs.classify.outputs.weight != 'light' || ${integrationTarget}))`,
     ).replace(" || github.event_name == 'workflow_dispatch'", " || github.event_name == 'push' || github.event_name == 'workflow_dispatch'"));
-    expect(jobValue(workflow, "build").if).toBe("${{ !inputs.portability_timing_only && !inputs.portability_files && !cancelled() && " +
+    expect(jobValue(workflow, "build").if).toBe("${{ (!inputs.run_portability_pair || inputs.run_git_floor) && " +
+      "!inputs.portability_timing_only && !inputs.portability_files && !cancelled() && " +
       "needs.classify.result == 'success' && " +
       "needs.classify.outputs.duplicate_push != 'true' && (needs.classify.outputs.weight != 'light' || " +
       `${integrationTarget} || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || ` +
@@ -562,8 +591,12 @@ describe("trusted review-gate workflows", () => {
     expect(interlock).toMatch(softWrappedProse("approved responses already performed there and the final dispositions carried by the checkpointed settlement plan"));
     expect(interlock).not.toMatch(softWrappedProse("proposed final dispositions"));
     expect(interlock).not.toMatch(softWrappedProse("applies final dispositions"));
-    expect(finalGate).toMatch(softWrappedProse("re-enter status once over the checkpointed head, in Step 2's status scope, to read it"));
-    expect(interlock).toMatch(softWrappedProse("the Owner direction obtained for any `hostReview` blocker"));
+    expect(finalGate).toMatch(softWrappedProse(
+      "With a Delivery Plan, re-enter status once over the checkpointed head, in Step 2's status scope, to read `hostReview`",
+    ));
+    expect(interlock).toMatch(softWrappedProse(
+      "With a Delivery Plan, surface `hostReview` and the Owner direction obtained for any `hostReview` blocker",
+    ));
 
     const reviewCoordination = sectionBetween(
       packaged,
@@ -589,18 +622,29 @@ describe("trusted review-gate workflows", () => {
     const terminal = sectionBetween(packaged, "5. **Settle the final head.**", "7. **Leave");
     expect(terminal.match(/arc errand merge <slug> - --json/gu)).toHaveLength(1);
     expect(terminal).toMatch(softWrappedPattern(/"errandAct": "merge"[\s\S]*integration-interlock[\s\S]*arc errand merge/iu));
-    expect(terminal).toMatch(softWrappedPattern(/approval\s+authorizes[\s\S]*bounded\s+exact-head\s+wait/iu));
-    expect(terminal).toMatch(softWrappedPattern(/green\s+\|\s+not-required\s+\|\s+unreported\s+\/\s+complete[\s\S]*pass\s+the\s+approved\s+request\s+unchanged/iu));
-    expect(terminal).toMatch(softWrappedPattern(/pending\s+\/\s+await[\s\S]*retain\s+the\s+approved\s+request/iu));
-    expect(terminal).toMatch(softWrappedPattern(/awaiting-checks\s+\/\s+retry[\s\S]*exact\s+continuation/iu));
+    expect(terminal).toMatch(softWrappedPattern(/merge-method resolve --base[\s\S]*blocked \/ stop[\s\S]*merge\s+queue[\s\S]*"errandAct": "merge"/u));
+    expect(terminal).toMatch(softWrappedProse("show the approver the printed instructions and stop"));
+    expect(terminal).toMatch(softWrappedProse("Only a person adds a pull request to a merge queue or marks it ready on GitHub"));
+    expect(terminal).toMatch(softWrappedProse("After any wait, retry or cleared stop, resolve the merge method again first"));
+    expect(terminal).toMatch(softWrappedProse("Run the printed command without a merge approval"));
+    expect(terminal).toMatch(softWrappedProse("run the printed `--for-merge` wait, then send the merge act again"));
+    expect(terminal).toMatch(softWrappedProse("Run it only on the approver's direction"));
+    expect(terminal).toMatch(softWrappedProse("Approval covers the exact request and its bounded wait"));
+    expect(terminal).toMatch(softWrappedProse("On `settled / complete`, pass the approved request unchanged"));
+    expect(terminal).toMatch(softWrappedProse("Otherwise keep the approved request"));
+    expect(terminal).toMatch(softWrappedProse("Step 5's merge act can offer to lift the draft lock"));
+    expect(terminal).toMatch(softWrappedProse("A merge `retry` keeps the approval"));
+    expect(terminal).toMatch(softWrappedProse("after it, even if the lock command refuses"));
     expect(terminal).toMatch(/reconcile-base[\s\S]*reconcile-regenerable[\s\S]*supplied\s+remedy/iu);
-    expect(terminal).toMatch(softWrappedPattern(/invalidated\s+\/\s+request-approval[\s\S]*fresh\s+request\s+and\s+approval/iu));
+    expect(terminal).toMatch(softWrappedPattern(
+      /invalidated\s+\/\s+request-approval[\s\S]*is\s+undone[\s\S]*same\s+request\s+again[\s\S]*fresh\s+request\s+and\s+approval/iu,
+    ));
     expect(terminal).toMatch(softWrappedPattern(/arc merge lock release -[\s\S]*separate\s+operation\s+authorizes\s+no\s+merge/iu));
     expect(terminal).not.toContain("gh pr merge");
     expect(terminal.match(/arc review checks await/gu)).toHaveLength(1);
     expect(terminal).toContain("--repository <approvedTarget.repository>");
     expect(terminal).toContain("--pull-request <approvedTarget.pullRequest>");
-    expect(terminal).toContain("--head-sha <approvedTarget.headSha>");
+    expect(terminal).toContain("--head-sha <approvedTarget.headSha> --for-merge --json");
     expect(terminal).not.toContain("--timeout-ms");
     expect(terminal).not.toContain("arc merge lock hold");
 
@@ -653,7 +697,7 @@ describe("trusted review-gate workflows", () => {
     expect(documents.errand).toContain("arc errand merge <slug> - --json");
     expect(documents.errand).not.toContain("gh pr merge");
     expect(documents.errand).toMatch(softWrappedProse(
-      "merge request for this exact claim, pull request and head, and gives the last observed base as `baseTipSha`",
+      "merge request for the exact claim, pull request, and head. It reports the last observed base as `baseTipSha`",
     ));
     expect(documents.errand).not.toMatch(/healthy\s+reading/u);
     const arming = /before\s+arming|ARC\s+arms|arms\s+auto-merge|never\s+arms|armed\s+by\s+ARC|arming\s+and\s+merge\s+authorities|and\s+is\s+not\s+armed/iu;
@@ -693,13 +737,17 @@ describe("trusted review-gate workflows", () => {
     expect(gate).not.toContain("arc review status --target '{targetRef}'");
     expect(gate).toMatch(softWrappedPattern(/checkpoint\s+now\s+owns\s+Candidate\s+applicability,[\s\S]*review\s+status/u));
     expect(gate).toContain("`base-moved / rerun-checkpoint`");
-    expect(gate).not.toContain("arc review checks await");
+    expect(gate.match(/arc review checks await --for-merge/gu)).toHaveLength(1);
+    expect(gate).toMatch(softWrappedProse("If unfinished checks are the only findings, use Step 2's"));
+    expect(gate).toMatch(softWrappedProse("as where they are all that a `composition-unavailable` stop names"));
+    expect(gate).toMatch(softWrappedProse("On a singleton, if the change it names is undone"));
+    expect(gate).toMatch(softWrappedProse("Obtain Owner direction before you dismiss a review that requested changes"));
     expect(gate).toMatch(softWrappedProse("keeps the checkpoint and draft lock"));
     expect(gate).toContain("`payload.observationKind`");
     expect(gate).toContain("`payload.diagnosticFailures`");
     expect(gate).toContain("`payload.detail`");
     expect(gate).toContain("`payload.retry.argv`");
-    expect(gate).toMatch(softWrappedProse("Do not re-invoke recursively"));
+    expect(gate).toMatch(softWrappedProse("end the foreground attempt. A later retry invokes `payload.retry.argv`"));
     expect(gate).not.toMatch(softWrappedProse("re-invokes this same command immediately"));
     expect(gate).not.toContain("payload.elapsedMs");
     expect(gate).not.toMatch(softWrappedProse("returned deadline"));
@@ -757,7 +805,10 @@ describe("trusted review-gate workflows", () => {
     for (const [state, nextAction] of Object.entries(actions)) {
       expect(terminal).toContain(`\`${state} / ${nextAction}\``);
     }
-    expect(terminal).toMatch(softWrappedPattern(/merged\s+\/\s+run-quality-gates`[\s\S]*run\s+its\s+continuation[\s\S]*publish\s+by\s+Step 3[\s\S]*Step 5\s+for\s+fresh\s+approval/iu));
+    expect(terminal).toMatch(softWrappedProse("Take the merged head back to Step 5 for fresh approval"));
+    expect(terminal).toMatch(softWrappedProse(
+      "run its continuation, the check of the merged head, take that head through Step 3, and return to Step 5",
+    ));
     expect(terminal).toMatch(softWrappedPattern(/skipped-clean\s+\/\s+continue-reconcile[\s\S]*without\s+gates\s+or\s+push/iu));
     expect(terminal).toMatch(softWrappedPattern(/conflict\s+\/\s+stop[\s\S]*blocked\s+\/\s+stop[\s\S]*explanation\s+and\s+stop/iu));
     const publication = sectionBetween(packaged, "3. **Publish the Errand.**", "4. **Enter the open PR.**");
@@ -856,12 +907,10 @@ describe("trusted review-gate workflows", () => {
     );
     expect(gate).toContain("payload.interlockSurface.machineEvidence.text");
     expect(gate).toMatch(softWrappedProse("The integration interlock is the sole merge authority"));
+    expect(gate).toMatch(softWrappedProse("On a singleton, invoke the merge after approval"));
     expect(gate).toMatch(softWrappedProse(
-      "not an instruction to invoke merge this turn while those checks are pending",
+      "With a Delivery Plan, if required checks at the interlock are still short of green, end the turn and re-enter once they are green",
     ));
-    expect(gate).toMatch(
-      softWrappedPattern(/surfaced\s+required\s+checks\s+as\s+not\s+green[\s\S]*do\s+not\s+invoke\s+merge\s+this\s+turn/iu),
-    );
     expect(gate).toMatch(softWrappedProse("No commit or push may occur after `ready`"));
     expect(gate).not.toMatch(softWrappedProse("head mutation returns to the checkpoint"));
 
@@ -901,7 +950,11 @@ describe("trusted review-gate workflows", () => {
     expect(gate).toMatch(softWrappedPattern(/correction\s+into\s+the\s+meta[\s\S]*save\s+it\s+with\s+`arc save`/u));
     expect(gate).toMatch(softWrappedPattern(/appends\s+a\s+commit[\s\S]*never\s+amend/u));
     expect(gate).toMatch(softWrappedPattern(/reruns\s+affected\s+gates\s+and\s+routing[\s\S]*pushes[\s\S]*Rebuild\s+the\s+checkpoint/u));
-    expect(gate).toMatch(softWrappedProse("`invalidated / checkpoint` returns to the checkpoint"));
+    expect(gate).toMatch(softWrappedProse(
+      "`invalidated / checkpoint` ends the approval. Follow the remedy back to the checkpoint and ask again",
+    ));
+    expect(gate).toMatch(softWrappedProse("is undone, such as a meta edit or a new target branch, run the merge again with the same handle"));
+    expect(gate).toMatch(softWrappedProse("Only a person marks a pull request ready on GitHub"));
     expect(gate).not.toMatch(softWrappedProse("Any candidate mutation or review action invalidates the checkpoint"));
     expect(gate).not.toMatch(softWrappedProse("authorizes merge only if"));
     expect(gate).not.toMatch(softWrappedProse("If its `headSha` differs"));

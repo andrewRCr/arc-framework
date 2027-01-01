@@ -4,7 +4,7 @@ import { ReviewOwnerSelectionError } from "../../lib/store/kinds/review/errors.j
 import { mergeExpectedBase, type BaseMergePort, type BaseMergeResult } from "../base/merge.js";
 import type { ReconcilePlan } from "../base/reconcile-measure.js";
 import { criteriaRecordRemedy } from "../review-gate/core/criteria-record-remedy.js";
-import type { ReviewClosure } from "../review-gate/review-closure-schema.js";
+import { waitsForBase } from "../review-gate/review-closure-schema.js";
 import {
   checkpointIntegration,
   composeCheckpointMovementPlan,
@@ -63,12 +63,6 @@ function mergedOutcome(plan: SingletonPlan, pair: PlannedPair, merged: BaseMerge
   }
   return replanCheckpointResult(workUnit, { reason: merged.state, ...pair,
     actualBase: "actualBase" in merged ? merged.actualBase : null, actualHead: "actualHead" in merged ? merged.actualHead : null });
-}
-
-/** a blocker whose remedy is the base merge this checkpoint is about to make */
-function waitsForBase(blocker: ReviewClosure["blockers"][number], comparison: ReviewClosure["comparison"]): boolean {
-  return blocker.kind === "base-reconcile-owed" || (blocker.kind === "code-fix-read-owed"
-    && comparison?.kind === "reconcile-first" && blocker.remedy === comparison.remedy);
 }
 
 async function reviewBeforeReconcile(plan: SingletonPlan, pair: PlannedPair, dependencies: IntegrationCheckpointDependencies):

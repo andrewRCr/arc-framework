@@ -30,6 +30,7 @@ import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-front
 import { SpineRemedySchema, spineRemedy } from "../scripts/integration/spine-refusal.js";
 import { CheckpointReviewFactsSchema } from "../scripts/integration/checkpoint-review-facts.js";
 import { AcceptedReviewRiskSchema, describeAcceptedReviewRisk } from "../lib/store/kinds/review/decision/accepted-stop-schema.js";
+import { HEAD_CHECKS_UNREPORTED_NOTE } from "../scripts/review-gate/checks-await.js";
 import { commandLine, writeCommandResult, type ReadingFacts } from "./command-result-reading.js";
 import {
   IntegrationMergeResultSchema,
@@ -39,10 +40,19 @@ import {
   type IntegrationMergeResult,
 } from "../scripts/integration/merge.js";
 
+/** what a ready checkpoint notes beside the host's answer where no check has reported, as the merge notes it */
+function unreportedNote(result: Parameters<ReadingFacts>[0]): string[] {
+  if (result.state !== "ready") return [];
+  const shown = z.object({ interlockSurface: z.object({ machineEvidence: z.object({ text: z.string() }) }) }).safeParse(result.payload);
+  return shown.success && shown.data.interlockSurface.machineEvidence.text.includes(HEAD_CHECKS_UNREPORTED_NOTE)
+    ? [`Note: ${HEAD_CHECKS_UNREPORTED_NOTE}`] : [];
+}
+
 /** the review facts a checkpoint states, which the Owner's merge ask shows */
 const checkpointFacts: ReadingFacts = (result) => {
   const facts = CheckpointReviewFactsSchema.safeParse(result.reviewFacts);
-  if (!facts.success) return [];
+  const note = unreportedNote(result);
+  if (!facts.success) return note;
   const { closure, comparison, heldPass, hostReview } = facts.data;
   const verdict = comparison.state === "read" ? comparison.verdict : comparison.state;
   const lines = [`Review: closure ${closure.state}; comparison ${verdict}; held pass ${heldPass.state}; host review ${hostReview.state}.`];
@@ -50,7 +60,7 @@ const checkpointFacts: ReadingFacts = (result) => {
     const coordinates = z.object({ observedBaseOid: z.string(), observedHeadOid: z.string() }).safeParse(result.coordinates);
     if (coordinates.success) lines.push(`Head ${coordinates.data.observedHeadOid} on observed base ${coordinates.data.observedBaseOid}.`);
   }
-  return lines;
+  return [...lines, ...note];
 };
 
 /** a merge that waits on its checks names the retry in its payload */
@@ -59,6 +69,7 @@ const mergeFacts: ReadingFacts = (result) => {
   const retry = SpineRemedySchema.safeParse(payload.retry);
   const risk = AcceptedReviewRiskSchema.safeParse(payload.acceptedRisk);
   return [...(risk.success ? [describeAcceptedReviewRisk(risk.data)] : []),
+    ...(typeof payload.note === "string" ? [`Note: ${payload.note}`] : []),
     ...(retry.success ? [`Retry: ${commandLine(retry.data)}`] : [])];
 };
 

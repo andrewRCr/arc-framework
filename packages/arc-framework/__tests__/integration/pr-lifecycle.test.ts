@@ -54,7 +54,10 @@ describe("PR lifecycle and review contracts", () => {
       expect(workflow).toContain("From here every request carries the pull request's number. Publish each later head through this step too.");
       expect(workflow).toContain("a moved head starts with none");
       expect(workflow).not.toContain("adapter target");
-      expect(workflow).toContain("`invalidated / request-approval` returns to Step 5 for a fresh request and approval");
+      expect(workflow).toContain("`invalidated / request-approval` ends the approval. If the change it names is undone");
+      expect(workflow).toContain("send the same request again. Otherwise return to Step 5 for a fresh request and approval");
+      expect(workflow).toContain("After an approval, `base-moved / rerun-checkpoint` sends the approved merge request again instead.");
+      expect(workflow).toContain("If the wait ends with a check still unfinished, show the approver its printed instructions and stop.");
     }
   });
 

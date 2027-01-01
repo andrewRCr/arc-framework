@@ -2108,6 +2108,7 @@ reviewCmd
   .description("Configured merge-method operations")
   .command("resolve")
   .description("Validate the configured method against live repository policy as JSON")
+  .option("--base <branch>", "Apply the target branch's rules as well as repository policy")
   .option(
     "--stack-position <position>",
     "Merge-method stack position (non-delivery, intermediate, or top)",
@@ -2133,6 +2134,7 @@ reviewCmd
     "--poll-interval-ms <milliseconds>",
     "Initial polling interval; a longer one polls every 60000 (default: review.checks_await_initial_poll_interval_seconds)",
   )
+  .option("--for-merge", "Wait for the merge: go on while an unfinished check is all that holds it, and return anything else at once")
   .option("--json", RESULT_JSON_HELP)
   .action(withInteractionContext({ machineReadable: () => true, readsFirst: true }, async (context, options: ReviewChecksAwaitOptions) => {
     await (await import("./handlers/review.js")).handleReviewChecksAwait(options, {}, context);

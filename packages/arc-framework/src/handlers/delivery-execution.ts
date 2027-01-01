@@ -925,6 +925,7 @@ const DeliveryCloseoutBlockedSchema = z.strictObject({
   reason: z.string().min(1),
   planId: DeliveryPlanIdSchema.optional(),
   deliverableId: DeliveryCanonicalDigestSchema.optional(),
+  detail: z.string().min(1).max(4_096).optional(),
   remedy: DeliveryTerminalRemedySchema.optional(),
   recommendedActionText: z.string().min(1),
 });
@@ -1624,7 +1625,8 @@ const DeliveryOperationResultSchema = z.union([
     status: z.literal("refused"),
     reason: z.string().min(1),
     paths: z.array(z.string()).optional(),
-    detail: z.string().min(1).max(1_000).optional(),
+    // room for the longest message a Git failure carries, with the text around it
+    detail: z.string().min(1).max(4_096).optional(),
   }),
 ]);
 // the named branches keep the expanded review schemas out of the combined declaration

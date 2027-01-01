@@ -15,7 +15,8 @@
         "packages/arc-framework/changelog/versions.json"
       ]
     },
-    { "module": "packages/arc-framework/src/lib/version.ts", "finds": ["packages/arc-framework/package.json"] }
+    { "module": "packages/arc-framework/src/lib/version.ts", "finds": ["packages/arc-framework/package.json"] },
+    { "module": "packages/arc-framework/src/lib/yaml-text-update.ts", "finds": [] }
   ],
   "selection": [
     "scripts/run-reach-check.mjs",

@@ -254,7 +254,17 @@ export async function handleBaseDrift(opts: BaseDriftOptions, interaction?: Inte
   if (result.verdict === "unavailable") process.exitCode = 1;
 }
 
+/** say why a base sync stopped and what to do next, with the reason Git gave where there is one */
+export function baseSyncFailureText(result: Extract<BaseSyncResult, { status: "refused" | "cleanup-required" }>): string {
+  if (result.status === "refused") return refusalMessage(result);
+  const updateState = result.baseUpdated ? "was updated" : "was not updated";
+  return `Local base \`${result.base}\` ${updateState}, but the temporary worktree at `
+    + `\`${result.worktreePath}\` could not be removed.\n${result.detail}\nResolve that, then remove it with `
+    + `\`git worktree remove --force --force ${result.worktreePath}\`.`;
+}
+
 function refusalMessage(result: Extract<BaseSyncResult, { status: "refused" }>): string {
+  const reported = result.detail === undefined ? "" : `\n${result.detail}`;
   switch (result.reason) {
     case "no-remote":
       return "No `origin` remote is configured.";
@@ -275,9 +285,9 @@ function refusalMessage(result: Extract<BaseSyncResult, { status: "refused" }>):
     case "dirty-base-worktree":
       return `Base worktree at \`${result.worktreePath}\` is dirty; commit or stash its changes first.`;
     case "base-moved":
-      return `Local base \`${result.base}\` moved during synchronization; retry from fresh state.`;
+      return `Local base \`${result.base}\` moved during synchronization; retry from fresh state.${reported}`;
     case "update-failed":
-      return `Git refused the fast-forward of \`${result.base}\`; inspect the base worktree and retry.`;
+      return `Git refused the fast-forward of \`${result.base}\`; inspect the base worktree and retry.${reported}`;
   }
 }
 
@@ -307,16 +317,8 @@ export async function handleBaseSync(opts: BaseSyncOptions, interaction?: Intera
     );
   } else if (result.status === "unchanged") {
     p.note(`Local base \`${result.base}\` already matches \`origin/${result.base}\`.`, "Base already current");
-  } else if (result.status === "cleanup-required") {
-    const updateState = result.baseUpdated ? "was updated" : "was not updated";
-    p.log.error(
-      `Local base \`${result.base}\` ${updateState}, but the temporary worktree at `
-      + `\`${result.worktreePath}\` could not be removed. Remove it with `
-      + `\`git worktree remove --force --force ${result.worktreePath}\`.`,
-    );
-    process.exitCode = 1;
   } else {
-    p.log.error("remedy" in result ? result.remedy.text : refusalMessage(result));
+    p.log.error("remedy" in result ? result.remedy.text : baseSyncFailureText(result));
     process.exitCode = 1;
   }
   p.outro("Done.");

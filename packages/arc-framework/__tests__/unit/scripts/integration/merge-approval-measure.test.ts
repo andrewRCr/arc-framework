@@ -1,4 +1,4 @@
-/** A merge approval counts as asked again only where its head, target, method or policy no longer binds what would land. */
+/** a merge approval counts as asked again only where something it binds no longer binds what would land */
 import { describe, expect, it } from "vitest";
 import { approvalAskedAgain, integrationApprovalAskedAgain, methodChanges, targetChanges } from
   "../../../../src/scripts/integration/merge-approval-measure.js";
@@ -66,29 +66,62 @@ describe("the count a merge result carries", () => {
   });
 });
 
-describe("the count a design unit's merge refusal carries", () => {
-  const checkpointHandle = `checkpoint-v1:${oid("c")}:${digest("e")}`;
-  // each of these refusals is remedied by a reconcile or a fix that lands a new head, so the approval cannot be reused
-  const headMustChange = ["head-moved", "checks-failed", "drift-reconcile", "base-currentness-required",
-    "base-reconcile-required"];
-  const readFromPayload = ["checkpoint-missing", "head-mismatch", "merge-method-moved", "relock-failed"];
+describe.each([{ kind: "a delivery's", outsideDelivery: false }, { kind: "any other design unit's", outsideDelivery: true }])(
+  "the count $kind merge refusal carries", ({ outsideDelivery }) => {
+    const checkpointHandle = `checkpoint-v1:${oid("c")}:${digest("e")}`;
+    const count = (result: Parameters<typeof integrationApprovalAskedAgain>[1]) =>
+      integrationApprovalAskedAgain(checkpointHandle, result, outsideDelivery);
+    // each of these refusals is remedied by a reconcile or a fix that lands a new head, so the approval cannot be reused
+    const headMustChange = ["head-moved", "checks-failed", "drift-reconcile", "base-currentness-required",
+      "base-reconcile-required"];
+    const members: Record<string, string> = outsideDelivery
+      ? { "record-moved": "record", "lifecycle-moved": "record", "settlement-invalidated": "settlement" } : {};
+    const readFromPayload = ["checkpoint-missing", "head-mismatch", "merge-method-moved", "release-blocked", "relock-failed"];
 
-  it.each(MERGE_REFUSAL_REASONS.filter(reason => !readFromPayload.includes(reason)))("counts %s by whether the head must change",
-    reason => {
-      const invalidation = (IntegrationMergeInvalidationReasonSchema.options as readonly string[]).includes(reason);
-      const counted = integrationApprovalAskedAgain(checkpointHandle, { state: invalidation ? "invalidated" : "blocked", reason });
-      const changed = headMustChange.includes(reason) ? ["head"] : [];
-      expect(counted).toMatchObject({ status: "observed", value: changed.length, changed });
+    it.each(MERGE_REFUSAL_REASONS.filter(reason => !readFromPayload.includes(reason)))("counts %s by what it shows has changed",
+      reason => {
+        const invalidation = (IntegrationMergeInvalidationReasonSchema.options as readonly string[]).includes(reason);
+        const own = members[reason];
+        const changed = headMustChange.includes(reason) ? ["head"] : own === undefined ? [] : [own];
+        expect(count({ state: invalidation ? "invalidated" : "blocked", reason }))
+          .toMatchObject({ status: "observed", value: changed.length, changed });
+      });
+
+    it.each(["drift-reconcile", "checks-failed"])("counts a lock left off after %s only where the merge then stops", invalidationReason => {
+      const changed = outsideDelivery ? [] : ["head"];
+      expect(count({ state: "blocked", reason: "relock-failed", payload: { invalidationReason } }))
+        .toMatchObject({ status: "observed", value: changed.length, changed });
     });
 
-  it("counts a refusal that could not restore the lock by the invalidation it followed", () => {
-    expect(integrationApprovalAskedAgain(checkpointHandle, { state: "blocked", reason: "relock-failed",
-      payload: { invalidationReason: "drift-reconcile" } })).toMatchObject({ value: 1, changed: ["head"] });
-  });
+    it("counts a failed check only where it ended the approval", () => {
+      expect(count({ state: "blocked", reason: "checks-failed" })).toMatchObject({ status: "observed", value: 0, changed: [] });
+      expect(count({ state: "invalidated", reason: "checks-failed" })).toMatchObject({ status: "observed", value: 1, changed: ["head"] });
+    });
 
-  it("counts every refusal on one stale handle as one ask", () => {
-    const reconcile = integrationApprovalAskedAgain(checkpointHandle, { state: "blocked", reason: "base-reconcile-required" });
-    const drift = integrationApprovalAskedAgain(checkpointHandle, { state: "invalidated", reason: "drift-reconcile" });
-    expect(drift.identity).toBe(reconcile.identity);
+    it.each([
+      { code: "stale-head", member: "head" }, { code: "repository-mismatch", member: "target" }, { code: "transition-failed", member: null },
+    ])("counts a refused release by what $code shows", ({ code, member }) => {
+      const changed = outsideDelivery && member !== null ? [member] : [];
+      expect(count({ state: "invalidated", reason: "release-blocked", payload: { release: { state: "blocked", diagnostics: [{ code, message: "Refused." }] } } }))
+        .toMatchObject({ status: "observed", value: changed.length, changed });
+    });
+
+    it.each(["method-disallowed", "merge-queue"] as const)("counts a method the branch refuses as %s", reason => {
+      const mergeMethod: MergeMethodResolveResult = { schemaVersion: 1, mode: "review-merge-method-resolve", repository: "owner/repo",
+        stackPosition: "top", state: "blocked", nextAction: "stop", reason, configuredMethod: "merge", allowedMethods: [],
+        remedy: { invariant: "The branch allows the method.", text: "Resolve it", argv: ["arc"] } };
+      const refused = { state: "invalidated", reason: "merge-method-moved", payload: { approvedMergeMethod: approvedMethod, mergeMethod } };
+      expect(count(refused)).toMatchObject(outsideDelivery ? { status: "observed", value: 1, changed: ["method"] } : { status: "unavailable" });
+    });
+
+    it("counts a changed policy only where the approval binds it", () => {
+      const changed = outsideDelivery ? [] : ["policy"];
+      expect(count({ state: "invalidated", reason: "merge-method-moved", payload: { approvedMergeMethod: approvedMethod,
+        mergeMethod: resolved({ policyFingerprint: digest("f") }) } })).toMatchObject({ value: changed.length, changed });
+    });
+
+    it("counts every refusal on one stale handle as one ask", () => {
+      expect(count({ state: "invalidated", reason: "drift-reconcile" }).identity)
+        .toBe(count({ state: "blocked", reason: "base-reconcile-required" }).identity);
+    });
   });
-});

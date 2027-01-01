@@ -43,6 +43,7 @@ export type DeliveryCloseoutResult =
       readonly reason: string;
       readonly planId?: string;
       readonly deliverableId?: string;
+      readonly detail?: string;
       /** Present only on a terminal condition; closeout's own reasons carry their remedy as prose. */
       readonly remedy?: DeliveryTerminalRemedy;
       readonly recommendedActionText: string;
@@ -108,7 +109,7 @@ export async function closeoutCompletedDelivery(
 ): Promise<DeliveryCloseoutResult> {
   const blocked = (
     reason: string,
-    details: { readonly planId?: string; readonly deliverableId?: string } = {},
+    details: { readonly planId?: string; readonly deliverableId?: string; readonly detail?: string } = {},
   ): DeliveryCloseoutResult => {
     const remedy = terminalRemedy(reason);
     return {
@@ -117,7 +118,8 @@ export async function closeoutCompletedDelivery(
       ...details,
       ...(remedy === undefined ? {} : { remedy }),
       recommendedActionText:
-        `Delivery closeout stopped for \`${input.workUnitId}\`: ${reason}. `
+        `Delivery closeout stopped for \`${input.workUnitId}\`: ${reason}`
+        + `${details.detail === undefined ? "" : ` (${details.detail})`}. `
         + (remedy === undefined
           ? "Resolve the exact reported state and rerun `arc delivery closeout` with the same design-unit, "
             + "repository, and remote inputs."
@@ -172,6 +174,7 @@ export async function closeoutCompletedDelivery(
       return blocked(`reap-${reaped.reason}`, {
         planId: current.plan.planId,
         ...(reaped.deliverableId === undefined ? {} : { deliverableId: reaped.deliverableId }),
+        ...(reaped.detail === undefined ? {} : { detail: reaped.detail }),
       });
     }
   }

@@ -1,6 +1,6 @@
 /** Preserve the public review-status route across member targeting and recovery. */
 import { quoteShellArgument } from "../../lib/release/commit-message-retry.js";
-import { renderRemedyArgument, type SpineRemedy } from "../integration/spine-refusal.js";
+import { renderRemedyArgument, spineRemedy, type SpineRemedy } from "../integration/spine-refusal.js";
 import type { ChangeRequestTargetRef } from "./change-request.js";
 import type { ReviewCoverageSelectionAction } from "./policy/review-coverage-selection.js";
 import type { HostedReservationDischarge } from "./policy/hosted-reservation-support.js";
@@ -14,6 +14,15 @@ export type ReviewStatusRoute = { readonly kind: "work-unit"; readonly workUnitI
 export function reviewStatusRouteArgv(route: ReviewStatusRoute): string[] {
   return ["arc", "review", "status", ...(route.kind === "work-unit"
     ? ["--work-unit", route.workUnitId] : ["--target", JSON.stringify(route.target)])];
+}
+
+/** the status command again for one exact target, once its reported condition is met */
+export function reviewStatusRetryRemedy(target: ChangeRequestTargetRef, condition?: string): SpineRemedy {
+  return spineRemedy(
+    "Review status must be recomposed from an exact current target.",
+    condition === undefined ? "Resolve the reported condition, then re-run" : `${condition} After addressing it, re-run`,
+    reviewStatusRouteArgv({ kind: "target", target }),
+  );
 }
 
 /** carry the supplied judgments through a printed status retry with any explicit corrections */

@@ -23,6 +23,7 @@ import { seedStore } from "../helpers/store/seed-store.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { hostedCheckout, requestResult, seedConcludedLocalRead, branch as firstPushBranch } from "../helpers/hosted-admission-e2e.js";
 import { pullRequestRun } from "../helpers/github-published-checks.js";
+import { githubBranchWithoutClassicRules } from "../helpers/github-branch-rules.js";
 import { launchSizing, continuation, localPrepareRequest } from "../helpers/review-protocol.js";
 import { evaluatorDisclosure, recordedDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { renderRecordedDisclosureLine } from "../../src/scripts/review-gate/runtime/evaluator-disclosure-line.js";
@@ -68,6 +69,7 @@ async function installHost(bin: string, origin: string, headSha: string, baseAft
     headRefOid: headSha };
   const testMerge = "a".repeat(40);
   const pull = { number: pullRequest, state: "open", merged: false, draft: false, mergeable: true,
+    mergeable_state: "clean", rebaseable: true,
     merge_commit_sha: testMerge, head: { ref: branch, sha: headSha, repo: { full_name: repository } },
     base: { ref: "main", repo: { full_name: repository } } };
   const runs = [pullRequestRun({
@@ -89,7 +91,7 @@ else if (command === "pr view") print(${JSON.stringify({ ...candidate, isCrossRe
 else if (command === "repo view") print({ nameWithOwner: ${JSON.stringify(repository)}, defaultBranchRef: { name: "main" } });
 else if (command === "api user") print({ id: 123 });
 else if (command === "api repos/${repository}") print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
-else if (command === "api repos/${repository}/branches/main") print({});
+else if (command === "api repos/${repository}/branches/main") print({ protected: false });
 else if (command === "api repos/${repository}/commits/${testMerge}") print({ parents: [{ sha: base }, { sha: ${JSON.stringify(headSha)} }] });
 else if (command === "api repos/${repository}/pulls/${pullRequest}") {
   const pull = ${JSON.stringify(pull)};
@@ -114,6 +116,7 @@ else if (command === "api repos/${repository}/issues/${pullRequest}/comments" &&
   print(${JSON.stringify(comment)});
 else if (command === "api --paginate") print(args.some(arg => arg.includes("/actions/runs?"))
   ? [{ workflow_runs: ${JSON.stringify(runs)} }] : [[]]);
+else if (command === "api graphql" && args.includes("branch=main")) print(${JSON.stringify(githubBranchWithoutClassicRules)});
 else if (command === "pr checks") {
   const bucket = process.env.ARC_TEST_CHECK_BUCKET ?? "pass";
   print([{ name: "CI", state: { pass: "SUCCESS", fail: "FAILURE", pending: "PENDING" }[bucket], bucket, link: "" }]);
@@ -491,8 +494,8 @@ it("honors checks and host refusal with an accepted Errand stop", async () => {
   const argv = ["errand", "merge", slug, "--json"];
   const merge = async (bucket: string) => JSON.parse((await fixture.invoke(argv, request, { ARC_TEST_CHECK_BUCKET: bucket })).stdout);
   expect.soft(await merge("pending")).toMatchObject({ state: "awaiting-checks", reason: "checks-pending" });
-  expect.soft(await merge("fail")).toMatchObject({ state: "invalidated", reason: "checks-failed" });
-  expect(await merge("pass")).toMatchObject({ state: "host-refused" });
+  expect.soft(await merge("fail")).toMatchObject({ state: "host-rules-unmet", nextAction: "retry", reason: "checks-failed" });
+  expect(await merge("pass")).toMatchObject({ state: "host-refused", nextAction: "retry", acceptedRisk: { outcome: "accepted-risk" } });
 }, testTimeout);
 
 it.each(["json", "text"] as const)("discloses the accepted risk in an Errand merge in %s", async format => {

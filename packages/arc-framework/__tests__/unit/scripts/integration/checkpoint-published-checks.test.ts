@@ -3,7 +3,9 @@ import { expect, it } from "vitest";
 import { checkpointIntegration } from "../../../../src/scripts/integration/checkpoint.js";
 import { HEAD_CHECKS_UNREPORTED_NOTE as unreported, observeRequiredChecks } from "../../../../src/scripts/review-gate/checks-await.js";
 import { createGhRequiredChecksPort } from "../../../../src/scripts/review-gate/hosts/github/checks-await.js";
-import { checkpointDependencies } from "../../../helpers/integration-checkpoint.js";
+import { createGhHostHoldPorts } from "../../../../src/scripts/review-gate/hosts/github/host-hold-ports.js";
+import { rereadHeadChecks } from "../../../../src/scripts/review-gate/hosts/github/published-check-observation.js";
+import { checkpointDependencies, checkSummary } from "../../../helpers/integration-checkpoint.js";
 import { publishedCheckHost, publishedTarget, pullRequestRun } from "../../../helpers/github-published-checks.js";
 
 function checkpoint(host: ReturnType<typeof publishedCheckHost>) {
@@ -19,11 +21,14 @@ function checkpoint(host: ReturnType<typeof publishedCheckHost>) {
       port: createGhRequiredChecksPort(host, publishedTarget.headSha),
       signal: new AbortController().signal, waitForFirstReport: async () => {},
     });
-    if (checks.state === "stale-target" || checks.state === "target-mismatch") throw new Error("head moved");
-    return { ...result, statusSummary: { ...result.statusSummary, requiredChecks: checks.state,
-      requiredChecksDetail: "detail" in checks ? checks.detail : undefined, checkEvidence: checks.checks,
+    const readChecks = async () => {
+      const later = await rereadHeadChecks(publishedTarget, host);
+      return { checkReading: later, summary: checkSummary(later) };
+    };
+    return { ...result, readChecks, statusSummary: { ...result.statusSummary, ...checkSummary(checks),
       hostReview: { state: "approval-required" } } };
   };
+  deps.hostMerge = { openPorts: head => createGhHostHoldPorts(host, head), readMergeLock: async () => "none" };
   return checkpointIntegration({ schemaVersion: 1, workUnit: "example" }, deps);
 }
 
@@ -37,7 +42,7 @@ it("asks for approval with a note where it finds no required status check and th
     },
   });
   if (result.state !== "ready") throw new Error("expected a ready checkpoint");
-  expect(result.payload.interlockSurface.machineEvidence.text).toContain(`- Required checks: ${unreported}`);
+  expect(result.payload.interlockSurface.machineEvidence.text).toContain(`- Required checks: The host allows the merge. ${unreported}`);
 });
 
 it("holds approval while a configured required check has not reported and resumes when the pull request runs", async () => {
@@ -47,9 +52,10 @@ it("holds approval while a configured required check has not reported and resume
     rows: () => reports ? [{ name: "CI", state: "SUCCESS", bucket: "pass",
       link: "https://github.com/owner/repo/actions/runs/151/job/123" }] : [],
     runs: () => reports ? [pullRequestRun()] : [],
+    mergeState: () => reports ? "clean" : "blocked",
   });
   await expect(checkpoint(host)).resolves.toMatchObject({
-    state: "blocked", detail: "Checks on this head are pending. Retry after the pull request's checks pass.",
+    state: "blocked", reason: "host-rules-unmet", payload: { verdict: "held", findings: [{ kind: "check-unfinished" }] },
     remedy: { argv: ["arc", "integrate", "checkpoint", "example"] },
     reviewFacts: { hostReview: { state: "approval-required" } },
   });

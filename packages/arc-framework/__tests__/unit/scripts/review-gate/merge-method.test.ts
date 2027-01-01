@@ -3,11 +3,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  MergeMethodResolveResultSchema,
   resolveMergeMethod,
   type MergeMethodPolicyPort,
 } from "../../../../src/scripts/review-gate/merge-method.js";
 
-function port(policy: Record<"merge" | "rebase" | "squash", boolean>): MergeMethodPolicyPort {
+function port(policy: Awaited<ReturnType<MergeMethodPolicyPort["readPolicy"]>>): MergeMethodPolicyPort {
   return {
     resolveRepository: async () => "owner/repo",
     readPolicy: async () => policy,
@@ -15,6 +16,19 @@ function port(policy: Record<"merge" | "rebase" | "squash", boolean>): MergeMeth
 }
 
 describe("merge-method resolution", () => {
+  it.each([true, false])("stops for a merge queue even if the configured method is forbidden (%s)", async (merge) => {
+    const result = await resolveMergeMethod("merge", port({
+      merge, rebase: true, squash: true, mergeQueue: true,
+    }), undefined, "non-delivery", "main");
+    expect(MergeMethodResolveResultSchema.parse(result)).toMatchObject({
+      state: "blocked",
+      nextAction: "stop",
+      reason: "merge-queue",
+      detail: expect.stringMatching(/queue on GitHub.*ready first if it is a draft.*closes an Errand.*design unit, resume its integration/u),
+      remedy: { argv: ["arc", "review", "merge-method", "resolve", "--base", "main"] },
+    });
+  });
+
   it("forces an intermediate stack member to a merge commit", async () => {
     await expect(resolveMergeMethod("squash", port({
       merge: true,

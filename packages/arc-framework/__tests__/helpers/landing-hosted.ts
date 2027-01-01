@@ -52,7 +52,8 @@ else if (args[0] === "api" && args[1] === ${JSON.stringify(`${issue}?per_page=10
     user: { id: 199175422 }, performed_via_github_app: { id: 1144995 } }] : []]);
 }
 else if (args[0] === "api" && args[1] === ${JSON.stringify(reviews)}) print([[]]);
-else if (args[0] === "api" && args[1] === "graphql") print({ data: { repository: { pullRequest: { reviewDecision: null,
+else if (args[0] === "api" && args[1] === "graphql" && args.some(arg => arg.startsWith("query=") && arg.includes("pullRequest(")))
+  print({ data: { repository: { pullRequest: { reviewDecision: null,
   reviewThreads: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } }, latestOpinionatedReviews: { nodes: [] } } } } });
 else forward();
 `;

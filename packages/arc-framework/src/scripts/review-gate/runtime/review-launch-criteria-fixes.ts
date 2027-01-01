@@ -7,9 +7,9 @@ import { parseReviewAdversarialPass } from "../../../lib/store/kinds/review/adve
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { readReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
 import { isLiveReviewVehicle, readLiveReviewVehicle } from "../../../lib/store/kinds/review/live-vehicle.js";
-import type { CriteriaFixWitness } from "../../../lib/store/kinds/review/launch/schema.js";
+import type { CriteriaFixWitness, ReviewFixRoundApproval } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { ReviewLaunchCriterion } from "../../../lib/store/kinds/review/launch/criteria.js";
-import { readAcceptedStop, readStopsWithFixWithdrawals, withdrawnCriteriaFixes } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
+import { readAcceptedStop, readStopsWithFixWithdrawals, stopNamesEveryFix, withdrawnCriteriaFixes } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
 import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
@@ -74,14 +74,26 @@ export async function bindCriteriaFixWitness(request: ReviewLaunchRequest, basis
   return { ...selection, readHeadSha: codeHead, baseTipSha: read.baseTipSha, diffBaseSha: read.diffBaseSha };
 }
 
-/** keep the marks of a criteria read whose approved fix is witnessed under an accepted stop */
+/**
+ * keep the marks of a criteria read whose approved fix is witnessed under an accepted stop. a launch that also holds a fix
+ * the stop does not name is refused, since one launch cannot both skip the criteria read and ask for it
+ */
 export async function readAcceptedCriteriaFixMarks(store: Store, basis: ReviewLaunchBasis, repositoryId: string,
-  witness: CriteriaFixWitness | undefined): Promise<ReviewLaunchCriterion[] | undefined> {
+  witness: CriteriaFixWitness | undefined, answers: ReviewLaunchRequest["postPublicationFixes"],
+  approval?: ReviewFixRoundApproval): Promise<ReviewLaunchCriterion[] | undefined> {
   if (witness === undefined || basis.kind !== "singleton") return undefined;
   const { owner } = basis;
   const stop = await readAcceptedStop({ store, owner, repositoryId });
-  const fixes = stop?.value.choice.offer.fixes.filter(fix => fix.kind === "criteria" && fix.pass === witness.pass);
-  if (fixes === undefined || !witness.findingIds.every(id => fixes.some(fix => fix.findingIds.includes(id)))) return undefined;
+  if (stop === undefined) return undefined;
+  const { choice } = stop.value;
+  const fixes = choice.offer.fixes.filter(fix => fix.kind === "criteria" && fix.pass === witness.pass);
+  if (!witness.findingIds.every(id => fixes.some(fix => fix.findingIds.includes(id)))) return undefined;
+  if (!stopNamesEveryFix(choice, answers, approval)) {
+    throw new ReviewOwnerSelectionError("invalid-input",
+      "The accepted stop names this criteria fix, and the launch also holds a fix it does not name.",
+      { text: "Launch the criteria fix on its own, then launch again for the other fixes. Or offer the Owner a stop that names them "
+        + "all." });
+  }
   const approved = await readApprovedCriteriaFixes(store, owner, witness.pass);
   const original = approved?.launch;
   if (original === undefined || !("criteria" in original) || !await criteriaStandSince(store, owner, basis.artifacts)(original)) {

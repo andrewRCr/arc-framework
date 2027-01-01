@@ -1992,17 +1992,6 @@
       "count": 1
     }
   },
-  "src/scripts/integration/errand-merge.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/scripts/integration/lineage-review-composition.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -2092,11 +2081,6 @@
     "max-lines-per-function": {
       "count": 1
     },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/scripts/review-gate/hosted/gh-process.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
