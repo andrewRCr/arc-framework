@@ -34,6 +34,7 @@ import { laneContinuationOperationId } from "../../../../../src/scripts/review-g
 import {
   respondToReviewCommand,
   UnchangedVerifiedFixTargetError,
+  SupersededResponseError,
   type RespondCommandDependencies,
 } from "../../../../../src/scripts/review-gate/runtime/respond-command.js";
 
@@ -2647,8 +2648,9 @@ Approve: 2 fixes → focused verification → commit → push?`,
     const records = fixture();
     const deps = dependencies(records);
     await respondToReviewCommand(withReviewReport(localRequest(records, "defer")), deps);
-    await expect(respondToReviewCommand(withReviewReport(localRequest(records, "reject")), deps))
-      .rejects.toThrow("conflicting approved disposition record");
+    const replay = respondToReviewCommand(withReviewReport(localRequest(records, "reject")), deps);
+    await expect(replay).rejects.toThrow(SupersededResponseError);
+    await expect(replay).rejects.toThrow("conflicting approved disposition record");
   });
 
   it.each(["producer", "result digest"] as const)(
@@ -3590,8 +3592,9 @@ describe("approved-settlement replay", () => {
       .resolves.toMatchObject({ state: "settled" });
     moveTo(settledFixTarget);
 
-    await expect(respondToReviewCommand(withReviewReport({ ...localRequest(records), settledFixTarget }), deps))
-      .rejects.toThrow("conflicting approved disposition record");
+    const replay = respondToReviewCommand(withReviewReport({ ...localRequest(records), settledFixTarget }), deps);
+    await expect(replay).rejects.toThrow(SupersededResponseError);
+    await expect(replay).rejects.toThrow("conflicting approved disposition record");
   });
 
   it("refuses a replay that also submits a verified fix", async () => {

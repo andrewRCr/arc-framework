@@ -8,6 +8,7 @@ import {
   type ReviewResponseSettlementAction,
   type ReviewResponseSettlementRequest,
 } from "../review-gate/core/response-plan-schema.js";
+import { SupersededResponseError } from "../review-gate/runtime/respond-command.js";
 import {
   CanonicalSettlementPlanSchema,
   HostedSettlementActionSchema,
@@ -76,24 +77,29 @@ function hostedInvalidation(result: HostedSettleResult): SettlementInvalidationR
   return "ambiguous";
 }
 
+/** settle one approved response; outside a delivery, a decision corrected since is stale rather than a failure to retry */
+async function settleResponse(
+  { request, fixTarget }: ReviewResponseSettlementAction, dependencies: SettlementExecutionDependencies, outsideDelivery: boolean,
+): Promise<SettlementInvalidationReason | null> {
+  try {
+    return reviewResponseInvalidation((await dependencies.settleReviewResponse({ request, fixTarget })).state);
+  } catch (error) {
+    if (outsideDelivery && error instanceof SupersededResponseError) return "stale";
+    throw error;
+  }
+}
+
 /** Execute canonical actions in order, stopping before any action after the first invalidation. */
 export async function executeSettlementPlan(
   input: CanonicalSettlementPlan,
   dependencies: SettlementExecutionDependencies,
+  { outsideDelivery }: { outsideDelivery: boolean } = { outsideDelivery: false },
 ): Promise<SettlementExecutionResult> {
   const plan = ExecutableSettlementPlanSchema.parse(input);
   let completedActions = 0;
   for (const action of plan.actions) {
-    let reason: SettlementInvalidationReason | null;
-    if (action.channel === "hosted") {
-      reason = hostedInvalidation(await dependencies.settleHosted(action.request));
-    } else {
-      const result = await dependencies.settleReviewResponse({
-        request: action.request,
-        fixTarget: action.fixTarget,
-      });
-      reason = reviewResponseInvalidation(result.state);
-    }
+    const reason = action.channel === "hosted" ? hostedInvalidation(await dependencies.settleHosted(action.request))
+      : await settleResponse(action, dependencies, outsideDelivery);
     if (reason !== null) {
       return { state: "invalidated", reason, dispositionId: action.dispositionId, completedActions };
     }

@@ -118,6 +118,10 @@ const NOT_WALKED: Record<string, string[]> = {
     "review change-request resolve closed-unmerged / reopen-change-request", "review checks await pending / await",
     "review checks await unavailable / retry",
   ],
+  "a merge its command would not send yet": [
+    "review resolve merge-not-ready / await", "review resolve merge-not-ready / stop", "review resolve merge-not-ready / retry",
+    "review resolve merge-not-ready / reconcile-base", "review resolve merge-not-ready / reconcile-regenerable",
+  ],
   "a landing that must commit its boundary, settle a Candidate's applicability, or stop": [
     "integrate checkpoint candidate-publication-commit-required / commit-boundary",
     "integrate checkpoint candidate-applicability / request-authority", "integrate checkpoint candidate-applicability / rerun-checkpoint",
@@ -271,8 +275,12 @@ it("reaches an Errand's merge by running each continuation its review and landin
   const ask = await f.walk.enter(["review", "resolve", "-"], entry("merge", pullRequest));
   expect(ask).toMatchObject({ state: "act-ready", nextAction: "request-approval" });
   await f.walk.reread(["review", "resolve", "-"], entry("merge", pullRequest), ask);
-  const { method, policyFingerprint } = readResult(await f.cli(["review", "merge-method", "resolve"]), 0);
-  const landed = await f.walk.follow(requireContinuation(ask), { mergeMethod: { method, policyFingerprint } });
+  const continuation = requireContinuation(ask);
+  const hint = continuation.supply?.find(({ path }) => path[0] === "mergeMethod")?.detail;
+  const command = hint?.match(/`(arc [^`]+)`/u)?.[1]?.split(" ") ?? [];
+  expect(command).toEqual(["arc", "review", "merge-method", "resolve", "--base", "main"]);
+  const { method, policyFingerprint } = readResult(await f.cli(command.slice(1)), 0);
+  const landed = await f.walk.follow(continuation, { mergeMethod: { method, policyFingerprint } });
   expect(landed, JSON.stringify(landed)).toMatchObject({ state: "merged", nextAction: "retry",
     close: { state: "blocked", detail: expect.stringContaining("projection index") } });
   expect(readResult(await f.saveProjection(), 0)).toMatchObject({ status: "ok" });

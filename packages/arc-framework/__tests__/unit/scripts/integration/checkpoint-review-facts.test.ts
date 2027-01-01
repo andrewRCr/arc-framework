@@ -5,7 +5,7 @@ import type { IntegrationCheckpointDependencies } from "../../../../src/scripts/
 import { runIntegrationCheckpoint } from "../../../../src/scripts/integration/checkpoint-reconcile.js";
 import type { ReviewClosure } from "../../../../src/scripts/review-gate/review-closure-schema.js";
 import type { HostReviewStatus } from "../../../../src/scripts/review-gate/host-review.js";
-import { checkpointDependencies } from "../../../helpers/integration-checkpoint.js";
+import { checkpointDependencies, checkReading, checksReader, hostAnswering } from "../../../helpers/integration-checkpoint.js";
 import { unavailableBaseDrift } from "../../../../src/lib/git/base-distance.js";
 
 type Drift = Awaited<ReturnType<IntegrationCheckpointDependencies["readDrift"]>>;
@@ -27,6 +27,7 @@ function singleton(closure: ReviewClosure, hostReview: HostReviewStatus = { stat
     readLandingReads: async () => null,
     readLandingFixes: async () => [{ fixId: "fix-after-publication", shippedOutcomeChanged: true, addsDeferral: false }],
     readSingleton: async () => ({ readBoundary: async head => ({ composeReady: async (lifecycle, approvedBase) => ({
+      readChecks: checksReader(checkReading(requiredChecks, [{ name: "build", state: requiredChecks }])),
       approvedHead: head, approvedBase, requirementSummary: { conclusion: "satisfied", requirements: [] },
       statusSummary: { lifecycle, requiredChecks, hostReview,
         ...(requiredChecks === "pending" ? { checkEvidence: [{ name: "build", state: "pending" as const }] } : {}),
@@ -92,6 +93,12 @@ describe("the checkpoint's review facts", () => {
     const hostReview = { state: "approval-required" } as const;
     const deps = singleton({ blockers: [], retired: [], comparison: { kind: "carries" } }, hostReview,
       stop === "checks pending" ? "pending" : "green");
+    if (stop === "checks pending") {
+      const allowed = { state: "read", verdict: "allowed", draft: false, rebaseable: true, baseRef: "main" } as const;
+      deps.hostMerge = { ...deps.hostMerge, openPorts: () => hostAnswering(allowed, { rules: { read: async () => ({
+        requiredStatusCheck: "none", threadsMustBeResolved: false, mergeQueue: false,
+        mergeMethods: { merge: true, rebase: true, squash: true }, otherRules: [], unread: [] }) } }) };
+    }
     if (stop === "later policy read failed") deps.resolveMergeMethod = async () => { throw new Error("Merge policy is unavailable."); };
     const result = await run(deps);
     expect(result).toMatchObject({ state: "blocked", reason: "composition-unavailable",

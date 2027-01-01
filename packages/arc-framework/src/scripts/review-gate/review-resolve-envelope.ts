@@ -10,6 +10,8 @@ import { StandardReviewObligationProjectionSchema } from "./policy/standard-revi
 import { SpineRemedySchema } from "../integration/spine-refusal.js";
 import { HostedRequestInputSchema } from "./runtime/hosted-request-input.js";
 import { ReviewContinuationSchema } from "./core/review-continuation.js";
+import { HostHoldFindingSchema } from "./host-hold-finding.js";
+import { HostMergeVerdictSchema } from "./host-merge-verdict.js";
 
 export const REVIEW_RESOLVE_RESULT_SCHEMA_ID = "review-resolve-envelope";
 
@@ -47,6 +49,48 @@ const ErrandActResultShape = {
   reviewTerms: ReviewTermsSchema,
 };
 
+const TextSchema = z.string().trim().min(1);
+
+const MergeNotReadyShape = {
+  ...ErrandActResultShape,
+  errandAct: z.literal("merge"), state: z.literal("merge-not-ready"),
+  baseTipSha: GitObjectIdSchema.optional().describe("The base the merge command's plan saw, where it saw one"),
+  closure: ErrandActResultShape.closure.optional().describe("Absent where the plan answered before review was read"),
+  detail: TextSchema,
+  verdict: HostMergeVerdictSchema.optional().describe("The host's answer, where the act got as far as asking"),
+  findings: z.array(HostHoldFindingSchema).optional(),
+  unread: z.array(TextSchema).optional().describe("What ARC could not read"),
+  otherRules: z.array(TextSchema).optional().describe("The branch's other rules, where nothing found explains the hold"),
+  continuation: ReviewContinuationSchema,
+};
+
+/** a merge its command would not send now, with what to do first */
+export const ErrandMergeNotReadySchema = z.discriminatedUnion("nextAction", [
+  z.strictObject({
+    ...MergeNotReadyShape, nextAction: z.literal("await"),
+    reason: z.enum(["host-rules-unmet", "checks-pending"]), retry: ClosureReturnSchema,
+  }),
+  z.strictObject({
+    ...MergeNotReadyShape, nextAction: z.literal("stop"),
+    reason: z.enum([
+      "host-refused", "base-unrelated", "substantive-conflict",
+      "host-rules-unmet", "host-state-unrecognized", "pull-request-draft", "rebase-unavailable", "checks-failed",
+    ]),
+    release: ReviewContinuationSchema.optional()
+      .describe("The release alone, which the approver may direct so that a missing review can be asked for"),
+  }),
+  z.strictObject({
+    ...MergeNotReadyShape, nextAction: z.literal("retry"),
+    reason: z.enum(["drift-observation-failed", "unsafe-reconcile", "host-pending"]),
+  }),
+  z.strictObject({
+    ...MergeNotReadyShape, nextAction: z.literal("reconcile-base"), reason: z.literal("base-reconcile-required"),
+  }),
+  z.strictObject({
+    ...MergeNotReadyShape, nextAction: z.literal("reconcile-regenerable"), reason: z.literal("regenerable-reconcile-required"),
+  }),
+]);
+
 const [staleTarget, ownerAccepted, noOp, invalidOverride, approvalRequired, chunkPending, passComplete,
   findings, coverageRequired, blocked, unavailable, awaitingChangeRequest, ready] = ReviewResolveEnvelopeSchema.options;
 const CommandPolicyShape = {
@@ -63,8 +107,11 @@ export const ReviewResolveCommandEnvelopeSchema = z.union([
   z.strictObject({
     ...ErrandActResultShape,
     errandAct: z.literal("merge"), state: z.literal("act-ready"), nextAction: z.literal("request-approval"),
+    verdict: HostMergeVerdictSchema,
+    note: TextSchema.optional().describe("Where ARC's own check reading differs from the host's answer, or found no report"),
     continuation: ReviewContinuationSchema.describe("The Owner-approved merge of this head"),
   }),
+  ...ErrandMergeNotReadySchema.options,
   z.strictObject({
     ...ErrandActResultShape,
     state: z.literal("closure-open"), nextAction: z.literal("finish-review"),

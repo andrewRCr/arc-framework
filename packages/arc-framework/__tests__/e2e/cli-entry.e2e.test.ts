@@ -1,5 +1,6 @@
 /** The package's published `arc` entry point starts the built CLI with Node's on-disk compile cache. */
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -61,6 +62,19 @@ describe("arc's published entry point", () => {
 
     expect(await version(CLI_PATH, environment(temporary, { NODE_DISABLE_COMPILE_CACHE: "1" }))).toBe(expected);
     expect(await cachedFiles(temporary)).toHaveLength(0);
+  });
+
+  it("loads only the packages every command needs before it runs", async () => {
+    const metafile = JSON.parse(await readFile(join(packageRoot, "dist", "metafile-esm.json"), "utf8")) as {
+      outputs: Record<string, { imports: { path: string; kind: string; external?: boolean }[] }>;
+    };
+    const bundle = Object.entries(metafile.outputs).find(([path]) => path.endsWith("/cli.js"))?.[1];
+    const packages = bundle?.imports.filter(({ path, kind, external }) => external && kind === "import-statement" && !isBuiltin(path));
+
+    // each of these adds to every command's start. load a package that only some commands use when they first use it
+    expect([...new Set(packages?.map(({ path }) => path))].sort()).toEqual([
+      "@clack/prompts", "commander", "execa", "js-yaml", "node-diff3", "semver", "string-width", "which-command", "zod",
+    ]);
   });
 
   it("is the file the package's arc command names, and the package publishes it", async () => {

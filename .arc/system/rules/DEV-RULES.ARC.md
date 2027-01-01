@@ -102,6 +102,9 @@ interlock:
   resulting head passes `arc check new-head --from <pre-merge head>` before a fresh checkpoint and
   exact-head authorization
 
+On an Errand, a clean base merge made before its merge ask, once its review has settled, needs no approval of its own
+either: its head passes the same new-head check, and the ask names its overlap.
+
 A base reconcile resolved by hand runs on the same terms unless its resolution is a design question, with more than
 one defensible resolution differing in something a user, a test or another unit would see. Name each alternative you set
 aside and why it is strictly worse; where you cannot, it is that question, and it takes its approval gate before the

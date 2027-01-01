@@ -8,6 +8,7 @@ import { writeFakeProgram } from "./fake-program.js";
 import { readResult } from "./review-closure-e2e.js";
 import { withResultJson } from "./review-result-reading.js";
 import { runArcWithStdin } from "../e2e/helpers.js";
+import { githubBranchWithoutClassicRules } from "./github-branch-rules.js";
 
 /**
  * answer the merge-readiness reads a checkpoint makes and the pull request read publication makes, and pass every
@@ -27,13 +28,14 @@ const path = args[0] === "api" ? args.slice(1).find(arg => !arg.startsWith("-"))
 const pageInfo = { hasNextPage: false, endCursor: null };
 const answers = {
   ${JSON.stringify(api)}: () => ({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false }),
-  ${JSON.stringify(`${api}/pulls/${pullRequest}`)}: () => ({ ...pull(), mergeable: true, mergeable_state: "clean",
+  ${JSON.stringify(`${api}/pulls/${pullRequest}`)}: () => ({ ...pull(), mergeable: true, mergeable_state: "clean", rebaseable: true,
     merge_commit_sha: ${JSON.stringify(merge)} }),
   ${JSON.stringify(`${api}/commits/${merge}`)}: () => { const { base, head } = pull(); return { parents: [{ sha: base.sha }, { sha: head.sha }] }; },
   ${JSON.stringify(`${api}/branches/main`)}: () => ({ protected: false }),
   ${JSON.stringify(`${api}/rules/branches/main?per_page=100`)}: () => [[]],
-  graphql: () => ({ data: { repository: { pullRequest: { reviewDecision: null, reviewThreads: { nodes: [], pageInfo },
-    latestOpinionatedReviews: { nodes: [] } } } } }),
+  graphql: () => args.includes("branch=main") ? ${JSON.stringify(githubBranchWithoutClassicRules)}
+    : ({ data: { repository: { pullRequest: { reviewDecision: null, reviewThreads: { nodes: [], pageInfo },
+      latestOpinionatedReviews: { nodes: [] } } } } }),
 };
 const commitRead = path?.startsWith(${JSON.stringify(`${api}/commits/`)}) ? path.split("?")[0].split("/").at(-1) : undefined;
 if (args[0] === "pr" && args[1] === "checks") console.log(JSON.stringify([{ name: "merge-ok", state: "SUCCESS", bucket: "pass" }]));

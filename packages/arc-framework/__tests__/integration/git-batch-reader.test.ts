@@ -1,6 +1,6 @@
 /** Real native protocol framing, cancellation, request-local output bounds, reader isolation, and exchange order. */
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitBatchReadScope, type GitBatchReadInvocation } from "../../src/lib/git/batch-reader.js";
 import { createExecaRawGitExec, sanitizeGitRepositoryEnvironment } from "../../src/lib/git/process-executor.js";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
@@ -11,6 +11,8 @@ const text = (output: Uint8Array) => new TextDecoder().decode(output);
 async function writeBlob(root: string, content: string): Promise<string> {
   return text((await createExecaRawGitExec(root)(["hash-object", "-w", "--stdin"], { input: bytes(content) })).stdout).trim();
 }
+
+afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("native Git batch reader", () => {
   it("preserves binary framing across consecutive requests and missing objects", async () => {
@@ -28,6 +30,23 @@ describe("native Git batch reader", () => {
     } finally { await scope.close(); }
     await expect(raw(["cat-file", "--batch"], { input: bytes("HEAD\n"), objectAccess: "local-only", batchReader: scope }))
       .rejects.toMatchObject({ kind: "unexpected" });
+  });
+  it("keeps an operation's reader, and its environment, when the process's environment changes between reads", async () => {
+    const f = await createRefReadFixture();
+    let started = 0;
+    const raw = createExecaRawGitExec(f.root, undefined, () => { started += 1; });
+    const scope = new GitBatchReadScope();
+    const read = (options: { removeEnvironment?: readonly string[] } = {}) =>
+      raw(["cat-file", "--batch"], { input: bytes("HEAD\n"), objectAccess: "local-only", batchReader: scope, ...options });
+    try {
+      const first = await read();
+      vi.stubEnv("ARC_TEST_BETWEEN_READS", "changed");
+      expect(text((await read()).stdout)).toBe(text(first.stdout));
+      expect(started).toBe(1);
+      // a read that leaves a variable out builds its own environment, which now holds the change
+      await read({ removeEnvironment: ["PAGER"] });
+      expect(started).toBe(2);
+    } finally { await scope.close(); }
   });
   it("applies output limits to each request and reopens safely after overflow", async () => {
     const f = await createRefReadFixture();

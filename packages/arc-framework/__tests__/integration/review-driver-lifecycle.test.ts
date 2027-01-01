@@ -78,7 +78,7 @@ describe("lifecycle review driver", () => {
     expect(workflow).toContain("arc integrate checkpoint {name}");
     expect(workflow).toContain("arc integrate merge {name} --checkpoint {payload.checkpointHandle}");
     expect(workflow).toContain("Approve (or redirect)?");
-    expect(workflow).toMatch(softWrappedProse("not an instruction to invoke merge this turn while those checks are pending"));
+    expect(workflow).toMatch(softWrappedProse("On a singleton, invoke the merge after approval"));
     expect(await sharedReviewSection(preparation, "Local operation")).toMatch(/runtime-owned bindings/i);
     expect(workflow).toContain("no-action record-only");
     expect(workflow).not.toContain("`Coverage`");

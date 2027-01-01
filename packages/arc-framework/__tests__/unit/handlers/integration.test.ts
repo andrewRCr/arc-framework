@@ -1,7 +1,9 @@
 /** Integration procedure CLI adapter behavior. */
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { assertSchemaAccepts } from "../../helpers/schema-assertion.js";
+import { runWithResultOutput } from "../../../src/lib/result-output-scope.js";
+import { approvedUnit, checkpointHandle } from "../../helpers/approved-merge.js";
 import { SlugSchema } from "../../../src/lib/kernel/schema/slug.js";
 import {
   checkpointRemedy,
@@ -161,6 +163,21 @@ describe("integration merge handler", () => {
       state: "merged",
       payload: { approvedHead: oid("a"), pullRequest: 42, providerMergeId: oid("d"), landingLink: { state: "not-applicable" } },
     });
+  });
+
+  it("prints the merged check note once in the reading and under payload in JSON", async () => {
+    const landed = await approvedUnit().merge();
+    if (landed.state !== "merged") throw new Error("Expected a merged unit");
+    const note = "No check has reported for this head.";
+    const write = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+    onTestFinished(() => { write.mockRestore(); });
+    const merge = async () => ({ ...landed, payload: { ...landed.payload, note } });
+    const run = (format: "reading" | "json") => runWithResultOutput(format, () =>
+      handleIntegrationMerge("example", { checkpoint: checkpointHandle }, undefined, { merge }));
+    await run("reading");
+    expect(String(write.mock.calls[0]?.[0]).split("\n").filter(line => line.startsWith("Note:"))).toEqual([`Note: ${note}`]);
+    await run("json");
+    expect(JSON.parse(String(write.mock.calls[1]?.[0]))).toMatchObject({ payload: { note } });
   });
 
   it("emits a schema-valid typed refusal for invalid input", async () => {

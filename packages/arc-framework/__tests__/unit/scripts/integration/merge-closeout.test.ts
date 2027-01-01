@@ -12,6 +12,7 @@ import { IntegrationCheckpointCompositionRecordSchema, type IntegrationCheckpoin
 import { mergeIntegration, type IntegrationMergeDependencies } from "../../../../src/scripts/integration/merge.js";
 import { composeCanonicalSettlementPlan } from "../../../../src/scripts/integration/settlement-plan.js";
 import { MergeLockTransitionRequestSchema } from "../../../../src/scripts/review-gate/merge-lock.js";
+import { allowingHost } from "../../../helpers/integration-checkpoint.js";
 
 const oid = (character: string): string => character.repeat(40);
 const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
@@ -44,6 +45,7 @@ function landing(overrides: Partial<IntegrationMergeDependencies> = {}) {
       vehicle: { kind: "work-unit", slug: "example", archiveCadence: "manual" } }),
     observeChecks: async () => ({ schemaVersion: 1, mode: "review-checks-observe", repository: "owner/repo", pullRequest: 42,
       headSha: oid("c"), state: "not-required", nextAction: "complete", checks: [] }),
+    hostMerge: allowingHost,
     resolveMergeMethod: async (_repository, stackPosition) => ({ schemaVersion: 1, mode: "review-merge-method-resolve",
       repository: "owner/repo", stackPosition, state: "validated", nextAction: "use-method", method: "merge",
       allowedMethods: ["merge"], policyFingerprint: digest("d") }),

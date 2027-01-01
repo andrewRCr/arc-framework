@@ -15,6 +15,8 @@ import { ReviewDecisionSchema } from "../../../../src/lib/store/kinds/review/dec
 import { SingletonPublicationBoundarySchema } from "../../../../src/lib/store/kinds/review/integration-boundary/singleton.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { evaluateReviewReadiness, ReviewReadinessRequestSchema, type ReviewReadinessFs } from "../../../../src/scripts/review-gate/readiness.js";
+import { createIntegrationMergeDependencies } from "../../../../src/scripts/integration/merge-composition.js";
+import { again, approvedUnit, noNewApproval, target as mergeTarget } from "../../../helpers/approved-merge.js";
 import { createIntegrationCheckpointDependencies } from "../../../../src/scripts/integration/checkpoint-composition.js";
 import { ReviewLaunchBasisSchema } from "../../../../src/scripts/review-gate/core/review-launch-basis.js";
 import { bindReviewFixRound } from "../../../../src/scripts/review-gate/core/review-fix-round.js";
@@ -137,7 +139,7 @@ async function fixture(options: { boundary?: "singleton" | "delivery" | "none"; 
     lifecycleSuccess(await h.store.write({ ...recordPut(current, { content: `${current.content}\n## Completion Notes\n\nComposed.\n` }),
       provenance: { verb: "save", lifecycleAction: "edit" } }));
   };
-  return { ...h, cwd, owner, primary, launch, stop, writeBoundary, read, readTwice, compose };
+  return { ...h, cwd, owner, primary, lifecycleStorage, launch, stop, writeBoundary, read, readTwice, compose };
 }
 
 function owed(message: string | RegExp) {
@@ -301,6 +303,24 @@ it.each([
 ] as const)("refuses with its remedy where the %s cannot be read, and owes nothing once they read again", async (label, kind) => {
   const h = await fixture();
   await h.launch([asPlanned]);
+  const { exec } = scriptGitExec([
+    { match: ["rev-parse", "--abbrev-ref", "HEAD"], responses: [{ stdout: mergeTarget.headRef, stderr: "" }] },
+    { match: ["rev-parse", "HEAD"], responses: [{ stdout: mergeTarget.headSha, stderr: "" }] },
+  ]);
+  const { dependencies, host, merge } = approvedUnit();
+  const checkpoint = dependencies.readCheckpoint;
+  dependencies.readCheckpoint = async (...args) => {
+    const saved = await checkpoint(...args);
+    return saved === null ? null : { ...saved, lifecycleVersion: h.primary.version };
+  };
+  dependencies.readStatus = createIntegrationMergeDependencies({ cwd: h.cwd, exec, workUnit: "example", store: h.store,
+    workItem: h.owner, lifecycleStorage: h.lifecycleStorage,
+    changeRequestPort: { resolveRepository: async () => mergeTarget.repository,
+      readHeadRef: async () => ({ local: null, remote: mergeTarget.headSha }), searchByHeadSha: async () => [],
+      isAncestor: async () => false,
+      listByHead: async () => [{ number: mergeTarget.pullRequest, url: "https://example.test/owner/repo/pull/42",
+        state: "OPEN", baseRefName: mergeTarget.baseRef, headRefName: mergeTarget.headRef, headRefOid: mergeTarget.headSha }] } }).readStatus;
+  await expect(dependencies.readStatus("example")).resolves.toMatchObject({ lifecycleComplete: true, lifecycleVersion: h.primary.version });
   const { list, read } = h.store;
   const remedy = { text: "Fetch the review records, then retry." };
   if (kind === "review/integration-boundary") h.store.read = async input => input.reference.kind !== kind ? read.call(h.store, input)
@@ -312,9 +332,13 @@ it.each([
   const refused = expect.objectContaining({ code: kind === "review/integration-boundary" ? "unreadable-artifact" : "malformed-artifact",
     path: `${kind}:example`, message: expect.stringMatching(new RegExp(`^${message} .+ ${remedy.text}$`, "u")) });
   expect(await h.readTwice()).toEqual({ review: [refused], checkpoint: [refused] });
+  await expect(merge()).resolves.toMatchObject({ state: "blocked", nextAction: "retry", reason: "operation-failed",
+    detail: expect.stringContaining(message), remedy: { argv: again }, approvalAskedAgain: noNewApproval });
+  expect(host).toMatchObject({ locked: true, lifts: 0, merges: 0 });
   h.store.list = list;
   h.store.read = read;
   expect(await h.readTwice()).toEqual({ review: [], checkpoint: [] });
+  await expect(merge()).resolves.toMatchObject({ state: "merged", approvalAskedAgain: noNewApproval });
 });
 
 it.each([

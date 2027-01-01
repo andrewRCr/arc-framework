@@ -14,14 +14,15 @@ export interface GitBatchReadInvocation {
 /** An operation owns its readers; no child or repository state is shared with later operations. */
 export class GitBatchReadScope {
   private readonly readers = new Map<string, NativeBatchReader>();
+  private readonly environmentKeys = new WeakMap<NodeJS.ProcessEnv, string>();
   private queue: Promise<unknown> = Promise.resolve();
   private closed = false;
 
-  /** Reuse only an exactly matching repository, environment, arguments, and output bound. */
+  /** Reuse only an exactly matching repository, environment, arguments, and output bound. Never change a passed `env`. */
   run(input: GitBatchReadInvocation): Promise<RawGitResult> {
     if (this.closed) return Promise.reject(new Error("The Git batch read scope is closed"));
     const pending = this.queue.then(async () => {
-      const key = JSON.stringify([input.cwd, input.args, Object.entries(input.env).sort(([a], [b]) => a.localeCompare(b)), input.maxBuffer]);
+      const key = JSON.stringify([input.cwd, input.args, this.environmentKey(input.env), input.maxBuffer]);
       let reader = this.readers.get(key);
       if (!reader) { reader = new NativeBatchReader(input); this.readers.set(key, reader); }
       try { return await reader.read(input); }
@@ -33,6 +34,14 @@ export class GitBatchReadScope {
     });
     this.queue = pending.catch(() => undefined);
     return pending;
+  }
+
+  // callers pass one environment object for read after read, so its contents are sorted once
+  private environmentKey(env: NodeJS.ProcessEnv): string {
+    const key = this.environmentKeys.get(env)
+      ?? JSON.stringify(Object.entries(env).sort(([a], [b]) => a.localeCompare(b)));
+    this.environmentKeys.set(env, key);
+    return key;
   }
 
   /** Drain queued exchanges and release readers while allowing later exchanges to reopen them. */

@@ -43,6 +43,7 @@ import { resolveAcceptableDeliveryBaseRefs } from
 import { readGhRequiredStatusPolicy } from "../review-gate/hosts/github/checks-await.js";
 import { GhMergeLockPort } from "../review-gate/hosts/github/merge-lock.js";
 import { createGhMergeMethodPolicyPort } from "../review-gate/hosts/github/merge-method.js";
+import { createGhHostHoldPorts } from "../review-gate/hosts/github/host-hold-ports.js";
 import { createGitTreeReadFs } from "../review-gate/hosts/local/git-tree-fs.js";
 import { readAncestry } from "../../lib/work-unit/git-decomposition-object-readers.js";
 import { RepositoryDeliveryMemberLookup } from "../review-gate/hosts/local/delivery-member-lookup.js";
@@ -328,7 +329,8 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
             return;
           }
         }
-        throw new Error("The selected work-item generation differs from the checkpoint. Recompose its checkpoint, then retry.");
+        throw new IntegrationBindingChangedError("identity",
+          "The selected work-item generation differs from the checkpoint. Recompose its checkpoint, then retry.");
       },
       writeLandingCommit: async (workUnit, sha, checkpoint) => writeWorkUnitLandingCommit({ store: input.store,
         projectId: input.projectId, workUnit, owner: await nativeCheckpointOwner(checkpoint, input.projectId), sha }),
@@ -367,7 +369,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         handle,
       );
     },
-    executeSettlement: async ({ settlementPlan }) => {
+    executeSettlement: async ({ settlementPlan, mergeMethod }) => {
       if (settlementPlan.actions.some(carriesRetiredReviewWork)) throw new FrontlineReviewWorkError("unit");
       return executeSettlementPlan(settlementPlan, {
         settleHosted: (request) => settleHostedFinding(request, { port: hostedPort }),
@@ -375,7 +377,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
           fixTarget === null ? request : { ...request, settledFixTarget: fixTarget },
           respond(),
         ),
-      });
+      }, { outsideDelivery: mergeMethod.stackPosition === "non-delivery" });
     },
     readStatus: async (workUnit) => {
       const [target, cadence, actualHead] = await Promise.all([
@@ -390,7 +392,8 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
       if (input.store.capabilities.stateOffBranch) {
         const observed = await readStoredLifecycleSummary({ cwd: input.cwd, store: input.reads?.live ?? input.store, workUnit, owner: input.workItem,
           projectId: input.projectId, archiveCadence: cadence, storageVersion: snapshot.version });
-        return { actualHead, lifecycleComplete: observed.summary.complete, lifecycleVersion: observed.recordVersion, target };
+        return { actualHead, lifecycleComplete: observed.summary.complete, lifecycleVersion: observed.recordVersion,
+          landingEvidenceUnread: observed.landingEvidenceUnread, target };
       }
       const lifecycle = await readLifecycleSummary(
         input.cwd,
@@ -420,7 +423,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
         changeRequestPort,
       );
       if (resolved.state !== "merged-at-head"
-        || resolved.targetRef.repository !== target.repository
+        || resolved.targetRef.repository.toLowerCase() !== target.repository.toLowerCase()
         || resolved.candidate.number !== target.pullRequest
         // the resolver also accepts the branch below a stacked change request, and merging there lands nothing on the base
         || resolved.candidate.baseRefName !== (await settings()).settings["branch.base"]) return { merged: false, providerMergeId: null };
@@ -435,7 +438,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
     refreshTarget: async (target) => {
       const current = await liveTarget(target);
       if (
-        current.repository !== target.repository
+        current.repository.toLowerCase() !== target.repository.toLowerCase()
         || current.pullRequest !== target.pullRequest
         || current.baseRef !== target.baseRef
         || current.headRef !== target.headRef
@@ -453,11 +456,21 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
       target: { repository: target.repository, pullRequest: target.pullRequest, headSha: target.headSha },
       runner, readSettings: async () => (await settings()).settings, delivery,
     }),
-    resolveMergeMethod: async (repository, stackPosition) => resolveMergeMethod(
+    hostMerge: {
+      openPorts: publishedHead => createGhHostHoldPorts(runner, publishedHead),
+      // only an exact draft lock lets a draft through, so a value that cannot be read stops one
+      readMergeLock: async () => (await settings()).settings["merge.lock"] === "draft" ? "draft" : "none",
+      readHeadContainsBase: async (base, head) => {
+        const ancestry = await readAncestry(rootExec, base, head);
+        return ancestry === "unresolvable" ? null : ancestry === "ancestor";
+      },
+    },
+    resolveMergeMethod: async (repository, stackPosition, baseRef) => resolveMergeMethod(
       MergeMethodSchema.parse((await settings()).settings["merge.strategy"]),
       createGhMergeMethodPolicyPort(runner),
       repository,
       stackPosition,
+      baseRef,
     ),
     readConfiguredBase: async () => (await readConfigSettings(input.cwd)).settings["branch.base"],
     readFinalPlan: async (target, admissionOverride) => {

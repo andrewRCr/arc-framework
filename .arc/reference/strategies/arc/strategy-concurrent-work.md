@@ -262,7 +262,8 @@ the protected base and applies the shared integration policy:
   dependency, or a change the other builds on — say so rather than racing. A **"merge after #X"** note or label on
   the PR records the constraint where reviewers and merge tooling can see it.
 - **Merge queues are host-side options.** A team may enable a host queue for ordering and test-merge behavior. ARC
-  builds no queue mechanism and adds no review pass merely because a request reaches the queue head.
+  builds no queue mechanism and adds no review pass merely because a request reaches the queue head. Outside a stacked
+  delivery it stops at a target branch that requires a queue, and a person adds the pull request to it.
 
 **Errand branches use the same content rule.** Use the branch named by the Errand's record. A new ordinary Errand under
 full protection uses `<type>/<slug>-<suffix>`, with `chore` as the default type and a suffix from its stored identity.

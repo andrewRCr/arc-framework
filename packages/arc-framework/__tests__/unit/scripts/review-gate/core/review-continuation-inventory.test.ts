@@ -131,7 +131,7 @@ const OWNER_PAUSES: Record<string, () => ReviewContinuation> = {
  * cancelled held pass keeps the review a fresh approval allows there instead, beside its one retry
  */
 const KEEPS_RETURN = [
-  "review-resolve-envelope closure-open / finish-review",
+  "review-resolve-envelope closure-open / finish-review", "review-resolve-envelope merge-not-ready / await",
   "review-respond-envelope singleton-advanced / continue-review", "review-respond-envelope singleton-current / continue-review",
   "review-respond-envelope errand-advanced / continue-review", "review-respond-envelope errand-current / continue-review",
   "arc review pre-publication closure-open / finish-review", "review-local-cancel-envelope cancelled / rerun-review",

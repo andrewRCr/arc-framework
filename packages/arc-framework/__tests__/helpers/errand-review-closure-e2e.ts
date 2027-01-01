@@ -121,18 +121,25 @@ export async function approval(f: Fixture, headSha = f.head) {
 export const merge = (f: Fixture, approved: Approved, refuse = false) => f.cli(mergeArgv, approved,
   refuse ? { ARC_TEST_HOST_REFUSAL: "1" } : undefined);
 
+/** ask for one act at a head, check the result against what it should state, and return it */
+export async function checkAct(f: Fixture, errandAct: "push" | "merge", headSha: string,
+  expected: object | ((recheck: object) => object), env?: NodeJS.ProcessEnv) {
+  const input = { schemaVersion: 1, errandAct, lane: "standard", frontlineActive: false, standardReview, completedPasses: 0,
+    attempts: [], target: { repository, pullRequest, headSha } };
+  const result = readResult(await f.cli([...resolveArgv, "--json"], input, env), 0);
+  expect.soft(result, JSON.stringify(result)).toMatchObject({ errandAct,
+    ...(typeof expected === "function" ? expected({ argv: ["arc", ...resolveArgv], stdin: input }) : expected) });
+  return result;
+}
+
 export async function checkAsks(f: Fixture, headSha: string, closure: object, blocked: boolean | "held", env?: NodeJS.ProcessEnv) {
-  for (const errandAct of ["push", "merge"]) {
-    const input = { schemaVersion: 1, errandAct, lane: "standard", frontlineActive: false, standardReview, completedPasses: 0,
-      attempts: [], target: { repository, pullRequest, headSha } };
-    const recheck = { argv: ["arc", ...resolveArgv], stdin: input };
-    const result = readResult(await f.cli([...resolveArgv, "--json"], input, env), 0);
-    expect.soft(result, JSON.stringify(result)).toMatchObject(blocked !== false
-      ? { state: "closure-open", nextAction: "finish-review", errandAct, closure,
+  for (const errandAct of ["push", "merge"] as const) {
+    await checkAct(f, errandAct, headSha, recheck => blocked !== false
+      ? { state: "closure-open", nextAction: "finish-review", closure,
         // a held pass names the whole read that runs it, and keeps the recheck to return through
         ...(blocked === "held" ? { continuation: { argv: ["arc", "review", "local", "prepare", "-"],
           stdin: { coverageAdmission: { requestedCoverage: "complete" } } }, retry: recheck } : { continuation: recheck }) }
-      : { state: "act-ready", nextAction: errandAct === "push" ? "push" : "request-approval", errandAct, closure });
+      : { state: "act-ready", nextAction: errandAct === "push" ? "push" : "request-approval", closure }, env);
   }
 }
 

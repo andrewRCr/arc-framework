@@ -226,8 +226,8 @@ function nameAfterResolve(request: Request, result: Result): ReviewContinuation 
       : prepareRead(`The local read by ${result.payload.sourceId} is next.`, request);
     case "closure-open": return resolveAgain(result.closure.blockers[0]?.remedy ?? "The review at this head is not closed.",
       "After addressing the obligation, resolve again", request);
-    // the handler names the change request's opening and the act closure names the act; the rest end or stay kept
-    case "awaiting-change-request": case "act-ready": case "unavailable": case "blocked": case "owner-accepted": case "findings":
+    // the handler names the change request's opening and the act closure names what its act does next; the rest end or stay kept
+    case "awaiting-change-request": case "act-ready": case "merge-not-ready": case "unavailable": case "blocked": case "owner-accepted": case "findings":
     case "no-op": case "invalid-override": case "pass-complete": return undefined;
   }
 }

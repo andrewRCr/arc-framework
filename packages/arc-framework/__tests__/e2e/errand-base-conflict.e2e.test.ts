@@ -333,3 +333,15 @@ it("offers an accepted stop when the retained Errand cannot enter hosted admissi
   });
   expect(await fixture.dispatches()).toBe("");
 }, testTimeout);
+
+it.each([
+  { when: "before an approval", fact: { beforeApproval: true }, value: 0, changed: [] },
+  { when: "after one", fact: {}, value: 1, changed: ["head"] },
+])("counts an approval asked again for a published hand resolution $when: $value", async ({ fact, value, changed }) => {
+  const fixture = await conflictFixture();
+  const { mergeRequest: request, expectedBase, errandMerge } = fixture;
+  const { result } = await pushConflictForHostedReview({ ...fixture,
+    start: () => errandMerge({ kind: "reconcile-base", request, expectedBase, manual: true, ...fact }) });
+  expect(readResult(result, 0)).toMatchObject({ state: "merged", nextAction: "continue-review",
+    approvalAskedAgain: { producer: "arc errand merge", status: "observed", value, changed } });
+}, testTimeout);
