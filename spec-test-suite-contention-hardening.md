@@ -310,8 +310,11 @@ rules' tests.
   their modifiers, and the hooks in 1.5), and a `timeout` property in their options object; any `timeout` or `timeoutMs`
   property or parameter default anywhere under `__tests__/`; and the argument of `AbortSignal.timeout`.
 - **What it accepts:** a call to the class function, or a name.
-- **What it rejects:** a numeric literal, arithmetic on one, a name that resolves within the same file to either, and a
-  `vi.waitFor`, `vi.waitUntil` or `expect.poll` call given no timeout, which would wait Vitest's unscaled 1 s (A10).
+- **What it rejects:** a numeric literal, arithmetic on one, a name declared in the same file as either or assigned
+  either there before it is read, and a `vi.waitFor`, `vi.waitUntil` or `expect.poll` call given no timeout, which
+  would wait Vitest's unscaled 1 s (A10): one with no options, options given as `undefined`, or options in an object
+  literal, or in a local constant bound to one and used only as the poll's options, that set no timeout and hold no
+  spread (A21).
 - **The exception:** a limit a test checks passes through the unscaled constructor (§ 2) and carries the rule's disable
   comment with its reason (ESLint's `--` description); the rule rejects the constructor anywhere else.
 - **Helpers, through the type check.** Tests are linted without type information (`tseslint.configs.disableTypeChecked`
@@ -319,8 +322,12 @@ rules' tests.
   Instead, every helper's limit parameter is typed `TimeLimit`, and the test type check rejects a bare number passed to
   a helper, a positional one such as `startRefWriter`'s third argument included.
 - **The loss:** a bare number exported from one test module and used as a limit in another, and a new inline watchdog
-  timer, which the rule cannot tell from an ordinary delay, pass both checks. The conversion (§ 3) removes every such
-  site there is, so only a new one could slip through, for review to catch.
+  timer, which the rule cannot tell from an ordinary delay, pass both checks. Lint also passes a name assigned a number
+  after a read that runs later, such as a case body's, which the type check rejects only where the name is typed
+  `TimeLimit`, as one a class call initializes is, and a poll whose options lint cannot see whole, such as options
+  built by a call, holding a spread or kept in a constant the test also uses otherwise, whether or not they set a
+  timeout (A21). The conversion (§ 3) removes every such site there is, so only a new one could slip through, for
+  review to catch.
 
 ### 5. The nightly's Linux leg and task locations
 
@@ -851,6 +858,9 @@ deriving each case's first class and in requiring evidence to move it.
   passing whether or not Git met the lock.
 - A bare number exported from one test module and used as a limit in another, and a new inline watchdog timer, pass
   lint and the type check.
+- A name assigned a number after a read that runs later passes lint, and the type check too unless it is typed
+  `TimeLimit`; a poll whose options lint cannot see whole passes lint with no timeout and waits Vitest's unscaled 1 s
+  (A21).
 - A case that times out only in runs without the shard record is not flagged until it recurs.
 - The planning script for the lifted run is not reviewed code on `main`.
 - The success run proves only the cases that ran. A case hidden behind a listed file or suite failure on every counted
@@ -1012,3 +1022,5 @@ the Linux leg's shard count.
   _Supersedes:_ none. _Trigger:_ 8.1 terminal. _Work:_ 5.R9. _Revalidated:_ verify-design-unit.
 - **A20** — 2026-12-31 — task: a rerun's near-limit list reads each shard's newest report up to its own attempt.
   _Supersedes:_ none. _Trigger:_ 8.1 terminal. _Work:_ 6.R2. _Revalidated:_ verify-design-unit.
+- **A21** — 2027-01-01 — design: lint's stated reach leaves out a name written after a later read and unseen poll
+  options. _Supersedes:_ § 4 ¶4. _Trigger:_ FC2-2/3 review. _Work:_ none. _Revalidated:_ pending → 8.1.
