@@ -1015,10 +1015,10 @@ By the project's rule, a change must not add work that grows with a project's hi
 - **The count test.** `store-cli-counts.e2e.test.ts` holds these commands to exact numbers of reads. If a row must move,
   the build brings both counts and the reason to the maintainer first.
 
-**Two exceptions to that rule are accepted.** The first: each document is one more stored record. Whatever the store does for every
-record, refresh, write, sync or publish it does for these two as well, and some of that grows with a project's history,
-as it does for the project inbox. That sentence decides what counts, and this design adds no such reading of its own.
-Three cases are worth naming, and they are not a full list:
+**Two exceptions to that rule are accepted.** The first: each document is one more stored record. Whatever the store
+does for every record, refresh, write, sync or publish it does for these two as well, and some of that grows with a
+project's history, as it does for the project inbox. That sentence decides what counts, and this design adds no such
+reading of its own. Three cases are worth naming, and they are not a full list:
 
 - **A write to a document,** by a person or by ARC, lists every stored ref, and finished units leave refs behind
   (`readRefTips`). In this repository 665 refs, 449 of them from finished units, took 4 to 5 ms. Editing any other
