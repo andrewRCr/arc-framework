@@ -296,7 +296,7 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
         - a change that touches only `.arc/` files is still compared
         - `arc errand check` gives the same output as before on the same work, and makes no fetch
 
-### `[ ]` **3.3 Show that a required check ran and succeeded — D8**
+### `[x]` **3.3 Show that a required check ran and succeeded — D8**
 
 - _Goal:_ ARC can tell a required check that ran and succeeded from one the host only counts as passed.
 
