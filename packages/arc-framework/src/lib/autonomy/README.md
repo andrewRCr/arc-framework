@@ -9,4 +9,10 @@ owed, each reversal with what was done about it, the grants that have ended, and
 no time and no order of entries, so two clones that hold the same entries read the same. Where the log holds an entry
 this build does not know, its result says that nothing is released.
 
+`level-rule.ts` says of each kind of stop and each act whether the level in force releases it, what holds it where it
+doesn't, or that no level ever releases it. It takes the level, the project's ceiling and the commit and push settings,
+each already read, and reads nothing itself. While `arc release commit` or `arc release push` is not always on, a setting
+nobody chose holds that act too, and one value for each command says which applies. It also gives the words for a level
+that every surface shows.
+
 The stored records and their codecs are in `src/lib/store/kinds/autonomy/` and `src/lib/store/kinds/autonomy-log/`.
