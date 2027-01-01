@@ -1,8 +1,8 @@
 # Metadata: errand-merge-release
 
-| **State**  | **Owner** | **Branch** | **Class** | **Priority** |
-| ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Heavy`   | `P1`         |
+| **State** | **Owner** | **Branch**                  | **Class** | **Priority** |
+| --------- | --------- | --------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `feat/errand-merge-release` | `Heavy`   | `P1`         |
 
 - **Cohort:** `approval-flow-refinement`
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-errand-merge-release.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** activate-design-unit Step 4 — Publish the work branch
 
 - **State at Handoff:** `4502abc188dd6616715649533956943ff428a513`
 - **Commit at Handoff:** `a0045fc2d282f916710db52d8474132cb4511ca5`
