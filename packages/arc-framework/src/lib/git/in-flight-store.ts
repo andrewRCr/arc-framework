@@ -31,6 +31,8 @@ export interface DeriveStoreInFlightOptions {
   projectId?: () => Promise<string>; remote?: string; cwd?: string;
   roster?: readonly DerivedCheckoutRow[];
   findHoldingCheckout?: LocusPorts["findHoldingCheckout"];
+  /** the claim of the Errand that asks, which is left out while its branch still counts as named */
+  askingClaim?: string;
 }
 /** Derive membership without fetching and retain incomplete evidence as warnings.
  * @param options - Operational store, local Git boundary and identity filter.
@@ -105,6 +107,10 @@ class InFlightProjection {
     for (const [saved, record] of acquisition.decodedByRecord) this.addTransient(saved, record, errandsOnly);
   }
   private addTransient(saved: StoreRecord, record: TransientIdentityRecord, errandsOnly: boolean): void {
+    if (record.claimId === this.options.askingClaim) {
+      if (record.branch !== null) this.linked.add(workBranchName(record.branch));
+      return;
+    }
     const slug = record.slug;
     const branch = errandsOnly ? this.branchFor(saved, record.branch) : record.branch ?? undefined;
     const kind = record.kind === "groom" ? "groom" : record.purpose === "housekeep-routing" ? "housekeep" : "errand";
@@ -215,7 +221,8 @@ async function workUnitLocation(context: InFlightProjection, request: ReturnType
     return { marks: ["degraded", "indeterminate"] };
   }
 }
-function unknownCheckoutEvidence(roster: readonly DerivedCheckoutRow[] | undefined): string | null {
+/** say which checkouts could hold work that no record can be matched to, or null where every checkout is accounted for */
+export function unknownCheckoutEvidence(roster: readonly DerivedCheckoutRow[] | undefined): string | null {
   if (roster === undefined) return "the checkout roster was not available.";
   const unknown = roster.filter(row => row.kind === "unresolved-checkout" && row.subject === null && row.checkout.folderPresent
     && row.diagnostics.some(diagnostic => diagnostic.source !== "primary-safety" && diagnostic.code !== "primary-safety-unproven"));

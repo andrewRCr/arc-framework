@@ -53,6 +53,8 @@ export interface GitExecOptions {
   commitParents?: "recorded";
   /** make Git's own look for changes list untracked files, past a person's status.showUntrackedFiles */
   untrackedFiles?: "shown";
+  /** make a status or diff count every changed submodule, past what the person's or the repository's settings ignore */
+  submodules?: "shown";
   /** Invocation-owned stdin, independent of the ambient-stdin interaction policy. */
   input?: string;
   /** pass an already quoted Windows command line verbatim to the child process */
