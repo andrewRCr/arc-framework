@@ -167,21 +167,11 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
 - _Goal:_ One rule says of each kind of stop and each act that it is released, or held and by which setting, or never a
   level's to release.
 
-- _Note:_ The interim of D3.6 has two halves, commits and pushes, and each is one function that the boundary and the
-  acting commands share. If `arc release commit` or `arc release push` is already always on when this is built, that
-  half is D1.5's rule from the start.
-
-    - The rule covers `task` and `merge-ready`. It has no rows for the levels this design does not build.
-    - For a commit or a push it reads the setting alone, and neither `arc.releaseOptedIn` nor an answer to another ask
-      (D3.6). The opt-in picks the command that a released one runs (`resolveReleaseRouting`).
-    - Every surface that names a level takes its words from here, with the next stop and what is held.
-    - Build `test-first` (one behavior at a time):
-        - a table over the four kinds of stop, both levels and each setting's states
-        - commits and pushes for absent, chosen and unreadable values, released or held alike with `arc.releaseOptedIn`
-          and without it
-        - the push half follows `arc.pushInterlock` alone, whatever the commit setting is
-        - with only the commit command always on, commits follow the full rule and pushes the interim
-        - a merge, a gate stop and a break-out are released at no level
+- _Outcome:_ `decideAutonomyRelease` (`lib/autonomy/level-rule.ts`) is pure, and its callers read the level, the ceiling
+  and the two settings first. Neither release command is always on yet, so both halves of D3.6's interim apply: a setting
+  nobody chose holds commits, pushes and publication. `RELEASE_COMMANDS_ALWAYS_ON` holds one value for each command, and
+  the change that makes one always on sets it. `describeAutonomyLevel` gives the words every surface shows. At `task` the
+  next stop reads "the end of this step", since an Errand has no tasks.
 
 ### `[ ]` **2.2 Raise a grant only on an answer to its exact text — D1.4, D2.6, D2.8**
 
@@ -369,6 +359,7 @@ rests on a session's word.
   to 3.4 and 4.2 call it, and the commit command does once it is always on.
 
     - Build `test-first` (one behavior at a time):
+        - an act the grant does not list is refused, whatever its level releases, since Task 2.1's rule reads no `acts`
         - no grant and no generation goes ahead on the person's own approval, and writes no entry unless a merge goes
           by a merge word
         - a standing grant and no generation refuses, and so does any generation but the one in force
