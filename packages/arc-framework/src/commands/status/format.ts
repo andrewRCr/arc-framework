@@ -59,6 +59,7 @@ export function buildStatusSummary(result: StatusResult): string {
     renderSlot("Config", result.config, buildConfigStatusSummary),
     renderSlot("Active", result.active, buildActiveStatusSummary),
   ];
+  if (result.autonomy !== undefined) sections.push(renderSlot("Autonomy", result.autonomy, ({ text }) => text));
   if (!result.projection.ok || result.projection.value.kind !== "disabled")
     sections.push(renderSlot("Projection", result.projection, buildProjectionStatusSummary));
   return sections.join(`\n${SECTION_SEPARATOR}\n`);

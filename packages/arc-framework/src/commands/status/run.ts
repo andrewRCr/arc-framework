@@ -96,12 +96,15 @@ export async function runStatus(options: RunStatusOptions): Promise<StatusResult
   const configTask = safeProbe("config", () => probes.config());
   const activeTask = safeProbe("active", () => probes.active());
   const projectionTask = safeProbe("projection", () => probes.projection());
+  const autonomyTask = safeProbe("autonomy", async () => await probes.autonomy?.() ?? null);
 
-  const [config, active, projection] = await Promise.all([
+  const [config, active, projection, autonomy] = await Promise.all([
     configTask,
     activeTask,
     projectionTask,
+    autonomyTask,
   ]);
+  const run = toProbe(autonomy);
 
   return {
     mode: "full",
@@ -109,6 +112,7 @@ export async function runStatus(options: RunStatusOptions): Promise<StatusResult
     config: toProbe(config),
     active: toProbe(active),
     projection: toProbe(projection),
+    ...(!run.ok ? { autonomy: run } : run.value === null ? {} : { autonomy: { ok: true, value: run.value } }),
   };
 }
 

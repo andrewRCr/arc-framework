@@ -1,4 +1,6 @@
 /** Resume selected transient activities without allocating or rediscovering their checkout. */
+import { readRunSummary } from "../../lib/autonomy/read-run-summary.js";
+import { REQUIRED_RUN_READ } from "../../lib/autonomy/run-summary.js";
 import type { DerivedCheckoutSubject } from "../../lib/locus/role-derivation.js";
 import { transientWorkflow } from "../../lib/recover/locus-context.js";
 import type { AgendaCompileInput } from "./compile-input.js";
@@ -22,11 +24,20 @@ export async function compileTransientResume(input: AgendaCompileInput): Promise
   const orientation = { shape: "subject" as const, subject };
   const prefix = compileSyncPrefix(input);
   if (prefix.at(-1)?.type === "exec") return createSessionInitAgenda(input, orientation, carryAgendaAnswers(input, prefix));
+  const run = await compileRun(input);
   return createSessionInitAgenda(input, orientation, carryAgendaAnswers(input, [
     ...prefix, ...await compileUniversalReads(input),
     ...orderOrientationSurfaces(compileCheckoutSessionOrientation(input)),
-    compileTransientFragment(selected, row.markerGeneration),
-  ]));
+    ...run.steps, compileTransientFragment(selected, row.markerGeneration),
+  ]), run.autonomy);
+}
+
+/** show the run last before the workflow, so that the level and what is owed are known before the first act */
+async function compileRun({ entry: { store, cwd, io, identity } }: AgendaCompileInput): Promise<{ steps: AgendaStep[]; autonomy?: SessionInitAgenda["autonomy"] }> {
+  const summary = store === undefined ? null : await readRunSummary({ store, checkoutRoot: cwd, exec: io.exec, identity });
+  if (summary === null) return { steps: [] };
+  const { text, ...autonomy } = summary;
+  return { steps: [{ type: "render", surface: "autonomy", text: `${text}\n${REQUIRED_RUN_READ}` }], autonomy };
 }
 
 /** Preserve transient entry arguments, including an unavailable marker generation. */

@@ -86,6 +86,15 @@ whole ask of a break-out from its entry in the log, so any session can put it ag
 `log-entries.ts` lists the log with what this build can't read in its place, and `show-text.ts` puts it all into words.
 A new term in `terms.ts` does not compile until it has words there too.
 
+`run-summary.ts` puts a run in short: the level with what is held, the grant's state where it can't be used, and what
+is owed, as text and as the same facts in data. It is pure. Session start, recovery and `arc status` all print what it
+gives, and it gives nothing where no grant stands and nothing is owed. The first two add `REQUIRED_RUN_READ` below it. A
+recovery page that would grow past one preview takes `briefRun` in its place.
+
+`read-run-summary.ts` reads that for the one open Errand a checkout's own claim names. It finds the Errand among open
+work, since a lookup of the claim would read every finished item too. It never throws: what can't be read is named in
+the summary, which then releases nothing.
+
 `act-check.ts` is the one step an acting command takes. `checkAutonomyAct` reads the grant, the log and the settings,
 writes nothing, and gives an admission or a refusal with the boundary to ask. `enterAutonomyAct` takes only that
 admission and logs the act, where the command makes it or finds it already made. It writes over the two records as they

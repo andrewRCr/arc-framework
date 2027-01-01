@@ -2,12 +2,13 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  compareStoreLatencyCounts, storeLatencyBounds, unmeasuredStoreLatencyCountRows, type StoreLatencyRun,
+  compareStoreLatencyCounts, storeLatencyBounds, unmeasuredStoreLatencyCountRows, type StoreLatencyBounds, type StoreLatencyRun,
 } from "../../src/lib/store/projection/latency-bounds.js";
 import { ErrandNextResultSchema } from "../../src/commands/errand-next.js";
 import { InboxResultSchema, InboxTriageResultSchema, ProjectInboxResultSchema, RouteResultSchema } from "../../src/lib/inbox/index.js";
 import { createDefaultRefStorePorts, createRefStore, recordReferences } from "../../src/lib/store/index.js";
 import type { PreparedRepositoryTemplate } from "../helpers/prepared-repository.js";
+import { grantedErrandCheckout, seedGrantedErrand } from "../helpers/store/granted-errand-checkout.js";
 import { invocations, type Invocation, type TimingFixture } from "../helpers/store/cli-invocations.js";
 import { measuredJson } from "../helpers/store/cli-output-evidence.js";
 import {
@@ -46,6 +47,18 @@ const countCases = invocations.map(invocation => {
   const large = { ...location, size: "large" } as const;
   return { invocation, small, large };
 });
+
+/** what two commands cost in a granted Errand's own checkout, where each shows the run. the rows above are a design unit's checkout, which reads none. */
+const grantedErrandBounds: StoreLatencyBounds = { notKeptKinds: [], rows: {
+  "arc status --json": { "caught-up": {
+    small: { counts: { gitStarts: 17, decodes: 155, metadataParses: 153, contentParses: 155 } },
+    large: { counts: { gitStarts: 17, decodes: 4655, metadataParses: 1653, contentParses: 155 } },
+  } },
+  "arc agenda session-init --json": { "caught-up": {
+    small: { counts: { gitStarts: 109, decodes: 348, metadataParses: 208, contentParses: 208 } },
+    large: { counts: { gitStarts: 109, decodes: 12348, metadataParses: 8008, contentParses: 2008 } },
+  } },
+} };
 
 function templateFor(fixture: TimingFixture, size: Location["size"]): PreparedRepositoryTemplate {
   return size === "small" ? fixture.baseline : fixture.archive;
@@ -165,6 +178,37 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () 
       await removeGitBackedDirs([...copies.values()].flatMap(({ root, snapshot }) => [root, snapshot]));
     }, 2 * FIXTURE_COPY_BUDGET_MS);
     registerCases("caught-up", copies);
+  });
+
+  describe("in a granted Errand's own checkout", () => {
+    const copies = new Map<Location["size"], PreparedCopyRecord>();
+    beforeAll(async () => {
+      if (!fixture) throw new Error("Projection fixtures did not build");
+      for (const size of ["small", "large"] as const) {
+        copies.set(size, await prepareCountCopy(templateFor(fixture, size), root => seedGrantedErrand(root, CLI_RUN_TIMEOUT_MS)));
+      }
+    }, SETTLED_COPIES_TIMEOUT_MS);
+    afterAll(async () => {
+      await removeGitBackedDirs([...copies.values()].flatMap(({ root, snapshot }) => [root, snapshot]));
+    }, 2 * FIXTURE_COPY_BUDGET_MS);
+
+    async function measure(command: string, size: Location["size"]): Promise<StoreLatencyRun> {
+      const copy = copies.get(size);
+      if (copy === undefined) throw new Error("The Errand's copies did not build");
+      await resetPreparedCopy(copy);
+      const run = await runInvocation({ args: command.split(" ").slice(1), case: "caught-up", requireOutput: () => undefined }, grantedErrandCheckout(copy.root));
+      requireProjectionStart(run);
+      // the run is shown in each, so what it costs is in the counts
+      const shown = measuredJson(run, command) as { autonomy?: { state?: string; value?: { state?: string } } };
+      expect(shown.autonomy?.value?.state ?? shown.autonomy?.state, `The run that ${command} shows`).toBe("in-force");
+      return { command, case: "caught-up", size, gitStarts: run.gitStarts.length, events: run.events.filter(event => event.channel !== "object-read") };
+    }
+
+    it.each(Object.keys(grantedErrandBounds.rows))("%s", async command => {
+      const small = await measure(command, "small"), large = await measure(command, "large");
+      expect.soft(compareStoreLatencyCounts(small, grantedErrandBounds, large.gitStarts), `${command} (small)`).toEqual([]);
+      expect.soft(compareStoreLatencyCounts(large, grantedErrandBounds, small.gitStarts), `${command} (large)`).toEqual([]);
+    }, CAUGHT_UP_TEST_TIMEOUT_MS);
   });
 });
 

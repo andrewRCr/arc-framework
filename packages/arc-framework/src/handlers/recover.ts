@@ -26,6 +26,7 @@ import type { GitExec, GitExecInput } from "../lib/git/index.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import { declareCliOptionSite, type CommandInputDeclaration } from "../lib/command-input/declaration.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
+import { readRunSummary } from "../lib/autonomy/read-run-summary.js";
 import { createUserIOContext } from "../lib/io-context.js";
 import { measureLoadSetEntries, summarizeLoadSetSize } from "../lib/load-set/size.js";
 import type { LoadSetEntry } from "../lib/load-set/types.js";
@@ -264,6 +265,8 @@ export async function handleRecoverAudit(opts: RecoverAuditOptions, interaction?
       ...(selected.sync === undefined ? {} : { sync: selected.sync }),
     }),
   });
+  // a run is news to the session and no part of what the audit compares, so it is read once the verdict lets work resume
+  const autonomy = verdict.ready ? await readRunSummary({ store, checkoutRoot: cwd, exec: recoveryGitExec, identity }) : null;
   writeReport({
     mode: "recover-audit",
     seedPath,
@@ -272,6 +275,7 @@ export async function handleRecoverAudit(opts: RecoverAuditOptions, interaction?
     verdict,
     ...(store.capabilities.stateOffBranch ? { stateBasis: { rebuilt: stateBasis.rebuilt, stateVersion: stateBasis.seed.stateVersion } } : {}),
     ...(recover.loadSet.ok ? { loadSetSize: await measureRecoveryLoadSet(recover.loadSet.value.entries, cwd) } : {}),
+    ...(autonomy === null ? {} : { autonomy }),
   }, opts);
 }
 

@@ -8,6 +8,7 @@ import { runConfigStatus } from "../../commands/config.js";
 import type { SessionHandoffProbes, StatusProbes } from "../../commands/status.js";
 import { buildStatusSummary, runRecoverStatus, runSessionHandoffStatus, runStatus } from "../../commands/status.js";
 import { assertSessionRecoverProbeResult } from "../../commands/status/schema.js";
+import { readRunSummary } from "../../lib/autonomy/read-run-summary.js";
 import { resolveAllSettings, type ResolvedSettingsResult } from "../../lib/config/resolved-settings.js";
 import { runDirtyStateStatus } from "../../lib/git/dirty-state.js";
 import { runHeadHashStatus } from "../../lib/git/head-hash.js";
@@ -232,6 +233,7 @@ export async function handleCompositeStatus(context: SessionStatusContext, opts:
     active: () => runActiveStatus({ cwd, exec, store: context.store }),
     projection: () => readProjectionStatus({ store, checkout: cwd, ports: () => ({ ...createProjectionEnginePorts(cwd), exec }),
       view: () => readProjectionViewStatus({ store, checkout: cwd, exec }) }),
+    autonomy: () => readRunSummary({ store, checkoutRoot: cwd, exec, identity }),
   };
   const completed = await finishStatusRead(context, opts, async () => {
     const warnings = context.store?.capabilities.stateOffBranch === true && opts.fetch === true && !opts.local

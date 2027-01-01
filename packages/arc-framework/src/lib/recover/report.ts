@@ -14,6 +14,7 @@ import {
   CompactionSeedLocusHintSchema,
 } from "../compaction-seed/schema.js";
 import { DerivedLocusFrameSchema } from "../locus/derived-schema.js";
+import { RunSummarySchema } from "../autonomy/run-summary.js";
 import { LoadSetEntrySizeSchema, LoadSetSizeSchema } from "../load-set/size.js";
 import { RecoveryAuditVerdictSchema } from "./audit.js";
 import { assertSessionEnvelopeContract } from "../session-envelope/validation.js";
@@ -61,6 +62,8 @@ const RecoverAuditReportObjectSchema = z.strictObject({
   verdict: RecoveryAuditVerdictSchema,
   stateBasis: z.strictObject({ rebuilt: z.boolean(), stateVersion: StateVersionSchema.nullable() }).optional(),
   loadSetSize: LoadSetSizeSchema.extend({ entries: z.array(LoadSetEntrySizeSchema) }).optional(),
+  /** the run of the Errand in the recovered checkout, read after the verdict and no part of it */
+  autonomy: RunSummarySchema.optional(),
 });
 
 /** Complete recovery-audit report with early-stop/live-state coherence. */
@@ -146,6 +149,7 @@ export function narrowRecoverAuditReport(
     seed: report.seed,
     ...(report.stateBasis === undefined ? {} : { stateBasis: report.stateBasis }),
     ...(report.loadSetSize === undefined ? {} : { loadSetSize: report.loadSetSize }),
+    ...(report.autonomy === undefined ? {} : { autonomy: report.autonomy }),
     recover: narrowed,
   };
 }

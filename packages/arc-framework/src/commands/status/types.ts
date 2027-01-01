@@ -10,6 +10,7 @@
  * `identity` is populated by direct `git config` reads in the handler,
  * logically parallel to the probe fan-out.
  */
+import type { RunSummary } from "../../lib/autonomy/run-summary.js";
 import type { PausedWorkResult } from "../../lib/session-init/paused-work.js";
 import type { ProjectionStatus } from "../../lib/store/projection/status.js";
 import type { InboundBackPressureResult } from "../../lib/session-init/inbound-back-pressure.js";
@@ -197,6 +198,8 @@ export interface StatusResult {
   config: Probe<ConfigStatusResult>;
   active: Probe<ActiveStatusResult>;
   projection: Probe<ProjectionStatus>;
+  /** the run of the Errand in this checkout, present only where it has one or owes something */
+  autonomy?: Probe<RunSummary>;
 }
 
 /** Session-init-scoped composite result — `--session-init` consumer shape. */
@@ -406,6 +409,8 @@ export interface StatusProbes {
   config: () => Promise<ConfigStatusResult>;
   active: () => Promise<ActiveStatusResult>;
   projection: () => Promise<ProjectionStatus>;
+  /** null where this checkout has no run to show */
+  autonomy?: () => Promise<RunSummary | null>;
 }
 
 /**

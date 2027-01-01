@@ -11,6 +11,7 @@ import {
   RecoverAuditReportSchema,
   type RecoverAuditReport,
 } from "../../../src/lib/recover/report.js";
+import { RUN_SUMMARY } from "../../fixtures/run-summary.js";
 
 const FIXTURE_DIR = join(import.meta.dirname, "..", "..", "fixtures", "session-envelope");
 const WORKFLOW = ".arc/system/workflows/arc/session-lifecycle/session-recover.md";
@@ -117,6 +118,38 @@ describe("recovery-audit page", () => {
       ...FIXTURE_READS,
       CLOSING,
     ]);
+  });
+
+  it("gives the run beside the frame, with the one read that is no file", () => {
+    const value = report("ready");
+    const page = lines(renderRecoverAuditPage({ ...value, autonomy: RUN_SUMMARY }));
+    expect(page).toEqual([
+      "recover-audit: ready",
+      "Checkout: /redacted/worktree. Run every read and resumed command there.",
+      "Resume: process-task-loop for design unit active-widget (execution), after the reads below.",
+      "Read these files in order, whole unless a part is named. With the `arc autonomy show` named below, they are the"
+        + " complete recovery read: read no harness instruction file, method or design file beyond them.",
+      ...FIXTURE_READS.slice(1),
+      ...RUN_SUMMARY.text.split("\n"),
+      "Required read: run `arc autonomy show` before you edit, ask a boundary or act. It prints the approved plan and the run's log.",
+      CLOSING,
+    ]);
+  });
+
+  it("counts what a run owes where naming each would take the page past one 2 KB preview", () => {
+    const [line] = RUN_SUMMARY.text.split("\n"), ids = ["11111111", "22222222", "33333333"];
+    const text = [line, "Owed:", ...ids.map(id => `- ${id}: \`${"Why. ".repeat(80)}\``)].join("\n");
+    const page = renderRecoverAuditPage({ ...report("ready"), autonomy: { ...RUN_SUMMARY, text, owed: { stops: ids.slice(0, 2), decisions: ids.slice(2), unread: 0 } } });
+    expect(Buffer.byteLength(page)).toBeLessThanOrEqual(2048);
+    expect(lines(page).slice(-4)).toEqual([line,
+      "Owed an answer: 2 stops and 1 provisional decision. Nothing is released while a stop is among them.",
+      "Required read: run `arc autonomy show` before you edit, ask a boundary or act. It prints the approved plan and the run's log.",
+      CLOSING]);
+  });
+
+  it("gives no run where recovery stops, since no work resumes", () => {
+    const value = report("dirty-path-drift");
+    expect(renderRecoverAuditPage({ ...value, autonomy: RUN_SUMMARY })).toBe(renderRecoverAuditPage(value));
   });
 
   it("stays within one 2 KB preview however many checkouts are registered", () => {

@@ -12,6 +12,7 @@ import {
   RecoverAuditReportSchema,
 } from "../../../src/lib/recover/report.js";
 import { RecoveryAuditStopKindSchema } from "../../../src/lib/recover/audit.js";
+import { RUN_SUMMARY } from "../../fixtures/run-summary.js";
 
 const FIXTURE_DIR = join(import.meta.dirname, "..", "..", "fixtures", "session-envelope");
 
@@ -109,6 +110,15 @@ describe("recovery-audit report schema", () => {
   it("accepts a complete ready report", () => {
     const value = readyReport();
     expect(RecoverAuditReportSchema.parse(value)).toEqual(value);
+  });
+
+  it("carries the run with and without the roster, and only a whole one", () => {
+    const value = { ...readyReport(), autonomy: RUN_SUMMARY };
+    const parsed = RecoverAuditReportSchema.parse(value);
+    expect(parsed).toEqual(value);
+    for (const roster of [true, false]) expect(narrowRecoverAuditReport(parsed, { roster })).toMatchObject({ autonomy: RUN_SUMMARY });
+    expect(narrowRecoverAuditReport(RecoverAuditReportSchema.parse(readyReport()), { roster: true })).not.toHaveProperty("autonomy");
+    assertSchemaRefuses(RecoverAuditReportSchema, { ...value, autonomy: { ...RUN_SUMMARY, state: "unknown" } });
   });
 
   it("accepts an atomic locus hint in the seed summary", () => {

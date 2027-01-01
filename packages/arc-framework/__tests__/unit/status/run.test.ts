@@ -2,6 +2,7 @@ import { fixtureHuskProof } from "../../helpers/worktree-husk-fixture.js";
 /** Composite status orchestration through faithful injected probe fixtures. */
 
 import { describe, it, expect, vi } from "vitest";
+import { RUN_SUMMARY } from "../../fixtures/run-summary.js";
 import { assertSchemaAccepts } from "../../helpers/schema-assertion.js";
 import {
   runRecoverStatus,
@@ -270,6 +271,14 @@ describe("runStatus — orchestration", () => {
     const result = await runStatus({ identity: "andrew", role: "maintainer",
       probes: fullProbes({ projection: async () => projection }) });
     expect(result).toMatchObject({ projection: { ok: true, value: projection } });
+  });
+
+  it("carries a run where there is one, and no slot where there is none", async () => {
+    const run = (autonomy: NonNullable<StatusProbes["autonomy"]>) => runStatus({ identity: "andrew", role: "maintainer", probes: fullProbes({ autonomy }) });
+    expect(await run(async () => RUN_SUMMARY)).toMatchObject({ mode: "full", autonomy: { ok: true, value: RUN_SUMMARY } });
+    expect(await run(async () => null)).not.toHaveProperty("autonomy");
+    expect(await run(async () => { throw new Error("No run can be read."); })).toMatchObject({ config: { ok: true }, active: { ok: true },
+      autonomy: { ok: false, error: { kind: "runtime", message: "No run can be read." } } });
   });
 
   it("isolates a projection read failure while the other composite sections remain available", async () => {

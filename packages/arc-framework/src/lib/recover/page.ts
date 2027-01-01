@@ -7,6 +7,7 @@
 
 import { posix } from "node:path";
 
+import { briefRun, REQUIRED_RUN_READ } from "../autonomy/run-summary.js";
 import { resolveArcPath } from "../layout/index.js";
 import type { LoadSetManifest } from "../load-set/types.js";
 import { workflowDocument } from "../load-set/workflow-route.js";
@@ -16,6 +17,8 @@ import type { RecoverAuditReport } from "./report.js";
 
 const DETAIL_LIMIT = 300;
 const DIRTY_PATH_LIMIT = 10;
+/** how much of a command's output a harness shows at once */
+const PREVIEW_BYTES = 2048;
 
 type LoadSetEntry = LoadSetManifest["entries"][number];
 type Recover = NonNullable<RecoverAuditReport["recover"]>;
@@ -46,6 +49,13 @@ interface Page {
  * the page cannot turn into a complete read prints as a stop.
  */
 export function renderRecoverAuditPage(report: RecoverAuditReport, options: RecoverAuditPageOptions = {}): string {
+  const whole = renderPage(report, options), { autonomy } = report;
+  // what a run owes has no limit of its own, and the end of a longer page can go unread
+  return autonomy === undefined || Buffer.byteLength(whole) <= PREVIEW_BYTES ? whole
+    : renderPage({ ...report, autonomy: { ...autonomy, text: briefRun(autonomy) } }, options);
+}
+
+function renderPage(report: RecoverAuditReport, options: RecoverAuditPageOptions): string {
   const page = report.verdict.status === "ready"
     ? readyPage(report, options.seedPath)
     : { status: "stop" as const, lines: stopLines(report, options.seedPath) };
@@ -64,11 +74,12 @@ function readyPage(report: RecoverAuditReport, seedPath: string | undefined): Pa
   const entries = recover.loadSet.value.entries;
   const anchor = verifiedTaskAnchor(report);
   const unanchored = anchor === null ? entries.find((entry) => entry.readMode.kind === "partial-strategic") : undefined;
+  const { autonomy } = report;
   const lines = [
     `Checkout: ${frame.checkoutPath}. Run every read${frame.kind === "none" ? "" : " and resumed command"} there.`,
     ...(unanchored === undefined ? [`Resume: ${resumeTarget(frame)}, after the reads below.`] : []),
-    "Read these files in order, whole unless a part is named. They are the complete recovery read: read no harness"
-      + " instruction file, method or design file beyond them.",
+    `Read these files in order, whole unless a part is named. ${autonomy === undefined ? "They" : "With the `arc autonomy show` named below, they"}`
+      + " are the complete recovery read: read no harness instruction file, method or design file beyond them.",
     ...entries.map((entry, index) => `${index + 1}. ${entryLine(entry, anchor)}`),
   ];
   if (unanchored !== undefined) {
@@ -81,6 +92,7 @@ function readyPage(report: RecoverAuditReport, seedPath: string | undefined): Pa
     ...addedDirtyPathLines(report),
     ...guidanceNotes(recover),
     ...frameLines(frame, recover),
+    ...autonomy === undefined ? [] : [autonomy.text, REQUIRED_RUN_READ],
     "Recovered ARC context governs procedure and state; the compacted summary covers only the work in progress."
       + " Context loaded on demand before compaction (methods, design files, nested workflows) is not restored: load"
       + " it at its usual trigger. Recovery runs nothing else (no session-init, sync, pull, commit or push); keep any"

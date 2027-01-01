@@ -27,6 +27,7 @@ import type {
 } from "../../src/commands/status.js";
 import type { ActiveStatusResult } from "../../src/commands/active/types.js";
 import type { ConfigStatusResult } from "../../src/commands/config/types.js";
+import { RUN_SUMMARY } from "../fixtures/run-summary.js";
 
 function okConfig(): Probe<ConfigStatusResult> {
   return {
@@ -247,6 +248,14 @@ describe("buildStatusSummary — full mode", () => {
     const text = buildStatusSummary(makeFullResult({ projection: { ok: false,
       error: { kind: "runtime", message: "Projection cannot be read." } } }));
     for (const value of ["Projection", "Projection cannot be read.", "Config", "Active"]) expect(text).toContain(value);
+  });
+
+  it("shows a run under its own heading after the active work, and no heading where there is none", () => {
+    const text = buildStatusSummary(makeFullResult({ autonomy: { ok: true, value: RUN_SUMMARY } }));
+    expect(text).toContain(`Autonomy:\n  ${RUN_SUMMARY.text.replaceAll("\n", "\n  ")}`);
+    expect(text.indexOf("Autonomy:")).toBeGreaterThan(text.indexOf("Active:"));
+    expect(text).not.toContain("arc autonomy show");
+    expect(buildStatusSummary(makeFullResult())).not.toContain("Autonomy:");
   });
 
   it("omits the retired probe heading", () => {

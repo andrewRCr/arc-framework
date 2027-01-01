@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ConfigSessionInitResultSchema } from "../config/status.js";
 import { DomainRulesSessionInitResultSchema } from "../constitution/status.js";
 import { probe } from "../status/types.js";
+import { RunFactsSchema } from "../../lib/autonomy/run-summary.js";
 import { LoadSetSizeSchema } from "../../lib/load-set/size.js";
 import { LoadSetPathSchema, ReadModeSchema } from "../../lib/load-set/types.js";
 import { ReleaseRoutingValueSchema } from "../../lib/release/routing.js";
@@ -117,6 +118,7 @@ export const SessionInitAgendaSchema = z.strictObject({
     domainRules: probe(DomainRulesSessionInitResultSchema), inboxState: probe(InboxStateResultSchema).optional(),
   }).describe("Unchanged probe slots retained for session judgment and rule consumption."),
   loadSetSize: LoadSetSizeSchema.optional().describe("Sums of the read steps' bytes, present when the agenda reads."),
+  autonomy: RunFactsSchema.optional().describe("The run of the Errand in this checkout, as the autonomy step shows it. Absent where it has none and owes nothing."),
   steps: z.array(AgendaStepSchema).min(1).describe("Execute in order; mutations recompile or hand off."),
 });
 
