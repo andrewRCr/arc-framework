@@ -19,7 +19,7 @@
 
 - **Next Action:** Start Task 1.1 — Read and write the log's entries through one parser
 
-- **State at Handoff:** `641f65377770141ac4fb1e57292b0a8b82bf835e`
+- **State at Handoff:** `991028c34075e4c94fec0acd44279f4996382eb0`
 - **Commit at Handoff:** `6e13bd474a3dade503af8d93d0c5682d49afc843`
 
 - **PR URL:** [none]
@@ -63,6 +63,5 @@ _Written 2027-01-01._
   limits, so measure them again before Phase 5.
 - **Evidence kept outside ARC:** the replay's raw output and each review look's report and probes are in this unit's run
   folder on this host.
-
 
 ---
