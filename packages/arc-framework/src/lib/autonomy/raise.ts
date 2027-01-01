@@ -105,14 +105,24 @@ function ask({ errand, confirmation: { id, text }, preflight }: Question, becaus
   return { outcome: "confirmation-required", because, errand, confirmation: { id, text }, preflight };
 }
 
-/** read everything the text shows, refusing wherever no answer could give a run, and asking nothing where none is needed */
-async function readQuestion(input: RaiseInput): Promise<Question | Resumable | RunRefusal> {
-  const ceiling = await readAutonomyCeiling(input.checkoutRoot), { settings } = await readConfigSettings(input.checkoutRoot);
+/** the project's settings where they let a run be given */
+export interface RunSettings { readonly settings: ConfigSettings; readonly ceiling: RunToConfirm["settings"]["ceiling"] }
+
+/** read the project's settings, refusing where they let no run be given to an open Errand or a queue entry */
+export async function readRunSettings(checkoutRoot: string): Promise<RunSettings | RunRefusal> {
+  const ceiling = await readAutonomyCeiling(checkoutRoot), { settings } = await readConfigSettings(checkoutRoot);
   if (ceiling.state === "no-grant") return refuse("ceiling-unusable", `${ceiling.reason}.`, `Repair it, then retry. ${WHERE}`);
   if (ceiling.level !== "merge-ready") return refuse("ceiling", `This project's autonomy.ceiling is ${ceiling.level}, so it gives no run.`, `${WHERE} Work here keeps the stops it has.`);
   if (settings["branch.protection"] !== "full") return refuse("full-protection-required", `This project's branch.protection is ${settings["branch.protection"]}, so it gives no run.`,
     `${WHERE} Work here keeps the stops it has.`);
-  const errand = await readErrandInHand(input);
+  return { settings, ceiling };
+}
+
+/** read everything the text shows, refusing wherever no answer could give a run, and asking nothing where none is needed */
+async function readQuestion(input: RaiseInput): Promise<Question | Resumable | RunRefusal> {
+  const project = await readRunSettings(input.checkoutRoot);
+  if ("outcome" in project) return project;
+  const { settings } = project, errand = await readErrandInHand(input);
   if (errand.status === "none") return (input.move ? refuseMoveWithoutErrand : refuseWithoutErrand)(errand);
   const standing = await readStanding(input, errand, settings["branch.base"]);
   if (standing.outcome === "refused") return standing;
@@ -120,7 +130,7 @@ async function readQuestion(input: RaiseInput): Promise<Question | Resumable | R
   const live = await readLiveErrand({ ...input, owner: errand.owner });
   if (live.status === "refused") return refuseForStore(live.refusal, errand);
   if (live.result === null) return refuse("no-errand", `Errand ${errand.record.slug} is not open.`, `${WHERE} Run this from the checkout of an open Errand, which arc errand open gives.`);
-  const run = await readRun(input, { errand, live: live.result, settings, ceiling });
+  const run = await readRun(input, { ...project, errand, live: live.result });
   if ("outcome" in run) return run;
   const { move } = standing, work = workOf(errand, live.result, input.plan, { standing: standing.read, move });
   return { outcome: "question", errand, standing: standing.read, move, confirmation: composeConfirmation(work, run), preflight: await readPreflight(input.exec, run, settings) };
@@ -159,10 +169,12 @@ function showEntry({ entry, version, text }: DescribedErrand["description"][numb
   return { entry, version, title: matchInboxEntryTitle(heading) ?? heading.replace(/^###\s*/u, ""), text };
 }
 
-type Ceiling = RunToConfirm["settings"]["ceiling"];
+/** where a run would publish and who would review it, as the project has both now, and the open Errand it is for where there is one */
+export interface RunSources extends RunSettings { readonly errand: HeldErrand | null; readonly live: Pick<DescribedErrand, "repository" | "settings"> }
+
 /** read what the project and this machine say of a run. a term the settings give no value for can't be shown, and so can't be given */
-async function readRun({ exec, identity, reviewSource }: RaiseInput, { errand, live, settings, ceiling }:
-  { errand: HeldErrand; live: DescribedErrand; settings: ConfigSettings; ceiling: Ceiling }): Promise<RunToConfirm | RunRefusal> {
+export async function readRun({ exec, identity, reviewSource }: Pick<RaiseInput, "exec" | "identity" | "reviewSource">,
+  { errand, live, settings, ceiling }: RunSources): Promise<RunToConfirm | RunRefusal> {
   const { publication, reviewSources: sourcesSchema } = AutonomyGrantSchema.shape.coordinates.shape, cannot = (setting: keyof ConfigSettings, what: string): RunRefusal =>
     refuse("setting-unusable", `${describeUnusable(setting, settings[setting])}, so the text can't say ${what}.`, `Set ${setting} in arc-config.yml, then retry.`, errand);
   const baseBranch = live.settings?.baseBranch ?? "";
@@ -182,7 +194,7 @@ async function readRun({ exec, identity, reviewSource }: RaiseInput, { errand, l
 }
 
 /** refuse a chosen source that this build does not know, or that review would turn down since the project does not list it */
-function refuseSource(source: string, configured: readonly string[], errand: HeldErrand): RunRefusal | null {
+function refuseSource(source: string, configured: readonly string[], errand: HeldErrand | null): RunRefusal | null {
   const known = Object.keys(REVIEW_SOURCE_CAPABILITIES);
   if (!known.includes(source)) return refuse("unknown-review-source", `This version of ARC knows no review source called ${source}.`, `Choose one of ${known.join(", ")}.`, errand);
   if (configured.includes(source)) return null;
@@ -193,7 +205,8 @@ function refuseSource(source: string, configured: readonly string[], errand: Hel
 /** the settings of a project that a run reads, beside those a refusal above has settled */
 const RUN_SETTINGS = ["branch.base", "review.standard_sources", "review.standard_max_passes"] as const;
 
-async function readPreflight(exec: GitExec, { reviewSources, settings: { commitInterlock, pushInterlock } }: RunToConfirm, settings: ConfigSettings): Promise<Preflight> {
+/** read what could halt the run here, from the settings of this machine and the project */
+export async function readPreflight(exec: GitExec, { reviewSources, settings: { commitInterlock, pushInterlock } }: RunToConfirm, settings: ConfigSettings): Promise<Preflight> {
   const optedIn = await readGitConfigChoice<ReleaseOptedIn>(exec, RELEASE_OPTED_IN_GIT_CONFIG_KEY, ["true", "false"]);
   const route = resolveReleaseRouting({ releaseOptedIn: chosenOr(optedIn, "false") === "true",
     commitInterlock: chosenOr(commitInterlock, DEFAULT_COMMIT_INTERLOCK), pushInterlock: chosenOr(pushInterlock, DEFAULT_PUSH_INTERLOCK) });

@@ -1,24 +1,25 @@
-/** a run through the built command: the text, the answer, what is stored, a second run over the first, its move to another clone, its end, and where it goes when the Errand is resumed elsewhere */
+/** a run through the built command: the text, the answer, what is stored, a second run over the first, its move to another clone, its end, where it goes when the Errand is resumed elsewhere, and one approved for entries still in the queue */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { openDefaultStore } from "../../src/handlers/lifecycle-shared.js";
 import { readAutonomyStanding } from "../../src/lib/autonomy/read-standing.js";
-import { AutonomySetResultSchema } from "../../src/lib/autonomy/set-result.js";
+import { AutonomyEntriesResultSchema, AutonomySetResultSchema } from "../../src/lib/autonomy/set-result.js";
+import { ErrandQueueResultSchema } from "../../src/lib/inbox/queue.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { recordReferences, type RecordReference } from "../../src/lib/store/identity.js";
-import { AutonomyGrantSchema } from "../../src/lib/store/kinds/autonomy/index.js";
+import { AutonomyGrantSchema, entryGrantReference, EntryGrantSchema } from "../../src/lib/store/kinds/autonomy/index.js";
 import { parseAutonomyLog } from "../../src/lib/store/kinds/autonomy-log/index.js";
 import { promotionHost, pullRequest } from "../helpers/errand-pull-request-host.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
-import { errandRepository, ERRAND_TIMEOUT_MS, openErrand, primaryReference, resultJson, type ErrandRepository } from "../helpers/store-errand-fixture.js";
+import { capture, errandRepository, ERRAND_TIMEOUT_MS, listCapture, openErrand, personalInbox, primaryReference, resultJson, type ErrandRepository } from "../helpers/store-errand-fixture.js";
 import { runArcNoTty, runArcWithStdin } from "./helpers.js";
 
 const ADDRESS = "https://github.com/example/project.git", PLAN = "Use the linter's own fix.\n\n## Approved\n";
 
-/** a project where a run can be given, with an Errand open in it */
-async function runnableErrand() {
+/** a project where a run can be given */
+async function runnableProject(): Promise<ErrandRepository> {
   const repo = await errandRepository(), config = join(repo.root, ".arc", "system", "arc-config.yml");
   const kept = (await readFile(config, "utf8")).split("\n").filter(line => !/^(?:autonomy\.ceiling|review\.standard_sources):/u.test(line)).join("\n");
   await writeFile(config, `${kept.trimEnd()}\nautonomy.ceiling: merge-ready\nreview.standard_sources: [delegated-agent]\n`);
@@ -26,7 +27,12 @@ async function runnableErrand() {
   await repo.git(["push", "origin", "main"]);
   await repo.git(["config", `url.${repo.remote}.insteadOf`, ADDRESS]);
   await repo.git(["config", "remote.origin.url", ADDRESS]);
-  const { checkout, identity } = await openErrand(repo, "tidy-imports", "--intent", "Sort the imports.");
+  return repo;
+}
+
+/** such a project, with an Errand open in it */
+async function runnableErrand() {
+  const repo = await runnableProject(), { checkout, identity } = await openErrand(repo, "tidy-imports", "--intent", "Sort the imports.");
   if (identity === null || identity.branch === null) throw new Error("The Errand has no stored claim on a branch");
   return { repo, checkout, branch: identity.branch };
 }
@@ -134,6 +140,58 @@ it("moves a run to another clone by the steps it prints there, with the commits 
     grant: { spanStart: grant.spanStart } });
   expect(await repo.git(["rev-parse", "HEAD"], opened.allocation.checkoutPath)).toBe(await repo.git(["rev-parse", "HEAD"], checkout));
 }, ERRAND_TIMEOUT_MS);
+
+it("approves the named queue entries on one answer, takes one back in its place, and lets go of the other with its queue entry", async () => {
+  const repo = await runnableProject(), [first, second] = ["5e6f7a8b", "6f7a8b9c"] as const, queue = join(repo.root, ".git", "queue.json");
+  const { version } = await repo.read(personalInbox);
+  await repo.put(personalInbox, `## Errand\n\n${capture("Tidy imports", first)}\n${capture("Cut the log", second)}`, version);
+  const listQueue = async () => {
+    const listed = ErrandQueueResultSchema.parse(resultJson(await runArcNoTty(["errand", "queue", "--json"], repo.root)));
+    if (listed.state !== "listed") throw new Error(JSON.stringify(listed));
+    return { version: listed.version, ids: listed.members.map(({ id }) => id) };
+  };
+  const setQueue = async (...ids: string[]) => {
+    const members = await Promise.all(ids.map(async id => ({ inbox: "personal", id, expectedVersion: (await listCapture(repo, "personal", id)).version })));
+    await writeFile(queue, JSON.stringify({ schemaVersion: 1, members, expectedVersion: (await listQueue()).version }));
+    expect(resultJson(await runArcNoTty(["errand", "queue", "set", queue], repo.root))).toMatchObject({ state: "set" });
+  };
+  await setQueue(first, second);
+  const run = (args: string[]) => runArcNoTty(["autonomy", "set", ...args], repo.root);
+  const set = async (args: string[], exitCode: number) => AutonomyEntriesResultSchema.parse(resultJson(await run([...args, "--json"]), exitCode));
+  const stored = async (entry: string) => EntryGrantSchema.parse(JSON.parse((await repo.read(entryGrantReference(SlugSchema.parse("test-user"), entry))).content));
+
+  // the answer's command names the same entries in the order they were asked about, which is not the queue's
+  const asking = ["merge-ready", "--entries", second, first, "--review-source", "delegated-agent"], read = await run(asking), asked = await set(asking, 1);
+  if (asked.outcome !== "confirmation-required") throw new Error(JSON.stringify(asked));
+  expect(asked).toMatchObject({ operation: "autonomy-set", subject: null, generation: null, because: "not-answered", entries: [second, first], replaces: [] });
+  expect(read).toMatchObject({ exitCode: 1, stdout: "" });
+  for (const part of [asked.confirmation.text, asked.preflight.text, `arc autonomy set merge-ready --entries ${second} ${first} --review-source delegated-agent --confirm ${asked.confirmation.id}`])
+    expect(read.stderr).toContain(part);
+  for (const part of [first, "Tidy imports", "Capture prose for Cut the log."]) expect(asked.confirmation.text).toContain(part);
+  await expect(stored(first)).rejects.toThrow();
+
+  const command = /, run: arc autonomy set (.+)$/u.exec(asked.recommendedPromptText)?.[1]?.split(" ") ?? [], given = await run(command);
+  expect(given.exitCode, given.stdout + given.stderr).toBe(0);
+  const grants = [await stored(second), await stored(first)], applied = AutonomyEntriesResultSchema.parse(JSON.parse(given.stdout));
+  expect(applied).toMatchObject({ outcome: "applied", change: "approved", replaced: [], grants: grants.map(({ id, source: [{ entry, version: approved }] }) => ({ entry, version: approved, id, level: "merge-ready" })) });
+  expect(grants).toMatchObject([second, first].map(entry => ({ source: [{ entry }], confirmation: asked.confirmation, chosenReviewSource: "delegated-agent", giver: { identity: "test-user" } })));
+
+  // asked again over what stands, the text says so, and the answer that was given is no answer to it
+  const again = await set([...asking, "--confirm", asked.confirmation.id], 1);
+  expect(again).toMatchObject({ outcome: "confirmation-required", because: "text-changed", replaces: [second, first],
+    confirmation: { text: expect.stringContaining(`An approval already stands on entry \`${first}\`.`) } });
+
+  const words = await run(["task", "--entries", first]);
+  expect(words).toMatchObject({ exitCode: 0, stderr: "", stdout: expect.stringContaining(`The approval of entry ${first} is taken back`) });
+  expect(await set(["task", "--entries", first], 0)).toMatchObject({ outcome: "idempotent", without: [first], recommendedPromptText: expect.stringContaining("nothing was written") });
+  await expect(stored(first)).rejects.toThrow();
+  expect((await listQueue()).ids).toEqual([first, second]);
+
+  await setQueue(first);
+  await expect(stored(second)).rejects.toThrow();
+  const dropped = AutonomySetResultSchema.parse(resultJson(await run(["merge-ready", "--entries", second, "--json"]), 1));
+  expect(dropped).toMatchObject({ outcome: "refused", reason: "entry-not-queued", subject: null, condition: expect.stringContaining(second) });
+}, 180_000);
 
 describe("a run whose Errand was left, resumed in another clone", () => {
   const address = `https://github.com/${new URL(pullRequest.url).pathname.split("/").slice(1, 3).join("/")}.git`;

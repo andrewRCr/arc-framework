@@ -1010,7 +1010,8 @@ const autonomy = program
 
 autonomy
   .command("set <level>")
-  .description("Ask for a run of this checkout's Errand and give it on the exact answer, let it go on, move it here, or end it (level: merge-ready or task)")
+  .description("Ask for a run of this checkout's Errand and give it on the exact answer, let it go on, move it here, or end it. With --entries, approve entries of your Errand queue or take that back (level: merge-ready or task)")
+  .option("--entries <ids...>", "Act on these entries of your Errand queue, and not on this checkout's Errand")
   .option("--plan <file>", "Put this plan to the person with the run: a file, or - for stdin")
   .option("--review-source <id>", "Have this review source read the change first")
   .option("--move", "Take the run over from the clone that has it, once the person says that clone is finished with it")

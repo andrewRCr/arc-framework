@@ -21,7 +21,7 @@ export const PersonalHeldSchema = z.discriminatedUnion("reason", [
 export type PersonalHeld = z.infer<typeof PersonalHeldSchema>;
 
 /** the records included in a personal publication */
-export const personalRecords = "your inbox, working memory, notes, queue and claims, including earlier versions and deleted entries";
+export const personalRecords = "your inbox, working memory, notes, queue, approvals and claims, including earlier versions and deleted entries";
 
 function command(choice: PersonalChoice, address: string): string {
   return `arc store personal ${choice} --to ${quoteShellArgument(address)}`;
@@ -35,7 +35,7 @@ export function formatPersonalHeld(held: PersonalHeld, visibility = unknownPerso
   if (held.reason === "keep") return `Kept ${held.identity}'s own record changes in this clone.`;
   const claims = held.families.includes("claims");
   const listed = held.families.includes("personal")
-    ? `inbox, working memory, notes${claims ? ", queue and claims" : " and queue"}` : "claims";
+    ? `inbox, working memory, notes, queue${claims ? ", approvals and claims" : " and approvals"}` : "claims";
   return `${held.identity}'s own records (${listed}) were not sent to ${held.remote} (${held.address}). `
     + `This clone has no answer yet about publishing them there. ${visibility} `
     + `To choose, run ${command("publish", held.address)} or ${command("keep", held.address)}.`;

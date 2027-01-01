@@ -19,7 +19,7 @@ it.each(["publish", "keep", "not-now"] as const)("asks after comparing and appli
   const { output } = makeCapturingSyncOutput(), prompted: string[] = [];
   const renderer = selectPersonal(choice, async message => {
     prompted.push(message);
-    expect(message).toBe(`Publish your records to ${h.origin}? This sends your inbox, working memory, notes, queue and claims, including earlier versions and deleted entries. ARC couldn't tell who can read what you publish there.`);
+    expect(message).toBe(`Publish your records to ${h.origin}? This sends your inbox, working memory, notes, queue, approvals and claims, including earlier versions and deleted entries. ARC couldn't tell who can read what you publish there.`);
   });
   const result = await runStateLeg({ store: h.a.store, cwd: h.a.root, context: makeInteractionContext(), output }, { renderer });
   expect(result.failed).toBe(false);
@@ -124,7 +124,7 @@ it("reports the hold in non-interactive text, JSON and the summary with exit zer
   const { output, stderr } = makeCapturingSyncOutput();
   const cwd = process.cwd(), exitCode = process.exitCode;
   const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-  const note = `andrew's own records (inbox, working memory, notes, queue and claims) were not sent to origin (${h.origin}). This clone has no answer yet about publishing them there. ARC couldn't tell who can read what you publish there. To choose, run arc store personal publish --to '${h.origin}' or arc store personal keep --to '${h.origin}'.`;
+  const note = `andrew's own records (inbox, working memory, notes, queue, approvals and claims) were not sent to origin (${h.origin}). This clone has no answer yet about publishing them there. ARC couldn't tell who can read what you publish there. To choose, run arc store personal publish --to '${h.origin}' or arc store personal keep --to '${h.origin}'.`;
   const renderer = selectPersonal("publish", async () => { throw new Error("Unexpected personal question"); });
   try {
     process.chdir(h.a.root);

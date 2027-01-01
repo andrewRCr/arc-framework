@@ -57,13 +57,13 @@ it.each([
   { name: "queue replacement", mode: "errand-queue", state: "set", run: (ports: InboxHandlerPorts) => handleErrandQueueSet("-", undefined,
     { ...ports, readStdin: async () => JSON.stringify({ schemaVersion: 1, members: [], expectedVersion: null }) }) },
 ])("preserves executable Store remedies in $name and continues after repair", async ({ mode, state, run }) => {
-  const h = createInboxHarness(), out = sink(), read = h.context.store.read.bind(h.context.store);
+  const h = createInboxHarness(), out = sink(), read = h.context.store.read.bind(h.context.store), list = h.context.store.list.bind(h.context.store);
   const remedy = { text: "Inspect and repair personal state, then retry.", argv: ["arc", "store", "fetch"] };
   const refusal = { code: "namespace-corrupt" as const, class: "terminal" as const, namespace: "personal", condition: "Personal state is unreadable.", remedy };
   const before = await h.context.store.version();
   let broken = true;
-  const fault = vi.spyOn(h.context.store, "read").mockImplementation(input => broken
-    ? Promise.resolve({ status: "refused", refusal }) : read(input));
+  const faults = [vi.spyOn(h.context.store, "read").mockImplementation(input => broken ? Promise.resolve({ status: "refused", refusal }) : read(input)),
+    vi.spyOn(h.context.store, "list").mockImplementation(input => broken ? Promise.resolve({ status: "refused", refusal }) : list(input))];
   const ports: InboxHandlerPorts = { store: h.context.store, identity: "test-user", cwd: "/repo", now: h.context.now,
     output: out.output, readStdin: async () => "### **Captured**\n\nWork" };
   try {
@@ -75,7 +75,7 @@ it.each([
     const repaired = sink(); await run({ ...ports, output: repaired.output });
     expect(JSON.parse(repaired.value().stdout)).toMatchObject({ mode, state });
     expect(repaired.value().exit).toBe(0);
-  } finally { fault.mockRestore(); }
+  } finally { for (const fault of faults) fault.mockRestore(); }
 });
 
 it.each([

@@ -37,7 +37,7 @@ clone alone has written the log. Elsewhere it shows them all, since a sync can p
 from commits, files and the log is set so that it can't read as the report's own.
 
 `confirmation.ts` composes what a person answers to give a run: the text, the terms it shows, and an ID over both and
-over the grant the answer would replace. It reads nothing itself, and takes either an open Errand or named queue
+over each grant the answer would replace. It reads nothing itself, and takes either an open Errand or named queue
 entries. Each term in `terms.ts` has words of its own in `TERM_WORDS`, and a new one does not compile without them.
 Words that a person or a record supplied go through `quoted.ts`, so that none can pass for the text around them.
 
@@ -60,6 +60,12 @@ takes the person's words, which answer each stop that showed the suspension. Whe
 `raise.ts` also moves a run to the clone that asks with `--move`. That is a new grant, and its text names both clones. A
 new grant keeps the starting commit of the one given before for the same claim, standing or ended. So the next stop
 shows every commit since the last answered stop, whichever run made it.
+
+`entry-grants.ts` gives a grant to each of several queue entries on one answer, and takes grants back. All the grants
+land in one batch, which also holds to the queue as it was read. The text names each entry that has an approval already,
+and the ID covers that approval's version. Taking back asks nothing, reads no setting and never touches the queue. Both
+`raise.ts` and this file read the project's settings through `readRunSettings` and `readRun`, so a setting that refuses
+one refuses the other in the same words.
 
 `carry.ts` takes the grant of an Errand that was left to the clone that resumes it. The Errand's transaction plans it
 again on each attempt. A grant it can't take along stays as it is, a note says why, and the Errand resumes all the same.

@@ -354,10 +354,13 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["arc autonomy set merge-ready --plan plan.md --confirm <id>", "Give the run once the person has said yes to that text"],
       ["arc autonomy set merge-ready --move", "Print the text that moves the run here from another clone"],
       ["arc autonomy set task", "End the run, in any clone and with no confirmation"],
+      ["arc autonomy set merge-ready --entries 1a2b3c4d 2b3c4d5e", "Print the text that approves two queued entries, each for a run of its own"],
+      ["arc autonomy set task --entries 1a2b3c4d", "Take that approval back and leave the entry queued"],
     ],
     notes: [["Example context:", "Run it in the checkout of an open Errand. plan.md holds the plan, and --plan - reads it from stdin. "
       + "Where anything the text shows has changed, the ID no longer matches and the new text is printed instead. "
-      + "A suspended run goes on with a bare arc autonomy set merge-ready, once everything it was given for is as it was."]],
+      + "A suspended run goes on with a bare arc autonomy set merge-ready, once everything it was given for is as it was. "
+      + "Get the ID of a queued entry from arc errand queue --json. Name the entries in the same order when you confirm."]],
   },
   "autonomy note": {
     summary: COMMAND_SUMMARIES["autonomy note"],

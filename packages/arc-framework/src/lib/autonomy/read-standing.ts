@@ -115,7 +115,8 @@ function recordedRequest({ changeRequest }: Pick<TransientIdentityRecord, "chang
   return changeRequest === null ? null : { repository: changeRequest.repositoryRef, baseBranch: changeRequest.baseRef };
 }
 
-function listedSources(setting: string): readonly string[] | null {
+/** the review sources a project's setting lists, or null where it is not valid */
+export function listedSources(setting: string): readonly string[] | null {
   try { return parseReviewSourceIds(setting); } catch { return null; }
 }
 

@@ -267,7 +267,7 @@ describe("a member already in the queue", () => {
     expect(await setQueue(h.context, personal(one, two))).toMatchObject({ state: "set" });
     const { context, writes } = raced(h, { rival: async () => undefined });
     expect(await setErrandQueue({ schemaVersion: 1, expectedVersion: await queueVersion(h.context), members: personal(two) }, context)).toMatchObject({ state: "set", members: [{ id: two }] });
-    expect(writes).toMatchObject([{ reads: ["personal/errand-queue"], landed: true }]);
+    expect(writes).toMatchObject([{ reads: ["personal/errand-queue", "personal/autonomy-grant", "personal/conflict-record"], landed: true }]);
   });
 
   it("joins as a new reference when its inbox is another one than the queue names", async () => {

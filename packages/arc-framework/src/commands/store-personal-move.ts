@@ -30,7 +30,7 @@ export function personalMoveQuestion(site: typeof migratePersonalPromptSite, con
   const visibility = personalVisibility(io.personalVisibilityRequest);
   return async address => {
     const answer = await prompt(site, context, { initialValue: false,
-      message: `Copy published state to ${address}? Everything this clone last saw at the old home for everyone, including inbox, working memory, notes, queue and claims with earlier versions and deleted entries, goes there. State that arrives at the old home during a move goes there too. ${await visibility(address)}`,
+      message: `Copy published state to ${address}? Everything this clone last saw at the old home for everyone, including inbox, working memory, notes, queue, approvals and claims with earlier versions and deleted entries, goes there. State that arrives at the old home during a move goes there too. ${await visibility(address)}`,
     }, io.promptRenderer);
     return answer.kind === "answered" && answer.value;
   };

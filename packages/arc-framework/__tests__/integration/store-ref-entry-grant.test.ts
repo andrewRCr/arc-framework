@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { wholeEntryGrant } from "../fixtures/autonomy-grant.js";
 import { personalFixture, personalTimeout } from "../helpers/store/personal-publication.js";
 import { configureEngineCheckout } from "../helpers/store/projection/engine-fixture.js";
-import { newerBuild } from "../helpers/store/shared-errand.js";
+import { newerBuild, TWO_CLONES_MS } from "../helpers/store/shared-errand.js";
 import { success } from "../helpers/store/suite-tools.js";
 import type { RefSyncFixture } from "../helpers/store/ref-sync.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
@@ -65,7 +65,7 @@ describe("a queue entry's stored grant", () => {
 /** the same clone under another identity, which has its own records */
 const asBeth = ({ ports }: Client): Store => createRefStore({ ...ports, identity: async () => SlugSchema.parse("beth") });
 
-describe("a queue entry's grant in the giver's other clones", () => {
+describe("a queue entry's grant in the giver's other clones", { timeout: TWO_CLONES_MS }, () => {
   it("arrives once the person has answered that their own records publish, and no other identity there finds it", async () => {
     const h = await sharedClones();
     expect(await approve(h.a.store, 3)).toEqual({ status: "written" });
@@ -137,12 +137,17 @@ async function clashed([, first, second]: (typeof clashes)[number]) {
   expect(await second(h.b.store)).toEqual({ status: "written" });
   await publish(h.a);
   const published = await read(h.a.store);
-  expect((await take(h.b)).pulls.flatMap(({ notices }) => notices)).toMatchObject([{ kind: "conflict-filed", record: reference }]);
-  return { ...h, published };
+  const notices = (await take(h.b)).pulls.flatMap(pull => pull.notices);
+  expect(notices).toMatchObject([{ kind: "conflict-filed", record: reference }]);
+  return { ...h, published, notices };
 }
 
-describe.each(clashes)("a queue entry's grant in conflict, where %s", (...clash) => {
+describe.each(clashes)("a queue entry's grant in conflict, where %s", { timeout: TWO_CLONES_MS }, (...clash) => {
   const kinds = (kept: StoredEntryGrant) => [...kept.status === "none" ? [] : ["personal/autonomy-grant"], "personal/conflict-record"];
+  it("is reported by the sync that met it, with the commands that settle it", async () => {
+    const { notices } = await clashed(clash);
+    expect(notices).toMatchObject([{ remedy: { text: expect.stringMatching(new RegExp(`arc autonomy set merge-ready --entries ${entry} .*arc autonomy set task --entries ${entry}\\.`, "u")) } }]);
+  }, personalTimeout);
   it("is not usable in either clone", async () => {
     const h = await clashed(clash), found = await read(h.b.store);
     expect(found).toEqual({ status: "in-conflict", version: "version" in h.published ? h.published.version : null,

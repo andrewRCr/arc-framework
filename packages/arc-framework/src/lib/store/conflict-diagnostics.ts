@@ -89,6 +89,14 @@ function nameClash(group: readonly FiledConflict[]): string {
   return entries.length === 0 ? subject : `${entries.length === 1 ? "entry" : "entries"} ${entries.join(", ")} in ${subject}`;
 }
 
+/** name the two commands that settle a clash over a queue entry's approval, either of which also settles one with no approval left */
+function describeApprovalSettlement({ key }: RecordReference): string {
+  const entry = typeof key === "string" ? key : "<id>";
+  return "The approval counts for nothing until this is settled. "
+    + `To approve the entry as it stands now, run arc autonomy set merge-ready --entries ${entry} and answer what it asks. `
+    + `To take the approval back and leave the entry in your queue, run arc autonomy set task --entries ${entry}. Then run arc sync.`;
+}
+
 /** name the commands that settle one record's clashes, which depend on whether a file shows them and how */
 function describeSettlement(group: readonly FiledConflict[], hasFile: boolean): string {
   const conflicts = group.map(({ reference }) => reference), tokens = conflicts.map(formatConflictToken);
@@ -103,6 +111,7 @@ function describeSettlement(group: readonly FiledConflict[], hasFile: boolean): 
   if (clash?.record.kind === "personal/errand-queue") return `${view} Run arc errand queue --json and take the \`id\` of every open conflict from \`conflicts\`. `
     + "Set the order you want with arc errand queue set, naming those IDs in the request's `settles` array. "
     + "Use those IDs in place of the full conflict tokens shown by this notice, then run arc sync.";
+  if (clash?.record.kind === "personal/autonomy-grant") return `${view} ${describeApprovalSettlement(clash.record)}`;
   const removed = clash !== undefined && "value" in clash.current && clash.current.value === null;
   if (!hasFile || removed) {
     // no file shows this record, and only a work item's own conflicts have a command that settles them without one

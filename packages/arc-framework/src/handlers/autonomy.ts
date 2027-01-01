@@ -1,11 +1,12 @@
 /** the `arc autonomy` commands: each reads its input, calls the library and prints one result */
 import { z } from "zod";
 import { endErrandGrant, type EndResult } from "../lib/autonomy/end.js";
+import { raiseEntryGrants, withdrawEntryGrants, type EntriesRaiseResult, type EntriesWithdrawResult } from "../lib/autonomy/entry-grants.js";
 import type { HeldErrand } from "../lib/autonomy/errand-in-hand.js";
 import type { AutonomyLogFacts, AutonomyLogReading } from "../lib/autonomy/log-reading.js";
 import { raiseErrandGrant, type RaiseInput, type RaiseResult } from "../lib/autonomy/raise.js";
 import { knownFacts } from "../lib/autonomy/standing.js";
-import { AutonomySetResultSchema, type AutonomySetResult } from "../lib/autonomy/set-result.js";
+import { AutonomyEntriesResultSchema, AutonomySetResultSchema, type AutonomyEntriesResult, type AutonomySetResult } from "../lib/autonomy/set-result.js";
 import { declareCliOperandSite, declareCliOptionSite, type CommandInputDeclaration } from "../lib/command-input/declaration.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
@@ -21,23 +22,26 @@ import { requireArcProjectRoot } from "./shared.js";
 import { inboxStdinSites } from "./store-command-input.js";
 
 /** the options of `arc autonomy set` as the command line gives them */
-export interface AutonomySetOptions { readonly plan?: string; readonly reviewSource?: string; readonly move?: boolean; readonly confirm?: string; readonly json?: boolean }
+export interface AutonomySetOptions { readonly entries?: readonly string[]; readonly plan?: string; readonly reviewSource?: string; readonly move?: boolean; readonly confirm?: string; readonly json?: boolean }
 
 /** the input of `arc autonomy set`, checked. an ID that is no digest is only one that matches nothing */
 export const AutonomySetInputSchema = z.strictObject({
   level: z.enum(["merge-ready", "task"]),
+  entries: z.array(z.string().trim().min(1)).min(1).optional(),
   plan: z.string().trim().min(1, "Name a file that holds the plan, or - for stdin.").optional(),
   reviewSource: z.string().trim().min(1).optional(),
   move: z.boolean().optional(),
   confirm: z.string().trim().min(1).optional(),
   json: z.boolean().optional(),
 }).refine(({ level, plan, reviewSource, move, confirm }) => level !== "task" || [plan, reviewSource, move, confirm].every(given => given === undefined),
-  "arc autonomy set task ends the run as it is, and takes no plan, no reviewer, no move and no ID. Run it with none of them.");
+  "arc autonomy set task ends a run, or takes an approval back, as it is. It takes no plan, no reviewer, no move and no ID. Run it with none of them.")
+  .refine(({ entries, plan, move }) => entries === undefined || [plan, move].every(given => given === undefined),
+    "An entry has no plan and runs in no clone until it starts. Run --entries with no --plan and no --move.");
 
 /** the input schema of each `arc autonomy` command */
 export const autonomyCommandInputRegistrations = [{
   commandPath: "autonomy set", schema: AutonomySetInputSchema,
-  schemaFields: { "operand.level": "level", "option.plan": "plan", "option.review-source": "reviewSource", "option.move": "move", "option.confirm": "confirm", "option.json": "json" },
+  schemaFields: { "operand.level": "level", "option.entries": "entries", "option.plan": "plan", "option.review-source": "reviewSource", "option.move": "move", "option.confirm": "confirm", "option.json": "json" },
 }] as const satisfies readonly CommandInputRegistration[];
 
 const owned = { schemaOwnership: "owned", cancellation: "not-applicable", subprocess: "none" } as const;
@@ -46,6 +50,8 @@ export const autonomyCommandInputPolicyDeclarations = [{
   commandPath: "autonomy set", aliases: [], sites: [
     declareCliOperandSite("level", { ...owned, acquisition: "parser-required", schemaField: "level",
       automation: { noInput: "require-explicit", flags: [], acceptedSyntax: ["<level>"] }, mutationBoundary: "autonomy level selection" }),
+    declareCliOptionSite("entries", { ...owned, acquisition: "optional", schemaField: "entries",
+      automation: { noInput: "preserve-absent", flags: ["--entries <ids...>"], acceptedSyntax: ["--entries <ids...>"] }, mutationBoundary: "autonomy entry selection" }),
     declareCliOptionSite("plan", { ...owned, acquisition: "optional", schemaField: "plan", subprocess: "explicit-stdin",
       automation: { noInput: "preserve-absent", flags: ["--plan <file>"], acceptedSyntax: ["--plan <file>", "--plan -"] }, mutationBoundary: "autonomy confirmation text" }),
     declareCliOptionSite("review-source", { ...owned, acquisition: "optional", schemaField: "reviewSource",
@@ -63,7 +69,7 @@ export const autonomyCommandInputPolicyDeclarations = [{
 const NO_ERRAND = { operation: "autonomy-set", subject: null, checkoutPath: null, generation: null } as const;
 
 /**
- * give, resume, move or end the run of the Errand this checkout holds
+ * give, resume, move or end the run of the Errand this checkout holds, or approve entries of the person's own queue and take that back
  * @param level - the level asked for
  */
 export async function handleAutonomySet(level: string, options: AutonomySetOptions, context?: InteractionContext): Promise<void> {
@@ -75,12 +81,16 @@ export async function handleAutonomySet(level: string, options: AutonomySetOptio
 }
 
 type SetInput = z.infer<typeof AutonomySetInputSchema>;
+type SetResult = AutonomySetResult | AutonomyEntriesResult;
 
-async function setLevel(root: string, input: SetInput, context?: InteractionContext): Promise<AutonomySetResult> {
+async function setLevel(root: string, input: SetInput, context?: InteractionContext): Promise<SetResult> {
   if (await preCutoverBuildSealed(root)) return refused("store-imported", "This build of ARC can no longer change this checkout's state.", { text: new StoreImportedError().message });
   const { exec } = createUserIOContext(context?.subprocess), identity = await resolveIdentity({ exec });
   if (!identity) return failed("identity", "No identity resolved. Set arc.identity, then retry.");
   const run = { store: openDefaultStore(root, exec), checkoutRoot: root, identity, now: () => new Date(), random: Math.random };
+  const { entries } = input;
+  if (entries !== undefined) return input.level === "task" ? describeWithdrawal(await withdrawEntryGrants({ ...run, entries }))
+    : describeApproval(await raiseEntryGrants({ ...run, exec, entries, reviewSource: input.reviewSource ?? null, confirm: input.confirm ?? null }), { ...input, entries });
   return input.level === "task" ? describeEnd(await endErrandGrant(run), root) : setMergeReady({ ...run, exec }, input);
 }
 
@@ -114,13 +124,7 @@ function sayOwed({ stops, decisions, unread }: ReturnType<typeof countOwed>): st
 function describeRaise(raised: RaiseResult, checkoutPath: string, input: SetInput): AutonomySetResult {
   if (raised.outcome === "refused") return refused(raised.reason, raised.condition, raised.remedy, raised.errand === null ? undefined : errandOf(raised.errand, checkoutPath));
   const errand = { operation: "autonomy-set" as const, ...errandOf(raised.errand, checkoutPath) };
-  if (raised.outcome === "confirmation-required") {
-    const { because, confirmation, preflight } = raised;
-    return { ...errand, outcome: "confirmation-required", because, destructiveEffect: "hand over publication and review spend for this Errand", confirmation,
-      preflight: { commands: [...preflight.commands], unusable: [...preflight.unusable], text: preflight.text },
-      recommendedPromptText: `${BECAUSE[because]}Show the person the confirmation's text whole and unchanged, with the pre-flight beside it. On their explicit yes to that text${
-        input.plan === "-" ? ", with the same plan on stdin" : ""}, run: ${retry(input, confirmation.id)}` };
-  }
+  if (raised.outcome === "confirmation-required") return { ...errand, ...describeQuestion(raised, input), destructiveEffect: "hand over publication and review spend for this Errand" };
   const { slug } = raised.errand.record, { grant: { id, level, clone, generation, spanStart } } = raised, grant = { id, level, clone, generation, spanStart };
   const owed = countOwed({ status: "whole", ...raised.owed }), applied = { ...errand, outcome: "applied" as const, grant, owed };
   if (raised.outcome === "resumed") return { ...applied, change: "resumed", answered: { suspensions: [...raised.suspensions], stops: [...raised.stops] },
@@ -131,14 +135,42 @@ function describeRaise(raised: RaiseResult, checkoutPath: string, input: SetInpu
   return { ...applied, change: "given", replaced, recommendedPromptText: `Errand ${slug} has its grant for a run to the merge ask.${sayOwed(owed)}` };
 }
 
+/** the question as it is printed, with the call to make on a yes, for an Errand and for queue entries alike */
+function describeQuestion({ because, confirmation, preflight }: Pick<Extract<RaiseResult, { outcome: "confirmation-required" }>, "because" | "confirmation" | "preflight">, input: SetInput) {
+  const why = because === "records-changed" ? `Nothing was written: ${input.entries === undefined ? "the Errand's grant or its log" : "the queue or an approval of one of its entries"} changed while this ran. ` : BECAUSE[because];
+  return { outcome: "confirmation-required" as const, because, confirmation, preflight: { commands: [...preflight.commands], unusable: [...preflight.unusable], text: preflight.text },
+    recommendedPromptText: `${why}Show the person the confirmation's text whole and unchanged, with the pre-flight beside it. On their explicit yes to that text${
+      input.plan === "-" ? ", with the same plan on stdin" : ""}, run: ${retry(input, confirmation.id)}` };
+}
+
 const BECAUSE = {
   "not-answered": "",
   "text-changed": "Nothing was written: the ID given is not for this text. Something it covers has changed since, or the ID was for other work. ",
-  "records-changed": "Nothing was written: the Errand's grant or its log changed while this ran. ",
 } as const;
 
-function retry({ level, plan, reviewSource, move, json }: SetInput, id: string): string {
-  const words = ["arc", "autonomy", "set", level, ...plan === undefined ? [] : ["--plan", plan], ...reviewSource === undefined ? [] : ["--review-source", reviewSource],
+function describeApproval(raised: EntriesRaiseResult, input: SetInput & { readonly entries: string[] }): SetResult {
+  if (raised.outcome === "refused") return refused(raised.reason, raised.condition, raised.remedy);
+  if (raised.outcome === "confirmation-required") return { ...NO_ERRAND, ...describeQuestion(raised, input), entries: input.entries, replaces: [...raised.replaces],
+    destructiveEffect: "hand over publication and review spend for each of these entries" };
+  const grants = raised.grants.map(({ id, level, source: [{ entry, version }] }) => ({ entry, version, id, level })), replaced = [...raised.replaced];
+  return { ...NO_ERRAND, outcome: "applied", change: "approved", grants, replaced, recommendedPromptText: [
+    `${grants.length === 1 ? "This queued entry has its grant" : "These queued entries have their grants"} for a run to the merge ask:`,
+    grants.map(({ entry, version, id, level }) => `- Entry ${entry} at version ${version}: grant ${id}, ${level}`).join("\n"),
+    ...replaced.length === 0 ? [] : [`This replaced what stood on ${nameEntries(replaced)}.`]].join("\n\n") };
+}
+
+function describeWithdrawal(taken: EntriesWithdrawResult): SetResult {
+  if (taken.outcome === "refused") return refused(taken.reason, taken.condition, taken.remedy);
+  const withdrawn = [...taken.withdrawn], without = [...taken.without];
+  if (withdrawn.length === 0) return { ...NO_ERRAND, outcome: "idempotent", without, recommendedPromptText: `No approval stood on ${nameEntries(without)}, so there was none to take back and nothing was written.` };
+  return { ...NO_ERRAND, outcome: "applied", change: "withdrawn", withdrawn, without, recommendedPromptText: `The approval of ${nameEntries(withdrawn)} is taken back. An entry that is queued keeps its place.${
+    without.length === 0 ? "" : ` No approval stood on ${nameEntries(without)}.`}` };
+}
+
+function nameEntries(ids: readonly string[]): string { return `${ids.length === 1 ? "entry" : "entries"} ${ids.join(", ")}`; }
+
+function retry({ level, entries, plan, reviewSource, move, json }: SetInput, id: string): string {
+  const words = ["arc", "autonomy", "set", level, ...entries === undefined ? [] : ["--entries", ...entries], ...plan === undefined ? [] : ["--plan", plan], ...reviewSource === undefined ? [] : ["--review-source", reviewSource],
     ...move === true ? ["--move"] : [], "--confirm", id, ...json === true ? ["--json"] : []];
   return words.map(word => /^[A-Za-z0-9_./:@+-]+$/u.test(word) ? word : `'${word.replaceAll("'", `'"'"'`)}'`).join(" ");
 }
@@ -155,9 +187,11 @@ function failed(stage: "input" | "identity" | "handler", message: string): Auton
   return { ...NO_ERRAND, outcome: "error", error: { code: `locus.autonomy-set.${stage}`, message }, recommendedPromptText: `${message} Correct this, then retry.` };
 }
 
+const PrintedSchema = z.union([AutonomySetResultSchema, AutonomyEntriesResultSchema]);
+
 /** print one result: its JSON, or what a person reads. as with the Errand commands, one that was applied or had nothing left to do exits with 0 */
-function emit(result: AutonomySetResult, json: boolean): void {
-  const checked = AutonomySetResultSchema.parse(result), applied = checked.outcome === "applied" || checked.outcome === "idempotent";
+function emit(result: SetResult, json: boolean): void {
+  const checked = PrintedSchema.parse(result), applied = checked.outcome === "applied" || checked.outcome === "idempotent";
   const reading = checked.outcome === "confirmation-required" ? [checked.confirmation.text, "---", checked.preflight.text, checked.recommendedPromptText].join("\n\n") : checked.recommendedPromptText;
   (json || applied ? process.stdout : process.stderr).write(`${json ? JSON.stringify(checked) : reading}\n`);
   process.exitCode = applied ? 0 : 1;

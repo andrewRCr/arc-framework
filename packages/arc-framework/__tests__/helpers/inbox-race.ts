@@ -45,8 +45,8 @@ export function raceWrites(store: Store, options: { rival: (attempt: number) => 
   let attempts = 0;
   async function raced<T>(mutations: readonly Mutation[], observed: readonly RecordReference[],
     write: () => Promise<StoreResult<T>>): Promise<StoreResult<T>> {
-    const reads = reading.observations().flatMap(({ operation, input }) => operation === "read" ? [input.reference.kind]
-      : operation === "list" ? [input.kind ?? input.family] : []);
+    const reads = reading.observations().flatMap(({ operation, input }): string[] => operation === "read" ? [input.reference.kind]
+      : operation === "list" ? [...input.kinds ?? [input.kind ?? input.family]] : []);
     attempts += 1;
     if (attempts === 1 || options.on === "every") await options.rival(attempts);
     const older: RecordReference[] = [];

@@ -6,6 +6,7 @@ import { REVIEW_SOURCE_CAPABILITIES, runsOnlyOnPullRequest, sourceAwaitingPullRe
 import { COMMIT_INTERLOCK_GIT_CONFIG_KEY, PUSH_INTERLOCK_GIT_CONFIG_KEY } from "../config/resolved-settings.js";
 import { canonicalDigest, type CanonicalDigest } from "../kernel/canonical/canonical-json.js";
 import type { Slug } from "../kernel/schema/slug.js";
+import type { RecordReference } from "../store/identity.js";
 import { GRANT_ACTS, type AutonomyGrant } from "../store/kinds/autonomy/index.js";
 import { decideAutonomyRelease, describeAutonomyLevel, type LevelRuleFacts } from "./level-rule.js";
 import { quoteBlock, quoteLine } from "./quoted.js";
@@ -43,7 +44,18 @@ export interface GrantToReplace {
 }
 
 /** queue entries that a run is asked for, each of which starts as an Errand of its own */
-export interface EntriesToConfirm { readonly kind: "entries"; readonly entries: readonly [ShownEntry, ...ShownEntry[]] }
+export interface EntriesToConfirm { readonly kind: "entries"; readonly entries: readonly [EntryToConfirm, ...EntryToConfirm[]] }
+
+/** a queue entry that a run is asked for, with the approval of it that a yes replaces */
+export interface EntryToConfirm extends ShownEntry { readonly standing: EntryGrantToReplace | null }
+
+/** the approval that stands on a queue entry, or what a clash between clones left of it */
+export interface EntryGrantToReplace {
+  /** null where the clash left no approval beside it */
+  readonly version: string | null;
+  /** the clashes over it. any one of them means that a sync left two versions */
+  readonly conflicts: readonly RecordReference[];
+}
 
 /** what every grant of one answer shares, as the project and this machine have it now */
 export interface RunToConfirm {
@@ -71,7 +83,7 @@ export function composeConfirmation(work: ErrandToConfirm | EntriesToConfirm, ru
     return { ...confirm([terms], { work, run }, work.standing?.generation ?? null), terms };
   }
   const terms = work.entries.map(entry => entryTerms(entry, run));
-  return { ...confirm(terms, { work, run }, null), terms };
+  return { ...confirm(terms, { work, run }, work.entries.map(({ standing }) => standing)), terms };
 }
 
 function errandTerms({ slug, uid, claimId, intent, description, plan }: ErrandToConfirm, run: RunToConfirm): ErrandGrantTerms {
@@ -93,15 +105,18 @@ type Terms = ErrandGrantTerms | EntryGrantTerms;
 /** what the words for a term can use beside the terms: names for a reader, and what is held now */
 interface Shown { readonly work: ErrandToConfirm | EntriesToConfirm; readonly run: RunToConfirm }
 
-/** the ID covers the text, each term as `GRANT_TERMS` reads it, and the grant that the answer would replace */
-function confirm(grants: readonly Terms[], shown: Shown, generation: string | null): { id: CanonicalDigest; text: string } {
+/**
+ * the ID covers the text, each term as `GRANT_TERMS` reads it, and what the answer would replace: an Errand's grant by its
+ * generation, and an entry's by its version and the clashes over it
+ */
+function confirm(grants: readonly Terms[], shown: Shown, replaces: string | null | readonly (EntryGrantToReplace | null)[]): { id: CanonicalDigest; text: string } {
   const text = [
     openingWords(shown),
     ...GRANT_TERMS.map(({ name }) => { const { label, words } = TERM_WORDS[name]; return `**${label}.** ${words(grants, shown)}`; }),
     suspensionWords(), interlockWords(shown), STILL_ASKED, TRADE, ...changeWords(shown), ...moveWords(shown), ...replacementWords(shown), ...questionWords(shown),
   ].join("\n\n");
   const terms = grants.map(grant => Object.fromEntries(GRANT_TERMS.map(({ name, read }) => [name, read(grant)])));
-  return { id: canonicalDigest({ text, terms, generation }), text };
+  return { id: canonicalDigest({ text, terms, replaces }), text };
 }
 
 function openingWords({ work, run: { settings } }: Shown): string {
@@ -255,14 +270,24 @@ function moveWords({ work }: Shown): string[] {
 }
 
 function replacementWords({ work }: Shown): string[] {
-  if (work.kind === "entries" || work.standing === null) return [];
+  if (work.kind === "entries") return replacedEntryWords(work.entries);
+  if (work.standing === null) return [];
   return [`**What this replaces.** ${work.standing.inConflict ? "Two versions of a grant stand on this Errand, since two clones changed it between syncs. A yes settles that, and puts this one in their place."
     : "A grant already stands on this Errand. A yes ends it and puts this one in its place."}`];
 }
 
+function replacedEntryWords(entries: EntriesToConfirm["entries"]): string[] {
+  const lines = entries.flatMap(({ entry, standing }) => standing === null ? [] : [standing.conflicts.length > 0
+    ? `Two versions of an approval stand on entry \`${entry}\`, since two clones changed it between syncs. A yes settles that, and puts this one in their place.`
+    : `An approval already stands on entry \`${entry}\`. A yes ends it and puts this one in its place.`]);
+  if (lines.length === 0) return [];
+  return [`**What this replaces.**${lines.length === 1 ? ` ${lines.join("")}` : `\n\n${lines.map(line => `- ${line}`).join("\n")}`}`];
+}
+
 /** the alternative to a yes, and then the one question */
 function questionWords({ work }: Shown): string[] {
-  if (work.kind === "entries") return ["A no gives no grant, and the entries stay in the queue.", `**Do you approve ${work.entries.length === 1 ? "this run" : "these runs"} to the merge ask?**`];
+  if (work.kind === "entries") return [work.entries.some(({ standing }) => standing !== null) ? "A no gives no new grant and leaves what stands as it is, and the entries stay in the queue."
+    : "A no gives no grant, and the entries stay in the queue.", `**Do you approve ${work.entries.length === 1 ? "this run" : "these runs"} to the merge ask?**`];
   const stands = work.standing !== null, [run, on, through] = isMove(work) ? [`moving the run of \`${work.slug}\` to this clone,`, "and on to", "to follow it to"]
     : [`a run of \`${work.slug}\``, "to", "on it to"];
   return work.plan === null

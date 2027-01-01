@@ -1,10 +1,11 @@
 /** what a person is asked before a run: every term in words of its own, what is held now, and an ID that no other question has */
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { describe, expect, it } from "vitest";
-import { composeConfirmation, type EntriesToConfirm, type ErrandToConfirm, type GrantToReplace, type RunToConfirm, type ShownEntry } from "../../../../src/lib/autonomy/confirmation.js";
+import { composeConfirmation, type EntriesToConfirm, type EntryToConfirm, type ErrandToConfirm, type GrantToReplace, type RunToConfirm, type ShownEntry } from "../../../../src/lib/autonomy/confirmation.js";
 import { describeAutonomyLevel } from "../../../../src/lib/autonomy/level-rule.js";
 import { AUTONOMY_COORDINATES, GRANT_TERMS, type AutonomyCoordinate, type GrantTermName } from "../../../../src/lib/autonomy/terms.js";
 import { SlugSchema } from "../../../../src/lib/kernel/index.js";
+import { RecordReferenceSchema } from "../../../../src/lib/store/identity.js";
 import { AutonomyGrantSchema, EntryGrantSchema, type AutonomyGrant } from "../../../../src/lib/store/kinds/autonomy/index.js";
 import { HOSTILE_TEXT } from "../../../fixtures/autonomy-log.js";
 import { wholeEntryGrant, wholeGrant } from "../../../fixtures/autonomy-grant.js";
@@ -17,7 +18,7 @@ const errand = (changes: Partial<ErrandToConfirm> = {}): ErrandToConfirm => ({ k
 const stands = (changes: Partial<GrantToReplace> = {}, coordinates: Partial<AutonomyGrant["coordinates"]> = {}): Pick<ErrandToConfirm, "standing"> => ({ standing: {
   generation: "2b3c4d5e", inConflict: false, changed: [], move: null, given: { source: null, coordinates: { ...wholeGrant().coordinates, ...coordinates } }, ...changes } });
 const CLONES = { from: "00000000-0000-4000-8000-00000000000a", to: "00000000-0000-4000-8000-00000000000b" };
-const entries = (...changed: Partial<ShownEntry>[]): EntriesToConfirm => ({ kind: "entries", entries: [{ ...ENTRY, ...changed[0] }, { ...OTHER, ...changed[1] }] });
+const entries = (...changed: Partial<EntryToConfirm>[]): EntriesToConfirm => ({ kind: "entries", entries: [{ ...ENTRY, standing: null, ...changed[0] }, { ...OTHER, standing: null, ...changed[1] }] });
 const FREE: RunToConfirm["settings"] = { ceiling: { state: "level", level: "merge-ready" }, commitInterlock: { state: "chosen", value: "on-task-approval" },
   pushInterlock: { state: "chosen", value: "on-workflow" } };
 const run = (changes: Partial<RunToConfirm> = {}): RunToConfirm => ({ owner: SlugSchema.parse("andrew"), repository: "example/project", baseBranch: "main",
@@ -299,4 +300,28 @@ describe("what the text shows for queue entries", () => {
   });
   it.each<[string, Partial<ShownEntry>[]]>([["an entry's version", [{ version: "v1:0000000000000000" }]], ["another entry", [{}, { entry: "7a8b9c0d" }]], ["an entry's text", [{ text: "### **Tidy imports**\n\nSort none.\n" }]]])(
     "has another ID with %s", (_what, changed) => { expect(composeConfirmation(entries(...changed), run()).id).not.toBe(composeConfirmation(entries(), run()).id); });
+
+  const conflict = (key: string) => RecordReferenceSchema.parse({ kind: "personal/conflict-record", owner: { type: "person", name: "andrew" }, key });
+  const APPROVED: EntryToConfirm["standing"] = { version: "sha256:one", conflicts: [] }, CLASHED: EntryToConfirm["standing"] = { version: "sha256:one", conflicts: [conflict("11111111-1111-4111-8111-111111111111")] };
+  const replaced = (entry: string): string => `An approval already stands on entry \`${entry}\`. A yes ends it and puts this one in its place.`;
+  const settled = (entry: string): string => `Two versions of an approval stand on entry \`${entry}\`, since two clones changed it between syncs. A yes settles that, and puts this one in their place.`;
+  const KEEPS = "A no gives no new grant and leaves what stands as it is, and the entries stay in the queue.", NONE = "A no gives no grant, and the entries stay in the queue.";
+  it.each<[what: string, changed: Partial<EntryToConfirm>[], words: string | null, alternative: string]>([
+    ["neither has an approval", [], null, NONE],
+    ["the second has one", [{}, { standing: APPROVED }], replaced(OTHER.entry), KEEPS],
+    ["the first has one in two versions", [{ standing: CLASHED }], settled(ENTRY.entry), KEEPS],
+    ["a clash left no approval beside it", [{ standing: { version: null, conflicts: CLASHED.conflicts } }], settled(ENTRY.entry), KEEPS],
+    ["both have something", [{ standing: CLASHED }, { standing: APPROVED }], `\n\n- ${settled(ENTRY.entry)}\n- ${replaced(OTHER.entry)}`, KEEPS],
+  ])("says what a yes replaces and what a no leaves, where %s", (_what, changed, words, alternative) => {
+    const { text } = composeConfirmation(entries(...changed), run());
+    if (words === null) expect(text).not.toContain("What this replaces");
+    else expect(partOf(text, "What this replaces").split("\n\nA no gives")[0]).toBe(`**What this replaces.**${words.startsWith("\n") ? "" : " "}${words}`);
+    expect(text.endsWith(`\n\n${alternative}\n\n**Do you approve these runs to the merge ask?**`)).toBe(true);
+  });
+  it.each<[string, EntryToConfirm["standing"]]>([["approval", { version: "sha256:two", conflicts: [] }], ["clash over it", { version: "sha256:one", conflicts: [conflict("22222222-2222-4222-8222-222222222222")] }]])(
+    "has another ID for another %s, which the same words show", (_what, standing) => {
+      const before = composeConfirmation(entries({ standing: standing?.conflicts.length === 0 ? APPROVED : CLASHED }), run()), after = composeConfirmation(entries({ standing }), run());
+      expect(after.text).toBe(before.text);
+      expect(after.id).not.toBe(before.id);
+    });
 });

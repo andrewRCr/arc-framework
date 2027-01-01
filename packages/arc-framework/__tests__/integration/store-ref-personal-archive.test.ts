@@ -41,7 +41,7 @@ it.each(["unanswered", "keep"])("reports archive publication for the %s decision
   expect(push).toHaveBeenCalledTimes(2);
   if (archived.status !== "archived") throw new Error("Expected archive completion");
   expect(archived.warnings.filter(message => message.includes("andrew's own record"))).toEqual(answer === "keep" ? [] : [
-    `andrew's own records (inbox, working memory, notes and queue) were not sent to origin (${h.origin}). This clone has no answer yet about publishing them there. ARC couldn't tell who can read what you publish there. To choose, run arc store personal publish --to '${h.origin}' or arc store personal keep --to '${h.origin}'.`,
+    `andrew's own records (inbox, working memory, notes, queue and approvals) were not sent to origin (${h.origin}). This clone has no answer yet about publishing them there. ARC couldn't tell who can read what you publish there. To choose, run arc store personal publish --to '${h.origin}' or arc store personal keep --to '${h.origin}'.`,
   ]);
   expect(await h.remoteTips()).toContain("refs/arc/archive/2026-q4");
   expect(await h.remoteTips()).not.toContain(personalRef);

@@ -30,6 +30,13 @@ codecs and the version-checked access; the registrations install the parsers beh
   record shows that, so where there is no grant the read also lists the person's open conflicts.
 - `replaceEntryGrant` and `removeEntryGrant` take what the read gave. They settle the conflicts it named in the same
   write, and apply nothing where the grant or its conflicts have changed since.
+- A batch over several entries takes its writes from `planEntryGrantPut`, `planEntryGrantRemovals` or
+  `planEntryGrantWithdrawal`, and adds `observeEntryGrant` for each entry. Without that observation, a write under
+  another identity lands in the giver's records.
+- `listEntryGrants` and `findEntryGrants` also give the conflicts with no grant beside them, which no read of the grant
+  shows. The queue's own write uses the second on a listing it makes for the queue as well.
+- A conflict with no grant beside it is named in another write's `resolves`. Only a batch with no other write removes it
+  as a record, under the verb `resolve`.
 
 A store write of a grant this build can't read whole is refused. One that a newer build stored stays readable as text:
 a point read returns its content with no parsed fields, and a listing that includes it names it in `diagnostics`.
