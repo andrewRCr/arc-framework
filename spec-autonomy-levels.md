@@ -71,22 +71,29 @@ Each item is a contract another change ships. This design builds against the con
   the ask names the command that stores the choice (`withCompletePassAuthorization`). Review stores it as it does past
   the ceiling, the next look is that pass, and review decides itself when the choice is used up. It has landed, so a
   review can be launched under a grant (D3.7; A16).
-- **The merge given ahead, first step** (`errand-merge-release`; A20). A person gives one Errand's merge ahead at one
-  of its own asks: its change gate, a findings ask or the author check's ask. That is a merge word. It covers the one
-  head that ask's answer leaves, counts only in the clone that wrote it, and ends once the log holds an ending it does
-  not list. A decision record covers the merge given ahead in both its steps. D3.11 goes by three things this step
-  ships:
-    - **Where it can be offered.** The project has turned the step on in its tracked settings, where off is the
-      default, and has named the paths it never takes, an empty list included. The base branch requires at least one
-      check. And this clone fetches ARC's state from nowhere but the remote it publishes to, or uses no state remote.
+- **The merge given ahead, first step** (`errand-merge-release`; A20, A23). A person gives one Errand's merge ahead at
+  one of its own asks: its change gate, a findings ask or the author check's ask. That is a merge word. It covers the
+  one head that ask's answer leaves, and ends once the log holds an ending it does not list. An ending is an entry that
+  says the person is being asked something, or took the merge back. A merge word counts only in the clone that wrote
+  it, and only while every merge word and every ending in the log was written there. A decision record covers the merge
+  given ahead in both its steps. D3.11 goes by three things this step ships:
+    - **Where it can be offered.** The project has turned the step on in its tracked settings (`merge.given_ahead`),
+      where off is the default, and has named the paths it never takes (`merge.given_ahead_excluded_paths`), an empty
+      list included. Its size limit (`merge.given_ahead_max_lines`) has a default, and one set to anything but a whole
+      number of at least 1 leaves the step off. Review is switched on, the merge method resolves
+      (`resolveMergeMethod`), and the base branch requires at least one check. And this clone fetches ARC's state from
+      nowhere but the remote it publishes to, or uses no state remote.
     - **What the merge command checks at the exact head.** The step can still be offered there. No file the change
       adds, changes or removes is in a named path, a rename counted at both ends. The size is at most the project's
-      limit, counted from the head's merge base with the base branch (`resolveChangeStats`). Both settings are read
-      from the base branch's copy on the remote, and are as the person was shown them. The merge method is the one
-      shown (A8), and the host allows the same methods as then. Review is switched on, its own answer for a merge at
-      that head holds nothing against it and credits a complete pass, and no accepted stop stands in place of one
-      (`readActReviewClosure`). Every check the base branch requires has passed, and at least one ran and succeeded.
-      The host's review verdict is clear. The overlap read is complete and clean.
+      limit, counted from the head's merge base with the base branch (`resolveChangeStats`). The settings are read from
+      the base branch's copy on the remote. The paths and the limit are as the person was shown them, and the branch
+      read is the base branch they approved, since the command fetches the one this checkout's `branch.base` names
+      (`readFinalPlan`). The merge method is the one shown (A8), and the host allows the same methods as then. Review
+      is switched on, its own answer for a merge at that head holds nothing against it and credits a complete pass, and
+      no accepted stop stands in place of one (`readActReviewClosure`). Every check the base branch requires has
+      passed, and at least one ran and succeeded. The host's review verdict is clear. The overlap read is complete and
+      clean. One function checks all of these for both steps. Its caller gives it what the person was shown: the paths
+      and limit, the base branch, the method and the host's policy.
     - **When it halts instead.** Where one of these cannot be read yet, the command halts, names the remedy, and leaves
       the merge given ahead standing. That covers review still open, a required check that has not finished or
       reported, a host, a remote or a copy of the settings that cannot be read, and a log this clone cannot show it
@@ -94,7 +101,8 @@ Each item is a contract another change ships. This design builds against the con
       it has one, that no conflict on the log is open, and that this build knows every entry (D2.5). Any other failure
       brings the merge ask.
 
-  Until it lands, D3.11 is not built here and moves to that change as its last step.
+  Until it lands, D3.11 is not built here. It moves to that change only once that change's spec is amended to carry it,
+  with its full rules and success criteria (A23). Before that it stays in this design, unbuilt.
 - **An Errand's merge ask after its base merge and its checks** (`host-policy-evidence`; A5). Asked about a merge, `arc
   review resolve` makes the merge command's own decision. A base merge that the change needs, and its checks, then come
   before the ask, and the result carries the base merge's command. Until it lands, the ask comes first, as today: a base
@@ -103,13 +111,14 @@ Each item is a contract another change ships. This design builds against the con
   (`keepOwner`), never matches a path Git quotes (`committedMatches`, `readUncommittedPaths`), and answers a missing
   identity with an empty overlap list and a note (`handleErrandCheck`). Those three are repaired before this design is
   built. A read counts as complete when it shows, for every other in-flight work item, at every tip this clone can see
-  for it, a path read that loses nothing, all on one observation. In flight means that this clone's store holds an
-  active record of it (`deriveStoreInFlight`; A20). Work in the backlog is not read, parked work included, and a
-  fetched branch that no record names is neither read nor a failure (`addResidue`). So the read shows nothing of work
-  that another machine has not pushed, or whose branch it pushed before the sync that publishes its record. A run
-  neither stops nor asks over that work, which meets the change when it next takes in the base. If no change has
-  settled how the read reports that it is complete when this design is built, this design does, since D3.9 and D3.10
-  depend on it.
+  for it, a path read that loses nothing, all on one observation. Uncommitted work is read in full: untracked files
+  whatever Git's own settings say, and edits that an index mark hides (`readHiddenEdits`; A23). In flight means that
+  this clone's store holds an active record of it (`deriveStoreInFlight`; A20). Work in the backlog is not read, parked
+  work included, and a fetched branch that no record names is neither read nor a failure (`addResidue`). So the read
+  shows nothing of work that another machine has not pushed, or whose branch it pushed before the sync that publishes
+  its record. A run neither stops nor asks over that work, which meets the change when it next takes in the base. If no
+  change has settled how the read reports that it is complete when this design is built, this design does, since D3.9
+  and D3.10 depend on it.
 - **Archive reads bounded to one subject.** No command that the project's cost rule names reads archived records it
   does not need. Four reads that did now take folder metadata and the records they need: a sync that moves a history
   ref (`readSyncHistoryQuarters`), a divergent merge of an archive quarter (`mergeArchiveTree`), a projection refresh
@@ -536,9 +545,9 @@ cannot settle breaks out (D3.9; A3). A break-out leaves the grant in force and h
   its own, since `request.identity.generation` there is the claim's.
 - **It writes one act entry as it admits the act:** the kind, the exact target, the boundary or the earlier result that
   named it, and what released it. That is the grant's generation, or a merge word where there is no grant, and never
-  both (A20). For a merge given ahead the entry also holds the evidence, a verdict for each condition with one ID or
-  count. The effect is proved by the act's own record: the change request, the review launch or the merge. A call that
-  finds its act already admitted writes an entry too, naming the same target.
+  both (A20). For a merge given ahead the entry also holds the evidence, in the form D2.5 gives. The effect is proved
+  by the act's own record: the change request, the review launch or the merge. A call that finds its act already
+  admitted writes an entry too, naming the same target.
 - **Run again after the merge has landed, the merge command only closes the Errand (A4)** (`closeMergedGeneration`).
   That is no act, so it needs no generation and no answer.
 - **The commit command does the same once it is always on.** Until then the `commit` boundary writes the entry, which
@@ -567,12 +576,31 @@ time is for reading, and no rule goes by it. A change to the grant and its entry
 | `act`        | an act was released under the grant (D2.4), a commit and a base reconcile included, or a merge went by a merge word. For a merge given ahead, the evidence (A20)                                                           |
 | `change`     | the grant was given, suspended, resumed, moved or ended, or its merge given ahead was: the grant, the verb and the reason                                                                                                  |
 | `close`      | the span closed: on the person's merge approval, on a merge given ahead, on proof that nothing changed, or because the Errand was abandoned or promoted or its start rolled back. For a merge it names what landed (D3.12) |
-| `merge-word` | a person gave an Errand's merge ahead at one of its own asks, or that word ended. The first step (§ Prerequisites) writes it and settles its fields (A19)                                                                  |
+| `merge-word` | a person gave an Errand's merge ahead at one of its own asks, or an ending: they were being asked something, or took the merge back. The first step (§ Prerequisites) writes both and settles their fields (A19)           |
 
 **How an entry states its type (A19).** Below its title and ID, an entry holds one JSON object on a single line. Its
 `type` names one of the types in the table, and its other members are that type's fields. The title is for a person,
 and no rule reads it. Each `<` is stored as `\u003c`, so text inside the object never reads as another entry, a heading
 or a comment (`splitEntryList`, `maskComments`).
+
+**A merge has one form for its two entries, whichever step released it (A23).** Whichever of this design and
+`errand-merge-release` lands first builds them:
+
+```json
+{"type":"act","kind":"merge","namedBy":"…","target":{"repository":"…","pullRequest":1,"base":"…","head":"…","method":"merge"},"word":"1a2b3c4d","evidence":{"settings":"<base commit>","method":"sha256:…","paths":14,"size":212,"review":"<producer id>","checks":1,"hostReview":0,"overlap":6}}
+{"type":"close","landed":{"repository":"…","pullRequest":1,"head":"…","mergeCommit":"…"}}
+```
+
+- **`word` names the merge word that released the merge.** Under a grant `generation` takes its place, and an entry
+  never holds both.
+- **`evidence` has one ID or one count for each condition § Prerequisites names.** They are the base commit whose
+  settings were read, the digest of the host's policy, the paths read, the lines, the complete pass that review
+  credits, the required checks that succeeded, the reviews that block, and the work items read. The entry is written
+  only once every condition has passed, so a member's presence is its verdict and none is stored apart. The entry of a
+  merge made on the merge ask's answer holds none.
+- **`pullRequest` in the close** comes from the request that the close has already confirmed.
+
+The other kinds of act, and a close for any other end, are forms this design adds.
 
 **An entry this build does not know** has no such object, a `type` outside the table, or members other than its type's.
 While the log holds one, nothing is released: the command halts, says to update ARC, and logs no stop. A write that
@@ -1098,10 +1126,10 @@ already open takes its merge at the merge ask or on a merge word, and at the mer
 which the log's `change` entries show (D2.5). From then on none of its asks offers a merge word, and one given before
 the grant no longer counts (A20).
 
-**It is offered only where an Errand's own ask could offer a merge word (A20).** § Prerequisites names those places.
-The confirmation reads the project's settings from the base branch's copy on the remote, as the merge command will, and
-offers no merge where that copy or the host cannot be read. Anywhere else the approval holds without the merges, and
-each Errand takes its merge ask.
+**It is offered only where an Errand's own ask could offer a merge word (A20).** § Prerequisites names those places, so
+a project with review switched off is offered none (A23). The confirmation reads the project's settings from the base
+branch's copy on the remote, as the merge command will, and offers no merge where that copy or the host cannot be read.
+Anywhere else the approval holds without the merges, and each Errand takes its merge ask.
 
 **It goes through only on a run that never stopped for the person (A14).** Any stop ends it for good, answered or not,
 and the merge then takes its own ask. No answer gives it again, so nothing has to match an answer to its ask.
@@ -1111,15 +1139,18 @@ and the merge then takes its own ask. No answer gives it again, so nothing has t
 that the merge given ahead has ended and which condition failed, and names the boundary. Its ask comes once the change
 is ready for the merge again (D2.7), and leads with that condition.
 
-**The merge command checks the shipped conditions at the exact head,** and four more:
+**The merge command checks the shipped conditions at the exact head,** by the first step's own function (A23). The
+grant holds what the confirmation showed, so a later change to the paths, the size limit, the merge method or the
+methods the host allows brings the merge ask, looser or stricter. It checks three more:
 
 - the log holds no stop, no reversal (D2.5) and nothing that takes the merge back;
 - nothing is owed (D2.5), so no provisional decision still waits for an answer;
 - review's own record holds no look with findings for this Errand, at any head and from any launch, one since replaced
   included. That record keeps every ended look (`createReviewOutcomePort`), and the merge command has to gain this read.
-  So a findings ask that the session did not log still brings the merge ask;
-- the paths and the size limit the project sets, and the merge methods the host allows, are the ones the confirmation
-  showed. A later change to any of them, looser or stricter, brings the merge ask.
+  So a findings ask that the session did not log still brings the merge ask.
+
+These three have no member of their own in the evidence. The log that holds the act entry shows the first two, and
+review's record shows the third.
 
 An accepted stop is not a settled review, so a head that has only that brings the merge ask. Any other failed condition
 brings it too, with the condition named.
@@ -1143,9 +1174,9 @@ so the missing review brings the merge ask. A required check that starts only th
 stays halted until the person takes the merge back, and the merge ask then comes.
 
 **This is the run with no ask at all.** The approval given ahead is the span's closing approval. The act entry names
-the grant's generation and holds the evidence for each condition (D2.4), and the close entry names what landed (D3.12;
-A20). A merge that was tried again has an act entry for each attempt, and nothing says which of them landed. A merge on
-a merge word is `errand-merge-release`'s, passes that step's conditions, and leaves the same two entries.
+the grant's generation and holds the evidence (D2.5), and the close entry names what landed (D3.12; A20). A merge that
+was tried again has an act entry for each attempt, and nothing says which of them landed. A merge on a merge word is
+`errand-merge-release`'s, passes that step's conditions, and leaves the same two entries.
 
 #### D3.12 — How a run ends
 
@@ -1153,7 +1184,7 @@ a merge word is `errand-merge-release`'s, passes that step's conditions, and lea
   writes the close entry and ends the grant before it retires the claim (A4): `arc errand merge` once the host confirms
   the landing, or `arc errand close` for a merge made outside the run or one whose own close did not finish
   (`closeApart`; A21). The entry names what landed: the change request, the head and the merge commit the host reports
-  (A20). An Errand with no grant gets one too where its log holds a merge word.
+  (A20). An Errand with no grant gets one too where its log holds a merge word or an ending (A23).
 - **Nothing changed.** An Errand with no tracked change closes on proof of an unchanged, clean base, with no change
   request and no merge (`closeOrdinaryErrand`). Its report says that nothing was changed or published, and a merge given
   ahead lapses.
@@ -1308,9 +1339,10 @@ boundary and the acting commands; the Errand's grants, start and close; the merg
 the text, the records and the sweep. Nothing offers a grant to a person until the merge ask exists.
 
 **What it shares with the first step of the merge given ahead is built once (A20).** Whichever lands first builds the
-merge command's act entry, the close entry, their schemas and the halt on an entry a build does not know, and the other
-extends them. The check that a log shows a grant is built here in either order, since D2.4 needs it. Each entry type's
-schema reaches `main` before any build writes one.
+log's one parser, the act and close entries of a merge in D2.5's form, the merge command's writing of them, and the
+halt on an entry a build does not know. The other extends them. The first step's own change builds the function that
+checks the conditions, and D3.11 calls it (A23). The check that a log shows a grant is built here in either order,
+since D2.4 needs it. Each entry type's schema reaches `main` before any build writes one.
 
 ## Alternatives & Rationale
 
@@ -1458,11 +1490,13 @@ and status on any other checkout do nothing new.
   word given before a grant, which no longer counts; and, each of which still merges, an Errand left and resumed, one
   whose failed check was put right first, one whose check started again just before the merge, and one halted by a
   stall.
-- **Where a queue offers a merge (A20):** the step off; no path list, and an empty one, which offers it; no required
-  check; a read source alone and beside a publisher; and a settings copy and a host that cannot be read. Then, at the
-  merge: each of those changed since the confirmation; every required check skipped; a log with an open conflict, a
-  malformed entry, an entry this build does not know, and one this fetch did not reconcile, each of which halts and
-  merges once repaired; and an attempt the host did not confirm, run again.
+- **Where a queue offers a merge (A20):** the step off; no path list, and an empty one, which offers it; a size limit
+  that is no whole number of at least 1; review switched off; no merge method that resolves; no required check; a read
+  source alone and beside a publisher; and a settings copy and a host that cannot be read. Then, at the merge: each of
+  those changed since the confirmation; a checkout whose `branch.base` names another branch than the one approved;
+  every required check skipped; a log with an open conflict, a malformed entry, an entry this build does not know, and
+  one this fetch did not reconcile, each of which halts and merges once repaired; and an attempt the host did not
+  confirm, run again.
 - **Whole runs,** end to end against a test host: a `determinate` Errand from an approved entry, a `judgment` Errand
   from its plan, and one that changed nothing.
 - **No grant:** an overlap at launch, a clean publication and a `judgment` Errand, each at today's stops; and a grant
@@ -1599,6 +1633,8 @@ term.
 39. (A20) An Errand that has had a grant is offered no merge word at any ask, and one given before the grant does not
     count. The act entry of a merge given ahead names what released it and the evidence for each condition, and the
     close entry names what landed.
+40. (A23) The act entry of a merge given ahead holds one ID or one count for each condition both of its steps share,
+    and is written only once every condition has passed. An Errand whose log holds only an ending gets a close entry too.
 
 This design alone does not make every granted Errand run without a stop. Two later changes do: the release of review
 rounds that have findings, and the commit command that is always on. From the same sample, up to about 4 in 10 granted
@@ -1661,5 +1697,8 @@ None blocks the build. Each is implementation detail this design leaves open.
   verify-design-unit.
 - **A22** — 2026-12-31 — spec-depth: how an entry is now queued, checked and started. _Supersedes:_ § Prerequisites;
   D2.3; D2.10; D3.5; D4.2. _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-design-unit.
+- **A23** — 2026-12-31 — design: a merge given ahead follows its first step's settled spec. _Supersedes:_ §
+  Prerequisites; D2.4; D2.5; D3.11; D3.12; D4.5. _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending →
+  verify-design-unit.
 
 ---
