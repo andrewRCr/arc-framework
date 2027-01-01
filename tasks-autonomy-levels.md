@@ -914,6 +914,8 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
     - `strategy-session-operations`, `strategy-workflow-authoring` and `strategy-work-organization` take the levels and
       the grant. `strategy-team-coordination` takes `autonomy.ceiling`, whose line in the shipped `arc-config.yml` is
       Task 1.5's.
+    - `strategy-configurability-architecture` takes both settings in its lists: `autonomy.ceiling` in the sample file, the
+      project-only list and the runtime list, and `arc.diffCommand` in the table of personal Git settings.
     - `QUICK-REFERENCE`, the template and this project's copy, takes the five verbs and both settings.
       `command-surface-documentation.test.ts` checks its commands.
 
