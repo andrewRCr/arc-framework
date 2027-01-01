@@ -29,6 +29,8 @@ The harness refuses a work folder inside the repository. It keeps tools, builds,
   its bundled Claude Code, and their pinned dependencies in `tools/venv`. A missing install says
   `Tool installation is incomplete or was made with a different lock`. A damaged install names the failed check and
   gives the install command again.
+- A run builds ARC from the commit it is given. `python3 -m evals.harness build <commit>` makes that build ahead of time
+  and prints where it is.
 - Get a trial subscription token with `claude setup-token`. Save it as a regular file outside the repository, owned by
   you and readable only by you. Export its path as `ARC_EVALS_TOKEN_FILE`. The harness says what is wrong with it:
     - not set: `Set ARC_EVALS_TOKEN_FILE to the trial token file`
