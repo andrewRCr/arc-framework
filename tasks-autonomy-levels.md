@@ -292,7 +292,7 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
 _Purpose:_ Make every command that publishes, spends review or changes the head check the grant for itself, so no act
 rests on a session's word.
 
-### `[ ]` **3.1 Check the grant and log the act in one shared step — D2.4**
+### `[x]` **3.1 Check the grant and log the act in one shared step — D2.4**
 
 - _Goal:_ An acting command cannot run under a grant that is missing, ended, suspended, replaced or another clone's,
   whether or not the session said that a grant exists.
