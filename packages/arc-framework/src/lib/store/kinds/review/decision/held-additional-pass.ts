@@ -50,6 +50,21 @@ export async function readHeldPassState(input: StoredChange, decisions: ReviewDe
   return { latest, outstanding: concluded ? undefined : latest };
 }
 
+/**
+ * whether an approval follows the cancelled read of the pass still held, and so replaces that pass on its own terms.
+ *
+ * every read the pass launched must have ended, since a result still to come would answer only the pass it was launched for
+ */
+export function followsCancelledRead(basis: HeldPassChoice["basis"], held: { key: string; choice: HeldPassChoice },
+  records: { launches: readonly ReviewLaunch[]; outcomes: readonly ReviewOutcome[]; decisions: readonly ReviewDecision[] }): boolean {
+  if (basis.kind !== "producer") return false;
+  const requests = heldPassRequests(held.choice, held.key, records.launches);
+  const ended = new Map(records.outcomes.map(outcome => [reviewOutcomeLaunchRequestId(outcome), outcome] as const));
+  const named = [...requests.keys()].find(id => ended.get(id)?.attemptId === basis.producerId);
+  return named !== undefined && [...requests.keys()].every(id => ended.has(id)) && ended.get(named)?.local?.receipt === undefined
+    && records.decisions.some(({ choice }) => choice.kind === "local-dispatch-cancelled" && choice.requestId === named);
+}
+
 /** identify a stop whose exact terms discharge this hold */
 export function hasNamedStop(choice: HeldPassChoice, key: unknown, decisions: readonly ReviewDecision[]): boolean {
   return decisions.some(({ choice: stop }) => stop.kind === "accepted-stop" && stop.offer.heldPass === key

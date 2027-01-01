@@ -127,13 +127,14 @@ const OWNER_PAUSES: Record<string, () => ReviewContinuation> = {
 
 /**
  * the arms whose continuation can be a step other than their own re-run, which they then keep as the return: an open
- * closure's read, launch, request or stop, and a recorded fix whose next look stands beside the stop offered for it
+ * closure's read, launch, request or stop, and a recorded fix whose next look stands beside the stop offered for it. a
+ * cancelled held pass keeps the review a fresh approval allows there instead, beside its one retry
  */
 const KEEPS_RETURN = [
   "review-resolve-envelope closure-open / finish-review",
   "review-respond-envelope singleton-advanced / continue-review", "review-respond-envelope singleton-current / continue-review",
   "review-respond-envelope errand-advanced / continue-review", "review-respond-envelope errand-current / continue-review",
-  "arc review pre-publication closure-open / finish-review",
+  "arc review pre-publication closure-open / finish-review", "review-local-cancel-envelope cancelled / rerun-review",
 ];
 
 /** a member that names what runs next: required, and able to carry an argv */
@@ -272,11 +273,27 @@ describe("the review continuation inventory", () => {
   });
 });
 
+const cancelledRead = { schemaVersion: 1 as const, mode: "review-local-cancel" as const, diagnostics: [],
+  state: "cancelled" as const, nextAction: "rerun-review" as const, payload: { operationId: "local-dispatch", persistedVersion: 1 } };
+
+it.each([[false, ["continuation", "retry"]], [true, ["continuation"]]] as const)(
+  "offers a cancelled held pass's fresh approval beside its one retry, and alone once that is spent (%s)", (retried, members) => {
+    const freshApproval = { scopeMode: "whole-target", additionalPassAuthorization: { headSha: "a".repeat(40),
+      basis: { kind: "producer", producerId: "local-dispatch" }, completedPasses: 1, nextPass: 3 } };
+    const result = LocalCancelCommandEnvelopeSchema.parse(withCancelledHoldContinuation(cancelledRead,
+      { retryOfLaunchId: "launch", freshApproval, ...(retried ? { retried } : {}) }));
+    expect(Object.keys(result).filter(member => member === "continuation" || member === "retry").sort()).toEqual(members);
+    const { continuation, retry } = result as { continuation: object; retry?: object };
+    const fresh = { awaits: "owner-decision", argv: ["arc", "review", "local", "prepare", "-"],
+      stdin: { schemaVersion: 1, policyJudgment: freshApproval, coverageAdmission: { requestedCoverage: "complete" } } };
+    if (retried) { expect(continuation).toMatchObject(fresh); return; }
+    expect(continuation).toMatchObject({ stdin: { schemaVersion: 1, retryOfLaunchId: "launch" } });
+    expect(continuation).not.toHaveProperty("awaits");
+    expect(retry).toMatchObject({ ...fresh, choiceCondition: expect.stringContaining("another evaluator") });
+  });
+
 it("asks for the cancelled launch ID when it could not be read", () => {
-  const result = LocalCancelCommandEnvelopeSchema.parse(withCancelledHoldContinuation({
-    schemaVersion: 1, mode: "review-local-cancel", diagnostics: [],
-    state: "cancelled", nextAction: "rerun-review", payload: { operationId: "local-dispatch", persistedVersion: 1 },
-  }, {}));
+  const result = LocalCancelCommandEnvelopeSchema.parse(withCancelledHoldContinuation(cancelledRead, {}));
   expect(result).toMatchObject({ continuation: { argv: ["arc", "review", "local", "prepare", "-"], stdin: { schemaVersion: 1 },
     supply: expect.arrayContaining([expect.objectContaining({ path: ["retryOfLaunchId"] })]) } });
 });

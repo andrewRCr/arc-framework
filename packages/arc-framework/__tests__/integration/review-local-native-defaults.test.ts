@@ -13,6 +13,7 @@ import { ReviewRespondPrintedEnvelopeSchema } from "../../src/scripts/review-gat
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
+import { followsCancelledRead } from "../../src/lib/store/kinds/review/decision/held-additional-pass.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { OwnerIdentitySchema, RecordReferenceSchema, recordReferences } from "../../src/lib/store/identity.js";
@@ -456,6 +457,54 @@ it("keeps a single held pass through cancellation and a retry of its launch", as
   if (decisions.status !== "complete") throw new Error(decisions.reason);
   expect(decisions.records.filter(({ value }) => value.choice.kind === "held-additional-pass").map(record => record.reference.key))
     .toEqual([heldPass]);
+}, 60_000);
+
+it("replaces a cancelled held pass on a fresh approval once each read it launched has ended", async () => {
+  const { h, owner, invoke, prepared, request, launch } = await prepareHeldLocalPass();
+  const store = h.reference.store, { target: { headSha } } = prepared;
+  const decisions = async () => {
+    const listing = await createReviewDecisionPort(store, owner).list();
+    if (listing.status !== "complete") throw new Error(listing.reason);
+    return listing.records;
+  };
+  const holds = async () => (await decisions()).flatMap(({ reference, value: { choice } }) =>
+    choice.kind === "held-additional-pass" ? [{ key: String(reference.key), choice }] : []);
+  const follows = async (producerId: string) => {
+    const outcomes = await createReviewOutcomePort(store, owner).list(), [held] = await holds();
+    if (outcomes.status !== "complete" || held === undefined) throw new Error("Expected the held pass and its outcomes");
+    return followsCancelledRead({ kind: "producer", producerId }, held, { outcomes: outcomes.records.map(({ value }) => value),
+      launches: (await listReviewLaunches(store, owner)).map(({ value }) => value), decisions: (await decisions()).map(({ value }) => value) });
+  };
+  const cancel = async ({ operationId, operationRef }: { operationId: string; operationRef?: string }) => LocalCancelCommandEnvelopeSchema.parse(
+    await invoke(handleReviewLocalCancel, { schemaVersion: 1, operationId, operationRef })) as unknown as {
+    continuation: { stdin: object }; retry?: { stdin: object } };
+  const prepare = (stdin: object | undefined, evaluatorIdentity = request.evaluatorIdentity) => invoke(handleReviewLocalPrepare,
+    { ...request, launch, coverageAdmission: { requestedCoverage: "complete" }, ...stdin, evaluatorIdentity }, h.native, null);
+  const approval = (producerId: string) => ({ policyJudgment: { additionalPassAuthorization:
+    { headSha, basis: { kind: "producer", producerId }, completedPasses: 1, nextPass: 4 } } });
+
+  expect(await follows(prepared.operationId)).toBe(false);
+  const first = await cancel(prepared);
+  expect(first.retry).toMatchObject({ stdin: approval(prepared.operationId) });
+  expect(await follows(prepared.operationId)).toBe(true);
+  expect(await prepare(first.continuation.stdin, "another-independent-reviewer")).toMatchObject({ error: { code: "invalid-input",
+    message: expect.stringContaining(JSON.stringify(approval(prepared.operationId))) } });
+
+  const retried = LocalPrepareCommandEnvelopeSchema.parse(await prepare(first.continuation.stdin));
+  if (retried.state !== "ready") throw new Error(JSON.stringify(retried));
+  expect(await follows(prepared.operationId)).toBe(false);
+  expect(await prepare(first.retry?.stdin, "another-independent-reviewer")).toMatchObject({ error: { message: expect.stringContaining("holds the lane") } });
+  const second = await cancel(retried.payload);
+  expect(second).not.toHaveProperty("retry");
+  expect(second.continuation).toMatchObject({ awaits: "owner-decision", stdin: approval(retried.payload.operationId) });
+
+  const replaced = LocalPrepareCommandEnvelopeSchema.parse(await prepare(second.continuation.stdin, "another-independent-reviewer"));
+  if (replaced.state !== "ready") throw new Error(JSON.stringify(replaced));
+  expect(replaced.payload.request).toMatchObject({ evaluatorIdentity: "another-independent-reviewer" });
+  expect((await holds()).map(({ choice }) => choice.generation).sort()).toEqual([1, 2]);
+  await invoke(handleReviewLocalAttest, { ...localReviewResult(replaced.payload, "replacing-pass", []), operationRef: replaced.payload.operationRef });
+  expect(await invoke(handleReviewResolve, { ...responsePolicyRequestFixture({ headSha }), completedPasses: 0, attempts: [] }, h.native, null))
+    .toMatchObject({ closure: { blockers: [] } });
 }, 60_000);
 
 it("retires a receipt whose last check saw a move and confirms it if resumed at its original head", async () => {

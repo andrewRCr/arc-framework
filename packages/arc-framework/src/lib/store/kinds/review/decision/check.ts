@@ -11,7 +11,7 @@ import { reviewOutcomeLaunchRequestId } from "../launch/request-id.js";
 import { isLiveReviewVehicle } from "../live-vehicle.js";
 import { sameOwner } from "../../../identity.js";
 import { decodeReviewLaunch } from "../launch/schema.js";
-import { heldPassRequests, hasNamedStop, launchedPassConclusion, type HeldPassChoice } from "./held-additional-pass.js";
+import { followsCancelledRead, heldPassRequests, hasNamedStop, launchedPassConclusion, type HeldPassChoice } from "./held-additional-pass.js";
 import { sameAdditionalPassBasis } from "../../../../../scripts/review-gate/policy/review-additional-pass.js";
 
 /** Check the decision's key, producer, and withdrawal authority against the proposed record set. */
@@ -87,6 +87,8 @@ async function checkHeldProducer(input: WriteCheckInput, choice: HeldPassChoice,
   const endings = await readDecisionCheckHistory(input, "review/outcome", decodeReviewOutcome);
   if (endings.status !== "known") return [endings.rule];
   const reads = launches.entries.map(({ value }) => value);
+  if (prior !== undefined && followsCancelledRead(choice.basis, prior, { launches: reads, decisions,
+    outcomes: endings.entries.map(({ value }) => value) })) return [];
   if (prior !== undefined) {
     const named = heldPassRequests(prior.choice, prior.key, reads);
     if (!endings.entries.some(({ value }) => launchedPassConclusion(prior.choice, named, value, decisions, true))) {

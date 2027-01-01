@@ -13,12 +13,13 @@ import type { NativeReviewFactPorts } from "../core/ports.js";
 import type { ReviewResult } from "../core/review-result.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
 import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
-import { readHeldPassState } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
+import { followsCancelledRead, readHeldPassState } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { corroborateLocalReviewOwner, readLocalReviewLiveContext } from "../hosts/local/live-context.js";
 import { resolveLocalReviewVehicle } from "../hosts/local/review-authority.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import { sameOwner } from "../../../lib/store/identity.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
+import { listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import { additionalPassBasis, sameAdditionalPassBasis, type HeldAdditionalPassBasis } from "../policy/review-additional-pass.js";
 import { projectedCeilingPass } from "../policy/review-ceiling-override.js";
 import { consistentReviewDecisionReference } from "../policy/review-grant-references.js";
@@ -280,7 +281,8 @@ type HoldCheckout = ReviewInvocationInput & Required<Pick<ReviewInvocationInput,
 
 async function recordInvocationHeldPass(change: HoldCheckout, input: NativeExtraPassInput, request: HoldRequest) {
   const { outstanding, latest } = await readHeldPassState(change, input.facts.decisions);
-  if (outstanding !== undefined || (latest !== undefined && sameAdditionalPassBasis(latest.value.choice.basis, request.basis))) {
+  const replaces = outstanding !== undefined && await replacesHeldPass(change, input, outstanding, request.basis);
+  if ((outstanding !== undefined && !replaces) || (latest !== undefined && sameAdditionalPassBasis(latest.value.choice.basis, request.basis))) {
     return { outstanding, latest };
   }
   const { headSha, basis } = request;
@@ -290,10 +292,20 @@ async function recordInvocationHeldPass(change: HoldCheckout, input: NativeExtra
     || request.nextPass !== (input.nextLogicalPass ?? input.completedPasses + 1)) {
     refuseAdditionalPassBinding(input);
   }
-  if (!sameAdditionalPassBasis(basis, standingBasis)) {
+  if (!replaces && !sameAdditionalPassBasis(basis, standingBasis)) {
     refuseExtraPass("The additional pass does not follow the latest standing producer or accepted stop for this change.");
   }
   return createHeldPass(change, input.facts, { basis, latest, headSha, completedPasses: input.completedPasses, actor: await observeHoldAuthor(change, headSha) });
+}
+
+/** whether this approval follows the cancelled read of the pass the change still holds */
+async function replacesHeldPass(change: HoldCheckout, input: NativeExtraPassInput,
+  held: NonNullable<HeldPassState["outstanding"]>, basis: HeldAdditionalPassBasis): Promise<boolean> {
+  const outcomes = await createReviewOutcomePort(change.store, change.owner).list();
+  if (outcomes.status !== "complete") throw reviewFactListingError(outcomes);
+  return followsCancelledRead(basis, { key: reviewDecisionKey(held.value), choice: held.value.choice }, {
+    launches: (await listLiveReviewLaunches(change.store, change.owner)).map(({ value }) => value),
+    outcomes: outcomes.records.map(({ value }) => value), decisions: await readExtraPassDecisions(input) });
 }
 
 type HeldPassState = Awaited<ReturnType<typeof readHeldPassState>>;

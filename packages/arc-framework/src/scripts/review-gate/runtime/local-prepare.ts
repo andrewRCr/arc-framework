@@ -943,9 +943,9 @@ async function prepareLocalReviewRequest(
   dependencies: LocalPrepareDependencies,
 ): Promise<z.infer<typeof LocalPrepareEnvelopeSchema>> {
   request = await dependencies.resolvePassJudgments?.(request) ?? request;
-  const stableReplay = request.launch === undefined || request.launchId !== undefined ? await retryLaneOwnerConflicts(() => resolveStableLocalReplay(
+  const stableReplay = await retryLaneOwnerConflicts(() => resolveStableLocalReplay(
     request, dependencies, DEFAULT_LOCAL_REVIEW_FRESHNESS_MS, (context) => replayPendingLocalAdmission({ ...context, dependencies }),
-  )) : null;
+  ));
   if (stableReplay !== null) return stableReplay;
   const { repositoryId, authority, target, cleanupTtlMs, lineage, scopeMode, coverageAdmission } =
     await resolveLocalPreparationContext(request, dependencies);

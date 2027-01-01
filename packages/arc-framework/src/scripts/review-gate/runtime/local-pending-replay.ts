@@ -158,6 +158,37 @@ async function retireStalePendingAdmission(
   return true;
 }
 
+/** the still current target of a completed read this request names again, outside a delivery */
+async function completedReplayTarget(request: LocalPrepareRequest, { headSha, subject, attempts }: {
+  headSha: string; subject: Awaited<ReturnType<LocalPrepareDependencies["resolveVehicle"]>>; attempts: readonly PendingAttempt[];
+}, dependencies: LocalPrepareDependencies) {
+  if (subject.member !== null) return undefined;
+  const target = completedLocalReplayTarget({ request, attempts, headSha, member: subject.member });
+  if (target === undefined || (await dependencies.confirmTarget(target)).state !== "current") return undefined;
+  const { authority } = await dependencies.resolveAuthority(request.evaluatorIdentity, request.memberHeadObjectId, request.deliveryAdmission);
+  if (canonicalize(authority.vehicle) !== canonicalize(subject.vehicle)) {
+    throw new LocalPrepareCommandError("local completed admission authority mismatch");
+  }
+  return target;
+}
+
+function startsFreshLaunch(request: LocalPrepareRequest): boolean {
+  return request.launch !== undefined && request.launchId === undefined;
+}
+
+/** retire the one pending read a fresh launch would find holding its lane, and leave any that isn't stale for the launch to report */
+async function retireBeforeFreshLaunch(pending: readonly PendingAttempt[], ownerVersion: number, entry: {
+  subject: Awaited<ReturnType<LocalPrepareDependencies["resolveVehicle"]>>; lineage: LaneSubjectLineage; request: LocalPrepareRequest;
+}, dependencies: LocalPrepareDependencies): Promise<null> {
+  const [attempt] = pending;
+  if (pending.length !== 1 || attempt?.local === undefined || entry.subject.member !== null) return null;
+  const { state } = await dependencies.operationStore.readOperation(attempt.local.operationId);
+  if (state?.kind !== "local-review" || !await pendingAdmissionMatches(state, entry.subject, entry.lineage, entry.request, dependencies)
+    || await readLocalCancellation(dependencies.operationStore.nativeFacts?.decisions, state)) return null;
+  await retireStalePendingAdmission(state, attempt, ownerVersion, dependencies);
+  return null;
+}
+
 function replayRequestFromState(
   request: LocalPrepareRequest,
   state: LocalReviewState,
@@ -179,7 +210,8 @@ function replayRequestFromState(
 }
 
 /**
- * replay a recorded local operation before deriving a fresh target.
+ * replay a recorded local operation before deriving a fresh target. a fresh launch replays nothing, and only retires a
+ * pending read whose target has moved on, which would otherwise hold the lane against it.
  *
  * @param request - Caller request, which may contain stale fresh-only selections.
  * @param dependencies - Live repository and operation readers.
@@ -206,15 +238,10 @@ export async function resolveStableLocalReplay<T>(
     const { state: owner, version: ownerVersion } = await readLaneProgressOwnerVersioned(dependencies.operationStore, lock);
     const pending = owner?.attempts.filter((attempt) => attempt.outcome === "pending"
       && attempt.local !== undefined && matchesLocalLaunchReplay(request, attempt)) ?? [];
+    if (startsFreshLaunch(request)) return retireBeforeFreshLaunch(pending, ownerVersion, { subject, lineage, request }, dependencies);
     if (pending.length === 0) {
-      if (subject.member !== null) return null;
-      const target = completedLocalReplayTarget({ request, attempts: owner?.attempts ?? [], headSha, member: subject.member });
-      if (target === undefined || (await dependencies.confirmTarget(target)).state !== "current") return null;
-      const { authority } = await dependencies.resolveAuthority(request.evaluatorIdentity, request.memberHeadObjectId, request.deliveryAdmission);
-      if (canonicalize(authority.vehicle) !== canonicalize(subject.vehicle)) {
-        throw new LocalPrepareCommandError("local completed admission authority mismatch");
-      }
-      return replay({ request, repositoryId, target, lineage, ...localRequestScope(request),
+      const target = await completedReplayTarget(request, { headSha, subject, attempts: owner?.attempts ?? [] }, dependencies);
+      return target === undefined ? null : replay({ request, repositoryId, target, lineage, ...localRequestScope(request),
         cleanupTtlMs: request.freshnessMs ?? defaultCleanupTtlMs });
     }
     if (pending.length !== 1) {
