@@ -5187,7 +5187,7 @@ Someone who makes an edit again, after another save put the earlier text back, l
   what a stamp can tell. One way is to forget a take-in record when the file is laid out again with other content.
 - _Captured during:_ the fixes of a review of `goal-aware-direction`.
 
-### `[ ]` **Let a stack take an extra review by a source listed earlier**
+### `[ ]` **Let a named reviewer do an extra review on stacks and single pull requests**
 
 - _Kind:_ `Fix`
 - _Area:_ `Review`
@@ -5195,8 +5195,8 @@ Someone who makes an edit again, after another save put the earlier text back, l
 - _Captured by:_ `andrew`
 - _Id:_ `b68ee69e`
 
-Someone who wants a hosted review of a stacked pull request that a local review already settled gets a raw internal
-error, or no extra review and no reason.
+Someone who wants a hosted review of a pull request that a local review already settled gets a raw internal error, or
+no extra review and no reason.
 
 - _Observation:_ `arc review status --source codex-pr --additional-pass <grant>` on a two-member delivery whose plan
   lists `codex-pr` before `delegated-agent`, after local reviews settled both. At the reviewed head it is refused with
@@ -5204,6 +5204,11 @@ error, or no extra review and no reason.
   (`review-policy-driver.ts`). At a head whose review only carried over, the grant changes nothing: the answer stays
   settled and doesn't mention it, whichever source is named. A grant that names its basis is refused on a stack with a
   remedy meant for other checkouts. On an Errand the same request at the reviewed head asks the hosted source.
-- _Approach:_ decide whether a stack should take a held extra review as single pull requests and Errands do. If not,
-  refuse with a plain reason and a remedy in all three cases.
+- _Single pull requests:_ on an ordinary one a local review settled, the same request is refused with the schema's own
+  JSON: "explicit selection must name a configured standard-review source", though `codex-pr` is configured. The held
+  pass is reserved for the local source alone. It works once the session says the local reader cannot run
+  (`--local-code-reader-unavailable`).
+- _Approach:_ decide whether a named reviewer can do an extra review on a stack and a single pull request, as on an
+  Errand. If not, refuse with a plain reason and a remedy in every case. Once it can, `arc review status` can tell
+  someone who names another reviewer how to ask for one.
 - _Captured during:_ the `stack-status-named-source` Errand.
