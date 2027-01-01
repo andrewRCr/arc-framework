@@ -70,7 +70,7 @@ export async function runColdStartArm(
   const lines = offBranch ? [`Design unit: ${r.wuName}`, `Checkout:    ${r.worktreePath}`] : [
     `Design unit: ${r.wuName}`,
     `Branch:      ${r.branch}${r.cutFromBase ? ` (cut off protected base ${r.cutFromBase})` : ""}`,
-    `Meta:        ${await workItemArtifactPath(r.worktreePath, r.wuName, "meta", { kind: "active" }, null)}`,
+    `Meta:        ${await workItemArtifactPath(r.worktreePath, { name: r.wuName }, "meta", { kind: "active" }, null)}`,
   ];
   if (r.origin) lines.push(`Origin:      ${r.origin}`);
   if (r.passthrough) {

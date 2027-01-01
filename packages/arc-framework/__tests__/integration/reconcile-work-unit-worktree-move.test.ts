@@ -63,7 +63,7 @@ describe("reconcileWorkUnitWorktree move with real Git", () => {
       createdFor: { kind: "work-unit", name: "new-name", uid: "00000000-0000-4000-8000-000000000001" },
       spawningIdentity: "andrew", createdAt: "2026-11-05T00:00:00Z" });
     createRefStore(createDefaultRefStorePorts({ checkoutRoot: oldPath, backingRepository: async () => null }));
-    expect(await workItemArtifactPath(oldPath, "new-name", "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-new-name.md");
+    expect(await workItemArtifactPath(oldPath, { name: "new-name" }, "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-new-name.md");
     expect((await readCheckoutLayoutContext(newPath)).claim).toBeNull();
 
     const ctx: ReconcileWorkUnitWorktreeContext = {
@@ -99,8 +99,8 @@ describe("reconcileWorkUnitWorktree move with real Git", () => {
     const registrations = resolvedWorktreePaths(stdout);
     expect(registrations).toContain(resolve(newPath));
     expect(registrations).not.toContain(resolve(oldPath));
-    expect(await workItemArtifactPath(newPath, "new-name", "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-new-name.md");
-    expect(await workItemArtifactPath(oldPath, "new-name", "meta", { kind: "active" }, null)).toBe(".arc/active/meta-new-name.md");
+    expect(await workItemArtifactPath(newPath, { name: "new-name" }, "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-new-name.md");
+    expect(await workItemArtifactPath(oldPath, { name: "new-name" }, "meta", { kind: "active" }, null)).toBe(".arc/active/meta-new-name.md");
   });
 
   it("preserves an old-slug occurrence in the repository prefix", async () => {

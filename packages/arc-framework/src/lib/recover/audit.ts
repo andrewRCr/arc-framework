@@ -585,7 +585,7 @@ async function archivedIntegrationRelocation(
   const drift = diff.pathDrifts[0];
   if (drift === undefined) return null;
   if (!SlugSchema.safeParse(slug).success) return null;
-  const expected = await workItemArtifactPath(options.freshRepoRoot, slug, "meta", { kind: "active" }, null);
+  const expected = await workItemArtifactPath(options.freshRepoRoot, { name: slug }, "meta", { kind: "active" }, null);
   const actual = identifyWorkUnitArtifactPath(drift.actual.path);
   if (options.seed.metaPath !== expected
     || drift.expected.path !== expected

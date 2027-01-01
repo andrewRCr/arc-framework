@@ -26,6 +26,6 @@ export async function readStoredDeliveryEntryInput(checkoutRoot: string, store: 
         + "then retry inspection.",
     },
   } };
-  return { status: "ok", result: { primary, taskListPath: await workItemArtifactPath(checkoutRoot, primary.reference.owner.name, "tasks",
+  return { status: "ok", result: { primary, taskListPath: await workItemArtifactPath(checkoutRoot, primary.reference.owner, "tasks",
     WorkUnitReadPlacementSchema.parse(primary.placement), fields.result.cohort) } };
 }

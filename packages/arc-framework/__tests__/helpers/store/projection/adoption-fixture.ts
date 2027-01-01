@@ -37,7 +37,7 @@ export async function createAdoptionFixture(input: {
   }
   const physical: WorkUnitPlacement = placement.kind === "active" ? { kind: "active", scope: { kind: "project",
     location: input.ownLayout === undefined ? { kind: "another", item: "design-unit" } : { kind: "own", claim: SlugSchema.parse("alpha"), layoutActive: input.ownLayout } } }
-    : await workItemLayoutPlacement(f.root, "alpha", WorkUnitReadPlacementSchema.parse(primary.placement), null);
+    : await workItemLayoutPlacement(f.root, { name: "alpha" }, WorkUnitReadPlacementSchema.parse(primary.placement), null);
   const container = { kind: "work-unit-container", slug: SlugSchema.parse("alpha"), placement: physical } as const;
   const folder = resolveArcPath(container), metaPath = resolveArcPath({ kind: "work-unit-artifact", slug: container.slug, placement: physical, artifact: "meta" });
   const projected = await seedProjection({ store: f.store, checkout: f.root, files: [{ reference: primary.reference, path: metaPath }] });

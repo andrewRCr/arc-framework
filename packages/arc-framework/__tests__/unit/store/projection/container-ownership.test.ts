@@ -5,12 +5,14 @@ import { resolveBacklogOwnership, resolveEstablishedContainer } from "../../../.
 import { identifyArcFileAddress, resolveArcPath } from "../../../../src/lib/layout/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
 import { classifyStoreAddress } from "../../../../src/lib/store/target-classification.js";
+import { boundWorkUnitSubject } from "../../../helpers/store/bound-checkout.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
 import { ArcLayoutAddressSchema } from "../../../../src/lib/layout/index.js";
 import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
 import { createRefusingStore } from "../../../helpers/store/projection/refusing-store.js";
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
 import type { ProjectionIndex } from "../../../../src/lib/store/projection/index-schema.js";
+import { ProjectionAdmissionSchema } from "../../../../src/lib/store/projection-admission.js";
 
 it("uses the sole stored outer container for a nested companion without writing state", async () => {
   const h = createLifecycleHarness();
@@ -84,4 +86,22 @@ it("preserves an archive inventory refusal and resolves the same exact coordinat
   } });
   boundary.refuse("list", null);
   expect(await resolveEstablishedContainer(input, container)).toMatchObject({ kind: "owned", record: { reference: primary.reference } });
+});
+
+it.each([
+  { names: "this design unit", sameUnit: true, established: { own: "owned", another: "absent" } },
+  { names: "another design unit with its slug", sameUnit: false, established: { own: "absent", another: "owned" } },
+])("places an active design unit when the checkout's marker names $names", async ({ sameUnit, established }) => {
+  const h = createLifecycleHarness(), primary = await h.seedMeta("alpha"), slug = SlugSchema.parse("alpha");
+  const marker = { kind: "current", provisioning: null, husk: false, subject: { ...boundWorkUnitSubject(primary),
+    ...(sameUnit ? {} : { uid: "ffffffff-ffff-4fff-8fff-ffffffffff99" }) } };
+  const locations = { own: { kind: "own", claim: slug, layoutActive: "nested" }, another: { kind: "another", item: "design-unit" } } as const;
+  for (const name of ["own", "another"] as const) {
+    const container = { kind: "work-unit-container", slug, placement: { kind: "active", scope: { kind: "project", location: locations[name] } } } as const;
+    const path = `${resolveArcPath(container)}/draft-alpha.md`;
+    const local = ProjectionAdmissionSchema.shape.local.parse({ path, source: "file", layoutActive: "nested",
+      viewInFlight: { mode: "mine", pins: [] }, claim: slug, marker, indexedMetadata: [], prospectiveMetadata: [] });
+    expect(await resolveEstablishedContainer({ checkout: "/unused", identity: "test-user", path, store: h.store, index: { entries: {} }, local },
+      container)).toMatchObject({ kind: established[name] });
+  }
 });

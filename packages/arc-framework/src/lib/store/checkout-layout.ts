@@ -36,6 +36,14 @@ export interface ProjectionCheckoutContext {
   readonly claimKind?: "work-unit" | "errand" | "partial-errand";
 }
 
+/** a work item as its paths name it; without a UID its slug stands alone */
+export interface PathOwner { readonly name: string; readonly uid?: string }
+
+/** whether a checkout's claim names this item, by slug, and by UID wherever both hold one; the item's kind is the caller's to check */
+export function claimNamesOwner(claim: { readonly claim: string | null; readonly claimUid?: string }, owner: PathOwner): boolean {
+  return claim.claim === owner.name && (claim.claimUid === undefined || owner.uid === undefined || claim.claimUid === owner.uid);
+}
+
 /** Re-read marker and layout together, caching both for the command's later path readers. */
 export async function readProjectionCheckoutContext(checkoutRoot: string): Promise<ProjectionCheckoutContext> {
   const contexts = projectionProcessState().layoutContexts;

@@ -16,6 +16,7 @@ import { WorkUnitReadPlacementSchema, ErrandReadPlacementSchema } from "../place
 import { projectionProcessState, type ProjectionRootState } from "./process-state.js";
 import type { ProjectionInventory } from "./inventory.js";
 import { selectProjectionView, type ProjectionViewSelection } from "./view-selection.js";
+import { claimNamesOwner } from "../checkout-layout.js";
 import { clashRepair } from "../clash-repair.js";
 import type { ProjectionIndex, RefusedMark } from "./index-schema.js";
 import { holdProjectionPaths, pathClashMark, type PathClash, type PlacedRecord } from "./path-holders.js";
@@ -38,8 +39,7 @@ export interface ProjectionClaim { readonly claim: string | null; readonly claim
 
 /** whether the claim could name an owner, by its slug and by the UID a design unit's marker holds, whatever the owner's kind */
 export function isClaimedProjectionOwner(claim: ProjectionClaim, owner: OwnerIdentity): boolean {
-  if (owner.type !== "work-item" || claim.claim === null || owner.name !== claim.claim) return false;
-  return claim.claimUid === undefined || owner.uid === undefined || owner.uid === claim.claimUid;
+  return owner.type === "work-item" && claimNamesOwner(claim, owner);
 }
 
 /**

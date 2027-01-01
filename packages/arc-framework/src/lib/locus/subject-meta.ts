@@ -146,7 +146,7 @@ export async function projectCheckoutSubjectMeta(options: {
 }): Promise<SubjectMetaProjection> {
   if (options.store !== undefined) recordComposedStoreCapability(options.cwd, options.store.capabilities.stateOffBranch);
   const workUnitPlacement = options.workUnit === undefined ? null
-    : await workItemLayoutPlacement(options.cwd, options.subjectKey, WorkUnitReadPlacementSchema.parse(options.workUnit.record.placement), options.workUnit.fields.cohort);
+    : await workItemLayoutPlacement(options.cwd, options.workUnit.record.reference.owner, WorkUnitReadPlacementSchema.parse(options.workUnit.record.placement), options.workUnit.fields.cohort);
   const expectedPath = workUnitPlacement !== null
     ? workItemArtifactPathAt(options.subjectKey, "meta", workUnitPlacement)
     : options.metaRoot.kind === "maintainer"
@@ -302,7 +302,7 @@ export async function projectCheckoutSubjectMeta(options: {
     }
   }
   const storedTasks = options.workUnit !== undefined && options.store !== undefined
-    ? await readStoreTaskCursor(options.cwd, options.store, options.workUnit.record, options.subjectKey, record.cohort, record.taskList)
+    ? await readStoreTaskCursor(options.cwd, options.store, options.workUnit.record, record.cohort, record.taskList)
     : null;
   if (storedTasks?.kind === "unresolved") {
     return { kind: "unresolved", code: "subject-unresolved", message: storedTasks.message, metaPath: expectedPath };
@@ -461,7 +461,7 @@ type StoreTaskCursor = { kind: "read"; path: string | null; cursor: TaskListCurs
   | { kind: "unresolved"; message: string };
 
 async function readStoreTaskCursor(checkoutRoot: string, store: Store, primary: import("../store/read.js").StoreRecord,
-  slug: string, cohort: string | null, declaration: string | null): Promise<StoreTaskCursor> {
+  cohort: string | null, declaration: string | null): Promise<StoreTaskCursor> {
   const read = await store.read({ reference: recordReferences["work-item/task-list"](primary.reference.owner) });
   if (read.status === "refused") {
     if (read.refusal.code === "not-found") return declaration === null ? { kind: "read", path: null, cursor: null, verificationTaskId: null }
@@ -470,7 +470,7 @@ async function readStoreTaskCursor(checkoutRoot: string, store: Store, primary: 
   }
   if (read.result.conflicts.length > 0) return { kind: "unresolved", message:
     `The task list has unresolved conflicts: ${read.result.conflicts.map(reference => JSON.stringify(reference)).join(", ")}. Resolve the named conflict records, then retry session entry.` };
-  const path = await workItemArtifactPath(checkoutRoot, slug, "tasks", WorkUnitReadPlacementSchema.parse(primary.placement), cohort);
+  const path = await workItemArtifactPath(checkoutRoot, primary.reference.owner, "tasks", WorkUnitReadPlacementSchema.parse(primary.placement), cohort);
   const cursor = resolveTaskListCursor(read.result.content);
   if (store.capabilities.stateOffBranch && cursor.status === "found") {
     cursor.cursor = await projectTaskCursorLines(checkoutRoot, path, read.result.content, cursor.cursor);

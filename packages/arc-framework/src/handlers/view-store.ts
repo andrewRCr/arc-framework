@@ -42,7 +42,7 @@ async function targetFromMeta(cwd: string, meta: StoreRecord): Promise<ResolvedV
   const fields = readLifecycleMetaFields(meta);
   if (fields.status === "refused") throw new Error(`${fields.refusal.condition} ${fields.refusal.remedy.text}`);
   const slug = meta.reference.owner.name;
-  const placement = await workItemLayoutPlacement(cwd, slug, WorkUnitReadPlacementSchema.parse(meta.placement), fields.result.cohort);
+  const placement = await workItemLayoutPlacement(cwd, meta.reference.owner, WorkUnitReadPlacementSchema.parse(meta.placement), fields.result.cohort);
   const path = (artifact: "meta" | "tasks"): string => resolve(cwd, workItemArtifactPathAt(slug, artifact, placement));
   return { status: "resolved", slug, placement,
     location: placement.kind === "backlog" ? placement.commitment : placement.kind,
@@ -105,7 +105,7 @@ function ownRecord(kind: KindId, artifact: WorkUnitArtifactKind): StoreViewSelec
     const record = kind === "work-item/meta" ? primary : await readRecord(input.store,
       RecordReferenceSchema.parse({ kind, owner: primary.reference.owner }));
     return record === null ? null : { record, path: resolve(input.cwd,
-      await workItemArtifactPath(input.cwd, primary.reference.owner.name, artifact, placement, fields.cohort)) };
+      await workItemArtifactPath(input.cwd, primary.reference.owner, artifact, placement, fields.cohort)) };
   };
 }
 async function readPrimary(input: StoreViewSelectionInput): Promise<StoreRecord | null> {

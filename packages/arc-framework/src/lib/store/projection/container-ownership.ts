@@ -9,6 +9,7 @@ import { ArcLayoutAddressSchema, resolveArcPath, identifyArcFileAddress, type Ar
 import { SlugSchema } from "../../kernel/index.js";
 import { COHORT_SEGMENT_CAP } from "../../active/cohort-path.js";
 import { readLifecycleMetaFields } from "../lifecycle-write.js";
+import { claimNamesOwner } from "../checkout-layout.js";
 import { workItemLayoutPlacement } from "../lifecycle-storage.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import type { Store } from "../contract.js";
@@ -166,7 +167,7 @@ async function matchStoredContainer(input: BacklogOwnershipInput, container: Wor
   if (fields.status === "refused") return { kind: "refused", mark: markStoreRefusal(fields.refusal) };
   try {
     const placement = input.local === undefined
-      ? await workItemLayoutPlacement(input.checkout, record.reference.owner.name,
+      ? await workItemLayoutPlacement(input.checkout, record.reference.owner,
         WorkUnitReadPlacementSchema.parse(record.placement), fields.result.cohort)
       : frozenContainerPlacement(input.local, record, fields.result.cohort);
     const canonical: WorkItemContainer = { kind: "work-unit-container", slug: record.reference.owner.name, placement };
@@ -225,8 +226,9 @@ function frozenContainerPlacement(local: ProjectionAdmission["local"], record: S
   const placement = WorkUnitReadPlacementSchema.parse(record.placement);
   if (placement.kind === "backlog") return { ...placement, cohort: (cohort ?? "").split("/").filter(Boolean).map(part => SlugSchema.parse(part)) };
   if (placement.kind === "completed") return placement;
-  // an Errand's claim can carry this design unit's slug, so the captured marker has to name a design unit too
-  const location = local.claim === record.reference.owner.name && local.marker?.kind === "current" && local.marker.subject.kind === "work-unit"
+  // an Errand, or another design unit with the same slug, can hold the claim, so the captured marker has to name this unit
+  const subject = local.marker?.kind === "current" && local.marker.subject.kind === "work-unit" ? local.marker.subject : undefined;
+  const location = local.claim !== null && subject !== undefined && claimNamesOwner({ claim: local.claim, claimUid: subject.uid }, record.reference.owner)
     ? { kind: "own" as const, claim: local.claim, layoutActive: local.layoutActive } : { kind: "another" as const, item: "design-unit" as const };
   return { kind: "active", scope: { kind: "project", location } };
 }

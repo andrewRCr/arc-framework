@@ -610,7 +610,7 @@ async function coldStartOccupancyRefusal(worktreePath: string): Promise<string |
   const active = await resolveCurrentWorkUnit({ cwd: worktreePath });
   if (active.status === "none") return active.warnings.length === 0 ? null : active.warnings.join("; ");
   const existing = active.status === "resolved" ? active.candidate.reference.owner.name
-    : (await Promise.all(active.candidates.map(candidate => workItemArtifactPath(worktreePath, candidate.reference.owner.name, "meta",
+    : (await Promise.all(active.candidates.map(candidate => workItemArtifactPath(worktreePath, candidate.reference.owner, "meta",
       { kind: "active" }, candidate.record?.cohort ?? null)))).join(", ");
   const occupancy = active.status === "resolved" ? "an active design unit" : "multiple active design units";
   return `worktree already has ${occupancy} (${existing}); `

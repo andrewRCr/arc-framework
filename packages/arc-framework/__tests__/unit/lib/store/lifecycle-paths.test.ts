@@ -12,7 +12,7 @@ describe("work-item artifact paths", () => {
     [{ kind: "backlog", commitment: "provisional" }, null, ".arc/backlog/provisional/demo"],
     [{ kind: "completed", quarter: "2026-q4", sequence: "12" }, null, ".arc/completed/2026-q4/12_demo"],
   ])("projects meta and task list at %j", async (placement, cohort, root) => {
-    for (const artifact of ["meta", "tasks"] as const) expect(await workItemArtifactPath("/project", "demo", artifact,
+    for (const artifact of ["meta", "tasks"] as const) expect(await workItemArtifactPath("/project", { name: "demo" }, artifact,
       WorkUnitReadPlacementSchema.parse(placement), cohort)).toBe(`${root}/${artifact}-demo.md`);
   });
 });

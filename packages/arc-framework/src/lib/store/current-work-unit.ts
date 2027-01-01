@@ -87,7 +87,7 @@ function resolution(candidates: CurrentWorkUnitCandidate[], warnings: string[], 
 }
 
 function candidatePath(checkoutRoot: string, reference: RecordReference): Promise<string> {
-  return workItemArtifactPath(checkoutRoot, reference.owner.name, "meta", { kind: "active" }, null);
+  return workItemArtifactPath(checkoutRoot, reference.owner, "meta", { kind: "active" }, null);
 }
 async function diagnosticCandidate(checkoutRoot: string, store: Store, diagnostic: ListingDiagnostic, warnings: string[]): Promise<CurrentWorkUnitCandidate | undefined> {
   const address = identifyWorkUnitArtifactPath(diagnostic.key);

@@ -45,7 +45,7 @@ it("defaults the checkout layout and resumes with flat paths after an invalid la
   await expect(readCheckoutLayoutContext(root, { fresh: true })).rejects.toMatchObject({ code: "store.layout-config-invalid" });
   await writeFile(path, "layout.active: flat\n");
   expect(await readCheckoutLayoutContext(root, { fresh: true })).toMatchObject({ claim: "alpha", layoutActive: "flat" });
-  expect(await workItemArtifactPath(root, "alpha", "meta", { kind: "active" }, null)).toBe(".arc/active/meta-alpha.md");
+  expect(await workItemArtifactPath(root, { name: "alpha" }, "meta", { kind: "active" }, null)).toBe(".arc/active/meta-alpha.md");
 });
 
 it("keeps a fresh lease observation when an older read succeeds later", async () => {
@@ -59,7 +59,7 @@ it("keeps a fresh lease observation when an older read succeeds later", async ()
   expect(await readCheckoutLayoutContext(root, { fresh: true })).toMatchObject({ claim: "beta" });
   resume.release();
   expect(await older).toMatchObject({ claim: "alpha" });
-  expect(await workItemArtifactPath(root, "beta", "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-beta.md");
+  expect(await workItemArtifactPath(root, { name: "beta" }, "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-beta.md");
 });
 
 it("keeps a fresh lease observation when an older read rejects later", async () => {
@@ -74,5 +74,5 @@ it("keeps a fresh lease observation when an older read rejects later", async () 
   expect(await readCheckoutLayoutContext(root, { fresh: true })).toMatchObject({ claim: "beta" });
   await writeFile(resolveWorktreeMarkerPath(root), JSON.stringify(marker("gamma")));
   resume.release(); await refused;
-  expect(await workItemArtifactPath(root, "beta", "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-beta.md");
+  expect(await workItemArtifactPath(root, { name: "beta" }, "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-beta.md");
 });
