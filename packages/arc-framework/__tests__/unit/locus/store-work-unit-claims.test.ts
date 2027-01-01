@@ -75,10 +75,11 @@ it.each([false, true])("cleanup follows the bound holder's placement, completed=
   expect(result).toEqual({ warnings: [], releases: [], ended: completed ? [{ checkout: h.topology[0], owner: h.record.reference.owner }] : [] });
 });
 
-it("overlap resolves the live caller's bound identity before excluding its state targets", async () => {
+it("overlap reports the live caller's bound work-unit state targets", async () => {
   const h = await fixture(), frame = await claimFrame(h.store, h.cwd);
   const exec = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] }]).exec;
-  expect((await runStoreErrandOverlap({ store: h.store, cwd: h.cwd, exec, identity: "live-owner", teamMode: false,
-    baseBranch: "main", targetPaths: [".arc/active/meta-shared.md"], projectId: async () => "project", readFrame: async () => frame })).result)
-    .toEqual({ overlaps: [] });
+  const target = ".arc/active/in-flight/design-units/shared/meta-shared.md";
+  expect((await runStoreErrandOverlap({ store: h.store, cwd: h.cwd, exec, identity: "live-owner",
+    baseBranch: "main", targetPaths: [target], projectId: async () => "project", readFrame: async () => frame })).result)
+    .toMatchObject({ overlaps: [{ workItem: "shared", worktreePath: h.cwd, matchedPaths: [target] }] });
 });

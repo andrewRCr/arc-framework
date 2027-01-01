@@ -76,7 +76,7 @@ export const storeLatencyBounds: StoreLatencyBounds = {
     "arc status --json": {
       "long-idle": {
         small: { counts: { gitStarts: 98, decodes: 500, metadataParses: 689, contentParses: 184 } },
-        large: { counts: { gitStarts: 98, decodes: 12500, metadataParses: 8189, contentParses: 1684 } },
+        large: { counts: { gitStarts: 98, decodes: 11000, metadataParses: 8189, contentParses: 184 } },
       },
       "caught-up": {
         small: {
@@ -84,7 +84,7 @@ export const storeLatencyBounds: StoreLatencyBounds = {
           medianMs: { linux: 948, darwin: 956, win32: 1785 },
         },
         large: {
-          counts: { gitStarts: 14, decodes: 6151, metadataParses: 1652, contentParses: 1650 },
+          counts: { gitStarts: 14, decodes: 4651, metadataParses: 1652, contentParses: 150 },
           medianMs: { linux: 3525, darwin: 2893, win32: 4461 },
         },
       },

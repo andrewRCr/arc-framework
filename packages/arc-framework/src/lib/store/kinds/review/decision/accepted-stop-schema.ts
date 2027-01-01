@@ -15,11 +15,17 @@ const FixSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("criteria"), pass: ReviewPassSchema, findingIds }),
 ]);
 
+const unaskedFixes = z.array(ReviewFindingIdentitySchema).min(1).refine(ids => new Set(ids).size === ids.length,
+  "Each fix can be named once").describe("Fixes made after publication that no finding asked for, each by the fixId of its "
+  + "two answers. The stop ends the criteria read of each one it names.");
+
 export const AcceptedStopTermsSchema = z.strictObject({
   fixes: z.array(FixSchema),
   withdrawals: z.array(FixSchema),
   heldPass: ReviewCanonicalDigestSchema.optional(),
+  unaskedFixes: unaskedFixes.optional(),
 });
+export type AcceptedStopTerms = z.infer<typeof AcceptedStopTermsSchema>;
 
 const PairSchema = z.strictObject({ headSha: GitObjectIdSchema, diffBaseSha: GitObjectIdSchema });
 export const AcceptedStopOfferSchema = AcceptedStopTermsSchema.extend({
@@ -58,6 +64,7 @@ export const AcceptedReviewRiskSchema = AcceptedStopDisclosureSchema.extend({
   reason: ownerWords,
   fixes: AcceptedStopTermsSchema.shape.fixes,
   withdrawals: AcceptedStopTermsSchema.shape.withdrawals,
+  unaskedFixes: AcceptedStopTermsSchema.shape.unaskedFixes,
   unconfirmedCriteria: AcceptedStopChoiceSchema.shape.unconfirmedCriteria,
   criteriaMarks: z.literal("accepted-unconfirmed").optional(),
 });
@@ -71,6 +78,7 @@ export function describeAcceptedReviewRisk(risk: AcceptedReviewRisk): string {
     `Owner accepted review risk. ${risk.reason}`,
     ...(risk.criteriaMarks !== undefined && criteria.length === 0 ? ["Criteria marks are retained as accepted unconfirmed."] : []),
     ...(criteria.length === 0 ? [] : [`Criteria accepted unconfirmed — ${criteria.join(", ")}.`]),
+    ...(risk.unaskedFixes === undefined ? [] : [`This stop waives the criteria read of these fixes — ${risk.unaskedFixes.join(", ")}.`]),
     ...(withdrawn.length === 0 ? [] : [`Withdrawn fixes — ${withdrawn.join(", ")}.`]),
     "Later hosted findings stay on the pull request, outside this review. Another complete pass is available.",
   ].join("\n");

@@ -115,7 +115,6 @@ import {
   type ErrandErrorCode,
   type ErrandErrorStage,
 } from "../lib/errand/result-common.js";
-import { resolveOriginatingMetaPath } from "../lib/release/wu-resolution.js";
 import { resolveArcRoot } from "../lib/paths.js";
 import { PrioritySchema, SlugSchema, WorkClassSchema } from "../lib/kernel/index.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
@@ -353,9 +352,10 @@ export async function handleErrandCheck(
   opts: ErrandCheckOptions,
   interaction?: InteractionContext,
 ): Promise<void> {
-  const exec = createGitExec(interaction?.subprocess);
   const cwd = requireArcProjectRoot();
   if (!cwd) return;
+  const git = createGitExec(interaction?.subprocess);
+  const exec: GitExec = (command, args, options) => git(command, args, { ...options, cwd: options?.cwd ?? cwd });
 
   const targetPaths = (opts.target ?? []).map((t) => t.trim()).filter((t) => t !== "");
   if (targetPaths.length === 0) {
@@ -375,10 +375,15 @@ export async function handleErrandCheck(
   const store = openDefaultStore(cwd, exec);
   if (store.capabilities.stateOffBranch) {
     if (identity === null) {
-      emitErrandCheckResult({ overlaps: [], notes: ["No identity resolved; configure arc.identity, then rerun the overlap check."] }, [], true, opts.json === true);
+      const detail = "No ARC identity resolved. Set it with git config arc.identity <slug>, then rerun the overlap check.";
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify({ state: "unavailable", reason: "identity-unavailable", detail })}\n`);
+      } else {
+        p.log.warn(detail);
+      }
       return;
     }
-    const checked = await runStoreErrandOverlap({ store, cwd, exec, identity, teamMode: settings["team.mode"] === "true", baseBranch, targetPaths });
+    const checked = await runStoreErrandOverlap({ store, cwd, exec, identity, baseBranch, targetPaths });
     emitErrandCheckResult(checked.result, checked.warnings, checked.reachable, opts.json === true);
     return;
   }
@@ -396,7 +401,7 @@ export async function handleErrandCheck(
     exec,
     cwd,
     identity,
-    teamMode: settings["team.mode"] === "true",
+    teamMode: false,
     localOnly: false,
     expandLiveOnly: true,
     baseBranch,
@@ -410,7 +415,7 @@ export async function handleErrandCheck(
     targetPaths,
     baseBranch: baseRef,
     originatingWorktreePath: await currentWorktreePath(cwd, exec),
-    originatingMetaPath: await resolveOriginatingMetaPath(cwd),
+    originatingErrandOnly: true,
     snapshot,
   });
 
@@ -418,22 +423,26 @@ export async function handleErrandCheck(
 }
 
 function emitErrandCheckResult(result: ForeignArtifactDetectionResult, warnings: readonly InFlightWarning[], reachable: boolean, json: boolean): void {
+  const overlaps: ForeignArtifactDetectionResult["overlaps"] = result.overlaps.map(({ owner, ...overlap }) =>
+    owner !== undefined && SlugSchema.safeParse(owner).success ? { ...overlap, owner } : overlap);
   if (json) {
-    process.stdout.write(`${JSON.stringify(buildErrandCheckJsonEnvelope(result, warnings, reachable))}\n`);
+    process.stdout.write(`${JSON.stringify(buildErrandCheckJsonEnvelope({ ...result, overlaps }, warnings, reachable))}\n`);
     return;
   }
 
   p.intro("arc errand check");
   const caveats = formatErrandCheckCaveats(result);
-  if (result.overlaps.length === 0 && caveats.length === 0) {
+  if (overlaps.length === 0 && caveats.length === 0) {
     p.note("No in-flight work item touches the target — proceed without a caveat.", "Advisory");
   } else {
-    const lines = result.overlaps.map(
-      (o) => `${o.branch ?? o.workItem ?? "unknown work item"}  touches  ${o.matchedPaths.join(", ")}  (${formatOverlapLocation(o)})`,
-    );
+    const lines = overlaps.map((overlap) => {
+      const work = overlap.branch ?? overlap.workItem ?? "unknown work item";
+      const owner = overlap.owner === undefined ? "" : ` (owner ${overlap.owner})`;
+      return `${work}${owner}  touches  ${overlap.matchedPaths.join(", ")}  (${formatOverlapLocation(overlap)})`;
+    });
     p.note(
       [...lines, ...caveats].join("\n"),
-      result.overlaps.length > 0
+      overlaps.length > 0
         ? "Foreign overlap — coordinate or sequence after it integrates"
         : "Advisory caveat — review before proceeding",
     );

@@ -198,7 +198,7 @@ type ProviderHistoryCollisionRecovery =
 type ProviderHistoryConflictResolution =
   | { readonly status: "pending" }
   | { readonly status: "accepted"; readonly head: string; readonly tree: string }
-  | { readonly status: "refused" };
+  | { readonly status: "refused"; readonly detail?: string };
 
 async function checkedOutRef(git: GitExec, cwd: string): Promise<string | null> {
   try {
@@ -304,7 +304,7 @@ async function prepareResolutionWorkspace(input: {
   readonly head: string;
 }): Promise<
   | { readonly status: "prepared"; readonly path: string; readonly head: string }
-  | { readonly status: "refused"; readonly reason: string }
+  | { readonly status: "refused"; readonly reason: string; readonly detail?: string }
 > {
   const locator = await deriveResolutionWorkspace(input);
   if (locator.status === "refused") return { status: "refused", reason: "locator-unavailable" };
@@ -324,8 +324,8 @@ async function prepareResolutionWorkspace(input: {
     await input.git("git", ["worktree", "add", "--detach", "--", locator.path, input.head], {
       cwd: input.checkoutCwd,
     });
-  } catch {
-    return { status: "refused", reason: "create-failed" };
+  } catch (error) {
+    return { status: "refused", reason: "create-failed", detail: error instanceof Error ? error.message : String(error) };
   }
   const after = await observeDeliveryGateCheckout({
     exec: input.git,
@@ -376,7 +376,7 @@ async function adoptResolutionWorkspace(input: {
     pathExists,
   });
   return removed.status === "refused"
-    ? { status: "refused" }
+    ? { status: "refused", ...(removed.detail === undefined ? {} : { detail: removed.detail }) }
     : { status: "accepted", ...coordinates };
 }
 
@@ -386,22 +386,25 @@ async function cleanupPendingResolutionWorkspace(input: {
   readonly plan: DeliveryPlanV1;
   readonly deliverableId: string;
   readonly expectedHead: string;
-}): Promise<boolean> {
+}): Promise<{ readonly status: "clean" } | { readonly status: "refused"; readonly detail?: string }> {
   const locator = await deriveResolutionWorkspace(input);
-  if (locator.status === "refused") return false;
+  if (locator.status === "refused") return { status: "refused" };
   const observed = await observeDeliveryGateCheckout({
     exec: input.git,
     path: locator.path,
     pathExists,
   });
-  if (observed.status === "absent") return true;
-  if (observed.status !== "observed" || observed.head !== input.expectedHead) return false;
-  return (await removeDeliveryGateCheckout({
+  if (observed.status === "absent") return { status: "clean" };
+  if (observed.status !== "observed" || observed.head !== input.expectedHead) return { status: "refused" };
+  const removed = await removeDeliveryGateCheckout({
     exec: input.git,
     path: locator.path,
     expectedHead: input.expectedHead,
     pathExists,
-  })).status !== "refused";
+  });
+  return removed.status === "refused"
+    ? { status: "refused", ...(removed.detail === undefined ? {} : { detail: removed.detail }) }
+    : { status: "clean" };
 }
 
 async function readOrderedParents(
@@ -709,34 +712,37 @@ async function absorbProviderHistoryCollision(input: {
             oldHead: beforeMember.coordinates.head,
             refreshedPredecessorHead: predecessorHead,
           });
-          const resolution = workspaceResolution.status === "accepted"
+          const resolution = workspaceResolution.status !== "pending"
             ? workspaceResolution
-            : workspaceResolution.status === "refused"
-              ? { status: "refused" as const }
-              : await readProviderHistoryConflictResolution({
-                  git: input.git,
-                  cwd: input.resolutionCwd,
-                  ref: beforeMember.ref,
-                  oldHead: beforeMember.coordinates.head,
-                  oldTree: beforeMember.coordinates.tree,
-                  refreshedPredecessorHead: predecessorHead,
-                });
+            : await readProviderHistoryConflictResolution({
+                git: input.git,
+                cwd: input.resolutionCwd,
+                ref: beforeMember.ref,
+                oldHead: beforeMember.coordinates.head,
+                oldTree: beforeMember.coordinates.tree,
+                refreshedPredecessorHead: predecessorHead,
+              });
           if (resolution.status === "refused") {
             return {
               status: "refused",
               reason: "conflict-resolution-mismatch",
-              detail: "The named local member ref does not contain the exact approved two-parent resolution.",
+              detail: resolution.detail
+                ?? "The named local member ref does not contain the exact approved two-parent resolution.",
             };
           }
           if (resolution.status === "accepted") {
-            if (workspaceResolution.status === "pending" && !await cleanupPendingResolutionWorkspace({
-              git: input.git,
-              checkoutCwd: input.resolutionCwd,
-              plan: input.plan,
-              deliverableId: beforeMember.deliverableId,
-              expectedHead: beforeMember.coordinates.head,
-            })) {
-              return { status: "refused", reason: "workspace-unavailable" };
+            const cleanup = workspaceResolution.status !== "pending"
+              ? { status: "clean" as const }
+              : await cleanupPendingResolutionWorkspace({
+                  git: input.git,
+                  checkoutCwd: input.resolutionCwd,
+                  plan: input.plan,
+                  deliverableId: beforeMember.deliverableId,
+                  expectedHead: beforeMember.coordinates.head,
+                });
+            if (cleanup.status === "refused") {
+              return { status: "refused", reason: "workspace-unavailable",
+                ...(cleanup.detail === undefined ? {} : { detail: cleanup.detail }) };
             }
             const imported = await readCoordinates(input.git, input.cwd, resolution.head);
             if (imported?.head !== resolution.head || imported.tree !== resolution.tree) {
@@ -1155,7 +1161,7 @@ export class GhDeliveryProviderRefreshPort implements DeliveryProviderRefreshPre
               const conflictMember = input.before.members.find(
                 ({ ref }) => ref === collisionRecovery.conflictPreparation.topRef,
               );
-              const workspace = conflictMember === undefined
+              const workspace: Awaited<ReturnType<typeof prepareResolutionWorkspace>> = conflictMember === undefined
                 ? { status: "refused" as const, reason: "member-unavailable" }
                 : await prepareResolutionWorkspace({
                     git: this.options.git,
@@ -1168,7 +1174,8 @@ export class GhDeliveryProviderRefreshPort implements DeliveryProviderRefreshPre
                 ? {
                     status: "refused",
                     reason: "resolution-workspace-unavailable",
-                    detail: `ARC preserved the exact conflict state but could not prepare its detached workspace: ${workspace.reason}.`,
+                    detail: `ARC preserved the exact conflict state but could not prepare its detached workspace: ${workspace.reason}`
+                      + `${workspace.detail === undefined ? "" : ` (${workspace.detail})`}.`,
                   }
                 : {
                     status: "refused",

@@ -109,7 +109,7 @@ async function fixture(options: { boundary?: "singleton" | "delivery" | "none"; 
       ...(answers === undefined ? {} : { postPublicationFixes: [...answers] }),
       ...(approval === undefined ? {} : { fixRoundApproval: approval }) }, []);
   };
-  const stop = async (answers: readonly Answer[], pass = 1) => {
+  const stop = async (answers: readonly Answer[], pass = 1, unaskedFixes?: readonly string[]) => {
     clock += 60_000;
     const pair = { headSha: head, diffBaseSha: base };
     return createReviewDecisionPort(h.store, owner).create(ReviewDecisionSchema.parse({ schemaVersion: 1,
@@ -117,7 +117,8 @@ async function fixture(options: { boundary?: "singleton" | "delivery" | "none"; 
         headSha: head, subjectDigest: null },
       lane: "standard", decidedBy: "test-user", decidedAt: new Date(clock).toISOString(), basis: { passCount: 1 },
       choice: { kind: "accepted-stop", pair, covers: "The fixes' reads.", reason: "Accept the remaining review risk.",
-        postPublicationFixes: [...answers], offer: { fixes: [{ kind: "criteria", pass, findingIds: answers.map(({ fixId }) => fixId) }],
+        postPublicationFixes: [...answers], offer: { ...(unaskedFixes === undefined
+          ? { fixes: [{ kind: "criteria", pass, findingIds: answers.map(({ fixId }) => fixId) }] } : { fixes: [], unaskedFixes: [...unaskedFixes] }),
           withdrawals: [], repositoryId: projectId, owner, vehicle: "singleton", branch, baseRef: "main", baseTipSha: base, pair,
           passCount: 1 } } }));
   };
@@ -238,6 +239,14 @@ it.each([true, false])("keeps separate criteria approvals with the same finding 
     expect(fixes).toEqual([first, second]);
     expect(await h.readTwice()).toEqual(owed(`${findingId} changes a shipped outcome; ${findingId} adds a deferral.`));
   });
+
+it("lists a fix no finding asked for once where a code round's launch and a later stop both hold its answers", async () => {
+  const h = await fixture();
+  const found = { fixId: "pass-1-F1", shippedOutcomeChanged: true, addsDeferral: false }, unasked = { ...found, fixId: "longer-limit" };
+  await h.launch([asPlanned], [found, unasked], randomUUID(), { codeDispositionSetId: canonicalDigest({ set: 1 }) });
+  await h.stop([unasked], 1, [unasked.fixId]);
+  expect(await readQualifyingLandingFixes({ store: h.store, owner: h.owner, repositoryId: projectId })).toEqual([found, unasked]);
+});
 
 it.each([
   ["a refresh of readiness without a withdrawal", ["publication-claimed"]],

@@ -97,7 +97,7 @@ type GateResetResult =
 
 type PairCreationResult =
   | { readonly status: "created" | "adopted" }
-  | { readonly status: "refused"; readonly reason: string };
+  | { readonly status: "refused"; readonly reason: string; readonly detail?: string };
 
 export interface DeliveryReviewFixCandidateGatePreparationPorts {
   readonly observeGate: () => Promise<DeliveryReviewFixCandidateObservation>;
@@ -116,7 +116,7 @@ export interface DeliveryReviewFixCandidateGatePreparationPorts {
 export type DeliveryReviewFixCandidateGatePreparationResult =
   | { readonly status: "rematerialized" }
   | { readonly status: "already-rematerialized"; readonly replayed: true }
-  | { readonly status: "refused"; readonly reason: string };
+  | { readonly status: "refused"; readonly reason: string; readonly detail?: string };
 
 /** Reset one already-proved clean detached gate, restoring its prior head on failure. */
 export async function resetDeliveryReviewFixCandidateGate(input: {
@@ -159,13 +159,14 @@ export async function createDeliveryReviewFixCandidatePair(input: {
       ["worktree", "add", "--detach", "--", input.path, input.ref],
     );
     return { status: "created" };
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
     try {
       await input.exec("git", ["update-ref", "-d", input.ref, input.coordinates.head]);
     } catch {
-      return { status: "refused", reason: "create-rollback-failed" };
+      return { status: "refused", reason: "create-rollback-failed", detail };
     }
-    return { status: "refused", reason: "create-gate-failed" };
+    return { status: "refused", reason: "create-gate-failed", detail };
   }
 }
 
@@ -207,7 +208,8 @@ export async function prepareDeliveryReviewFixCandidateGate(
     }
     const created = await ports.createPair(input.current);
     if (created.status === "refused") {
-      return { status: "refused", reason: `candidate-pair-${created.reason}` };
+      return { status: "refused", reason: `candidate-pair-${created.reason}`,
+        ...(created.detail === undefined ? {} : { detail: created.detail }) };
     }
   } else if (coordinatesMatch(gate, input.current) && coordinatesMatch(candidate, input.current)) {
     return { status: "already-rematerialized", replayed: true };

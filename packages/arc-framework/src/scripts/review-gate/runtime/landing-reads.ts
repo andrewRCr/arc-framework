@@ -22,7 +22,7 @@ import { GitObjectIdSchema } from "../core/gate-contract-v2-schema.js";
 import type { ReviewClosure } from "../review-closure-schema.js";
 import { listAdversarialPasses } from "./adversarial-record-command.js";
 import type { ReviewInvocationInput } from "./invocation.js";
-import { readAmendmentCriteriaScope } from "./review-launch-amendment.js";
+import { isCriteriaReadStopped, readAmendmentCriteriaScope } from "./review-launch-amendment.js";
 import { readEarlierCodePasses } from "./review-launch-earlier-code.js";
 
 const SkippedReadSchema = z.strictObject({ state: z.literal("skipped"), reason: z.enum(["review-off", "no-reader", "owner-accepted"]) });
@@ -70,6 +70,7 @@ async function criteriaResult(input: LandingReadInput, launches: readonly Single
   if (recorded !== undefined) {
     return { state: "recorded", launchId: launch.id, pass: recorded.key.number, findings: recorded.pass.dispositions.length };
   }
+  if (await isCriteriaReadStopped(input, launches, launch.id)) return { state: "skipped", reason: "owner-accepted" };
   return { state: input.returnedCriteriaLaunch === launch.id ? "returned" : "unfinished", launchId: launch.id };
 }
 

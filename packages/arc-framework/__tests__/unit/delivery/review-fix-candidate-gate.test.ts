@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { GitExec } from "../../../src/lib/git/exec.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 import {
+  createDeliveryReviewFixCandidatePair,
   observeDeliveryReviewFixCandidateGate,
   prepareDeliveryReviewFixCandidateGate,
 } from
@@ -128,6 +129,32 @@ describe("prepareDeliveryReviewFixCandidateGate", () => {
       resetGate: unused,
       createPair: unused,
     })).resolves.toEqual({ status: "already-rematerialized", replayed: true });
+  });
+
+  it.each([
+    { undone: "removed", undo: { stdout: "" }, reason: "candidate-pair-create-gate-failed" },
+    { undone: "not removed", undo: { failure: { exitCode: 128, stderr: "reference is locked" } },
+      reason: "candidate-pair-create-rollback-failed" },
+  ])("reports why the checkout could not be created when its new reference is $undone", async ({ undo, reason }) => {
+    const ref = "refs/arc/delivery-candidates/plan/member";
+    const { exec } = scriptGitExec([
+      { match: ["update-ref", "-d", ref, currentHead], responses: [undo] },
+      { match: { prefix: ["update-ref"] }, responses: [{ stdout: "" }] },
+      { match: { prefix: ["worktree", "add"] }, responses: [{ failure: { exitCode: 128, stderr: "path is too long" } }] },
+    ]);
+
+    await expect(prepareDeliveryReviewFixCandidateGate({
+      before: { head: currentHead, tree: currentTree },
+      current: { head: currentHead, tree: currentTree },
+    }, {
+      observeGate: () => Promise.resolve({ status: "absent" }),
+      observeCandidate: () => Promise.resolve({ status: "absent" }),
+      rewriteCandidate: vi.fn(),
+      resetGate: vi.fn(),
+      createPair: (coordinates) => createDeliveryReviewFixCandidatePair({
+        exec, ref, path: gatePath, coordinates, ensureParent: () => Promise.resolve(),
+      }),
+    })).resolves.toEqual({ status: "refused", reason, detail: expect.stringContaining("path is too long") });
   });
 
   it.each([
