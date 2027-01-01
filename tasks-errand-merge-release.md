@@ -496,7 +496,7 @@ entry and one close entry, and a run with each condition failed or unread in tur
         - a standing word gives `merge-given`, and its printed step runs as printed
         - a host that holds the merge, an open review and a base to merge in are answered as today, with a word or
           without
-        - after `ask --at other` the act answers `request-approval`, and never `merge-given` for that word again
+        - after `ask --at other` the act never answers `merge-given` for that word again
         - a log with an unknown entry beside the word gives `merge-given`, and the merge command then halts with its
           repair
         - a log of another clone, and an empty one, give `request-approval`
@@ -594,7 +594,9 @@ within its limit with no limit raised, and the decision record reads Accepted.
           the exceptions: a stop that only holds a commit or a push for the person, which D4 leaves out; a stop whose
           own step merges the base in, which D7 leaves out; and a wait that ends `pending / await`, whose step the
           session shows before it stops (D7).
-        - It gains `act-ready / merge-given`, which goes past the interlock to the wait, and `approval-needed`.
+        - It gains `act-ready / merge-given`, which goes past the interlock to the wait, and `approval-needed`. Its step
+          that sends an invalidated request again once the change is undone is for an approval alone. A `given-ahead`
+          request takes its printed step instead.
         - That rule covers the findings ask and the author check's ask too. Each of the three shows `offerText`
           unchanged and takes `yes, and merge` as the answer that leads to `give`.
         - It loses what a result already says: how to fill in `mergeMethod`, who owns lock recovery, that the merge
