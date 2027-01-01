@@ -32,13 +32,13 @@ requests outside the 70, so the binding decisions move no verdict. Writing an en
 70 to an ask: four asks to approve a further review pass or its route, which an Errand's review no longer makes, and one
 question of the session's own. 37 of the 70 merge with no ask, and 41 as review runs today.
 
-Two costs that grow with finished Errands are known. One is the archive read that scans a quarter once for each folder
-(`archivedFolders`; project inbox `3f4ee1e2`), which about fifteen callers reach. The other is a check before a write
-that looks another work item up by name, which loads every finished item's records (`createRefWriteViews`);
-`autonomy-levels` plans its repair in its first task. Two more have been narrowed: a listing of the saved state
-(`captureRefViewState`; #1698) and a listing by kind (`listCapturedRecords`). The list kept growing by one, so the
-specification states the project's cost rule and lets the cost test decide what breaks it. That is a condition for
-switching on and not for building: the step ships switched off and writes no log until then.
+One cost that grows with finished Errands is known: a check before a write that looks another work item up by name,
+which loads every finished item's records (`createRefWriteViews`); `autonomy-levels` plans its repair in its first task.
+Three more have been repaired: an archive read that scanned a quarter once for each folder (`archivedFolders`; #1705,
+which has a test of its own), a listing of the saved state (`captureRefViewState`; #1698) and a listing by kind
+(`listCapturedRecords`). The list kept growing by one, so the specification states the project's cost rule and lets the
+cost test decide what breaks it. That is a condition for switching on and not for building: the step ships switched off
+and writes no log until then.
 
 The merge's record is the one `autonomy-levels` already gives a merge given ahead: the act entry written as the merge is
 admitted, naming the word and holding the evidence, and the close entry that names the landing once it is confirmed. So
@@ -250,7 +250,8 @@ The specification says what each rule is. These are the choices behind them, and
 - **A refused merge method is counted by what no longer matches the word.** Counting it as a changed host policy was
   tried. It named the wrong cause where the checkout's own `merge.strategy` had changed, since both give the same
   refusal.
-- **ADR-051 is annotated and not superseded,** as it did itself to parts of ADR-029 and ADR-034.
+- **ADR-054 is annotated and not superseded.** It governs an Errand's merge approval since #1704, and ADR-051 points to
+  it.
 - **The review repair that switching on waited for has landed as #1683,** so the specification no longer names it. A
   reviewer of a local review returns the ID of the target it was given, and `arc review local attest` checks that before
   it records the result. Before that, a result could be recorded for a target its reviewer had not read, and a word goes
@@ -397,16 +398,14 @@ size and word. 37 pass, 24 stop on a path, 2 on size and 7 on the word.
   `de1305cb`), so Success Criterion 1's test may be the first.
 - **Errands for Success Criterion 6.** 22 finished Errands hold review launches: #1666, #1668 to #1673, #1675, and #1677
   to #1690. A local source reviewed 21 of them, the hosted one reviewed #1666, and 17 had findings. Their review records
-  are in this repository's archive, `refs/arc/archive/2026-q4`. A plain clone does not fetch it, so the second reader's
-  copy has to be given it. Each is read at the head it merged, which is its merge commit's second parent.
+  are in this repository's archive, `refs/arc/archive/2026-q4`. A plain clone does not fetch it. The head each merged is
+  its merge commit's second parent.
 - **A close that runs later.** A merge that landed without its close finishing is closed by `arc errand close`
   (`closeApart`), which is one of the two routes that write the close entry.
-- **The last read of the host comes after the draft lock is lifted.** `host-policy-evidence` lands first in the merge
-  files. On its branch `arc errand merge` lifts the lock, asks the host for its verdict once more and puts the lock back
-  if the answer is no (`sendErrandMerge`, `stopOnHostAnswer`). So an act entry can stand with no merge sent. A failed
-  check or a missing required review can also first appear there, after the conditions passed. Today's result then
-  stands, and the next run reads every condition again. That branch has a review still to come, so reread the code once
-  it is on the base branch.
+- **The last read of the host comes after the draft lock is lifted.** `arc errand merge` lifts the lock, asks the host
+  for its verdict once more and puts the lock back if the answer is no (`sendErrandMerge`, `stopOnHostAnswer`). So an
+  act entry can stand with no merge sent. A failed check or a missing required review can also first appear there, after
+  the conditions passed. Today's result then stands, and the next run reads every condition again.
 
 ## The task list's review in progress
 
@@ -469,8 +468,7 @@ settled instead. Prompt `0ef32249`, report `25c29146`. No fourth round: both fix
   that, in D7, D11, Tasks 4.3 and 5.1 and the build note.
 
 **Pass 2 of 2, independent.** 11 findings, all confirmed at source: 2 major and 9 minor. 8 are fixed and 3 declined, and
-no fix is new design. Prompt `580097d8`, report `09657a9c`. One fix check of these fixes follows, and the review ends
-there.
+no fix is new design. Prompt `580097d8`, report `09657a9c`. A fix check of these fixes follows.
 
 - **F7** (major, one cause with F10 and F11): D10 and Task 4.5 say what each of the two closing commands answers when
   its write is refused.
@@ -492,3 +490,27 @@ Corrections made while the fixes were checked against the code: F10 reached Task
 with a check unfinished as no occasion for an ending, and two sentences in the specification on a review that nothing
 has requested; F11's digest exception reached D2; F2's exception reached the specification's section on
 `host-policy-evidence`; F5 reached D8's sentence on D3's read and the notes' sentence on how an offer counts.
+
+**Fix check, round 1 after pass 2, independent.** Seven findings, all confirmed at source: 1 major and 6 minor. Five are
+fixed and two declined, and no fix is new design. Prompt `87b0f641`, report `0945ccaf`. Round 2 follows, and the review
+ends there.
+
+- **F1** (major): Task 5.3.a excepts only a wait that ends `pending / await`. One that ends with a failed check ends the
+  word, whatever else is unfinished.
+- **F3** (minor): a method forbidden during a run had drawn a finding in four looks, so D7's rule is cut to three named
+  failures and has no exception. Criterion 2 and Task 4.3 test conditions that fail before the run starts.
+- **F4** (minor): Task 3.4 keeps the check reading that the host step went by.
+- **F5** (minor): the trial's inputs had drawn a finding in five looks. Task 3.6 states one rule, that both readers get
+  the same recorded set, and the build finds out what the set holds. Rejected: listing every input in the plan.
+- **F7** (minor): a close whose write is refused answers `refused`.
+- **F2** (minor, declined): where the host allows a merge whose required check is unfinished, a draft's person is told
+  only to wait. GitHub reports such a draft as blocked.
+- **F6** (minor, declined): `autonomy-levels` does not say that two spellings of a pattern share a digest. The cost is
+  one ask that does not come.
+
+Three updates for work that landed meanwhile: `host-policy-evidence` is described as it stands on the base branch
+(#1704); the archive read that scanned a quarter for each folder is repaired (#1705), so one known cost is left and Task
+1.4 no longer counts that scan; and the new decision record annotates ADR-054, which governs an Errand's merge approval,
+in place of ADR-051.
+
+Correction made while these were checked against the code: F3 reached D7's fourth step, which names three failures.
