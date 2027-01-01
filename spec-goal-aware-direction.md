@@ -1019,9 +1019,9 @@ Four cases are worth naming, and they are not a full list:
   stored file costs the same.
 - **The second publish after a landing removed an entry** repeats what every publish reads, the records of finished
   units included (`pullPushBasis`).
-- **A second look at one shipped unit** (A6) costs what the store asks for any shipped record, which it finds among all of
-  them. ARC takes one only when another save lands just as it follows up a rename of a shipped unit, or a landing beside
-  another of the entry's units. The rename took 21 object reads with 2 shipped units and 45 with 8.
+- **A second look at one shipped unit** (A6) costs what the store asks for any shipped record, which it finds among all
+  of them. ARC takes one only when another save lands just as it follows up a rename of a shipped unit, or a landing
+  beside another of the entry's units. The rename took 21 object reads with 2 shipped units and 45 with 8.
 - **The short list at session start** looks through the full listing in memory, finished units included, for the units
   the entries name. It reads nothing more. Such a scan took about 0.1 ms for 1,000 units. `arc status --project` already
   makes one.
