@@ -344,7 +344,7 @@ ask that the spec or the list had not named.
   request, so a grant ended at that very stop would have left the continuation refused. Review's stored policy request
   had the same fault (pass 1, F19), and the rule is now stated once.
 - **Every logged ask shows the level and the range.** Only the boundaries built them, and the next report starts after
-  the last answered ask, so commits shown at a findings ask might never have been shown as a range.
+  the last answered ask, so the commits behind a findings ask might never have been shown as a range.
 - **A changed entry offered at a close is approved as a queued entry,** before its Errand opens. An approval of the
   open Errand cannot exist yet, since the claim is drawn at the open. Starting it without a run withdraws the old
   approval first, so no second question follows.
