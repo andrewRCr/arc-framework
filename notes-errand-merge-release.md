@@ -234,6 +234,10 @@ The specification says what each rule is. These are the choices behind them, and
 - **Only a stored ending ends the word.** The session writes one before it shows a result that stops. Rejected: having
   the wait for checks or the merge record the stop itself, which adds machinery to save one ask. So a session lost
   between a stop and its ending leaves the word standing, and the specification states that as a limit.
+- **A failure asks only until the draft lock is lifted.** In the seconds after that, today's retry stands and the next
+  run asks where the failure is still there. Rejected: asking at those reads too. The command would have to carry the
+  failure past an error in putting the lock back, and read the host once more after a refused merge, and each way of
+  wording the exceptions left a case out.
 - **No condition of its own for a grant.** That a log shows no grant is already part of when a word stands, so a
   separate condition could never be the only one to fail, and no test could show it working.
 - **A measurement decides what a log may add to the archive's cost.** A list of the reads involved missed one each time
@@ -396,9 +400,9 @@ size and word. 37 pass, 24 stop on a path, 2 on size and 7 on the word.
 - **The last read of the host comes after the draft lock is lifted.** `host-policy-evidence` lands first in the merge
   files. On its branch `arc errand merge` lifts the lock, asks the host for its verdict once more and puts the lock back
   if the answer is no (`sendErrandMerge`, `stopOnHostAnswer`). So an act entry can stand with no merge sent. A failed
-  check or a missing required review can also first appear there, after the conditions passed, and D7's rule that such a
-  refusal asks covers it: test it at that read too. That branch has a review still to come, so reread the code once it
-  is on the base branch.
+  check or a missing required review can also first appear there, after the conditions passed. Today's result then
+  stands, and the next run reads every condition again. That branch has a review still to come, so reread the code once
+  it is on the base branch.
 
 ## The task list's review in progress
 
@@ -452,3 +456,10 @@ instead of repaired again. Prompt `b3595a3b`, report `fe828744`. Round 3 follows
 - **F1** (minor): D7 and Task 4.3 say only that today's result and step come first where the lock cannot be put back. In
   that one case a check that failed and has since passed can merge with no new ask.
 - **F3** (minor): the 70 rows keep `fixes` as one kind for two asks.
+
+**Fix check, round 3 after pass 1, independent.** Two findings, both confirmed at source and both minor, on one cause: a
+draft lock that cannot be put back. It had drawn a finding again after a cut-back, so the design question under it was
+settled instead. Prompt `0ef32249`, report `25c29146`. No fourth round: both fixes take a rule out. Pass 2 follows.
+
+- **F1, F2** (minor, one cause): a failed condition asks until the draft lock is lifted, and today's results stand after
+  that, in D7, D11, Tasks 4.3 and 5.1 and the build note.
