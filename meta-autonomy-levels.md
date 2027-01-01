@@ -1,8 +1,8 @@
 # Metadata: autonomy-levels
 
-| **State**  | **Owner** | **Branch** | **Class** | **Priority** |
-| ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Novel`   | `P1`         |
+| **State** | **Owner** | **Branch**             | **Class** | **Priority** |
+| --------- | --------- | ---------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `feat/autonomy-levels` | `Novel`   | `P1`         |
 
 - **Cohort:** `approval-flow-refinement`
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-autonomy-levels.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** activate-design-unit Step 4 — Publish the work branch
 
 - **State at Handoff:** `c499e5c58bff1314a68f1c899e3b724899fd0783`
 - **Commit at Handoff:** `35d17768d74533e383ace1f0b49f7ec2ad1c8269`
