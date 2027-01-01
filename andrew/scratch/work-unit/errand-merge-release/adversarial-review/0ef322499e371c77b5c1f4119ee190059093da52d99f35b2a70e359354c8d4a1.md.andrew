@@ -1,0 +1,112 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+All paths are relative to this clone's root. It is a disposable copy. The code, its Git config and every other
+repository are read-only for you; write only under `review-probes/`. Do the work yourself; don't delegate it.
+
+Rubric:
+This is a fix check of a task list: it checks the repairs made after the second fix check. Gate question: do the
+changes hold? The design unit's Class is Heavy. Check the changes on four axes:
+
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed. Read that method whole
+  first.
+- propagation and completeness: that method's sweep, over everything a changed rule governs in the task list, the
+  specification, the notes and source.
+- new failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- The two kept versions of each planning artifact. None is tracked; each was copied into this clone.
+  - `review-context/reviewed/tasks-errand-merge-release.md`, `review-context/reviewed/spec-errand-merge-release.md` and
+    `review-context/reviewed/notes-errand-merge-release.md`: as the second fix check read them
+  - `.arc/active/current/tasks-errand-merge-release.md`, `.arc/active/current/spec-errand-merge-release.md` and
+    `.arc/active/current/notes-errand-merge-release.md`: as they stand now, the settled artifacts. The notes' section on
+    the review's own history was left out of both copies, since it holds the author's conclusions.
+- Each file's first line, `arc-base`, is a storage marker and no part of the change.
+
+The code to ground against is this clone's commit: the branch of the design unit `host-policy-evidence`, which lands
+before this one and contains a recent `main`. The second fix check read the same commit.
+
+Key files, not necessarily complete (under `packages/arc-framework/`):
+- `src/scripts/integration/errand-merge.ts`, `errand-merge-host.ts`, `errand-merge-composition.ts`
+- `src/scripts/review-gate/host-merge-reading.ts`, `merge-method.ts`, `merge-lock-refusal.ts`,
+  `hosts/github/published-head-runs.ts`, `hosts/github/checks-await.ts`
+- `src/handlers/errand-merge-close.ts`, `src/lib/errand/close-runtime.ts`, `close-locus.ts`, `store-runtime.ts`
+- `src/lib/store/ref/archive-read.ts`, `write-views.ts`, `view-state.ts`, `sync-checks.ts`,
+  `src/lib/store/kinds/meta/reference-rules.ts`, `src/lib/store/diagnostics.ts`
+- `__tests__/helpers/store/measure-cli.ts`, `store/ref-projection-timing.ts`; `__tests__/e2e/store-cli-counts.e2e.test.ts`
+- `arc/system/workflows/arc/supplemental/run-errand.md`
+
+Reference, where an axis or a finding needs it:
+- `.arc/reference/strategies/arc/strategy-task-list-formatting.md`, `.arc/system/rules/DEV-RULES.ARC.md`,
+  `.arc/system/rules/DEV-RULES.PROJECT.md`, `.arc/reference/adr/`
+- `review-context/autonomy-levels/` — copies of the sibling design unit's specification and task list, which these files
+  refer to. They are not under review.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The second fix check's findings as reported are in `review-context/round-2-findings.md`, numbered here in their order.
+The approved action on each:
+
+- Finding 1 (spec D7 and § Cross-cutting Considerations; tasks Task 4.3): **fix**. Cut it back: where the lock can't be
+  put back, today's result and step come first, with this request in that step. The specification's later paragraph on
+  `host-policy-evidence` names that one exception.
+- Finding 2 (tasks Task 3.6): **fix**. Take Word and Settings out of the trial. It compares Paths, Size and Review, with
+  this repository's list and 400 lines.
+- Finding 3 (notes § The replay's 70 merges; tasks Task 3.5): **fix**. Say in the notes and Task 3.5 that the table keeps
+  the notes' own kinds, `fixes` among them.
+
+No correction was made after those fixes landed, and no other change was approved since those versions.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # the axis it fails, in the rubric's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author | separation-failure |
+                # independent, by source-grounding's rule) and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
