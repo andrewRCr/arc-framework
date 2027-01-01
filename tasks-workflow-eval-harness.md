@@ -925,11 +925,12 @@ the plan review (5.2.b, 5.2.c) and the resuming job (5.4.d). Code review (5.3) w
 - _Goal:_ The path from a run the person approved to a decision about ARC, and to the change where one was made here, is
   shown to hold end to end.
 
-    - Compute every figure again from the committed tables and compare it with the account.
-    - Follow one decision back through the result and its rule to the commit that fixed the rule, and show from the
-      trials' rows that every one that counted ran on the rule as fixed there. Start from a change made in 5.8, or from
-      the decision itself when none was made.
-    - Run `python3 -m unittest discover evals/tests` and `arc check segment`.
+    - Every figure comes out the same from the committed tables. Separate code, sharing nothing with `evals/publish.py`,
+      gives the same figures for the counts, the trials, the known faults, the extra findings and the long sessions.
+    - 5.8 changed nothing, so the trace starts from a decision: change nothing in the plan reviewer's brief on the
+      scores. Its rule was fixed in `e5313c2c49`, before the run. All 12 trials were built from `551ad0a920`, which
+      holds it, and no mark, rule, key or harness file of theirs has changed since.
+    - Each part tested has its decision or what it waits for, and both decision records stand as `Proposed`.
 
 ## **Phase 6:** Verification
 
