@@ -5210,3 +5210,24 @@ Someone who makes an edit again, after another save put the earlier text back, l
 - _Approach:_ decide it with the entry on a save from an editor that didn't reload (`b96cb483`), since both come from
   what a stamp can tell. One way is to forget a take-in record when the file is laid out again with other content.
 - _Captured during:_ the fixes of a review of `goal-aware-direction`.
+
+### `[ ]` **Let a stack take an extra review by a source listed earlier**
+
+- _Kind:_ `Fix`
+- _Area:_ `Review`
+- _Created:_ `2027-01-01`
+- _Captured by:_ `andrew`
+- _Id:_ `b68ee69e`
+
+Someone who wants a hosted review of a stacked pull request that a local review already settled gets a raw internal
+error, or no extra review and no reason.
+
+- _Observation:_ `arc review status --source codex-pr --additional-pass <grant>` on a two-member delivery whose plan
+  lists `codex-pr` before `delegated-agent`, after local reviews settled both. At the reviewed head it is refused with
+  the schema's own JSON: "explicit standard-review source cannot precede recorded source progress"
+  (`review-policy-driver.ts`). At a head whose review only carried over, the grant changes nothing: the answer stays
+  settled and doesn't mention it, whichever source is named. A grant that names its basis is refused on a stack with a
+  remedy meant for other checkouts. On an Errand the same request at the reviewed head asks the hosted source.
+- _Approach:_ decide whether a stack should take a held extra review as single pull requests and Errands do. If not,
+  refuse with a plain reason and a remedy in all three cases.
+- _Captured during:_ the `stack-status-named-source` Errand.
