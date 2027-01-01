@@ -221,19 +221,13 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
 - _Goal:_ The paths and the lines a merge is judged by are those of the change that would land, with nothing a person's
   Git settings can hide.
 
-    - Both take the merge base of the head and the base commit that the final plan read. Two merge bases, or none, fail
-      both conditions.
-    - Paths come from `readChangedPaths` in `lib/reach-check.ts`. Two other functions have that name, in
-      `checkout-work.ts` and `base-overlap.ts`. Size comes from `resolveChangeStats`. Each gains an option for
-      `--ignore-submodules=none` that only these reads use, since review counts with one and the check that picks test
-      suites reads with the other. The paths are read with their output kept whole, since the executor otherwise trims
-      it.
-    - Build `test-first` (one behavior at a time):
-        - a rename counts at both ends, and the unchanged source of a copy does not count
-        - a changed submodule is seen under `diff.ignoreSubmodules=all`, by each function, and without the option each
-          gives the answer it gives today
-        - a deleted file in a named path fails the paths, and a path that starts or ends with a space is read as it is
-        - a binary file counts as a path and as no lines, and a count that is not known fails the size
+- _Outcome:_ `readChangeRange` in `src/lib/merge-given-ahead/` gives the paths, the line count and whether a single merge
+  base exists, and judges none of them. A read that fails throws, and its caller fails the condition. `main` now passes
+  `--ignore-submodules=none` in both reads (#1702), so neither gained the planned option. The count needed one more guard:
+  an attributes file, a diff driver or a size threshold can have Git count a text file as no lines. Where Git gives no
+  count for a file whose content is text, the size is not known (`uncounted-text`), and a size not known fails.
+  `readChangedPaths` moved to `lib/git/changed-paths.ts`, since the shipped CLI cannot load Vitest, which
+  `reach-check.ts` needs.
 
 ### `[ ]` **3.2 Read the whole overlap with other work in flight — D9**
 
