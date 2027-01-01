@@ -171,10 +171,10 @@ findings ask and the author check's ask it adds three things:
 **A word is never assumed.** The gate's own question is unchanged, and a plain yes answers only that. The offer names an
 answer of its own, `yes, and merge`. Only an answer that gives the merge in words leads to `give`.
 
-**`give`** is a printed step, run like any other (`code-review.md`, § Following a printed step). Its input holds what
-the ask went by: the claim, the base branch, the merge method and the host's policy fingerprint, the terms digest, and
-the ID of every ending in the log when the ask was shown, that ask's own included. `give` adds the branch's current head
-and this clone's ID, and writes the word. Its text says when to run it:
+**`give`** is a printed step, run like any other (`code-review.md`, § Following a printed step). Its input names the
+ask, for the word's title, and holds what that ask went by: the claim, the base branch, the merge method and the host's
+policy fingerprint, the terms digest, and the ID of every ending in the log when the ask was shown, that ask's own
+included. `give` adds the branch's current head and this clone's ID, and writes the word. Its text says when to run it:
 
 - after the commit the answer released, whether the gate's or the last of the approved fixes. Where the answer released
   none, it covers the head the ask was about;
@@ -303,11 +303,12 @@ no request is printed or nothing merges, and the result's next action says what 
    batch).
 7. Release the draft lock and send the merge, pinned to the head and the method, as today.
 
-Where the base moves while the merge is being sent, the command puts the draft lock back and answers with a retry, as it
-does today (`reobserveErrandAfterBaseMove`). The next run starts at step 1, so it checks the conditions against the new
-base and writes an act entry of its own. If the log changed between step 2 and the act entry, the store refuses that
-entry with `version-conflict`. Nothing merges, and the result says to run the step again. Nothing compares the log after
-the act entry, so an ending written while the merge is being sent does not stop it (D11).
+Where the host refuses the merge and the base has moved, the command puts the draft lock back and looks once more, as it
+does today (`reobserveErrandAfterBaseMove`). It sends nothing more in that run. It answers with what that look finds,
+such as a landing or a base to merge in, and otherwise with a retry. The next run starts at step 1, so it checks the
+conditions against the new base and writes an act entry of its own. If the log changed between step 2 and the act entry,
+the store refuses that entry with `version-conflict`. Nothing merges, and the result says to run the step again. Nothing
+compares the log after the act entry, so an ending written while the merge is being sent does not stop it (D11).
 
 **A log is read whole** only where all of these hold:
 
@@ -331,18 +332,20 @@ wait for.
 | `conditions-unread` / `retry`          | something could not be read, and nothing read with it failed       | It names each unread condition and its repair. The word stands, no ask comes, and its step is this request again                                                                                                      |
 
 - **What the command stops on first is answered first.** A log that was not read whole comes before anything else, since
-  without it nobody knows whether a word stands. A check still running stops the run before paths, size or overlap are
-  read, and a later run asks if one of those fails. Among the conditions step 5 reads together, a failure outranks an
-  unread one, since repairing the read would not save the merge.
+  without it nobody knows whether a word stands. Where today's sequence stops on a check still running, paths, size and
+  overlap are not read, and a later run asks if one of those fails. Where the host allows the merge beside that check,
+  the sequence goes on and the conditions are read together. Among the conditions step 5 reads together, a failure
+  outranks an unread one, since repairing the read would not save the merge.
 - **Only an ending ends the word, and the session writes one before it shows a result that stops for the person**
   (`ask --at other`). That is any result whose next action is `stop` or `request-approval`, whether the merge act, the
   wait for checks (`arc review checks await`) or the merge gave it, except a `stop` whose own step merges the base in. A
   failed check found by the wait is one. A result that waits, retries or completes brings no ask and writes no ending,
   whatever it reports, since the merge reads every condition again.
 - **A refusal that is one of D8's failures always asks.** Where the command answers one of them with a retry or a stop,
-  as it may for a failed check, a missing required review, a review that asks for changes or a method the host no longer
-  allows, it answers this request with `approval-needed` and names the condition. That holds at every read of the host,
-  those made after the draft lock is lifted or the merge is refused included.
+  as it may for a failed check, a missing required review or a review that asks for changes, it answers this request
+  with `approval-needed` and names the condition. That holds at every read of the host, those made after the draft lock
+  is lifted or the merge is refused included. A method the host no longer allows is found by the first read of the next
+  run where it changed during this one.
 - **Every other state today's command can answer keeps its meaning.** `review-closure-open`, `awaiting-checks` and
   `host-pending` are halts already: the word stands and no ask comes. A step that repeats the merge repeats the
   `given-ahead` request.
@@ -670,11 +673,13 @@ message from another session gives no word, as it gives no approval today.
   log's own name being read with them is accepted too.
 - What else a log adds is settled by measuring it, and no list here decides it. As that unit's measurement does, the
   cost test runs each command the rule names over finished Errands that hold a log and over the same ones without, for
-  one set and for twice as many. It covers a refresh after one more close, a full rebuild, and a sync of two copies that
-  have each closed several Errands. A read that loads more log content as finished Errands are added, or whose work
-  grows faster than their number, is named in the test with its repair, and the test fails on one it does not name. The
-  step is not switched on while the test names one. One is known today, project inbox `3f4ee1e2`, and its repair is not
-  this design's.
+  one set and for twice as many. It covers a save that looks another work item up by name, a refresh after one more
+  close, a full rebuild, and a sync of two copies that have each closed several Errands. A read that loads more log
+  content as finished Errands are added, or whose work grows faster than their number, is named in the test with its
+  repair, and the test fails on one it does not name. The step is not switched on while the test names one. Two are
+  known today, and neither repair is this design's: an archive quarter's list that is read again for each folder
+  (project inbox `3f4ee1e2`), and a check before a write that loads every finished item's records to look one up by name
+  (`createRefWriteViews`).
 
 **The merge path's other change.** `host-policy-evidence` changes the same files. Neither design depends on the other,
 and whichever lands second is fitted to what it finds:
