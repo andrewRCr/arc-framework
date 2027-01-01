@@ -259,7 +259,7 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
         - `merge` returns today's merge ask until Task 4.1 composes the granted one.
         - _Retired in:_ Phase 4
 
-    - `[ ]` **2.5.d Compose the stop report and the span's range**
+    - `[x]` **2.5.d Compose the stop report and the span's range**
         - `readAutonomySpan` (`lib/autonomy/span.ts`) gives the span as data, and `stop-report.ts` turns it, the log and
           the caller's own facts into text: `composeStopReport` for a whole stop, and `composeAboveAsk` for what goes
           above an ask composed elsewhere. The owed decisions lead and the one question comes last, as in the merge ask
