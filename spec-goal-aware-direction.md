@@ -181,7 +181,8 @@ that here._
 - **An item's version** covers its own text and not its place, so moving an entry or renaming an outcome changes no
   entry's version. For the other lists `entryVersion` covers the section too. An outcome's version covers its heading
   and its own text, and none of its entries.
-- A person may write other text under an item. ARC keeps it and shows none of it.
+- A person may write other text under an item. ARC keeps it and shows none of it, except to say why such text holds an
+  entry back from removal (§ D6.2).
 
 The personal template differs in its title, `# Direction: my order`, and in its note, which reads: "Once ARC publishes
 this, anyone who can read the place it publishes to can read it, earlier versions included."
@@ -197,6 +198,8 @@ this, anyone who can read the place it publishes to can read it, earlier version
 | `Order confirmed` | The top    | A date, or `unconfirmed`, in backticks                    | § D1.5           |
 
 - **Only a title is required.** An item without `Why here` is shown with no reason.
+- **A field's line starts with any bullet,** `-`, `*` or `+`, with any space after it. A line in another form is other
+  text, which § D6.2 looks at before ARC removes the entry.
 - **A value that does not fit its field** is refused at the write, as in the other entry lists (`parseEntry`). The
   refusal names the item, the field and the value.
 - **A comment that is never closed** is refused at the write too, naming the item it opens in. It would hide every item
@@ -722,8 +725,11 @@ A person writes these documents. ARC changes one by itself in three cases and no
 - **The act comes first.** ARC changes a document after the landing, the rename or the split has been stored, in a write
   of its own to that document's ref. It is never part of the act's own batch, because a batch gives one provenance to
   every ref it changes (`prepareRefCommits`) and fails as one.
-- **It reads the document as it stands then,** and tries up to three times when the document changes meanwhile
-  (`runDecision`).
+- **It lands only while the records it was decided from still stand** (A6). ARC reads the document as it stands then, and
+  what the change rests on beside it: which units are open, and what a name means. The write names the state of the
+  store at that moment. The store compares it under its own lock and refuses the write when the document or any other
+  record has changed since. ARC then looks and decides again, three times in all (`runDecision`). Looking again reads
+  open units only (`openWork`), and by its UID a unit that was open before, so it never grows with finished work.
 - **When it cannot make the change, the act's result says so** in one line: which document, why, and the command that
   repairs it. That line goes in the archive's `warnings`, the rename's `advisories` and the split's `notices`. The act
   still succeeds, and nothing tries again by itself.
@@ -732,9 +738,10 @@ A person writes these documents. ARC changes one by itself in three cases and no
 - **In doubt it changes nothing.** An unsettled conflict in the document is doubt in all three cases. For a landing, so
   is a name on the entry that fits no unit or more than one. For a rename or a split, the old name fitting no unit
   afterwards is expected. For a split, doubt is another open unit that also holds it, because the entry may mean that
-  one, and ARC sees that in the listing the split already reads. For a rename, doubt is an old name that meant another
-  unit, or may have. The rename already works that out for the other records that name the unit
-  (`readRenameResolution`), and a resumed one asks it again.
+  one, and so is a destination that no longer has its name. For a rename, doubt is an old name that meant another unit,
+  or may have, and a new name that the unit has given up since. The rename already works out the first for the other
+  records that name the unit (`readRenameResolution`), and a resumed one takes it from the lookup of the old name that
+  every rename makes.
 
 #### D6.2 — A landing removes a delivered entry
 
@@ -753,6 +760,11 @@ Whichever is stored second finds both shipped and removes the entry.
 - **Between two clones** the later to publish sees both landings and removes the entry. Every archive changes a record
   both clones share (`anchorRefWriteManifest`). So when both publish at once the slower is refused, fetches the other's
   landing and publishes again, all before its closeout reads.
+- **An entry whose other text names an open unit stays** (A7). Before ARC removes an entry, at a landing or by
+  `arc direction tidy`, it looks at everything but the title and the fields it read, comments included. A name there
+  that an open unit has or had, or that cannot be settled, holds the entry back, and the result quotes the name and says
+  what to do. A person can write a second `Work` line in more ways than any list of spellings holds, and each one that
+  ARC does not read is such text. Titles and reasons name other units as a matter of course, so they do not count.
 - An outcome is never removed this way.
 - Repeating the archive of a unit that has already landed reads a new listing and runs this again. It finds nothing to
   do, or finishes what an interrupted run missed.
@@ -1140,5 +1152,9 @@ brings that to the maintainer if it does.
   _Supersedes:_ § D3.5 table, limits. _Trigger:_ 2.6 door. _Work:_ none. _Revalidated:_ pending → verify-design-unit.
 - **A5** — 2026-12-31 — design: only the clone that moves the state asks before the copy, not one that follows.
   _Supersedes:_ § D3.4 ¶3. _Trigger:_ 5.2 door. _Work:_ none. _Revalidated:_ pending → verify-design-unit.
+- **A6** — 2027-01-01 — design: ARC's own change lands only while the records it was decided from still stand.
+  _Supersedes:_ § D6.1 ¶2. _Trigger:_ pass-3-F3 review. _Work:_ review-fix. _Revalidated:_ review-fix.
+- **A7** — 2027-01-01 — spec-depth: ARC never removes an entry itself while its other text names an open unit.
+  _Supersedes:_ none. _Trigger:_ pass-3-F1 review. _Work:_ review-fix. _Revalidated:_ review-fix.
 
 ---
