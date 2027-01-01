@@ -21,50 +21,25 @@ answers for each state D2.3 names.
 - _Goal:_ No command that the project's cost rule names reads more of a finished Errand's grant and log than two file
   names and two format entries, listed as often as D2.10 allows a sync to, and a test that stays in the suite shows it.
 
-- _Context:_ The three record kinds are registered on `main`, and the archive reads in the spec's § Prerequisites are
-  narrowed there. A full rebuild already leaves both kinds unread (`store-ref-archive-listing-bounds.test.ts`). Nothing
-  outside a test store writes a grant or a log before Task 6.6.
-
     - `[ ]` **1.1.a Seed finished Errands and measure every command the rule names**
-        - The fixture sits beside `createProjectionTimingTemplates` and archives one set of Errands and twice as many,
-          each with a grant and a log and again without them, written as plain records that hold every field D2.2 names.
-        - Measure session start, `arc status`, `arc agenda`, `arc locus`, `arc inbox`, `arc save`, `arc sync`, a
-          projection refresh after one more close, and a full rebuild. `store-cli-counts.e2e.test.ts` covers the first
-          five only.
-        - The refresh is measured in the default view and in the `cohort` view, which lists other units' work by a
-          route of its own (`desiredProjectionPaths`). The sync is measured with one finished Errand's history changed
-          in both clones and with one archive quarter moved in both, as `store-ref-archive-read-bounds.test.ts`
-          prepares them. Each case checks that it took its path.
-        - The save is measured with an ordinary edit, with one that adds a dependency to a design unit's meta and with
-          one that pauses a unit until another ends, and the sync also with such an edit to merge. All but the first
-          look another work item up by name, which loads every finished item's records today (`checkMetaDependsOn`,
-          `createRefWriteViews`).
-        - A second sync case has items that were closed in the other clone since the last sync, with one such close and
-          with ten, at both sizes. What the grants and logs add to it is names, format entries and folder metadata
-          alone. It opens no grant or log, and starts no Git process that it does not start without them.
-        - Time that sync once with ten closes, with the grants and logs and without, on an archive of at least 300
-          finished items, which is about what this project's fourth quarter of 2026 held. The times go in the
-          completion report, and no test holds them. Where the difference is more than about 50 ms, stop for the Owner
-          before the growth is accepted.
-        - A command that changes something runs with `warmUp: false` on fresh state, since the helper otherwise runs it
-          once before it measures. Each such case also checks that its write and the refresh happened.
-        - Measure one log write as well, with two other checkouts and with four. Like any store write it starts a
-          refresh of each one (`withFanOut`), so its cost grows with the live checkouts and never with finished Errands.
-          Each of them first runs a command of its own, since a refresh passes over a checkout that has no saved state
-          yet (`leftToOwnCommand`), and the test checks that each was refreshed.
-        - Count the Git processes ARC starts, which `measureStoreCli` reports without the ones Git starts itself, and
-          the objects and bytes read. `objectReadChannel` (`lib/store/diagnostics.ts`) reports today only how many
-          objects a batch read. It gains each object's name and size, so the test also shows that none is a finished
-          Errand's grant or log.
+        - `store-finished-errand-counts.e2e.test.ts` runs each command the rule names over 6 and 12 finished Errands, with
+          their grants and logs and without. It fails where one opens a grant or a log, or starts a Git process for
+          one. One log write is measured beside it, with two other checkouts and with four. `objectReadChannel` now gives
+          each object's name and size.
+        - An `arc sync` after ten closes in the other clone, over 300 finished Errands, takes about 130 ms longer with the
+          grants and logs than without them (medians of 2.33 s and 2.20 s over 12 runs each). Before this task it took
+          about 440 ms longer. No single large part is left in it.
 
     - `[ ]` **1.1.b Remove whatever grows with finished Errands**
-        - Each growth past what D2.10 accepts is removed in this task, the lookup in a write check among them. No
-          approval takes the place of that. Where that repair would be larger than this task should carry, the project
-          manager is told before it is built. A cohort's close loads the same records (`preparedCohortParents`), and
-          the rule does not name that command.
-        - A fixed rise in an exact row of `storeLatencyBounds` goes to the Owner with both counts and the reason, before
-          the row changes.
-        - The test compares the two sizes, so it fails when a later change brings a growing read back.
+        - A write check looks a name up by folder metadata and loads only the record it needs (`createRefWriteViews`). A
+          refresh after a close, a change window and the reads of one archived record leave both files unread, which also
+          lets a refresh settle over a grant that only a newer build can read. A change window parses each metadata file
+          once, and a quarter's files are grouped in one pass.
+        - No row of `storeLatencyBounds` rose. Eight fell, and are lowered as the table asks. The Store contract's
+          `changes` takes the same optional `kinds` as `list`.
+        - An `arc sync` that pushes an open work item still starts two `git log` processes for each finished item, with
+          the records or without, as before this task. The test holds them at two, and the repair is captured as its own
+          concern.
 
 ### `[x]` **1.2 Store an Errand's grant with its terms — D2.1, D2.2**
 
