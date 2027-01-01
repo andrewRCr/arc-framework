@@ -5234,8 +5234,8 @@ Someone who accepts a stop after a criteria finding's fix was launched still can
 criteria read has run, even though the stop names that fix.
 
 - _Observation:_ accepted before the launch, a stop that names the fix ends its read: the launch records the read as
-  skipped. Accepted after the launch, the stop is recorded as `owner-accepted`, but `arc review pre-publication` keeps the
-  `criteria-read-unfinished` and `criteria-fix-read-owed` blockers. Their remedies only say to run the read.
+  skipped. Accepted after the launch, the stop is recorded as `owner-accepted`, but `arc review pre-publication` keeps
+  the `criteria-read-unfinished` and `criteria-fix-read-owed` blockers. Their remedies only say to run the read.
   Reproduced end to end on `be87eef158`, on a published singleton design unit.
 - _Approach:_ treat the read as ended whichever came first, as a fix that no finding asked for is treated once
   `stop-covers-unasked-fix-read` lands. That Errand adds one shared test for a read a stop ended
