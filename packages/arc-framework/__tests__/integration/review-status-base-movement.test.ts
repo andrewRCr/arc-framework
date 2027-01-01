@@ -8,6 +8,7 @@
  */
 
 import { launchSizing } from "../helpers/review-protocol.js";
+import { githubBranchWithoutClassicRules } from "../helpers/github-branch-rules.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 
@@ -184,6 +185,8 @@ async function installHost(root: string): Promise<string> {
     draft: false,
     merge_commit_sha: TEST_MERGE,
     mergeable: true,
+    mergeable_state: "clean",
+    rebaseable: true,
     head: { ref: HEAD_REF, sha: headSha, repo: { full_name: REPOSITORY } },
     base: { ref: "main", sha: "%s", repo: { full_name: REPOSITORY } },
   });
@@ -226,12 +229,16 @@ async function installHost(root: string): Promise<string> {
     `  api:repos/${REPOSITORY}/pulls/${String(PULL_REQUEST)})`,
     `    ${readBase}`,
     `    printf '${pull}\\n' "$base" ;;`,
-    `  api:repos/${REPOSITORY}/branches/main) printf '%s\\n' '{}' ;;`,
+    `  api:repos/${REPOSITORY}/branches/main) printf '%s\\n' '{"protected":false}' ;;`,
     `  api:repos/${REPOSITORY}/commits/${TEST_MERGE})`,
     `    ${readBase}`,
     `    printf '{"parents":[{"sha":"%s"},{"sha":"${headSha}"}]}\\n' "$base" ;;`,
     "  api:--paginate) printf '%s\\n' '[[]]' ;;",
-    `  api:graphql) printf '%s\\n' '${hostReview}' ;;`,
+    "  api:graphql)",
+    "    case \" $* \" in",
+    `      *' branch=main '*) printf '%s\\n' '${JSON.stringify(githubBranchWithoutClassicRules)}' ;;`,
+    `      *) printf '%s\\n' '${hostReview}' ;;`,
+    "    esac ;;",
     '  *) echo "unexpected host invocation: $*" >&2; exit 1 ;;',
     "esac",
     "",

@@ -114,8 +114,10 @@ async function priorWrite(input: LaunchInput, owner: ReviewLaunchBasis["owner"],
     throw refused(`The fix round has ended: launch ${value.id} recorded its answers at ${launchHead(value)}.`, ended);
   }
   const stop = await readAcceptedStop({ store: live, owner, repositoryId: target.repositoryId });
-  if (stop !== undefined && offerNamesRound(stop.value.choice.offer, round)
-    && isDeepStrictEqual(stop.value.choice.postPublicationFixes, answers)) {
+  const stopped = stop?.value.choice;
+  // the stop may hold answers for fixes outside the round beside the round's own
+  if (stop !== undefined && stopped !== undefined && offerNamesRound(stopped.offer, round)
+    && answers.every(answer => stopped.postPublicationFixes?.some(held => isDeepStrictEqual(held, answer)) === true)) {
     throw refused(`The fix round has ended: the accepted stop at ${stop.value.subject.headSha} recorded its answers.`, ended);
   }
   return undefined;
@@ -149,7 +151,7 @@ export async function carryFixRound(submitted: ReviewLaunchRequest, input: Launc
  * the stop's answers where the round's fixes end at the stop and no launch follows them.
  *
  * the round must be this offer's: its owner, and fixes among those the offer names. Answers the Owner also gives by
- * hand must be the round's own.
+ * hand must be the round's own, but for the fixes the offer names that no finding asked for, which join them.
  */
 export function fixRoundStopAnswers(fixRound: string | undefined, offer: AcceptedStopOffer,
   given: ReviewLaunchRequest["postPublicationFixes"]): ReviewLaunchRequest["postPublicationFixes"] {
@@ -159,11 +161,14 @@ export function fixRoundStopAnswers(fixRound: string | undefined, offer: Accepte
     throw refused("The fix round names fixes or an owner this stop's offer does not.",
       "Accept the offer the round's own release printed, with that round's fixRound.");
   }
-  if (given !== undefined && !isDeepStrictEqual(given, round.answers)) {
+  const unasked = given?.filter(({ fixId }) => offer.unaskedFixes?.includes(fixId)) ?? [];
+  const byHand = given?.filter(answer => !unasked.includes(answer)) ?? [];
+  if (byHand.length > 0 && !isDeepStrictEqual(byHand, round.answers)) {
     throw refused("The judgment's postPublicationFixes differ from the fix round's answers.",
       "Leave the answers to the fix round, which carries the Owner's reply, and retry the acceptance.");
   }
-  return round.answers;
+  const answers = [...round.answers ?? [], ...unasked];
+  return answers.length === 0 ? undefined : answers;
 }
 
 /** a stop records the round's answers only where no launch already holds them */

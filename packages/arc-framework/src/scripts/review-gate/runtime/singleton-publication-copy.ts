@@ -61,7 +61,7 @@ async function addsOnlyCopy({ cwd, exec }: Checkout, reviewedHead: string, head:
     .then(result => result.stdout.trim(), () => "");
   const [parents, changed, held, expected] = await Promise.all([
     exec("git", ["rev-list", "--parents", "-n", "1", head], { cwd }),
-    exec("git", ["diff", "--name-only", "--no-renames", "-z", reviewedHead, head], { cwd }),
+    exec("git", ["diff", "--name-only", "--no-renames", "--ignore-submodules=none", "-z", reviewedHead, head], { cwd }),
     blob(`${head}:${copy.path}`),
     exec("git", ["hash-object", "--stdin", `--path=${copy.path}`], { cwd, input: copy.content }),
   ]);
@@ -98,11 +98,12 @@ function copyCommitArgs(workUnit: string, path: string): string[] {
 /** stage the copy on the reviewed head, refusing staged changes beyond it; whether its commit is still owed */
 async function stagePublicationCopy(checkout: Checkout & { workUnit: string }, copy: PublicationCopy): Promise<boolean> {
   const { cwd, exec } = checkout;
-  const staged = (await exec("git", ["diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD"], { cwd })).stdout
-    .split("\0").filter(path => path !== "" && path !== copy.path);
+  const staged = (await exec("git", ["diff", "--cached", "--name-only", "--no-renames", "--ignore-submodules=none", "-z",
+    "HEAD"], { cwd })).stdout.split("\0").filter(path => path !== "" && path !== copy.path);
   if (staged.length > 0) {
     throw new PublicationCopyRefusal(`The index holds staged changes beyond the design copy: ${staged.join(", ")}.`, {
-      text: "Set them aside and retry publication, or commit them and review the new head first",
+      text: "Set them aside and retry publication, or commit them and review the new head first. A stash leaves a submodule "
+        + "staged, so commit or unstage that one",
       argv: ["git", "stash", "push", "--staged", "--message", `set aside before publishing ${checkout.workUnit}`] });
   }
   await writeDesignCopy({ cwd, exec, stageMatching: true }, copy.path, copy.content);

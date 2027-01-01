@@ -12,6 +12,7 @@ import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { continuation, localPrepareRequest, type LocalPreparePayload } from "./review-protocol.js";
 import { printedRespond } from "./printed-respond.js";
+import { githubBranchWithoutClassicRules, heldMerge, type MergeHold } from "./github-branch-rules.js";
 import { stateDirectory, stateGit } from "./store-locus-inbox-fixture.js";
 import { seedWorkUnit } from "./store/seed-work-unit.js";
 
@@ -83,6 +84,8 @@ const asked = args[args.indexOf("--json") + 1]?.split(",") ?? [];
 if (asked.includes("mergeCommit")) Object.assign(pr, { mergeCommit: merged ? { oid: merged } : null, reviewDecision: "" });
 const print = value => console.log(JSON.stringify(value));
 const stackTip = ${JSON.stringify(stackTip ?? null)};
+const holdFile = ${JSON.stringify(join(bin, "hold.json"))};
+const hold = fs.existsSync(holdFile) ? JSON.parse(fs.readFileSync(holdFile, "utf8")) : null;
 const runsFile = ${JSON.stringify(join(bin, "runs.json"))};
 const runs = fs.existsSync(runsFile) ? JSON.parse(fs.readFileSync(runsFile, "utf8")).map(run => ({
   id: 151, workflow_id: 73, name: "CI", run_number: 8, run_attempt: 1, event: "pull_request", status: "completed",
@@ -90,7 +93,14 @@ const runs = fs.existsSync(runsFile) ? JSON.parse(fs.readFileSync(runsFile, "utf
   pull_requests: [{ number: ${pull}, head: { sha: head }, base: { repo: { id: 49 } } }], ...run,
 })) : null;
 if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
-else if (command === "pr ready") process.exitCode = 0;
+else if (command === "pr ready" && args.includes("--undo") && process.env.ARC_TEST_HOST_REFUSE_HOLD === "1") {
+  console.error("gh: Converting to a draft failed (HTTP 502)");
+  process.exitCode = 1;
+}
+else if (command === "pr ready") {
+  const draft = args.includes("--undo"), next = draft ? hold : hold?.onReady ?? hold;
+  if (next) fs.writeFileSync(holdFile, JSON.stringify({ ...next, pull: { ...next.pull, draft } }));
+}
 else if (command === "pr close") fs.writeFileSync(${JSON.stringify(join(bin, "closed"))}, "");
 else if (command === "pr list") {
   const headFilter = args.includes("--head") ? args[args.indexOf("--head") + 1] : branch;
@@ -109,17 +119,24 @@ else if (command === "pr checks") print(runs.map(run => ({ name: run.name, state
   : run.conclusion === "success" ? "pass" : "fail",
   link: "https://github.com/" + repository + "/actions/runs/" + run.id + "/job/" + (run.id + 1000) })));
 else if (command === "api repos/" + repository) print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
-else if (command === "api repos/" + repository + "/branches/main") print({});
+else if (command === "api repos/" + repository + "/branches/main") print({ protected: false });
 else if (command === "api repos/" + repository + "/commits/" + testMerge) print({ parents: [{ sha: base }, { sha: head }] });
 else if (command === "api repos/" + repository + "/pulls/${pull}") print({ number: ${pull}, state: merged || closed ? "closed" : "open",
   merged: Boolean(merged), draft: false, head: { ref: branch, sha: head, repo: { full_name: repository } },
-  base: { ref: "main", sha: base, repo: { full_name: repository } }, merge_commit_sha: merged || testMerge, mergeable: true });
+  base: { ref: "main", sha: base, repo: { full_name: repository } }, merge_commit_sha: merged || testMerge, mergeable: true,
+  mergeable_state: "clean", rebaseable: true, ...hold?.pull });
 else if (stackTip && command === "api repos/" + repository + "/pulls/" + stackTip.pull) print({
   number: stackTip.pull, state: "open", merged: false, draft: false,
   head: { ref: stackTip.branch, sha: git("rev-parse", "refs/heads/" + stackTip.branch), repo: { full_name: repository } },
-  base: { ref: branch, sha: head, repo: { full_name: repository } }, mergeable: true,
+  base: { ref: branch, sha: head, repo: { full_name: repository } }, mergeable: true, mergeable_state: "clean", rebaseable: true,
 });
+else if (command === "api graphql" && args.includes("branch=main")) print(${JSON.stringify(githubBranchWithoutClassicRules)});
+else if (hold && command === "api graphql" && args.some(arg => arg.includes("reviewThreads"))) print(hold.threads);
+else if (hold && command === "api graphql" && args.some(arg => arg.includes("reviewDecision"))) print(hold.review);
 else if (stackTip && command === "api graphql") print({ data: { repository: { pullRequest: { reviewDecision: null } } } });
+else if (hold && command === "api --paginate" && args.includes("repos/" + repository + "/rules/branches/main?per_page=100")) print(hold.rulesets);
+else if (command === "api --paginate" && args.includes("repos/" + repository + "/rules/branches/main?per_page=100"))
+  print(process.env.ARC_TEST_BRANCH_LINEAR_HISTORY === "1" ? [[{ type: "required_linear_history" }]] : [[]]);
 else if (command === "api --paginate") print(runs !== null && args.some(arg => arg.includes("/actions/runs?"))
   ? [{ workflow_runs: runs }] : [[]]);
 else if (command === "api repos/" + repository + "/pulls/${pull}/merge") {
@@ -149,6 +166,9 @@ else { console.error("Unexpected host invocation:", ...args); process.exitCode =
     open: () => writeFile(join(bin, "open"), ""),
     /** set the pull request's own runs at its current head, where an empty list is a project whose runs never report */
     reportRuns: (runs: Record<string, unknown>[]) => writeFile(join(bin, "runs.json"), JSON.stringify(runs)),
+    /** hold the merge as GitHub does, until the next hold replaces what it answers, or `onReady` does as the draft comes off */
+    hold: (hold: MergeHold, onReady?: MergeHold) => writeFile(join(bin, "hold.json"),
+      JSON.stringify({ ...heldMerge(hold), ...(onReady === undefined ? {} : { onReady: heldMerge(onReady) }) })),
     close: () => writeFile(join(bin, "closed"), ""),
     attempts: () => readFile(join(bin, "merge-attempts"), "utf8").then(value => value.trim().split("\n"), () => []),
     merges: () => readFile(join(bin, "merge-calls"), "utf8").then(value => value.trim().split("\n"), () => []),

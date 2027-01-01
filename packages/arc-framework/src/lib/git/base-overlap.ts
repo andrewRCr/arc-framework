@@ -232,7 +232,7 @@ async function analyzeRevisionOverlapWithClassifier(options: {
 async function readChangedPaths(exec: GitExec, mergeBase: string, revision: string): Promise<string[] | null> {
   try {
     return parseNulPaths((await exec("git", [
-      "diff", "--name-only", "-z", "--no-renames", `${mergeBase}..${revision}`,
+      "diff", "--name-only", "-z", "--no-renames", "--ignore-submodules=none", `${mergeBase}..${revision}`,
     ])).stdout);
   } catch {
     return null;

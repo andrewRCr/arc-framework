@@ -21,7 +21,7 @@ import type { ReviewCopyInDiff } from "../core/review-primitives.js";
 import type { RefusedHostedCompletion } from "../hosted/completion.js";
 import type { ReviewProposalClosure } from "../review-closure-schema.js";
 import { acceptedStopDisclosure } from "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
-import type { ResponseOfferedReviewStop, ResponseStopPreview } from "../core/review-stop-command-schema.js";
+import type { OfferedReviewStop, ResponseStopPreview } from "../core/review-stop-command-schema.js";
 import type { ReviewLaunchCriterionIdentity } from "../../../lib/store/kinds/review/launch/criteria.js";
 import type { Remedy } from "../../../lib/store/refusal.js";
 import type { RespondCommandDependencies } from "./respond-command.js";
@@ -37,7 +37,7 @@ export interface ResponseApprovalRelease {
 
 /** the observed stop or the reason the stop command could not offer one */
 export interface ResponseStopFacts {
-  stopOffer?: ResponseOfferedReviewStop;
+  stopOffer?: OfferedReviewStop;
   stopPreview?: ResponseStopPreview;
   stopUnconfirmedCriteria?: ReviewLaunchCriterionIdentity[];
   stopUnavailable?: { condition: string; remedy: Remedy };

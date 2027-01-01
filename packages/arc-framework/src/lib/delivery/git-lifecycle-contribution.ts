@@ -88,7 +88,7 @@ export async function classifyGitDeliveryTerminalDelta(input: {
       topRef: input.topRef,
     });
     const { stdout } = await input.exec("git", [
-      "diff", "--name-only", "-z", input.fromRevision, input.toRevision, "--",
+      "diff", "--name-only", "--ignore-submodules=none", "-z", input.fromRevision, input.toRevision, "--",
     ]);
     return classifyDeliveryTerminalDelta({
       changedPaths: stdout.split("\0").filter((path) => path !== ""),

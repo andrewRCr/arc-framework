@@ -104,6 +104,11 @@ function checkExtraPassBasis(value: ReviewDecision, choice: Extract<ReviewDecisi
   }
 }
 
+/** whether the stop names this fix exactly once, so that its answers have one fix to belong to */
+export function stopNamesFixOnce({ fixes, unaskedFixes = [] }: z.infer<typeof AcceptedStopChoiceSchema>["offer"], fixId: string): boolean {
+  return [...fixes.flatMap(fix => fix.findingIds), ...unaskedFixes].filter(id => id === fixId).length === 1;
+}
+
 function bindsAcceptedStop(value: ReviewDecision, choice: z.infer<typeof AcceptedStopChoiceSchema>): boolean {
   const { lineage, headSha, subjectDigest } = value.subject;
   return value.lane === "standard" && value.decidedBy !== null && value.decidedAt !== null
@@ -111,8 +116,7 @@ function bindsAcceptedStop(value: ReviewDecision, choice: z.infer<typeof Accepte
     && lineage.headSha === headSha && headSha === choice.offer.pair.headSha && subjectDigest === null
     && choice.pair.headSha === headSha && choice.pair.diffBaseSha === choice.offer.pair.diffBaseSha
     && value.basis?.passCount === choice.offer.passCount
-    && (choice.postPublicationFixes?.every(answer => choice.offer.fixes.flatMap(fix => fix.findingIds)
-      .filter(id => id === answer.fixId).length === 1) ?? true);
+    && (choice.postPublicationFixes?.every(answer => stopNamesFixOnce(choice.offer, answer.fixId)) ?? true);
 }
 
 function checkLocalCancellation(value: ReviewDecision, fail: (message: string) => void): void {

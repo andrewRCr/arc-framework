@@ -1,4 +1,5 @@
 import { verificationTaskList } from "../fixtures/verification-task.js";
+import { githubBranchWithoutClassicRules } from "../helpers/github-branch-rules.js";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -120,7 +121,7 @@ async function installHostedReview(cwd: string, headSha: string, baseSha: string
     "pr:list": [{ number: pullRequest, url, state: "OPEN", baseRefName: "main", headRefName: branch, headRefOid: headSha }],
     "pr:checks": [{ name: "merge-ok", state: "SUCCESS", bucket: "pass" }],
     [`api:${pull}`]: { number: pullRequest, state: "open", merged: false, draft: false, mergeable: true,
-      mergeable_state: "clean", merge_commit_sha: merge, head: { ref: branch, sha: headSha, repo: { full_name: repository } },
+      mergeable_state: "clean", rebaseable: true, merge_commit_sha: merge, head: { ref: branch, sha: headSha, repo: { full_name: repository } },
       base: { ref: "main", sha: baseSha, repo: { full_name: repository } } },
     [`api:${api}`]: { allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false },
     [`api:${api}/commits/${merge}`]: { parents: [{ sha: baseSha }, { sha: headSha }] },
@@ -129,6 +130,7 @@ async function installHostedReview(cwd: string, headSha: string, baseSha: string
     [`api:${api}/commits/${headSha}/check-runs?filter=all&per_page=100`]: [{ check_runs: [] }],
     [`api:${api}/commits/${headSha}/statuses?per_page=100`]: [[]],
     "api:user": { id: 1 },
+    "graphql:branch": githubBranchWithoutClassicRules,
     "api:graphql": { data: { repository: { pullRequest: { reviewDecision: null,
       reviewThreads: { nodes: [], pageInfo },
       latestOpinionatedReviews: { nodes: [] },
@@ -146,7 +148,8 @@ async function installHostedReview(cwd: string, headSha: string, baseSha: string
     `const thread = ${JSON.stringify(thread)};`,
     `const responses = ${JSON.stringify(responses)};`,
     "const args = process.argv.slice(2);",
-    "const route = args[1] === '--paginate' ? 'api:' + args[3] : args.slice(0, 2).join(':');",
+    "const route = args[1] === '--paginate' ? 'api:' + args[3] : args[1] === 'graphql' && args.includes('branch=main')",
+    "  ? 'graphql:branch' : args.slice(0, 2).join(':');",
     `if (route === ${JSON.stringify(`api:${issue}`)} && args.includes('body=' + request.body)) {`,
     "  if (existsSync(posted)) throw new Error('Duplicate hosted review request');",
     "  writeFileSync(posted, '', { flag: 'wx' });",

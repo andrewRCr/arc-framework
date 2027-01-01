@@ -245,7 +245,7 @@ export function createDeliveryReviewFixReleaseEffectPorts(input: {
     listStagedPaths: async () => {
       const output = (await input.exec(
         "git",
-        ["diff", "--cached", "--name-only", "-z", "--"],
+        ["diff", "--cached", "--name-only", "--ignore-submodules=none", "-z", "--"],
         { cwd: input.cwd },
       )).stdout;
       return output.split("\0").filter((path) => path !== "");
@@ -292,7 +292,7 @@ export function createDeliveryReviewFixReleaseEffectPorts(input: {
       const [pathsResult, messageResult] = await Promise.all([
         input.exec(
           "git",
-          ["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "HEAD", "--"],
+          ["diff-tree", "--no-commit-id", "--name-only", "--ignore-submodules=none", "-z", "-r", "HEAD", "--"],
           { cwd: input.cwd, objectAccess: "local-only" },
         ),
         input.exec("git", ["log", "-1", "--format=%B"], {

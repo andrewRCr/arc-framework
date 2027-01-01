@@ -1,5 +1,6 @@
 /** Errand terminal fixtures derived from the independent acquisition/frame providers. */
 import { createLifecycleHarness } from "./store/lifecycle-harness.js";
+import { currentStateVersion, recordKey } from "./store/model.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { TransientIdentityRecordV3Schema, serializeTransientIdentityRecord } from "../../src/lib/errand/identity-record.js";
@@ -7,6 +8,7 @@ import { acquireDerivedLocusEvidence, type DerivedLocusEvidenceIO } from "../../
 import { readDerivedLocusFrame } from "../../src/lib/locus/derived-reader.js";
 import type { SubjectMetaIO } from "../../src/lib/locus/subject-meta.js";
 import type { WorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+type Fixture = Awaited<ReturnType<typeof terminalStoreFixture>>;
 const subjectMetaIO: SubjectMetaIO = {
   readFile: async () => { throw new Error("Unexpected checkout metadata"); }, pathExists: async () => false,
   realpath: async path => path, lstat: async () => ({ isSymbolicLink: () => false }),
@@ -43,4 +45,22 @@ export async function terminalStoreFixture() {
     return readDerivedLocusFrame({ ...evidence, store: h.store, identity: "alice", enteringCheckoutPath,
       canonicalizePath: async path => path, subjectMetaIO });
   } };
+}
+
+/** corrupt a record below write validation, in both current storage and its saved-state copy, and return the repair */
+export function corruptStoredBytes(h: Fixture, reference: Fixture["saved"]["reference"], content: string): () => void {
+  const key = recordKey(reference), current = h.store.state.records.get(key);
+  const snapshot = h.store.state.snapshots.get(currentStateVersion(h.store.state))?.get(key);
+  if (current === undefined || snapshot === undefined) throw new Error("Expected persisted record and snapshot");
+  const previous = current.content; current.content = content; snapshot.content = content;
+  return () => { current.content = previous; snapshot.content = previous; };
+}
+
+/** remove the Errand's record from current storage and its saved-state copy, and return the step that puts it back */
+export function removeStoredErrand(h: Fixture): () => void {
+  const key = recordKey(h.saved.reference), current = h.store.state.records.get(key);
+  const snapshots = h.store.state.snapshots.get(currentStateVersion(h.store.state)), snapshot = snapshots?.get(key);
+  if (current === undefined || snapshots === undefined || snapshot === undefined) throw new Error("Expected persisted record and snapshot");
+  h.store.state.records.delete(key); snapshots.delete(key);
+  return () => { h.store.state.records.set(key, current); snapshots.set(key, snapshot); };
 }

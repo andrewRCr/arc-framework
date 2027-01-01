@@ -6,9 +6,9 @@ const base = "a".repeat(40), tree = "b".repeat(40), worktree = "c".repeat(40);
 const raw = (path: string, old = "d", next = "e") => `:100644 100644 ${old.repeat(40)} ${next.repeat(40)} M\0${path}\0`;
 it("refuses only the staged paths that also differ in the worktree", async () => {
   const { exec } = scriptGitExec([
-    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", base, tree] },
+    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--ignore-submodules=none", base, tree] },
       responses: [{ stdout: raw("src/partial.ts") + raw("src/staged.ts"), stderr: "" }] },
-    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", tree, worktree] },
+    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--ignore-submodules=none", tree, worktree] },
       responses: [{ stdout: raw("src/partial.ts", "e", "f") + raw("src/unstaged.ts"), stderr: "" }] },
   ]);
   await expect(findPartiallyStagedChecks({ git: exec, gitInput: async () => "f".repeat(40) }, "/repository",
@@ -18,9 +18,9 @@ it("refuses only the staged paths that also differ in the worktree", async () =>
 
 it("permits unstaged inputs outside the staged path set", async () => {
   const { exec } = scriptGitExec([
-    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", base, tree] },
+    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--ignore-submodules=none", base, tree] },
       responses: [{ stdout: raw("src/staged.ts"), stderr: "" }] },
-    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", tree, worktree] },
+    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--ignore-submodules=none", tree, worktree] },
       responses: [{ stdout: raw("src/unstaged.ts"), stderr: "" }] },
   ]);
   await expect(findPartiallyStagedChecks({ git: exec, gitInput: async () => "f".repeat(40) }, "/repository",
@@ -29,9 +29,9 @@ it("permits unstaged inputs outside the staged path set", async () => {
 
 it("finds partially staged additions before the first commit", async () => {
   const { exec } = scriptGitExec([
-    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "f".repeat(40), tree] },
+    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--ignore-submodules=none", "f".repeat(40), tree] },
       responses: [{ stdout: `:000000 100644 ${"0".repeat(40)} ${"d".repeat(40)} A\0src/added.ts\0`, stderr: "" }] },
-    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", tree, worktree] },
+    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--ignore-submodules=none", tree, worktree] },
       responses: [{ stdout: raw("src/added.ts"), stderr: "" }] },
   ]);
   await expect(findPartiallyStagedChecks({ git: exec, gitInput: async () => "f".repeat(40) }, "/repository",
@@ -42,9 +42,9 @@ it("finds partially staged additions before the first commit", async () => {
 
 it("retains historical conflicts equal to the first parent at the staging boundary", async () => {
   const { exec } = scriptGitExec([
-    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", base, tree] },
+    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--ignore-submodules=none", base, tree] },
       responses: [{ stdout: "", stderr: "" }] },
-    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", tree, worktree] },
+    { match: { prefix: ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--ignore-submodules=none", tree, worktree] },
       responses: [{ stdout: raw("src/conflicted.ts") + raw("src/outside.ts"), stderr: "" }] },
   ]);
   await expect(findPartiallyStagedChecks({ git: exec, gitInput: async () => "f".repeat(40) }, "/repository",

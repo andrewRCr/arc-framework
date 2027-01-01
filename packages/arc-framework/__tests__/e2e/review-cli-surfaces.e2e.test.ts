@@ -19,6 +19,7 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { adversarialRecordStep } from "../../src/lib/store/pre-flip-steps.js";
 import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
 import { withResultJson } from "../helpers/review-result-reading.js";
+import { githubBranchWithoutClassicRules } from "../helpers/github-branch-rules.js";
 
 const root = resolve(import.meta.dirname, "../../../..");
 const run = promisify(execFile);
@@ -203,7 +204,42 @@ describe("packaged review CLI surfaces", () => {
     expect(result.stderr).toContain(`${name} --help`);
     expect(help.exitCode).toBe(0);
     expect(help.stdout).toContain("as JSON");
+    expect(help.stdout).toContain("--base <branch>");
     expect(help.stdout).not.toMatch(/^\s+--json\s/mu);
+  });
+
+  it.each([{ branch: undefined }, { branch: "release/next" }])("repeats the printed merge-method command ($branch)", async ({ branch }) => {
+    const bin = join(fixtureRoot, "bin");
+    await mkdir(bin);
+    const PATH = await writeFakeProgram(bin, "gh", { runtime: "node", basePath: process.env.PATH ?? "", body: `
+const args = process.argv.slice(2);
+const command = args.slice(0, 2).join(" ");
+const repaired = process.env.ARC_TEST_MERGE_POLICY_REPAIRED === "1";
+const branchPolicy = ${JSON.stringify(branch !== undefined)};
+const print = value => console.log(JSON.stringify(value));
+if (command === "repo view") print({ nameWithOwner: "owner/repo" });
+else if (command === "api repos/owner/repo") print({
+  allow_merge_commit: branchPolicy || repaired, allow_rebase_merge: false, allow_squash_merge: true,
+});
+else if (branchPolicy && command === "api repos/owner/repo/branches/release%2Fnext") print({ protected: false });
+else if (branchPolicy && command === "api --paginate" && args.includes("repos/owner/repo/rules/branches/release%2Fnext?per_page=100"))
+  print(repaired ? [[]] : [[{ type: "required_linear_history" }]]);
+else if (branchPolicy && command === "api graphql" && args.includes("branch=release/next"))
+  print(${JSON.stringify(githubBranchWithoutClassicRules)});
+else { console.error("Unexpected host read", args); process.exitCode = 1; }
+` });
+    const argv = ["review", "merge-method", "resolve", ...(branch === undefined ? [] : ["--base", branch])];
+    const settings = { cwd: fixtureRoot, env: { PATH, ARC_TEST_MERGE_POLICY_REPAIRED: "0" } };
+    const blocked = await runCli(argv, settings);
+    const result = JSON.parse(blocked.stdout);
+    expect(result, blocked.stderr).toMatchObject({ state: "blocked", reason: "method-disallowed",
+      remedy: { argv: ["arc", ...argv], text: expect.stringContaining(`\`arc ${argv.join(" ")}\``) } });
+    const retried = await runCli(result.remedy.argv.slice(1), { ...settings, env: { PATH, ARC_TEST_MERGE_POLICY_REPAIRED: "1" } });
+    expect(JSON.parse(retried.stdout), retried.stderr).toEqual({
+      schemaVersion: 1, mode: "review-merge-method-resolve", repository: "owner/repo", stackPosition: "non-delivery",
+      state: "validated", nextAction: "use-method", method: "merge", allowedMethods: ["merge", "squash"],
+      policyFingerprint: "sha256:25268897f3dd87c4b9abb100ed59942f8f4f5f2c0b8aa81b92732921f391cec6",
+    });
   });
 
   it("rejects combining schema discovery with a request source", async () => {

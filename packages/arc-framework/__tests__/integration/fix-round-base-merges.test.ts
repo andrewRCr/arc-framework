@@ -102,6 +102,23 @@ describe("the overlapping base merges between two looks", () => {
     expect(counts[0]?.identity).not.toBe(counts[1]?.identity);
   }, caseLimitMs);
 
+  it("counts a landing on a submodule the change moved, though Git is set to hide submodules", async () => {
+    const h = await history();
+    const pin = (revision: string) => h.git("update-index", "--add", "--cacheinfo", `160000,${revision},vendor/component`);
+    await h.git("config", "diff.ignoreSubmodules", "all");
+    await h.git("switch", "feat/change");
+    await pin(h.start);
+    await h.git("commit", "-m", "pin the submodule");
+    const head = await h.git("rev-parse", "HEAD");
+    await h.git("switch", "main");
+    await pin(h.head);
+    await h.git("commit", "-m", "pin the submodule on the base");
+    const tip = await h.git("rev-parse", "HEAD");
+    const earlier = errandLook(h.tips.again, head);
+    const round = errandLook(tip, head);
+    await expect(count(h, [earlier, round], round)).resolves.toMatchObject({ status: "observed", value: 1, merges: [tip] });
+  }, caseLimitMs);
+
   it("counts from the latest read across a marks-only launch", async () => {
     const h = await history();
     const first = singletonLook(h.start, h.head);

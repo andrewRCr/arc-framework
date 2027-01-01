@@ -7,14 +7,22 @@
  * @module
  */
 
+import { createRequire } from "node:module";
 import { isDeepStrictEqual } from "node:util";
 import yaml from "js-yaml";
-import { isCollection, isMap, isScalar, isSeq, parseDocument, visit, type Document, type Pair, type YAMLMap, type YAMLSeq } from "yaml";
+import type { Document, Pair, YAMLMap, YAMLSeq } from "yaml";
 
 /** text to put in at an offset, in place of what stands there up to an end when it has one */
 interface Addition { at: number; end?: number; text: string }
 
 type YamlRecord = Record<string, unknown>;
+
+let loadedSyntax: typeof import("yaml") | undefined;
+
+// every command loads this module and few edit a hook file, so the package that reads YAML syntax waits for its first use
+function yamlSyntax(): typeof import("yaml") {
+  return loadedSyntax ??= createRequire(import.meta.url)("yaml") as typeof import("yaml");
+}
 
 /** a byte-order mark, which YAML allows before the first line */
 const BYTE_ORDER_MARK = "\uFEFF";
@@ -69,16 +77,16 @@ export function addToYamlText(text: string, wanted: YamlRecord): string | null {
 }
 
 function nextAddition(text: string, present: unknown, wanted: YamlRecord): Addition | null {
-  const document = parseDocument(text, { prettyErrors: false });
+  const document = yamlSyntax().parseDocument(text, { prettyErrors: false });
   if (document.errors.length > 0) return null;
   const root = document.contents;
-  if (root === null || (isScalar(root) && root.source === "")) return wholeLines(document, text, text.length, dumpLines(wanted));
+  if (root === null || (yamlSyntax().isScalar(root) && root.source === "")) return wholeLines(document, text, text.length, dumpLines(wanted));
   return additionIn(document, text, root, present, wanted);
 }
 
 function additionIn(document: Document, text: string, node: unknown, present: unknown, wanted: unknown): Addition | null {
-  if (isMap(node) && isRecord(present) && isRecord(wanted)) return mapAddition(document, text, node, present, wanted);
-  return isSeq(node) && Array.isArray(present) && Array.isArray(wanted) ? listAddition(document, text, node, present, wanted) : null;
+  if (yamlSyntax().isMap(node) && isRecord(present) && isRecord(wanted)) return mapAddition(document, text, node, present, wanted);
+  return yamlSyntax().isSeq(node) && Array.isArray(present) && Array.isArray(wanted) ? listAddition(document, text, node, present, wanted) : null;
 }
 
 function mapAddition(document: Document, text: string, map: YAMLMap, present: YamlRecord, wanted: YamlRecord): Addition | null {
@@ -88,11 +96,11 @@ function mapAddition(document: Document, text: string, map: YAMLMap, present: Ya
   if (key === undefined) return null;
   const column = columnOf(text, first), lines = dumpLines({ [key]: wanted[key] });
   if (!Object.hasOwn(present, key)) return wholeLines(document, text, pastOwnComments(text, endOf(text, map), column), indent(lines, column));
-  const pair = map.items.find(({ key: name }) => isScalar(name) && String(name.value) === key);
+  const pair = map.items.find(({ key: name }) => yamlSyntax().isScalar(name) && String(name.value) === key);
   if (pair === undefined) return null;
   // an entry that holds nothing gets its content on the lines below it
   if (present[key] === null) return wholeLines(document, text, endOf(text, pair), indent(lines.slice(1), column));
-  if (isCollection(pair.value) && pair.value.items.length === 0) return filling(document, text, pair, indent(lines.slice(1), column));
+  if (yamlSyntax().isCollection(pair.value) && pair.value.items.length === 0) return filling(document, text, pair, indent(lines.slice(1), column));
   return additionIn(document, text, pair.value, present[key], wanted[key]);
 }
 
@@ -142,7 +150,7 @@ function wholeLines(document: Document, text: string, at: number, lines: readonl
  */
 function endsInBlock(document: Document, text: string): boolean {
   let found = false;
-  visit(document, { Scalar: (_, { type, range }) => {
+  yamlSyntax().visit(document, { Scalar: (_, { type, range }) => {
     found ||= type?.startsWith("BLOCK") === true && range?.[1] === text.length && !/^.\d?-/u.test(text.slice(range[0]));
   } });
   return found;
@@ -166,11 +174,11 @@ function pastOwnComments(text: string, from: number, column: number): number {
 
 /** the end of the last line an entry's own content is on */
 function endOf(text: string, entry: unknown): number {
-  if (isCollection(entry) && entry.flow !== true && entry.items.length > 0) return endOf(text, entry.items.at(-1));
+  if (yamlSyntax().isCollection(entry) && entry.flow !== true && entry.items.length > 0) return endOf(text, entry.items.at(-1));
   const range = rangeOf(entry);
   if (range !== null) return lineEnd(text, range[1]);
   const { key, value } = entry as Pair;
-  return endOf(text, isScalar(value) && value.value === null ? key : value ?? key);
+  return endOf(text, yamlSyntax().isScalar(value) && value.value === null ? key : value ?? key);
 }
 
 function lineEnd(text: string, offset: number): number {

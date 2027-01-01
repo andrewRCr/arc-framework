@@ -47,7 +47,7 @@ it.each(["export-only", "source-changing"] as const)("recovers the standard fix 
     { match: ["rev-parse", "HEAD"], responses: [{ stdout: successor }] },
     { match: ["status", "--porcelain=v1", "-z"], responses: [{ stdout: "" }] },
     { match: ["rev-list", "--parents", "-n", "1", successor], responses: [{ stdout: `${successor} ${from}` }] },
-    { match: ["diff", "--name-only", "--no-renames", "-z", from, successor], responses: [{ stdout: `${changedPath}\0` }] },
+    { match: ["diff", "--name-only", "--no-renames", "--ignore-submodules=none", "-z", from, successor], responses: [{ stdout: `${changedPath}\0` }] },
   ]);
   const appliedBy = f.approved.dispositionSet.proposedBy;
   const response = createCandidateReviewResponseEvidence({ candidateId,

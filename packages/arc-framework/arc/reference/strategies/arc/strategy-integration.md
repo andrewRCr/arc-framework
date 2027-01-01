@@ -59,8 +59,8 @@ change request and no review step: it pushes to the base branch under the push i
 3. One ask for the findings of both, then the approved fixes, then the read the comparison calls for on each fix. A
    criteria finding's fix also goes back to the criteria reader, whatever the comparison finds, wherever one can run.
 4. Publication. The change request is for people and CI.
-5. The checks on the published head. Base movement is handled without the Owner unless it leaves a decision that is the
-   Owner's.
+5. The checks on the published head, then the host's own verdict on the merge. Base movement is handled without the
+   Owner unless it leaves a decision that is the Owner's. An Errand settles all of this before its ask.
 6. The merge of the exact head, then the archive, which adds no approval of its own.
 
 ### Who decides
@@ -73,6 +73,8 @@ change request and no review step: it pushes to the base branch under the push i
 |            | not a design question, once a design unit's review has settled and the host's admission         |
 |            | evidence is complete, disclosed at the stop that follows. Any other resolution, an Errand's     |
 |            | included, goes to the Owner before its commit                                                   |
+| The host   | On a singleton or an Errand, whether the merge meets the target branch's rules. ARC's own       |
+|            | readings of its checks and reviews only explain that answer                                     |
 | The Owner  | The review terms, once; each look's dispositions; leaving the terms by another complete pass or |
 |            | an accepted stop; publication; the merge                                                        |
 
@@ -150,21 +152,27 @@ dispositions and what follows the fixes.
 - a design question is open, a base conflict with more than one defensible resolution included;
 - a gate is red with no in-scope fix;
 - a fix grows past what was approved; or
-- one cause has drawn findings in three consecutive looks.
+- one cause has drawn findings in three consecutive looks, or one after a cut-back.
 
 **An owed read stops the act it comes before.** On a singleton or an Errand a reviewable difference can appear late:
 the base moves after the merge was approved, at a head nobody touched. The merge command then refuses, names the read,
 and gives the command to run again once the read has concluded. It never merges first and leaves the read for
-afterwards. The base's move alone does not undo the merge approval, which binds the head, the target, the merge method
-and the host's merge policy, and is asked again only where one of those changes. A comparison that could not run stops
-the act the same way, with its retry or repair.
+afterwards. The base's move alone does not undo the merge approval. A comparison that could not run stops the act
+the same way, with its retry or repair.
 
 **An accepted stop** is the Owner's decision to end review short of its bar, recorded as accepted risk and never as a
 clean result. It lets the change past the reads it declines, holds while what would land is what it accepted, and ends
 where that differs. [Code review § Stop line][stop-line] carries its procedure.
 
 **The host's own blockers stay the host's.** A failing required check, or a review that blocks the merge there, holds
-the merge whatever ARC's review says, and an accepted stop does not clear it.
+the merge whatever ARC's review says, and an accepted stop does not clear it. On a singleton or an Errand the host's
+verdict on the merge settles what holds it, and ARC reads that verdict last. The checks ARC reads itself decide only
+where the branch requires none. A required review that is missing holds the ask as well as the merge.
+
+**What a merge approval covers.** On a singleton or an Errand it covers the pull request and its target branch, the
+exact head and the merge method, with a design unit's record and saved settlement, or an Errand's claim and lane. It is
+asked for again when one of those changes or the branch forbids the method. A failed check, a read that failed or a
+merge the host refused keeps it, and the same command goes through once the cause is cleared.
 
 **A release is not a review decision.** Under a `manual` commit or push interlock each commit or push keeps its own
 stop, and a landing's review decisions are counted apart from those.
@@ -254,7 +262,8 @@ lacks the requested current base. Repair grants no merge authority: fresh host a
 approval still follow. Unknown movement, substantive conflict, and other unresolved or refused host admission stop. A
 substantive conflict is then resolved by hand on the terms of the review-increment invariant in [Development Rules].
 Strict current-base requirements come only from authoritative host-policy evidence, never distance or provider
-guesswork.
+guesswork. On a singleton the checkpoint then reads the host's verdict, and offers no approval for a merge the host
+would refuse.
 
 Authorization binds the exact head and change request into the named target ref, not a base object ID. The approval
 surface discloses the last observed base and the residual race between observation and merge. Required-check
@@ -266,7 +275,8 @@ A project that omits those base legs knowingly accepts the resulting coverage ga
 
 Set `merge.lock: draft` in project config to enable the lock. The default is `none`. With the lock enabled, the
 creation procedure opens design-unit pull requests locked (draft), installing a per-pull-request structural hold on host
-mergeability. The lock releases only at the lifecycle-ready exact-head interlock.
+mergeability. The lock releases only at the lifecycle-ready exact-head interlock, or on an Errand that lacks a required
+review, when the Owner directs it so that a reviewer can be asked.
 
 Use `arc merge lock resolve` to determine how a pull request should open, `arc merge lock hold` to lock an open pull
 request at its exact head, and `arc merge lock release` to unlock it after the lifecycle-readiness check at that head.

@@ -142,6 +142,7 @@ import {
   createDeliveryReviewFixCandidatePair,
   observeDeliveryReviewFixCandidateGate,
   prepareDeliveryReviewFixCandidateGate,
+  readDeliveryAuthoredPaths,
   resetDeliveryReviewFixCandidateGate,
 } from "../lib/delivery/review-fix-candidate-gate.js";
 import {
@@ -924,6 +925,7 @@ const DeliveryCloseoutBlockedSchema = z.strictObject({
   reason: z.string().min(1),
   planId: DeliveryPlanIdSchema.optional(),
   deliverableId: DeliveryCanonicalDigestSchema.optional(),
+  detail: z.string().min(1).max(4_096).optional(),
   remedy: DeliveryTerminalRemedySchema.optional(),
   recommendedActionText: z.string().min(1),
 });
@@ -1623,7 +1625,8 @@ const DeliveryOperationResultSchema = z.union([
     status: z.literal("refused"),
     reason: z.string().min(1),
     paths: z.array(z.string()).optional(),
-    detail: z.string().min(1).max(1_000).optional(),
+    // room for the longest message a Git failure carries, with the text around it
+    detail: z.string().min(1).max(4_096).optional(),
   }),
 ]);
 // the named branches keep the expanded review schemas out of the combined declaration
@@ -2426,11 +2429,8 @@ async function executeDeliveryCommand(
       }
     }
     if (expected.requiredFindingPaths.length > 0) {
-      const authoredPaths = (await exec(
-        "git",
-        ["diff", "--name-only", "-z", expected.publishedHead, expected.requestedHead, "--"],
-        { cwd: expected.checkoutPath, objectAccess: "local-only" },
-      )).stdout.split("\0").filter((path) => path !== "");
+      const authoredPaths = await readDeliveryAuthoredPaths(exec, expected.checkoutPath, expected.publishedHead,
+        expected.requestedHead);
       if (!expected.requiredFindingPaths.some((path) => authoredPaths.includes(path))) {
         return { status: "refused" as const, reason: "authoring-rebind-finding-path-missing" };
       }
@@ -3008,13 +3008,8 @@ async function executeDeliveryCommand(
                 : [terminalHead];
               const authoredPaths = observed === null
                 ? undefined
-                : (await exec(
-                    "git",
-                    ["diff", "--name-only", "-z", candidateRoute
-                      ? selected.coordinates.head
-                      : terminalHead, observed.head, "--"],
-                    { cwd: checkoutPath, objectAccess: "local-only" },
-                  )).stdout.split("\0").filter((path) => path !== "");
+                : await readDeliveryAuthoredPaths(exec, checkoutPath,
+                    candidateRoute ? selected.coordinates.head : terminalHead, observed.head);
               const requiredFindingPaths = approvedDispositionSet?.authorizedFindingLoci
                 .map(reviewFixFindingPath)
                 .filter((path): path is string => path !== null) ?? [];

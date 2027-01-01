@@ -74,7 +74,7 @@ the flag.
   evaluator, the routing facts and the launch.
 - **Other status results:** `run-review` is the calling workflow's review step at this head. At
   `decide-review-continuation`, ask the Owner its `decision.interactionText`, then send `decision.hostedAction` or take
-  the [stop line][stop-line]. At `checks-pending`, wait for the required checks. At `base-moved`, run the checkpoint it
+  the [stop line][stop-line]. At `checks-pending`, wait for the checks it names. At `base-moved`, run the checkpoint it
   names, or reconcile the base.
 - **A moved head, or marks the refusal calls missing,** needs sizing at the current head: run
   `arc review changeset resolve -` with `forLaunch: true`, mark the criteria the refusal names, and give the launch the
@@ -403,12 +403,11 @@ time.
 returned typed continuation or explicit stop without inventing host authority.
 
 Pass `review-hosted-request` actions unchanged to `arc review hosted request -`. Pass `requested / await` actions
-unchanged to `arc review hosted await -`; omitted timing uses configured bounded-call defaults. `pending / await`
-retains the newly returned `action` unchanged for one more bounded call, without an agent polling schedule.
-Repeat only this typed continuation until `inspect-or-extend` or a terminal outcome.
-`pending / inspect-or-extend` retains the request for the diagnostic below, then stops. Submitting it unchanged checks
-once; explicit direction may add `continueAfterAttention: true` for one more bounded call. Neither requests another
-review or records a provider outcome.
+unchanged to `arc review hosted await -`. `pending / await` retains the newly returned `action` unchanged for one more
+bounded call, without an agent polling schedule. Repeat only this typed continuation until `inspect-or-extend` or a
+terminal outcome. `pending / inspect-or-extend` retains the request for the diagnostic below, then stops. Submitting it
+unchanged checks once; explicit direction may add `continueAfterAttention: true` for one more bounded call. Neither
+requests another review or records a provider outcome.
 
 On a singleton or an Errand each await result reports the head's `requiredChecks` and `hostReview` itself, so run the
 diagnostic only where those checks read `failed`, for their logs. Otherwise, for either pending result, run one short
@@ -430,8 +429,9 @@ ends this foreground attempt. `pending / await`, `green / complete`, `not-requir
 `unreported / complete` retain that action; only it re-enters hosted await. The last is a finished check state too: show
 its note, and don't wait on it again. `failed / stop`, stale or mismatched targets, and blocked reads stop with the
 action intact. This observation neither settles review, feeds the driver, moves the head, nor releases the draft lock.
-Before any head-moving push while the action is pending, conclude hosted await and handle its findings so they join that
-push. At `inspect-or-extend`, only explicit Owner direction may push while giving up that result.
+It reports checks, not whether a merge can go through. Before any head-moving push while the action is pending, conclude
+hosted await and handle its findings so they join that push. At `inspect-or-extend`, only explicit Owner direction may
+push while giving up that result.
 
 Feed clean and safe-unavailability outcomes through the caller's retained driver/status route. Findings enter the
 [findings round][findings-round]. `reviewOperationId` identifies the producer; `hostedResultId` identifies content. The
