@@ -487,8 +487,9 @@ rests on a session's word.
       beside `request`, whose `identity.generation` is the claim's. The saved conflict never holds it
       (`ConflictRecordSchema`), since a continuation must match that record (`bindConflictResume`).
     - `reconcile-base` makes the merge. `continue-conflict` and `after-conflict-push` follow a resolution made by hand,
-      so they run only once that break-out has its answer. Each then takes the generation that the answer returned, or
-      none where the answer ended the grant.
+      so they run only once that break-out has its answer. The commands printed for these two leave the generation out,
+      where `retry` copies its whole input today. Each call takes it from the latest answer, or none where that answer
+      ended the grant, since the push between them can bring an ask of its own.
     - The push that result asks for (`planConflictPush`) follows Task 2.1's rule too.
     - Its commit is outside the commit setting, and its act entry names the overlap it met.
     - Build `test-first` (one behavior at a time):
@@ -497,7 +498,8 @@ rests on a session's word.
         - a hand-resolved conflict, and a clean merge made by hand, each stop before the commit, before publication and
           after it
         - a conflict whose answer ended the grant, and one whose grant was suspended and resumed meanwhile, each go on,
-          by `continue-conflict` and by `after-conflict-push`
+          by `continue-conflict` and by `after-conflict-push`, and one whose held push was answered by ending the grant
+          goes on by the latter
         - a comparison that still cannot run after its named remedy breaks out
         - a wait for checks that ends and a host that cannot be read halt with the command kept, are logged as stalls,
           and owe no answer
@@ -698,7 +700,7 @@ edited after its approval starts with no grant and one question.
             - an edited entry, a changed base branch and a changed configured source each open with no grant, the change
               shown and a new confirmation
             - another identity's start, protection that is not full, and a lowered ceiling each open with no grant and
-              say why
+              say why, and under either of those two settings an edited entry does the same, with no confirmation shown
             - an Errand opened with no entry takes its grant once it is open
 
     - `[ ]` **5.2.c End the grant when a start rolls back**
@@ -723,9 +725,13 @@ edited after its approval starts with no grant and one question.
     - The continuation also marks that open as one nobody was asked about, so it needs the matching grant. An offer the
       person accepted opens without one and says why (Task 5.2.b). The session supplies the Errand's slug and asks
       nothing for it.
-    - An entry whose approval no longer matches is offered with two ways to start it. A run approves the queued entry
-      with the confirmation the offer showed (`set merge-ready --entries`) and then opens it. Without one, its old
-      approval is withdrawn (`set task --entries`) and the open asks nothing more.
+    - An approval counts only while the ceiling and `branch.protection` allow a run. `selectQueueExecutionOffer` reads
+      neither today, so the offer makes the open's own checks (Task 5.2.b). Where either forbids a run, an approved
+      entry is offered with one way to start it, without a run, and the offer names the setting. It shows no
+      confirmation, and no approval has to be withdrawn first.
+    - Where both allow one, an entry whose approval no longer matches is offered with two ways to start it. A run
+      approves the queued entry with the confirmation the offer showed (`set merge-ready --entries`) and then opens it.
+      Without one, its old approval is withdrawn (`set task --entries`) and the open asks nothing more.
     - That open, run again, first looks for the open Errand of its slug whose grant came from this entry, and resumes
       it. Today the offer is checked first (`readErrandStartRecords`), and a start that names a version never resumes
       (`prepareFullErrandStart`). So it would be refused with the next entry as the offer, and the Errand it opened
@@ -742,6 +748,9 @@ edited after its approval starts with no grant and one question.
         - an entry edited since its approval, and one whose base branch changed, are each offered with the change and a
           new confirmation in one question, and start with a grant on one answer and with none on the other, with no
           second question
+        - an approved entry after a close under a ceiling of `task`, and one where protection is not full, unchanged
+          since its approval and edited: none starts by itself, each offer names the setting and shows no confirmation,
+          and one answer starts it with no grant
         - an entry with no grant is offered as today, and one passed over is reported with its reason
 
 ### `[ ]` **5.4 Approve a `judgment` Errand's plan and its run together — D3.1, D3.3**
@@ -765,8 +774,9 @@ edited after its approval starts with no grant and one question.
 
 - _Note:_ This task is built only once `errand-merge-release` has landed its conditions, its decision record and the
   merge command's check of them. If it has not, D3.11 and this task stay unbuilt until that unit's spec is amended to
-  take them. With them go criteria 3, 29 and 38, and the second of the two lines for criterion 35 and of the two for
-  criteria 39 and 40. Logging every ask stays here, and so does the check that a log shows a grant (Task 4.2).
+  take them. With them go criteria 3, 29 and 38, and the two success lines on a merge given ahead itself: the one on
+  the log and the review record it needs (criterion 35), and the one on its act entry (criteria 39 and 40). Logging
+  every ask stays here, and so does the check that a log shows a grant (Task 4.2).
 
     - `[ ]` **5.5.a Add the merge to a grant, and take it back**
         - `acts` admits `merge`, with `--entries` only, and only where the first step could offer a merge word (the
@@ -864,12 +874,16 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
 - _Note:_ `run-errand` is 38,971 bytes and `code-review` 38,999 on `main`, against 39,000. Each gains text only as it
   loses as much. The limit is not raised.
 
+- _Shape:_ One rule covers every ask of a run that no boundary makes, called a workflow's own ask below. It is logged
+  with `arc autonomy note` before the person sees it and shown below what that returned, and its answer is logged
+  before anything goes on.
+
     - `[ ]` **6.2.a `run-errand`**
         - The offer of a run with its plan, the three boundaries, the start with a grant, the record read before a
           resume, the agent's own break-outs, what D2.7 says for each answer short of ready, the tests for an undecided
           point, and the next entry after a close.
         - Every commit and push the text holds follows Task 2.1's rule, a build repair and a push to an open change
-          request included. A push that a setting holds is an ask, logged with `note` and then its answer.
+          request included. A push that a setting holds is a workflow's own ask.
         - On a granted run a concern found along the way is logged with its proposed route, and the run goes on. One
           that cannot wait breaks out, and so does a finding that the Errand itself needs a written design.
         - `arc errand check` before the open is stated once, for every start the text names: the launch, the next
@@ -880,26 +894,29 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
           person.
 
     - `[ ]` **6.2.b `code-review`**
-        - A grant is the exception to the rule that publication keeps its ask. An Errand's findings asks are logged
-          with their answers, and each is shown below what `arc autonomy note` returned for it.
-        - The commit and the push of approved fixes follow Task 2.1's rule too, whatever their report named.
+        - A grant is the exception to the rule that publication keeps its ask. A findings ask, the author check's, the
+          one for a pass the policy does not owe and the one where a review source is unavailable are each a workflow's
+          own ask.
+        - The commit and the push of approved fixes follow Task 2.1's rule too, whatever their report named, and a push
+          that a setting holds is a workflow's own ask.
 
     - `[ ]` **6.2.c `drain-inbox`, `choose-errands`, `init-design-unit`, `session-recover` and `session-handoff`**
         - The offer to approve queued entries, in both workflows that set the queue, which leaves out and names each
           whose approach still needs settling, one queued earlier included; what a promotion's ask carries; and that a
           recovery stop holds under every grant.
-        - The session that stopped logs a recovery stop as it logs any other ask: the stop before the person sees it,
-          and the answer before anything goes on, there or in a fresh session. Where it cannot write the stop, it tells
-          the person so, and that a merge given ahead still stands.
+        - A recovery stop is a workflow's own ask. The session that stopped logs it, and its answer is logged there or
+          in a fresh session. Where it cannot write the stop, it tells the person so, and that a merge given ahead
+          still stands.
         - The finalize pass in `session-handoff` runs `arc errand close` itself, so it shows the closing text as
           `run-errand` does, and its report names the level in its header.
         - Its push of an Errand's checkpoint follows Task 2.1's rule. It is asked for only where the branch has
-          something to send, and one that is held is an ask logged with `note`.
+          something to send, and one that is held is a workflow's own ask.
 
     - `[ ]` **6.2.d The tests that hold these workflows**
         - The contract tests that read `run-errand` and `code-review` follow the new text,
-          `run-errand-review-request.test.ts` and `locus-methodology-contracts.test.ts` among them. One holds
-          `session-recover` to logging the stop before it is shown and the answer before any way on that it allows. One
+          `run-errand-review-request.test.ts` and `locus-methodology-contracts.test.ts` among them. One holds every
+          workflow's own ask in these texts to the rule above, each that 6.2.a to 6.2.c name included: logged before it
+          is shown, shown below what `note` returned, and its answer logged before any way on that the text allows. One
           checks that the overlap check comes before each start `run-errand` names, and one that both workflows that
           close an Errand show the closing text, and that both name the level in the header of their report with that
           text and without any.
@@ -1045,7 +1062,7 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
 - `[ ]` Every ask of a run is a stop with its own answer, one that review composes included (criterion 35)
 
 - `[ ]` A merge given ahead goes through only on a log with no stop, no reversal and nothing taken back, and a review
-  record with no findings, and an Errand that has had a grant is offered no merge at a change gate (criterion 35)
+  record with no findings (criterion 35)
 
 - `[ ]` Another complete pass chosen at a findings ask is the next look, in any session (criterion 36)
 
@@ -1056,8 +1073,8 @@ limit, and the new ADR, its cross-references and the `PROJECT-PRD` text are in p
   limit, the merge method and the methods the host allows, and a later change to any of them brings the merge ask
   (criterion 38)
 
-- `[ ]` An Errand that has had a grant is offered no merge word and none given before counts, and the close entry names
-  what landed, also where the log holds only an ending (criteria 39, 40)
+- `[ ]` An Errand that has had a grant is offered no merge at a change gate and no merge word, and none given before
+  counts, and the close entry names what landed, also where the log holds only an ending (criteria 35, 39, 40)
 
 - `[ ]` The act entry of a merge given ahead names what released it and holds one ID or count for each condition both
   steps share (criteria 39, 40)
