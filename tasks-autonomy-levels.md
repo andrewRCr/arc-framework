@@ -137,31 +137,21 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
 - _Goal:_ No grant exists that a person did not answer for, and the text they answered shows every term it holds.
 
     - `[ ]` **2.2.a Compose the confirmation and its ID**
-        - The text is built from Task 1.2's list of terms and covers each point D2.8 names. The ID is a digest of the
-          text, the terms and the current generation. Nothing pending is stored.
-        - Titles, concerns and plans are quoted as data.
-        - A review source the person chose for this Errand is an input of the raise, since no record holds the choice. The
-          grant keeps it as `chosenReviewSource`.
-        - Build `test-first` (one behavior at a time):
-            - the text shows every term, and the reads the pass ceiling does not count
-            - with review switched off it says in words that nobody will review the change
-            - it says which settings on this machine hold commits or pushes now, and that a later change can release
-              them
-            - the pre-flight names the commands the harness must run unprompted and any setting that is invalid, empty
-              or unreadable, and refuses nothing
+        - `composeConfirmation` (`lib/autonomy/confirmation.ts`) is pure, and takes an open Errand or named queue entries.
+          Each term of `GRANT_TERMS` has words of its own, and a new one does not compile without them. The ID covers the
+          text, the terms and the generation that the answer would replace. Words from a person or a record are quoted so
+          that none can pass for the text's own.
+        - The pre-flight is beside the text and outside the ID. A verb that a run calls needs a line in `runCommands`
+          (`preflight.ts`).
 
     - `[ ]` **2.2.b Give the grant with `arc autonomy set`**
-        - `arc autonomy` is a new command group in `src/cli.ts`, with a handler and a command-input registration for
-          each verb, and `--json` on all five.
-        - Build `test-first` (one behavior at a time):
-            - the first call returns `confirmation-required`, and the same call with the ID writes the grant and its
-              entry
-            - each term changed between the text and the answer returns the new text, and so does an ID given for other
-              work
-            - a raise is refused for a design unit, under `branch.protection: partial` and at `autonomy.ceiling: task`,
-              and each refusal says where a level applies
-            - a raise over a standing grant logs that grant's end in the same batch
-            - the grant records `relayed`, this clone and the span's first commit
+        - `arc autonomy set merge-ready` returns the text, or writes the grant and its entry on the ID of that exact text
+          (`lib/autonomy/raise.ts`). `replaceAutonomyGrant` is the one way to write an Errand's grant, and now takes the
+          log with it in one batch. Where a record changed before the write, the person is asked again and nothing is
+          written.
+        - A reviewer chosen for the run has to be one the project lists, since review turns down any other. An Errand of
+          another owner, and a checkout on another branch than the Errand's, get no grant. The command does not pull first,
+          so a grant given in another clone and not yet synced shows up as a conflict at the next sync.
 
 ### `[ ]` **2.3 End a grant, resume it and move its run — D2.3, D2.6**
 
