@@ -14,7 +14,7 @@ export interface StoreConflictsView { conflicts: StatusConflictRecord[]; warning
 /** Registered conflict-bearing roles; reserved families contribute no invented kinds. */
 export type ConflictKind = Extract<KindId, `${string}/conflict-record`>;
 const conflictKinds = (Object.keys(KIND_SHAPES) as KindId[]).filter((kind): kind is ConflictKind => kind.endsWith("/conflict-record"));
-/** Whether a conflict stands among one person's own records, which are read for a resolved identity alone. */
+/** whether a conflict stands among one person's own records, which are read for a resolved identity alone */
 export function isPersonsConflict(kind: KindId): boolean { return FAMILY_REGISTRY[familyOf(kind)].scope === "identity"; }
 const personsFamilies = conflictKinds.filter(isPersonsConflict).map(familyOf).join(", ").replace(/, (?=[^,]*$)/u, " and ");
 

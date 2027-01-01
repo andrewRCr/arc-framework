@@ -170,7 +170,7 @@ function leftToOwnCommand(held: ProjectionIndex, observed: ProjectionIndex, own:
   return held.state !== observed.state || (held.state === null && !own);
 }
 
-/** Whether the target stands at the round's version. A document's change never moves that, so what it owes is asked too. */
+/** whether the target stands at the round's version. a document's change never moves that, so what it owes is asked too. */
 function nothingToRefresh(round: FanOutRound, root: ProjectionRootState, held: ProjectionIndex, documents: StandingDocuments | undefined,
   own: boolean): boolean {
   return held.state === round.version && !needsProjectionReprojection(root, held) && (!own || round.ownWrites.length === 0)

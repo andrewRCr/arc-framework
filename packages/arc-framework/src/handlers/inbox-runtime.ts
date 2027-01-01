@@ -1,4 +1,4 @@
-/** Production and injected I/O binding shared by store-backed inbox, queue and direction adapters. */
+/** production and injected I/O binding shared by store-backed inbox, queue and direction adapters */
 import { readFile } from "node:fs/promises";
 import { createStore, createStoreHandle, createDefaultStorePorts, type Store, type StoreHandle } from "../lib/store/index.js";
 import { resolveIdentity } from "../lib/git/index.js";

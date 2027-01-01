@@ -12,7 +12,7 @@ function same(left: ListEntry | undefined,right: ListEntry | undefined): boolean
   return left === undefined ? right === undefined : right !== undefined && left.bytes === right.bytes && left.section === right.section;
 }
 
-/** Merge identity-keyed entries, keeping the current side of a same-entry clash. a list whose headings are its items merges by
+/** merge identity-keyed entries, keeping the current side of a same-entry clash. a list whose headings are its items merges by
  * rules of its own, which keep its order.
  * @param input - Common base and labelled current and incoming documents.
  * @param config - Entry grammar and containing section names.

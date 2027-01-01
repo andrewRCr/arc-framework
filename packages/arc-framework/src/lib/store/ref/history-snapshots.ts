@@ -26,7 +26,7 @@ import { unreadRecordRemedy } from "../unread-record-remedy.js";
 
 /** Exact state at a commit before attaching the commit's provenance. */
 export type HistoricalState = Pick<HistoryEntry, "reference" | "version" | "content">;
-/** Captured record state, its commit as read and that commit's verbatim message. */
+/** captured record state, its commit as read and that commit's verbatim message */
 export interface HistoricalSnapshot { state: HistoricalState; commit: BatchObject; message: string; creationReceipt?: HistoryEntry["creationReceipt"] }
 
 /**

@@ -27,15 +27,15 @@ export const EntryRemoveInputSchema = z.strictObject({ id: EntryIdSchema.optiona
   as: z.string().optional(), reason: z.string().optional(), kept: z.string().optional(), keptVersion: z.string().optional(), file: file.optional(), json: z.boolean().optional() });
 /** Entry IDs or a start date; the search refuses neither and both. */
 export const EntryRemovalsInputSchema = z.strictObject({ ids: z.array(EntryIdSchema), since: z.iso.date().optional(), json: z.boolean().optional() });
-/** Whether to show the person's own order in place of the project's, and the output mode. */
+/** whether to show the person's own order in place of the project's, and the output mode */
 export const DirectionInputSchema = z.strictObject({ personal: z.boolean().optional(), json: z.boolean().optional() });
-/** A name as a Work line gives it, and whose order to look in. The check itself refuses a name that no design unit could have. */
+/** a name as a Work line gives it, and whose order to look in. the check itself refuses a name that no design unit could have. */
 export const DirectionCheckInputSchema = z.strictObject({ name: z.string(), personal: z.boolean().optional(), json: z.boolean().optional() });
-/** The one item to follow, when the history is not of the whole order. */
+/** the one item to follow, when the history is not of the whole order */
 export const DirectionHistoryInputSchema = z.strictObject({ id: EntryIdSchema.optional(), personal: z.boolean().optional(), json: z.boolean().optional() });
-/** Whether the order is the person's own, and the document's version that they were shown. */
+/** whether the order is the person's own, and the document's version that they were shown */
 export const DirectionConfirmInputSchema = z.strictObject({ personal: z.boolean().optional(), expectedVersion: z.string().min(1), json: z.boolean().optional() });
-/** Tidying has no input but its output mode. */
+/** tidying has no input but its output mode */
 export const DirectionTidyInputSchema = z.strictObject({ json: z.boolean().optional() });
 /** Optional occupant name for the entering checkout's release. */
 export const LocusReleaseInputSchema = z.strictObject({ slug: SlugSchema.optional() });

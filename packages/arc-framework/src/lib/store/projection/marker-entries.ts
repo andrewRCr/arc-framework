@@ -9,7 +9,7 @@ interface EntrySpan { start: number; end: number; entry: ListEntry }
 /** A malformed raw range and the stable entry identity whose edit it withholds. */
 export interface RefusedEntrySpan { start: number; end: number; id: string | undefined; role?: "outcome" | "entry" }
 
-/** Locate an enclosing or immediately following entry using an offset-preserving recognition view. In a list whose headings
+/** locate an enclosing or immediately following entry using an offset-preserving recognition view. in a list whose headings
  * are its items, controls inside a text around the items belong to no entry, and there is no range to hold back alone. */
 export function malformedEntries(content: string, grammar: EntryListConfig, malformed: readonly MalformedMarkerSpan[],
   controls: readonly { start: number; end: number }[], identities: ReadonlyMap<number, string>): RefusedEntrySpan[] | null {
@@ -51,7 +51,7 @@ function lastListAfter(view: string, config: OutcomeListConfig, from: number): n
   return outcomeBlocks(view, config).find(({ kind, start }) => kind === "last-list" && start > from)?.start;
 }
 
-/** Remove only refused raw ranges, then restore their base entries by section and surviving identity anchors. Null when
+/** remove only refused raw ranges, then restore their base entries by section and surviving identity anchors. null when
  * that would file other entries of an outcome list under an outcome they do not stand below. */
 export function restoreMalformedEntries(content: string, base: string, grammar: EntryListConfig, ranges: readonly RefusedEntrySpan[], markerLength: number): string | null {
   if (grammar.shape === "outcomes") return restoreInPlace(content, base, grammar, ranges);

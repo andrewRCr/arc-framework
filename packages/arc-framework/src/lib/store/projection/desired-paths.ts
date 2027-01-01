@@ -145,7 +145,7 @@ function visibleActiveOwner(primary: StoreRecord, own: OwnerIdentity | null, sel
     || selection.references.some(reference => sameOwner(reference.owner, primary.reference.owner));
 }
 
-/** The file that shows a person's record in their own checkouts, by its key where they have several of its kind. */
+/** the file that shows a person's record in their own checkouts, by its key where they have several of its kind */
 function personalPath(identity: Slug, { kind, key }: RecordReference): string | null {
   if (kind === "personal/session-context") return typeof key === "string" ? resolveArcPath({ kind: "user-document", identity,
     document: { kind: "session-notes", workUnit: SlugSchema.parse(key) } }) : null;

@@ -66,7 +66,7 @@ export async function createEngineFixture(directories: string[], input: { path?:
 }
 
 /**
- * Interpose selected public store operations while preserving the backend's method receivers. A replaced `version` is
+ * interpose selected public store operations while preserving the backend's method receivers. a replaced `version` is
  * also what the read of it with the documents asks, so a test holds or changes the version whichever a command reads.
  */
 export function overrideEngineStore(store: import("../../../../src/lib/store/contract.js").Store,

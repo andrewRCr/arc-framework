@@ -15,7 +15,7 @@ export function createEntryIdStream(reference: RecordReference, base: string, co
   };
 }
 
-/** Repair duplicates before matching missing IDs, retaining the stream for first-persist stamping. in a list whose headings
+/** repair duplicates before matching missing IDs, retaining the stream for first-persist stamping. in a list whose headings
  * are its items, one that changed kind since the base takes a new ID in between, since it is another item now. */
 export function restoreWriteBackIds(input: {
   reference: RecordReference; base: string; content: string; grammar: EntryListConfig;

@@ -143,7 +143,7 @@ describe("a checkout's own command", () => {
     await h.a.git(["update-ref", "-d", REF]);
     await command(h.cloneA);
     expect([await text(h.cloneA), await entry(h.cloneA)]).toEqual([null, undefined]);
-    // The entry outlives the pass until the command ends, so the next command is the first to find both gone.
+    // the entry outlives the pass until the command ends, so the next command is the first to find both gone
     await command(h.cloneA);
     expect(await laid(h.cloneA)).toEqual({ format: 1, tips: {} });
   });
@@ -240,7 +240,7 @@ describe("words in the file that are not stored", () => {
       else expect(success(stored).content).toContain("### Second\n");
       await command(h.cloneA);
       expect(await text(h.cloneA)).toBe(edited);
-      // Once nothing in the file is unsaved, the checkout catches up.
+      // once nothing in the file is unsaved, the checkout catches up
       if (how === "it changes and the index is lost") await rm(join(h.cloneA, FILE));
       else await edit(h.cloneA, () => shown);
       await command(h.cloneA);
@@ -304,7 +304,7 @@ describe("words in the file that are not stored", () => {
       expect(await text(h.cloneA)).toContain("## Mine alone\n");
       expect(diagnostics).not.toEqual([]);
       expect(success(await h.a.store.read({ reference: direction })).content).toContain("### First\n");
-      // The file is on record as one the store has not taken in, and no laid document stands in the index over it.
+      // the file is on record as one the store has not taken in, and no laid document stands in the index over it
       if (when === "with no index yet") expect(await entry(h.cloneA)).toMatchObject({ withheld: true, refused: { reason: expect.any(String) } });
       await command(h.cloneA);
       expect(await text(h.cloneA)).toContain("## Mine alone\n");

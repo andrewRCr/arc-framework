@@ -81,7 +81,7 @@ async function readPushListing(context: RefBackendContext, remote: string, ident
   return { local, tracking, changes, pending, kept };
 }
 
-/** Whether a sync may send a ref: the project's own state, or a ref of this identity that the publication answer covers. */
+/** whether a sync may send a ref: the project's own state, or a ref of this identity that the publication answer covers */
 function publishableRef(ref: string, identity: string | null): boolean {
   return isStateRef(ref) && (!ref.startsWith("refs/arc/user/") || personalRefFamily(ref, identity) !== undefined);
 }

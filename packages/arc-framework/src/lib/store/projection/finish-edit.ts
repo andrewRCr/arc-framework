@@ -6,7 +6,7 @@ import { confirmEditedOrder, orderConfirmationProblem } from "../kinds/order-con
 
 /**
  * put the last list of a list whose headings are its items at the end, and the day on its order where the edit added,
- * moved or removed an item. Every other list stays as it was typed.
+ * moved or removed an item. every other list stays as it was typed.
  * @param content - the edited text
  * @param before - the text the file came from, or an empty one for a first file
  * @param grammar - the kind's entry grammar, if it has one

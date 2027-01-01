@@ -446,7 +446,7 @@ export function writeRoutedFrom(raw: string, origin?: string): string {
     ? `${rewritten.slice(0, position)}${originLine}${newline}${rewritten.slice(position)}`
     : `${rewritten}${newline}${originLine}`;
 }
-/** Digest exactly the identity-bearing section and bytes compared by entry merge. an item of an outcome list is its own text
+/** digest exactly the identity-bearing section and bytes compared by entry merge. an item of an outcome list is its own text
  * wherever it stands, so its digest leaves the section out.
  * @param entry - Losslessly split entry.
  * @returns Version one, truncated SHA-256 digest.
