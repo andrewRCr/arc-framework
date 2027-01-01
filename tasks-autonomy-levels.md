@@ -267,7 +267,7 @@ _Mode:_ `slice` through Phase 4 — closes on one open Errand run under a grant 
 - _Note:_ The spec's § Prerequisites says what today's overlap read covers and what it leaves out. The first step of
   the merge given ahead needs the complete read as well, and whichever is built first builds it for both.
 
-    - `[ ]` **2.6.a Read the whole overlap, and say when it is not whole**
+    - `[x]` **2.6.a Read the whole overlap, and say when it is not whole**
         - `readInFlightOverlap` (`lib/errand/store-overlap.ts`) reads every other work item in flight at each tip this
           clone holds and in its checkouts, and answers clean, overlap, incomplete or unavailable with what it could not
           show. Only an answer during which no ref, record or checkout moved counts as whole. `arc errand check` reads
