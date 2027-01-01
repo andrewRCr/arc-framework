@@ -122,18 +122,18 @@ cost test names every read that grows with finished logs.
           after one more close, in the default view and in the `cohort` view, and a full rebuild.
           `store-cli-counts.e2e.test.ts` covers the first five.
         - The save is measured with an ordinary edit, with one that adds a dependency to a design unit's meta and with
-          one that pauses a unit until another ends. The last two look a name up (`checkMetaDependsOn`). Each of those
-          cases checks that the lookup ran.
+          one that pauses a unit until another ends. The last two look a name up (`checkMetaDependsOn`).
         - The sync has two copies that each closed several Errands since the last one, as
-          `store-ref-archive-read-bounds.test.ts` prepares them. It is measured again with an edit to merge that looks a
-          name up.
+          `store-ref-archive-read-bounds.test.ts` prepares them. It is measured again where both copies changed one work
+          item and the edit that comes in adds a dependency, since a sync checks only an item that both changed
+          (`prepareSyncMerge`).
         - Measure an append to a log through Task 1.1's write. Tasks 2.5 and 4.6 add the commands that write one, as
           they are built.
         - Count the Git processes, and the objects and bytes read. `objectReadChannel` reports only how many objects a
           batch read, so it gains each object's name and size. Count the list entries `archivedFolders` examines as
           well, since that scan is in memory and no count of reads shows it.
         - A command that changes something runs on fresh state (`warmUp: false`), and its case checks that the write
-          happened.
+          happened. Every case that is there for one read checks that the read ran.
 
     - `[ ]` **1.4.b Hold each growing read to its name**
         - A growing read is one that loads more log content as finished Errands are added, or whose work grows faster
@@ -354,8 +354,8 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
     - The committed table has one row for each merge: its merge commit; its asks in order, each with its kind, the head
       its answer left and whether that answer gave the word; and the verdict expected, with what stops it. It holds
       nothing anyone said.
-    - The rows come from the replay's own scripts and the recorded asks they read, which are kept with this unit's
-      evidence. They are written before the test first runs, and never rebuilt from the totals.
+    - The rows are in `notes-errand-merge-release.md` § The replay's 70 merges, which says how to read them. They are
+      copied from there before the test first runs, and never rebuilt from the totals.
     - The test builds a log from a row's asks and reads the word through Task 1.2's rule, and the paths and size through
       Task 3.1's reads of the recorded commits. It uses this repository's list from the spec's Rollout.
     - It sits in the integration tier, whose jobs check out full history. The unit job does not.
@@ -375,7 +375,9 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
       archived Errand, restore it in a disposable clone, never in this one.
     - No record holds a real word or the settings, so both readings take what the replay assumed: the step on, with this
       repository's list from the spec's Rollout and 400 lines, and a word given at each ask that could give one, at the
-      head its answer left. The asks are read from the stored findings answers and the branch's commits.
+      head its answer left. The asks are read from the stored findings answers and the branch's commits. An ask that no
+      record shows, such as the author check's, is counted by neither reading, and a commit that no recorded answer
+      accounts for leaves a head with no word. The notes state that limit beside the result.
     - A fresh reader gets the same Errands, those assumptions, the spec's D6 and D8 and the records, and none of this
       run's answers.
     - Record the set, both readings and each difference in the notes, and check each merge that passes here or in Task
@@ -461,7 +463,9 @@ entry and one close entry, and a run with each condition failed or unread in tur
     - Today's refusals are sorted by D8. A failed check, a missing review and one that asks for changes come back from
       `host-policy-evidence`'s path as `host-rules-unmet`, with a retry or a stop, and here each asks. So does each of
       them in the host's second answer, read once the lock is lifted (`stopOnHostAnswer`), and in the one read after the
-      host refuses the merge (`describeRefusedErrandMerge`), with the lock put back first.
+      host refuses the merge (`describeRefusedErrandMerge`), with the lock put back first. Where the lock cannot be put
+      back, that result comes before the ask, as today (`relock`). Its step locks the pull request and repeats this
+      request, which reads every condition afresh.
     - Every other state keeps its meaning. `review-closure-open`, `awaiting-checks` and `host-pending` are halts that
       repeat this request, and `invalidated` takes the ask step.
     - From the word on, `approvalAskedAgain` counts what no longer matches it, the policy fingerprint included, which
@@ -475,7 +479,8 @@ entry and one close entry, and a run with each condition failed or unread in tur
           the halt
         - a failed check, a missing review and one that asks for changes, each first seen after the lock is lifted or
           after the host refuses the merge, give the ask, with the lock back on
-        - a method the host stops allowing during the run sends nothing, and the next run asks
+        - where the lock cannot be put back after one of them, the result is today's retry, its step carries this
+          request, and the next run asks if the condition still fails
         - open threads, a pending host and an open review closure leave the word standing and repeat this request
         - a base to merge in first prints today's step with the completed request, and that step cannot send a merge
         - each halt's request merges once its repair is made
