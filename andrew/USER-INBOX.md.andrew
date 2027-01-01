@@ -964,9 +964,11 @@
 
 - _Observation:_ The store-suite profile (hosted run `52402687372`) puts at least 43% of `cohort`'s Windows time in its
   fixture builders. `cohort-rename-cli`'s, `cohort-lifecycle-cli`'s and `cohort-missing-cli`'s `fixture` start 72, 70
-  and 168 Git processes a case. `cohort` takes 50.7 nightly Windows minutes.
-- _Approach:_ Build each file's fixture once and copy it per case with the prepared-repository helpers. Keep fresh
-  mutable repositories, real Git and every assertion.
+  and 168 Git processes a case. `cohort` takes 50.7 nightly Windows minutes. That share is a lower bound: the profile
+  timed the cases' own seeding of their records, which runs after `fixture()` returns, as behavior.
+- _Approach:_ Build each file's fixture once and copy it per case with the prepared-repository helpers. Measure the
+  cases' in-body seeding apart first, and fold it into the copied fixture where cases seed alike. Keep fresh mutable
+  repositories, real Git and every assertion.
 - _Captured during:_ `test-suite-contention-hardening`, Task 7.2's store-suite profile
 
 ### `[ ]` **Find which Git processes a store move and a follow's pull start, and cut the repeated ones**
