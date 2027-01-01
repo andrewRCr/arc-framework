@@ -13,6 +13,7 @@ import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.j
 import type { StoredReviewFact } from "../core/ports.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
+import type { ReviewFixRoundApproval } from "../../../lib/store/kinds/review/launch/schema.js";
 import { stopEndsCriteriaRead, stopNamesEveryFix } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { readAcceptedStopComparison } from "./accepted-stop-policy.js";
 import { listAdversarialPasses } from "./adversarial-record-command.js";
@@ -79,17 +80,17 @@ export async function compareLaunchMarks(input: MarkInvocation, basis: Singleton
 
 /** find the holding stop that accepts the marks unconfirmed through its fixes, and names every fix a launch is made for */
 export async function hasAcceptedFixMarks(input: MarkInvocation, basis: SingletonBasis, target: MarkedHead,
-  answers?: ReviewLaunchRequest["postPublicationFixes"]): Promise<boolean> {
+  answers?: ReviewLaunchRequest["postPublicationFixes"], approval?: ReviewFixRoundApproval): Promise<boolean> {
   const choice = (await readMarkingStop(input, basis, target))?.stop.value.choice;
-  return choice !== undefined && choice.offer.fixes.length > 0 && stopNamesEveryFix(choice, answers);
+  return choice !== undefined && choice.offer.fixes.length > 0 && stopNamesEveryFix(choice, answers, approval);
 }
 
 /** find the holding stop that already ended the criteria read a launch for these fixes would ask for */
 export async function hasDeclinedCriteriaRead(input: MarkInvocation, basis: SingletonBasis, target: MarkedHead,
-  answers: ReviewLaunchRequest["postPublicationFixes"]): Promise<boolean> {
+  answers: ReviewLaunchRequest["postPublicationFixes"], approval?: ReviewFixRoundApproval): Promise<boolean> {
   if (answers === undefined) return false;
   const stop = await readMarkingStop(input, basis, target);
-  if (stop === undefined || !stopEndsCriteriaRead(stop.stop.value.choice, answers)) return false;
+  if (stop === undefined || !stopEndsCriteriaRead(stop.stop.value.choice, answers, approval)) return false;
   // a read that a changed design or criterion owes as well stays owed
   const walks = (await listLiveReviewLaunches(input.store, basis.owner)).map(record => record.value).filter(isCriteriaWalkLaunch)
     .filter(launch => launch.repositoryId === target.repositoryId);

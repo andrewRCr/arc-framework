@@ -5,10 +5,11 @@ import { expect, it } from "vitest";
 
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
-import { criteriaFinding } from "../fixtures/review-report-input.js";
-import { cleanCriteriaValues, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
+import { criteriaFinding, withReviewReport } from "../fixtures/review-report-input.js";
+import { cleanCriteriaValues, cleanResult, type LandingDriver, type Printed } from "../helpers/landing-driver.js";
 import { fullErrand } from "../helpers/landing-errand.js";
-import { changedPath, marks, openThrough, publicationAsk, publish, readsAt, recordFreshMarks, singleton, slug, type Fixture } from "../helpers/landing-singleton.js";
+import { changedPath, marks, openThrough, publicationAsk, publish, publishApproved, readsAt, recordFreshMarks, singleton, slug, type Fixture } from "../helpers/landing-singleton.js";
+import { localPrepareRequest, type LocalPreparePayload } from "../helpers/review-protocol.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 
 // hosted Windows runs these about six times slower than Linux
@@ -45,6 +46,21 @@ async function launchFor(d: LandingDriver, ids: string[]) {
   return (launched.payload as { launch: Record<string, unknown> }).launch;
 }
 
+/** a criteria read after publication whose one finding the Owner approved a fix for */
+async function approvedCriteriaFix(d: LandingDriver, findingId: string) {
+  const walk = await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "criteria-walk" }));
+  const launchId = (walk.payload as { launch: { id: string } }).launch.id;
+  const proposal = { schemaVersion: 1, source: { kind: "criteria", launchId, record: cleanCriteriaValues(),
+    findings: [criteriaFinding(findingId, "Land the empty case.")] } };
+  const asked = await d.enter(["review", "respond", "-"], proposal);
+  const { reference, revision } = (asked.payload as { ask: { reference: string; revision: number } }).ask;
+  const released = await d.enter(["review", "respond", "-"], { ...proposal, reply: { action: "approve", reference, revision,
+    groupIds: ["criteria"], approval: { approvedBy: "test-user", approvedAt: "2026-12-23T15:00:00Z" },
+    postPublicationFixAnswers: [{ read: "criteria", findingId, shippedOutcomeChanged: true, addsDeferral: false }] } });
+  expect(released).toMatchObject({ state: "ready-to-fix", payload: { criteriaRecord: { key: { number: 2 } } } });
+  return { kind: "criteria", pass: 2, findingIds: [findingId] };
+}
+
 const blockersOf = (result: Printed) => (result.closure as { blockers: { kind: string; remedy?: string }[] }).blockers;
 const unfinished = (launchId: unknown) => expect.objectContaining({ kind: "criteria-read-unfinished", launchId });
 
@@ -61,8 +77,11 @@ it.each(["before", "after"] as const)("ends the criteria read of a fix the stop 
   }
 
   const offered = await offer(d, { unaskedFixes: [fixId] });
-  expect(offered).toMatchObject({ state: "offered", disclosure: { fixTerms: expect.stringContaining(fixId) } });
+  const { fixTerms } = offered.disclosure as { fixTerms: string };
+  expect(offered).toMatchObject({ state: "offered", disclosure: { fixTerms: expect.stringContaining(`criteria read of ${fixId}`) } });
   if (order === "before") {
+    const reading = await d.cli(["review", "stop", "-"], { schemaVersion: 1, action: "offer", terms: { fixes: [], withdrawals: [], unaskedFixes: [fixId] } });
+    expect(reading.stdout).toContain(fixTerms);
     const { offerReference } = offered.payload as { offerReference: string };
     const unanswered = await d.enter(["review", "stop", "-"], { schemaVersion: 1, action: "accept", offerReference,
       judgment: { mode: "owner-accepted", covers: words["judgment.covers"], reason: words["judgment.reason"] } }, 1);
@@ -125,25 +144,61 @@ it.each(["before", "after"] as const)("leaves the read a changed design owes, ac
 
 it("keeps a finding's fix and a fix no finding asked for to their own terms", async () => {
   const { f, d } = await publishedUnit();
-  const walk = await d.enter(["review", "launch", "-"], await d.launch(marks, { purpose: "criteria-walk" }));
-  const launchId = (walk.payload as { launch: { id: string } }).launch.id, findingId = "empty-case";
-  const proposal = { schemaVersion: 1, source: { kind: "criteria", launchId, record: cleanCriteriaValues(),
-    findings: [criteriaFinding(findingId, "Land the empty case.")] } };
-  const asked = await d.enter(["review", "respond", "-"], proposal);
-  const { reference, revision } = (asked.payload as { ask: { reference: string; revision: number } }).ask;
-  const released = await d.enter(["review", "respond", "-"], { ...proposal, reply: { action: "approve", reference, revision,
-    groupIds: ["criteria"], approval: { approvedBy: "test-user", approvedAt: "2026-12-23T15:00:00Z" },
-    postPublicationFixAnswers: [{ read: "criteria", findingId, shippedOutcomeChanged: true, addsDeferral: false }] } });
-  expect(released).toMatchObject({ state: "ready-to-fix", payload: { criteriaRecord: { key: { number: 2 } } } });
-
+  const findingId = "empty-case", fix = await approvedCriteriaFix(d, findingId);
   const misnamed = await offer(d, { unaskedFixes: [findingId, fixId] }, 1);
   expect(misnamed).toMatchObject({ error: { message: expect.stringContaining(`${findingId} as a fix no finding asked for`) },
     remedy: { argv: ["arc", "review", "stop", "-"], stdin: { action: "offer", terms: { unaskedFixes: [fixId] } } } });
 
-  const named = await offer(d, { fixes: [{ kind: "criteria", pass: 2, findingIds: [findingId] }] });
-  expect(await d.next(named, words)).toMatchObject({ state: "owner-accepted" });
+  const both = await offer(d, { fixes: [fix], unaskedFixes: [fixId] });
+  expect(both).toMatchObject({ disclosure: { fixTerms: expect.stringContaining("earlier marks stand unconfirmed for all of them") } });
+
+  expect(await d.next(await offer(d, { fixes: [fix] }), words)).toMatchObject({ state: "owner-accepted" });
   await commitFix(f);
-  expect(await launchFor(d, [fixId])).toHaveProperty("criteriaRead");
+  const witness = { criteriaFixWitness: { pass: fix.pass, findingIds: fix.findingIds } };
+  const refused = await d.enter(["review", "launch", "-"], { ...await d.launch(marks, { purpose: "follow-up" }), ...witness,
+    postPublicationFixes: [answerTo(findingId), answerTo(fixId)] }, 1);
+  expect(refused).toMatchObject({ error: { code: "invalid-input", message: expect.stringContaining("a fix it does not name") },
+    remedy: { text: expect.stringContaining("Launch the criteria fix on its own") } });
+  const covered = await d.enter(["review", "launch", "-"], { ...await d.launch(marks, { purpose: "follow-up" }), ...witness,
+    postPublicationFixes: [answerTo(findingId)] });
+  expect(covered).toMatchObject({ payload: { launch: { skippedReads: [{ read: "criteria", reason: "owner-accepted" }] } } });
+  const other = await launchFor(d, [fixId]);
+  expect(other).toHaveProperty("criteriaRead");
+  expect(blockersOf(await d.enter(f.prePublication, undefined, 1))).toEqual([unfinished(other.id)]);
+}, testTimeout);
+
+it("leaves the first criteria read owed after the author's marks were made again and the unit published under a stop", async () => {
+  const f = await singleton(), d = f.session();
+  const { sizedAt: previousSizing } = await d.launch(marks);
+  await commitFix(f, 1);
+  await d.enter(["review", "launch", "-"], { ...await d.launch(marks, { purpose: "marks-only" }), previousSizing });
+  expect(await d.next(await offer(d, {}), words)).toMatchObject({ state: "owner-accepted" });
+  await openThrough(d, await publishApproved(d, await d.enter(f.prePublication)));
+  await commitFix(f);
+  const launch = await launchFor(d, [fixId]);
+  await accept(d, [fixId]);
+  expect(blockersOf(await d.enter(f.prePublication, undefined, 1))).toContainEqual(unfinished(launch.id));
+}, testTimeout);
+
+it("takes the response to a launch's code findings once a stop ended its criteria read", async () => {
+  const { f, d } = await publishedUnit();
+  await commitFix(f);
+  const launch = { ...await d.launch(marks, { purpose: "criteria-walk" }), postPublicationFixes: [answerTo(fixId)] };
+  const offered = await d.enter(["review", "local", "prepare", "-"], { ...localPrepareRequest(), routingFacts: f.routingFacts, launch });
+  const { choices } = (offered.payload as { coverageSelectionAction: { choices: { requestedCoverage: string }[] } }).coverageSelectionAction;
+  const prepared = await d.next(offered, { coverageAdmission: choices.find(choice => choice.requestedCoverage === "complete") }) ?? {};
+  const reviewRunId = "code-read", findingId = `${reviewRunId}-F1`;
+  const attested = await d.next(prepared, { result: { ...cleanResult(prepared.payload as LocalPreparePayload, reviewRunId), result: "findings",
+    findings: [{ findingId, severity: "minor", locus: `${changedPath}:1`, evidenceUrlOrId: reviewRunId }] } }) ?? {};
+  const reduced = await d.next(attested) ?? {};
+  const { source } = reduced.continuation?.stdin as { source: { kind: "attested-local"; receiptRef: string } };
+  const proposal = { severityGatingPolicy: { minorGating: "record-only" as const }, findings: [{ findingId, sourceVerification: "verified" as const,
+    verifiedSeverity: "minor" as const, verificationRefs: ["source:landed.ts"], disposition: "reject" as const, title: "Name the limit",
+    issue: "The limit has no name.", rationale: "The source confirms it.", recommendation: "Keep the limit as it is.", openQuestions: [] }] };
+  const request = withReviewReport({ schemaVersion: 1, source, proposal });
+  expect(await d.enter(["review", "respond", "-"], request, 1)).toMatchObject({ error: { message: expect.stringContaining("still awaits its record") } });
+  await accept(d, [fixId]);
+  expect(await d.enter(["review", "respond", "-"], request)).toMatchObject({ state: "awaiting-approval" });
 }, testTimeout);
 
 it("refuses the term before publication and on an Errand, and offers the stop without it", async () => {

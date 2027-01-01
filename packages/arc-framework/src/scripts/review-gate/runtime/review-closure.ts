@@ -72,8 +72,8 @@ function unfinishedCriteriaReads(launches: readonly CriteriaLaunch[], completed:
 }
 
 /** the way past a read the Owner declines, where a stop can name the launch's fixes on its own */
-function declineRemedy({ fixRoundApproval, postPublicationFixes }: CriteriaLaunch): string {
-  if (fixRoundApproval !== undefined || postPublicationFixes === undefined) return "";
+function declineRemedy({ fixRoundApproval, criteriaFixWitness, postPublicationFixes }: CriteriaLaunch): string {
+  if (fixRoundApproval !== undefined || criteriaFixWitness !== undefined || postPublicationFixes === undefined) return "";
   const terms = JSON.stringify({ fixes: [], withdrawals: [], unaskedFixes: postPublicationFixes.map(({ fixId }) => fixId) });
   return ` Where the Owner declines it and no finding asked for the fix, offer a stop that names the fix with arc review stop -, as terms ${terms}.`;
 }

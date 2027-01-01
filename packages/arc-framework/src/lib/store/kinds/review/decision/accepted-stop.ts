@@ -9,7 +9,7 @@ import type { StoredReviewFact } from "../../../../../scripts/review-gate/core/p
 import { reviewFactListingError } from "../fact-access.js";
 import { isLiveReviewVehicle, readLiveReviewVehicle } from "../live-vehicle.js";
 import { listLiveReviewLaunches, reviewLaunchRequestIds } from "../launch/access.js";
-import type { ReviewLaunch } from "../launch/schema.js";
+import type { ReviewFixRoundApproval, ReviewLaunch } from "../launch/schema.js";
 import { reviewOutcomeLaunchRequestId } from "../launch/request-id.js";
 import { createReviewResponsePort } from "../evidence-root-selection/responses.js";
 import type { ReviewEvidence } from "../evidence/schema.js";
@@ -74,15 +74,20 @@ export async function readStoppedReviewLaunches(input: OwnerContext, launches: r
 
 type FixAnswers = readonly { fixId: string }[];
 
-/** whether the stop names each of these fixes, through its finding or as one no finding asked for */
-export function stopNamesEveryFix({ offer }: Choice, answers: FixAnswers = []): boolean {
-  const named = new Set([...offer.fixes.flatMap(fix => fix.findingIds), ...offer.unaskedFixes ?? []]);
-  return answers.every(({ fixId }) => named.has(fixId));
+/**
+ * whether the stop names each of these fixes, through its finding or as one no finding asked for. two approvals can share
+ * a finding's label, so where the launch records its approval the stop must name that one
+ */
+export function stopNamesEveryFix({ offer }: Choice, answers: FixAnswers = [], approval?: ReviewFixRoundApproval): boolean {
+  const named = offer.fixes.filter(fix => approval === undefined || (fix.kind === "code"
+    ? fix.dispositionSetId === approval.codeDispositionSetId : fix.pass === approval.criteria?.pass));
+  const ids = new Set([...named.flatMap(fix => fix.findingIds), ...offer.unaskedFixes ?? []]);
+  return answers.every(({ fixId }) => ids.has(fixId));
 }
 
 /** whether the stop ends a criteria read asked for over these fixes, naming each of them and one no finding asked for */
-export function stopEndsCriteriaRead(choice: Choice, answers: FixAnswers = []): boolean {
-  return answers.some(({ fixId }) => choice.offer.unaskedFixes?.includes(fixId) === true) && stopNamesEveryFix(choice, answers);
+export function stopEndsCriteriaRead(choice: Choice, answers: FixAnswers = [], approval?: ReviewFixRoundApproval): boolean {
+  return answers.some(({ fixId }) => choice.offer.unaskedFixes?.includes(fixId) === true) && stopNamesEveryFix(choice, answers, approval);
 }
 
 /** of the launches a stop may end the criteria read of, those a later stop ended by naming their fixes */
@@ -91,7 +96,7 @@ export async function readStoppedCriteriaReads(input: OwnerContext, launches: re
   const { stops, withdrawn } = await readStopDecisions(input);
   const standing = stops.filter(({ value }) => !withdrawn.has(reviewDecisionKey(value)));
   return new Set(launches.filter(launch => "postPublicationFixes" in launch
-    && standing.some(({ value }) => stopEndsCriteriaRead(value.choice, launch.postPublicationFixes)
+    && standing.some(({ value }) => stopEndsCriteriaRead(value.choice, launch.postPublicationFixes, launch.fixRoundApproval)
       && Date.parse(launch.recordedAt) <= Date.parse(value.decidedAt ?? ""))).map(launch => launch.id));
 }
 

@@ -16,14 +16,13 @@ import { ReviewLaunchMarkSchema } from "../../../lib/store/kinds/review/launch/c
 import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import type { ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
-import { readStoppedCriteriaReads } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js";
 import { EarlierCodePassSchema } from "../core/adversarial-record-schema.js";
 import { GitObjectIdSchema } from "../core/gate-contract-v2-schema.js";
 import type { ReviewClosure } from "../review-closure-schema.js";
 import { listAdversarialPasses } from "./adversarial-record-command.js";
 import type { ReviewInvocationInput } from "./invocation.js";
-import { readAmendmentCriteriaScope, readFixOnlyCriteriaReads } from "./review-launch-amendment.js";
+import { isCriteriaReadStopped, readAmendmentCriteriaScope } from "./review-launch-amendment.js";
 import { readEarlierCodePasses } from "./review-launch-earlier-code.js";
 
 const SkippedReadSchema = z.strictObject({ state: z.literal("skipped"), reason: z.enum(["review-off", "no-reader", "owner-accepted"]) });
@@ -71,8 +70,7 @@ async function criteriaResult(input: LandingReadInput, launches: readonly Single
   if (recorded !== undefined) {
     return { state: "recorded", launchId: launch.id, pass: recorded.key.number, findings: recorded.pass.dispositions.length };
   }
-  const fixOnly = (await readFixOnlyCriteriaReads(input.store, input.owner, launches)).filter(({ id }) => id === launch.id);
-  if ((await readStoppedCriteriaReads(input, fixOnly)).has(launch.id)) return { state: "skipped", reason: "owner-accepted" };
+  if (await isCriteriaReadStopped(input, launches, launch.id)) return { state: "skipped", reason: "owner-accepted" };
   return { state: input.returnedCriteriaLaunch === launch.id ? "returned" : "unfinished", launchId: launch.id };
 }
 

@@ -81,33 +81,39 @@ function fixAnswer(answer: LandingFix, pass?: number, dispositionSetId?: string)
   return { answer, key: canonicalize([pass ?? null, dispositionSetId ?? null, answer.fixId]) };
 }
 
-async function readStoppedFixes({ store, owner, repositoryId }: LandingOwner): Promise<KeyedFix[]> {
+/** the answers the unit's stops hold, and the fixes they name that no finding asked for */
+interface StoppedFixes { answers: KeyedFix[]; unasked: ReadonlySet<string> }
+
+async function readStoppedFixes({ store, owner, repositoryId }: LandingOwner): Promise<StoppedFixes> {
   const listing = await createReviewDecisionPort(store, owner).list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
   const stops = listing.records.flatMap(({ value: { choice } }) => choice.kind === "accepted-stop"
     && choice.offer.repositoryId === repositoryId && sameOwner(choice.offer.owner, owner) ? [choice] : []);
-  if (stops.length === 0) return [];
+  if (stops.length === 0) return { answers: [], unasked: new Set() };
   const vehicle = await readLiveReviewVehicle(store, owner);
   // withdrawal leaves the performed fixes in the landing
-  return stops.filter(({ offer }) => offer.vehicle === vehicle).flatMap(({ postPublicationFixes, offer }) =>
+  const live = stops.filter(({ offer }) => offer.vehicle === vehicle);
+  const answers = live.flatMap(({ postPublicationFixes, offer }) =>
     (postPublicationFixes ?? []).map(answer => {
       const matches = offer.fixes.filter(fix => fix.findingIds.includes(answer.fixId));
       const approval = matches.length === 1 ? matches[0] : undefined;
       return fixAnswer(answer, approval?.kind === "criteria" ? approval.pass : undefined,
         approval?.kind === "code" ? approval.dispositionSetId : undefined);
     }));
+  return { answers, unasked: new Set(live.flatMap(({ offer }) => offer.unaskedFixes ?? [])) };
 }
 
 /** every answer recorded since the first publication that changes a shipped outcome or adds a deferral, one per fix */
-function landingFixes(launches: readonly SingletonLaunch[], stopped: readonly KeyedFix[]): LandingFix[] {
+function landingFixes(launches: readonly SingletonLaunch[], stopped: StoppedFixes): LandingFix[] {
   const answers = launches.flatMap(launch => (launch.postPublicationFixes ?? []).map(answer => {
     const approval = launch.fixRoundApproval;
     const criteria = approval?.criteria?.findingIds.includes(answer.fixId) ? approval.criteria.pass : undefined;
-    const code = criteria === undefined ? approval?.codeDispositionSetId : undefined;
+    // a stop keys a fix no finding asked for by its name alone, so its launch answer does too
+    const code = criteria === undefined && !stopped.unasked.has(answer.fixId) ? approval?.codeDispositionSetId : undefined;
     return fixAnswer(answer, criteria, code);
   }));
   const byFix = new Map<string, LandingFix>();
-  for (const { answer, key } of [...answers, ...stopped]) {
+  for (const { answer, key } of [...answers, ...stopped.answers]) {
     const seen = byFix.get(key);
     byFix.set(key, { fixId: answer.fixId,
       shippedOutcomeChanged: answer.shippedOutcomeChanged || seen?.shippedOutcomeChanged === true,

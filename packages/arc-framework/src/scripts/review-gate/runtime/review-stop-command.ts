@@ -226,16 +226,19 @@ export function unconfirmedCriteriaForStop(launches: readonly ReviewLaunch[]): R
   return [...criteria.values()];
 }
 
-function unaskedFixTerms(fixes: readonly string[]): string {
-  return `The stop also ends the criteria read of ${fixes.join(", ")}, so no reader confirms the criteria after that. Still owed are the `
-    + "author's marks at the head that lands, and a read that a changed design or criterion owes as well. If the read has already "
-    + "returned, record its result before accepting, since ARC cannot tell it from one that never ran.";
+function unaskedFixTerms({ fixes, unaskedFixes = [] }: AcceptedStopOffer): string {
+  // a stop that names a finding's fix leaves the earlier marks standing, for every fix it names
+  const marks = fixes.length === 0 ? "The author's marks are still owed at the head that lands."
+    : "It names a finding's fix too, so the author's earlier marks stand unconfirmed for all of them.";
+  return `The stop also ends the criteria read of ${unaskedFixes.join(", ")}, so no reader confirms the criteria after that. ${marks} A read `
+    + "that a changed design or criterion owes as well stays owed. If the read has already returned, record its result before "
+    + "accepting, since ARC cannot tell it from one that never ran.";
 }
 
 /** bind the observed stop coordinates and exact fix terms for acceptance */
 export function bindReviewStopOffer(offer: AcceptedStopOffer): OfferedReviewStop {
   const disclosure = offer.unaskedFixes === undefined ? acceptedStopDisclosure
-    : { ...acceptedStopDisclosure, fixTerms: unaskedFixTerms(offer.unaskedFixes) };
+    : { ...acceptedStopDisclosure, fixTerms: unaskedFixTerms(offer) };
   return { ...header, diagnostics: [], state: "offered", nextAction: "obtain-owner-acceptance", disclosure,
     payload: { offer, offerReference: bindReviewStopOfferReference(offer) } };
 }

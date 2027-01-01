@@ -224,9 +224,9 @@ async function priorCriteria(source: LaunchSource, plan: LaunchPlan): Promise<Pr
 }
 
 async function marksAtMovedHead(basis: Extract<LaunchSource["basis"], { kind: "singleton" }>, criteria: ReviewLaunchCriterion[],
-  { request, input, target, admission, routing }: LaunchPlan): Promise<PriorCriteria | undefined> {
+  { request, input, target, admission, routing, approval }: LaunchPlan): Promise<PriorCriteria | undefined> {
   if (admission === undefined && request.criteriaFixesOf === undefined && request.criteriaFixWitness === undefined
-    && await hasAcceptedFixMarks(input, basis, target, request.postPublicationFixes)) {
+    && await hasAcceptedFixMarks(input, basis, target, request.postPublicationFixes, approval)) {
     return { criteria, marking: "accepted-unconfirmed" as const };
   }
   if (admission !== undefined || (request.criteriaFixesOf !== undefined && request.criteriaReaderUnavailable !== true)) {
@@ -262,7 +262,7 @@ async function composeReviewLaunch(source: LaunchSource, plan: LaunchPlan): Prom
   }
   const { criteriaRead, ...criteria } = await composeSingletonCriteria(source, plan);
   const declined = criteriaRead !== undefined && criteriaRead.fixesOf === undefined
-    && await hasDeclinedCriteriaRead(plan.input, source.basis, target, plan.request.postPublicationFixes);
+    && await hasDeclinedCriteriaRead(plan.input, source.basis, target, plan.request.postPublicationFixes, plan.approval);
   return { ...header, ...composeLaunchRouting(plan, criteria.criteriaMarking, declined), ...criteria,
     ...(criteriaRead === undefined || declined ? {} : { criteriaRead }),
     artifacts: source.basis.artifacts,
@@ -273,7 +273,8 @@ async function composeSingletonCriteria(source: LaunchSource, plan: LaunchPlan) 
   const { request, input, target, admission, amendment } = plan;
   const prior = await priorCriteria(source, plan);
   const criteriaFixWitness = await bindCriteriaFixWitness(request, source.basis, input, target);
-  const acceptedMarks = await readAcceptedCriteriaFixMarks(input.store, source.basis, target.repositoryId, criteriaFixWitness);
+  const acceptedMarks = await readAcceptedCriteriaFixMarks(input.store, source.basis, target.repositoryId, criteriaFixWitness,
+    request.postPublicationFixes, plan.approval);
   const marking = acceptedMarks === undefined ? prior?.marking : "accepted-unconfirmed";
   const fixRead = await bindCriteriaFixRead(request, source.basis, input.store);
   const codeOnlyFollowUp = request.purpose === "follow-up" && prior !== undefined && fixRead === undefined

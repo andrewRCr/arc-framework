@@ -4,6 +4,7 @@ import type { Store } from "../../../lib/store/contract.js";
 import { recordReferences, type OwnerIdentity, type RecordReference, type RecordVersion } from "../../../lib/store/identity.js";
 import { unwrapReviewRecordResult } from "../../../lib/store/kinds/review/access-shared.js";
 import { ReviewAdversarialPassSchema } from "../../../lib/store/kinds/review/adversarial-pass/schema.js";
+import { readStoppedCriteriaReads } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { decodeReviewFactListing, reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import { listLiveReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
@@ -150,11 +151,18 @@ export async function readFixOnlyCriteriaReads(store: Store, owner: OwnerIdentit
   return asked.filter((_, index) => unchanged[index]);
 }
 
-/** whether the latest of these walks covered the same design and criteria */
+/** whether a stop the Owner accepted ended this launch's criteria read */
+export async function isCriteriaReadStopped(input: Omit<LaunchOwner, "headSha">, launches: readonly ReviewLaunch[],
+  launchId: string): Promise<boolean> {
+  const fixOnly = (await readFixOnlyCriteriaReads(input.store, input.owner, launches)).filter(({ id }) => id === launchId);
+  return (await readStoppedCriteriaReads(input, fixOnly)).has(launchId);
+}
+
+/** whether an independent read or its skip came before, and the latest of these walks covered the same design and criteria */
 export async function walkedUnchanged(store: Store, owner: OwnerIdentity, artifacts: ReviewLaunchArtifacts,
   earlier: readonly SingletonLaunch[]): Promise<boolean> {
   const previous = earlier.at(-1);
-  return previous !== undefined && criteriaStandSince(store, owner, artifacts)(previous);
+  return previous !== undefined && firstCriteriaReadOrSkip(earlier) !== -1 && criteriaStandSince(store, owner, artifacts)(previous);
 }
 
 function marksMatchCriteria(launch: SingletonLaunch, content: string): boolean {

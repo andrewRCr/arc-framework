@@ -21,8 +21,9 @@ export function stopOfferRemedy(detail: string, { fixes = [], heldPass }: { fixe
 }
 
 /** the Owner's acceptance of an offered stop, answering the offer by its reference */
-export function stopAcceptance(offerReference: string, unaskedFixes: readonly string[] = []) {
-  return reviewContinuation({ invariant: "The stop is offered for the Owner's acceptance.",
+export function stopAcceptance(offerReference: string, unaskedFixes: readonly string[] = [], fixTerms?: string) {
+  const offered = "The stop is offered for the Owner's acceptance.";
+  return reviewContinuation({ invariant: fixTerms === undefined ? offered : `${offered} ${fixTerms}`,
     correction: "Record the Owner's acceptance", argv: ["arc", "review", "stop", "-"],
     stdin: { schemaVersion: 1, action: "accept", offerReference, judgment: { mode: "owner-accepted" } },
     supply: [
@@ -36,7 +37,8 @@ export function stopAcceptance(offerReference: string, unaskedFixes: readonly st
 }
 
 function nameAfterStop(_request: unknown, result: StopResult) {
-  return result.state === "offered" ? stopAcceptance(result.payload.offerReference, result.payload.offer.unaskedFixes)
+  return result.state === "offered" ? stopAcceptance(result.payload.offerReference, result.payload.offer.unaskedFixes,
+    result.disclosure.fixTerms)
     : undefined;
 }
 

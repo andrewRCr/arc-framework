@@ -22,7 +22,7 @@ import type { RespondCommandDependencies } from "./respond-command.js";
 import { createRepositoryReviewResultReader } from "../hosts/local/review-result-reader-composition.js";
 import { renderRecordedDisclosureLine } from "./evaluator-disclosure-line.js";
 import { readReviewClosure } from "./review-closure.js";
-import { readAmendmentCriteriaScope } from "./review-launch-amendment.js";
+import { isCriteriaReadStopped, readAmendmentCriteriaScope } from "./review-launch-amendment.js";
 import { readEarlierCodePasses, readReviewCopyInDiff } from "./review-launch-earlier-code.js";
 import { bindReviewStopOffer, executeReviewStop, unconfirmedCriteriaForStop } from "./review-stop-command.js";
 import { decodeReviewStopOfferReference } from "../core/review-stop-offer-reference.js";
@@ -148,8 +148,11 @@ Pick<RespondCommandDependencies, "readLaunchConclusion" | "readProposalCriteriaL
       if (result.kind !== "attested-local") return undefined;
       const launchId = await readProposalCriteriaLaunch(result);
       if (launchId === undefined) return undefined;
-      const passes = await listAdversarialPasses(input.reads?.live ?? input.store, owner, "criteria");
-      return passes.some(({ pass }) => "launchId" in pass && pass.launchId === launchId) ? undefined : launchId;
+      const store = input.reads?.live ?? input.store, { repositoryId } = result;
+      const passes = await listAdversarialPasses(store, owner, "criteria");
+      if (passes.some(({ pass }) => "launchId" in pass && pass.launchId === launchId)) return undefined;
+      const launches = await listRepositoryReviewLaunches(store, owner, repositoryId);
+      return await isCriteriaReadStopped({ store, owner, repositoryId }, launches, launchId) ? undefined : launchId;
     },
     recordProposalCriteria: async (criteria, { approvedBy, approvedAt }) => (await recordApprovedAdversarialPass({
       schemaVersion: 1, activity: "criteria", workUnit: owner.name, launchId: criteria.launchId,
