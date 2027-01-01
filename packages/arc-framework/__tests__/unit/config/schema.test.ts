@@ -51,6 +51,20 @@ describe("ARC config field catalog", () => {
     assertSchemaRefuses(field("storage.track_design_docs").schema, "drafts");
   });
 
+  it("defaults the autonomy ceiling to merge-ready and reports a value outside its two as an error", async () => {
+    const validate = (content: string) => validateConfigFile({ readPath: "selected.yml", displayPath: "selected.yml",
+      readFile: async () => content });
+    expect((await validate("")).lines).toContain("PASS  autonomy.ceiling: [absent, default: merge-ready]");
+    for (const value of ["task", "merge-ready"]) {
+      const result = await validate(`autonomy.ceiling: ${value}\n`);
+      expect(result.exitCode).toBe(0);
+      expect(result.lines).toContain(`PASS  autonomy.ceiling: ${value}`);
+    }
+    const invalid = await validate("autonomy.ceiling: hands-off\n");
+    expect(invalid.exitCode).toBe(2);
+    expect(invalid.lines).toContain("ERROR autonomy.ceiling: 'hands-off' is not valid (expected: task merge-ready)");
+  });
+
   it("does not retain the former review-owned threshold keys", () => {
     const keys = ARC_CONFIG_FIELDS.map(({ key }) => key);
     expect(keys).not.toContain("review.chunking_threshold_lines");
@@ -68,6 +82,7 @@ describe("ARC config field catalog", () => {
       "hooks.commit_msg": ["enabled", "disabled"],
       "hooks.pre_push": ["enabled", "disabled"],
       "platform.type": ["github", "gitlab", "bitbucket", "azure-devops"],
+      "autonomy.ceiling": ["task", "merge-ready"],
       "pm.mode": ["none", "arc-in-git", "external"],
       "team.mode": ["false", "true"],
       "session.remote_sync": ["enabled", "disabled"],
@@ -283,6 +298,7 @@ describe("ARC config field catalog", () => {
       ["review.checks_await_initial_poll_interval_seconds", "5"],
       ["changeset.advisory_threshold_lines", "0"],
       ["changeset.advisory_threshold_files", "0"],
+      ["autonomy.ceiling", "merge-ready"],
       ["pm.mode", "none"],
       ["team.mode", "false"],
       ["session.remote_sync", "enabled"],

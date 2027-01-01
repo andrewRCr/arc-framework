@@ -93,7 +93,8 @@ export async function writeBackingRepository(cwd: string, value: string | null):
   await atomicWriteFile(path, next);
 }
 
-function configSettingsPath(cwd: string): string {
+/** where a checkout keeps its `arc-config.yml` */
+export function configSettingsPath(cwd: string): string {
   return join(materializeArcPath(cwd, resolveArcPath({ kind: "arc-root" })), ...ARC_CONFIG_SUFFIX);
 }
 

@@ -306,6 +306,7 @@ export const ARC_CONFIG_FIELDS = [
   positiveSafeIntegerField("review.checks_await_initial_poll_interval_seconds", "5", 1, 60),
   unsignedSafeIntegerField("changeset.advisory_threshold_lines", "0"),
   unsignedSafeIntegerField("changeset.advisory_threshold_files", "0"),
+  enumField("autonomy.ceiling", ["task", "merge-ready"], "merge-ready"),
   enumField("pm.mode", ["none", "arc-in-git", "external"], "none"),
   booleanField("team.mode", "false"),
   enumField("session.remote_sync", ["enabled", "disabled"], "enabled"),

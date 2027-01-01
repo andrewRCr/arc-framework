@@ -80,6 +80,7 @@ function configResult(overrides: Partial<ConfigStatusResult> = {}): ConfigStatus
     "review.hosted_await_attention_after_minutes": "15",
     "review.checks_await_timeout_seconds": "300",
     "review.checks_await_initial_poll_interval_seconds": "5",
+    "autonomy.ceiling": "merge-ready",
       "pm.mode": "none",
       "team.mode": "false",
       "session.remote_sync": "enabled",

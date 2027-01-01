@@ -132,3 +132,49 @@ export async function resolveGitConfigOverride<T extends string>(
 
   return { value: opts.defaultValue, source: "default" };
 }
+
+/** what Git configuration holds for one setting: nothing, a valid choice, or something that can't count as either */
+export type GitConfigChoice<T extends string> =
+  | { readonly state: "absent" }
+  | { readonly state: "chosen"; readonly value: T }
+  | {
+    readonly state: "withheld";
+    readonly cause: "invalid" | "empty" | "unreadable";
+    /** names the setting and what is wrong with it, for the person to read */
+    readonly reason: string;
+  };
+
+/**
+ * read what someone chose for one setting in Git configuration, with no default put in its place.
+ *
+ * {@link resolveGitConfigOverride} answers an absent, an invalid and an empty value alike, and throws where Git can't
+ * read the setting. this read keeps them apart, for a caller that goes ahead where nobody chose and holds back where
+ * the choice can't be made out.
+ *
+ * @param exec - Git executor bound to the checkout
+ * @param gitConfigKey - Git config key to read
+ * @param validValues - every value the setting takes
+ * @returns absence, the chosen value, or why what is there can't be used
+ */
+export async function readGitConfigChoice<T extends string>(
+  exec: GitExec,
+  gitConfigKey: string,
+  validValues: readonly T[],
+): Promise<GitConfigChoice<T>> {
+  const expected = validValues.join(" | ");
+  let configured: string | undefined;
+  try {
+    configured = await gitConfigGet(exec, gitConfigKey);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    return { state: "withheld", cause: "unreadable", reason: `Unable to read ${gitConfigKey}: ${detail}` };
+  }
+  if (configured === undefined) return { state: "absent" };
+  if (configured === "") {
+    return { state: "withheld", cause: "empty", reason: `${gitConfigKey} is set but empty (expected: ${expected})` };
+  }
+  const value = validValues.find((candidate) => candidate === configured);
+  if (value !== undefined) return { state: "chosen", value };
+  return { state: "withheld", cause: "invalid",
+    reason: `${gitConfigKey}: '${configured}' is not valid (expected: ${expected})` };
+}

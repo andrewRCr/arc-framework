@@ -59,6 +59,7 @@ const VALIDATION_DOMAIN_ORDER = [
   "review.checks_await_initial_poll_interval_seconds",
   "changeset.advisory_threshold_lines",
   "changeset.advisory_threshold_files",
+  "autonomy.ceiling",
   "pm.mode",
   "team.mode",
   "session.remote_sync",

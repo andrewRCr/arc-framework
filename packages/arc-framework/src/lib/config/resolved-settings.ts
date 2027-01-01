@@ -34,7 +34,9 @@
  */
 
 import {
+  readGitConfigChoice,
   resolveGitConfigOverride,
+  type GitConfigChoice,
   type ResolvedConfigOverride,
 } from "./resolve-override.js";
 import { readConfigSettings } from "./status-reader.js";
@@ -182,6 +184,28 @@ export async function resolveReleaseOptedIn(
     isValidValue: isReleaseOptedIn,
     validValues: RELEASE_OPTED_IN_VALUES,
   });
+}
+
+// --- what someone chose, with no default in its place ---
+
+/**
+ * read what someone chose for `arc.commitInterlock`, apart from a setting nobody made
+ *
+ * @param exec - Git executor bound to the checkout
+ * @returns absence, the chosen value, or why what is there can't be used
+ */
+export async function readCommitInterlockChoice(exec: GitExec): Promise<GitConfigChoice<CommitInterlock>> {
+  return readGitConfigChoice(exec, COMMIT_INTERLOCK_GIT_CONFIG_KEY, COMMIT_INTERLOCK_VALUES);
+}
+
+/**
+ * read what someone chose for `arc.pushInterlock`, apart from a setting nobody made
+ *
+ * @param exec - Git executor bound to the checkout
+ * @returns absence, the chosen value, or why what is there can't be used
+ */
+export async function readPushInterlockChoice(exec: GitExec): Promise<GitConfigChoice<PushInterlock>> {
+  return readGitConfigChoice(exec, PUSH_INTERLOCK_GIT_CONFIG_KEY, PUSH_INTERLOCK_VALUES);
 }
 
 // --- composite wrapper ---

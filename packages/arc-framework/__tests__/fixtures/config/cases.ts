@@ -25,6 +25,7 @@ export const EMPTY_CONFIG_VALIDATION_PASS_LINES = [
   "PASS  review.checks_await_initial_poll_interval_seconds: 5",
   "PASS  changeset.advisory_threshold_lines: 0",
   "PASS  changeset.advisory_threshold_files: 0",
+  "PASS  autonomy.ceiling: [absent, default: merge-ready]",
   "PASS  pm.mode: [absent, default: none]",
   "PASS  team.mode: [absent, default: false]",
   "PASS  session.remote_sync: [absent, default: enabled]",

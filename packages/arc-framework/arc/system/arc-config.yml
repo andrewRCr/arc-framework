@@ -238,6 +238,14 @@ review.checks_await_initial_poll_interval_seconds: 5
 changeset.advisory_threshold_lines: 0
 changeset.advisory_threshold_files: 0
 
+# --- Autonomy ---
+
+# The furthest a person may let the agent work without stopping for their approval. It limits what a person can allow,
+# and allows nothing by itself. Applies only under branch.protection: full.
+#   task        - The agent stops at every usual approval, and no one can let it go on past one.
+#   merge-ready - A person may let the agent work through an Errand until it asks to merge. (default)
+autonomy.ceiling: merge-ready
+
 # --- Project Management ---
 
 # Project Management (PM) mode. Controls where project management lives.

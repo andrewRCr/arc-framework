@@ -53,8 +53,8 @@ describe("readConfigSettings — AGENT_CONSUMABLE_KEYS", () => {
 
   // Keep this expected count hand-maintained: a catalog addition or omission must not
   // change both sides of the completeness check.
-  it("enumerates the 38 agent-consumable keys", () => {
-    expect(AGENT_CONSUMABLE_KEYS).toHaveLength(38);
+  it("enumerates the 39 agent-consumable keys", () => {
+    expect(AGENT_CONSUMABLE_KEYS).toHaveLength(39);
   });
 
   it("excludes all hooks.* keys", () => {
@@ -174,6 +174,7 @@ describe("readConfigSettings — user-supplied values", () => {
       "review.checks_await_initial_poll_interval_seconds: 10",
       "changeset.advisory_threshold_lines: 5000",
       "changeset.advisory_threshold_files: 150",
+      "autonomy.ceiling: task",
       "pm.mode: arc-in-git",
       "team.mode: true",
       "session.remote_sync: disabled",
@@ -209,6 +210,7 @@ describe("readConfigSettings — user-supplied values", () => {
     expect(result.settings["review.checks_await_initial_poll_interval_seconds"]).toBe("10");
     expect(result.settings["changeset.advisory_threshold_lines"]).toBe("5000");
     expect(result.settings["changeset.advisory_threshold_files"]).toBe("150");
+    expect(result.settings["autonomy.ceiling"]).toBe("task");
     expect(result.settings["pm.mode"]).toBe("arc-in-git");
     expect(result.settings["session.init_pull.worktree"]).toBe("manual");
     expect(result.settings["session.init_pull.base"]).toBe("always");
@@ -249,6 +251,14 @@ describe("readConfigSettings — user-supplied values", () => {
     expect(result.settings["changeset.advisory_threshold_files"]).toBe("0");
     expect(result.settings).not.toHaveProperty("review.chunking_threshold_lines");
     expect(result.settings).not.toHaveProperty("review.chunking_threshold_files");
+  });
+
+  // a command that refuses on any warning must go on where only the ceiling is wrong
+  it("gives an invalid autonomy ceiling as written, with no warning", async () => {
+    await writeFile(fixture.configPath, "autonomy.ceiling: hands-off\n");
+    const result = await readConfigSettings(fixture.root);
+    expect(result.settings).toHaveProperty(["autonomy.ceiling"], "hands-off");
+    expect(result.warnings).toEqual([]);
   });
 
   it("ignores hooks.* keys in the on-disk file", async () => {

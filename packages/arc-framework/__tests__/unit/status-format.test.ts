@@ -54,6 +54,7 @@ function okConfig(): Probe<ConfigStatusResult> {
       "review.hosted_await_attention_after_minutes": "15",
       "review.checks_await_timeout_seconds": "300",
       "review.checks_await_initial_poll_interval_seconds": "5",
+      "autonomy.ceiling": "merge-ready",
         "pm.mode": "none",
         "team.mode": "false",
         "session.remote_sync": "enabled",
@@ -281,7 +282,7 @@ describe("buildStatusSummary — full mode", () => {
   it("delegates each slot to its probe's formatter", () => {
     const summary = buildStatusSummary(makeFullResult());
     // Config formatter: "N agent-consumable settings"
-    expect(summary).toContain("38 agent-consumable settings");
+    expect(summary).toContain("39 agent-consumable settings");
     // Active formatter: "0 active work units"
     expect(summary).toContain("0 active design units");
   });

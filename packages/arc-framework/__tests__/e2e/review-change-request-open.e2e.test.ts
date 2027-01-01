@@ -106,7 +106,7 @@ if (args[1] === "list") {
   };
 }
 
-async function checkout(kind: "errand" | "singleton", lock = "none") {
+async function checkout(kind: "errand" | "singleton", lock = "none", settings = "") {
   const slug = kind === "errand" ? errandSlug : singletonSlug;
   const branch = kind === "errand" ? errandBranch : `feat/${slug}`;
   const { sibling: cwd, primary, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
@@ -118,7 +118,7 @@ async function checkout(kind: "errand" | "singleton", lock = "none") {
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");
   await writeFile(join(system, "arc-config.yml"), "branch.base: main\narchive.cadence: manual\nbranch.protection: full\n"
-    + `storage.track_design_docs: none\nreview.standard_sources: [delegated-agent]\nreview.standard_max_passes: 8\nmerge.lock: ${lock}\n`);
+    + `storage.track_design_docs: none\nreview.standard_sources: [delegated-agent]\nreview.standard_max_passes: 8\nmerge.lock: ${lock}\n${settings}`);
   await writeFile(join(system, "arc-checks.yml"), JSON.stringify({
     checks: { verification: { command: [process.execPath, "-e", "process.exit(0)"], inputs: ["src/**"], gate: "merge" } },
   }));
@@ -239,6 +239,21 @@ it("refuses an Errand's change request before its push while closure is open, an
   expect(opened.continuation.stdin).not.toHaveProperty("errandAct");
   expect(await f.host.pulls()).toMatchObject([{ number: 42, title: "Open the reviewed contribution", isDraft: false }]);
   expect(readResult(await f.follow(owed.retry), 0)).toMatchObject({ state: "open", effect: "reused", candidate: { number: 42 } });
+  expect(await f.host.pulls()).toHaveLength(1);
+}, caseLimit);
+
+it("opens an Errand's change request where only the project's autonomy ceiling is invalid", async () => {
+  const f = await checkout("errand", "none", "autonomy.ceiling: hands-off\n");
+  await seedHostedErrand(f.cwd);
+  await writeFile(f.title, "Open the reviewed contribution\n");
+  await writeFile(f.body, "Adds the reviewed contribution.\n");
+  await concludeLocal(f, []);
+  await f.run("push", "origin", `${f.head}:refs/heads/${f.branch}`);
+  const opened = readResult(await f.cli(["review", "change-request", "open", "--head-ref", f.branch, "--head-sha", f.head,
+    "--title-file", f.title, "--body-file", f.body, "-"], { schemaVersion: 1, errandAct: "push", lane: "standard",
+    frontlineActive: false, standardReview, completedPasses: 0, attempts: [],
+    target: { repository, pullRequest: null, headSha: f.head } }), 0);
+  expect(opened).toMatchObject({ state: "open", effect: "created", candidate: { number: 42, headRefOid: f.head } });
   expect(await f.host.pulls()).toHaveLength(1);
 }, caseLimit);
 

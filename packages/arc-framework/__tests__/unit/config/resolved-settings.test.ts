@@ -17,6 +17,8 @@ import { tmpdir } from "node:os";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 
 import {
+  readCommitInterlockChoice,
+  readPushInterlockChoice,
   resolveAllSettings,
   COMMIT_INTERLOCK_GIT_CONFIG_KEY,
   DEFAULT_COMMIT_INTERLOCK,
@@ -265,4 +267,38 @@ describe("resolveAllSettings — on-workflow value extension", () => {
       expect(result.resolved[key.name].source).toBe("git-config");
     });
   }
+});
+
+describe.each([
+  { key: COMMIT_INTERLOCK_GIT_CONFIG_KEY, read: readCommitInterlockChoice, values: ["manual", "on-task-approval", "on-workflow"] },
+  { key: PUSH_INTERLOCK_GIT_CONFIG_KEY, read: readPushInterlockChoice, values: ["manual", "on-sync", "on-workflow"] },
+])("what someone chose for $key", ({ key, read, values }) => {
+  it("is absent where nobody set it", async () => {
+    await expect(read(buildExec({}))).resolves.toEqual({ state: "absent" });
+  });
+
+  it("is the chosen value, the default's own value included", async () => {
+    for (const value of values) {
+      await expect(read(buildExec({ [key]: value }))).resolves.toEqual({ state: "chosen", value });
+    }
+  });
+
+  it("is withheld and named where the value is not one it takes", async () => {
+    await expect(read(buildExec({ [key]: "always" }))).resolves.toEqual({ state: "withheld", cause: "invalid",
+      reason: `${key}: 'always' is not valid (expected: ${values.join(" | ")})` });
+  });
+
+  it("is withheld and named where it is set to nothing", async () => {
+    await expect(read(buildExec({ [key]: "" }))).resolves.toEqual({ state: "withheld", cause: "empty",
+      reason: `${key} is set but empty (expected: ${values.join(" | ")})` });
+  });
+
+  it("is withheld and named where Git cannot read it", async () => {
+    const { exec } = scriptGitExec([{ match: ["config", "--get", key],
+      responses: [{ failure: { exitCode: 128, stderr: "fatal: bad config line 1 in file .git/config" } }] }]);
+    const choice = await read(exec);
+    expect(choice).toMatchObject({ state: "withheld", cause: "unreadable" });
+    expect(choice).toHaveProperty("reason", expect.stringContaining(`Unable to read ${key}: `));
+    expect(choice).toHaveProperty("reason", expect.stringContaining("bad config line 1"));
+  });
 });
