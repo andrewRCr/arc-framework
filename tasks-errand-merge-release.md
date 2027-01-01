@@ -219,7 +219,7 @@ merges give the replay's verdicts, and the reviewed Errands give the same verdic
   `readChangedPaths` moved to `lib/git/changed-paths.ts`, since the shipped CLI cannot load Vitest, which
   `reach-check.ts` needs.
 
-### `[ ]` **3.2 Read the whole overlap with other work in flight — D9**
+### `[x]` **3.2 Read the whole overlap with other work in flight — D9**
 
 - _Goal:_ A merge nobody is looking at goes ahead only where ARC has read all the work in flight that this clone can
   see, and none of it changes the same files.
