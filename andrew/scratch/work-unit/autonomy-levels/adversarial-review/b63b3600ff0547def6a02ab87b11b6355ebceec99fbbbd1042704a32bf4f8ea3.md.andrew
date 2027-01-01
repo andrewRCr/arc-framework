@@ -1,0 +1,104 @@
+You are performing one fresh adversarial-review pass over a finished task list, before anything in it is built.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. It names none. Do the work yourself; do not delegate. Advisor: none.
+
+You are at the root of a disposable clone, detached at commit e3114431c6 of `main`. The specification and the task list are
+written against the code of `main`. Some changes the specification names under § Prerequisites have landed at this
+commit, and it says which. Where that section says what the code does today, the code here is the evidence. All paths
+are relative to the clone. The planning files named below, and everything under `review-inputs/`, are copied in and
+belong to no commit.
+
+Goal:
+Attack the task list. Answer the gate question: could a competent session that holds only the specification, the task
+list and this code build the whole design from the list, in its order, without guessing at a decision, meeting a claim
+about the code that is false, or leaving out something the specification requires?
+
+Rubric:
+- `.arc/system/methods/task-audit.md` at `full` depth over every phase: its grounding floor and its eight categories.
+- `.arc/system/methods/source-grounding.md` at `artifact` scope, which that method runs, probe-backed where a claim can be
+  cheaply executed.
+- Executability: each task can be completed as written, in the order given, with a clear end, and each segment's exit
+  criterion can be met by the tasks before it.
+- Coverage: every element of the specification's Proposed Design, and every success criterion that no later one replaces,
+  is built by some task.
+Severity levels are those of `.arc/system/methods/adversarial-review.md` § Severity model, read through task-audit's and
+source-grounding's own interpretations.
+
+Artifacts (read them directly before forming any finding):
+- The task list under review: `.arc/active/current/tasks-autonomy-levels.md`.
+- Its specification: `.arc/active/current/spec-autonomy-levels.md`. The specification's own upstream draft is retired.
+  Report a fault in the specification only where the task list cannot be built rightly because of it.
+- Contracts the specification expects from work that has not shipped. They describe planned behavior and are not evidence
+  of what the code at this commit does:
+  - `.arc/active/in-flight/design-units/errand-merge-release/spec-errand-merge-release.md`, settled, not built
+  - `.arc/active/in-flight/design-units/host-policy-evidence/spec-host-policy-evidence.md`, not built
+  - `.arc/backlog/planned/approval-flow-refinement/interlock-release-refinement/draft-interlock-release-refinement.md`
+  - `.arc/backlog/planned/approval-flow-refinement/cohort-approval-flow-refinement.md`
+- `.arc/completed/2026-q4/52_review-orchestration-right-sizing/spec-review-orchestration-right-sizing.md`, whose work has
+  shipped in this checkout: where the two differ, the code is the evidence.
+- Governing project text: `.arc/system/rules/DEV-RULES.ARC.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`,
+  `.arc/reference/strategies/arc/strategy-task-list-formatting.md` and
+  `.arc/system/workflows/arc/supplemental/run-errand.md`.
+- Source and tests: `packages/arc-framework/src/` and `packages/arc-framework/__tests__/`. Shipped text:
+  `packages/arc-framework/arc/` and `packages/arc-framework/templates/`.
+
+Orientation (read before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior findings. On later passes, re-attack
+repairs after that read while checking the entire artifact for new failures. This is pass three.
+
+Prior findings and fixes:
+Passes one and two and the three fix checks after each are in `review-inputs/`: the findings as reported, one file for
+each look, and `applied-fixes.md`, which says what was done about each one and what else was changed since. They are
+context and not the search frontier.
+A success criterion of the specification is never edited once it is settled: a new one is appended.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope and checks:
+Write only under `review-probes/`. Change no file under review and no source. Run focused, non-mutating probes where a
+claim about behavior can be cheaply executed; otherwise trace the named code. Run no test suite, no `arc check`, and
+nothing that writes to a store, a ref, a remote or shared state. Keep each probe you ran under `review-probes/`, and say
+for each claim whether it was probed or traced. Write your report early to `review-probes/report.md` and keep it current,
+so that a stopped run still leaves its findings. Your final message is the complete report.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if the artifact holds up, say that
+plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the artifact is correct, complete,
+or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state,
+continuation, or authorization.
+
+Return exactly this report shape, as YAML, giving each finding a stable ID (F1, F2, ...):
+
+findings:
+  - id:
+    title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the task, passage, file or symbol at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # the rubric item it fails, in the rubric's own terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner by source-grounding's rule and any session
+                #   files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on
+it.
