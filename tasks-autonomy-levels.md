@@ -139,7 +139,7 @@ answers for each state D2.3 names.
         - one in conflict is not used until its entry is approved again
         - no checkout has a file for it, and no path is reported as misplaced
 
-### `[ ]` **1.5 Add the project ceiling and the settings a grant reads — D1.5, D2.7**
+### `[x]` **1.5 Add the project ceiling and the settings a grant reads — D1.5, D2.7**
 
 - _Goal:_ A project can turn grants off, and every reader can tell a setting someone chose from one nobody set and from
   one that cannot be read.
