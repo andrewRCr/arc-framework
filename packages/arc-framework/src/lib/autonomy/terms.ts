@@ -2,7 +2,7 @@
  * the terms a person's answer to a grant covers. one list drives what the person is shown, what is compared later and
  * what a start carries over, so no term is compared without being shown, or shown with the effect of a change left unsaid
  */
-import type { AutonomyGrant } from "../store/kinds/autonomy/index.js";
+import type { AutonomyGrant, EntryGrant } from "../store/kinds/autonomy/index.js";
 
 /**
  * what a change to a term does to a grant already given: `no-grant`, work that differs has none; `suspends`, nothing is
@@ -12,16 +12,18 @@ import type { AutonomyGrant } from "../store/kinds/autonomy/index.js";
  */
 export type GrantTermChange = "no-grant" | "suspends" | "cap" | "fixed" | "measures-run" | "not-compared";
 
-/** one term: its name, what a change to it does, and its value in a grant */
+/** one term: its name, what a change to it does, and its value in a grant, be it an Errand's or a queue entry's */
 export interface GrantTerm {
   readonly name: string;
   readonly change: GrantTermChange;
-  readonly read: (grant: AutonomyGrant) => unknown;
+  readonly read: (grant: AutonomyGrant | EntryGrant) => unknown;
 }
 
 /** every term of a grant, in the order a person is shown them */
 export const GRANT_TERMS = [
-  { name: "work", change: "no-grant", read: ({ subject: { uid, claimId }, source }) => ({ uid, claimId, entries: source }) },
+  // an entry waiting in the queue has no claim yet, so the entry alone names the work
+  { name: "work", change: "no-grant", read: grant => "subject" in grant
+    ? { uid: grant.subject.uid, claimId: grant.subject.claimId, entries: grant.source } : { entries: grant.source } },
   { name: "owner", change: "suspends", read: ({ coordinates }) => coordinates.owner },
   { name: "concern", change: "suspends", read: ({ coordinates }) => coordinates.concern },
   { name: "plan", change: "measures-run", read: ({ plan }) => plan },

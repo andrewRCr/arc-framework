@@ -1,5 +1,5 @@
-/** whole grants of an Errand's work, as the store keeps them */
-import { AutonomyGrantSchema, type AutonomyGrant } from "../../src/lib/store/kinds/autonomy/index.js";
+/** whole grants of an Errand's work and of a queue entry, as the store keeps them */
+import { AutonomyGrantSchema, EntryGrantSchema, type AutonomyGrant, type EntryGrant } from "../../src/lib/store/kinds/autonomy/index.js";
 
 /**
  * a grant that holds a value in every member, those that can hold none included
@@ -24,4 +24,16 @@ export function wholeGrant(changes: Record<string, unknown> = {}): AutonomyGrant
     clone: "6f1ed002-ab59-4c5c-8d5a-3f0b2c1d4e5f", generation: "2b3c4d5e",
     ...changes,
   });
+}
+
+/**
+ * the grant a person gave for one queue entry, with the same terms as `wholeGrant`
+ * @param changes - members to replace, as a whole
+ */
+export function wholeEntryGrant(changes: Record<string, unknown> = {}): EntryGrant {
+  const { formatVersion, id, giver, level, acts, confirmation, source, passCeiling, chosenReviewSource, coordinates } = wholeGrant();
+  return EntryGrantSchema.parse({ formatVersion, id, giver, level, acts, confirmation, plan: null, source, passCeiling, chosenReviewSource,
+    coordinates: { ...coordinates, concern: { text: "### **Tidy imports**\n\n- _Id:_ `5e6f7a8b`\n\nImports are unsorted.\n" },
+      publication: { ...coordinates.publication, changeRequest: null } },
+    ...changes });
 }

@@ -1,17 +1,30 @@
-# Autonomy grant
+# Autonomy grants
 
-The stored grant says what a person handed over for one Errand: every term their answer covers, and the run it starts.
-`index.ts` exposes the schema, the codec and the version-checked access; the registration installs the parser behind the
-store's raw-state import boundary.
+A stored grant says what a person handed over: every term their answer covers. An Errand's grant
+(`work-item/autonomy-grant`) also names the run it starts. A queue entry's grant (`personal/autonomy-grant`) waits in the
+giver's own records, under the entry's ID, until an Errand starts from that entry. `index.ts` exposes the schemas, the
+codecs and the version-checked access; the registrations install the parsers behind the store's raw-state import boundary.
 
 - `grant-schema.ts` is strict at every depth. A missing member, one this build does not know and a newer format version
-  each make the grant unreadable, and a value a grant does not have is stored as `null`.
-- `readAutonomyGrant` never throws. It gives the whole grant, or an unreadable one with what is wrong and the remedy to
-  update ARC. An unreadable grant releases nothing.
+  each make a grant unreadable, and a value a grant does not have is stored as `null`.
+- The two grants share their members' schemas, so a later term is added to both at once. An entry's grant has no subject,
+  clone, generation or starting commit. It lists the one entry it was given for, with the version approved, and its
+  concern is that entry's whole text.
+- `readAutonomyGrant` and `readEntryGrant` never throw. Each gives the whole grant, or an unreadable one with what is
+  wrong and the remedy to update ARC. An unreadable grant releases nothing. An entry's grant stored under another entry's
+  ID is unreadable too.
 - `replaceAutonomyGrant` names the version it replaces. Where another writer came first it applies nothing and returns
   the grant that stands.
+
+`entry-access.ts` holds the access to an entry's grant:
+
+- `readStoredEntryGrant` answers none, usable, unreadable or in conflict, from the configured identity's records alone.
+  Where one clone removed the grant and another changed it, the conflict stands with no grant beside it. No read of the
+  record shows that, so where there is no grant the read also lists the person's open conflicts.
+- `replaceEntryGrant` and `removeEntryGrant` take what the read gave. They settle the conflicts it named in the same
+  write, and apply nothing where the grant or its conflicts have changed since.
 
 A store write of a grant this build can't read whole is refused. One that a newer build stored stays readable as text:
 a point read returns its content with no parsed fields, and a listing that includes it names it in `diagnostics`.
 
-No checkout lays the record as a file. `src/lib/autonomy/terms.ts` lists the terms and what a change to each does.
+No checkout lays either record as a file. `src/lib/autonomy/terms.ts` lists the terms and what a change to each does.

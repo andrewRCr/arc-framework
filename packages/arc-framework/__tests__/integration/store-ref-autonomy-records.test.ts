@@ -3,14 +3,14 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { wholeGrant } from "../fixtures/autonomy-grant.js";
+import { wholeEntryGrant, wholeGrant } from "../fixtures/autonomy-grant.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { configureEngineCheckout } from "../helpers/store/projection/engine-fixture.js";
 import { refSyncFixture, type RefSyncFixture } from "../helpers/store/ref-sync.js";
 import { descriptionOf, errandRecord, newerBuild, newerGrant, put, sharedErrand } from "../helpers/store/shared-errand.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { RecordReferenceSchema, recordReferences, type PullNotice, type RecordReference } from "../../src/lib/store/index.js";
-import { readStoredAutonomyGrant, replaceAutonomyGrant, writeAutonomyGrant } from "../../src/lib/store/kinds/autonomy/index.js";
+import { readStoredAutonomyGrant, replaceAutonomyGrant, writeAutonomyGrant, writeEntryGrant } from "../../src/lib/store/kinds/autonomy/index.js";
 import { endProjection, startProjection, type ProjectionStartResult } from "../../src/lib/store/projection/engine.js";
 
 const provenance = { verb: "user", lifecycleAction: "save" };
@@ -68,8 +68,8 @@ describe("stored autonomy records", () => {
     const { h, owner } = await sharedLog(log(logEntry("11111111", "Opened.")));
     const grants: { reference: RecordReference; content: string }[] = [
       { reference: recordReferences["work-item/autonomy-grant"](owner), content: writeAutonomyGrant(wholeGrant()) },
-      { reference: RecordReferenceSchema.parse({ kind: "personal/autonomy-grant", owner: { type: "person", name: "andrew" }, key: "0a1b2c3d" }),
-        content: '{"level":"merge-ready"}' }];
+      { reference: RecordReferenceSchema.parse({ kind: "personal/autonomy-grant", owner: { type: "person", name: "andrew" }, key: "5e6f7a8b" }),
+        content: writeEntryGrant(wholeEntryGrant()) }];
     for (const { reference, content } of grants) {
       expect(await h.a.store.write({ action: "put", reference, expected: null, content: "level: merge-ready", provenance }))
         .toMatchObject({ status: "refused", refusal: { code: "record-malformed" } });

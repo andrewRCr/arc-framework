@@ -11,9 +11,9 @@ import { PRODUCTION_REGISTRATIONS } from "../../../src/lib/store/kinds/registrat
 
 const provenance = { verb: "user", lifecycleAction: "save" };
 
-/** a store whose build gives the grant no parser, so that it can store what a newer build's would admit */
+/** a store whose build gives neither grant a parser, so that it can store what a newer build's would admit */
 export const newerBuild = ({ ports }: RefSyncFixture["a"]): Store => createRefStore({ ...ports,
-  registry: createKindRegistry(PRODUCTION_REGISTRATIONS.filter(({ kind }) => kind !== "work-item/autonomy-grant")) });
+  registry: createKindRegistry(PRODUCTION_REGISTRATIONS.filter(({ kind }) => !kind.endsWith("/autonomy-grant"))) });
 /** a grant in the form of a later format version, with a member this build does not know */
 export const newerGrant = (passCeiling: number): string =>
   JSON.stringify({ ...JSON.parse(writeAutonomyGrant(wholeGrant({ passCeiling }))) as object, formatVersion: 2, namedStops: [] });
